@@ -114,6 +114,9 @@ public class ProposeStep {
         write(dir.resolve("digest.txt"), digest);
         log.info("T4-FC: proposing from run {} -- digest {} chars, roadmap index {} tickets", run, digest.length(), index.size());
 
+        // the run's sources as the run left them: read BEFORE any model call of this step, whose prompts and answers
+        // this JVM logs into the same autobuilder.log (field, 2026-11-21: the draft's own words were then "found")
+        Map<String, List<String>> runSources = sources(project, dir.resolve("digest.txt"), roadmapFile);
         TicketDrafter.Drafting drafting = drafter.draft(index, digest);
         if (drafting.answer() != null) write(dir.resolve("drafter-answer.txt"), drafting.answer());
         if (!drafting.answered()) {
@@ -128,7 +131,7 @@ public class ProposeStep {
                             : "the drafter returned no draft", List.of(), null, null);
             return new Outcome(run, 0, true, null);
         }
-        DraftChecker.Sources sources = new DraftChecker.Sources(sources(project, dir.resolve("digest.txt"), roadmapFile),
+        DraftChecker.Sources sources = new DraftChecker.Sources(runSources,
                 Files.isDirectory(project.resolve("output")) ? project.resolve("output") : null, "roadmap.md",
                 outsideVerdict(project));
         int n = 0;

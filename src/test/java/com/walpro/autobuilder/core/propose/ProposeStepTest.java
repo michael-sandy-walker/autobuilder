@@ -70,6 +70,27 @@ class ProposeStepTest {
         assertThat(out.run()).contains("p unrecorded started 2026-11-21T10:00:00.000Z");
     }
 
+    /** Field 2026-11-21: the step's own prompts land in the same log; the checker must see the run as it ended. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void theCheckerReadsTheLogsAsTheRunLeftThem_notWhatTheStepItselfLogged(@TempDir Path dir) throws Exception {
+        Path p = project(dir.resolve("p"));
+        Path log = Files.writeString(p.resolve("logs/autobuilder.log"), "the run's last line\n");
+        var d = new TicketDrafter.Draft("one", "o", "c", "T1", null, "dod", null);
+        when(drafter.draft(anyList(), anyString())).thenAnswer(inv -> {
+            Files.writeString(log, "[USR] the drafter's prompt with the draft's own words\n",
+                    java.nio.file.StandardOpenOption.APPEND);
+            return new TicketDrafter.Drafting(List.of(d), false, "{}");
+        });
+        var seen = org.mockito.ArgumentCaptor.forClass(DraftChecker.Sources.class);
+        when(checker.checkAndRecord(anyString(), anyString(), seen.capture(), any(), any(DecisionRecord.class), anyString()))
+                .thenReturn(new DraftChecker.Verdict(DraftChecker.Outcome.KEEP, "r", List.of(), List.of(), null, List.of(), null));
+
+        step(dir.resolve("none.md")).propose(p);
+
+        assertThat(seen.getValue().sources().get("autobuilder.log")).containsExactly("the run's last line");
+    }
+
     @Test
     void nothingToFileIsADecisionToo(@TempDir Path dir) throws Exception {
         Path p = project(dir.resolve("p"));

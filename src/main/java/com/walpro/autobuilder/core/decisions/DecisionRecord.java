@@ -29,7 +29,7 @@ public final class DecisionRecord {
     public static final String FILE = "meta/decisions.ndjson";
     public static final String REVIEWS = "meta/decision-reviews.ndjson";
 
-    public enum Kind { DRAFT_CHECKED, TICKET_CREATED, TICKET_CHANGED, TICKET_CLOSED, MEMORY_WRITTEN }
+    public enum Kind { DRAFT_CHECKED, NOTHING_TO_FILE, TICKET_CREATED, TICKET_CHANGED, TICKET_CLOSED, MEMORY_WRITTEN }
 
     /** A line a decision rests on, and whether its source holds it. */
     public record Read(String source, int line, String text, boolean holds) {

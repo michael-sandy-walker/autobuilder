@@ -1,0 +1,213 @@
+package com.walpro.autobuilder.core.propose;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.walpro.autobuilder.core.checkpoint.StateBucket;
+import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.core.decisions.DecisionRecord;
+import com.walpro.autobuilder.core.investigate.DraftChecker;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * T4-FC: the propose step of Autobuilder's own development cycle (T4-EZ), inside Autobuilder. After a run -- at the end
+ * of each pause episode, or when asked -- it builds the run's digest ({@link RunDigest}), lets the drafter propose
+ * changes to Autobuilder's own code ({@link TicketDrafter}), checks each draft by reading the run
+ * ({@link DraftChecker}) and records every draft with the check beside it in the project's decision record
+ * ({@link DecisionRecord}); "nothing to file" is recorded too. A Claude session reviews the record later (M-H);
+ * nothing waits for that.
+ *
+ * <p>The checker annotates and does not drop (T4-FA, 2026-11-21). The step never touches the run: it reads files the
+ * run left and writes only {@code meta/decisions.ndjson} and {@code meta/propose/}. It runs off the cycle thread, one
+ * at a time; a request while one runs is skipped and says so.
+ */
+@Slf4j
+@Service
+@StateHolder(value = StateBucket.DERIVED_DO_NOT_RESTORE,
+        note = "running only keeps two proposals from overlapping; a rewound run has none in flight")
+public class ProposeStep {
+
+    public static final String DIR = "meta/propose";
+
+    private final TicketDrafter drafter;
+    private final DraftChecker checker;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "propose-step");
+        t.setDaemon(true);
+        return t;
+    });
+    private final AtomicBoolean running = new AtomicBoolean();
+
+    @Value("${autobuilder.propose.at-run-end:true}")
+    private boolean atRunEnd = true;
+
+    /** Autobuilder's own roadmap, read for its index and as the recorded decisions; relative to the working directory. */
+    @Value("${autobuilder.propose.roadmap:.claude-memory/roadmap.md}")
+    private String roadmap = ".claude-memory/roadmap.md";
+
+    @Autowired
+    public ProposeStep(TicketDrafter drafter, DraftChecker checker) {
+        this.drafter = drafter;
+        this.checker = checker;
+    }
+
+    /** What one proposal did: the drafts recorded, or why there were none. */
+    public record Outcome(String run, int drafts, boolean nothingToFile, String note) {
+    }
+
+    /** The project this run context is pointed at. */
+    @Value("${file.base-path:}")
+    private String basePath = "";
+
+    /** At a pause episode's end: starts the step on this run's project in the background, when switched on. */
+    public void atRunEnd() {
+        if (atRunEnd && !basePath.isBlank()) start(project());
+    }
+
+    public Path project() {
+        return Path.of(basePath).toAbsolutePath().normalize();
+    }
+
+    /** Starts the step in the background; false when one is already running. */
+    public boolean start(Path project) {
+        if (!running.compareAndSet(false, true)) {
+            log.info("T4-FC: a proposal is already running; this request is skipped");
+            return false;
+        }
+        worker.submit(() -> {
+            try {
+                propose(project);
+            } catch (RuntimeException e) {
+                log.warn("T4-FC: the propose step failed -- {}", e.toString());
+            } finally {
+                running.set(false);
+            }
+        });
+        return true;
+    }
+
+    public boolean running() {
+        return running.get();
+    }
+
+    /** The step itself, on the calling thread. */
+    public Outcome propose(Path project) {
+        Path roadmapFile = Path.of(roadmap);
+        String run = runName(project);
+        String digest = RunDigest.of(project);
+        List<String> index = RoadmapIndex.of(roadmapFile);
+        Path dir = project.resolve(DIR);
+        write(dir.resolve("digest.txt"), digest);
+        log.info("T4-FC: proposing from run {} -- digest {} chars, roadmap index {} tickets", run, digest.length(), index.size());
+
+        TicketDrafter.Drafting drafting = drafter.draft(index, digest);
+        if (drafting.answer() != null) write(dir.resolve("drafter-answer.txt"), drafting.answer());
+        if (!drafting.answered()) {
+            log.info("T4-FC: no usable answer from the drafter; nothing recorded");
+            return new Outcome(run, 0, false, "the drafter gave no usable answer");
+        }
+        DecisionRecord record = new DecisionRecord(project);
+        if (drafting.drafts().isEmpty()) {
+            record.append(run, DecisionRecord.Kind.NOTHING_TO_FILE, "the run " + run,
+                    "nothing to file for Autobuilder's own code from this run",
+                    drafting.nothingToFile() ? "the drafter found nothing Autobuilder should change"
+                            : "the drafter returned no draft", List.of(), null, null);
+            return new Outcome(run, 0, true, null);
+        }
+        DraftChecker.Sources sources = new DraftChecker.Sources(sources(project, dir.resolve("digest.txt"), roadmapFile),
+                Files.isDirectory(project.resolve("output")) ? project.resolve("output") : null, "roadmap.md",
+                outsideVerdict(project));
+        int n = 0;
+        for (TicketDrafter.Draft d : drafting.drafts().subList(0, Math.min(5, drafting.drafts().size()))) {
+            DraftChecker.Verdict v = checker.checkAndRecord(d.title(), checked(d), sources, null, record, run);
+            log.info("T4-FC: draft '{}' -- checker {}", d.title(), v.outcome());
+            n++;
+        }
+        return new Outcome(run, n, false, null);
+    }
+
+    /** The draft as the checker was measured on it: title, what was observed, the suspected cause. */
+    static String checked(TicketDrafter.Draft d) {
+        ObjectMapper m = new ObjectMapper();
+        ObjectNode o = m.createObjectNode();
+        o.put("title", d.title());
+        o.put("observed", d.observed());
+        o.put("suspected_cause", d.suspectedCause());
+        if (d.existingTicket() != null && !d.existingTicket().isBlank() && !"null".equals(d.existingTicket())) {
+            o.put("existing_ticket", d.existingTicket());
+        }
+        try {
+            return m.writerWithDefaultPrettyPrinter().writeValueAsString(o);
+        } catch (IOException e) {
+            return o.toString();
+        }
+    }
+
+    private static Map<String, List<String>> sources(Path project, Path digest, Path roadmap) {
+        Map<String, List<String>> s = new LinkedHashMap<>();
+        put(s, "behaviour.ndjson", project.resolve("logs/behaviour.ndjson"));
+        put(s, "autobuilder.log", project.resolve("logs/autobuilder.log"));
+        put(s, "digest.txt", digest);
+        put(s, "roadmap.md", roadmap);
+        return s;
+    }
+
+    private static void put(Map<String, List<String>> s, String name, Path p) {
+        try {
+            if (Files.isRegularFile(p)) s.put(name, Files.readAllLines(p, StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            // a log in another encoding: read what decodes
+            try {
+                s.put(name, new String(Files.readAllBytes(p), StandardCharsets.UTF_8).lines().toList());
+            } catch (IOException ignored) {
+                // unreadable: the checker goes without it
+            }
+        }
+    }
+
+    private static String outsideVerdict(Path project) {
+        Path v = project.resolve(RunDigest.OUTSIDE_VERDICT);
+        try {
+            return Files.isRegularFile(v) ? Files.readString(v, StandardCharsets.UTF_8) : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** The run as a reader of the record finds it: the project's lineage and when the run started. */
+    static String runName(Path project) {
+        String lineage = RunDigest.read(project.resolve("meta/run-identity.json")).path("lineageId").asText("unrecorded");
+        List<com.fasterxml.jackson.databind.JsonNode> evs = new ArrayList<>();
+        for (var e : RunDigest.events(project.resolve("logs/behaviour.ndjson"))) {
+            if ("run_started".equals(e.path("event").asText())) {
+                evs.add(e);
+                break;
+            }
+        }
+        String started = evs.isEmpty() ? "?" : evs.get(0).path("timestamp").asText("?");
+        return project.getFileName() + " " + lineage + " started " + started;
+    }
+
+    private static void write(Path p, String text) {
+        try {
+            Files.createDirectories(p.getParent());
+            Files.writeString(p, text, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            log.info("T4-FC: could not write {} -- {}", p, e.getMessage());
+        }
+    }
+}

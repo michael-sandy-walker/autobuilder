@@ -1,4 +1,6 @@
 autobuilder:
+  propose:
+    at-run-end: false
   diff:
     exclude-folders:
       - logs

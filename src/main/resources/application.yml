@@ -142,6 +142,12 @@ autobuilder:
   # project's files as they are now; a model probes them (search / read / count; files / find / open)
   # and answers. On since field141/142 (ladder-grind: 16 and 12 questions, ~3-5% of the run's time);
   # runs before that build are a baseline without it.
+  # T4-FC: at the end of each pause episode Autobuilder drafts what its OWN code should change from the run,
+  # checks each draft by reading the run, and records them in meta/decisions.ndjson (reviewed later, M-H).
+  # roadmap: Autobuilder's own roadmap, relative to the working directory (its index; the recorded decisions).
+  propose:
+    at-run-end: true
+    roadmap: .claude-memory/roadmap.md
   log-consultation:
     enabled: true
   # Offline neural TTS via Piper (rhasspy). Binary + voice model auto-download to

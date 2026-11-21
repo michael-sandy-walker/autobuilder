@@ -110,6 +110,14 @@ public class AutobuilderService implements CheckpointableState {
     @Autowired(required = false)
     private com.walpro.autobuilder.core.persistence.RunEndReportService runEndReportService;
 
+    /**
+     * T4-FC: after each end report, Autobuilder drafts what its own code should change from this run, checks the
+     * drafts and records them (off the cycle thread). Null in pure-unit tests.
+     */
+    @Setter
+    @Autowired(required = false)
+    private com.walpro.autobuilder.core.propose.ProposeStep proposeStep;
+
     /** T4-DP: names how this run begins and refuses a mode the tree cannot support. */
     @Autowired(required = false)
     @lombok.Setter
@@ -1018,6 +1026,7 @@ public class AutobuilderService implements CheckpointableState {
         }
         endReportWrittenThisEpisode = true;
         runEndReportService.write(ctx, terminalReason != null ? terminalReason : "paused");
+        if (proposeStep != null) proposeStep.atRunEnd();
     }
 
     private void runAutobuilderCycleLocked() {

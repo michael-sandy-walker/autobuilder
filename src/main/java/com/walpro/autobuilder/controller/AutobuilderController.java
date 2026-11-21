@@ -293,6 +293,22 @@ public class AutobuilderController {
         return ResponseEntity.ok(body);
     }
     
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.walpro.autobuilder.core.propose.ProposeStep proposeStep;
+
+    /**
+     * T4-FC: drafts what Autobuilder's own code should change from this project's run, checks each draft and records
+     * it in {@code meta/decisions.ndjson} -- in the background. For a verdict put into
+     * {@code meta/outside-verdict.txt} after the run ended.
+     */
+    @PostMapping("/propose")
+    public ResponseEntity<String> propose() {
+        if (proposeStep == null) return ResponseEntity.status(503).body("The propose step is not available.");
+        return proposeStep.start(proposeStep.project())
+                ? ResponseEntity.accepted().body("Proposing from the last run; the drafts land in meta/decisions.ndjson.")
+                : ResponseEntity.status(409).body("A proposal is already running.");
+    }
+
     @PostMapping("/evolve")
     public ResponseEntity<String> evolveProjectManually() {
         autobuilderService.runAutobuilderCycle();

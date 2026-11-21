@@ -180,46 +180,20 @@ public class DiagnosticScanService {
         List<DiagnosticMatch> matches = new ArrayList<>();
 
 
-// A0) Debug: show latest evo/eval timestamps (always returns when evo exists)
-        {
-            var row = neo4j.query("""
-        MATCH (evo:Action {type:'evolution'})
-        WHERE evo.attemptId = $attemptId
-           OR ($scopeGoalId IS NOT NULL AND $scopeGoalId <> '' AND evo.targetsGoalId = $scopeGoalId)
-        WITH max(evo.timestamp) AS lastEvoTs
-        OPTIONAL MATCH (ev:Action {type:'evaluation'})
-        WHERE ev.attemptId = $attemptId
-           OR ($scopeGoalId IS NOT NULL AND $scopeGoalId <> '' AND ev.targetsGoalId = $scopeGoalId)
-        WITH lastEvoTs, max(ev.timestamp) AS lastEvalTs
-        WHERE lastEvoTs IS NOT NULL
-        RETURN
-          'lastEvo=' + toString(lastEvoTs) + ', lastEval=' + toString(lastEvalTs) AS observation,
-          0.10 AS rawScore
-        LIMIT 1
-        """)
-                    .bindAll(Map.of("attemptId", attemptId, "scopeGoalId", scopeGoalId))
-                    .fetch()
-                    .one()
-                    .orElse(null);
+        // T1-GW: the former A0 ("Debug: last evolution/evaluation timestamps", LOW, returned whenever an evolution
+        // existed) is gone -- it was shown to the analysis model as a finding with a severity and carried none (48% of
+        // the scans in November returned nothing else).
 
-            if (row != null) {
-                matches.add(new DiagnosticMatch(
-                        "diag_debug_last_evo_eval",
-                        "Debug: last evolution/evaluation timestamps",
-                        "LOW",
-                        0.10,
-                        Objects.toString(row.get("observation"), "(missing observation)"),
-                        Map.of("attemptId", attemptId)
-                ));
-            }
-        }
-
-        // A1) Evaluation missing after evolution (most basic deadlock cause)
+        // A1) Evaluation missing after evolution (most basic deadlock cause).
+        // T1-GW: only an evolution from an EARLIER cycle than the scanning one. The analysis runs after evolution and
+        // before evaluation within a cycle, so this cycle's evolution is always newer than its evaluation -- the
+        // evaluation is not missing, it is next (17% of November's scans reported it, and the analysis model passed
+        // it on as a HIGH finding in 35 of 47). The attempt id is the cycle's name.
         {
             var row = neo4j.query("""
                 MATCH (evo:Action {type:'evolution'})
-                WHERE evo.attemptId = $attemptId
-                   OR ($scopeGoalId IS NOT NULL AND $scopeGoalId <> '' AND evo.targetsGoalId = $scopeGoalId)
+                WHERE (evo.attemptId IS NULL OR evo.attemptId <> $attemptId)
+                  AND $scopeGoalId IS NOT NULL AND $scopeGoalId <> '' AND evo.targetsGoalId = $scopeGoalId
                 WITH max(evo.timestamp) AS lastEvoTs
                 OPTIONAL MATCH (ev:Action {type:'evaluation'})
                 WHERE ev.attemptId = $attemptId

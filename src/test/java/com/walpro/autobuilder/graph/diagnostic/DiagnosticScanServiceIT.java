@@ -1,0 +1,92 @@
+package com.walpro.autobuilder.graph.diagnostic;
+
+import com.walpro.autobuilder.graph.SharedNeo4jTestContainer;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.neo4j.driver.Driver;
+import org.neo4j.driver.Session;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.neo4j.core.Neo4jClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * T1-GW: the analysis scans from inside a cycle -- after its evolution, before its evaluation. An evaluation that has
+ * not run yet in THIS cycle is not missing; one an earlier cycle never got is. In Cypher, so tested on a real graph.
+ */
+@Testcontainers
+@SpringBootTest
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class DiagnosticScanServiceIT {
+
+    private static final String SUBGOAL = "goal-sub-t1gw";
+
+    @DynamicPropertySource
+    static void neo4jProps(DynamicPropertyRegistry registry) {
+        registry.add("file.base-path", () -> "./test-root");
+        registry.add("spring.data.neo4j.uri", SharedNeo4jTestContainer.NEO4J::getBoltUrl);
+        registry.add("spring.data.neo4j.username", () -> "neo4j");
+        registry.add("spring.data.neo4j.password", () -> "test-password");
+    }
+
+    @Autowired
+    private Driver driver;
+
+    @Autowired(required = false)
+    private Neo4jClient neo4jClient;
+
+    @Autowired(required = false)
+    private DiagnosticScanService scan;
+
+    @BeforeEach
+    void cleanData() {
+        Assumptions.assumeTrue(neo4jClient != null && scan != null, "Neo4j beans not present; skipping.");
+        try (Session s = driver.session()) {
+            s.run("MATCH (n) DETACH DELETE n").consume();
+        }
+    }
+
+    private void action(String type, String cycle, String at) {
+        try (Session s = driver.session()) {
+            s.run("CREATE (:Action {type: $type, attemptId: $cycle, targetsGoalId: $sub, timestamp: datetime($at)})",
+                    Map.of("type", type, "cycle", cycle, "sub", SUBGOAL, "at", at)).consume();
+        }
+    }
+
+    private boolean missingEvaluation(String scanningCycle) {
+        return scan.scan("goal-root", SUBGOAL, scanningCycle, 30).matches().stream()
+                .anyMatch(m -> m.diagnosticId().equals("diag_eval_missing_after_evo"));
+    }
+
+    @Test
+    void thisCyclesEvolution_awaitingThisCyclesEvaluation_isNotAMissingEvaluation() {
+        action("evolution", "cycle-1", "2026-11-18T20:00:00Z");
+        action("evaluation", "cycle-1", "2026-11-18T20:01:00Z");
+        action("evolution", "cycle-2", "2026-11-18T20:05:00Z"); // the analysis scans now, inside cycle-2
+        assertThat(missingEvaluation("cycle-2")).isFalse();
+    }
+
+    @Test
+    void anEarlierCyclesEvolution_neverEvaluated_isStillAMissingEvaluation() {
+        action("evaluation", "cycle-0", "2026-11-18T19:55:00Z");
+        action("evolution", "cycle-1", "2026-11-18T20:00:00Z"); // cycle-1 ended without an evaluation
+        action("evolution", "cycle-2", "2026-11-18T20:05:00Z");
+        assertThat(missingEvaluation("cycle-2")).isTrue();
+    }
+
+    @Test
+    void theDebugTimestampsAreNoLongerAFinding() {
+        action("evolution", "cycle-1", "2026-11-18T20:00:00Z");
+        action("evaluation", "cycle-1", "2026-11-18T20:01:00Z");
+        assertThat(scan.scan("goal-root", SUBGOAL, "cycle-2", 30).matches())
+                .noneMatch(m -> m.diagnosticId().equals("diag_debug_last_evo_eval"));
+    }
+}

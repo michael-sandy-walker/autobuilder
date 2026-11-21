@@ -3096,6 +3096,10 @@ public class GoalPlannerService {
     private boolean closureVerifierPresenceReported;
 
     private Optional<ClaimRefutation> refuteClosureClaim(String goalId) {
+        // T1-GV: the work item an intent-check refusal raised is judged by that check, not by the evaluation -- the two
+        // disagreed in gradient-flower-field-2 (completed, refused, reopened). Before the verifier: it needs none.
+        Optional<ClaimRefutation> intent = refuteIntentCheckItem(goalId);
+        if (intent.isPresent()) return intent;
         // Without this, a run in which the verifier bean was absent looks exactly like one in
         // which every closure happened to carry no executable criterion — both are silence. That
         // ambiguity already cost a reading of run 2026-08-01_00-23-26, where four closures passed
@@ -4291,6 +4295,7 @@ public class GoalPlannerService {
                 // Marker first, criteria second: see the T4-BP-3 work item.
                 setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
                         com.walpro.autobuilder.core.build.BlockerTypes.GATE_CRITERIA);
+                setGoalMetadataString(id, com.walpro.autobuilder.core.merge.IntentCheck.WORK_ITEM_KEY, "true");
                 setAcceptanceCriteria(id, unused);
             }
             return false;
@@ -4342,6 +4347,25 @@ public class GoalPlannerService {
             }
         }
         return out;
+    }
+
+    /** T1-GV: an intent-check work item stays open while the intent check still finds something missing. */
+    private Optional<ClaimRefutation> refuteIntentCheckItem(String goalId) {
+        GoalEntity g = goalMap.get(goalId);
+        if (g == null || g.getMetadata() == null
+                || !"true".equals(String.valueOf(g.getMetadata().get(com.walpro.autobuilder.core.merge.IntentCheck.WORK_ITEM_KEY)))) {
+            return Optional.empty();
+        }
+        List<com.walpro.autobuilder.core.merge.IntentCheck.Missing> still = inputTypesUnused();
+        if (still.isEmpty()) {
+            log.info("T1-GV: intent-check work item {} -- the intent check passes now", goalId);
+            return Optional.empty();
+        }
+        String description = "the intent check still refuses: " + String.join("; ",
+                still.stream().map(com.walpro.autobuilder.core.merge.IntentCheck.Missing::missing).toList());
+        log.warn("T1-GV: intent-check work item {} NOT completed -- {}", goalId, description);
+        return Optional.of(new ClaimRefutation(description,
+                still.stream().map(com.walpro.autobuilder.core.merge.IntentCheck.Missing::criterion).toList()));
     }
 
     /** T1-GV: asks whether what a removed type did is still done; optional, absent in plain unit tests. */

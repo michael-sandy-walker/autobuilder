@@ -1747,6 +1747,30 @@ public class GoalPlannerServiceClosureTest {
                 .hasValueSatisfying(r -> assertThat(r).contains("Knot"));
     }
 
+    /**
+     * T1-GV (gradient-flower-field-2): the work item an intent-check refusal raised was marked completed on the
+     * evaluation's word while closure kept refusing, and was reopened. It is judged by the intent check itself.
+     */
+    @Test
+    void theIntentChecksWorkItem_isCompletedOnlyWhenTheIntentCheckPasses() throws IOException {
+        GoalPlannerService service = inputSaysToUseKnot("package org.warp;\nimport org.knot.Knot;\nclass Coil { }\n");
+        service.autoCompleteRootIfSatisfied();
+        GoalEntity item = service.getAllGoals().stream()
+                .filter(g -> g.getDescription().contains("Use what the input brought")).findFirst().orElseThrow();
+        assertThat(item.getMetadata().get(com.walpro.autobuilder.core.merge.IntentCheck.WORK_ITEM_KEY)).isEqualTo("true");
+
+        assertThat(service.markGoalCompleted(item.getId())).isInstanceOf(MarkCompletedResult.RefusedClaimRefuted.class);
+        assertThat(item.getStatus()).as("Knot is still unused: the evaluation's word does not close it").isEqualTo(GoalStatus.ACTIVE);
+        assertThat(service.getAllGoals().stream().filter(g -> g.getDescription().contains("Use what the input brought")).count())
+                .as("the item stays the work -- no twin").isEqualTo(1);
+
+        service.setCurrentCycleContext(com.walpro.autobuilder.core.lifecycle.CycleContextData.builder().previousOutput(Map.of(
+                "lib/src/main/java/org/knot/Knot.java", "package org.knot;\npublic class Knot { }\n",
+                "src/main/java/org/warp/Coil.java", "package org.warp;\nimport org.knot.Knot;\nclass Coil { Knot k; }\n")).build());
+        assertThat(service.markGoalCompleted(item.getId())).isInstanceOf(MarkCompletedResult.Completed.class);
+        assertThat(item.getStatus()).isEqualTo(GoalStatus.COMPLETED);
+    }
+
     @Test
     void autoCompleteRoot_whatAnIntentSaysToUseUsedDoesNotStandInTheWay() throws IOException {
         GoalPlannerService service = inputSaysToUseKnot("package org.warp;\nimport org.knot.Knot;\nclass Coil { Knot k; }\n");

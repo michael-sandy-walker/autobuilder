@@ -14,8 +14,9 @@
 
 ---
 
-## Tier 1 — Correctness (148)
+## Tier 1 — Correctness (149)
 
+- [ ] `T1-GX` -- A merge decided as 'use the receiving file, add what the brought one needs' was carried out the other way round: the receiving pom replaced, its start class lost, the change accepted; filed 2026-11-21 at the user's word (T1-GV's rerun)
 - [~] `T1-GW` -- The analysis' diagnostic scan reports a missing evaluation for one that has not run yet in this cycle (17% of scans); the analysis model reports it as a HIGH finding in 34 of 47; filed 2026-11-21 at the user's word; the in-cycle part (30 of 47) built 2026-11-21; earlier-cycle cases (17) open
 - [x] `T1-FZ` — The fixture chooser is blind to negation: "exits 0 (no malformed rows)" stages a MALFORMED file and demands 0, so a CORRECT artifact is refused — filed 2026-09-12, caught in the field; FIXED 2026-09-13 by ONE STRUCTURAL CHECK rather than a fourth predicate (the specification states which status each command yields for each input shape, and a built exercise is validated against that)
 - [x] `T1-FY` — The execution probe demanded exit 2 from a WELL-FORMED file and blocked closure four times on a PERFECT artifact; a compound criterion defeated all three guards meant to make it abstain — FIXED 2026-09-11 same day as filing and measured on the real corpus, not invented text: `statusesIn` now counts the status English elides ("..., or 0 if..."), so the existing `codes.size() != 1` abstention fires on its own and NO fourth pattern was added

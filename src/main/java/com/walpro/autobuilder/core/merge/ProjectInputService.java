@@ -199,6 +199,12 @@ public class ProjectInputService {
         // "the project's own code calls the repositories", and closure was refused on what no description asked).
         List<String> uses = r.obligations() == null ? typesToUse(r, landing.placed()) : List.of();
         files.writeFile(dir + IntentUse.USES_FILE, String.join("\n", uses) + "\n");
+        // T1-GV: each named type as it was brought -- if a later change removes it, the intent check asks whether what
+        // it did is still done, and needs what it did.
+        for (String path : uses) {
+            Path placedFile = output.resolve(path);
+            if (Files.isRegularFile(placedFile)) files.writeFile(dir + IntentUse.USES_COPY_DIR + path, Files.readString(placedFile));
+        }
         List<String> corrections = compare(input, before, parent);
 
         step(r.label(), 5, 0, landing.criteria().size());

@@ -90,4 +90,14 @@ class IntentUseTest {
     void aTypeNoLongerInTheTreeIsNotUsed() {
         assertThat(IntentUse.unused(List.of(KNOT), Set.of(KNOT), Map.of(COIL, "package org.warp;\nclass Coil { }\n"))).containsExactly(KNOT);
     }
+
+    /** T1-GV (data/gradient-flower-field, 21:11): the named type is the class the build starts -- run, never referred to. */
+    @Test
+    void theClassTheBuildStartsIsUsed_andOnlyThatClass() {
+        // CLI is placed by the input and refers to KNOT: the input's own code, which proves nothing (clitarget's Main).
+        Map<String, String> tree = Map.of(KNOT, KNOT_TEXT, CLI, CLI_TEXT);
+        assertThat(IntentUse.unused(List.of(KNOT, CLI), Set.of(KNOT, CLI), tree, Set.of())).containsExactly(KNOT, CLI);
+        assertThat(IntentUse.unused(List.of(KNOT, CLI), Set.of(KNOT, CLI), tree, Set.of("org.knot.Cli"))).containsExactly(KNOT);
+        assertThat(IntentUse.unused(List.of(KNOT), Set.of(KNOT, CLI), tree, Set.of("org.other.Knot"))).containsExactly(KNOT);
+    }
 }

@@ -23,6 +23,9 @@ public final class IntentUse {
     /** Under an input's {@code meta/inputs/<id>}: the placed paths of the types its intent says to use. */
     public static final String USES_FILE = "/uses.txt";
 
+    /** T1-GV: under an input's {@code meta/inputs/<id>}: each named type's text as it was brought, by placed path. */
+    public static final String USES_COPY_DIR = "/uses/";
+
     private static final String MAIN_SOURCE = "src/main/java/";
     private static final Pattern NOT_CODE = Pattern.compile(
             "\"\"\"[\\s\\S]*?\"\"\"|//[^\\n]*|/\\*[\\s\\S]*?\\*/|\"(?:\\\\.|[^\"\\\\\\n])*\"|'(?:\\\\.|[^'\\\\\\n])+'");
@@ -52,6 +55,19 @@ public final class IntentUse {
      * @param tree   the project's files by path
      */
     public static List<String> unused(List<String> named, Set<String> placed, Map<String, String> tree) {
+        return unused(named, placed, tree, Set.of());
+    }
+
+    /**
+     * As {@link #unused(List, Set, Map)}, with the classes the project's build starts. T1-GV: a type is also used by
+     * being run -- nothing refers to a start class in code (data/gradient-flower-field, 21:11: 'Use gradient as it is'
+     * named {@code RainbowFrame}, the application's start class, and closure was refused). Only the start class itself
+     * counts: what it calls is reached from the input's own code, which proves nothing (clitarget's {@code Main}).
+     *
+     * @param startClasses fully qualified names of the classes the project's build starts
+     */
+    public static List<String> unused(List<String> named, Set<String> placed, Map<String, String> tree,
+                                      Set<String> startClasses) {
         Map<String, String> code = new LinkedHashMap<>();
         tree.forEach((path, text) -> {
             if (text != null && isMainType(path)) code.put(path, NOT_CODE.matcher(text).replaceAll("\"\""));
@@ -62,6 +78,9 @@ public final class IntentUse {
         });
         List<String> frontier = new ArrayList<>(code.keySet().stream().filter(p -> !placed.contains(p)).toList());
         Set<String> used = new HashSet<>();
+        if (startClasses != null) brought.forEach((path, type) -> {
+            if (startClasses.contains(type)) used.add(path);
+        });
         while (!frontier.isEmpty()) {
             String text = code.get(frontier.remove(frontier.size() - 1));
             brought.forEach((path, type) -> {

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -207,6 +208,58 @@ public class InputComparison {
 
     private static final Pattern VERDICT = Pattern.compile("(?m)^\\s*VERDICT:\\s*(CONTRADICTS|TENSION|TOGETHER)\\b");
     private static final Pattern REASON = Pattern.compile("(?m)^\\s*REASON:\\s*(.+?)\\s*$");
+
+    private static final String STILL_DONE_SYSTEM = "You check whether a software project still does what one of its"
+            + " types did, after a change removed that type. Answer only in the format asked for.";
+    private static final Pattern DONE_VERDICT = Pattern.compile("(?m)^\\s*VERDICT:\\s*(DONE|GONE)\\b");
+    private static final Pattern WHERE = Pattern.compile("(?m)^\\s*WHERE:\\s*(\\S+)\\s*$");
+    /** Characters of the project's code shown with the question; a code base beyond it is shown in part, and says so. */
+    static final int STILL_DONE_CODE_CHARS = 60_000;
+
+    /**
+     * T1-GV: what a removed type did, still done or not. {@code DONE}: the behaviour is in the project's code and
+     * reached; {@code where} names the file. {@code GONE}: it is not. {@code UNKNOWN}: the question could not be asked
+     * or its answer not read -- never read as done.
+     */
+    public enum StillDone { DONE, GONE, UNKNOWN }
+
+    /** The verdict, the file the model names for a {@code DONE} (null otherwise), and its one-sentence reason. */
+    public record StillDoneVerdict(StillDone verdict, String where, String reason) {
+    }
+
+    /**
+     * T1-GV: an intent ({@code intent}, the person's words) said to use {@code type}; the type is no longer in the project (data/gradient-flower-field:
+     * the merge moved the gradient drawing into {@code FlowerFieldCanvas} and deleted {@code RainbowFrame}). Structure
+     * cannot answer for a type that is gone, so this asks whether what it did is still done, with the type as it was
+     * and the project's code now as the evidence. The caller checks that the named file exists.
+     */
+    public StillDoneVerdict stillDone(String type, String intent, String original, Map<String, String> code) {
+        StringBuilder shown = new StringBuilder();
+        int omitted = 0;
+        for (Map.Entry<String, String> e : code.entrySet()) {
+            String block = "--- " + e.getKey() + " ---\n" + e.getValue() + "\n";
+            if (shown.length() + block.length() > STILL_DONE_CODE_CHARS) { omitted++; continue; }
+            shown.append(block);
+        }
+        String answer = ask(STILL_DONE_SYSTEM, "A project was brought into this one with this intent -- what the person"
+                + " asked to take from it:\n" + (intent == null || intent.isBlank() ? "(not recorded)" : intent)
+                + "\n\nThe intent was read as asking the project to use the type " + type + ". The type is no longer in"
+                + " the project.\n\n" + type + " AS IT WAS:\n" + original + "\n\nTHE PROJECT'S CODE NOW:\n" + shown
+                + (omitted == 0 ? "" : "(" + omitted + " more file(s) not shown for space.)\n")
+                + "\nDoes the project still do what the intent asks of " + type + " -- the behaviour a user of the"
+                + " project sees, wherever its code now lives -- and is that code reached when the project runs?"
+                + " Judge the behaviour, not how the code is written: the same behaviour written differently is done."
+                + " DONE when it is; name the one file that does it. GONE when the behaviour is missing, or present but"
+                + " never reached."
+                + "\n\nVERDICT: DONE or GONE\nWHERE: <the file's path as shown above, or NONE>\nREASON: one sentence");
+        Matcher v = DONE_VERDICT.matcher(answer);
+        if (!v.find()) return new StillDoneVerdict(StillDone.UNKNOWN, null, "");
+        Matcher w = WHERE.matcher(answer);
+        String where = w.find() && !w.group(1).equalsIgnoreCase("NONE") ? w.group(1) : null;
+        Matcher r = REASON.matcher(answer);
+        StillDone verdict = StillDone.valueOf(v.group(1));
+        return new StillDoneVerdict(verdict, verdict == StillDone.DONE ? where : null, r.find() ? r.group(1) : "");
+    }
 
     /**
      * T4-EY: two decisions, each described with what lies under it (what each project had, how it was decided, what

@@ -4276,9 +4276,12 @@ public class GoalPlannerService {
      * frozen); one of them had reached 16/16. Asked here, the refusal comes once, when the work is otherwise done.
      */
     private boolean completeRootUnlessUnanswerable(GoalEntity root) {
-        List<String> unused = inputTypesUnused();
-        if (!unused.isEmpty()) {
-            String reason = "the project's own code does not use what an input's intent says to use: " + String.join("; ", unused);
+        List<com.walpro.autobuilder.core.merge.IntentCheck.Missing> missing = inputTypesUnused();
+        if (!missing.isEmpty()) {
+            // T1-GV: the refusal says what is missing; the work item's criteria say what would answer it.
+            List<String> unused = missing.stream().map(com.walpro.autobuilder.core.merge.IntentCheck.Missing::criterion).toList();
+            String reason = "the project's own code does not use what an input's intent says to use: "
+                    + String.join("; ", missing.stream().map(com.walpro.autobuilder.core.merge.IntentCheck.Missing::missing).toList());
             log.warn("T4-EC: root closure REFUSED -- {}", reason);
             recordClosureRefusal("T4-EC", root.getId(), reason, unused);
             CoverageReviewResult injected = injectCoverageGaps(root, List.of("[BUILD_FIX] Use what the input brought, in place"
@@ -4319,24 +4322,85 @@ public class GoalPlannerService {
             + " from their wording passes on it yet: ";
 
     /** T4-EC: what the inputs in force say to use and the tree does not, each as a line for the work item that fixes it. */
-    private List<String> inputTypesUnused() {
+    private List<com.walpro.autobuilder.core.merge.IntentCheck.Missing> inputTypesUnused() {
         Map<String, String> tree = outputNow();
         if (tree == null) return List.of();
-        List<String> out = new ArrayList<>();
+        Set<String> startClasses = com.walpro.autobuilder.core.build.RunnableJarGuarantee.startClasses(tree);
+        List<com.walpro.autobuilder.core.merge.IntentCheck.Missing> out = new ArrayList<>();
         for (var input : purpose().ledger().kept()) {
             String dir = "meta/inputs/" + input.id();
             try {
                 if (!fileService.exists(dir + com.walpro.autobuilder.core.merge.IntentUse.USES_FILE)) continue;
                 List<String> named = fileService.readFile(dir + com.walpro.autobuilder.core.merge.IntentUse.USES_FILE).lines().filter(l -> !l.isBlank()).toList();
                 Set<String> placed = fileService.readFile(dir + "/placed.txt").lines().collect(java.util.stream.Collectors.toSet());
-                for (String path : com.walpro.autobuilder.core.merge.IntentUse.unused(named, placed, tree)) {
-                    out.add("The project's own code calls " + com.walpro.autobuilder.core.merge.IntentUse.simpleName(path) + " (" + path + ")");
-                }
+                out.addAll(com.walpro.autobuilder.core.merge.IntentCheck.missing(input.content(), named, placed, tree, startClasses,
+                        path -> typeAsItWas(dir, path, input.addedAt()),
+                        inputComparison == null ? null : this::stillDoneCached,
+                        line -> log.info("T1-GV: {} ({})", line, input.id())));
             } catch (IOException e) {
                 log.warn("T4-EC: what {} says to use is unreadable ({}) -- not checked", input.id(), e.getMessage());
             }
         }
         return out;
+    }
+
+    /** T1-GV: asks whether what a removed type did is still done; optional, absent in plain unit tests. */
+    @Setter
+    @Autowired(required = false)
+    private com.walpro.autobuilder.core.merge.InputComparison inputComparison;
+
+    /** T1-GV: verdicts by question -- closure is checked again and again on a tree that has not changed. */
+    private final Map<String, com.walpro.autobuilder.core.merge.InputComparison.StillDoneVerdict> stillDoneVerdicts =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private com.walpro.autobuilder.core.merge.InputComparison.StillDoneVerdict stillDoneCached(
+            String type, String intent, String original, Map<String, String> code) {
+        String key = type + "\n" + java.util.Objects.hashCode(intent) + "\n" + original.hashCode() + "\n" + code.hashCode();
+        var cached = stillDoneVerdicts.get(key);
+        if (cached != null) return cached;
+        var verdict = inputComparison.stillDone(type, intent, original, code);
+        // An unreadable answer is asked again next time rather than kept.
+        if (verdict.verdict() != com.walpro.autobuilder.core.merge.InputComparison.StillDone.UNKNOWN) {
+            stillDoneVerdicts.put(key, verdict);
+        }
+        return verdict;
+    }
+
+    /**
+     * T1-GV: a type the intent named, as it was brought -- the copy its import kept
+     * ({@code meta/inputs/<id>/uses/<path>}), or, for an import made before copies were kept, the EARLIEST archived tree
+     * after the import that has it. Not the newest: a later change may have written a different class under the same
+     * name (data/gradient-flower-field: run 2 recreated {@code RainbowFrame} at 22:38 as a delegate to another main).
+     * Null when neither has it.
+     */
+    private String typeAsItWas(String inputDir, String path, java.time.Instant importedAt) {
+        try {
+            String kept = inputDir + com.walpro.autobuilder.core.merge.IntentUse.USES_COPY_DIR + path;
+            if (fileService.exists(kept)) return fileService.readFile(kept);
+            String archive = com.walpro.autobuilder.core.checkpoint.CheckpointArchive.ARCHIVE_DIR;
+            if (!fileService.exists(archive)) return null;
+            long since = importedAt == null ? 0 : importedAt.toEpochMilli();
+            List<String> cycles = fileService.listSubfolders(archive).stream()
+                    .map(p -> p.getFileName().toString())
+                    .filter(c -> cycleMillis(c) >= since)
+                    .sorted(java.util.Comparator.comparingLong(GoalPlannerService::cycleMillis)).toList();
+            for (String cycle : cycles) {
+                String candidate = archive + "/" + cycle + "/" + path;
+                if (fileService.exists(candidate)) return fileService.readFile(candidate);
+            }
+        } catch (IOException e) {
+            log.debug("T1-GV: {} as it was is unreadable ({})", path, e.getMessage());
+        }
+        return null;
+    }
+
+    /** A cycle id's time ({@code cycle-<millis>}); 0 for any other name, so it sorts first and never passes a bound. */
+    static long cycleMillis(String cycleId) {
+        try {
+            return Long.parseLong(cycleId.substring(cycleId.lastIndexOf('-') + 1));
+        } catch (RuntimeException e) {
+            return 0;
+        }
     }
 
     /** T6-U: set when closure was refused only for a line no kept test answers; the run halts on it. */

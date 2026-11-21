@@ -327,4 +327,18 @@ class RunnableJarGuaranteeTest {
         assertThat(RunnableJarGuarantee.declaredBy("Top", sources)).isTrue();
         assertThat(RunnableJarGuarantee.declaredBy("Main", sources)).as("Main is in a package").isFalse();
     }
+
+    /** T1-GV: the classes the build starts, read from every build file of the tree; a property reference is no class. */
+    @Test
+    void startClassesAreReadFromEveryBuildFile() {
+        Map<String, String> tree = Map.of(
+                "app/pom.xml", "<project><build><plugins><plugin><configuration><archive><manifest>"
+                        + "<mainClass> com.example.screensaver.ScreensaverFrame </mainClass></manifest></archive>"
+                        + "</configuration></plugin></plugins></build></project>",
+                "pom.xml", "<project><properties><mainClass>x</mainClass></properties>"
+                        + "<build><mainClass>${start.class}</mainClass></build></project>",
+                "app/src/main/java/com/example/A.java", "class A { String s = \"<mainClass>no.Such</mainClass>\"; }");
+        assertThat(RunnableJarGuarantee.startClasses(tree)).containsExactlyInAnyOrder("com.example.screensaver.ScreensaverFrame", "x");
+        assertThat(RunnableJarGuarantee.startClasses(Map.of())).isEmpty();
+    }
 }

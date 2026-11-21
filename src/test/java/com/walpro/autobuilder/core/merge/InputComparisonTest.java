@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -215,5 +216,21 @@ class InputComparisonTest {
         assertThat(answering("").screen("s", three)).isNull();
         assertThat(answering("They all fit.").screen("s", three)).isNull();
         assertThat(answering("PAIRS: 1-2").screen("s", List.of("only one"))).isEmpty();
+    }
+
+    /** T1-GV: a removed type's behaviour -- DONE names a file, GONE names none, an unreadable answer is UNKNOWN. */
+    @Test
+    void stillDoneReadsTheVerdictAndTheFile_andAnUnreadableAnswerIsUnknown() {
+        var done = answering("VERDICT: DONE\nWHERE: app/src/main/java/x/Canvas.java\nREASON: the gradient is drawn in paint.")
+                .stillDone("Frame", "Use it", "class Frame {}", Map.of("app/src/main/java/x/Canvas.java", "class Canvas {}"));
+        assertThat(done.verdict()).isEqualTo(InputComparison.StillDone.DONE);
+        assertThat(done.where()).isEqualTo("app/src/main/java/x/Canvas.java");
+        assertThat(done.reason()).isEqualTo("the gradient is drawn in paint.");
+        var gone = answering("VERDICT: GONE\nWHERE: NONE\nREASON: nothing draws it.").stillDone("Frame", null, "o", Map.of());
+        assertThat(gone.verdict()).isEqualTo(InputComparison.StillDone.GONE);
+        assertThat(gone.where()).isNull();
+        assertThat(answering("It is probably still there.").stillDone("Frame", null, "o", Map.of()).verdict())
+                .isEqualTo(InputComparison.StillDone.UNKNOWN);
+        assertThat(answering("").stillDone("Frame", null, "o", Map.of()).verdict()).isEqualTo(InputComparison.StillDone.UNKNOWN);
     }
 }

@@ -261,6 +261,25 @@ public final class RunnableJarGuarantee {
         return jf.getEntry(main.strip().replace('.', '/') + ".class") != null;
     }
 
+    /**
+     * T1-GV: the classes the project's build starts -- every {@code <mainClass>} its build files name, in a tree of
+     * path -> text. Read from the build file, not the jar: the intent check asks what the project is set up to run, and
+     * runs where no jar has been built yet.
+     */
+    public static java.util.Set<String> startClasses(Map<String, String> tree) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        if (tree == null) return out;
+        tree.forEach((path, text) -> {
+            if (path == null || text == null || !(path.equals("pom.xml") || path.endsWith("/pom.xml"))) return;
+            Matcher m = MAIN_CLASS_ELEMENT.matcher(text);
+            while (m.find()) {
+                String fqn = m.group(1).trim();
+                if (!fqn.isEmpty() && !fqn.contains("${")) out.add(fqn);
+            }
+        });
+        return out;
+    }
+
     /** T1-GV: whether the sources declare {@code fqn} -- a type of that simple name in that package. */
     static boolean declaredBy(String fqn, Map<String, String> sources) {
         if (fqn == null || fqn.isBlank() || sources == null) return false;

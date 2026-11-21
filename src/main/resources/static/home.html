@@ -1488,8 +1488,10 @@ function renderPicks() {
       + (p ? '<textarea data-intent="' + esc(t.name) + '" placeholder="What to take from ' + esc(t.name) + '.">' + esc(p.intent) + '</textarea>' : '');
   }).join('') : '<p class="note">No project holds code yet.</p>';
   document.querySelectorAll('[data-pick]').forEach(c => c.onchange = () => {
-    const n = c.dataset.pick, t = projects.find(x => x.name === n);
-    if (c.checked) picked[n] = { intent: 'Use ' + n + ' as it is' + (t && t.seedSummary ? ': ' + t.seedSummary : '.'), runs: false };
+    const n = c.dataset.pick;
+    // T1-GV: no pre-filled intent -- 'Use X as it is' made every brought class a hard requirement of the combined
+    // project; what to take from each project is the person's choice, written out.
+    if (c.checked) picked[n] = { intent: '', runs: false };
     else delete picked[n];
     renderPicks();
   });
@@ -1519,6 +1521,8 @@ $('new-go').onclick = async () => {
     if (!name) missing.push(['a name for the new project', $('new-name')]);
     if (!$('sev-goal').value.trim()) missing.push(['a goal: what the combined project is for', $('sev-goal')]);
     if (Object.keys(picked).length < 2) missing.push(['two or more projects ticked below', $('sev-picks')]);
+    Object.entries(picked).filter(([, p]) => !p.intent.trim()).forEach(([n]) =>
+      missing.push(['what to take from ' + n, document.querySelector('[data-intent="' + CSS.escape(n) + '"]')]));
     if (missing.length) {
       missing.forEach(([, el]) => el.classList.add('missing'));
       missing[0][1].focus();

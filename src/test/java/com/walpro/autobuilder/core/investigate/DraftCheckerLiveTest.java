@@ -24,10 +24,22 @@ import java.util.Map;
  * one sample per draft). Off unless {@code -Dt4fa.check=<corpus.json>} (written by
  * {@code scripts/t4ez_draft_tickets.py --prepare-t4fa}). Asserts nothing: every verdict, citation, objection and probe
  * goes to {@code <corpus>.results.json} for scoring against the rule on the ticket. A source that no longer exists on
- * disk is left out and named in the record.
+ * disk is left out and named in the record. With {@code -Dt4fa.record=<project dir>} (and {@code -Dt4fa.run=<run>})
+ * each verdict is also recorded in that project's decision record (T4-FB).
  */
 @EnabledIfSystemProperty(named = "t4fa.check", matches = ".+")
 class DraftCheckerLiveTest {
+
+    /** A draft's title when it is a JSON object with one, else its first line. */
+    private static String title(ObjectMapper mapper, String draft) {
+        try {
+            JsonNode d = mapper.readTree(draft);
+            if (d.hasNonNull("title")) return d.get("title").asText();
+        } catch (Exception ignored) {
+            // not JSON
+        }
+        return draft.strip().lines().findFirst().orElse("");
+    }
 
     @Test
     void checksEachDraftOfTheCorpus() throws Exception {
@@ -72,8 +84,12 @@ class DraftCheckerLiveTest {
             }
             String verdict = q.hasNonNull("verdict") ? q.get("verdict").asText() : null;
             long t0 = System.currentTimeMillis();
-            DraftChecker.Verdict v = checker.check(q.get("draft").asText(),
-                    new DraftChecker.Sources(sources, tree, q.get("decisions").asText(), verdict), null);
+            DraftChecker.Sources in = new DraftChecker.Sources(sources, tree, q.get("decisions").asText(), verdict);
+            String record = System.getProperty("t4fa.record", "");
+            DraftChecker.Verdict v = record.isEmpty() ? checker.check(q.get("draft").asText(), in, null)
+                    : checker.checkAndRecord(title(mapper, q.get("draft").asText()), q.get("draft").asText(), in, null,
+                    new com.walpro.autobuilder.core.decisions.DecisionRecord(Path.of(record)),
+                    System.getProperty("t4fa.run", "unnamed"));
             System.out.printf("T4-FA check %-8s %-9s objections=%d probes=%d  %ds%n", id, v.outcome(),
                     v.objections().size(), v.investigation().steps().size(), (System.currentTimeMillis() - t0) / 1000);
             rec.put("outcome", v.outcome().name());

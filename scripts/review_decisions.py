@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""M-H: a Claude session reviews the decisions Autobuilder took on its own (T4-FB's record), after the fact.
+
+  python3 scripts/review_decisions.py                      # every project's unreviewed decisions, oldest first
+  python3 scripts/review_decisions.py --all                # with the reviewed ones and their reviews
+  python3 scripts/review_decisions.py --show <id>          # one decision in full
+  python3 scripts/review_decisions.py --review <id> AGREE|DISAGREE|QUESTION "<reason>" [--reviewer <name>]
+
+The record (`<project>/meta/decisions.ndjson`) is Autobuilder's and is only read here. A review is APPENDED to
+`<project>/meta/decision-reviews.ndjson`; nothing is ever rewritten. Projects are the folders under data/.
+"""
+import datetime
+import glob
+import json
+import os
+import sys
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+RECORD = "meta/decisions.ndjson"
+REVIEWS = "meta/decision-reviews.ndjson"
+VERDICTS = ("AGREE", "DISAGREE", "QUESTION")
+
+
+def lines(path):
+    if not os.path.exists(path):
+        return []
+    out = []
+    for line in open(path, encoding="utf-8"):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            pass  # a torn line stays as it is
+    return out
+
+
+def projects(root=None):
+    base = os.path.join(root or ROOT, "data")
+    return sorted(os.path.dirname(os.path.dirname(p)) for p in glob.glob(os.path.join(base, "*", RECORD)))
+
+
+def load(root=None):
+    """Every decision with its project and its reviews, oldest first."""
+    out = []
+    for proj in projects(root):
+        reviews = {}
+        for r in lines(os.path.join(proj, REVIEWS)):
+            reviews.setdefault(r.get("decision"), []).append(r)
+        for e in lines(os.path.join(proj, RECORD)):
+            out.append({"project": os.path.basename(proj), "dir": proj, "entry": e,
+                        "reviews": reviews.get(e.get("id"), [])})
+    return sorted(out, key=lambda d: d["entry"].get("at", ""))
+
+
+def short(d):
+    e = d["entry"]
+    chk = (e.get("checker") or {}).get("outcome", "-")
+    rv = ", ".join(r["verdict"] for r in d["reviews"]) or "unreviewed"
+    return f"{e.get('id')}  {e.get('at', '')[:19]}  {d['project']}  {e.get('kind')}  checker={chk}  [{rv}]\n    on: {e.get('on')}"
+
+
+def full(d):
+    e = d["entry"]
+    out = [short(d), f"    run: {e.get('run')}   revises: {e.get('revises')}", "    decision:"]
+    out += ["      " + l for l in str(e.get("decision")).splitlines()]
+    out.append(f"    why: {e.get('why')}")
+    for r in e.get("read") or []:
+        out.append(f"    read {'ok ' if r.get('holds') else 'NOT'} {r.get('source')}:{r.get('line')}: {str(r.get('text'))[:200]}")
+    for o in (e.get("checker") or {}).get("objections") or []:
+        out.append("    objection: " + o.replace("\n", " ")[:300])
+    for r in d["reviews"]:
+        out.append(f"    REVIEW {r['verdict']} by {r.get('reviewer')} at {r.get('at', '')[:19]}: {r.get('reason')}")
+    return "\n".join(out)
+
+
+def review(decision_id, verdict, reason, reviewer, root=None):
+    if verdict not in VERDICTS:
+        raise SystemExit(f"verdict must be one of {VERDICTS}")
+    if not reason.strip():
+        raise SystemExit("a review gives its reason")
+    match = [d for d in load(root) if d["entry"].get("id") == decision_id]
+    if not match:
+        raise SystemExit(f"no decision {decision_id}")
+    rec = {"decision": decision_id, "verdict": verdict, "reason": reason.strip(), "reviewer": reviewer,
+           "at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    with open(os.path.join(match[0]["dir"], REVIEWS), "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    return rec
+
+
+def main(argv):
+    reviewer = argv[argv.index("--reviewer") + 1] if "--reviewer" in argv else "claude-session"
+    if "--review" in argv:
+        i = argv.index("--review")
+        print(json.dumps(review(argv[i + 1], argv[i + 2].upper(), argv[i + 3], reviewer)))
+        return
+    if "--show" in argv:
+        did = argv[argv.index("--show") + 1]
+        for d in load():
+            if d["entry"].get("id") == did:
+                print(full(d))
+        return
+    ds = load()
+    shown = ds if "--all" in argv else [d for d in ds if not d["reviews"]]
+    for d in shown:
+        print(short(d))
+    print(f"{len(shown)} shown; {sum(1 for d in ds if not d['reviews'])} of {len(ds)} unreviewed")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

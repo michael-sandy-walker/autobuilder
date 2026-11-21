@@ -197,6 +197,61 @@ class DraftCheckerTest {
         assertThat(DraftChecker.objection(DraftChecker.parse(answer.formatted("KEEP")), sources(null, null))).isNull();
     }
 
+    /** T4-FB: one checked draft, one entry -- kept as a proposal, the checker's outcome and objections beside it. */
+    @Test
+    void checkingADraftRecordsExactlyOneDecision_andTheCheckerAnnotatesWithoutDropping(@TempDir Path project) {
+        replies("""
+                        #Answer
+                        VERDICT: DROP
+                        RESTS ON:
+                        - autobuilder.log 9: "the external check was wrong"
+                        REASON: r""",
+                """
+                        #Answer
+                        VERDICT: DROP
+                        RESTS ON:
+                        - autobuilder.log 2: "21:57 goal fulfilled"
+                        REASON: the loop finished.""");
+        var record = new com.walpro.autobuilder.core.decisions.DecisionRecord(project);
+
+        var v = new DraftChecker(new LogInvestigator(llm)).checkAndRecord("Closure ignores the spec", "the draft",
+                sources(null, null), null, record, "run-7");
+
+        assertThat(v.outcome()).isEqualTo(DraftChecker.Outcome.DROP);
+        assertThat(record.entries()).singleElement().satisfies(e -> {
+            assertThat(e.kind()).isEqualTo(com.walpro.autobuilder.core.decisions.DecisionRecord.Kind.DRAFT_CHECKED);
+            assertThat(e.on()).isEqualTo("Closure ignores the spec");
+            assertThat(e.decision()).startsWith("kept as a proposal, as drafted:").contains("the draft");
+            assertThat(e.checker().outcome()).isEqualTo("DROP");
+            assertThat(e.checker().objections()).singleElement().asString().contains("is not in autobuilder.log");
+            assertThat(e.read()).singleElement().satisfies(r -> assertThat(r.holds()).isTrue());
+            assertThat(e.run()).isEqualTo("run-7");
+        });
+    }
+
+    /** Measured 2026-11-21 (the first reviewed entry): "not in project" was neither checked nor shown as unchecked. */
+    @Test
+    void aClaimOfAbsenceAboutASourceThatDoesNotExist_isSentBack_andNeverRecordedAsHolding(@TempDir Path project) {
+        String answer = """
+                #Answer
+                VERDICT: DROP
+                RESTS ON:
+                - autobuilder.log 2: "21:57 goal fulfilled"
+                NOT IN:
+                - project: "The one class to change is StuckLedger"
+                REASON: r""";
+        assertThat(DraftChecker.objection(DraftChecker.parse(answer.substring(answer.indexOf("VERDICT"))),
+                sources(null, null))).contains("There is no source named project");
+
+        replies(answer, answer, answer);
+        var record = new com.walpro.autobuilder.core.decisions.DecisionRecord(project);
+        var v = new DraftChecker(new LogInvestigator(llm)).checkAndRecord("t", "d", sources(null, null), null, record, "r");
+
+        assertThat(v.outcome()).isEqualTo(DraftChecker.Outcome.UNCHECKED);
+        assertThat(record.entries().get(0).read()).filteredOn(r -> r.text().startsWith("NOT IN"))
+                .singleElement().satisfies(r -> assertThat(r.holds()).isFalse());
+    }
+
     @Test
     void anAnswerWithoutAVerdictOrWithoutCitations_isSentBack() {
         var none = DraftChecker.parse("It looks fine to me.");

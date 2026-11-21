@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.investigate;
 
+import com.walpro.autobuilder.core.decisions.DecisionRecord;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -96,6 +97,31 @@ public class DraftChecker {
             outcome = Outcome.UNCHECKED;
         }
         return new Verdict(outcome, p.reason, restsOn, notIn, p.corrected, objections, inv);
+    }
+
+    /**
+     * T4-FB: checks the draft and records the decision -- exactly one entry. The checker annotates and does not drop
+     * (T4-FA, 2026-11-21: measured not fit to drop on its own): the draft is kept as a proposal, corrected when the
+     * checker corrected it, with the checker's outcome, citations and objections beside it for the review.
+     *
+     * @param on what the draft is about, as a reader of the record should see it (its title)
+     */
+    public Verdict checkAndRecord(String on, String draft, Sources in, String cycleId,
+                                  DecisionRecord record, String run) {
+        Verdict v = check(draft, in, cycleId);
+        var read = new ArrayList<DecisionRecord.Read>();
+        v.restsOn().forEach(c -> read.add(new DecisionRecord.Read(
+                c.source(), c.line(), c.text(), c.holds())));
+        // a claim of absence holds when its source exists and does not have the words
+        v.notIn().forEach(c -> read.add(new DecisionRecord.Read(
+                c.source(), c.line(), "NOT IN: " + c.text(), c.line() != UNKNOWN_SOURCE && !c.holds())));
+        String kept = v.outcome() == Outcome.CORRECT && v.corrected() != null
+                ? "kept as a proposal, as the checker corrected it:\n" + v.corrected()
+                : "kept as a proposal, as drafted:\n" + draft.strip();
+        record.append(run, DecisionRecord.Kind.DRAFT_CHECKED, on, kept,
+                v.reason(), read, new DecisionRecord.Check(
+                        v.outcome().name(), v.objections()), null);
+        return v;
     }
 
     static String question(String draft, Sources in) {
@@ -255,7 +281,14 @@ public class DraftChecker {
         }
         for (Citation c : p.notIn) {
             Lines src = source(c.source(), in);
-            if (src == null || !checkable(c.text())) continue;
+            if (src == null) {
+                // a claim of absence about a source that does not exist was never checked (measured 2026-11-21)
+                wrong.add("There is no source named " + c.source() + ", so \"" + cut(c.text()) + "\" cannot be "
+                        + "missing from it. The sources are: " + String.join(", ", in.sources().keySet())
+                        + ", and the project's files by path.");
+                continue;
+            }
+            if (!checkable(c.text())) continue;
             int at = src.find(c.text());
             if (at >= 0) {
                 wrong.add("You say " + c.source() + " does not contain \"" + cut(c.text()) + "\", but it does, at line "
@@ -280,9 +313,12 @@ public class DraftChecker {
         return wrong.isEmpty() ? null : String.join("\n", wrong);
     }
 
+    /** The line of a citation whose source does not exist. */
+    static final int UNKNOWN_SOURCE = -1;
+
     private static Citation look(Citation c, Sources in) {
         Lines src = source(c.source(), in);
-        if (src == null) return new Citation(c.source(), c.text(), false, c.line());
+        if (src == null) return new Citation(c.source(), c.text(), false, UNKNOWN_SOURCE);
         int at = checkable(c.text()) ? src.find(c.text()) : c.line();
         return new Citation(c.source(), c.text(), at >= 0, at >= 0 ? at : c.line());
     }

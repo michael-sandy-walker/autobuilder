@@ -113,6 +113,18 @@ public class LogInvestigator {
      */
     public Investigation investigate(String question, Map<String, List<String>> logs, java.nio.file.Path projectRoot,
                                      int probes, String cycleId) {
+        return investigate(question, logs, projectRoot, probes, cycleId, answer -> null, 0);
+    }
+
+    /**
+     * T4-FA: as above, but an answer is not taken as it comes. {@code answerCheck} reads it against its sources and
+     * returns an objection (what does not hold, and where the source says otherwise) or null to accept it. An
+     * objection goes back into the same conversation, the model probes on or answers again, and every objection is
+     * kept as a step. After {@code maxObjections} the next answer is returned as it is -- the caller checks it again.
+     */
+    public Investigation investigate(String question, Map<String, List<String>> logs, java.nio.file.Path projectRoot,
+                                     int probes, String cycleId, java.util.function.UnaryOperator<String> answerCheck,
+                                     int maxObjections) {
         ProjectTree tree = projectRoot == null || !java.nio.file.Files.isDirectory(projectRoot) ? null
                 : new ProjectTree(projectRoot);
         List<Message> conversation = new ArrayList<>();
@@ -120,6 +132,7 @@ public class LogInvestigator {
         conversation.add(new Message("user", opening(question, logs, tree, probes)));
         List<Step> steps = new ArrayList<>();
         try (var scope = LlmCallContext.scope("log-investigator", cycleId)) {
+            int objections = 0;
             for (int left = probes; left > 0; left--) {
                 String reply = ask(conversation);
                 if (reply == null) return new Investigation(question, steps, null, false);
@@ -127,7 +140,14 @@ public class LogInvestigator {
                 Matcher answer = ANSWER.matcher(reply);
                 Matcher probe = PROBE.matcher(reply);
                 if (answer.find() && !probe.find()) {
-                    return new Investigation(question, steps, answer.group(1).strip(), true);
+                    String text = answer.group(1).strip();
+                    String objection = objections < maxObjections ? answerCheck.apply(text) : null;
+                    if (objection == null) return new Investigation(question, steps, text, true);
+                    objections++;
+                    steps.add(new Step("(answer not accepted)", objection));
+                    conversation.add(new Message("user", objection + "\n\n(" + (left - 1)
+                            + " probes left; probe again or reply with a corrected #Answer)"));
+                    continue;
                 }
                 probe.reset();
                 String result;
@@ -143,12 +163,18 @@ public class LogInvestigator {
                 conversation.add(new Message("user", result + "\n\n(" + (left - 1) + " probes left)"));
             }
             conversation.add(new Message("user", "No probes left. Reply with #Answer from what your probes showed."));
-            String last = ask(conversation);
-            Matcher answer = last == null ? null : ANSWER.matcher(last);
-            if (answer != null && answer.find()) {
-                return new Investigation(question, steps, answer.group(1).strip(), true);
+            while (true) {
+                String last = ask(conversation);
+                Matcher answer = last == null ? null : ANSWER.matcher(last);
+                if (answer == null || !answer.find()) return new Investigation(question, steps, null, false);
+                String text = answer.group(1).strip();
+                String objection = objections < maxObjections ? answerCheck.apply(text) : null;
+                if (objection == null) return new Investigation(question, steps, text, true);
+                objections++;
+                steps.add(new Step("(answer not accepted)", objection));
+                conversation.add(new Message("assistant", last));
+                conversation.add(new Message("user", objection + "\n\nNo probes left. Reply with a corrected #Answer."));
             }
-            return new Investigation(question, steps, null, false);
         }
     }
 

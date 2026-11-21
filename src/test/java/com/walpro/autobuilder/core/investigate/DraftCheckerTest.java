@@ -1,0 +1,207 @@
+package com.walpro.autobuilder.core.investigate;
+
+import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.client.dto.ChatResponse;
+import com.walpro.autobuilder.client.dto.Message;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+import org.springframework.http.ResponseEntity;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * T4-FA: a draft's verdict is accepted only when what it cites holds in the source it names -- a quote must be
+ * there, words said to be missing must not be. The cases are the two faults measured on 2026-11-18.
+ */
+class DraftCheckerTest {
+
+    private static final List<String> DIGEST = List.of(
+            "TICKET (the operator's text the run was given):",
+            "Keep the ledger's order. The one class to change is StuckLedger.",
+            "Write the tests yourself.");
+    private static final List<String> LOG = List.of(
+            "21:56 OBJECTIVE MET -- the whole suite passes on the tree as merged",
+            "21:57 goal fulfilled");
+
+    private final LLMClient llm = mock(LLMClient.class);
+
+    private void replies(String... texts) {
+        List<ResponseEntity<ChatResponse>> rs = new ArrayList<>();
+        for (String t : texts) {
+            ChatResponse r = new ChatResponse();
+            ChatResponse.Choice c = new ChatResponse.Choice();
+            c.setMessage(new Message("assistant", t));
+            r.setChoices(List.of(c));
+            rs.add(ResponseEntity.ok(r));
+        }
+        when(llm.ask(anyList())).thenReturn(rs.get(0), rs.subList(1, rs.size()).toArray(ResponseEntity[]::new));
+    }
+
+    private DraftChecker.Sources sources(Path tree, String verdict) {
+        return new DraftChecker.Sources(Map.of("digest.txt", DIGEST, "autobuilder.log", LOG), tree, null, verdict);
+    }
+
+    @Test
+    void wordsSaidToBeMissingThatAreThere_goBackWithTheLine_andTheCorrectedVerdictStands() {
+        replies("""
+                        #Answer
+                        VERDICT: DROP
+                        RESTS ON:
+                        - digest.txt 1: "TICKET (the operator's text the run was given):"
+                        NOT IN:
+                        - digest.txt: "The one class to change is StuckLedger"
+                        REASON: the ticket never says so.""",
+                """
+                        #Answer
+                        VERDICT: KEEP
+                        RESTS ON:
+                        - digest.txt 2: "The one class to change is **StuckLedger**."
+                        NOT IN:
+                        REASON: the ticket names one class; the loop extracted another file.""");
+
+        var v = new DraftChecker(new LogInvestigator(llm)).check("draft", sources(null, null), null);
+
+        assertThat(v.outcome()).isEqualTo(DraftChecker.Outcome.KEEP);
+        assertThat(v.objections()).singleElement().asString()
+                .contains("does not contain", "but it does, at line 2", "The one class to change is StuckLedger");
+        assertThat(v.restsOn()).singleElement().satisfies(c -> {
+            assertThat(c.holds()).isTrue();
+            assertThat(c.line()).isEqualTo(2);
+        });
+        assertThat(v.investigation().steps()).extracting(LogInvestigator.Step::probe).contains("(answer not accepted)");
+    }
+
+    /** The measured case: the words were looked for in the decisions, but the run's summary holds them. */
+    @Test
+    void wordsMissingFromTheSourceNamedButInAnother_areShownWhereTheyAre_evenAfterTheProbesRanOut() {
+        replies("#Probe search autobuilder.log StuckLedger",
+                """
+                        #Answer
+                        VERDICT: DROP
+                        RESTS ON:
+                        - autobuilder.log 2: "21:57 goal fulfilled"
+                        NOT IN:
+                        - roadmap.md: "The one class to change is StuckLedger"
+                        REASON: no source holds the ticket's words.""",
+                """
+                        #Answer
+                        VERDICT: KEEP
+                        RESTS ON:
+                        - digest.txt 2: "The one class to change is StuckLedger."
+                        REASON: it does.""");
+        var in = new DraftChecker.Sources(Map.of("digest.txt", DIGEST, "autobuilder.log", LOG,
+                "roadmap.md", List.of("- [x] T1: something else")), null, "roadmap.md", null);
+        var inv = new LogInvestigator(llm).investigate("q", in.sources(), null, 1, null,
+                a -> DraftChecker.objection(DraftChecker.parse(a), in), 2);
+
+        assertThat(inv.answer()).startsWith("VERDICT: KEEP");
+        assertThat(inv.steps()).last().satisfies(s -> assertThat(s.result())
+                .contains("is not in roadmap.md, but it is in digest.txt at line 2"));
+    }
+
+    @Test
+    void aVerdictThatStillCitesWhatIsNotThere_isUnchecked_andTheDraftIsNotDropped() {
+        String invented = """
+                #Answer
+                VERDICT: DROP
+                RESTS ON:
+                - autobuilder.log 9: "the external check was wrong"
+                REASON: the loop says so.""";
+        replies(invented, invented, invented);
+
+        var v = new DraftChecker(new LogInvestigator(llm)).check("draft", sources(null, null), null);
+
+        assertThat(v.outcome()).isEqualTo(DraftChecker.Outcome.UNCHECKED);
+        assertThat(v.kept()).isTrue();
+        assertThat(v.objections()).hasSize(DraftChecker.MAX_OBJECTIONS)
+                .allSatisfy(o -> assertThat(o).contains("is not in autobuilder.log"));
+    }
+
+    @Test
+    void aQuoteFromAProjectFile_isLookedUpInTheFileAsItIsNow_evenCitedWithoutItsDirectories(@TempDir Path tree)
+            throws Exception {
+        Path f = tree.resolve("src/test/java/x/LabelSpecTest.java");
+        Files.createDirectories(f.getParent());
+        Files.writeString(f, "class LabelSpecTest {\n  void t() { assertThat(pantry.labelOf(\"EA-1\")).isEqualTo(\"Flour\"); }\n}\n");
+        replies("""
+                #Answer
+                VERDICT: KEEP
+                RESTS ON:
+                - LabelSpecTest.java 2: "assertThat(pantry.labelOf("EA-1")).isEqualTo("Flour")"
+                REASON: the test value-asserts.""");
+
+        var v = new DraftChecker(new LogInvestigator(llm)).check("draft", sources(tree, null), null);
+
+        assertThat(v.outcome()).isEqualTo(DraftChecker.Outcome.KEEP);
+        assertThat(v.objections()).isEmpty();
+        assertThat(v.restsOn().get(0).holds()).isTrue();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theOutsideVerdictIsAFixedFact_andItsAbsenceIsSaid() {
+        replies("#Answer\nVERDICT: KEEP\nRESTS ON:\n- autobuilder.log 2: \"21:57 goal fulfilled\"\nREASON: r");
+        new DraftChecker(new LogInvestigator(llm)).check("the draft text", sources(null, "SMOKE: 2/14"), null);
+        ArgumentCaptor<List<Message>> sent = ArgumentCaptor.forClass(List.class);
+        verify(llm).ask(sent.capture());
+        String opening = sent.getValue().get(1).getContent();
+        assertThat(opening).contains("FIXED FACT", "SMOKE: 2/14", "Never drop a draft because the loop's own log",
+                "the draft text", "VERDICT: KEEP or CORRECT or DROP");
+
+        assertThat(DraftChecker.question("d", sources(null, null))).contains("No outside verdict was recorded")
+                .doesNotContain("FIXED FACT");
+    }
+
+    @Test
+    void parsesTheFormLooselyAsModelsWriteIt() {
+        var p = DraftChecker.parse("""
+                **VERDICT:** CORRECT
+                **RESTS ON:**
+                * `autobuilder.log`:1: "OBJECTIVE MET ... as merged"
+                - digest.txt line 3: Write the tests yourself.
+                NOT IN:
+                REASON: half right.
+                CORRECTED: the gate read the loop's own suite only.""");
+        assertThat(p.outcome()).isEqualTo(DraftChecker.Outcome.CORRECT);
+        assertThat(p.restsOn()).extracting(DraftChecker.Citation::source).containsExactly("autobuilder.log", "digest.txt");
+        assertThat(p.restsOn()).extracting(DraftChecker.Citation::line).containsExactly(1, 3);
+        assertThat(p.notIn()).isEmpty();
+        assertThat(p.corrected()).isEqualTo("the gate read the loop's own suite only.");
+        assertThat(DraftChecker.objection(p, sources(null, null))).isNull();
+    }
+
+    @Test
+    void severalQuotesInOneItem_areEachLookedUp_andOnlyADropIsToldWhereMissingWordsAre() {
+        String answer = """
+                VERDICT: %s
+                RESTS ON:
+                - autobuilder.log 2: "21:57 goal fulfilled"
+                NOT IN:
+                - autobuilder.log: "The one class to change is StuckLedger", "nothing like this anywhere"
+                REASON: r""";
+        var drop = DraftChecker.parse(answer.formatted("DROP"));
+        assertThat(drop.notIn()).extracting(DraftChecker.Citation::text)
+                .containsExactly("The one class to change is StuckLedger", "nothing like this anywhere");
+        assertThat(DraftChecker.objection(drop, sources(null, null))).contains("but it is in digest.txt at line 2");
+        assertThat(DraftChecker.objection(DraftChecker.parse(answer.formatted("KEEP")), sources(null, null))).isNull();
+    }
+
+    @Test
+    void anAnswerWithoutAVerdictOrWithoutCitations_isSentBack() {
+        var none = DraftChecker.parse("It looks fine to me.");
+        assertThat(DraftChecker.objection(none, sources(null, null))).contains("no verdict");
+        var bare = DraftChecker.parse("VERDICT: DROP\nREASON: design.");
+        assertThat(DraftChecker.objection(bare, sources(null, null))).contains("RESTS ON is empty");
+    }
+}

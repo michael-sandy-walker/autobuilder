@@ -495,8 +495,29 @@ def prepare_decisions(suffix=""):
     print(f"{len(out)} questions -> {path}; sources per question: {list(out[0]['logs'])}")
 
 
+def prepare_t4fa():
+    """T4-FA: the 19 drafts already checked once (arm 1's 14, F1 v2's 3, F2 v2's 2), as DraftChecker's input --
+    the draft, the same sources as the decisions check, the decisions' source name, and the outside verdict taken
+    from the digest's EXTERNAL VERDICT section (none for arm 1: its digest has no such section)."""
+    base = os.path.expanduser("~/.autobuilder/t4ez/check-inputs")
+    out = []
+    for f in ("corpus-decisions.json", "corpus-decisions-v2.json"):
+        for q in json.load(open(os.path.join(base, f))):
+            draft = q["question"].split("DRAFT:\n", 1)[1].split("\n\nYour #Answer", 1)[0]
+            dg = open(q["logs"]["digest.txt"]).read()
+            m = re.search(r"EXTERNAL VERDICT[^\n]*\n(.*?)\n\s*\n", dg, re.S)
+            out.append({"id": q["id"], "draft": draft, "logs": q["logs"], "tree": q["tree"],
+                        "decisions": "roadmap.md", "verdict": m.group(1).strip() if m else None})
+    path = os.path.join(base, "corpus-t4fa.json")
+    json.dump(out, open(path, "w"), indent=1)
+    print(f"{len(out)} drafts -> {path}; with an outside verdict: {[o['id'] for o in out if o['verdict']]}")
+
+
 def main():
     global VARIANT
+    if "--prepare-t4fa" in sys.argv:
+        prepare_t4fa()
+        return
     if "--variant" in sys.argv:
         VARIANT = sys.argv[sys.argv.index("--variant") + 1]
     only = [sys.argv[sys.argv.index("--case") + 1]] if "--case" in sys.argv else None

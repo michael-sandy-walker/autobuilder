@@ -17,7 +17,7 @@ Restamp a line the day you re-check it against its file.
 - `roadmap.md` — backlog and ticket bodies (source of truth). (reviewed 2026-11-21)
 - `tier_definitions.md` — tier meanings. (reviewed 2026-09-08)
 ## Meta / Process (YOU+ME work, not the product)
-- `meta_process.md` — how YOU+ME divide/sequence/staff work; "Model" = which Claude runs a session. (reviewed 2026-10-20)
+- `meta_process.md` — how YOU+ME divide/sequence/staff work; "Model" = which Claude runs a session. (reviewed 2026-11-21)
 - `refactoring_notes.md` -- review findings per class, not a queue; BEFORE changing a class, read its entry and fold in what fits the ticket. (reviewed 2026-11-21)
 ## Project insights
 Direction and orientation:

@@ -192,3 +192,22 @@ overall development too much regarding the capabilities of the local model."
     prose fallback for any ticket not yet carrying a kind") from its dead-dependency check -- by 2026-10-20 it
     misread 11 built tickets, and every warning it alone raised was false. Its other use (skipping the
     residual warning on a body that declines its build) stays.
+
+## M-H -- A Claude session reviews Autobuilder's own decisions, after the fact
+
+- [ ] **M-H: when Autobuilder creates, changes or closes our tickets and writes our memory on its own (T4-EZ), a Claude
+  session reviews its decision record and appends a verdict -- semi in the loop, never a gate.** -- **filed 2026-11-21
+  (Opus 5.5, session 44) at the user's word ("maybe it's good to have you semi in the loop for that? Like ChatGPT already
+  proposed with the Autobuilder/YOU+ME/observatory?").**
+  - **Why on this axis:** the review is how we work, not what the product does
+    ([[feedback-process-apart-from-product]]). Autobuilder must run fully locally ([[project-local-first-constraint]]);
+    it never calls or waits for the reviewer.
+  - **The practice:** at the start of a session, after orientation, read the decisions recorded since the last review
+    (the Observatory's view of `T4-FB`'s record); for each, append one verdict beside it -- agree, disagree with the
+    reason, or a question -- and never edit Autobuilder's own entry. A ticket it closed that the review disagrees with
+    is reopened by APPENDING the reasons to the ticket (as Autobuilder appends), and the reopening is itself a recorded
+    case. Read the area's recorded decisions before disagreeing ([[feedback-options-before-building-and-stop-weak-batches]]).
+  - **What it feeds:** every disagreement is a case for `T4-FA` (the checker): its conclusion, the objection, who
+    turned out right. The review thins out as agreement holds -- measured, not assumed.
+  - **DoD:** `T4-FB` exists and a session has reviewed one real batch of Autobuilder's decisions this way; the
+    agreement count is visible (Observatory or a script); the practice line is in the orientation steps.

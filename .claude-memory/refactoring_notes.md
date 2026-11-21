@@ -155,3 +155,18 @@ behaviour change with no measured benefit, and some findings are false (T1-GW's 
   `WARNING` 0 (November) -- about 1.5% of findings pass; 836 of 913 observation blocks carry only
   the analysis' one-line message. Effectively the block forwards the message. Suggested before any
   change: a paired replay of planner prompts with and without the findings the filter drops.
+
+## `LLMClient` -- `src/main/java/com/walpro/autobuilder/client/LLMClient.java`
+
+- 2026-11-21 -- every user prompt is logged in full at INFO (`[USR]`, the user-role branch of the
+  conversation logging), the answers too (`[LLM RESPONSE]`). In the T1-GV rerun
+  (`data/gradient-flower-field-2`, a 405-line Java project) the log held 22,215 lines after one
+  cycle and 173 model calls: 72% prompt text, 6% answers, 764 actual log statements -- the
+  log's size follows the prompt machinery, not the project. The user asked whether this is
+  overkill for so small a code base. **Careful before changing it:** the full prompts in
+  `autobuilder.log` are the replay corpus -- `scripts/prompt_block_report.py` reads `[USR]`, and
+  every paired replay in session 44 (T5-BZ, T1-GW, T1-GV) was rebuilt from them, with fidelity
+  checked against the logged answers. Suggested: write the full prompt and answer to a separate
+  per-run file (e.g. `logs/prompts.ndjson`: role, cycle, digest, text) and keep one line per call
+  in the main log (role, prompt digest, size, duration); move the readers to the new file in the
+  same change.

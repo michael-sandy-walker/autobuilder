@@ -373,8 +373,8 @@
 
 ## Tier 4 — New systems (116)
 
-- [ ] `T4-FA` -- The checker: Autobuilder judges its own drafts and conclusions critically before acting (T4-EZ slice 1); rule fixed on the existing draft corpus; filed 2026-11-21 at the user's word
-- [ ] `T4-FB` -- The decision record: every autonomous decision leaves one append-only entry with a place for a review (T4-EZ slice 2); filed 2026-11-21 at the user's word
+- [ ] `T4-FA` -- The checker: Autobuilder judges its own drafts and conclusions critically before acting (T4-EZ slice 1); rule fixed on the existing draft corpus; filed 2026-11-21 at the user's word; built and measured NOT MET 2026-11-21, annotates only
+- [~] `T4-FB` -- The decision record: every autonomous decision leaves one append-only entry with a place for a review (T4-EZ slice 2); filed 2026-11-21 at the user's word; built 2026-11-21 for the checker path, first review appended
 - [x] `T4-DH` — A build that fails because a DECLARED dependency cannot be RESOLVED is classified UNKNOWN, so the only repair is the model guessing another version — measured 29 failures / 6 invented coordinates in one run, the same one re-proposed 9x; CLOSED 2026-08-28: repository interface (versionsOf -> PRESENT/ABSENT/UNKNOWN) + DEPENDENCY_NOT_RESOLVABLE classified ahead of the cascades + a resolver that removes or re-pins; UNKNOWN never deletes; true population was 26 coordinates across 22 artifacts, not 6 — Maven emits two wordings and the list form is the commoner
 - [x] `T4-DN` — The boot gate discards the launcher's own refusal because it carries no ERROR keyword — 70 work items said "logged nothing diagnostic" about a jar whose output named the defect (`no main manifest attribute`); FIXED 2026-08-28, anti-chatter rule preserved for running processes
 - [x] `T4-DO` — Nothing guarantees the artifact can RUN: packaging worked only as a side effect of the ecosystem template, and removing it turned a guarantee into a coin-flip (boot-failed 2/26 before, 1 of 2 after; the other run wrote the plugin unprompted at cycle 2) — the fix must be a question, not another template

@@ -102,3 +102,10 @@ a STARTING rule, to widen step by step with demonstrated competence, not the end
 [[project-introspection-as-north-star]] (the destination), [[project-living-project-vision]], [[project-cross-run-knowledge-base]],
 [[project-t4dy-meta-layer-design-note]], [[project-pattern-recognition-design-note]] (a pattern is worth recognizing
 only if it predicts something), [[project-t4ez-measurements]] (the record), [[reference-observatory]].
+
+**2026-11-21 (session 44): the open questions are answered -- as a principle.** Autobuilder decides for itself which
+memories it reads, where a draft appears and what it extracts; it may create, change and close our roadmap tickets
+without a go, and write memory appending first; "monitored reasonably" = a Claude session reviews its decision record
+after the fact (never a gate; process, not product -- local-first). This note predates that: where it assumes the
+user picks or approves, the ticket's 2026-11-21 entries win. Slices: `T4-FA` (the checker, first), `T4-FB` (the
+decision record), `M-H` (the review practice). See [[project-resume-state]] session 44.

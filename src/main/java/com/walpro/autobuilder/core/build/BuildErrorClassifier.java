@@ -17,6 +17,12 @@ public final class BuildErrorClassifier {
         DEPENDENCY_NOT_RESOLVABLE,
         CANNOT_FIND_SYMBOL,
         PACKAGE_DOES_NOT_EXIST,
+        /**
+         * T2-FF: a generic call's type parameter is fixed by one part of a statement and contradicted by another
+         * ("inference variable T has incompatible bounds"). Before 2026-11-22 it fell to UNKNOWN, so no deterministic
+         * fix could ever run on it -- half of all probe failures over 111 runs carried it.
+         */
+        INFERENCE_CONFLICT,
         UNKNOWN
     }
 
@@ -53,7 +59,7 @@ public final class BuildErrorClassifier {
     public static Category defaultCategoryFor(Kind kind) {
         return switch (kind) {
             case MISSING_POM, PACKAGE_DOES_NOT_EXIST, DEPENDENCY_NOT_RESOLVABLE -> Category.CONFIG_FIXABLE;
-            case CANNOT_FIND_SYMBOL -> Category.SOURCE_FIXABLE;
+            case CANNOT_FIND_SYMBOL, INFERENCE_CONFLICT -> Category.SOURCE_FIXABLE;
             case UNKNOWN -> Category.UNKNOWN;
         };
     }
@@ -155,8 +161,20 @@ public final class BuildErrorClassifier {
             ));
         }
 
+        // T2-FF: after the symbol and package kinds -- a missing type is the cause, a conflict it produces the cascade.
+        if (INFERENCE_CONFLICT_PATTERN.matcher(plain).find()) {
+            return new Classification(Kind.INFERENCE_CONFLICT, List.of(
+                    "Every generic call's type is consistent across the statement it is in",
+                    "mvn compile exits 0 with no errors"
+            ));
+        }
+
         return unknown();
     }
+
+    /** T2-FF: javac's wording of a generic call whose type parameter one part fixes and another contradicts. */
+    public static final Pattern INFERENCE_CONFLICT_PATTERN = Pattern.compile(
+            "incompatible types: inference variable \\w+ has incompatible bounds");
 
     private static Classification unknown() {
         return new Classification(Kind.UNKNOWN, List.of(
@@ -178,7 +196,7 @@ public final class BuildErrorClassifier {
             case DEPENDENCY_NOT_RESOLVABLE -> unresolvableCoordinates(plain).stream().findFirst();
             case PACKAGE_DOES_NOT_EXIST -> firstMatch(PACKAGE_DOES_NOT_EXIST_PATTERN, plain);
             case CANNOT_FIND_SYMBOL -> firstMatch(CANNOT_FIND_SYMBOL_PATTERN, plain);
-            case MISSING_POM, UNKNOWN -> Optional.empty();
+            case MISSING_POM, INFERENCE_CONFLICT, UNKNOWN -> Optional.empty();
         };
     }
 

@@ -50,10 +50,19 @@ public final class CompileDiagnosticPromptBlock {
         // most frequent rejected-candidate error in the archive (605 of 1233 probe failures).
         // T2-FF names the two admissible repairs and deliberately chooses neither: which one is
         // right is a design call about the artifact, not something a hint can know.
+        // T2-FF field, 2026-11-22_16-06-49: the first wording named only the declared type, the model widened the
+        // method's return type in five attempts running, and the error stood every time -- the type was fixed by an
+        // earlier call in the same expression, which the declared type cannot reach. Both sources are named now,
+        // with the repairs that fit each; still none is chosen.
         HINTS.put("inference variable",
-                "the branches of one method or expression produce different types (the bounds in "
-                        + "parentheses name them). Either widen the declared type so both branches fit, "
-                        + "or make the failing branch throw instead of returning a different body.");
+                "a generic call's type is fixed by one part of the statement and contradicted by another (the "
+                        + "bounds in parentheses name both types). Find what fixes it. If it is the type the value "
+                        + "goes to (the method's declared return type, a variable's type), widen that type or make "
+                        + "the failing branch throw. If it is an EARLIER CALL IN THE SAME EXPRESSION -- e.g. "
+                        + "x.map(...) fixing the type before .orElse(...) supplies a different one -- widening the "
+                        + "method's declared type does NOT help: split the expression into statements that each "
+                        + "return their own value, state the common type on the call that fixes it, or make the "
+                        + "failing branch throw.");
         HINTS.put("incompatible types",
                 "declared return type and `return` expression generic parameters must match.");
         HINTS.put("cannot be applied to",

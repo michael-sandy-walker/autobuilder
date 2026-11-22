@@ -302,8 +302,8 @@ class CompileDiagnosticPromptBlockTest {
 
         assertThat(block)
                 .contains("equality constraints: org.acme.kit.Widget; lower bounds: java.util.Map<K,V>")
-                .contains("Hint: the branches of one method or expression produce different types")
-                .contains("widen the declared type").contains("throw")
+                .contains("Hint: a generic call's type is fixed by one part of the statement and contradicted by another")
+                .contains("EARLIER CALL IN THE SAME EXPRESSION").contains("widen that type").contains("throw")
                 .doesNotContain("declared return type and `return` expression");
     }
 }

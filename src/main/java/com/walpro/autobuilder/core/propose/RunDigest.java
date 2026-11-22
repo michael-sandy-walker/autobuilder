@@ -25,14 +25,14 @@ import static com.walpro.autobuilder.core.propose.PyText.str;
 /**
  * T4-FC: the evidence of one finished run, built structurally (no model) from what the run left in its project
  * directory -- the digest the ticket drafter was measured on (T4-EZ, 2026-11-18, the script's v2), ported section for
- * section: the ticket the run was given, the outside verdict when someone recorded one, the requirements the loop
+ * section: the ticket the run was given, the yardstick result when someone recorded one, the requirements the loop
  * added on its own, then the run's course from its behaviour log and its {@code meta/} files.
  */
 public final class RunDigest {
 
     static final int BUDGET = 36_000;
-    /** Where an outside verdict on the run's final result is put -- by the operator or a harness; the loop never writes it. */
-    public static final String OUTSIDE_VERDICT = "meta/outside-verdict.txt";
+    /** Where the yardstick's result on the run's final files is put -- by the operator or a harness; the loop never writes it. */
+    public static final String YARDSTICK_RESULT = "meta/yardstick-result.txt";
 
     private static final ObjectMapper MAPPER = new ObjectMapper().enable(JsonParser.Feature.ALLOW_NON_NUMERIC_NUMBERS);
 
@@ -43,8 +43,8 @@ public final class RunDigest {
         List<JsonNode> events = events(project.resolve("logs/behaviour.ndjson"));
         JsonNode goals = read(project.resolve("meta/GoalStack.json"));
         return "TICKET (the operator's text the run was given):\n" + cut(ticket(project, goals), 2500)
-                + "\n\nEXTERNAL VERDICT (the operator's own check of the run's final result; the loop never saw it):\n"
-                + first(verdict(project), 3000)
+                + "\n\nYARDSTICK RESULT (the operator's own check of the run's final result; the loop never saw it):\n"
+                + first(outcome(project), 3000)
                 + "\n\nREQUIREMENTS THE LOOP ADDED (criteria its own grounding check found NOT stated by the ticket):\n"
                 + first(authored(goals), 3000) + "\n\n" + course(project, events);
     }
@@ -64,8 +64,8 @@ public final class RunDigest {
         return "(not found)";
     }
 
-    static String verdict(Path project) {
-        Path v = project.resolve(OUTSIDE_VERDICT);
+    static String outcome(Path project) {
+        Path v = project.resolve(YARDSTICK_RESULT);
         return Files.isRegularFile(v) ? readString(v) : "none recorded (this run had no external yardstick)";
     }
 

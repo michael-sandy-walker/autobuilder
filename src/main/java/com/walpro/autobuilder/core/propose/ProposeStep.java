@@ -133,10 +133,10 @@ public class ProposeStep {
         }
         DraftChecker.Sources sources = new DraftChecker.Sources(runSources,
                 Files.isDirectory(project.resolve("output")) ? project.resolve("output") : null, "roadmap.md",
-                outsideVerdict(project));
+                yardstickResult(project));
         int n = 0;
         for (TicketDrafter.Draft d : drafting.drafts().subList(0, Math.min(5, drafting.drafts().size()))) {
-            DraftChecker.Verdict v = checker.checkAndRecord(d.title(), checked(d), sources, null, record, run);
+            DraftChecker.Result v = checker.checkAndRecord(d.title(), checked(d), sources, null, record, run);
             log.info("T4-FC: draft '{}' -- checker {}", d.title(), v.outcome());
             n++;
         }
@@ -182,8 +182,8 @@ public class ProposeStep {
         }
     }
 
-    private static String outsideVerdict(Path project) {
-        Path v = project.resolve(RunDigest.OUTSIDE_VERDICT);
+    private static String yardstickResult(Path project) {
+        Path v = project.resolve(RunDigest.YARDSTICK_RESULT);
         try {
             return Files.isRegularFile(v) ? Files.readString(v, StandardCharsets.UTF_8) : null;
         } catch (IOException e) {

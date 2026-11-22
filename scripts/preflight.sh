@@ -312,9 +312,14 @@ run_live() {
     # setting while keeping all of preflight's safety machinery
     # (model probe, watcher, run_dir capture). Recorded into the run_dir for provenance. Empty by default.
     echo "${PREFLIGHT_EXTRA_FLAGS:-(none)}${PREFLIGHT_HALT_WAITS_FOR_LOOP:+ PREFLIGHT_HALT_WAITS_FOR_LOOP=$PREFLIGHT_HALT_WAITS_FOR_LOOP}" > "$run_dir/extra_flags.txt"
+    # T6-V: a yardstick result left behind by an earlier run must never be read as this run's.
+    rm -f "$target/meta/yardstick-result.txt"
+    # T6-V: the propose step (T4-FC) runs AFTER the yardstick scored the run (below), not inside the run's JVM,
+    # which this script stops at the terminal.
     FILE_BASE_PATH="$target" nohup java -jar "$jar" \
         --spring.profiles.active=dev-auto,fast \
         --autobuilder.run.budget-minutes="$minutes" \
+        --autobuilder.propose.at-run-end=false \
         ${PREFLIGHT_EXTRA_FLAGS:-} \
         > "$run_dir/console.log" 2>&1 &
     pid=$!
@@ -716,6 +721,35 @@ PYSTART
     # read watch_report.txt instead of hand-running greps. Best-effort, never gates the run.
     python3 "$REPO/scripts/watch_report.py" "$run_dir" 2>&1 | tee "$run_dir/watch_report.txt" | sed 's/^/[preflight] /' || true
 
+    # T6-V: the propose step (T4-FC) on this run, now that the yardstick has scored it. Autobuilder drafts what its
+    # OWN code should change from the run, checks each draft by reading the run and records it in the target's
+    # meta/decisions.ndjson (reviewed later by a Claude session, M-H). The yardstick result is the drafter's most
+    # important input, which the loop never sees: the summary's terminal= and smoke= lines plus the per-check
+    # sheet. Offline, from this run's jar, with its own log (never the run's). Capped; never fails the run.
+    # PREFLIGHT_PROPOSE=0 skips it.
+    if [ "${PREFLIGHT_PROPOSE:-1}" != "0" ]; then
+        {
+            grep -E '^(terminal|smoke)=' "$run_dir/summary.txt"
+            [ -s "$run_dir/preserved-smoke.txt" ] && cat "$run_dir/preserved-smoke.txt"
+        } > "$target/meta/yardstick-result.txt" 2>/dev/null
+        say "T6-V: proposing from this run (drafts for Autobuilder's own code, checked and recorded)"
+        timeout 1800 java -Dautobuilder.log.root="$run_dir/propose-logs" \
+            -Dloader.main=com.walpro.autobuilder.core.propose.ProposeCommand \
+            -cp "$jar" org.springframework.boot.loader.launch.PropertiesLauncher "$target" \
+            --spring.profiles.active=dev-auto,fast \
+            --autobuilder.propose.roadmap="$REPO/.claude-memory/roadmap.md" \
+            > "$run_dir/propose.log" 2>&1 || true
+        if grep -q '^PROPOSE:' "$run_dir/propose.log" 2>/dev/null; then
+            grep '^PROPOSE:' "$run_dir/propose.log" | sed 's/^/[preflight] /'
+        else
+            say "T6-V: the propose step left no result line (see $run_dir/propose.log)"
+        fi
+        cp "$target/meta/decisions.ndjson" "$run_dir/" 2>/dev/null
+        cp "$target/meta/propose/digest.txt" "$run_dir/propose-digest.txt" 2>/dev/null
+        cp "$target/meta/propose/drafter-answer.txt" "$run_dir/propose-drafter-answer.txt" 2>/dev/null
+        rm -f "$target/meta/yardstick-result.txt"
+    fi
+
     # T6-N slice 1: archive the analysis-relevant slice of the run_dir OUTSIDE /tmp.
     #
     # run_dirs are 94-135 MB each and live in /tmp, so a reboot takes them: of 72 recorded runs
@@ -730,7 +764,8 @@ PYSTART
     local archive="${PREFLIGHT_ARCHIVE:-$HOME/.autobuilder/run-archive}/$stamp"
     if mkdir -p "$archive" 2>/dev/null; then
         for f in summary.txt target.txt extra_flags.txt watch_report.txt preserved-smoke.txt \
-                 artifact-build.log artifact-boot.log; do
+                 artifact-build.log artifact-boot.log \
+                 decisions.ndjson propose.log propose-digest.txt propose-drafter-answer.txt; do
             [ -f "$run_dir/$f" ] && cp "$run_dir/$f" "$archive/" 2>/dev/null
         done
         for f in behaviour.ndjson autobuilder.log GoalStack.json; do

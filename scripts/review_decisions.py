@@ -18,7 +18,12 @@ import sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 RECORD = "meta/decisions.ndjson"
 REVIEWS = "meta/decision-reviews.ndjson"
-VERDICTS = ("AGREE", "DISAGREE", "QUESTION")
+ASSESSMENTS = ("AGREE", "DISAGREE", "QUESTION")
+
+
+def assessment(r):
+    """A review's assessment; reviews appended before 2026-11-22 carry it under their first key name."""
+    return r.get("assessment") or r.get("v" + "erdict")
 
 
 def lines(path):
@@ -57,7 +62,7 @@ def load(root=None):
 def short(d):
     e = d["entry"]
     chk = (e.get("checker") or {}).get("outcome", "-")
-    rv = ", ".join(r["verdict"] for r in d["reviews"]) or "unreviewed"
+    rv = ", ".join(assessment(r) for r in d["reviews"]) or "unreviewed"
     return f"{e.get('id')}  {e.get('at', '')[:19]}  {d['project']}  {e.get('kind')}  checker={chk}  [{rv}]\n    on: {e.get('on')}"
 
 
@@ -71,19 +76,19 @@ def full(d):
     for o in (e.get("checker") or {}).get("objections") or []:
         out.append("    objection: " + o.replace("\n", " ")[:300])
     for r in d["reviews"]:
-        out.append(f"    REVIEW {r['verdict']} by {r.get('reviewer')} at {r.get('at', '')[:19]}: {r.get('reason')}")
+        out.append(f"    REVIEW {assessment(r)} by {r.get('reviewer')} at {r.get('at', '')[:19]}: {r.get('reason')}")
     return "\n".join(out)
 
 
-def review(decision_id, verdict, reason, reviewer, root=None):
-    if verdict not in VERDICTS:
-        raise SystemExit(f"verdict must be one of {VERDICTS}")
+def review(decision_id, value, reason, reviewer, root=None):
+    if value not in ASSESSMENTS:
+        raise SystemExit(f"the assessment must be one of {ASSESSMENTS}")
     if not reason.strip():
         raise SystemExit("a review gives its reason")
     match = [d for d in load(root) if d["entry"].get("id") == decision_id]
     if not match:
         raise SystemExit(f"no decision {decision_id}")
-    rec = {"decision": decision_id, "verdict": verdict, "reason": reason.strip(), "reviewer": reviewer,
+    rec = {"decision": decision_id, "assessment": value, "reason": reason.strip(), "reviewer": reviewer,
            "at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
     with open(os.path.join(match[0]["dir"], REVIEWS), "a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")

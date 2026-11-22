@@ -22,11 +22,11 @@ import java.util.regex.Pattern;
  * <p>Two rules from the measurement (T4-EZ, 2026-11-18), both held here and not left to the prompt alone:
  * <ul>
  *   <li><b>A cited fact must be in the source it names.</b> Every quoted line is looked up in its source, and every
- *   claim that a source does NOT say something is looked up too, before the verdict is accepted. What does not hold
- *   goes back to the model with what the source does say. A verdict that still does not hold after that is
+ *   claim that a source does NOT say something is looked up too, before the outcome is accepted. What does not hold
+ *   goes back to the model with what the source does say. An outcome that still does not hold after that is
  *   {@link Outcome#UNCHECKED}: the draft is not dropped on a reason nobody could verify.</li>
- *   <li><b>The outside verdict outranks the loop's own log.</b> When the run's final result was judged from outside
- *   (a check the loop never saw), that verdict is given as a fixed fact; the loop's own record of success is what
+ *   <li><b>The yardstick result outranks the loop's own log.</b> When the run's final result was judged from outside
+ *   (a check the loop never saw), that result is given as a fixed fact; the loop's own record of success is what
  *   the loop believed, not what was so.</li>
  * </ul>
  *
@@ -45,11 +45,11 @@ public class DraftChecker {
 
     public enum Outcome { KEEP, CORRECT, DROP, UNCHECKED }
 
-    /** A line the verdict cites: the source it names, the text, and whether the source holds it (and where). */
+    /** A line the outcome cites: the source it names, the text, and whether the source holds it (and where). */
     public record Citation(String source, String text, boolean holds, int line) {
     }
 
-    public record Verdict(Outcome outcome, String reason, List<Citation> restsOn, List<Citation> notIn,
+    public record Result(Outcome outcome, String reason, List<Citation> restsOn, List<Citation> notIn,
                           String corrected, List<String> objections, LogInvestigator.Investigation investigation) {
         /** Kept means acted on: KEEP, CORRECT, and UNCHECKED (nothing verifiable spoke against the draft). */
         public boolean kept() {
@@ -63,10 +63,10 @@ public class DraftChecker {
      * @param sources        each readable source by name (the run's logs, the run's summary, the recorded decisions)
      * @param projectRoot    the project's files as they are now; null when there are none
      * @param decisionsName  the name in {@code sources} of the project's recorded decisions; null when there are none
-     * @param outsideVerdict the run's final result as judged from outside the loop; null when none was recorded
+     * @param yardstickResult the run's final result as judged from outside the loop; null when none was recorded
      */
     public record Sources(Map<String, List<String>> sources, Path projectRoot, String decisionsName,
-                          String outsideVerdict) {
+                          String yardstickResult) {
     }
 
     private final LogInvestigator investigator;
@@ -76,7 +76,7 @@ public class DraftChecker {
         this.investigator = investigator;
     }
 
-    public Verdict check(String draft, Sources in, String cycleId) {
+    public Result check(String draft, Sources in, String cycleId) {
         String question = question(draft, in);
         List<String> objections = new ArrayList<>();
         LogInvestigator.Investigation inv = investigator.investigate(question, in.sources(), in.projectRoot(), PROBES,
@@ -86,17 +86,17 @@ public class DraftChecker {
                     return objection;
                 }, MAX_OBJECTIONS);
         if (!inv.answered()) {
-            return new Verdict(Outcome.UNCHECKED, "no answer came back", List.of(), List.of(), null, objections, inv);
+            return new Result(Outcome.UNCHECKED, "no answer came back", List.of(), List.of(), null, objections, inv);
         }
         Parsed p = parse(inv.answer());
         List<Citation> restsOn = p.restsOn.stream().map(c -> look(c, in)).toList();
         List<Citation> notIn = p.notIn.stream().map(c -> look(c, in)).toList();
         Outcome outcome = p.outcome;
         if (outcome == null || objection(p, in) != null) {
-            log.info("T4-FA: draft check left UNCHECKED -- {}", outcome == null ? "no verdict" : objection(p, in));
+            log.info("T4-FA: draft check left UNCHECKED -- {}", outcome == null ? "no outcome" : objection(p, in));
             outcome = Outcome.UNCHECKED;
         }
-        return new Verdict(outcome, p.reason, restsOn, notIn, p.corrected, objections, inv);
+        return new Result(outcome, p.reason, restsOn, notIn, p.corrected, objections, inv);
     }
 
     /**
@@ -106,9 +106,9 @@ public class DraftChecker {
      *
      * @param on what the draft is about, as a reader of the record should see it (its title)
      */
-    public Verdict checkAndRecord(String on, String draft, Sources in, String cycleId,
+    public Result checkAndRecord(String on, String draft, Sources in, String cycleId,
                                   DecisionRecord record, String run) {
-        Verdict v = check(draft, in, cycleId);
+        Result v = check(draft, in, cycleId);
         var read = new ArrayList<DecisionRecord.Read>();
         v.restsOn().forEach(c -> read.add(new DecisionRecord.Read(
                 c.source(), c.line(), c.text(), c.holds())));
@@ -136,20 +136,20 @@ public class DraftChecker {
                     .append("they fixed) as they stood at the time.\n");
         }
         sb.append("\n");
-        if (in.outsideVerdict() != null && !in.outsideVerdict().isBlank()) {
+        if (in.yardstickResult() != null && !in.yardstickResult().isBlank()) {
             sb.append("""
-                    FIXED FACT -- the outside verdict. After the run, the operator judged the project's final files with \
+                    FIXED FACT -- the yardstick result. After the run, the operator judged the project's final files with \
                     a check the loop never saw; its tests are kept outside the project, so you will not find them in \
                     the files or the logs. Its result:
-                    """).append(in.outsideVerdict().strip()).append("\n")
+                    """).append(in.yardstickResult().strip()).append("\n")
                     .append("""
                     Where the run's own logs say otherwise (the loop concluded it was done, its own tests passed), the \
-                    outside verdict stands and the logs show what the loop believed. Never drop a draft because the \
-                    loop's own log reports success against this verdict: that disagreement is what needs explaining.
+                    yardstick result stands and the logs show what the loop believed. Never drop a draft because the \
+                    loop's own log reports success against this result: that disagreement is what needs explaining.
 
                     """);
         } else {
-            sb.append("No outside verdict was recorded for this run.\n\n");
+            sb.append("No yardstick result was recorded for this run.\n\n");
         }
         sb.append("""
                 Decide one of:
@@ -167,7 +167,7 @@ public class DraftChecker {
                 """).append(draft.strip()).append("\n\n");
         sb.append("""
                 Your #Answer must have exactly this form:
-                VERDICT: KEEP or CORRECT or DROP
+                OUTCOME: KEEP or CORRECT or DROP
                 RESTS ON:
                 - <source name or project file path> <line number>: "<the line's words, copied exactly>"
                 NOT IN:
@@ -184,7 +184,7 @@ public class DraftChecker {
     record Parsed(Outcome outcome, List<Citation> restsOn, List<Citation> notIn, String reason, String corrected) {
     }
 
-    private static final Pattern VERDICT = Pattern.compile("VERDICT\\s*:\\s*\\**\\s*(KEEP|CORRECT|DROP)",
+    private static final Pattern OUTCOME_LINE = Pattern.compile("OUTCOME\\s*:\\s*\\**\\s*(KEEP|CORRECT|DROP)",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern LEADING = Pattern.compile("^\\W*(KEEP|CORRECT|DROP)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern SECTION = Pattern.compile(
@@ -196,7 +196,7 @@ public class DraftChecker {
 
     static Parsed parse(String answer) {
         Outcome outcome = null;
-        Matcher v = VERDICT.matcher(answer);
+        Matcher v = OUTCOME_LINE.matcher(answer);
         if (v.find()) {
             outcome = Outcome.valueOf(v.group(1).toUpperCase(Locale.ROOT));
         } else {
@@ -260,14 +260,14 @@ public class DraftChecker {
     /** What does not hold in the answer, said so the model can correct it; null when everything holds. */
     static String objection(Parsed p, Sources in) {
         if (p.outcome == null) {
-            return "Your answer has no verdict. Begin it with VERDICT: KEEP, VERDICT: CORRECT or VERDICT: DROP.";
+            return "Your answer has no outcome. Begin it with OUTCOME: KEEP, OUTCOME: CORRECT or OUTCOME: DROP.";
         }
         List<String> wrong = new ArrayList<>();
         if (p.restsOn.isEmpty()) {
-            wrong.add("RESTS ON is empty: name at least one line, copied exactly, that your verdict rests on.");
+            wrong.add("RESTS ON is empty: name at least one line, copied exactly, that your outcome rests on.");
         }
         if (p.outcome == Outcome.CORRECT && (p.corrected == null || p.corrected.isBlank())) {
-            wrong.add("A CORRECT verdict needs the corrected draft after CORRECTED:.");
+            wrong.add("A CORRECT outcome needs the corrected draft after CORRECTED:.");
         }
         for (Citation c : p.restsOn) {
             Lines src = source(c.source(), in);
@@ -292,7 +292,7 @@ public class DraftChecker {
             int at = src.find(c.text());
             if (at >= 0) {
                 wrong.add("You say " + c.source() + " does not contain \"" + cut(c.text()) + "\", but it does, at line "
-                        + at + ": " + cut(src.lines.get(at - 1).strip()) + "\nReconsider your verdict with that line.");
+                        + at + ": " + cut(src.lines.get(at - 1).strip()) + "\nReconsider your outcome with that line.");
                 continue;
             }
             // true of the source named, but a DROP resting on it may still be wrong: the words are in another of the
@@ -305,7 +305,7 @@ public class DraftChecker {
                 if (there >= 0) {
                     wrong.add("\"" + cut(c.text()) + "\" is not in " + c.source() + ", but it is in " + other.getKey()
                             + " at line " + there + ": " + cut(o.lines.get(there - 1).strip())
-                            + "\nReconsider your verdict with that line.");
+                            + "\nReconsider your outcome with that line.");
                     break;
                 }
             }

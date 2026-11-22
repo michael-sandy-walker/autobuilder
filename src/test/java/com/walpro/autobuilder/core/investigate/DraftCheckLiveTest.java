@@ -58,13 +58,13 @@ class DraftCheckLiveTest {
             Path tree = Path.of(q.get("tree").asText());
             long t0 = System.currentTimeMillis();
             LogInvestigator.Investigation inv = investigator.investigate(q.get("question").asText(), logs, tree, probes, null);
-            String verdict = !inv.answered() ? "DROP (no answer)"
+            String outcome = !inv.answered() ? "DROP (no answer)"
                     : inv.answer().stripLeading().toUpperCase().startsWith("KEEP") ? "KEEP" : "DROP";
-            System.out.printf("T4-EZ check %-6s %-16s probes=%d  %ds%n", q.get("id").asText(), verdict,
+            System.out.printf("T4-EZ check %-6s %-16s probes=%d  %ds%n", q.get("id").asText(), outcome,
                     inv.steps().size(), (System.currentTimeMillis() - t0) / 1000);
             var rec = out.addObject();
             rec.put("id", q.get("id").asText());
-            rec.put("verdict", verdict);
+            rec.put("outcome", outcome);
             rec.put("answer", inv.answer());
             var steps = rec.putArray("steps");
             inv.steps().forEach(s -> steps.addObject().put("probe", s.probe()).put("result", s.result()));

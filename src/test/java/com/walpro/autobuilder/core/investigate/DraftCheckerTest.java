@@ -21,7 +21,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * T4-FA: a draft's verdict is accepted only when what it cites holds in the source it names -- a quote must be
+ * T4-FA: a draft's outcome is accepted only when what it cites holds in the source it names -- a quote must be
  * there, words said to be missing must not be. The cases are the two faults measured on 2026-11-18.
  */
 class DraftCheckerTest {
@@ -48,15 +48,15 @@ class DraftCheckerTest {
         when(llm.ask(anyList())).thenReturn(rs.get(0), rs.subList(1, rs.size()).toArray(ResponseEntity[]::new));
     }
 
-    private DraftChecker.Sources sources(Path tree, String verdict) {
-        return new DraftChecker.Sources(Map.of("digest.txt", DIGEST, "autobuilder.log", LOG), tree, null, verdict);
+    private DraftChecker.Sources sources(Path tree, String outcome) {
+        return new DraftChecker.Sources(Map.of("digest.txt", DIGEST, "autobuilder.log", LOG), tree, null, outcome);
     }
 
     @Test
-    void wordsSaidToBeMissingThatAreThere_goBackWithTheLine_andTheCorrectedVerdictStands() {
+    void wordsSaidToBeMissingThatAreThere_goBackWithTheLine_andTheCorrectedResultStands() {
         replies("""
                         #Answer
-                        VERDICT: DROP
+                        OUTCOME: DROP
                         RESTS ON:
                         - digest.txt 1: "TICKET (the operator's text the run was given):"
                         NOT IN:
@@ -64,7 +64,7 @@ class DraftCheckerTest {
                         REASON: the ticket never says so.""",
                 """
                         #Answer
-                        VERDICT: KEEP
+                        OUTCOME: KEEP
                         RESTS ON:
                         - digest.txt 2: "The one class to change is **StuckLedger**."
                         NOT IN:
@@ -88,7 +88,7 @@ class DraftCheckerTest {
         replies("#Probe search autobuilder.log StuckLedger",
                 """
                         #Answer
-                        VERDICT: DROP
+                        OUTCOME: DROP
                         RESTS ON:
                         - autobuilder.log 2: "21:57 goal fulfilled"
                         NOT IN:
@@ -96,7 +96,7 @@ class DraftCheckerTest {
                         REASON: no source holds the ticket's words.""",
                 """
                         #Answer
-                        VERDICT: KEEP
+                        OUTCOME: KEEP
                         RESTS ON:
                         - digest.txt 2: "The one class to change is StuckLedger."
                         REASON: it does.""");
@@ -105,16 +105,16 @@ class DraftCheckerTest {
         var inv = new LogInvestigator(llm).investigate("q", in.sources(), null, 1, null,
                 a -> DraftChecker.objection(DraftChecker.parse(a), in), 2);
 
-        assertThat(inv.answer()).startsWith("VERDICT: KEEP");
+        assertThat(inv.answer()).startsWith("OUTCOME: KEEP");
         assertThat(inv.steps()).last().satisfies(s -> assertThat(s.result())
                 .contains("is not in roadmap.md, but it is in digest.txt at line 2"));
     }
 
     @Test
-    void aVerdictThatStillCitesWhatIsNotThere_isUnchecked_andTheDraftIsNotDropped() {
+    void aResultThatStillCitesWhatIsNotThere_isUnchecked_andTheDraftIsNotDropped() {
         String invented = """
                 #Answer
-                VERDICT: DROP
+                OUTCOME: DROP
                 RESTS ON:
                 - autobuilder.log 9: "the external check was wrong"
                 REASON: the loop says so.""";
@@ -136,7 +136,7 @@ class DraftCheckerTest {
         Files.writeString(f, "class LabelSpecTest {\n  void t() { assertThat(pantry.labelOf(\"EA-1\")).isEqualTo(\"Flour\"); }\n}\n");
         replies("""
                 #Answer
-                VERDICT: KEEP
+                OUTCOME: KEEP
                 RESTS ON:
                 - LabelSpecTest.java 2: "assertThat(pantry.labelOf("EA-1")).isEqualTo("Flour")"
                 REASON: the test value-asserts.""");
@@ -150,23 +150,23 @@ class DraftCheckerTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void theOutsideVerdictIsAFixedFact_andItsAbsenceIsSaid() {
-        replies("#Answer\nVERDICT: KEEP\nRESTS ON:\n- autobuilder.log 2: \"21:57 goal fulfilled\"\nREASON: r");
+    void theOutsideResultIsAFixedFact_andItsAbsenceIsSaid() {
+        replies("#Answer\nOUTCOME: KEEP\nRESTS ON:\n- autobuilder.log 2: \"21:57 goal fulfilled\"\nREASON: r");
         new DraftChecker(new LogInvestigator(llm)).check("the draft text", sources(null, "SMOKE: 2/14"), null);
         ArgumentCaptor<List<Message>> sent = ArgumentCaptor.forClass(List.class);
         verify(llm).ask(sent.capture());
         String opening = sent.getValue().get(1).getContent();
         assertThat(opening).contains("FIXED FACT", "SMOKE: 2/14", "Never drop a draft because the loop's own log",
-                "the draft text", "VERDICT: KEEP or CORRECT or DROP");
+                "the draft text", "OUTCOME: KEEP or CORRECT or DROP");
 
-        assertThat(DraftChecker.question("d", sources(null, null))).contains("No outside verdict was recorded")
+        assertThat(DraftChecker.question("d", sources(null, null))).contains("No yardstick result was recorded")
                 .doesNotContain("FIXED FACT");
     }
 
     @Test
     void parsesTheFormLooselyAsModelsWriteIt() {
         var p = DraftChecker.parse("""
-                **VERDICT:** CORRECT
+                **OUTCOME:** CORRECT
                 **RESTS ON:**
                 * `autobuilder.log`:1: "OBJECTIVE MET ... as merged"
                 - digest.txt line 3: Write the tests yourself.
@@ -184,7 +184,7 @@ class DraftCheckerTest {
     @Test
     void severalQuotesInOneItem_areEachLookedUp_andOnlyADropIsToldWhereMissingWordsAre() {
         String answer = """
-                VERDICT: %s
+                OUTCOME: %s
                 RESTS ON:
                 - autobuilder.log 2: "21:57 goal fulfilled"
                 NOT IN:
@@ -202,13 +202,13 @@ class DraftCheckerTest {
     void checkingADraftRecordsExactlyOneDecision_andTheCheckerAnnotatesWithoutDropping(@TempDir Path project) {
         replies("""
                         #Answer
-                        VERDICT: DROP
+                        OUTCOME: DROP
                         RESTS ON:
                         - autobuilder.log 9: "the external check was wrong"
                         REASON: r""",
                 """
                         #Answer
-                        VERDICT: DROP
+                        OUTCOME: DROP
                         RESTS ON:
                         - autobuilder.log 2: "21:57 goal fulfilled"
                         REASON: the loop finished.""");
@@ -234,13 +234,13 @@ class DraftCheckerTest {
     void aClaimOfAbsenceAboutASourceThatDoesNotExist_isSentBack_andNeverRecordedAsHolding(@TempDir Path project) {
         String answer = """
                 #Answer
-                VERDICT: DROP
+                OUTCOME: DROP
                 RESTS ON:
                 - autobuilder.log 2: "21:57 goal fulfilled"
                 NOT IN:
                 - project: "The one class to change is StuckLedger"
                 REASON: r""";
-        assertThat(DraftChecker.objection(DraftChecker.parse(answer.substring(answer.indexOf("VERDICT"))),
+        assertThat(DraftChecker.objection(DraftChecker.parse(answer.substring(answer.indexOf("OUTCOME"))),
                 sources(null, null))).contains("There is no source named project");
 
         replies(answer, answer, answer);
@@ -253,10 +253,10 @@ class DraftCheckerTest {
     }
 
     @Test
-    void anAnswerWithoutAVerdictOrWithoutCitations_isSentBack() {
+    void anAnswerWithoutAResultOrWithoutCitations_isSentBack() {
         var none = DraftChecker.parse("It looks fine to me.");
-        assertThat(DraftChecker.objection(none, sources(null, null))).contains("no verdict");
-        var bare = DraftChecker.parse("VERDICT: DROP\nREASON: design.");
+        assertThat(DraftChecker.objection(none, sources(null, null))).contains("no outcome");
+        var bare = DraftChecker.parse("OUTCOME: DROP\nREASON: design.");
         assertThat(DraftChecker.objection(bare, sources(null, null))).contains("RESTS ON is empty");
     }
 }

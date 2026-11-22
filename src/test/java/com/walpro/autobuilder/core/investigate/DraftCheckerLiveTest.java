@@ -22,10 +22,10 @@ import java.util.Map;
 /**
  * T4-FA: the draft corpus through {@link DraftChecker} at run settings (local model, temperature 0, reasoning none,
  * one sample per draft). Off unless {@code -Dt4fa.check=<corpus.json>} (written by
- * {@code scripts/t4ez_draft_tickets.py --prepare-t4fa}). Asserts nothing: every verdict, citation, objection and probe
+ * {@code scripts/t4ez_draft_tickets.py --prepare-t4fa}). Asserts nothing: every outcome, citation, objection and probe
  * goes to {@code <corpus>.results.json} for scoring against the rule on the ticket. A source that no longer exists on
  * disk is left out and named in the record. With {@code -Dt4fa.record=<project dir>} (and {@code -Dt4fa.run=<run>})
- * each verdict is also recorded in that project's decision record (T4-FB).
+ * each outcome is also recorded in that project's decision record (T4-FB).
  */
 @EnabledIfSystemProperty(named = "t4fa.check", matches = ".+")
 class DraftCheckerLiveTest {
@@ -82,11 +82,11 @@ class DraftCheckerLiveTest {
                 missing.add("tree");
                 tree = null;
             }
-            String verdict = q.hasNonNull("verdict") ? q.get("verdict").asText() : null;
+            String yardstick = q.hasNonNull("yardstick") ? q.get("yardstick").asText() : null;
             long t0 = System.currentTimeMillis();
-            DraftChecker.Sources in = new DraftChecker.Sources(sources, tree, q.get("decisions").asText(), verdict);
+            DraftChecker.Sources in = new DraftChecker.Sources(sources, tree, q.get("decisions").asText(), yardstick);
             String record = System.getProperty("t4fa.record", "");
-            DraftChecker.Verdict v = record.isEmpty() ? checker.check(q.get("draft").asText(), in, null)
+            DraftChecker.Result v = record.isEmpty() ? checker.check(q.get("draft").asText(), in, null)
                     : checker.checkAndRecord(title(mapper, q.get("draft").asText()), q.get("draft").asText(), in, null,
                     new com.walpro.autobuilder.core.decisions.DecisionRecord(Path.of(record)),
                     System.getProperty("t4fa.run", "unnamed"));

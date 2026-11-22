@@ -57,7 +57,7 @@ class ProposeStepTest {
                 .thenReturn(new TicketDrafter.Drafting(List.of(d1, d2), false, "{...}"));
 
         when(checker.checkAndRecord(anyString(), anyString(), any(), any(), any(DecisionRecord.class), anyString()))
-                .thenReturn(new DraftChecker.Verdict(DraftChecker.Outcome.KEEP, "r", List.of(), List.of(), null, List.of(), null));
+                .thenReturn(new DraftChecker.Result(DraftChecker.Outcome.KEEP, "r", List.of(), List.of(), null, List.of(), null));
 
         var out = step(roadmap).propose(p);
 
@@ -84,7 +84,7 @@ class ProposeStepTest {
         });
         var seen = org.mockito.ArgumentCaptor.forClass(DraftChecker.Sources.class);
         when(checker.checkAndRecord(anyString(), anyString(), seen.capture(), any(), any(DecisionRecord.class), anyString()))
-                .thenReturn(new DraftChecker.Verdict(DraftChecker.Outcome.KEEP, "r", List.of(), List.of(), null, List.of(), null));
+                .thenReturn(new DraftChecker.Result(DraftChecker.Outcome.KEEP, "r", List.of(), List.of(), null, List.of(), null));
 
         step(dir.resolve("none.md")).propose(p);
 

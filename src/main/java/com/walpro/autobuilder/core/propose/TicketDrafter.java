@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 /**
  * T4-FC: after a run, the loop's own model reads Autobuilder's roadmap index and the run's digest and drafts what
  * Autobuilder's OWN code should change -- the prompt as measured (T4-EZ, 2026-11-18: it found the false completion's
- * defect once the digest carried the ticket, the outside verdict and the added requirements). No reasoning: measured,
+ * defect once the digest carried the ticket, the yardstick result and the added requirements). No reasoning: measured,
  * reasoning makes it find less.
  */
 @Slf4j
@@ -36,7 +36,7 @@ public class TicketDrafter {
             work repeated without progress, a decision recorded wrongly, requirements that should not have been in force, a
             missing capability the run needed. Quote the evidence lines that show it.
 
-            Where the external verdict disagrees with the loop's own conclusion (the loop closed but the verdict failed, or the reverse), explaining that disagreement comes first.
+            Where the yardstick result disagrees with the loop's own conclusion (the loop closed but the yardstick failed, or the reverse), explaining that disagreement comes first.
             For each finding write a draft ticket. If an existing ticket in the index already covers it, give its ID instead
             of a new ticket. If the run shows nothing Autobuilder should change, say so -- do not invent work.
 

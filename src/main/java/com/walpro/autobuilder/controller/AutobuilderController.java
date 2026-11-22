@@ -298,8 +298,8 @@ public class AutobuilderController {
 
     /**
      * T4-FC: drafts what Autobuilder's own code should change from this project's run, checks each draft and records
-     * it in {@code meta/decisions.ndjson} -- in the background. For a verdict put into
-     * {@code meta/outside-verdict.txt} after the run ended.
+     * it in {@code meta/decisions.ndjson} -- in the background. For a outcome put into
+     * {@code meta/yardstick-result.txt} after the run ended.
      */
     @PostMapping("/propose")
     public ResponseEntity<String> propose() {

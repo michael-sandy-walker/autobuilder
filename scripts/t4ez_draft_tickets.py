@@ -33,15 +33,15 @@ CASES = {
     "R3": {"dir": "data/gradient-t1gq2", "behaviour": "logs/behaviour-2026-11-16_17-01-01.ndjson",
            "roadmap_at": "84838fd7^", "refs": {"T1-GR": "84838fd7", "T2-FN": "84838fd7", "T4-EY": "3ab0081a"}},
     "C1": {"dir": "data/pantry-rev5", "behaviour": "logs/behaviour.ndjson", "roadmap_at": "efd457fa^", "refs": {}},
-    "C2": {"archive": "2026-10-06_15-15-22", "roadmap_at": None, "refs": {}, "verdict_run": "2026-10-06_15-15-22"},
+    "C2": {"archive": "2026-10-06_15-15-22", "roadmap_at": None, "refs": {}, "yardstick_run": "2026-10-06_15-15-22"},
     # the first full ticket cycle's run (stuck-alternation, 2026-11-17 21:23); scored against Claude's diagnosis,
     # written before any draft (drafts/F1/reference-claude-diagnosis.md)
     "F1": {"dir": os.path.expanduser("~/.autobuilder/field-forward2/prev"), "behaviour": "logs/behaviour.ndjson",
-           "roadmap_at": "5ec46957", "refs": {}, "verdict_run": "2026-11-17_21-23-21",
+           "roadmap_at": "5ec46957", "refs": {}, "yardstick_run": "2026-11-17_21-23-21",
            "seed": "data/stuck-alternation/bootstrap/seed.txt"},
     # the second run (build with T1-GS, 2026-11-17 22:50); F1's files were moved to ~/.autobuilder/field-forward2/prev
     "F2": {"dir": "data/stuck-alternation", "behaviour": "logs/behaviour.ndjson", "roadmap_at": "6debd647", "refs": {},
-           "verdict_run": "2026-11-17_22-50-08", "seed": "data/stuck-alternation/bootstrap/seed.txt"},
+           "yardstick_run": "2026-11-17_22-50-08", "seed": "data/stuck-alternation/bootstrap/seed.txt"},
 }
 
 
@@ -103,7 +103,7 @@ def hhmm(e):
     return (e.get("timestamp") or "")[11:19]
 
 
-VARIANT = ""   # "" = the digest as measured on 2026-11-17 (arm 1); "v2" = with ticket, verdict and grounding
+VARIANT = ""   # "" = the digest as measured on 2026-11-17 (arm 1); "v2" = with ticket, yardstick result and grounding
 
 
 def goal_tree(case):
@@ -139,9 +139,9 @@ def ticket_section(case):
     return roots[0].get("description", "") if roots else "(not found)"
 
 
-def verdict_section(case):
-    """EXTERNAL VERDICT: the operator's yardstick on the run's final tree, which the loop never sees."""
-    run = case.get("verdict_run")
+def yardstick_section(case):
+    """YARDSTICK RESULT: the operator's yardstick on the run's final tree, which the loop never sees."""
+    run = case.get("yardstick_run")
     if not run:
         return "none recorded (this run had no external yardstick)"
     d = os.path.join(ARCHIVE, run)
@@ -167,8 +167,8 @@ def digest(case):
     head = ""
     if VARIANT == "v2":
         head = ("TICKET (the operator's text the run was given):\n" + cut(ticket_section(case), 2500)
-                + "\n\nEXTERNAL VERDICT (the operator's own check of the run's final result; the loop never saw it):\n"
-                + verdict_section(case)[:3000]
+                + "\n\nYARDSTICK RESULT (the operator's own check of the run's final result; the loop never saw it):\n"
+                + yardstick_section(case)[:3000]
                 + "\n\nREQUIREMENTS THE LOOP ADDED (criteria its own grounding check found NOT stated by the ticket):\n"
                 + authored_section(case)[:3000] + "\n\n")
     return head + digest_v1(case)
@@ -259,7 +259,7 @@ itself (not of the target project's code): a check that judged wrongly, a mechan
 work repeated without progress, a decision recorded wrongly, requirements that should not have been in force, a
 missing capability the run needed. Quote the evidence lines that show it.
 
-{verdict_rule}For each finding write a draft ticket. If an existing ticket in the index already covers it, give its ID instead
+{yardstick_rule}For each finding write a draft ticket. If an existing ticket in the index already covers it, give its ID instead
 of a new ticket. If the run shows nothing Autobuilder should change, say so -- do not invent work.
 
 Answer with JSON only:
@@ -295,9 +295,9 @@ def run_case(name, digest_only, reasoning):
         at = roadmap_at_date(case["archive"][:10] + " " + case["archive"][11:].replace("-", ":"))
     index = roadmap_index(at)
     ev = digest(case)
-    rule = ("Where the external verdict disagrees with the loop's own conclusion (the loop closed but the verdict "
+    rule = ("Where the yardstick result disagrees with the loop's own conclusion (the loop closed but the yardstick "
             "failed, or the reverse), explaining that disagreement comes first.\n" if VARIANT == "v2" else "")
-    prompt = PROMPT.replace("{roadmap}", "\n".join(index)).replace("{evidence}", ev).replace("{verdict_rule}", rule)
+    prompt = PROMPT.replace("{roadmap}", "\n".join(index)).replace("{evidence}", ev).replace("{yardstick_rule}", rule)
     open(os.path.join(out, "prompt.txt"), "w").write(prompt)
     for tid, commit in case["refs"].items():
         open(os.path.join(out, f"reference-{tid}.md"), "w").write(reference(commit, tid) or "(not found)")
@@ -336,7 +336,7 @@ If either is not borne out, drop it.
 === RUN EVIDENCE ===
 {evidence}
 
-Answer with JSON only: {"verdict": "keep" or "drop", "why": "<one or two sentences>"}"""
+Answer with JSON only: {"outcome": "keep" or "drop", "why": "<one or two sentences>"}"""
 
 
 def parse_drafts(text):
@@ -365,10 +365,10 @@ def check_case(name):
             m = re.search(r"\{.*\}", content, re.S)
             v = json.loads(m.group(0)) if m else {}
         except Exception as ex:   # no answer = drop, reported
-            v, usage = {"verdict": "drop", "why": f"no usable answer ({ex})"}, {}
-        verdict = v.get("verdict") if v.get("verdict") in ("keep", "drop") else "drop"
-        results.append({"n": i, "title": d.get("title"), "verdict": verdict, "why": v.get("why"), "usage": usage})
-        print(f"   #{i} {verdict.upper():4s} {d.get('title', '')[:90]}\n        why: {str(v.get('why'))[:300]}  "
+            v, usage = {"outcome": "drop", "why": f"no usable answer ({ex})"}, {}
+        outcome = v.get("outcome") if v.get("outcome") in ("keep", "drop") else "drop"
+        results.append({"n": i, "title": d.get("title"), "outcome": outcome, "why": v.get("why"), "usage": usage})
+        print(f"   #{i} {outcome.upper():4s} {d.get('title', '')[:90]}\n        why: {str(v.get('why'))[:300]}  "
               f"[tokens {usage.get('prompt_tokens')}+{usage.get('completion_tokens')}]", flush=True)
     json.dump(results, open(os.path.join(out, "check.json"), "w"), indent=1)
 
@@ -381,7 +381,7 @@ Check the draft against what the logs and the files actually show. Keep it only 
 (a) the observed misbehaviour actually happened as described (what came before what, a status, a count, what a
 file or test really contains), and
 (b) it is a fault of Autobuilder. A check or mechanism doing what it was built to do can still be the fault: if
-its verdict or effect was wrong given what actually happened (it judged something it misread, it undid another
+its judgement or effect was wrong given what actually happened (it judged something it misread, it undid another
 mechanism's decision, it kept a requirement that should not hold), that counts. Drop only when your probes show
 the behaviour was right given the facts, or the claim is not borne out.
 
@@ -497,20 +497,20 @@ def prepare_decisions(suffix=""):
 
 def prepare_t4fa():
     """T4-FA: the 19 drafts already checked once (arm 1's 14, F1 v2's 3, F2 v2's 2), as DraftChecker's input --
-    the draft, the same sources as the decisions check, the decisions' source name, and the outside verdict taken
-    from the digest's EXTERNAL VERDICT section (none for arm 1: its digest has no such section)."""
+    the draft, the same sources as the decisions check, the decisions' source name, and the yardstick result taken
+    from the digest's YARDSTICK RESULT section (none for arm 1: its digest has no such section)."""
     base = os.path.expanduser("~/.autobuilder/t4ez/check-inputs")
     out = []
     for f in ("corpus-decisions.json", "corpus-decisions-v2.json"):
         for q in json.load(open(os.path.join(base, f))):
             draft = q["question"].split("DRAFT:\n", 1)[1].split("\n\nYour #Answer", 1)[0]
             dg = open(q["logs"]["digest.txt"]).read()
-            m = re.search(r"EXTERNAL VERDICT[^\n]*\n(.*?)\n\s*\n", dg, re.S)
+            m = re.search(r"YARDSTICK RESULT[^\n]*\n(.*?)\n\s*\n", dg, re.S)
             out.append({"id": q["id"], "draft": draft, "logs": q["logs"], "tree": q["tree"],
-                        "decisions": "roadmap.md", "verdict": m.group(1).strip() if m else None})
+                        "decisions": "roadmap.md", "yardstick": m.group(1).strip() if m else None})
     path = os.path.join(base, "corpus-t4fa.json")
     json.dump(out, open(path, "w"), indent=1)
-    print(f"{len(out)} drafts -> {path}; with an outside verdict: {[o['id'] for o in out if o['verdict']]}")
+    print(f"{len(out)} drafts -> {path}; with a yardstick result: {[o['id'] for o in out if o['yardstick']]}")
 
 
 def main():

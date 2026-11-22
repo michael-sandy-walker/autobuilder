@@ -88,6 +88,14 @@ public class SystemResetConfig {
         // tree copies that let a rewind reach a point from an earlier run, and it is bounded by
         // count rather than by the run boundary. The graph is not purged either, so the index and
         // the goal-status transitions survive with it.
+        // T4-EZ/T4-FB: the decision record and its reviews are history, not run state -- like the graph above, a
+        // reset keeps them (an append-only record that a reset deleted lost a reviewed entry on 2026-11-22).
+        java.util.Map<String, byte[]> kept = new java.util.LinkedHashMap<>();
+        for (String f : List.of(com.walpro.autobuilder.core.decisions.DecisionRecord.FILE,
+                com.walpro.autobuilder.core.decisions.DecisionRecord.REVIEWS)) {
+            Path p = fileService.resolveSecurePath(f);
+            if (java.nio.file.Files.isRegularFile(p)) kept.put(f, java.nio.file.Files.readAllBytes(p));
+        }
         for (String dir : List.of("output", "mutations", "snapshots", "meta", "checkpoints", "llm-recordings", "branches")) {
             Path dirPath = fileService.resolveSecurePath(dir);
             if (dirPath.toFile().exists()) {
@@ -100,6 +108,10 @@ public class SystemResetConfig {
         for (String dir : List.of("output", "mutations", "snapshots", "meta", "checkpoints", "responses/bootstrap")) {
             fileService.ensureFolderExists(dir);
             log.info("Created folder: {}", dir);
+        }
+        for (var e : kept.entrySet()) {
+            java.nio.file.Files.write(fileService.resolveSecurePath(e.getKey()), e.getValue());
+            log.info("Kept across the reset: {}", e.getKey());
         }
 
         // T4-CJ: a reset severs the lineage — renew BEFORE the root goal is re-seeded so the

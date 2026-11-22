@@ -91,12 +91,14 @@ public final class TicketActions {
         if (d.cause() != null) body.add("**Suspected cause:** " + d.cause());
         if (d.correction() != null) body.add("**The checker's correction:** " + d.correction());
         if (named != null) body.add("**A recurrence of " + named + "**, which is closed: read it before working on this.");
+        if (reviewKey != null) body.add("**Filed after all, on the review:** " + why);
         body.add("**DoD (as drafted, to be sharpened before it is built):** " + (d.dod() == null ? "to be stated" : d.dod()));
         body.add("**How it came about:** drafted by " + BY + " from " + source + " (T4-FC), checked by reading the run "
                 + "(T4-FA: " + checked.checker().outcome() + "), filed under T4-EZ; reviewed after the fact (M-H), "
                 + "not before.");
+        String reviewed = reviewKey != null ? "filed on a review" : "not yet reviewed";
         String id = roadmap.create(tier, d.title(), "", "filed " + today() + " by " + BY + " from " + source
-                + "; not yet reviewed", body, d.title() + "; filed " + today() + " by " + BY + ", not yet reviewed");
+                + "; " + reviewed, body, d.title() + "; filed " + today() + " by " + BY + ", " + reviewed);
         log.info("T4-EZ: created {} -- {}", id, d.title());
         List<String> tickets = named == null ? List.of(id) : List.of(id, named);
         return Optional.of(own.append(checked.run(), DecisionRecord.Kind.TICKET_CREATED, id + ": " + d.title(),
@@ -145,6 +147,8 @@ public final class TicketActions {
         String reason = r.reason() == null ? "" : r.reason();
         String assessment = r.assessment() == null ? "" : r.assessment();
         if (assessment.equals("DISAGREE") && e.kind() == DecisionRecord.Kind.TICKET_CREATED) {
+            // already retracted (the review of the draft it came from, or an earlier one): nothing more to do
+            if (roadmap.find(id).map(t -> !t.live()).orElse(true)) return Optional.empty();
             roadmap.mark(id, 'r', "**" + today() + ", retracted by " + BY + ": " + who + " disagreed** (decision `"
                     + e.id() + "`): " + reason);
             log.info("T4-EZ: retracted {} after {} disagreed", id, who);

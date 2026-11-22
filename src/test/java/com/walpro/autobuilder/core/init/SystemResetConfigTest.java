@@ -63,6 +63,20 @@ class SystemResetConfigTest {
     }
 
     @Test
+    void resetSystemForce_keepsTheDecisionRecordAndItsReviews() throws IOException {
+        Files.createDirectories(tmp.resolve("meta"));
+        Files.writeString(tmp.resolve("meta/decisions.ndjson"), "{\"id\":\"2026-11-21_23-30-55#1\"}\n");
+        Files.writeString(tmp.resolve("meta/decision-reviews.ndjson"), "{\"decision\":\"2026-11-21_23-30-55#1\"}\n");
+        Files.writeString(tmp.resolve("meta/stuck-ledger.json"), "[]");
+
+        resetConfig.resetSystemForce();
+
+        assertThat(tmp.resolve("meta/decisions.ndjson")).as("history, not run state").hasContent("{\"id\":\"2026-11-21_23-30-55#1\"}");
+        assertThat(tmp.resolve("meta/decision-reviews.ndjson")).exists();
+        assertThat(tmp.resolve("meta/stuck-ledger.json")).doesNotExist();
+    }
+
+    @Test
     void resetSystemForce_renewsTheLineageIdentity() throws IOException {
         // T4-CJ: a reset severs the lineage — the pre-reset lineage id must not survive into
         // the new run, and the renewed id must be persisted for a future resume to inherit.

@@ -107,6 +107,10 @@ class TicketActionsTest {
                 "retracted by Autobuilder: the review by Claude disagreed** (decision `" + made.id() + "`): the gate is right");
         assertThat(Files.readString(roadmap.resolveSibling("roadmap-overview.md"))).contains("- [r] `T1-BA`");
         assertThat(actions.followReviews(project, "firestarter")).isEmpty();
+        // the same disagreement on the draft it came from: already retracted, nothing written twice
+        review(project, made.follows(), "DISAGREE", "the same");
+        assertThat(actions.followReviews(project, "firestarter")).isEmpty();
+        assertThat(Files.readString(roadmap).split("retracted by Autobuilder", -1)).hasSize(2);
     }
 
     @Test
@@ -136,6 +140,8 @@ class TicketActionsTest {
                 .containsExactly(DecisionRecord.Kind.TICKET_CREATED, DecisionRecord.Kind.TICKET_RETRACTED);
         assertThat(followed.get(0).tickets()).containsExactly("T2-A");
         assertThat(followed.get(0).why()).contains("disagreed with the checker's DROP");
+        assertThat(Files.readString(roadmap)).contains("**Filed after all, on the review:** the review by Claude disagreed "
+                + "with the checker's DROP: the draft is right; the checker misread the digest");
         assertThat(followed.get(1).tickets()).containsExactly(made.tickets().get(0));
         assertThat(actions.followReviews(project, "firestarter")).isEmpty();
     }

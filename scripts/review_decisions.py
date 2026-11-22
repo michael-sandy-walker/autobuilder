@@ -61,6 +61,12 @@ def records(root=None):
     return out
 
 
+def needs_review(entry):
+    """An entry that carries out a review (Autobuilder following one) is reviewed by construction; reviewing it again
+    would start a chain."""
+    return not str(entry.get("follows") or "").startswith("review of ")
+
+
 def load(root=None):
     """Every decision with its record's name and its reviews, oldest first."""
     out = []
@@ -70,7 +76,7 @@ def load(root=None):
             reviews.setdefault(r.get("decision"), []).append(r)
         for e in lines(record):
             out.append({"project": name, "reviews_file": reviews_file, "entry": e,
-                        "reviews": reviews.get(e.get("id"), [])})
+                        "reviews": reviews.get(e.get("id"), []), "needs_review": needs_review(e)})
     return sorted(out, key=lambda d: d["entry"].get("at", ""))
 
 
@@ -138,10 +144,11 @@ def main(argv):
                 print(full(d))
         return
     ds = load()
-    shown = ds if "--all" in argv else [d for d in ds if not d["reviews"]]
+    open_ = [d for d in ds if not d["reviews"] and d["needs_review"]]
+    shown = ds if "--all" in argv else open_
     for d in shown:
         print(short(d))
-    print(f"{len(shown)} shown; {sum(1 for d in ds if not d['reviews'])} of {len(ds)} unreviewed")
+    print(f"{len(shown)} shown; {len(open_)} of {len(ds)} awaiting a review")
 
 
 if __name__ == "__main__":

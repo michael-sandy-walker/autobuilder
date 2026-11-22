@@ -375,7 +375,7 @@
 
 ## Tier 4 — New systems (118)
 
-- [ ] `T4-FE` -- a draft becomes a ticket without being investigated: the investigation step (code location, verified cause, related tickets, decisions, fix, instrument) before Autobuilder files; filed 2026-11-22 at the user's word
+- [x] `T4-FE` -- a draft becomes a ticket without being investigated: the investigation step (code location, verified cause, related tickets, decisions, fix, instrument) before Autobuilder files; filed and CLOSED 2026-11-22 (field run 2026-11-22_16-06-49)
 - [ ] `T4-FD` -- Boot-gate closure refusal is not actionable: the loop cannot resolve Spring Bean wiring errors; filed 2026-11-22 by Autobuilder, not yet reviewed
 - [ ] `T4-FA` -- The checker: Autobuilder judges its own drafts and conclusions critically before acting (T4-EZ slice 1); rule fixed on the existing draft corpus; filed 2026-11-21 at the user's word; built and measured NOT MET 2026-11-21, annotates only
 - [x] `T4-FB` -- The decision record: every autonomous decision leaves one append-only entry with a place for a review (T4-EZ slice 2); filed 2026-11-21 at the user's word; built 2026-11-21 for the checker path, first review appended; CLOSED 2026-11-22 for the ticket paths (memory-write path not built)

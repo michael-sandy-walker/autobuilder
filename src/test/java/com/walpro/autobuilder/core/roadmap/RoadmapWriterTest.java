@@ -95,6 +95,25 @@ public class RoadmapWriterTest {
     }
 
     @Test
+    void aNoteGoesAfterABodyWithBlankLinesInside_notIntoTheMiddleOfIt(@TempDir Path dir) throws Exception {
+        Path r = Files.writeString(dir.resolve("roadmap.md"), """
+                ## Tier 2 — Steering
+
+                - [>] **T2-FF: a deferred one**
+                  - **The diagnostic, verbatim:**
+
+                    ```
+                    incompatible types
+
+                    ```
+                  - **Field:** none
+                - [x] **T2-FD: next**
+                """);
+        new RoadmapWriter(r).append("T2-FF", "**later:** seen again");
+        assertThat(Files.readString(r)).contains("  - **Field:** none\n  - **later:** seen again\n- [x] **T2-FD: next**");
+    }
+
+    @Test
     void modelTextIsWrittenInAscii() {
         assertThat(RoadmapWriter.oneLine("“quoted” → café ✓ 中"))
                 .isEqualTo("\"quoted\" -> cafe ok");

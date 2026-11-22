@@ -117,9 +117,7 @@ public final class RoadmapWriter {
         List<String> lines = new ArrayList<>(read(roadmap));
         int at = headerLine(lines, id);
         if (at < 0) return false;
-        int end = at + 1;
-        while (end < lines.size() && lines.get(end).startsWith("  ")) end++;
-        lines.add(end, "  - " + oneLine(note));
+        lines.add(bodyEnd(lines, at), "  - " + oneLine(note));
         write(roadmap, lines);
         return true;
     }
@@ -159,6 +157,22 @@ public final class RoadmapWriter {
             write(overview, index);
             return;
         }
+    }
+
+    /**
+     * Where a ticket's body ends: after its last indented line, before the next line that is neither blank nor
+     * indented. A blank line inside the body (a code block, a paragraph break) does not end it (field, 2026-11-22: a
+     * note landed in the middle of T2-FF, between a heading and its code block).
+     */
+    static int bodyEnd(List<String> lines, int header) {
+        int last = header;
+        for (int i = header + 1; i < lines.size(); i++) {
+            String l = lines.get(i);
+            if (l.isBlank()) continue;
+            if (!l.startsWith("  ")) break;
+            last = i;
+        }
+        return last + 1;
     }
 
     private static int headerLine(List<String> lines, String id) {

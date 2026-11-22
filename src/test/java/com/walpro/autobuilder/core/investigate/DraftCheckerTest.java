@@ -26,6 +26,9 @@ import static org.mockito.Mockito.when;
  */
 class DraftCheckerTest {
 
+    private static final com.walpro.autobuilder.core.decisions.DecisionRecord.Run RUN =
+            new com.walpro.autobuilder.core.decisions.DecisionRecord.Run("p", null, "2026-11-21T10:00:00Z", null, null);
+
     private static final List<String> DIGEST = List.of(
             "TICKET (the operator's text the run was given):",
             "Keep the ledger's order. The one class to change is StuckLedger.",
@@ -214,8 +217,8 @@ class DraftCheckerTest {
                         REASON: the loop finished.""");
         var record = new com.walpro.autobuilder.core.decisions.DecisionRecord(project);
 
-        var v = new DraftChecker(new LogInvestigator(llm)).checkAndRecord("Closure ignores the spec", "the draft",
-                sources(null, null), null, record, "run-7");
+        var v = new DraftChecker(new LogInvestigator(llm)).checkAndRecord("Closure ignores the spec", java.util.List.of("T1-GS"), "the draft",
+                sources(null, null), null, record, RUN);
 
         assertThat(v.outcome()).isEqualTo(DraftChecker.Outcome.DROP);
         assertThat(record.entries()).singleElement().satisfies(e -> {
@@ -225,7 +228,8 @@ class DraftCheckerTest {
             assertThat(e.checker().outcome()).isEqualTo("DROP");
             assertThat(e.checker().objections()).singleElement().asString().contains("is not in autobuilder.log");
             assertThat(e.read()).singleElement().satisfies(r -> assertThat(r.holds()).isTrue());
-            assertThat(e.run()).isEqualTo("run-7");
+            assertThat(e.run()).isEqualTo(RUN);
+            assertThat(e.tickets()).containsExactly("T1-GS");
         });
     }
 
@@ -245,7 +249,7 @@ class DraftCheckerTest {
 
         replies(answer, answer, answer);
         var record = new com.walpro.autobuilder.core.decisions.DecisionRecord(project);
-        var v = new DraftChecker(new LogInvestigator(llm)).checkAndRecord("t", "d", sources(null, null), null, record, "r");
+        var v = new DraftChecker(new LogInvestigator(llm)).checkAndRecord("t", List.of(), "d", sources(null, null), null, record, RUN);
 
         assertThat(v.outcome()).isEqualTo(DraftChecker.Outcome.UNCHECKED);
         assertThat(record.entries().get(0).read()).filteredOn(r -> r.text().startsWith("NOT IN"))

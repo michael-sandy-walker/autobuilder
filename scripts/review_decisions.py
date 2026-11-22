@@ -59,16 +59,28 @@ def load(root=None):
     return sorted(out, key=lambda d: d["entry"].get("at", ""))
 
 
+def run_text(run):
+    """The run by its shared ids; an entry written before 2026-11-22 named it in one string."""
+    if not isinstance(run, dict):
+        return str(run)
+    if run.get("label"):
+        return run["label"]
+    out = f"{run.get('project')} started {run.get('started')}"
+    return out + (f" (archive {run['archive']})" if run.get("archive") else "") + (f" {run['lineage']}" if run.get("lineage") else "")
+
+
 def short(d):
     e = d["entry"]
     chk = (e.get("checker") or {}).get("outcome", "-")
     rv = ", ".join(assessment(r) for r in d["reviews"]) or "unreviewed"
-    return f"{e.get('id')}  {e.get('at', '')[:19]}  {d['project']}  {e.get('kind')}  checker={chk}  [{rv}]\n    on: {e.get('on')}"
+    tickets = ", ".join(e.get("tickets") or []) or "-"
+    return (f"{e.get('id')}  {e.get('at', '')[:19]}  {d['project']}  {e.get('kind')}  checker={chk}  [{rv}]\n"
+            f"    on: {e.get('on')}\n    tickets: {tickets}")
 
 
 def full(d):
     e = d["entry"]
-    out = [short(d), f"    run: {e.get('run')}   revises: {e.get('revises')}", "    decision:"]
+    out = [short(d), f"    run: {run_text(e.get('run'))}   revises: {e.get('revises')}", "    decision:"]
     out += ["      " + l for l in str(e.get("decision")).splitlines()]
     out.append(f"    why: {e.get('why')}")
     for r in e.get("read") or []:

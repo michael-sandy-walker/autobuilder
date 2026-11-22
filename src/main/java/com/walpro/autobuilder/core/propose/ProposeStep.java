@@ -69,6 +69,10 @@ public class ProposeStep {
     public record Outcome(String run, int drafts, boolean nothingToFile, String note) {
     }
 
+    /** The run archive's stamp, when a harness archives the run (preflight passes it); empty otherwise. */
+    @Value("${autobuilder.propose.archive:}")
+    private String archive = "";
+
     /** The project this run context is pointed at. */
     @Value("${file.base-path:}")
     private String basePath = "";
@@ -107,12 +111,13 @@ public class ProposeStep {
     /** The step itself, on the calling thread. */
     public Outcome propose(Path project) {
         Path roadmapFile = Path.of(roadmap);
-        String run = runName(project);
+        DecisionRecord.Run run = run(project, archive);
+        String runText = describe(run);
         String digest = RunDigest.of(project);
         List<String> index = RoadmapIndex.of(roadmapFile);
         Path dir = project.resolve(DIR);
         write(dir.resolve("digest.txt"), digest);
-        log.info("T4-FC: proposing from run {} -- digest {} chars, roadmap index {} tickets", run, digest.length(), index.size());
+        log.info("T4-FC: proposing from run {} -- digest {} chars, roadmap index {} tickets", runText, digest.length(), index.size());
 
         // the run's sources as the run left them: read BEFORE any model call of this step, whose prompts and answers
         // this JVM logs into the same autobuilder.log (field, 2026-11-21: the draft's own words were then "found")
@@ -121,26 +126,27 @@ public class ProposeStep {
         if (drafting.answer() != null) write(dir.resolve("drafter-answer.txt"), drafting.answer());
         if (!drafting.answered()) {
             log.info("T4-FC: no usable answer from the drafter; nothing recorded");
-            return new Outcome(run, 0, false, "the drafter gave no usable answer");
+            return new Outcome(runText, 0, false, "the drafter gave no usable answer");
         }
         DecisionRecord record = new DecisionRecord(project);
         if (drafting.drafts().isEmpty()) {
-            record.append(run, DecisionRecord.Kind.NOTHING_TO_FILE, "the run " + run,
+            record.append(run, DecisionRecord.Kind.NOTHING_TO_FILE, "the run " + runText, List.of(),
                     "nothing to file for Autobuilder's own code from this run",
                     drafting.nothingToFile() ? "the drafter found nothing Autobuilder should change"
                             : "the drafter returned no draft", List.of(), null, null);
-            return new Outcome(run, 0, true, null);
+            return new Outcome(runText, 0, true, null);
         }
         DraftChecker.Sources sources = new DraftChecker.Sources(runSources,
                 Files.isDirectory(project.resolve("output")) ? project.resolve("output") : null, "roadmap.md",
                 yardstickResult(project));
         int n = 0;
         for (TicketDrafter.Draft d : drafting.drafts().subList(0, Math.min(5, drafting.drafts().size()))) {
-            DraftChecker.Result v = checker.checkAndRecord(d.title(), checked(d), sources, null, record, run);
+            DraftChecker.Result v = checker.checkAndRecord(d.title(), tickets(d, index), checked(d), sources, null,
+                    record, run);
             log.info("T4-FC: draft '{}' -- checker {}", d.title(), v.outcome());
             n++;
         }
-        return new Outcome(run, n, false, null);
+        return new Outcome(runText, n, false, null);
     }
 
     /** The draft as the checker was measured on it: title, what was observed, the suspected cause. */
@@ -191,8 +197,22 @@ public class ProposeStep {
         }
     }
 
-    /** The run as a reader of the record finds it: the project's lineage and when the run started. */
-    static String runName(Path project) {
+    /** A ticket the drafter named, when the roadmap has it -- an id it made up is not a shared id. */
+    static List<String> tickets(TicketDrafter.Draft d, List<String> index) {
+        String id = d.existingTicket() == null ? "" : d.existingTicket().strip();
+        if (id.isEmpty()) return List.of();
+        for (String line : index) {
+            if (line.startsWith(id + " ")) return List.of(id);
+        }
+        return List.of();
+    }
+
+    static String describe(DecisionRecord.Run run) {
+        return run.project() + " started " + run.started() + (run.archive() == null ? "" : " (archive " + run.archive() + ")");
+    }
+
+    /** The run by the ids already shared: the project, its lineage, when the run started, the archive's stamp. */
+    static DecisionRecord.Run run(Path project, String archive) {
         String lineage = RunDigest.read(project.resolve("meta/run-identity.json")).path("lineageId").asText("unrecorded");
         List<com.fasterxml.jackson.databind.JsonNode> evs = new ArrayList<>();
         for (var e : RunDigest.events(project.resolve("logs/behaviour.ndjson"))) {
@@ -201,8 +221,9 @@ public class ProposeStep {
                 break;
             }
         }
-        String started = evs.isEmpty() ? "?" : evs.get(0).path("timestamp").asText("?");
-        return project.getFileName() + " " + lineage + " started " + started;
+        String started = evs.isEmpty() ? null : evs.get(0).path("timestamp").asText(null);
+        return new DecisionRecord.Run(project.getFileName().toString(), lineage.equals("unrecorded") ? null : lineage,
+                started, archive == null || archive.isBlank() ? null : archive, null);
     }
 
     private static void write(Path p, String text) {

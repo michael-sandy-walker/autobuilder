@@ -24,7 +24,7 @@ import java.util.Map;
  * one sample per draft). Off unless {@code -Dt4fa.check=<corpus.json>} (written by
  * {@code scripts/t4ez_draft_tickets.py --prepare-t4fa}). Asserts nothing: every outcome, citation, objection and probe
  * goes to {@code <corpus>.results.json} for scoring against the rule on the ticket. A source that no longer exists on
- * disk is left out and named in the record. With {@code -Dt4fa.record=<project dir>} (and {@code -Dt4fa.run=<run>})
+ * disk is left out and named in the record. With {@code -Dt4fa.record=<project dir>} (and {@code -Dt4fa.run=<the run archive's stamp>})
  * each outcome is also recorded in that project's decision record (T4-FB).
  */
 @EnabledIfSystemProperty(named = "t4fa.check", matches = ".+")
@@ -87,9 +87,10 @@ class DraftCheckerLiveTest {
             DraftChecker.Sources in = new DraftChecker.Sources(sources, tree, q.get("decisions").asText(), yardstick);
             String record = System.getProperty("t4fa.record", "");
             DraftChecker.Result v = record.isEmpty() ? checker.check(q.get("draft").asText(), in, null)
-                    : checker.checkAndRecord(title(mapper, q.get("draft").asText()), q.get("draft").asText(), in, null,
+                    : checker.checkAndRecord(title(mapper, q.get("draft").asText()), List.of(), q.get("draft").asText(), in, null,
                     new com.walpro.autobuilder.core.decisions.DecisionRecord(Path.of(record)),
-                    System.getProperty("t4fa.run", "unnamed"));
+                    new com.walpro.autobuilder.core.decisions.DecisionRecord.Run(Path.of(record).getFileName().toString(),
+                            null, null, System.getProperty("t4fa.run"), null));
             System.out.printf("T4-FA check %-8s %-9s objections=%d probes=%d  %ds%n", id, v.outcome(),
                     v.objections().size(), v.investigation().steps().size(), (System.currentTimeMillis() - t0) / 1000);
             rec.put("outcome", v.outcome().name());

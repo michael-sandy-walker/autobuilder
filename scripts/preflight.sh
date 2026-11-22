@@ -738,6 +738,7 @@ PYSTART
             -cp "$jar" org.springframework.boot.loader.launch.PropertiesLauncher "$target" \
             --spring.profiles.active=dev-auto,fast \
             --autobuilder.propose.roadmap="$REPO/.claude-memory/roadmap.md" \
+            --autobuilder.propose.archive="$stamp" \
             > "$run_dir/propose.log" 2>&1 || true
         if grep -q '^PROPOSE:' "$run_dir/propose.log" 2>/dev/null; then
             grep '^PROPOSE:' "$run_dir/propose.log" | sed 's/^/[preflight] /'

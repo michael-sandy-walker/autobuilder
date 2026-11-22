@@ -6,7 +6,7 @@ stood before the run's ticket was filed, a structural evidence digest of the run
 (qwen3.8, temperature 0, reasoning none) asked for up to 5 draft tickets. Drafts, references and the prompt are
 written to ~/.autobuilder/t4ez/drafts/<case>/ for scoring by hand.
 
-Usage: python3 scripts/t4ez_draft_tickets.py [--case R1|R2|R3|C1|C2] [--digest-only] [--reasoning default]
+Usage: python3 scripts/t4ez_draft_tickets.py [--case <run, as its archive stamp>] [--digest-only] [--reasoning default]
 """
 import collections
 import glob
@@ -26,21 +26,21 @@ MODEL = "qwen3.8"
 EVIDENCE_BUDGET = 36000   # characters; the roadmap index takes ~50k, the window is 32k tokens with 4k reserved
 
 CASES = {
-    "R1": {"dir": "data/pantry-rev3", "behaviour": "logs/behaviour.ndjson", "roadmap_at": "efd457fa^",
+    "2026-11-11_23-55-07": {"dir": "data/pantry-rev3", "behaviour": "logs/behaviour.ndjson", "roadmap_at": "efd457fa^",
            "refs": {"T1-GM": "efd457fa", "T4-EU": "efd457fa"}},
-    "R2": {"dir": "data/gradient", "behaviour": "logs/behaviour.ndjson", "roadmap_at": "3825d270^",
+    "2026-11-13_02-38-20": {"dir": "data/gradient", "behaviour": "logs/behaviour.ndjson", "roadmap_at": "3825d270^",
            "refs": {"T1-GP": "3825d270", "T1-GQ": "3825d270"}},
-    "R3": {"dir": "data/gradient-t1gq2", "behaviour": "logs/behaviour-2026-11-16_17-01-01.ndjson",
+    "2026-11-16_17-06-50": {"dir": "data/gradient-t1gq2", "behaviour": "logs/behaviour-2026-11-16_17-01-01.ndjson",
            "roadmap_at": "84838fd7^", "refs": {"T1-GR": "84838fd7", "T2-FN": "84838fd7", "T4-EY": "3ab0081a"}},
-    "C1": {"dir": "data/pantry-rev5", "behaviour": "logs/behaviour.ndjson", "roadmap_at": "efd457fa^", "refs": {}},
-    "C2": {"archive": "2026-10-06_15-15-22", "roadmap_at": None, "refs": {}, "yardstick_run": "2026-10-06_15-15-22"},
+    "2026-11-12_00-56-48": {"dir": "data/pantry-rev5", "behaviour": "logs/behaviour.ndjson", "roadmap_at": "efd457fa^", "refs": {}},
+    "2026-10-06_15-15-22": {"archive": "2026-10-06_15-15-22", "roadmap_at": None, "refs": {}, "yardstick_run": "2026-10-06_15-15-22"},
     # the first full ticket cycle's run (stuck-alternation, 2026-11-17 21:23); scored against Claude's diagnosis,
-    # written before any draft (drafts/F1/reference-claude-diagnosis.md)
-    "F1": {"dir": os.path.expanduser("~/.autobuilder/field-forward2/prev"), "behaviour": "logs/behaviour.ndjson",
+    # written before any draft (drafts/2026-11-17_21-23-21/reference-claude-diagnosis.md)
+    "2026-11-17_21-23-21": {"dir": os.path.expanduser("~/.autobuilder/field-forward2/prev"), "behaviour": "logs/behaviour.ndjson",
            "roadmap_at": "5ec46957", "refs": {}, "yardstick_run": "2026-11-17_21-23-21",
            "seed": "data/stuck-alternation/bootstrap/seed.txt"},
-    # the second run (build with T1-GS, 2026-11-17 22:50); F1's files were moved to ~/.autobuilder/field-forward2/prev
-    "F2": {"dir": "data/stuck-alternation", "behaviour": "logs/behaviour.ndjson", "roadmap_at": "6debd647", "refs": {},
+    # the second run (build with T1-GS, 2026-11-17 22:50); the first run's files were moved to ~/.autobuilder/field-forward2/prev
+    "2026-11-17_22-50-08": {"dir": "data/stuck-alternation", "behaviour": "logs/behaviour.ndjson", "roadmap_at": "6debd647", "refs": {},
            "yardstick_run": "2026-11-17_22-50-08", "seed": "data/stuck-alternation/bootstrap/seed.txt"},
 }
 
@@ -391,15 +391,15 @@ DRAFT:
 Your #Answer must begin with the word KEEP or DROP, then the reason, citing the log lines or file lines it rests on."""
 
 READ_SOURCES = {
-    "R1": {"dir": "data/pantry-rev3", "behaviour": "logs/behaviour.ndjson", "main": "logs/autobuilder.log"},
-    "R2": {"dir": "data/gradient", "behaviour": "logs/behaviour.ndjson", "main": "logs/autobuilder.log"},
-    "R3": {"dir": "data/gradient-t1gq2", "behaviour": "logs/behaviour-2026-11-16_17-01-01.ndjson",
+    "2026-11-11_23-55-07": {"dir": "data/pantry-rev3", "behaviour": "logs/behaviour.ndjson", "main": "logs/autobuilder.log"},
+    "2026-11-13_02-38-20": {"dir": "data/gradient", "behaviour": "logs/behaviour.ndjson", "main": "logs/autobuilder.log"},
+    "2026-11-16_17-06-50": {"dir": "data/gradient-t1gq2", "behaviour": "logs/behaviour-2026-11-16_17-01-01.ndjson",
            "main": "logs/autobuilder-2026-11-16_17-00-58.log"},
-    "C1": {"dir": "data/pantry-rev5", "behaviour": "logs/behaviour.ndjson", "main": "logs/autobuilder.log"},
-    "C2": {"archive": "2026-10-06_15-15-22"},
-    "F1": {"dir": os.path.expanduser("~/.autobuilder/field-forward2/prev"), "behaviour": "logs/behaviour.ndjson",
+    "2026-11-12_00-56-48": {"dir": "data/pantry-rev5", "behaviour": "logs/behaviour.ndjson", "main": "logs/autobuilder.log"},
+    "2026-10-06_15-15-22": {"archive": "2026-10-06_15-15-22"},
+    "2026-11-17_21-23-21": {"dir": os.path.expanduser("~/.autobuilder/field-forward2/prev"), "behaviour": "logs/behaviour.ndjson",
            "main": "logs/autobuilder.log"},
-    "F2": {"dir": "data/stuck-alternation", "behaviour": "logs/behaviour.ndjson", "main": "logs/autobuilder.log"},
+    "2026-11-17_22-50-08": {"dir": "data/stuck-alternation", "behaviour": "logs/behaviour.ndjson", "main": "logs/autobuilder.log"},
 }
 MAIN_TS = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
 
@@ -496,7 +496,7 @@ def prepare_decisions(suffix=""):
 
 
 def prepare_t4fa():
-    """T4-FA: the 19 drafts already checked once (arm 1's 14, F1 v2's 3, F2 v2's 2), as DraftChecker's input --
+    """T4-FA: the 19 drafts already checked once (arm 1's 14, the v2 drafts of runs 2026-11-17_21-23-21 (3) and 2026-11-17_22-50-08 (2)), as DraftChecker's input --
     the draft, the same sources as the decisions check, the decisions' source name, and the yardstick result taken
     from the digest's YARDSTICK RESULT section (none for arm 1: its digest has no such section)."""
     base = os.path.expanduser("~/.autobuilder/t4ez/check-inputs")

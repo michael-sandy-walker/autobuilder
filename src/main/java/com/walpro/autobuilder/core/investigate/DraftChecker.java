@@ -104,10 +104,11 @@ public class DraftChecker {
      * (T4-FA, 2026-11-21: measured not fit to drop on its own): the draft is kept as a proposal, corrected when the
      * checker corrected it, with the checker's outcome, citations and objections beside it for the review.
      *
-     * @param on what the draft is about, as a reader of the record should see it (its title)
+     * @param on      what the draft is about, as a reader of the record should see it (its title)
+     * @param tickets the roadmap tickets the draft concerns, by id; empty when it names none
      */
-    public Result checkAndRecord(String on, String draft, Sources in, String cycleId,
-                                  DecisionRecord record, String run) {
+    public Result checkAndRecord(String on, List<String> tickets, String draft, Sources in, String cycleId,
+                                 DecisionRecord record, DecisionRecord.Run run) {
         Result v = check(draft, in, cycleId);
         var read = new ArrayList<DecisionRecord.Read>();
         v.restsOn().forEach(c -> read.add(new DecisionRecord.Read(
@@ -118,7 +119,7 @@ public class DraftChecker {
         String kept = v.outcome() == Outcome.CORRECT && v.corrected() != null
                 ? "kept as a proposal, as the checker corrected it:\n" + v.corrected()
                 : "kept as a proposal, as drafted:\n" + draft.strip();
-        record.append(run, DecisionRecord.Kind.DRAFT_CHECKED, on, kept,
+        record.append(run, DecisionRecord.Kind.DRAFT_CHECKED, on, tickets, kept,
                 v.reason(), read, new DecisionRecord.Check(
                         v.outcome().name(), v.objections()), null);
         return v;

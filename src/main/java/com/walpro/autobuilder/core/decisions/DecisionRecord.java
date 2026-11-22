@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.decisions;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -39,8 +41,36 @@ public final class DecisionRecord {
     public record Check(String outcome, List<String> objections) {
     }
 
-    public record Entry(String id, Instant at, String run, Kind kind, String on, String decision, String why,
-                        List<Read> read, Check checker, String revises) {
+    /**
+     * The run a decision came from, by the ids that are already shared: the project's name, Autobuilder's lineage id
+     * ({@code meta/run-identity.json}, the graph), when the run started, and the run archive's stamp when the harness
+     * archived it. {@code label} holds the free text of entries written before these fields existed.
+     */
+    public record Run(String project, String lineage, String started, String archive, String label) {
+        /** An entry written before 2026-11-22 named its run in one string. */
+        @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+        static Run of(String label) {
+            return new Run(null, null, null, null, label);
+        }
+
+        @JsonCreator(mode = JsonCreator.Mode.PROPERTIES)
+        public Run(@JsonProperty("project") String project, @JsonProperty("lineage") String lineage,
+                   @JsonProperty("started") String started, @JsonProperty("archive") String archive,
+                   @JsonProperty("label") String label) {
+            this.project = project;
+            this.lineage = lineage;
+            this.started = started;
+            this.archive = archive;
+            this.label = label;
+        }
+    }
+
+    /**
+     * One decision. {@code tickets}: the roadmap tickets it concerns, by their ids -- the ids Autobuilder, the
+     * Observatory and the sessions working on it share.
+     */
+    public record Entry(String id, Instant at, Run run, Kind kind, String on, List<String> tickets, String decision,
+                        String why, List<Read> read, Check checker, String revises) {
     }
 
     private static final ObjectMapper MAPPER = new ObjectMapper().registerModule(new JavaTimeModule())
@@ -58,9 +88,10 @@ public final class DecisionRecord {
     }
 
     /** Appends one entry with a fresh id and the time now; returns it. */
-    public synchronized Entry append(String run, Kind kind, String on, String decision, String why, List<Read> read,
-                                     Check checker, String revises) {
-        Entry e = new Entry("dec-" + UUID.randomUUID(), Instant.now(), run, kind, on, decision, why,
+    public synchronized Entry append(Run run, Kind kind, String on, List<String> tickets, String decision, String why,
+                                     List<Read> read, Check checker, String revises) {
+        Entry e = new Entry("dec-" + UUID.randomUUID(), Instant.now(), run, kind, on,
+                tickets == null ? List.of() : List.copyOf(tickets), decision, why,
                 read == null ? List.of() : List.copyOf(read), checker, revises);
         try {
             Files.createDirectories(file.getParent());

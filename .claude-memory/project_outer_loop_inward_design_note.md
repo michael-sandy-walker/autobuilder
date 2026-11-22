@@ -109,3 +109,14 @@ without a go, and write memory appending first; "monitored reasonably" = a Claud
 after the fact (never a gate; process, not product -- local-first). This note predates that: where it assumes the
 user picks or approves, the ticket's 2026-11-21 entries win. Slices: `T4-FA` (the checker, first), `T4-FB` (the
 decision record), `M-H` (the review practice). See [[project-resume-state]] session 44.
+
+**2026-11-22 (session 45): T4-EZ CLOSED -- Autobuilder writes its own roadmap.** The propose step (T4-FC; T6-V
+feeds it the yardstick result in harness runs) drafts, the checker (T4-FA) annotates, `TicketActions` acts: a kept
+draft creates a ticket or appends to the live one it names; a review (a Claude session or the operator, M-H, through
+the script or the Observatory's form -- the Observatory's one write) is followed once: DISAGREE retracts what
+Autobuilder made or files what its checker wrongly dropped, QUESTION / AGREE are appended. Every write leaves one
+entry in `.claude-memory/decisions.ndjson` (T4-FB), named by the ticket it concerns (`T2-FO#2`); runs are named by
+their stamps -- only ids already shared between Autobuilder, the Observatory and the sessions. Field: `firestarter`
+run `2026-11-22_14-08-35` -> T2-FO created and retracted, T4-FD created on a review (see the ticket). Still open:
+T4-FA's measure (review agreement, accruing), memory writes, and Autobuilder picking a ticket to implement.
+

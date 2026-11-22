@@ -18916,7 +18916,36 @@
    "terminal": "GOAL_FULFILLED",
    "total_cycles": "12",
    "toycase": "skeleton-placement v2"
+  },
+  "2026-11-22_14-08-35": {
+   "build": "b9afd7a9",
+   "clauses_closed_vs_control": "2",
+   "cost_readout": "build=139473ms/36 package-gate=31240ms/7 sms-commit=16459ms/16 boot-gate=13287ms/7 sms-batch-build=6429ms/16 sms-lineage-stamp=442ms/16 sms-cycle-link=285ms/15 sms-cycle-merge=265ms/16",
+   "criteria_authored": "102",
+   "criteria_elaboration": "15",
+   "criteria_executable_count": "52",
+   "criteria_executable_pct": "51",
+   "criteria_ungroundable_input": "0",
+   "drift_tail_cycles": "0",
+   "median_cycle_seconds": "97",
+   "merges": "10",
+   "peaked_at_cycle": "cycle-1795354541263 (17/17)",
+   "preserved_source": "loop-preserved",
+   "recorded": "2026-11-22",
+   "repeat_proposals": "0",
+   "repeats_refused": "0",
+   "run_duration_min": "27.8",
+   "score_delta": "n/a (boot-failed vs boot-failed)",
+   "smoke": "boot-failed",
+   "smoke_preserved": "boot-failed",
+   "start_cleared_tree": "yes",
+   "start_mode": "NEW_PROJECT",
+   "start_tree": "LOOP_AUTHORED",
+   "target": "firestarter",
+   "terminal": "deadline",
+   "total_cycles": "17",
+   "toycase": "firestarter v3"
   }
  },
- "updated": "2026-11-18"
+ "updated": "2026-11-22"
 }

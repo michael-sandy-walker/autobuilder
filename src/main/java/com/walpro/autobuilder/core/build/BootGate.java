@@ -251,6 +251,22 @@ public class BootGate {
             return launchedAndServed && refutation.isEmpty();
         }
 
+        /**
+         * True when the artifact was seen to run and answer every endpoint the specification names, and what
+         * refuted it, if anything, is a set of NAMED criteria -- a claim of its own, raised as its own item
+         * ({@code CLAIM_CRITERION}) by the same observation.
+         *
+         * <p>firestarter-controllers run 2026-11-22_22-06-20: the "application exits immediately" item stayed open
+         * after the application served, because the one look that saw it serve (22:24) also refuted a criterion of
+         * {@code POST /loans}. The loop went on working the open item; at 22:35 it rewrote the error mapping under
+         * that item's description and turned six 404/409/422 answers into 400 -- 23/23 at 20 minutes, 17/23 at the
+         * deadline, no GOAL_FULFILLED. A refutation that names no criterion (an exit, an endpoint failing, a process
+         * that never answers) still retires nothing.
+         */
+        public boolean servesWithCriteriaOwnedElsewhere() {
+            return launchedAndServed && refutation.map(ClaimRefutation::isAttributed).orElse(true);
+        }
+
         /** True when this criterion was executed against the running artifact and passed. */
         public boolean observedPassing(String criterion) {
             return criterion != null && criteriaObservedPassing.contains(criterion);
@@ -345,7 +361,9 @@ public class BootGate {
         Optional<ClaimRefutation> refutation =
                 verifyBootsAndServesTimed(cycleId, specText, behaviouralCriteria,
                         allowModelFallback, evidence);
-        return new BootObservation(evidence.launchedAndServed && refutation.isEmpty(),
+        // The launch evidence is kept as observed: servesCleanly() asks for the refutation as well, and
+        // servesWithCriteriaOwnedElsewhere() reads a criterion refutation as the other claim it is.
+        return new BootObservation(evidence.launchedAndServed,
                 List.copyOf(evidence.passingCriteria), List.copyOf(evidence.passingClaims),
                 evidence.criterionProbeMs, refutation);
     }

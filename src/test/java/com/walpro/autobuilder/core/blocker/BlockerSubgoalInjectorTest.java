@@ -652,6 +652,40 @@ class BlockerSubgoalInjectorTest {
         verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
     }
 
+    /**
+     * firestarter-controllers run 2026-11-22_22-06-20, 22:24: the application served and every spec endpoint
+     * answered, and one criterion of POST /loans was refuted -- raised as its own criterion item by the same look.
+     * The "serves" item's claim was established; it is retired, the criterion stays with its own item.
+     */
+    @Test
+    void servesItem_isRetiredWhenTheLaunchServedAndTheRefutationNamesCriteria() {
+        GoalEntity item = bootItem("goal-serves", BlockerTypes.CLAIM_SERVES, null);
+        when(goalPlannerService.getCurrentSubGoal()).thenReturn(item);
+        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
+
+        injector.clearBootBuildFixSubgoals(
+                new com.walpro.autobuilder.core.build.BootGate.BootObservation(true, List.of(), List.of(), 0L,
+                        java.util.Optional.of(new com.walpro.autobuilder.goal.ClaimRefutation(
+                                "the application runs, but acceptance criteria fail when exercised against it",
+                                List.of("POST /loans returns HTTP 400 -- Invalid input returns HTTP 400")))));
+
+        expectSubsumed("goal-serves");
+    }
+
+    @Test
+    void servesItem_survivesARunningApplicationWhoseRefutationNamesNoCriterion() {
+        GoalEntity item = bootItem("goal-serves", BlockerTypes.CLAIM_SERVES, null);
+        when(goalPlannerService.getCurrentSubGoal()).thenReturn(item);
+        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
+
+        injector.clearBootBuildFixSubgoals(
+                new com.walpro.autobuilder.core.build.BootGate.BootObservation(true, List.of(), List.of(), 0L,
+                        java.util.Optional.of(com.walpro.autobuilder.goal.ClaimRefutation.unattributed(
+                                "the application runs, but spec-named endpoint(s) fail at runtime: GET /books -> 500"))));
+
+        verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
+    }
+
     @Test
     void criterionItem_isRetiredWhenItsOwnCriteriaWereProbedAgainAndPassed() {
         GoalEntity item = bootItem("goal-criterion", BlockerTypes.CLAIM_CRITERION,

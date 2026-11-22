@@ -568,7 +568,7 @@ public class BlockerSubgoalInjector {
     private boolean bootClaimObserved(GoalEntity g, BootGate.BootObservation observation) {
         Object claim = g.getMetadata() == null ? null : g.getMetadata().get(BlockerTypes.BOOT_CLAIM_KEY);
         if (BlockerTypes.CLAIM_SERVES.equals(claim)) {
-            return observation.servesCleanly();
+            return observation.servesWithCriteriaOwnedElsewhere();
         }
         if (BlockerTypes.CLAIM_CRITERION.equals(claim)) {
             // Every criterion the item was raised from must have been PROBED AGAIN and passed.

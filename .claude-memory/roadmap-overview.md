@@ -17,6 +17,7 @@
 ## Tier 1 — Correctness (151)
 
 - [r] `T1-GZ` -- Loop declares GOAL_FULFILLED despite 0/23 smoke-test pass rate and no runnable artifact -- the T4-CV entry-point/runnable-artifact gate never fired on the closure path, so a non-booting server was closed as fulfilled.; filed 2026-11-22 by Autobuilder, not yet reviewed
+- [~] `T1-HA` -- A boot-gate "serves" item outlived the observation that answered it (a criterion refuted in the same look kept it open); the loop worked the stale item and broke six loan statuses
 - [r] `T1-GY` -- The loop re-proposes the same "incompatible types: inference variable T has incompatible bounds" edit in MemberController.java and BookController.java until the run ends -- the diagnostic is not read by the extractor, so the steering that should break the loop never fires.; filed 2026-11-22 by Autobuilder, not yet reviewed
 - [ ] `T1-GX` -- A merge decided as 'use the receiving file, add what the brought one needs' was carried out the other way round: the receiving pom replaced, its start class lost, the change accepted; filed 2026-11-21 at the user's word (T1-GV's rerun)
 - [~] `T1-GW` -- The analysis' diagnostic scan reports a missing evaluation for one that has not run yet in this cycle (17% of scans); the analysis model reports it as a HIGH finding in 34 of 47; filed 2026-11-21 at the user's word; the in-cycle part (30 of 47) built 2026-11-21; earlier-cycle cases (17) open

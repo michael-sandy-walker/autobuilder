@@ -29,6 +29,8 @@ class TicketActionsTest {
     private TicketActions actions;
     /** What the stubbed investigation finds next (T4-FE); FILE by default. */
     private TicketInvestigator.Findings next;
+    /** What the stubbed investigation was given, in order. */
+    private final List<DecisionRecord.Entry> investigated = new java.util.ArrayList<>();
 
     static TicketInvestigator.Findings findings(TicketInvestigator.Outcome outcome, String ticket) {
         return new TicketInvestigator.Findings(outcome, ticket, "the type a constructor needs is never registered",
@@ -47,7 +49,10 @@ class TicketActionsTest {
         project = new DecisionRecord(dir.resolve("project"));
         own = DecisionRecord.besideRoadmap(roadmap);
         next = findings(TicketInvestigator.Outcome.FILE, null);
-        actions = new TicketActions(new RoadmapWriter(roadmap), own, project, e -> next);
+        actions = new TicketActions(new RoadmapWriter(roadmap), own, project, e -> {
+            investigated.add(e);
+            return next;
+        });
     }
 
     private DecisionRecord.Entry checked(String outcome, List<String> tickets, String tier) {
@@ -159,6 +164,40 @@ class TicketActionsTest {
         assertThat(Files.readString(roadmap)).contains("a question from the review by Claude on decision `" + made.id()
                 + "`:** which test was it?");
         assertThat(new RoadmapWriter(roadmap).find("T4-FA")).get().satisfies(t -> assertThat(t.live()).isTrue());
+    }
+
+    /** Field 2026-11-22: the review's reason reaches the investigation, and a disagreement is followed where it points. */
+    @Test
+    void theReviewsReasonReachesTheInvestigation_aProposalIsReinvestigated_andARetractionIsReconsidered(@TempDir Path dir)
+            throws Exception {
+        setUp(dir);
+        // a proposal the review disagrees with: investigated once more, the reason given
+        next = findings(TicketInvestigator.Outcome.PROPOSAL, null);
+        var kept = checked("KEEP", List.of(), "T1");
+        assertThat(actions.act(kept, "firestarter")).isEmpty();
+        var proposal = project.entries().get(project.entries().size() - 1);
+        review(project, proposal.id(), "DISAGREE", "it is T1-B's fault, seen again");
+        next = findings(TicketInvestigator.Outcome.APPEND, "T1-B");
+
+        var followed = actions.followReviews(project, "firestarter");
+
+        assertThat(followed).singleElement().satisfies(e -> assertThat(e.tickets()).containsExactly("T1-B"));
+        assertThat(investigated.get(investigated.size() - 1).why()).contains("disagreed: it is T1-B's fault, seen again");
+        assertThat(Files.readString(roadmap)).contains("observed again.** refused 6 times");
+
+        // a ticket the review says is a duplicate: retracted, then the draft reconsidered with the reason
+        next = findings(TicketInvestigator.Outcome.FILE, null);
+        var made = actions.act(checked("KEEP", List.of(), "T1"), "firestarter").orElseThrow();
+        review(own, made.id(), "DISAGREE", "a duplicate: the evidence belongs on T1-B");
+        next = findings(TicketInvestigator.Outcome.APPEND, "T1-B");
+
+        actions.followReviews(project, "firestarter");
+
+        assertThat(new RoadmapWriter(roadmap).find(made.tickets().get(0))).get().satisfies(t -> assertThat(t.live()).isFalse());
+        assertThat(investigated.get(investigated.size() - 1).why()).contains("a duplicate: the evidence belongs on T1-B");
+        assertThat(own.entries()).extracting(DecisionRecord.Entry::kind).endsWith(
+                DecisionRecord.Kind.TICKET_RETRACTED, DecisionRecord.Kind.TICKET_CHANGED);
+        assertThat(actions.followReviews(project, "firestarter")).isEmpty();
     }
 
     @Test

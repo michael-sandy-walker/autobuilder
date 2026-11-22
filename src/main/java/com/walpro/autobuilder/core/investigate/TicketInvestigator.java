@@ -48,6 +48,16 @@ public class TicketInvestigator {
         public boolean live() {
             return marker == ' ' || marker == '~';
         }
+
+        /**
+         * Still the owner of its fault: open, in progress or deferred -- evidence is appended to it. A deferred ticket
+         * set its fault aside without fixing it, so the fault seen again is not a recurrence (field, 2026-11-22: deferred
+         * T2-FF was taken for closed and a duplicate filed). Only a closed one -- built, declined, obsoleted, subsumed,
+         * retracted -- can recur.
+         */
+        public boolean owns() {
+            return live() || marker == '>';
+        }
     }
 
     /** A candidate the body search found, with the draft's tokens its text holds. */
@@ -232,8 +242,9 @@ public class TicketInvestigator {
         sb.append("\nDRAFT:\n").append(draft.strip()).append("\n\n");
         sb.append("""
                 Your #Answer must have exactly this form:
-                OUTCOME: FILE (a new ticket) or APPEND <id of an open ticket that already covers it> or RECURRENCE <id of \
-                a closed ticket whose fault came back> or PROPOSAL (you could not establish where and why)
+                OUTCOME: FILE (a new ticket) or APPEND <id of an open, in-progress or deferred ticket that already covers \
+                it> or RECURRENCE <id of a closed ticket -- built, declined, obsoleted, subsumed, retracted -- whose fault \
+                came back> or PROPOSAL (you could not establish where and why)
                 TITLE: <the fault as you verified it, one line>
                 WHERE: <Autobuilder source paths, comma separated, as the files probe shows them>
                 CAUSE: <the cause in Autobuilder's code, as you verified it>
@@ -341,8 +352,8 @@ public class TicketInvestigator {
         if (p.outcome == Outcome.APPEND || p.outcome == Outcome.RECURRENCE) {
             Ticket t = p.ticket == null ? null : tickets.get(p.ticket);
             if (t == null) wrong.add("OUTCOME " + p.outcome + " names no ticket the roadmap has.");
-            else if (p.outcome == Outcome.APPEND && !t.live()) wrong.add(p.ticket + " is not open; a fault it covered that came back is a RECURRENCE.");
-            else if (p.outcome == Outcome.RECURRENCE && t.live()) wrong.add(p.ticket + " is open; a fault it covers is APPEND.");
+            else if (p.outcome == Outcome.APPEND && !t.owns()) wrong.add(p.ticket + " is closed; a fault it covered that came back is a RECURRENCE.");
+            else if (p.outcome == Outcome.RECURRENCE && t.owns()) wrong.add(p.ticket + " is " + status(t.marker()) + ", not closed: its fault is still its own -- APPEND to it.");
         }
         for (String[] f : new String[][]{{"TITLE", p.title}, {"CAUSE", p.cause}, {"RELATED", p.related},
                 {"DECISIONS", p.decisions}, {"FIX", p.fix}, {"INSTRUMENT", p.instrument}, {"DOD", p.dod}}) {

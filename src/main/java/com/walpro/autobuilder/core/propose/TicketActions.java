@@ -171,7 +171,8 @@ public final class TicketActions {
             for (DecisionRecord.Review r : projectRecord.reviews()) {
                 String key = key(r);
                 if (followed.contains(key)) continue;
-                drafts.stream().filter(e -> e.id().equals(r.decision()) && e.kind() == DecisionRecord.Kind.DRAFT_CHECKED)
+                drafts.stream().filter(e -> e.id().equals(r.decision()) && (e.kind() == DecisionRecord.Kind.DRAFT_CHECKED
+                                || e.kind() == DecisionRecord.Kind.DRAFT_INVESTIGATED))
                         .findFirst().flatMap(e -> followDraft(e, r, key, project)).ifPresent(written::add);
                 followed.add(key);
             }
@@ -196,8 +197,10 @@ public final class TicketActions {
             roadmap.mark(id, 'r', "**" + today() + ", retracted by " + BY + ": " + who + " disagreed** (decision `"
                     + e.id() + "`): " + reason);
             log.info("T4-EZ: retracted {} after {} disagreed", id, who);
-            return Optional.of(own.append(null, DecisionRecord.Kind.TICKET_RETRACTED, id, List.of(id),
-                    "retracted " + id + " (marker [r])", who + " disagreed: " + reason, List.of(), null, e.id(), key));
+            DecisionRecord.Entry retracted = own.append(null, DecisionRecord.Kind.TICKET_RETRACTED, id, List.of(id),
+                    "retracted " + id + " (marker [r])", who + " disagreed: " + reason, List.of(), null, e.id(), key);
+            reconsider(e, who, reason, key);
+            return Optional.of(retracted);
         }
         String note = switch (assessment) {
             case "DISAGREE" -> "**" + today() + ", " + BY + " withdraws its note of " + e.at().toString().substring(0, 10)
@@ -211,8 +214,37 @@ public final class TicketActions {
                 "appended " + who + "'s " + assessment.toLowerCase() + " to " + id, reason, List.of(), null, e.id(), key));
     }
 
+    /**
+     * After a retraction: the draft it was made from is investigated once more, the review's reason given to the
+     * investigation -- so evidence that belongs on another ticket lands there (field, 2026-11-22: a duplicate of
+     * deferred T2-FF retracted, its evidence still owed to T2-FF).
+     */
+    private void reconsider(DecisionRecord.Entry made, String who, String reason, String key) {
+        if (project == null) return;
+        String source = made.revises() != null ? made.revises() : made.follows();
+        project.entries().stream().filter(d -> d.id().equals(source) && d.kind() == DecisionRecord.Kind.DRAFT_CHECKED)
+                .findFirst().ifPresent(d -> write(withReview(d, who, reason), d.run().project(),
+                        who + " disagreed with what was made of this draft: " + reason, key + " (reconsidered)"));
+    }
+
+    /** The draft as its investigation reads it, the review's reason added to what the checker said. */
+    static DecisionRecord.Entry withReview(DecisionRecord.Entry d, String who, String reason) {
+        return new DecisionRecord.Entry(d.id(), d.at(), d.run(), d.kind(), d.on(), d.tickets(), d.decision(),
+                d.why() + "\n\nThe review (" + who + ") disagreed: " + reason, d.read(), d.checker(), d.revises(),
+                d.follows());
+    }
+
     private Optional<DecisionRecord.Entry> followDraft(DecisionRecord.Entry draft, DecisionRecord.Review r, String key,
                                                        String project) {
+        if (draft.kind() == DecisionRecord.Kind.DRAFT_INVESTIGATED) {
+            // the investigation left it a proposal and the review disagrees: investigate once more, with the reason
+            if (!"DISAGREE".equals(r.assessment()) || this.project == null) return Optional.empty();
+            String source = draft.revises() != null ? draft.revises() : draft.follows();
+            return this.project.entries().stream()
+                    .filter(d -> d.id().equals(source) && d.kind() == DecisionRecord.Kind.DRAFT_CHECKED).findFirst()
+                    .flatMap(d -> write(withReview(d, "the review by " + r.reviewer(), r.reason()), project,
+                            "the review by " + r.reviewer() + " disagreed with leaving it a proposal: " + r.reason(), key));
+        }
         String outcome = draft.checker() == null ? "" : draft.checker().outcome();
         boolean actedOn = outcome.equals("KEEP") || outcome.equals("CORRECT");
         String who = "the review by " + r.reviewer();
@@ -227,7 +259,8 @@ public final class TicketActions {
             }
             return Optional.empty();
         }
-        return write(draft, project, who + " disagreed with the checker's " + outcome + ": " + r.reason(), key);
+        return write(withReview(draft, who, r.reason()), project,
+                who + " disagreed with the checker's " + outcome + ": " + r.reason(), key);
     }
 
     static Draft draft(DecisionRecord.Entry e) {

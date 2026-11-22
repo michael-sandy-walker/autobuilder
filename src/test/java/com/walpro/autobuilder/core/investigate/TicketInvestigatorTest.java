@@ -153,9 +153,15 @@ class TicketInvestigatorTest {
         var tickets = Map.of("T3-CA", new TicketInvestigator.Ticket("T3-CA", 'x', "t", ""),
                 "T3-ZZ", new TicketInvestigator.Ticket("T3-ZZ", ' ', "t", ""));
         assertThat(TicketInvestigator.objection(TicketInvestigator.parse("OUTCOME: APPEND T3-CA"), lookup, tickets))
-                .contains("T3-CA is not open", "CAUSE is empty", "WHERE names no source path", "RESTS ON is empty");
+                .contains("T3-CA is closed", "CAUSE is empty", "WHERE names no source path", "RESTS ON is empty");
         assertThat(TicketInvestigator.objection(TicketInvestigator.parse("OUTCOME: RECURRENCE T3-ZZ"), lookup, tickets))
-                .contains("T3-ZZ is open; a fault it covers is APPEND");
+                .contains("T3-ZZ is open, not closed: its fault is still its own -- APPEND to it");
+        // field 2026-11-22: a deferred ticket set its fault aside, it did not fix it -- evidence is appended, no recurrence
+        var deferred = Map.of("T2-FF", new TicketInvestigator.Ticket("T2-FF", '>', "t", ""));
+        assertThat(TicketInvestigator.objection(TicketInvestigator.parse("OUTCOME: RECURRENCE T2-FF"), lookup, deferred))
+                .contains("T2-FF is deferred, not closed");
+        assertThat(TicketInvestigator.objection(TicketInvestigator.parse("OUTCOME: APPEND T2-FF"), lookup, deferred))
+                .doesNotContain("T2-FF is");
         assertThat(TicketInvestigator.objection(TicketInvestigator.parse("OUTCOME: PROPOSAL\nREASON: x"), lookup, tickets))
                 .isNull();
         assertThat(TicketInvestigator.objection(TicketInvestigator.parse("nothing"), lookup, tickets)).contains("no OUTCOME");

@@ -27,7 +27,7 @@ import java.util.Arrays;
  * (recorded drafts or "nothing to file"), 1 when it could not, 2 on wrong arguments.
  */
 @Import({LlmCircuitBreaker.class, LLMClient.class, LogInvestigator.class, DraftChecker.class, TicketDrafter.class,
-        ProposeStep.class})
+        com.walpro.autobuilder.core.investigate.TicketInvestigator.class, ProposeStep.class})
 public class ProposeCommand {
 
     public static void main(String[] args) {

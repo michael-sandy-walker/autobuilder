@@ -6,6 +6,7 @@ import com.walpro.autobuilder.core.checkpoint.StateBucket;
 import com.walpro.autobuilder.core.checkpoint.StateHolder;
 import com.walpro.autobuilder.core.decisions.DecisionRecord;
 import com.walpro.autobuilder.core.investigate.DraftChecker;
+import com.walpro.autobuilder.core.investigate.TicketInvestigator;
 import com.walpro.autobuilder.core.roadmap.RoadmapWriter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +47,11 @@ public class ProposeStep {
 
     private final TicketDrafter drafter;
     private final DraftChecker checker;
+    private final TicketInvestigator investigator;
+
+    /** T4-FE: Autobuilder's own source tree, which a draft's investigation reads; relative to the working directory. */
+    @Value("${autobuilder.propose.source-tree:src/main/java}")
+    private String sourceTree = "src/main/java";
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "propose-step");
         t.setDaemon(true);
@@ -61,7 +67,8 @@ public class ProposeStep {
     private String roadmap = ".claude-memory/roadmap.md";
 
     @Autowired
-    public ProposeStep(TicketDrafter drafter, DraftChecker checker) {
+    public ProposeStep(TicketDrafter drafter, DraftChecker checker, TicketInvestigator investigator) {
+        this.investigator = investigator;
         this.drafter = drafter;
         this.checker = checker;
     }
@@ -122,8 +129,6 @@ public class ProposeStep {
         DecisionRecord.Run run = run(project, archive);
         String runText = describe(run);
         DecisionRecord record = new DecisionRecord(project);
-        TicketActions actions = act ? new TicketActions(new RoadmapWriter(roadmapFile), DecisionRecord.besideRoadmap(roadmapFile)) : null;
-        if (actions != null) followReviews(actions, record, project);
         String digest = RunDigest.of(project);
         List<String> index = RoadmapIndex.of(roadmapFile);
         Path dir = project.resolve(DIR);
@@ -133,6 +138,8 @@ public class ProposeStep {
         // the run's sources as the run left them: read BEFORE any model call of this step, whose prompts and answers
         // this JVM logs into the same autobuilder.log (field, 2026-11-21: the draft's own words were then "found")
         Map<String, List<String>> runSources = sources(project, dir.resolve("digest.txt"), roadmapFile);
+        TicketActions actions = act ? actions(roadmapFile, record, runSources, project.resolve("output")) : null;
+        if (actions != null) followReviews(actions, record, project);
         TicketDrafter.Drafting drafting = drafter.draft(index, digest);
         if (drafting.answer() != null) write(dir.resolve("drafter-answer.txt"), drafting.answer());
         if (!drafting.answered()) {
@@ -169,9 +176,42 @@ public class ProposeStep {
     /** Only the review follow-up, without a new proposal: for a review appended after the run's step ran. */
     public int followReviews(Path project) {
         Path roadmapFile = Path.of(roadmap);
-        TicketActions actions = new TicketActions(new RoadmapWriter(roadmapFile), DecisionRecord.besideRoadmap(roadmapFile));
-        return actions.followReviews(project == null ? null : new DecisionRecord(project),
+        DecisionRecord record = project == null ? null : new DecisionRecord(project);
+        Map<String, List<String>> sources = project == null ? Map.of()
+                : sources(project, project.resolve(DIR).resolve("digest.txt"), roadmapFile);
+        TicketActions actions = actions(roadmapFile, record, sources, project == null ? null : project.resolve("output"));
+        return actions.followReviews(record,
                 project == null ? null : project.getFileName().toString()).size();
+    }
+
+    /**
+     * The actions on Autobuilder's roadmap, each draft investigated first (T4-FE) against the run's sources as given,
+     * Autobuilder's source tree, the roadmap and the memory index beside it.
+     */
+    TicketActions actions(Path roadmapFile, DecisionRecord record, Map<String, List<String>> runSources) {
+        return actions(roadmapFile, record, runSources, null);
+    }
+
+    /**
+     * @param projectTree the run's project files (its final tree); their paths are given to the investigation as
+     *                    {@code project-files.txt}, so what it says of the target's files (which types sit beside which)
+     *                    rests on this run's tree, not on an older ticket's (T4-FE replay, 2026-11-22)
+     */
+    TicketActions actions(Path roadmapFile, DecisionRecord record, Map<String, List<String>> runSources, Path projectTree) {
+        Map<String, List<String>> run = new LinkedHashMap<>(runSources);
+        run.remove("roadmap.md");
+        List<String> files = TicketInvestigator.fileList(projectTree);
+        if (!files.isEmpty()) run.put("project-files.txt", files);
+        TicketInvestigator.Sources in = new TicketInvestigator.Sources(run, Path.of(sourceTree), roadmapFile,
+                roadmapFile.resolveSibling("MEMORY.md"));
+        return new TicketActions(new RoadmapWriter(roadmapFile), DecisionRecord.besideRoadmap(roadmapFile), record,
+                entry -> investigator == null ? null : investigator.investigate(investigatedText(entry), in));
+    }
+
+    /** The draft as its investigation reads it: every field the drafter wrote, and what the checker said. */
+    public static String investigatedText(DecisionRecord.Entry e) {
+        String text = e.decision() == null ? "" : e.decision().replace(DraftChecker.KEPT, "");
+        return text + "\n\nThe checker (" + (e.checker() == null ? "none" : e.checker().outcome()) + "): " + e.why();
     }
 
     /** Follows the reviews not yet followed (Autobuilder's own record, this project's); never stops the step. */

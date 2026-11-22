@@ -333,11 +333,11 @@ public class DraftChecker {
         return new Citation(c.source(), c.text(), at >= 0, at >= 0 ? at : c.line());
     }
 
-    private static boolean checkable(String text) {
+    static boolean checkable(String text) {
         return Lines.normal(text).length() >= MIN_CHECKED_CHARS;
     }
 
-    private static Lines source(String name, Sources in) {
+    static Lines source(String name, Sources in) {
         List<String> lines = in.sources().get(name);
         if (lines != null) return new Lines(lines);
         if (in.projectRoot() == null || !Files.isDirectory(in.projectRoot())) return null;

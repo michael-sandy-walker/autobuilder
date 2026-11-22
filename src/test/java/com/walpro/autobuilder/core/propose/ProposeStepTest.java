@@ -27,7 +27,7 @@ class ProposeStepTest {
     private final DraftChecker checker = mock(DraftChecker.class);
 
     private ProposeStep step(Path roadmap) {
-        ProposeStep s = new ProposeStep(drafter, checker);
+        ProposeStep s = new ProposeStep(drafter, checker, null);
         ReflectionTestUtils.setField(s, "roadmap", roadmap.toString());
         ReflectionTestUtils.setField(s, "act", false);   // acting on drafts: TicketActionsTest
         return s;

@@ -2,6 +2,7 @@ package com.walpro.autobuilder.core.propose;
 
 import com.walpro.autobuilder.core.decisions.DecisionRecord;
 import com.walpro.autobuilder.core.investigate.DraftChecker;
+import com.walpro.autobuilder.core.investigate.TicketInvestigator;
 import com.walpro.autobuilder.core.roadmap.RoadmapWriter;
 import com.walpro.autobuilder.core.roadmap.RoadmapWriterTest;
 import org.junit.jupiter.api.Test;
@@ -26,13 +27,27 @@ class TicketActionsTest {
     private DecisionRecord project;
     private DecisionRecord own;
     private TicketActions actions;
+    /** What the stubbed investigation finds next (T4-FE); FILE by default. */
+    private TicketInvestigator.Findings next;
+
+    static TicketInvestigator.Findings findings(TicketInvestigator.Outcome outcome, String ticket) {
+        return new TicketInvestigator.Findings(outcome, ticket, "the type a constructor needs is never registered",
+                List.of("com/walpro/autobuilder/analysis/structure/WiringFactsAnalyzer.java"),
+                "the peer rule needs a same-package peer; the type has none",
+                List.of(new DraftChecker.Citation("autobuilder.log", "boot gate result=BLOCKED", true, 14421)),
+                "T3-CA: the same defect, closed", "T3-CA's peer rule (recorded 2026-08-24)", "derive the norm from the "
+                + "injection site when no peer exists", "replay the run's tree: the repair fires and the jar boots",
+                "the tree of run 2026-11-22_14-08-35 boots after the repair", outcome == TicketInvestigator.Outcome.PROPOSAL
+                ? "no source path established" : null, List.of(), List.of(), null);
+    }
 
     private void setUp(Path dir) throws Exception {
         Files.createDirectories(dir.resolve("memory"));
         roadmap = RoadmapWriterTest.roadmap(dir.resolve("memory"));
         project = new DecisionRecord(dir.resolve("project"));
         own = DecisionRecord.besideRoadmap(roadmap);
-        actions = new TicketActions(new RoadmapWriter(roadmap), own);
+        next = findings(TicketInvestigator.Outcome.FILE, null);
+        actions = new TicketActions(new RoadmapWriter(roadmap), own, project, e -> next);
     }
 
     private DecisionRecord.Entry checked(String outcome, List<String> tickets, String tier) {
@@ -63,27 +78,48 @@ class TicketActionsTest {
         assertThat(made.follows()).isEqualTo(draft.id()).isEqualTo("2026-11-22_01-09-00#1");
         assertThat(made.id()).isEqualTo("T1-BA#1");
         String text = Files.readString(roadmap);
-        assertThat(text).contains("- [ ] **T1-BA: the gate misreads a value assertion** -- **filed ",
+        assertThat(text).contains("- [ ] **T1-BA: the type a constructor needs is never registered** "
+                        + "(`com/walpro/autobuilder/analysis/structure/WiringFactsAnalyzer.java`) -- **filed ",
                 "by Autobuilder from the firestarter run started 2026-11-22T01:10:00.000+01:00 (archive 2026-11-22_01-09-00), "
                         + "decision `2026-11-22_01-09-00#1`; not yet reviewed**",
-                "  - **Observed:** refused 6 times", "  - **The checker's correction:** it is the test gate",
-                "  - **DoD (as drafted, to be sharpened before it is built):** a contains() call counts");
+                "  - **Observed (as drafted from the run):** refused 6 times",
+                "  - **Cause (investigated by reading the run, Autobuilder's code, the roadmap and the recorded lessons (T4-FE)):** "
+                        + "the peer rule needs a same-package peer",
+                "  - **Rests on:** `autobuilder.log:14421` \"boot gate result=BLOCKED\"",
+                "  - **Related tickets:** T3-CA: the same defect, closed", "  - **Recorded decisions:** T3-CA's peer rule",
+                "  - **Fix direction:** derive the norm", "  - **Instrument:** replay the run's tree",
+                "  - **DoD:** the tree of run 2026-11-22_14-08-35 boots after the repair");
+        assertThat(made.read()).singleElement().satisfies(r -> assertThat(r.line()).isEqualTo(14421));
         assertThat(own.entries()).hasSize(1);
     }
 
     @Test
-    void aKeptDraftNamingALiveTicketAppendsToIt_aClosedOneIsARecurrence_andAnUnkeptOneStaysAProposal(@TempDir Path dir)
+    void theInvestigationDecides_appendToALiveTicket_aRecurrenceOfAClosedOne_orAProposalThatFilesNothing(@TempDir Path dir)
             throws Exception {
         setUp(dir);
-        var changed = actions.act(checked("KEEP", List.of("T1-B"), "T1"), "firestarter").orElseThrow();
+        next = findings(TicketInvestigator.Outcome.APPEND, "T1-B");
+        var changed = actions.act(checked("KEEP", List.of(), "T1"), "firestarter").orElseThrow();
         assertThat(changed.kind()).isEqualTo(DecisionRecord.Kind.TICKET_CHANGED);
+        assertThat(changed.id()).isEqualTo("T1-B#1");
         assertThat(Files.readString(roadmap)).contains("- [ ] **T1-B: open one**\n  - why\n  - **",
-                "Autobuilder (the firestarter run started", "observed again.** refused 6 times");
+                "observed again.** refused 6 times -- Cause, investigated", "-- Instrument: replay the run's tree");
 
-        var recurrence = actions.act(checked("KEEP", List.of("T1-AZ"), "T1"), "firestarter").orElseThrow();
+        next = findings(TicketInvestigator.Outcome.RECURRENCE, "T1-AZ");
+        var recurrence = actions.act(checked("KEEP", List.of(), "T1"), "firestarter").orElseThrow();
         assertThat(recurrence.kind()).isEqualTo(DecisionRecord.Kind.TICKET_CREATED);
         assertThat(recurrence.tickets()).containsExactly("T1-BA", "T1-AZ");
-        assertThat(Files.readString(roadmap)).contains("**A recurrence of T1-AZ**, which is closed");
+        assertThat(Files.readString(roadmap)).contains("**A recurrence of T1-AZ**, which is closed: read it first.");
+
+        next = findings(TicketInvestigator.Outcome.PROPOSAL, null);
+        String before = Files.readString(roadmap);
+        var draft = checked("KEEP", List.of(), "T1");
+        assertThat(actions.act(draft, "firestarter")).isEmpty();
+        assertThat(Files.readString(roadmap)).isEqualTo(before);
+        assertThat(project.entries()).last().satisfies(e -> {
+            assertThat(e.kind()).isEqualTo(DecisionRecord.Kind.DRAFT_INVESTIGATED);
+            assertThat(e.follows()).isEqualTo(draft.id());
+            assertThat(e.why()).isEqualTo("no source path established");
+        });
 
         assertThat(actions.act(checked("UNCHECKED", List.of(), "T1"), "firestarter")).isEmpty();
         assertThat(actions.act(checked("DROP", List.of(), "T1"), "firestarter")).isEmpty();
@@ -103,7 +139,7 @@ class TicketActionsTest {
             assertThat(e.revises()).isEqualTo(made.id());
             assertThat(e.id()).isEqualTo("T1-BA#2");
         });
-        assertThat(Files.readString(roadmap)).contains("- [r] **T1-BA: the gate misreads a value assertion**",
+        assertThat(Files.readString(roadmap)).contains("- [r] **T1-BA: the type a constructor needs is never registered**",
                 "retracted by Autobuilder: the review by Claude disagreed** (decision `" + made.id() + "`): the gate is right");
         assertThat(Files.readString(roadmap.resolveSibling("roadmap-overview.md"))).contains("- [r] `T1-BA`");
         assertThat(actions.followReviews(project, "firestarter")).isEmpty();

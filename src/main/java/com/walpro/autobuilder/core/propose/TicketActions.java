@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.decisions.DecisionRecord;
 import com.walpro.autobuilder.core.investigate.DraftChecker;
+import com.walpro.autobuilder.core.investigate.TicketInvestigator;
 import com.walpro.autobuilder.core.roadmap.RoadmapWriter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -13,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -44,10 +46,21 @@ public final class TicketActions {
 
     private final RoadmapWriter roadmap;
     private final DecisionRecord own;
+    private final DecisionRecord project;
+    private final Function<DecisionRecord.Entry, TicketInvestigator.Findings> investigate;
 
-    public TicketActions(RoadmapWriter roadmap, DecisionRecord own) {
+    /**
+     * @param project     the project's record, where the drafts are and where a draft that stays a proposal after its
+     *                    investigation is recorded; null when there is none
+     * @param investigate T4-FE: investigates a draft before anything is filed from it (null findings = not investigated:
+     *                    nothing is filed)
+     */
+    public TicketActions(RoadmapWriter roadmap, DecisionRecord own, DecisionRecord project,
+                         Function<DecisionRecord.Entry, TicketInvestigator.Findings> investigate) {
         this.roadmap = roadmap;
         this.own = own;
+        this.project = project;
+        this.investigate = investigate;
     }
 
     /** What a draft asks for, as recorded in its entry. */
@@ -55,55 +68,83 @@ public final class TicketActions {
     }
 
     /** Acts on one checked draft; returns the entry of the write, empty when the draft stays a proposal. */
-    public Optional<DecisionRecord.Entry> act(DecisionRecord.Entry checked, String project) {
+    public Optional<DecisionRecord.Entry> act(DecisionRecord.Entry checked, String projectName) {
         String outcome = checked.checker() == null ? null : checked.checker().outcome();
         if (!"KEEP".equals(outcome) && !"CORRECT".equals(outcome)) return Optional.empty();
-        return write(checked, project, "the checker " + outcome + ": " + checked.why(), null);
+        return write(checked, projectName, "the checker " + outcome + ": " + checked.why(), null);
     }
 
     /**
+     * Writes what the investigation of a draft established (T4-FE): a ticket created, an open one appended to, a closed
+     * one's recurrence filed -- or nothing, the draft staying a proposal, recorded beside it with the reason.
+     *
      * @param reviewKey the review that made this write, when one did: it becomes the entry's {@code follows} (so it is
      *                  followed once) and the draft its {@code revises}; null when the checker's outcome made it
      */
-    private Optional<DecisionRecord.Entry> write(DecisionRecord.Entry checked, String project, String why,
+    private Optional<DecisionRecord.Entry> write(DecisionRecord.Entry checked, String projectName, String why,
                                                  String reviewKey) {
         String follows = reviewKey != null ? reviewKey : checked.id();
         String revises = reviewKey != null ? checked.id() : null;
         Draft d = draft(checked);
-        String source = "the " + project + " run started " + checked.run().started()
+        String source = "the " + projectName + " run started " + checked.run().started()
                 + (checked.run().archive() == null ? "" : " (archive " + checked.run().archive() + ")")
                 + ", decision `" + checked.id() + "`";
-        String named = checked.tickets().isEmpty() ? null : checked.tickets().get(0);
-        Optional<RoadmapWriter.Ticket> ticket = named == null ? Optional.empty() : roadmap.find(named);
-        if (ticket.isPresent() && ticket.get().live()) {
-            String note = "**" + today() + ", " + BY + " (" + source + "): observed again.** " + d.observed()
-                    + (d.cause() == null ? "" : " -- Suspected cause: " + d.cause())
-                    + (d.correction() == null ? "" : " -- The checker's correction: " + d.correction());
-            roadmap.append(named, note);
-            log.info("T4-EZ: appended the run's evidence to {}", named);
-            return Optional.of(own.append(checked.run(), DecisionRecord.Kind.TICKET_CHANGED, named + ": " + d.title(),
-                    List.of(named), "appended the run's evidence to " + named, why, List.of(), null, revises,
-                    follows));
+        TicketInvestigator.Findings f = investigate == null ? null : investigate.apply(checked);
+        if (f == null || f.outcome() == TicketInvestigator.Outcome.PROPOSAL) {
+            String reason = f == null ? "not investigated" : f.reason();
+            log.info("T4-FE: draft '{}' stays a proposal -- {}", d.title(), reason);
+            if (project != null) {
+                project.append(checked.run(), DecisionRecord.Kind.DRAFT_INVESTIGATED, checked.on(), checked.tickets(),
+                        "stays a proposal: not filed", reason, List.of(), null, revises, follows);
+            }
+            return Optional.empty();
         }
-        int tier = tier(d.tier());
+        List<DecisionRecord.Read> read = new ArrayList<>();
+        f.restsOn().forEach(c -> read.add(new DecisionRecord.Read(c.source(), c.line(), c.text(), c.holds())));
+        String rests = f.restsOn().stream().limit(4)
+                .map(c -> "`" + c.source() + ":" + c.line() + "` \"" + cut(c.text(), 200) + "\"")
+                .reduce((a, b) -> a + "; " + b).orElse("");
+        String where = f.where().stream().map(w -> "`" + w + "`").reduce((a, b) -> a + ", " + b).orElse("");
+        String investigated = "investigated by reading the run, Autobuilder's code, the roadmap and the recorded lessons "
+                + "(T4-FE)";
+        if (f.outcome() == TicketInvestigator.Outcome.APPEND) {
+            String id = f.ticket();
+            String note = "**" + today() + ", " + BY + " (" + source + "): observed again.** " + d.observed()
+                    + " -- Cause, " + investigated + ": " + f.cause() + " -- Rests on: " + rests
+                    + " -- Fix direction: " + f.fix() + " -- Instrument: " + f.instrument();
+            roadmap.append(id, note);
+            log.info("T4-EZ: appended the run's evidence to {}", id);
+            return Optional.of(own.append(checked.run(), DecisionRecord.Kind.TICKET_CHANGED, id + ": " + f.title(),
+                    List.of(id), "appended the run's evidence to " + id, why, read, null, revises, follows));
+        }
+        String recurrence = f.outcome() == TicketInvestigator.Outcome.RECURRENCE ? f.ticket() : null;
         List<String> body = new ArrayList<>();
-        body.add("**Observed:** " + d.observed());
-        if (d.cause() != null) body.add("**Suspected cause:** " + d.cause());
-        if (d.correction() != null) body.add("**The checker's correction:** " + d.correction());
-        if (named != null) body.add("**A recurrence of " + named + "**, which is closed: read it before working on this.");
+        body.add("**Observed (as drafted from the run):** " + d.observed());
+        if (recurrence != null) body.add("**A recurrence of " + recurrence + "**, which is closed: read it first.");
+        body.add("**Cause (" + investigated + "):** " + f.cause());
+        body.add("**Rests on:** " + rests);
+        body.add("**Related tickets:** " + f.related());
+        body.add("**Recorded decisions:** " + f.decisions());
+        body.add("**Fix direction:** " + f.fix());
+        body.add("**Instrument:** " + f.instrument());
+        body.add("**DoD:** " + f.dod());
         if (reviewKey != null) body.add("**Filed after all, on the review:** " + why);
-        body.add("**DoD (as drafted, to be sharpened before it is built):** " + (d.dod() == null ? "to be stated" : d.dod()));
         body.add("**How it came about:** drafted by " + BY + " from " + source + " (T4-FC), checked by reading the run "
-                + "(T4-FA: " + checked.checker().outcome() + "), filed under T4-EZ; reviewed after the fact (M-H), "
-                + "not before.");
+                + "(T4-FA: " + checked.checker().outcome() + "), " + investigated + ", filed under T4-EZ; reviewed "
+                + "after the fact (M-H), not before.");
         String reviewed = reviewKey != null ? "filed on a review" : "not yet reviewed";
-        String id = roadmap.create(tier, d.title(), "", "filed " + today() + " by " + BY + " from " + source
-                + "; " + reviewed, body, d.title() + "; filed " + today() + " by " + BY + ", " + reviewed);
-        log.info("T4-EZ: created {} -- {}", id, d.title());
-        List<String> tickets = named == null ? List.of(id) : List.of(id, named);
-        return Optional.of(own.append(checked.run(), DecisionRecord.Kind.TICKET_CREATED, id + ": " + d.title(),
-                tickets, "created " + id + (named == null ? "" : " (a recurrence of " + named + ")"), why,
-                List.of(), null, revises, follows));
+        String id = roadmap.create(tier(d.tier()), f.title(), where, "filed " + today() + " by " + BY + " from " + source
+                + "; " + reviewed, body, f.title() + "; filed " + today() + " by " + BY + ", " + reviewed);
+        log.info("T4-EZ: created {} -- {}", id, f.title());
+        List<String> tickets = recurrence == null ? List.of(id) : List.of(id, recurrence);
+        return Optional.of(own.append(checked.run(), DecisionRecord.Kind.TICKET_CREATED, id + ": " + f.title(),
+                tickets, "created " + id + (recurrence == null ? "" : " (a recurrence of " + recurrence + ")"), why,
+                read, null, revises, follows));
+    }
+
+    private static String cut(String s, int n) {
+        String t = s == null ? "" : s.strip();
+        return t.length() <= n ? t : t.substring(0, n) + " ...";
     }
 
     /**
@@ -114,6 +155,9 @@ public final class TicketActions {
         List<DecisionRecord.Entry> written = new ArrayList<>();
         Set<String> followed = new HashSet<>();
         for (DecisionRecord.Entry e : own.entries()) if (e.follows() != null) followed.add(e.follows());
+        if (projectRecord != null) {
+            for (DecisionRecord.Entry e : projectRecord.entries()) if (e.follows() != null) followed.add(e.follows());
+        }
         List<DecisionRecord.Entry> mine = own.entries();
         for (DecisionRecord.Review r : own.reviews()) {
             String key = key(r);

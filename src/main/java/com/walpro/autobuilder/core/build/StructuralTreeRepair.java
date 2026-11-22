@@ -108,8 +108,9 @@ public class StructuralTreeRepair {
                 var repaired = InjectedTypeRegistrationRepair.apply(current, repair);
                 if (repaired.isEmpty()) continue;
                 Files.writeString(file, repaired.get());
-                log.warn("T3-CA: {} is injected but registered nowhere — added @{}, the registration "
-                                + "its package peers all carry. {}",
+                // T4-FD: the norm may come from the package peers, the other injected types or the injecting type
+                log.warn("T3-CA: {} is injected but registered nowhere — added @{}, the registration the "
+                                + "project's own code uses for such types. {}",
                         repair.typeName(), repair.annotation(), repair.path());
             }
         } catch (Exception e) {

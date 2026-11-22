@@ -377,7 +377,8 @@
 
 ## Tier 4 — New systems (119)
 
-- [ ] `T4-FF` -- The loop declared GOAL_FULFILLED on a non-booting server (yardstick 0/23, all "got 000") because the T4-CV runnable-artifact gate never fired on the closure path -- the terminal decision returned GOAL_FULFILLED from a COMPLETED root + GOAL_EXHAUSTED signal with no boot/smoke check.; filed 2026-11-22 by Autobuilder, not yet reviewed
+- [ ] `T4-FG` -- Autobuilder carries one ticket it filed itself through to a decision on the same id: selection recorded first, pinned revision, evidence on the FINAL tree, outcome appended, Observatory shows the path; scored independently by M-I
+- [x] `T4-FF` -- The loop declared GOAL_FULFILLED on a non-booting server (yardstick 0/23, all "got 000") because the T4-CV runnable-artifact gate never fired on the closure path -- the terminal decision returned GOAL_FULFILLED from a COMPLETED root + GOAL_EXHAUSTED signal with no boot/smoke check.; filed 2026-11-22 by Autobuilder, not yet reviewed
 - [x] `T4-FE` -- a draft becomes a ticket without being investigated: the investigation step (code location, verified cause, related tickets, decisions, fix, instrument) before Autobuilder files; filed and CLOSED 2026-11-22 (field run 2026-11-22_16-06-49)
 - [x] `T4-FD` -- Boot-gate closure refusal is not actionable: the loop cannot resolve Spring Bean wiring errors; filed 2026-11-22 by Autobuilder, not yet reviewed; CLOSED 2026-11-22 by a session at the user's goal: the lone-type norm (injected types, else the injection site); 0 false findings over 376 booting trees
 - [ ] `T4-FA` -- The checker: Autobuilder judges its own drafts and conclusions critically before acting (T4-EZ slice 1); rule fixed on the existing draft corpus; filed 2026-11-21 at the user's word; built and measured NOT MET 2026-11-21, annotates only

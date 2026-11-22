@@ -29,6 +29,7 @@ class ProposeStepTest {
     private ProposeStep step(Path roadmap) {
         ProposeStep s = new ProposeStep(drafter, checker);
         ReflectionTestUtils.setField(s, "roadmap", roadmap.toString());
+        ReflectionTestUtils.setField(s, "act", false);   // acting on drafts: TicketActionsTest
         return s;
     }
 
@@ -56,15 +57,15 @@ class ProposeStepTest {
         when(drafter.draft(eq(List.of("T1-AA [open] a thing")), anyString()))
                 .thenReturn(new TicketDrafter.Drafting(List.of(d1, d2), false, "{...}"));
 
-        when(checker.checkAndRecord(anyString(), anyList(), anyString(), any(), any(), any(DecisionRecord.class), any()))
-                .thenReturn(new DraftChecker.Result(DraftChecker.Outcome.KEEP, "r", List.of(), List.of(), null, List.of(), null));
+        when(checker.checkAndRecord(anyString(), anyList(), anyString(), anyString(), any(), any(), any(DecisionRecord.class), any()))
+                .thenReturn(new DraftChecker.Checked(new DraftChecker.Result(DraftChecker.Outcome.KEEP, "r", List.of(), List.of(), null, List.of(), null), null));
 
         var out = step(roadmap).propose(p);
 
         assertThat(out.drafts()).isEqualTo(2);
-        verify(checker).checkAndRecord(eq("one"), eq(List.of()), anyString(), any(), any(), any(DecisionRecord.class), any());
+        verify(checker).checkAndRecord(eq("one"), eq(List.of()), anyString(), anyString(), any(), any(), any(DecisionRecord.class), any());
         verify(checker).checkAndRecord(eq("two"), eq(List.of("T1-AA")), org.mockito.ArgumentMatchers.contains("\"existing_ticket\" : \"T1-AA\""),
-                any(), any(), any(DecisionRecord.class), any());
+                anyString(), any(), any(), any(DecisionRecord.class), any());
         assertThat(Files.readString(p.resolve("meta/propose/digest.txt"))).startsWith("TICKET").contains("Build a counter.",
                 "none recorded", "RUN: started 2026-11-21T10:00:00 {\"mode\": \"FRESH\"}", "last cycle result GOAL_FULFILLED at 10:05:00");
         assertThat(out.run()).isEqualTo("p started 2026-11-21T10:00:00.000Z");
@@ -83,8 +84,8 @@ class ProposeStepTest {
             return new TicketDrafter.Drafting(List.of(d), false, "{}");
         });
         var seen = org.mockito.ArgumentCaptor.forClass(DraftChecker.Sources.class);
-        when(checker.checkAndRecord(anyString(), anyList(), anyString(), seen.capture(), any(), any(DecisionRecord.class), any()))
-                .thenReturn(new DraftChecker.Result(DraftChecker.Outcome.KEEP, "r", List.of(), List.of(), null, List.of(), null));
+        when(checker.checkAndRecord(anyString(), anyList(), anyString(), anyString(), seen.capture(), any(), any(DecisionRecord.class), any()))
+                .thenReturn(new DraftChecker.Checked(new DraftChecker.Result(DraftChecker.Outcome.KEEP, "r", List.of(), List.of(), null, List.of(), null), null));
 
         step(dir.resolve("none.md")).propose(p);
 
@@ -102,7 +103,7 @@ class ProposeStepTest {
             assertThat(e.kind()).isEqualTo(DecisionRecord.Kind.NOTHING_TO_FILE);
             assertThat(e.why()).contains("found nothing");
         });
-        verify(checker, never()).checkAndRecord(any(), any(), any(), any(), any(), any(), any());
+        verify(checker, never()).checkAndRecord(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test

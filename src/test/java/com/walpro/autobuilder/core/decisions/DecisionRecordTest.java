@@ -46,9 +46,25 @@ class DecisionRecordTest {
         assertThat(after).startsWith(before);
         assertThat(Files.readAllLines(record.file())).hasSize(2);
         assertThat(record.entries()).containsExactly(first, second);
-        assertThat(second.id()).startsWith("dec-").isNotEqualTo(first.id());
+        // made of ids already shared: the run archive's stamp and the entry's number among that run's
+        assertThat(first.id()).isEqualTo("2026-11-17_22-50-08#1");
+        assertThat(second.id()).as("a decision on a ticket is numbered by the ticket").isEqualTo("T9-X#1");
         assertThat(second.revises()).isEqualTo(first.id());
         assertThat(record.file()).isEqualTo(project.resolve("meta/decisions.ndjson"));
+    }
+
+    @Test
+    void anIdFallsBackToTheRunsStart_thenToNow_andReviewsReadUnderEitherKeyName(@TempDir Path project) throws Exception {
+        DecisionRecord record = new DecisionRecord(project);
+        var started = new DecisionRecord.Run("p", null, "2026-11-21T23:30:55.161+01:00", null, null);
+        assertThat(record.append(started, DecisionRecord.Kind.NOTHING_TO_FILE, "o", null, "d", "w", null, null, null).id())
+                .isEqualTo("2026-11-21_23-30-55#1");
+        assertThat(record.append(null, DecisionRecord.Kind.TICKET_CHANGED, "o", null, "d", "w", null, null, null).id())
+                .matches("\\d{4}-\\d\\d-\\d\\d_\\d\\d-\\d\\d-\\d\\d#1");
+        Files.writeString(project.resolve(DecisionRecord.REVIEWS),
+                "{\"decision\": \"a\", \"v\u0065rdict\": \"AGREE\", \"reason\": \"r\"}\n"
+                        + "{\"decision\": \"b\", \"assessment\": \"QUESTION\", \"reason\": \"q\", \"reviewer\": \"op\"}\n");
+        assertThat(record.reviews()).extracting(DecisionRecord.Review::assessment).containsExactly("AGREE", "QUESTION");
     }
 
     @Test

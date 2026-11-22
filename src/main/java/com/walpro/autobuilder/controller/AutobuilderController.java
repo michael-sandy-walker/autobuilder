@@ -309,6 +309,13 @@ public class AutobuilderController {
                 : ResponseEntity.status(409).body("A proposal is already running.");
     }
 
+    /** T4-EZ: follows the reviews appended to Autobuilder's decisions since the last proposal (no new proposal). */
+    @PostMapping("/propose/reviews")
+    public ResponseEntity<String> followReviews() {
+        if (proposeStep == null) return ResponseEntity.status(503).body("The propose step is not available.");
+        return ResponseEntity.ok("Followed " + proposeStep.followReviews(proposeStep.project()) + " review(s).");
+    }
+
     @PostMapping("/evolve")
     public ResponseEntity<String> evolveProjectManually() {
         autobuilderService.runAutobuilderCycle();

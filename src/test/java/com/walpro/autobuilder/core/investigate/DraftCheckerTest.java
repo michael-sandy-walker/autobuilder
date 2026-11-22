@@ -218,13 +218,13 @@ class DraftCheckerTest {
         var record = new com.walpro.autobuilder.core.decisions.DecisionRecord(project);
 
         var v = new DraftChecker(new LogInvestigator(llm)).checkAndRecord("Closure ignores the spec", java.util.List.of("T1-GS"), "the draft",
-                sources(null, null), null, record, RUN);
+                "{\"title\": \"the draft\", \"tier\": \"T1\"}", sources(null, null), null, record, RUN).result();
 
         assertThat(v.outcome()).isEqualTo(DraftChecker.Outcome.DROP);
         assertThat(record.entries()).singleElement().satisfies(e -> {
             assertThat(e.kind()).isEqualTo(com.walpro.autobuilder.core.decisions.DecisionRecord.Kind.DRAFT_CHECKED);
             assertThat(e.on()).isEqualTo("Closure ignores the spec");
-            assertThat(e.decision()).startsWith("kept as a proposal, as drafted:").contains("the draft");
+            assertThat(e.decision()).isEqualTo(DraftChecker.KEPT + "{\"title\": \"the draft\", \"tier\": \"T1\"}");
             assertThat(e.checker().outcome()).isEqualTo("DROP");
             assertThat(e.checker().objections()).singleElement().asString().contains("is not in autobuilder.log");
             assertThat(e.read()).singleElement().satisfies(r -> assertThat(r.holds()).isTrue());
@@ -249,7 +249,7 @@ class DraftCheckerTest {
 
         replies(answer, answer, answer);
         var record = new com.walpro.autobuilder.core.decisions.DecisionRecord(project);
-        var v = new DraftChecker(new LogInvestigator(llm)).checkAndRecord("t", List.of(), "d", sources(null, null), null, record, RUN);
+        var v = new DraftChecker(new LogInvestigator(llm)).checkAndRecord("t", List.of(), "d", null, sources(null, null), null, record, RUN).result();
 
         assertThat(v.outcome()).isEqualTo(DraftChecker.Outcome.UNCHECKED);
         assertThat(record.entries().get(0).read()).filteredOn(r -> r.text().startsWith("NOT IN"))

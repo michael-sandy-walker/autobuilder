@@ -99,16 +99,27 @@ public class DraftChecker {
         return new Result(outcome, p.reason, restsOn, notIn, p.corrected, objections, inv);
     }
 
+    /** What one check recorded: the checker's result and the entry it left in the record. */
+    public record Checked(Result result, DecisionRecord.Entry entry) {
+    }
+
+    /** The head of a recorded draft entry's decision text; the draft (JSON) follows it. */
+    public static final String KEPT = "kept as a proposal:\n";
+    /** Where the checker's correction starts in a recorded draft entry's decision text. */
+    public static final String CORRECTION = "\n\nthe checker's correction:\n";
+
     /**
      * T4-FB: checks the draft and records the decision -- exactly one entry. The checker annotates and does not drop
-     * (T4-FA, 2026-11-21: measured not fit to drop on its own): the draft is kept as a proposal, corrected when the
-     * checker corrected it, with the checker's outcome, citations and objections beside it for the review.
+     * (T4-FA, 2026-11-21: measured not fit to drop on its own): the draft is kept as a proposal, with the checker's
+     * outcome, correction, citations and objections beside it for the review.
      *
-     * @param on      what the draft is about, as a reader of the record should see it (its title)
-     * @param tickets the roadmap tickets the draft concerns, by id; empty when it names none
+     * @param on       what the draft is about, as a reader of the record should see it (its title)
+     * @param tickets  the roadmap tickets the draft concerns, by id; empty when it names none
+     * @param draft    the draft as the checker reads it
+     * @param recorded the draft as the record keeps it (all its fields); the checker's text when null
      */
-    public Result checkAndRecord(String on, List<String> tickets, String draft, Sources in, String cycleId,
-                                 DecisionRecord record, DecisionRecord.Run run) {
+    public Checked checkAndRecord(String on, List<String> tickets, String draft, String recorded, Sources in,
+                                  String cycleId, DecisionRecord record, DecisionRecord.Run run) {
         Result v = check(draft, in, cycleId);
         var read = new ArrayList<DecisionRecord.Read>();
         v.restsOn().forEach(c -> read.add(new DecisionRecord.Read(
@@ -116,13 +127,11 @@ public class DraftChecker {
         // a claim of absence holds when its source exists and does not have the words
         v.notIn().forEach(c -> read.add(new DecisionRecord.Read(
                 c.source(), c.line(), "NOT IN: " + c.text(), c.line() != UNKNOWN_SOURCE && !c.holds())));
-        String kept = v.outcome() == Outcome.CORRECT && v.corrected() != null
-                ? "kept as a proposal, as the checker corrected it:\n" + v.corrected()
-                : "kept as a proposal, as drafted:\n" + draft.strip();
-        record.append(run, DecisionRecord.Kind.DRAFT_CHECKED, on, tickets, kept,
-                v.reason(), read, new DecisionRecord.Check(
-                        v.outcome().name(), v.objections()), null);
-        return v;
+        String kept = KEPT + (recorded == null ? draft : recorded).strip()
+                + (v.outcome() == Outcome.CORRECT && v.corrected() != null ? CORRECTION + v.corrected() : "");
+        DecisionRecord.Entry e = record.append(run, DecisionRecord.Kind.DRAFT_CHECKED, on, tickets, kept,
+                v.reason(), read, new DecisionRecord.Check(v.outcome().name(), v.objections()), null);
+        return new Checked(v, e);
     }
 
     static String question(String draft, Sources in) {

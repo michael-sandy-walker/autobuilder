@@ -2,6 +2,7 @@ package com.walpro.autobuilder.core.decisions;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -15,7 +16,8 @@ import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 /**
  * T4-FB: every decision Autobuilder takes on its own leaves one entry -- what was decided, on what, why, what it read
@@ -31,7 +33,8 @@ public final class DecisionRecord {
     public static final String FILE = "meta/decisions.ndjson";
     public static final String REVIEWS = "meta/decision-reviews.ndjson";
 
-    public enum Kind { DRAFT_CHECKED, NOTHING_TO_FILE, TICKET_CREATED, TICKET_CHANGED, TICKET_CLOSED, MEMORY_WRITTEN }
+    public enum Kind { DRAFT_CHECKED, NOTHING_TO_FILE, TICKET_CREATED, TICKET_CHANGED, TICKET_RETRACTED, TICKET_CLOSED,
+        MEMORY_WRITTEN }
 
     /** A line a decision rests on, and whether its source holds it. */
     public record Read(String source, int line, String text, boolean holds) {
@@ -70,29 +73,78 @@ public final class DecisionRecord {
      * Observatory and the sessions working on it share.
      */
     public record Entry(String id, Instant at, Run run, Kind kind, String on, List<String> tickets, String decision,
-                        String why, List<Read> read, Check checker, String revises) {
+                        String why, List<Read> read, Check checker, String revises, String follows) {
+    }
+
+    /**
+     * A review appended beside an entry (M-H): by a Claude session or the operator, through
+     * {@code scripts/review_decisions.py} or the Observatory. Reviews appended before 2026-11-22 carry the assessment
+     * under their first key name.
+     */
+    public record Review(String decision, String assessment, String reason, String reviewer, String at) {
+        @JsonCreator
+        static Review read(@JsonProperty("decision") String decision, @JsonProperty("assessment") String assessment,
+                           @JsonProperty("v" + "erdict") String first, @JsonProperty("reason") String reason,
+                           @JsonProperty("reviewer") String reviewer, @JsonProperty("at") String at) {
+            return new Review(decision, assessment != null ? assessment : first, reason, reviewer, at);
+        }
     }
 
     private static final ObjectMapper MAPPER = new ObjectMapper().registerModule(new JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-            .disable(SerializationFeature.INDENT_OUTPUT);
+            .disable(SerializationFeature.INDENT_OUTPUT)
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
 
     private final Path file;
+    private final Path reviews;
 
+    /** A project's record: {@code meta/decisions.ndjson}, its reviews beside it. */
     public DecisionRecord(Path projectDir) {
-        this.file = projectDir.resolve(FILE);
+        this(projectDir.resolve(FILE), projectDir.resolve(REVIEWS));
+    }
+
+    private DecisionRecord(Path file, Path reviews) {
+        this.file = file;
+        this.reviews = reviews;
+    }
+
+    /**
+     * Autobuilder's own record, for decisions on its own roadmap: {@code decisions.ndjson} beside the roadmap file,
+     * its reviews in {@code decision-reviews.ndjson} there.
+     */
+    public static DecisionRecord besideRoadmap(Path roadmap) {
+        Path dir = roadmap.toAbsolutePath().getParent();
+        return new DecisionRecord(dir.resolve("decisions.ndjson"), dir.resolve("decision-reviews.ndjson"));
     }
 
     public Path file() {
         return file;
     }
 
-    /** Appends one entry with a fresh id and the time now; returns it. */
+    /** Appends one entry; returns it. */
     public synchronized Entry append(Run run, Kind kind, String on, List<String> tickets, String decision, String why,
                                      List<Read> read, Check checker, String revises) {
-        Entry e = new Entry("dec-" + UUID.randomUUID(), Instant.now(), run, kind, on,
+        return append(run, kind, on, tickets, decision, why, read, checker, revises, null);
+    }
+
+    /**
+     * Appends one entry, its id made of ids already shared. A decision on a roadmap ticket (created, changed,
+     * retracted, closed) is numbered by the ticket: {@code T1-BA#2}, the second decision on T1-BA. Any other is
+     * numbered by its run: the run's stamp (the archive's, else its start in the same form; the time now when no run
+     * made it) and the entry's number among that run's, {@code 2026-11-22_01-10-00#2}.
+     *
+     * @param follows the decision this one follows from (a checked draft, a review's entry); null when none
+     */
+    public synchronized Entry append(Run run, Kind kind, String on, List<String> tickets, String decision, String why,
+                                     List<Read> read, Check checker, String revises, String follows) {
+        boolean onTicket = tickets != null && !tickets.isEmpty() && kind.name().startsWith("TICKET_");
+        String prefix = (onTicket ? tickets.get(0) : stamp(run)) + "#";
+        long n = entries().stream().filter(x -> x.id() != null && x.id().startsWith(prefix)).count();
+        Entry e = new Entry(prefix + (n + 1), Instant.now(), run, kind, on,
                 tickets == null ? List.of() : List.copyOf(tickets), decision, why,
-                read == null ? List.of() : List.copyOf(read), checker, revises);
+                read == null ? List.of() : List.copyOf(read), checker, revises, follows);
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(file, MAPPER.writeValueAsString(e) + "\n", StandardCharsets.UTF_8,
@@ -101,6 +153,34 @@ public final class DecisionRecord {
             throw new UncheckedIOException("T4-FB: decision not recorded in " + file, ex);
         }
         return e;
+    }
+
+    /** The run's stamp in the run archive's form: its archive stamp, else when it started, else now. */
+    static String stamp(Run run) {
+        if (run != null && run.archive() != null && !run.archive().isBlank()) return run.archive();
+        if (run != null && run.started() != null && run.started().length() >= 19) {
+            return run.started().substring(0, 19).replace('T', '_').replace(':', '-');
+        }
+        return LocalDateTime.now().format(STAMP);
+    }
+
+    /** Every review appended beside this record, oldest first. */
+    public List<Review> reviews() {
+        List<Review> out = new ArrayList<>();
+        if (!Files.isRegularFile(reviews)) return out;
+        try {
+            for (String line : Files.readAllLines(reviews, StandardCharsets.UTF_8)) {
+                if (line.isBlank()) continue;
+                try {
+                    out.add(MAPPER.readValue(line, Review.class));
+                } catch (IOException ignored) {
+                    // a torn line stays as it is
+                }
+            }
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+        return out;
     }
 
     /** Every entry, oldest first; an unreadable line is skipped, never repaired in place. */

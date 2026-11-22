@@ -21,6 +21,8 @@ import java.util.Arrays;
  * <pre>java -Dloader.main=com.walpro.autobuilder.core.propose.ProposeCommand -Dautobuilder.log.root=&lt;dir&gt; \
  *      -cp autobuilder.jar org.springframework.boot.loader.launch.PropertiesLauncher &lt;project&gt; [--spring.* ...]</pre>
  *
+ * <p>{@code --follow-reviews}: only follow the reviews appended since (T4-EZ), no new proposal.
+ *
  * <p>Deliberately not a component, so the application's own scan never picks it up. Exit 0 when the step ran
  * (recorded drafts or "nothing to file"), 1 when it could not, 2 on wrong arguments.
  */
@@ -34,7 +36,8 @@ public class ProposeCommand {
             System.exit(2);
         }
         Path project = Path.of(args[0]).toAbsolutePath().normalize();
-        String[] rest = Arrays.copyOfRange(args, 1, args.length);
+        String[] rest = Arrays.stream(args).skip(1).filter(a -> !a.equals("--follow-reviews")).toArray(String[]::new);
+        boolean followOnly = Arrays.asList(args).contains("--follow-reviews");
         int code;
         try (var ctx = new SpringApplicationBuilder(ProposeCommand.class)
                 .web(WebApplicationType.NONE)
@@ -42,6 +45,11 @@ public class ProposeCommand {
                 .logStartupInfo(false)
                 .properties("file.base-path=" + project, "autobuilder.propose.at-run-end=false")
                 .run(rest)) {
+            if (followOnly) {
+                int n = ctx.getBean(ProposeStep.class).followReviews(project);
+                System.out.println("PROPOSE: followed " + n + " review(s)");
+                System.exit(0);
+            }
             ProposeStep.Outcome o = ctx.getBean(ProposeStep.class).propose(project);
             System.out.println("PROPOSE: drafts=" + o.drafts() + " nothingToFile=" + o.nothingToFile()
                     + (o.note() == null ? "" : " note=" + o.note()));

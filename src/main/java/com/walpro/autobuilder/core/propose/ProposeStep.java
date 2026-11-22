@@ -6,6 +6,7 @@ import com.walpro.autobuilder.core.checkpoint.StateBucket;
 import com.walpro.autobuilder.core.checkpoint.StateHolder;
 import com.walpro.autobuilder.core.decisions.DecisionRecord;
 import com.walpro.autobuilder.core.investigate.DraftChecker;
+import com.walpro.autobuilder.core.roadmap.RoadmapWriter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -69,6 +70,13 @@ public class ProposeStep {
     public record Outcome(String run, int drafts, boolean nothingToFile, String note) {
     }
 
+    /**
+     * T4-EZ: whether Autobuilder acts on what it checked -- creates and changes its roadmap tickets, and follows the
+     * reviews of its earlier decisions. The user, 2026-11-21: it "may close or change our tickets on its own".
+     */
+    @Value("${autobuilder.propose.act:true}")
+    private boolean act = true;
+
     /** The run archive's stamp, when a harness archives the run (preflight passes it); empty otherwise. */
     @Value("${autobuilder.propose.archive:}")
     private String archive = "";
@@ -113,6 +121,9 @@ public class ProposeStep {
         Path roadmapFile = Path.of(roadmap);
         DecisionRecord.Run run = run(project, archive);
         String runText = describe(run);
+        DecisionRecord record = new DecisionRecord(project);
+        TicketActions actions = act ? new TicketActions(new RoadmapWriter(roadmapFile), DecisionRecord.besideRoadmap(roadmapFile)) : null;
+        if (actions != null) followReviews(actions, record, project);
         String digest = RunDigest.of(project);
         List<String> index = RoadmapIndex.of(roadmapFile);
         Path dir = project.resolve(DIR);
@@ -128,7 +139,6 @@ public class ProposeStep {
             log.info("T4-FC: no usable answer from the drafter; nothing recorded");
             return new Outcome(runText, 0, false, "the drafter gave no usable answer");
         }
-        DecisionRecord record = new DecisionRecord(project);
         if (drafting.drafts().isEmpty()) {
             record.append(run, DecisionRecord.Kind.NOTHING_TO_FILE, "the run " + runText, List.of(),
                     "nothing to file for Autobuilder's own code from this run",
@@ -141,12 +151,47 @@ public class ProposeStep {
                 yardstickResult(project));
         int n = 0;
         for (TicketDrafter.Draft d : drafting.drafts().subList(0, Math.min(5, drafting.drafts().size()))) {
-            DraftChecker.Result v = checker.checkAndRecord(d.title(), tickets(d, index), checked(d), sources, null,
-                    record, run);
-            log.info("T4-FC: draft '{}' -- checker {}", d.title(), v.outcome());
+            DraftChecker.Checked c = checker.checkAndRecord(d.title(), tickets(d, index), checked(d), whole(d), sources,
+                    null, record, run);
+            log.info("T4-FC: draft '{}' -- checker {}", d.title(), c == null ? null : c.result().outcome());
+            if (actions != null && c != null) {
+                try {
+                    actions.act(c.entry(), project.getFileName().toString());
+                } catch (RuntimeException e) {
+                    log.warn("T4-EZ: acting on draft '{}' failed -- {}", d.title(), e.toString());
+                }
+            }
             n++;
         }
         return new Outcome(runText, n, false, null);
+    }
+
+    /** Only the review follow-up, without a new proposal: for a review appended after the run's step ran. */
+    public int followReviews(Path project) {
+        Path roadmapFile = Path.of(roadmap);
+        TicketActions actions = new TicketActions(new RoadmapWriter(roadmapFile), DecisionRecord.besideRoadmap(roadmapFile));
+        return actions.followReviews(project == null ? null : new DecisionRecord(project),
+                project == null ? null : project.getFileName().toString()).size();
+    }
+
+    /** Follows the reviews not yet followed (Autobuilder's own record, this project's); never stops the step. */
+    static void followReviews(TicketActions actions, DecisionRecord record, Path project) {
+        try {
+            var done = actions.followReviews(record, project.getFileName().toString());
+            if (!done.isEmpty()) log.info("T4-EZ: followed {} review(s)", done.size());
+        } catch (RuntimeException e) {
+            log.warn("T4-EZ: following the reviews failed -- {}", e.toString());
+        }
+    }
+
+    /** The draft as the record keeps it: every field the drafter wrote. */
+    static String whole(TicketDrafter.Draft d) {
+        if (d.json() == null) return checked(d);
+        try {
+            return new ObjectMapper().writerWithDefaultPrettyPrinter().writeValueAsString(d.json());
+        } catch (IOException e) {
+            return d.json().toString();
+        }
     }
 
     /** The draft as the checker was measured on it: title, what was observed, the suspected cause. */

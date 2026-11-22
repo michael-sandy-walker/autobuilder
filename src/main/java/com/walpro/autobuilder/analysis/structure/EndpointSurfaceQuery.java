@@ -159,9 +159,11 @@ public class EndpointSurfaceQuery {
      * application, and a verb and path in its specification is prose about something else (constraint-samples run
      * 2026-10-20_18-04-44: a quoted past field result, "POST /loans -> 201 ...", refused closure at 27/27 and had the
      * model invent the handler). Every consumer reads the intended surface here, so the gate has one home.
+     * T4-FF: only while the code still declares no request mapping -- an adopted service whose controllers are still to
+     * come owes its specification's endpoints once it declares one ({@link AdoptionManifest#servesNothing()}).
      */
     public Set<Endpoint> declaredInSpec(String specText) {
-        if (adoptionManifest != null && adoptionManifest.servedAtAdoption().filter(served -> !served).isPresent()) {
+        if (adoptionManifest != null && adoptionManifest.servesNothing()) {
             return Set.of();
         }
         return EndpointPaths.declaredIn(specText);

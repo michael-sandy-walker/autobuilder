@@ -52,6 +52,35 @@ class AdoptedSurfaceTest {
         assertThat(query.declaredInSpec(QUOTE)).containsExactly(new Endpoint("POST", "/widgets"));
     }
 
+    /**
+     * T4-FF, firestarter-controllers run 2026-11-22_18-41-50: an adopted service whose controllers were still to come.
+     * At adoption it served nothing; once the code declares a request mapping, the endpoints its specification names are
+     * required again -- the run ended GOAL_FULFILLED with every endpoint check failing because they were not.
+     */
+    @Test
+    void anAdoptedTreeThatComesToServe_owesItsSpecificationsEndpoints(@TempDir Path root) throws Exception {
+        EndpointSurfaceQuery query = adopt(root, "Inkwell", "package org.quill;\npublic class Inkwell { int drops() { return 3; } }\n");
+        assertThat(query.declaredInSpec(QUOTE)).as("serving nothing yet: the T6-T rule holds").isEmpty();
+
+        Files.writeString(root.resolve("output/src/main/java/org/quill/NibController.java"), "package org.quill;\n"
+                + "@RestController\npublic class NibController {\n  @GetMapping(\"/nibs\")\n  public String nibs() { return \"\"; }\n}\n");
+
+        assertThat(Files.readString(root.resolve(AdoptionManifest.SERVED_PATH)).strip()).as("the adoption record is kept")
+                .isEqualTo("[ ]");
+        assertThat(query.declaredInSpec(QUOTE)).containsExactly(new Endpoint("POST", "/widgets"));
+        assertThat(query.specRequiresRunnableArtifact(QUOTE)).isTrue();
+    }
+
+    @Test
+    void aMappingWhosePathIsNotALiteral_countsAsServing(@TempDir Path root) throws Exception {
+        EndpointSurfaceQuery query = adopt(root, "Inkwell", "package org.quill;\npublic class Inkwell { int drops() { return 3; } }\n");
+        Files.writeString(root.resolve("output/src/main/java/org/quill/NibController.java"), "package org.quill;\n"
+                + "@RestController\npublic class NibController {\n  static final String P = \"/nibs\";\n"
+                + "  @GetMapping(P)\n  public String nibs() { return \"\"; }\n}\n");
+
+        assertThat(query.declaredInSpec(QUOTE)).containsExactly(new Endpoint("POST", "/widgets"));
+    }
+
     @Test
     void aProjectTheLoopWroteItself_keepsTheRule(@TempDir Path root) {
         EndpointSurfaceQuery query = new EndpointSurfaceQuery();

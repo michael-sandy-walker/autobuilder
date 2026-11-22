@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.analysis.structure.Endpoint;
 import com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery;
+import com.walpro.autobuilder.core.checkpoint.StateBucket;
+import com.walpro.autobuilder.core.checkpoint.StateHolder;
 import com.walpro.autobuilder.core.service.FileService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -41,6 +43,9 @@ import java.util.stream.Stream;
  */
 @Slf4j
 @Component
+@StateHolder(value = StateBucket.DERIVED_DO_NOT_RESTORE,
+        note = "T4-FF: a memo of whether the output declares a request mapping, keyed by the sources it was read from; the"
+                + " record itself lives on disk under meta/")
 public class AdoptionManifest {
 
     public static final String PATH = "meta/adoption-manifest.json";
@@ -145,7 +150,43 @@ public class AdoptionManifest {
         }
     }
 
-    private void recordServed(Path out) throws Exception {
+    /**
+     * T4-FF: whether this project serves nothing -- the tree as adopted served no request mapping AND the tree as it is
+     * now declares none. False when the tree was not adopted or what it served at adoption is unknown.
+     *
+     * <p>The adoption record alone answered "is this an HTTP application" once and for all. firestarter-controllers run
+     * 2026-11-22_18-41-50 adopted a half-built service whose controllers were still to come; the record said "serves
+     * nothing", so every endpoint its specification names stopped being required -- the boot gate demanded no surface,
+     * accepted a process that started and exited, and the run ended GOAL_FULFILLED with every endpoint check failing.
+     * Once the code declares a request mapping the project is one that serves, and its specification's endpoints are
+     * owed. A mapping whose path is not a literal counts as serving.
+     */
+    public boolean servesNothing() {
+        if (!servedAtAdoption().filter(served -> !served).isPresent()) return false;
+        try {
+            Path out = fileService.resolveSecurePath("output");
+            Map<String, String> sources = mainSources(out);
+            String key = sources.hashCode() + ":" + sources.size();
+            if (key.equals(lastSourcesKey)) return lastServesNothing;
+            Optional<java.util.Set<Endpoint>> now = new EndpointSurfaceQuery().servedByCode(sources);
+            boolean nothing = now.isPresent() && now.get().isEmpty();
+            if (!nothing && lastSourcesKey != null && lastServesNothing) {
+                log.warn("T4-FF: the adopted tree served nothing, the code now declares a request mapping -- the endpoints"
+                        + " its specification names are required from here on");
+            }
+            lastSourcesKey = key;
+            lastServesNothing = nothing;
+            return nothing;
+        } catch (Exception e) {
+            log.debug("T4-FF: current surface unreadable, keeping the adoption record: {}", e.getMessage());
+            return true;
+        }
+    }
+
+    private volatile String lastSourcesKey;
+    private volatile boolean lastServesNothing;
+
+    private static Map<String, String> mainSources(Path out) throws Exception {
         Map<String, String> sources = new TreeMap<>();
         Path main = out.resolve("src/main/java");
         if (Files.isDirectory(main)) {
@@ -155,12 +196,17 @@ public class AdoptionManifest {
                 }
             }
         }
+        return sources;
+    }
+
+    private void recordServed(Path out) throws Exception {
+        Map<String, String> sources = mainSources(out);
         Optional<java.util.Set<Endpoint>> served = new EndpointSurfaceQuery().servedByCode(sources);
         if (served.isEmpty()) return; // not groundable: record nothing, the rule stays as it was
         List<String> rows = served.get().stream().map(Endpoint::toString).sorted().toList();
         fileService.writeString(SERVED_PATH, mapper.writerWithDefaultPrettyPrinter().writeValueAsString(rows));
         log.warn("T2-EI: the adopted tree serves {} request mapping(s), recorded under {}{}", rows.size(), SERVED_PATH,
-                rows.isEmpty() ? " -- it is not an HTTP application, so endpoints its specification names are not required of it" : "");
+                rows.isEmpty() ? " -- endpoints its specification names are not required of it while its code declares no request mapping" : "");
     }
 
     static Changes compare(Map<String, String> adopted, Map<String, String> now) {

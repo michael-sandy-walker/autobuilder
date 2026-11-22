@@ -423,6 +423,21 @@
         "pattern": "T6-U: \\d+ claim test\\(s\\) failed on every throwaway implementation; \\d+ rewritten, \\d+ of them then passed"
       },
       "check": "Read the line's counts; a writing reused from the cache prints no such line."
+    },
+    {
+      "id": "t1ha-serves-item-retired-beside-a-criterion",
+      "ticket": "T1-HA",
+      "type": "watch",
+      "description": "A boot-gate 'serves' item retires when a self-check sees the application serve every spec endpoint, even though the same look refutes NAMED criteria (they get their own item). Before T1-HA such an item stayed open for the rest of the run: preflight 2026-11-22_22-06-20 kept working 'the application exits immediately' after it served, and a merge under that item turned six 404/409/422 answers into 400 (23/23 at 20 min, 17/23 at the deadline). The opportunity is a serving application whose observation refuted named criteria.",
+      "fired": {
+        "file": "applog",
+        "pattern": "T4-DW: the boot gate observed the claim this item makes"
+      },
+      "opportunity": {
+        "file": "applog",
+        "pattern": "T4-CY: observed behavioural defect injected as work: the application runs, but acceptance criteria fail"
+      },
+      "check": "OPPORTUNITY-NO-FIRE is expected when no 'serves' item was open at that moment: the item can close the ordinary way first (preflight 2026-11-22_23-57-46: it COMPLETED at 00:16:59, the criterion was refuted at 00:17:45). Read the goal stack at the opportunity's time before calling it a miss. On a fire, confirm the criterion item raised by the same look is still ACTIVE -- the retirement must answer only the serves claim."
     }
   ]
 }

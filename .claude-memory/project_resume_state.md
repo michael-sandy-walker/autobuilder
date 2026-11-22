@@ -11,7 +11,16 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-11-22 (Opus 5.5, session 46) -- T4-FF BUILT, FIELD-CONFIRMED, CLOSED; M-H REVIEW OF TWO DRAFTS -- START HERE
+## 2026-11-23 (Opus 5.5, session 46, the user's goal) -- WHY GOAL_FULFILLED WAS LOST: T1-HA FILED AND BUILT; RERUN GOAL_FULFILLED 23/23 -- START HERE
+
+- **The user's goal (via /goal): "investigate and fix the problem regarding the declining GOAL_FULFILLED situation"** -- after I first proposed reviewing drafts; the user asked whether that was really more important (it was not).
+- **Cause, run `2026-11-22_22-06-20` (23/23 at 20 min, deadline 17/23):** the "application exits immediately" item (boot gate, `serves`) stayed open after the app served, because the self-check that saw it serve also refuted one `POST /loans` criterion, and `BootObservation` ANDed the launch evidence with "no refutation". The loop kept working the stale item; at 22:35 a 7-file merge under it gave `DomainException` a default status 400 and turned six 404/409/422 answers into 400.
+- **T1-HA built** (`c530db04`): a served launch whose refutation NAMES criteria answers the `serves` claim (`servesWithCriteriaOwnedElsewhere()`); an unattributed refutation still retires nothing (T4-DW's guard kept). Suite 4803/0/0/32.
+- **Field rerun `2026-11-22_23-57-46`: GOAL_FULFILLED, 23/23 final, 27 min.** But the fix had no opportunity: the item closed the ordinary way before the criterion look. Not attributable to T1-HA; stays `[~]` with watch `t1ha-serves-item-retired-beside-a-criterion` (closes on the first FIRED).
+- **Not built, measured:** the self-check runs every 4 cycles (2-3 looks per 30-min run); widening waits for a run where that is shown to cost the closure.
+- **Unreviewed in the decision record:** drafts of runs `22-06-20` (4) and `23-57-46` (2), plus the six older ones. State: home app restarted on the `c530db04` jar (IDLE); `data/firestarter-controllers` holds run `23-57-46`'s state, run `22-06-20`'s is in `~/.autobuilder/firestarter-controllers-after-2026-11-22_22-06-20`.
+
+## 2026-11-22 (Opus 5.5, session 46) -- T4-FF BUILT, FIELD-CONFIRMED, CLOSED; M-H REVIEW OF TWO DRAFTS
 
 - **M-H:** `2026-11-22_18-41-50#4` (T2-CC) and `#5` (T2-DQ) reviewed AGREE (both rightly stay proposals). Still unreviewed: four more of `18-41-50` (all T4-CV), two of `16-06-49`, four of `22-06-20` (below).
 - **T4-FF at the user's word ("Go straight to T4-FF")** (`798b581f`): the T6-T "adopted tree served nothing" rule now holds only while the code still declares no request mapping (`AdoptionManifest.servesNothing()`, read by `EndpointSurfaceQuery.declaredInSpec`). Replay on the run's final tree: the boot gate refuses. Suite 4801/0/0/32. **Field:** preflight `2026-11-22_22-06-20` on `firestarter-controllers` restored to its adopted tree: transition logged at 22:10, gate BLOCKED three times, the loop added the web server, checkpoint 23/23 at 20 min, terminal `deadline` at 17/23 (was GOAL_FULFILLED 0/23). Closed.

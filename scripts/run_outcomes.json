@@ -19119,7 +19119,39 @@
    "terminal": "deadline",
    "total_cycles": "11",
    "toycase": "firestarter-controllers unversioned"
+  },
+  "2026-11-22_23-57-46": {
+   "build": "c530db04",
+   "clauses_closed_vs_control": "1",
+   "cost_readout": "build=190648ms/33 boot-gate=74854ms/13 package-gate=71588ms/13 sms-commit=17465ms/11 sms-batch-build=9382ms/11 sms-lineage-stamp=314ms/11 sms-cycle-link=235ms/10 sms-cycle-merge=230ms/11",
+   "criteria_authored": "33",
+   "criteria_elaboration": "9",
+   "criteria_executable_count": "20",
+   "criteria_executable_pct": "61",
+   "criteria_ungroundable_input": "0",
+   "drift_tail_cycles": "0",
+   "median_cycle_seconds": "121",
+   "merges": "6",
+   "peaked_at_cycle": "cycle-1795389750272 (12/12)",
+   "preserved_source": "loop-preserved",
+   "recorded": "2026-11-23",
+   "repeat_proposals": "0",
+   "repeats_refused": "0",
+   "run_duration_min": "25.0",
+   "score_delta": "+0",
+   "smoke": "SMOKE: 23/23",
+   "smoke_pass": 23,
+   "smoke_preserved": "SMOKE: 23/23",
+   "smoke_strict": "23/23 discounted=none",
+   "smoke_total": 23,
+   "start_cleared_tree": "no",
+   "start_mode": "ADOPT_PROJECT",
+   "start_tree": "FOREIGN",
+   "target": "firestarter-controllers",
+   "terminal": "GOAL_FULFILLED",
+   "total_cycles": "12",
+   "toycase": "firestarter-controllers unversioned"
   }
  },
- "updated": "2026-11-22"
+ "updated": "2026-11-23"
 }

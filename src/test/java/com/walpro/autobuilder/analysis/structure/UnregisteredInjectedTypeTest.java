@@ -93,6 +93,68 @@ class UnregisteredInjectedTypeTest {
                 plainCaller))).isEmpty();
     }
 
+    private static final String CONTROLLER = """
+            package com.example.library.web;
+            import com.example.library.service.BookService;
+            @RestController
+            public class BookController {
+                private final BookService service;
+                public BookController(BookService service) { this.service = service; }
+            }
+            """;
+
+    /** T4-FD, field 2026-11-22_14-08-35: the type stood alone in its package; the other injected type set the norm. */
+    @Test
+    void aTypeAloneInItsPackageTakesTheNormOfTheOtherInjectedTypes() {
+        var found = analyzer.unregisteredInjectedTypes(tree(repository("BookRepository", false), SERVICE, CONTROLLER));
+
+        assertThat(found).singleElement().satisfies(f -> {
+            assertThat(f.typeName()).isEqualTo("BookRepository");
+            assertThat(f.missingAnnotation()).isEqualTo("Service");
+            assertThat(f.peers()).containsExactly("BookService");
+            assertThat(f.samePackage()).isFalse();
+        });
+        String memberService = "package com.example.library.service;\n@Service\npublic class MemberService { }\n";
+        String memberController = """
+                package com.example.library.web;
+                import com.example.library.service.MemberService;
+                @RestController
+                public class MemberController {
+                    public MemberController(MemberService s) { }
+                }
+                """;
+        assertThat(analyzer.peerAnnotationAnomalies(tree(repository("BookRepository", false), SERVICE, memberService,
+                memberController))).singleElement().asString()
+                .contains("another type the project injects the same way carries @Service (MemberService)");
+    }
+
+    /** T4-FD, field 2026-11-22_16-06-49: nothing else was injected yet; the injection site is the last evidence. */
+    @Test
+    void withNothingElseInjectedTheInjectionSiteSetsTheNorm() {
+        var found = analyzer.unregisteredInjectedTypes(tree(repository("BookRepository", false), SERVICE));
+
+        assertThat(found).singleElement().satisfies(f -> {
+            assertThat(f.missingAnnotation()).isEqualTo("Service");
+            assertThat(f.peers()).containsExactly("BookService");
+            assertThat(f.injectedBy()).isEqualTo("BookService");
+        });
+        assertThat(analyzer.peerAnnotationAnomalies(tree(repository("BookRepository", false), SERVICE)))
+                .singleElement().asString().contains("another type -- the type that injects it -- carries @Service");
+    }
+
+    @Test
+    void aTypeAloneInItsPackageStaysSilentWhenItIsSuppliedAnotherWay() {
+        String factory = """
+                package com.example.library.config;
+                import com.example.library.domain.repository.BookRepository;
+                @Configuration
+                public class Wiring { BookRepository books() { return new BookRepository(); } }
+                """;
+        assertThat(analyzer.unregisteredInjectedTypes(tree(repository("BookRepository", false), SERVICE, factory))).isEmpty();
+        String iface = "package com.example.library.domain.repository;\npublic interface BookRepository { }\n";
+        assertThat(analyzer.unregisteredInjectedTypes(tree(iface, SERVICE, CONTROLLER))).isEmpty();
+    }
+
     @Test
     void silentWhenThePeersDoNotAgree() {
         // One dissenter makes it a style choice, not a norm — the same bar the sibling rules use.

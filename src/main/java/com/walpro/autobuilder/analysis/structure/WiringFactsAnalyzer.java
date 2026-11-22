@@ -615,7 +615,13 @@ public class WiringFactsAnalyzer {
      * repair can never act on a case the report would not have made.
      */
     public record UnregisteredInjectedType(
-            String typeName, String missingAnnotation, String injectedBy, List<String> peers) {}
+            String typeName, String missingAnnotation, String injectedBy, List<String> peers, boolean samePackage) {
+
+        /** The finding as the same-package rule makes it (T3-CA). */
+        public UnregisteredInjectedType(String typeName, String missingAnnotation, String injectedBy, List<String> peers) {
+            this(typeName, missingAnnotation, injectedBy, peers, true);
+        }
+    }
 
     /** The same fact the prompt block reports, before it becomes a sentence. */
     public List<UnregisteredInjectedType> unregisteredInjectedTypes(Map<String, String> outputFiles) {
@@ -624,9 +630,12 @@ public class WiringFactsAnalyzer {
 
     private void collectUnregisteredInjectedTypes(List<CompilationUnit> units, List<String> out) {
         for (UnregisteredInjectedType f : findUnregisteredInjectedTypes(units)) {
+            String where = f.samePackage() ? " in its package"
+                    : f.peers().equals(List.of(f.injectedBy())) ? " -- the type that injects it --"
+                    : " the project injects the same way";
             out.add(String.format(
                     "%s is a constructor parameter of %s, which is annotated, but %s itself carries no "
-                            + "annotation at all — while %s in its package carr%s @%s (%s). "
+                            + "annotation at all — while %s" + where + " carr%s @%s (%s). "
                             + "If @%s is what makes a type available for injection, %s cannot be supplied "
                             + "and %s cannot be constructed.",
                     f.typeName(), f.injectedBy(), f.typeName(),
@@ -701,12 +710,32 @@ public class WiringFactsAnalyzer {
             // implementation is where registration would live.
             if (interfaces.contains(candidate)) continue;
             String pkg = packageByType.get(candidate);
+            boolean samePackage = true;
             List<String> peers = packageByType.entrySet().stream()
                     .filter(e -> e.getValue().equals(pkg) && !e.getKey().equals(candidate))
                     .map(Map.Entry::getKey)
                     .filter(t -> !annotationsByType.get(t).isEmpty())
                     .toList();
-            if (peers.size() < INJECTED_TYPE_MIN_ANNOTATED_PEERS) continue;
+            if (peers.size() < INJECTED_TYPE_MIN_ANNOTATED_PEERS) {
+                // T4-FD: no annotated type shares its package -- typically the first of its kind, written
+                // before its siblings (field, 2026-11-22: BookRepository alone in its package in two runs,
+                // the jar unstartable for the rest of each). The project still says how an injected type is
+                // supplied: by the annotation its OTHER injected types carry. Same conditions, same unanimity.
+                peers = injectedIntoAnnotated.stream()
+                        .filter(t -> !t.equals(candidate))
+                        .filter(t -> !interfaces.contains(t) && !suppliedByFactory.contains(t))
+                        .filter(t -> !annotationsByType.get(t).isEmpty())
+                        .toList();
+                if (peers.size() < INJECTED_TYPE_MIN_ANNOTATED_PEERS) {
+                    // T4-FD: nothing else is injected yet either (field, 2026-11-22_16-06-49: the final tree
+                    // held only the annotated type and the one it takes). The injection site is the last
+                    // evidence: the annotated type that takes it says how types are registered here.
+                    String site = injectedBy.get(candidate);
+                    if (site == null || annotationsByType.get(site).isEmpty()) continue;
+                    peers = List.of(site);
+                }
+                samePackage = false;
+            }
 
             // Unanimity, as elsewhere in this class: one dissenter makes it a style choice.
             Set<String> unanimous = new LinkedHashSet<>(annotationsByType.get(peers.get(0)));
@@ -715,7 +744,7 @@ public class WiringFactsAnalyzer {
 
             String shared = unanimous.iterator().next();
             found.add(new UnregisteredInjectedType(
-                    candidate, shared, injectedBy.get(candidate), peers));
+                    candidate, shared, injectedBy.get(candidate), peers, samePackage));
             if (found.size() >= MAX_OBSERVATIONS) return found;
         }
         return found;

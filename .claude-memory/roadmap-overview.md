@@ -14,8 +14,9 @@
 
 ---
 
-## Tier 1 — Correctness (150)
+## Tier 1 — Correctness (151)
 
+- [r] `T1-GZ` -- Loop declares GOAL_FULFILLED despite 0/23 smoke-test pass rate and no runnable artifact -- the T4-CV entry-point/runnable-artifact gate never fired on the closure path, so a non-booting server was closed as fulfilled.; filed 2026-11-22 by Autobuilder, not yet reviewed
 - [r] `T1-GY` -- The loop re-proposes the same "incompatible types: inference variable T has incompatible bounds" edit in MemberController.java and BookController.java until the run ends -- the diagnostic is not read by the extractor, so the steering that should break the loop never fires.; filed 2026-11-22 by Autobuilder, not yet reviewed
 - [ ] `T1-GX` -- A merge decided as 'use the receiving file, add what the brought one needs' was carried out the other way round: the receiving pom replaced, its start class lost, the change accepted; filed 2026-11-21 at the user's word (T1-GV's rerun)
 - [~] `T1-GW` -- The analysis' diagnostic scan reports a missing evaluation for one that has not run yet in this cycle (17% of scans); the analysis model reports it as a HIGH finding in 34 of 47; filed 2026-11-21 at the user's word; the in-cycle part (30 of 47) built 2026-11-21; earlier-cycle cases (17) open
@@ -373,8 +374,9 @@
 - [x] `T3-CB` — A requirement whose stated input is a PATTERN is read, reported, then never exercised — the reference must RESOLVE and nothing creates what it resolves to; filed 2026-09-09 carrying `T1-FW`'s one unmet clause. 37 criteria abstain (of 58 naming an input beyond the path). **10 of the 37 MUST NOT be grounded** — they assert a 404 the seed never states and probing them accuses a correct artifact (that trap already withdrew one attempt; they are T4-DA's). Missing: query/path-variable vocabulary, a route from the declaration read into `ground()`, and a setup for the collection-read shape. **Unify the two handler-declaration walks here — this is the third consumer T1-FV named** **2026-09-26: seed-status rule built by the loop, ported and wired; replay 57/57 confirmed, 0 contradicted; CLOSED 2026-09-26 (walk-unification clause dropped: its third consumer never arrived).**
 - [x] `T3-CC` — The loop may elaborate beyond the spec and that elaboration was graded as an OBLIGATION: `isAuthoredCriterion` was consulted at 4 closure-side sites and **0 verification-side sites**, so an authored criterion could not block closure but WAS still probed and could record a contradiction against correct code. **CLOSED 2026-09-10 on slices 1+2, DoD met and field-proven** (run 2026-09-09_23-39-58: partition fired on 3 goals, twice saving a package+boot, GOAL_FULFILLED 23/23, `criteria=33 of which 21 elaboration`). The run also found a criteria-gate ORDERING bug that had demoted two verbatim seed requirements — slice 1 had amplified it from unblockable to unverified. **Offer window / two-bar / comparative-usability work lifted to `T4-DS`**; the necessary-for-running axis was dropped deliberately — the boot gate already owns runnability
 
-## Tier 4 — New systems (118)
+## Tier 4 — New systems (119)
 
+- [ ] `T4-FF` -- The loop declared GOAL_FULFILLED on a non-booting server (yardstick 0/23, all "got 000") because the T4-CV runnable-artifact gate never fired on the closure path -- the terminal decision returned GOAL_FULFILLED from a COMPLETED root + GOAL_EXHAUSTED signal with no boot/smoke check.; filed 2026-11-22 by Autobuilder, not yet reviewed
 - [x] `T4-FE` -- a draft becomes a ticket without being investigated: the investigation step (code location, verified cause, related tickets, decisions, fix, instrument) before Autobuilder files; filed and CLOSED 2026-11-22 (field run 2026-11-22_16-06-49)
 - [x] `T4-FD` -- Boot-gate closure refusal is not actionable: the loop cannot resolve Spring Bean wiring errors; filed 2026-11-22 by Autobuilder, not yet reviewed; CLOSED 2026-11-22 by a session at the user's goal: the lone-type norm (injected types, else the injection site); 0 false findings over 376 booting trees
 - [ ] `T4-FA` -- The checker: Autobuilder judges its own drafts and conclusions critically before acting (T4-EZ slice 1); rule fixed on the existing draft corpus; filed 2026-11-21 at the user's word; built and measured NOT MET 2026-11-21, annotates only

@@ -5,6 +5,7 @@
   python3 scripts/review_decisions.py --all                # with the reviewed ones and their reviews
   python3 scripts/review_decisions.py --show <id>          # one decision in full
   python3 scripts/review_decisions.py --review <id> AGREE|DISAGREE|QUESTION "<reason>" [--reviewer <name>] [--project <name>]
+  python3 scripts/review_decisions.py --review <id> ... --revises <at of the earlier review>   # a correction
   python3 scripts/review_decisions.py --batch <file> [--dry-run] [--reviewer <name>]
                                                            # many reviews at once: one JSON object per line,
                                                            # {"decision", "assessment", "reason", "project"?, "reviewer"?};
@@ -170,16 +171,23 @@ def resolve(decision_id, value, reason, root=None, project=None, archive=None, d
     return match[0]
 
 
-def write(d, decision_id, value, reason, reviewer):
+def write(d, decision_id, value, reason, reviewer, revises=None):
+    """Appends one review. REVISES: the time ('at') of the earlier review of the same decision this one replaces --
+    the earlier one stays; the newer one is the one that counts, and Autobuilder follows it like any other review."""
     rec = {"decision": decision_id, "assessment": value, "reason": reason.strip(), "reviewer": reviewer,
            "at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    if revises:
+        if not any(r.get("at") == revises for r in d["reviews"]):
+            raise SystemExit(f"{decision_id} has no review at {revises} to revise")
+        rec["revises"] = revises
     with open(d["reviews_file"], "a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     return rec
 
 
-def review(decision_id, value, reason, reviewer, root=None, project=None, archive=None):
-    return write(resolve(decision_id, value, reason, root, project, archive), decision_id, value, reason, reviewer)
+def review(decision_id, value, reason, reviewer, root=None, project=None, archive=None, revises=None):
+    return write(resolve(decision_id, value, reason, root, project, archive), decision_id, value, reason, reviewer,
+                 revises)
 
 
 def batch(rows, reviewer, root=None, archive=None, dry_run=False):
@@ -220,7 +228,9 @@ def main(argv):
     if "--review" in argv:
         i = argv.index("--review")
         project = argv[argv.index("--project") + 1] if "--project" in argv else None
-        print(json.dumps(review(argv[i + 1], argv[i + 2].upper(), argv[i + 3], reviewer, project=project)))
+        revises = argv[argv.index("--revises") + 1] if "--revises" in argv else None
+        print(json.dumps(review(argv[i + 1], argv[i + 2].upper(), argv[i + 3], reviewer, project=project,
+                                revises=revises)))
         return
     if "--show" in argv:
         did = argv[argv.index("--show") + 1]

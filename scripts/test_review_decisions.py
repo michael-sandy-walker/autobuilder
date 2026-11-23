@@ -72,5 +72,18 @@ class ReviewDecisionsTest(unittest.TestCase):
         self.assertIn("already reviewed", str(e.exception))
 
 
+    def test_a_revision_is_appended_beside_the_review_it_revises_which_stays(self):
+        first = rd.review("2026-11-22_10-00-00#1", "AGREE", "ok", "operator", root=self.root, archive=self.archive)
+        second = rd.review("2026-11-22_10-00-00#1", "DISAGREE", "on a second look, wrong", "operator",
+                           root=self.root, archive=self.archive, revises=first["at"])
+        d = [x for x in rd.load(self.root, self.archive) if x["entry"]["id"] == "2026-11-22_10-00-00#1"][0]
+        self.assertEqual([r["assessment"] for r in d["reviews"]], ["AGREE", "DISAGREE"])
+        self.assertEqual(d["reviews"][1]["revises"], first["at"])
+        self.assertEqual(second["revises"], first["at"])
+        with self.assertRaises(SystemExit) as e:
+            rd.review("2026-11-22_10-00-00#1", "AGREE", "x", "o", root=self.root, archive=self.archive, revises="never")
+        self.assertIn("no review at never", str(e.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -379,7 +379,7 @@
 
 ## Tier 4 — New systems (123)
 - [ ] `T4-FK` -- The planner injects subgoals under a goal it has already marked COMPLETED -- addSubGoal has no terminal-parent guard, so the T1-DD invariant is violated at the write site and the non-blocking assertGoalTreeIntegrity then fires repeatedly.; filed 2026-11-23 by Autobuilder, not yet reviewed
-- [ ] `T4-FJ` -- The operator hands Autobuilder a finding from the Observatory; Autobuilder investigates and files it itself
+- [x] `T4-FJ` -- The operator hands Autobuilder a finding from the Observatory; Autobuilder investigates and files it itself
 - [ ] `T4-FI` -- A carry-through's stated check cannot use data outside the copy it works on
 - [r] `T4-FH` -- ADOPT_PROJECT build-fix loop classifies a missing test dependency as a plain `cannot find symbol` (SOURCE_FIXABLE) and never routes it to the dependency/classpath path, so it escalates fix-import -> study-patterns -> rewrite-from-scratch and halts on a root-convergence-stall.; filed 2026-11-23 by Autobuilder, not yet reviewed
 - [x] `T4-FG` -- Autobuilder carries one ticket it filed itself through to a decision on the same id: selection recorded first, pinned revision, evidence on the FINAL tree, outcome appended, Observatory shows the path

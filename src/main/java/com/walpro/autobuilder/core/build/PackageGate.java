@@ -34,6 +34,21 @@ import java.util.Optional;
 @Component
 public class PackageGate {
 
+    /**
+     * T1-HD: a successful build of the merged code is reported to the stuck layer, so a build failure it counted from
+     * rejected candidates goes back to watching. A provider, as in {@code TestRunGate}: the stuck layer reaches the
+     * build gates, so it cannot be injected directly.
+     */
+    @Autowired(required = false)
+    private org.springframework.beans.factory.ObjectProvider<com.walpro.autobuilder.core.stuck.StuckLayer> stuckLayer;
+
+    private void reportBuildSucceeded(String cycleId) {
+        if (stuckLayer == null) return;
+        var layer = stuckLayer.getIfAvailable();
+        if (layer != null) layer.buildSucceeded(cycleId);
+    }
+
+
     /** T4-CQ: operator-declared paths no writer may touch; optional in narrow tests. */
     @Autowired(required = false)
     private ProtectedPaths protectedPaths;
@@ -192,6 +207,7 @@ public class PackageGate {
 
         BuildOutcome outcome = buildExecutor.execute(fileBasePath, cycleId, packageCommand);
         log.info("T4-AN-8: package gate result={} (durationMs={})", outcome.result(), outcome.durationMs());
+        if (outcome.result() == BuildResult.COMPILE_OK) reportBuildSucceeded(cycleId);
         if (behaviourLogger != null) {
             String errorKind = null;
             if (outcome.result() == BuildResult.COMPILE_ERROR) {

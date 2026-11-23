@@ -15,7 +15,7 @@
 ---
 
 ## Tier 1 — Correctness (154)
-- [ ] `T1-HD` -- A fulfilled run's saved stuck-ledger still says a build failure is pending (merged-code builds never reach it; a return to watching is not saved)
+- [x] `T1-HD` -- A fulfilled run's saved stuck-ledger still says a build failure is pending (merged-code builds never reach it; a return to watching is not saved)
 - [ ] `T1-HC` -- Loop declared GOAL_FULFILLED on a run that carried PENDING build failures in the stuck ledger and a rejected last build-fix, because the closure path (T2-DR ledger-clear -> T1-DJ relabel) never gates on build/stuck-ledger state.; filed 2026-11-23 by Autobuilder, not yet reviewed
 - [ ] `T1-HB` -- A filing choice Autobuilder makes while carrying out a review can itself never be reviewed
 - [r] `T1-GZ` -- Loop declares GOAL_FULFILLED despite 0/23 smoke-test pass rate and no runnable artifact -- the T4-CV entry-point/runnable-artifact gate never fired on the closure path, so a non-booting server was closed as fulfilled.; filed 2026-11-22 by Autobuilder, not yet reviewed

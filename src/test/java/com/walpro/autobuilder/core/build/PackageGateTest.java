@@ -431,4 +431,27 @@ class PackageGateTest {
         Files.writeString(project.resolve("pom.xml"), pom);
         return pom;
     }
+
+    /** T1-HD: a packaging build of the merged code that succeeds tells the stuck layer; a failing one does not. */
+    @Test
+    void aSucceedingPackageBuildIsReportedToTheStuckLayer_aFailingOneIsNot() {
+        com.walpro.autobuilder.core.stuck.StuckLayer layer = mock(com.walpro.autobuilder.core.stuck.StuckLayer.class);
+        @SuppressWarnings("unchecked")
+        org.springframework.beans.factory.ObjectProvider<com.walpro.autobuilder.core.stuck.StuckLayer> provider =
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(layer);
+        when(buildExecutor.isEnabled()).thenReturn(true);
+        PackageGate g = gate(true);
+        org.springframework.test.util.ReflectionTestUtils.setField(g, "stuckLayer", provider);
+
+        when(buildExecutor.execute(any(), any(), any())).thenReturn(new BuildOutcome(BuildResult.COMPILE_ERROR,
+                "[ERROR] boom", 1L, "mvn package -DskipTests", "cycle-1"));
+        g.verifyPackageable("cycle-1");
+        org.mockito.Mockito.verify(layer, org.mockito.Mockito.never()).buildSucceeded(any());
+
+        when(buildExecutor.execute(any(), any(), any())).thenReturn(new BuildOutcome(BuildResult.COMPILE_OK,
+                "", 1L, "mvn package -DskipTests", "cycle-2"));
+        g.verifyPackageable("cycle-2");
+        verify(layer).buildSucceeded("cycle-2");
+    }
 }

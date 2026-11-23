@@ -221,6 +221,7 @@ public class StuckLayer {
 
     /** The suite passed: the answers to tests that kept failing have ended. */
     public void testsPassed(String cycleId) {
+        int pendingBefore = ledger.pending().size();
         List<StuckLedger.Entry> ended = ledger.testsPassed(cycleId);
         for (StuckLedger.Entry e : ended) {
             log.info("T4-DY: '{}' ended -- the suite passes since its answer was delivered in {}", e.signature(), e.deliveredCycle());
@@ -230,7 +231,10 @@ public class StuckLayer {
                         e.recurrencesAfterDelivery(), e.asked().size());
             }
         }
-        if (!ended.isEmpty()) writeLedger();
+        // T1-HD: saved whenever an entry changed -- a PENDING entry that went back to WATCHING too. Saving only on an
+        // ENDED entry left a fulfilled run's file saying "pending" (run 2026-11-23_15-51-06), and the end-of-run step
+        // read that file.
+        if (!ended.isEmpty() || ledger.pending().size() != pendingBefore) writeLedger();
     }
 
     /** Keeps the files of the change that failed with {@code signature}, for the observer's read-only copy. */
@@ -250,6 +254,7 @@ public class StuckLayer {
 
     /** A build compiled: the build signatures whose answer was delivered have ended. */
     public void buildSucceeded(String cycleId) {
+        int pendingBefore = ledger.pending().size();
         List<StuckLedger.Entry> ended = ledger.buildSucceeded(cycleId);
         for (StuckLedger.Entry e : ended) {
             log.info("T4-DY: '{}' ended after its answer was delivered in {} ({} recurrence(s) after delivery)",
@@ -260,7 +265,10 @@ public class StuckLayer {
                         e.recurrencesAfterDelivery(), e.asked().size());
             }
         }
-        if (!ended.isEmpty()) writeLedger();
+        // T1-HD: saved whenever an entry changed -- a PENDING entry that went back to WATCHING too. Saving only on an
+        // ENDED entry left a fulfilled run's file saying "pending" (run 2026-11-23_15-51-06), and the end-of-run step
+        // read that file.
+        if (!ended.isEmpty() || ledger.pending().size() != pendingBefore) writeLedger();
     }
 
     /**

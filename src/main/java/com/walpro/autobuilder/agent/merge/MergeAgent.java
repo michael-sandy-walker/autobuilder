@@ -53,6 +53,21 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class MergeAgent implements ExecutionAgent {
 
+    /**
+     * T1-HD: a successful build of the merged code is reported to the stuck layer, so a build failure it counted from
+     * rejected candidates goes back to watching. A provider, as in {@code TestRunGate}: the stuck layer reaches the
+     * build gates, so it cannot be injected directly.
+     */
+    @Autowired(required = false)
+    private org.springframework.beans.factory.ObjectProvider<com.walpro.autobuilder.core.stuck.StuckLayer> stuckLayer;
+
+    private void reportBuildSucceeded(String cycleId) {
+        if (stuckLayer == null) return;
+        var layer = stuckLayer.getIfAvailable();
+        if (layer != null) layer.buildSucceeded(cycleId);
+    }
+
+
     private final FileService fileService;
     private final FileVariantCollector fileVariantCollector;
     private final MergeProcessor mergeProcessor;
@@ -325,6 +340,7 @@ public class MergeAgent implements ExecutionAgent {
             BuildOutcome buildOutcome = buildExecutor.execute(fileBasePath, context.cycleName());
             log.info("MergeAgent T4-AN-1: post-merge build result={} ({} paths merged)",
                     buildOutcome.result(), successfullyMergedPaths.size());
+            if (buildOutcome.result() == BuildResult.COMPILE_OK) reportBuildSucceeded(context.cycleName());
             // T5-N: attempt-level build trace for the post-merge gate.
             if (behaviourLogger != null) {
                 String errorKind = null;

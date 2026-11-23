@@ -338,7 +338,10 @@ public class TestRunGate {
             // that passed says so; a skipped one observed nothing.
             if (outcome.result() == BuildResult.COMPILE_OK && stuckLayer != null) {
                 var layer = stuckLayer.getIfAvailable();
-                if (layer != null) layer.testsPassed(cycleId);
+                if (layer != null) {
+                    layer.buildSucceeded(cycleId);   // T1-HD: the tests ran, so the merged code built
+                    layer.testsPassed(cycleId);
+                }
             }
             return Optional.empty();
         }

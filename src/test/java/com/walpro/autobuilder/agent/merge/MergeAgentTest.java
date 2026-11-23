@@ -481,6 +481,31 @@ class MergeAgentTest {
         verify(goalPlannerService, never()).setAcceptanceCriteria(anyString(), anyList());
     }
 
+    /** T1-HD: a post-merge build that succeeds tells the stuck layer, so build failures of rejected candidates end. */
+    @Test
+    void mergeCompletedBranch_aSucceedingPostMergeBuildIsReportedToTheStuckLayer() throws Exception {
+        String cycleId = "cycle-hd-ok";
+        String relativePath = "src/main/java/com/example/Foo.java";
+        CycleContextData context = CycleContextData.builder()
+                .cycleName(cycleId).outputPath("output").currentSubGoalId("sg-ok").build();
+        primeMergePipeline(cycleId, relativePath, context);
+        when(buildExecutor.isEnabled()).thenReturn(true);
+        when(buildExecutor.execute(any(), any())).thenReturn(new com.walpro.autobuilder.core.build.BuildOutcome(
+                com.walpro.autobuilder.core.build.BuildResult.COMPILE_OK, "", 100L, "mvn", null));
+        when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
+        when(goalPlannerService.getRemainingGoals()).thenReturn(java.util.List.of());
+        com.walpro.autobuilder.core.stuck.StuckLayer layer = mock(com.walpro.autobuilder.core.stuck.StuckLayer.class);
+        @SuppressWarnings("unchecked")
+        org.springframework.beans.factory.ObjectProvider<com.walpro.autobuilder.core.stuck.StuckLayer> provider =
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(layer);
+        org.springframework.test.util.ReflectionTestUtils.setField(agent, "stuckLayer", provider);
+
+        agent.mergeCompletedBranch(context);
+
+        verify(layer).buildSucceeded(cycleId);
+    }
+
     @Test
     void mergeCompletedBranch_T1DM_doesNotInjectOnBuildSuccess() throws Exception {
         String cycleId = "cycle-bf-ok";

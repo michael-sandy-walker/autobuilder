@@ -377,7 +377,7 @@
 
 ## Tier 4 — New systems (120)
 
-- [ ] `T4-FH` -- ADOPT_PROJECT build-fix loop classifies a missing test dependency as a plain `cannot find symbol` (SOURCE_FIXABLE) and never routes it to the dependency/classpath path, so it escalates fix-import -> study-patterns -> rewrite-from-scratch and halts on a root-convergence-stall.; filed 2026-11-23 by Autobuilder, not yet reviewed
+- [r] `T4-FH` -- ADOPT_PROJECT build-fix loop classifies a missing test dependency as a plain `cannot find symbol` (SOURCE_FIXABLE) and never routes it to the dependency/classpath path, so it escalates fix-import -> study-patterns -> rewrite-from-scratch and halts on a root-convergence-stall.; filed 2026-11-23 by Autobuilder, not yet reviewed
 - [x] `T4-FG` -- Autobuilder carries one ticket it filed itself through to a decision on the same id: selection recorded first, pinned revision, evidence on the FINAL tree, outcome appended, Observatory shows the path
 - [x] `T4-FF` -- The loop declared GOAL_FULFILLED on a non-booting server (yardstick 0/23, all "got 000") because the T4-CV runnable-artifact gate never fired on the closure path -- the terminal decision returned GOAL_FULFILLED from a COMPLETED root + GOAL_EXHAUSTED signal with no boot/smoke check.; filed 2026-11-22 by Autobuilder, not yet reviewed
 - [x] `T4-FE` -- a draft becomes a ticket without being investigated: the investigation step (code location, verified cause, related tickets, decisions, fix, instrument) before Autobuilder files; filed and CLOSED 2026-11-22 (field run 2026-11-22_16-06-49)

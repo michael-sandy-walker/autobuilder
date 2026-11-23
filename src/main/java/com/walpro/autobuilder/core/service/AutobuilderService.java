@@ -1992,6 +1992,8 @@ public class AutobuilderService implements CheckpointableState {
                 }
                 if (verifiedNow.containsValue(Boolean.FALSE)) {
                     refusalReason = "verified-criteria-unmet";
+                } else if (verifiedNow.isEmpty() && adoptedAndUnchanged()) {
+                    refusalReason = VERIFICATION_ABSTAINED;
                 }
             }
             if (refusalReason != null) {
@@ -2070,6 +2072,10 @@ public class AutobuilderService implements CheckpointableState {
         }
 
         List<String> unmet = unmetCriteriaOf(context);
+        if (unmet.isEmpty() && VERIFICATION_ABSTAINED.equals(refusalReason) && context.currentSubGoalCriteria() != null) {
+            // T4-FL: nothing was shown unmet because nothing could be checked; every criterion is still unshown.
+            unmet = List.copyOf(context.currentSubGoalCriteria());
+        }
         List<String> differences = List.of();
         if (wiringFactsAnalyzer != null && context.previousOutput() != null) {
             try {
@@ -2089,9 +2095,32 @@ public class AutobuilderService implements CheckpointableState {
         return context.withNoDiffRefusalStreak(0);
     }
 
-    /** Both {@code criteria-unmet} and {@code verified-criteria-unmet} are this disagreement. */
+    /**
+     * Both {@code criteria-unmet} and {@code verified-criteria-unmet} are this disagreement, and so is
+     * {@value #VERIFICATION_ABSTAINED}: "already implemented" against criteria nothing could show met.
+     */
     private static boolean isCriteriaDisagreement(String refusalReason) {
-        return refusalReason != null && refusalReason.endsWith("criteria-unmet");
+        return refusalReason != null
+                && (refusalReason.endsWith("criteria-unmet") || refusalReason.equals(VERIFICATION_ABSTAINED));
+    }
+
+    /**
+     * T4-FL: the refusal of an 'already implemented' answer that criteria verification could not check, on an adopted
+     * tree nothing has changed since adoption.
+     *
+     * <p>T4-BP let an abstaining verification keep the promotion -- the closure edge re-verifies with its own gates. On
+     * a tree the loop wrote, every line of it was written for this goal, so "the code is there" is a fair reading. On an
+     * adopted tree that is untouched, the code was there before the work was asked for: T4-FG attempt
+     * 2026-11-23_20-21-54 on a copy of Autobuilder's own code promoted three work items this way with nothing changed,
+     * verification abstaining every time (the files were too large to show whole), and the planner then refused to
+     * plan the same work again as a duplicate of a completed item.
+     */
+    static final String VERIFICATION_ABSTAINED = "verification-abstained";
+
+    /** T4-FL: an adopted tree with no file changed or added since adoption; false for a tree the loop writes itself. */
+    boolean adoptedAndUnchanged() {
+        if (adoptionManifest == null) return false;
+        return adoptionManifest.changes().map(c -> c.changedOrAdded().isEmpty() && c.removed().isEmpty()).orElse(false);
     }
 
     /**

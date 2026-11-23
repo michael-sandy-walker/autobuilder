@@ -265,6 +265,18 @@ public class EvolutionProtocolContract {
     public static String getUserPrompt(CycleContextData input, InterpretationResult result, boolean divergent,
             int promptHeadroomTokens, java.util.function.Predicate<String> isProtected, boolean treeTestsRan,
             java.util.Map<String, List<String>> failingPath) {
+        return getUserPrompt(input, result, divergent, promptHeadroomTokens, isProtected, treeTestsRan, failingPath,
+                path -> false);
+    }
+
+    /**
+     * @param unchangedSinceAdoption T4-FL: the files of an adopted tree nothing has changed since adoption; the surface
+     *                               scan does not count words in them as the work being present.
+     */
+    public static String getUserPrompt(CycleContextData input, InterpretationResult result, boolean divergent,
+            int promptHeadroomTokens, java.util.function.Predicate<String> isProtected, boolean treeTestsRan,
+            java.util.Map<String, List<String>> failingPath,
+            java.util.function.Predicate<String> unchangedSinceAdoption) {
         // T4-BN-3: while TEST_REPAIR_FOCUS is active, replace the full ~15-section prompt with a
         // trimmed one so a test-only compile break gets high salience instead of competing as one
         // diagnostic among many (low-salience diagnostics measured at ~0.08 adherence). Sits ON
@@ -281,6 +293,9 @@ public class EvolutionProtocolContract {
         String projectSummary = input.projectSummary();
         if (projectSummary == null || projectSummary.isBlank()) {
             projectSummary = "(no project summary available yet)";
+        } else {
+            projectSummary = boundedSummary(projectSummary, focusText(input),
+                    Math.max(SUMMARY_MIN_TOKENS, promptHeadroomTokens / SUMMARY_SHARE));
         }
 
         String diffSummary = "(no diff available yet)";
@@ -617,7 +632,7 @@ public class EvolutionProtocolContract {
             prompt.append("\n").append(subgoalSource).append("\n");
         }
 
-        String implStatus = currentImplementationStatusBlock(input);
+        String implStatus = currentImplementationStatusBlock(input, unchangedSinceAdoption);
         if (implStatus != null) {
             prompt.append(implStatus);
             prompt.append("\n\n");
@@ -916,6 +931,62 @@ public class EvolutionProtocolContract {
         return sb.toString().stripTrailing();
     }
 
+    /** T4-FL: the structure summary's share of the prompt's headroom, and the least it gets. */
+    static final int SUMMARY_SHARE = 4;
+    static final int SUMMARY_MIN_TOKENS = 1500;
+
+    /**
+     * T4-FL: the structure summary within a share of the prompt. A summary that fits is returned unchanged (a project the
+     * loop builds stays as it was). One that does not keeps the outline of the files the work names, by their class name
+     * in the subgoal, its criteria or the goal, and lists every other file by its path only; if even that does not fit,
+     * the other paths become a count.
+     *
+     * <p>T4-FG attempt 2026-11-23_20-21-54 on a copy of Autobuilder's own code (287 files): the summary alone was about
+     * 35,000 tokens against a 32,768-token window. The source of the method to change got no budget at all, and the
+     * model answered 'already implemented' to the end of the prompt, which was the only part left.
+     */
+    static String boundedSummary(String summary, String focus, int maxTokens) {
+        if (summary == null || com.walpro.autobuilder.protocol.PromptTokenBudget.estimateTokens(summary) <= maxTokens) {
+            return summary;
+        }
+        List<List<String>> blocks = new ArrayList<>();
+        for (String line : summary.split("\n")) {
+            if (line.isBlank()) continue;
+            if (!Character.isWhitespace(line.charAt(0)) || blocks.isEmpty()) blocks.add(new ArrayList<>());
+            blocks.get(blocks.size() - 1).add(line);
+        }
+        Set<String> words = new java.util.HashSet<>();
+        Matcher m = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*").matcher(focus == null ? "" : focus);
+        while (m.find()) words.add(m.group());
+        List<List<String>> named = new ArrayList<>();
+        List<String> others = new ArrayList<>();
+        for (List<String> b : blocks) {
+            String path = b.get(0).strip();
+            String simple = path.substring(path.lastIndexOf('/') + 1).replaceFirst("\\.[A-Za-z]+$", "");
+            if (words.contains(simple)) named.add(b);
+            else others.add(path);
+        }
+        StringBuilder out = new StringBuilder();
+        for (List<String> b : named) out.append(String.join("\n", b)).append("\n\n");
+        String head = out.toString();
+        String pathsOnly = others.isEmpty() ? "" : "Other files (paths only -- the project is larger than this prompt "
+                + "can outline):\n" + String.join("\n", others) + "\n";
+        if (com.walpro.autobuilder.protocol.PromptTokenBudget.estimateTokens(head + pathsOnly) <= maxTokens) {
+            return (head + pathsOnly).stripTrailing();
+        }
+        return (head + (others.isEmpty() ? "" : "(" + others.size() + " further files of the project are not listed: "
+                + "it is larger than this prompt can outline.)")).stripTrailing();
+    }
+
+    /** The words the work is about: the subgoal, its criteria and the goal. */
+    static String focusText(CycleContextData input) {
+        StringBuilder t = new StringBuilder();
+        if (input.currentSubGoalDescription() != null) t.append(input.currentSubGoalDescription()).append('\n');
+        if (input.currentSubGoalCriteria() != null) input.currentSubGoalCriteria().forEach(c -> t.append(c).append('\n'));
+        if (input.currentGoalDescription() != null) t.append(input.currentGoalDescription()).append('\n');
+        return t.toString();
+    }
+
     /**
      * T2-CC: surface-scans the current output files against acceptance criteria key terms.
      * Returns a CURRENT IMPLEMENTATION STATUS block only when all criteria have at least one
@@ -923,13 +994,28 @@ public class EvolutionProtocolContract {
      * Returns null when criteria are absent, output is empty, or not all criteria are matched.
      */
     static String currentImplementationStatusBlock(CycleContextData input) {
+        return currentImplementationStatusBlock(input, path -> false);
+    }
+
+    /**
+     * T4-FL: words in a file of an adopted tree that nothing has changed since adoption are not counted: they were there
+     * before the work was asked for. T4-FG attempt 2026-11-23_20-21-54 adopted a copy of Autobuilder's own code; every
+     * criterion of "guard addSubGoal against a completed parent" had its words somewhere in 287 files, the block told
+     * the model to answer 'already implemented', and the loop promoted the work item 24 times with nothing changed.
+     */
+    static String currentImplementationStatusBlock(CycleContextData input,
+            java.util.function.Predicate<String> unchangedSinceAdoption) {
         List<String> criteria = input.currentSubGoalCriteria();
         if (criteria == null || criteria.isEmpty()) return null;
 
         Map<String, String> prevOutput = input.previousOutput();
         if (prevOutput == null || prevOutput.isEmpty()) return null;
 
-        String allOutput = String.join("\n", prevOutput.values());
+        String allOutput = prevOutput.entrySet().stream()
+                .filter(e -> !unchangedSinceAdoption.test(e.getKey()))
+                .map(Map.Entry::getValue)
+                .collect(java.util.stream.Collectors.joining("\n"));
+        if (allOutput.isBlank()) return null;
 
         List<String> statusLines = new ArrayList<>();
         boolean allApparentlySatisfied = true;

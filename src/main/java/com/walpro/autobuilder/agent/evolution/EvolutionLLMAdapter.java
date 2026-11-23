@@ -90,6 +90,26 @@ public class EvolutionLLMAdapter {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.walpro.autobuilder.core.build.ProtectedPaths protectedPaths;
 
+    /** T4-FL: what an adopted tree was when adopted; absent for a project the loop writes itself. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.walpro.autobuilder.core.build.AdoptionManifest adoptionManifest;
+
+    /**
+     * T4-FL: the files of an adopted tree that nothing has changed since adoption -- words in them are not evidence that
+     * the work asked for is done, since they were there before it was asked. Nothing for a tree the loop wrote itself.
+     */
+    java.util.function.Predicate<String> unchangedSinceAdoption() {
+        if (adoptionManifest == null) return path -> false;
+        var changes = adoptionManifest.changes();
+        if (changes.isEmpty()) return path -> false;
+        java.util.Set<String> touched = new java.util.HashSet<>(changes.get().changedOrAdded());
+        java.util.Set<String> adopted = adoptionManifest.adoptedPaths();
+        return path -> {
+            String p = path.replace('\\', '/');
+            return adopted.contains(p) && !touched.contains(p);
+        };
+    }
+
     /** T4-CQ: values the code was observed to return, named in the prompt; optional in narrow tests. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.walpro.autobuilder.core.build.ObservedBehaviour observedBehaviour;
@@ -139,7 +159,7 @@ public class EvolutionLLMAdapter {
                 && gate.treeTests() == com.walpro.autobuilder.core.build.TestRunGate.TreeTests.RAN;
         String userPrompt = EvolutionProtocolContract.getUserPrompt(refreshed, result, recombined,
                 promptTokenBudget.promptHeadroomTokens(), isProtected, treeTestsRan,
-                stuckLayer == null ? java.util.Map.of() : stuckLayer.failingPath());
+                stuckLayer == null ? java.util.Map.of() : stuckLayer.failingPath(), unchangedSinceAdoption());
         // T4-CQ: the paths the operator protected, and every write refused since the last prompt --
         // a refusal the model never hears about is a move it will make again.
         if (protectedPaths != null) {

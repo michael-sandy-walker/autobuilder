@@ -110,6 +110,18 @@ public class AdoptionManifest {
         }
     }
 
+    /** T4-FL: the paths of the tree as adopted (relative to the project root); empty when it was not adopted. */
+    public java.util.Set<String> adoptedPaths() {
+        try {
+            if (!fileService.exists(PATH)) return java.util.Set.of();
+            Map<String, String> adopted = mapper.readValue(fileService.readString(PATH), new TypeReference<TreeMap<String, String>>() { });
+            return java.util.Set.copyOf(adopted.keySet());
+        } catch (Exception e) {
+            log.debug("T4-FL: adoption manifest unreadable: {}", e.getMessage());
+            return java.util.Set.of();
+        }
+    }
+
     /** The changes since adoption; empty when this tree was not adopted or the manifest is unreadable. */
     public Optional<Changes> changes() {
         try {

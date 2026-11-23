@@ -268,4 +268,69 @@ class AutobuilderServiceNoDiffEscalationTest {
         verify(injector, never()).injectNoDiffDisagreementRedirection(any(), anyInt(), any());
     }
 
+
+    // ---- T4-FL: an 'already implemented' nothing could check, on adopted code nothing has changed ----
+
+    private AutobuilderService abstaining(GoalPlannerService planner, java.util.Optional<
+            com.walpro.autobuilder.core.build.AdoptionManifest.Changes> changes) {
+        AutobuilderService s = serviceWithPlanner(planner);
+        var verifier = mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
+        when(verifier.verifyAndRecord(any(), anyString())).thenReturn(Map.of());
+        ReflectionTestUtils.setField(s, "criteriaVerificationService", verifier);
+        var manifest = mock(com.walpro.autobuilder.core.build.AdoptionManifest.class);
+        when(manifest.changes()).thenReturn(changes);
+        ReflectionTestUtils.setField(s, "adoptionManifest", manifest);
+        return s;
+    }
+
+    private static CycleContextData noDiffNothingBanked(int streak) {
+        return CycleContextData.builder()
+                .cycleName("cycle-1").currentSubGoalId("sub-1")
+                .currentSubGoalCriteria(CRITERIA)
+                .noDiffRefusalStreak(streak)
+                .build()
+                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+                        com.walpro.autobuilder.core.lifecycle.BasicSignals.EVOLUTION_NOOP,
+                        1.0, "evolution", 5));
+    }
+
+    private static final java.util.Optional<com.walpro.autobuilder.core.build.AdoptionManifest.Changes> UNCHANGED =
+            java.util.Optional.of(new com.walpro.autobuilder.core.build.AdoptionManifest.Changes(List.of(), List.of(), List.of()));
+
+    @Test
+    @DisplayName("T4-FL: adopted and unchanged, verification abstains -- the promotion is refused and counted")
+    void anUncheckableNoDiffOnUnchangedAdoptedCodeIsRefused() {
+        GoalPlannerService planner = mock(GoalPlannerService.class);
+        CycleContextData after = abstaining(planner, UNCHANGED).promoteOnNoDiffOrRefuse(noDiffNothingBanked(0));
+
+        verify(planner, never()).transitionGoal(any(), any(), anyString());
+        assertThat(after.noDiffRefusalStreak()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("T4-FL: the third such refusal escalates, naming every criterion, since none was shown met")
+    void theThirdUncheckableRefusalEscalatesWithEveryCriterion() {
+        abstaining(mock(GoalPlannerService.class), UNCHANGED).promoteOnNoDiffOrRefuse(noDiffNothingBanked(2));
+
+        verify(injector).injectNoDiffDisagreementRedirection(eq(CRITERIA), eq(3), any());
+    }
+
+    @Test
+    @DisplayName("T4-FL: a project the loop writes itself keeps the promotion when verification abstains")
+    void aProjectTheLoopWroteKeepsThePromotion() {
+        GoalPlannerService planner = mock(GoalPlannerService.class);
+        abstaining(planner, java.util.Optional.empty()).promoteOnNoDiffOrRefuse(noDiffNothingBanked(0));
+
+        verify(planner).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.goal.GoalStatus.COMPLETED), anyString());
+    }
+
+    @Test
+    @DisplayName("T4-FL: an adopted tree the loop has changed keeps the promotion when verification abstains")
+    void aChangedAdoptedTreeKeepsThePromotion() {
+        GoalPlannerService planner = mock(GoalPlannerService.class);
+        abstaining(planner, java.util.Optional.of(new com.walpro.autobuilder.core.build.AdoptionManifest.Changes(
+                List.of("src/main/java/a/A.java"), List.of(), List.of()))).promoteOnNoDiffOrRefuse(noDiffNothingBanked(0));
+
+        verify(planner).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.goal.GoalStatus.COMPLETED), anyString());
+    }
 }

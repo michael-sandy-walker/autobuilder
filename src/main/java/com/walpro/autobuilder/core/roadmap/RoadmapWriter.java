@@ -59,6 +59,24 @@ public final class RoadmapWriter {
         return Optional.empty();
     }
 
+    /** Every ticket header of a roadmap given as text (for instance as it stood at a commit), in file order. */
+    public static List<Ticket> tickets(String roadmapText) {
+        List<Ticket> out = new java.util.ArrayList<>();
+        for (String line : roadmapText.split("\\R", -1)) {
+            Matcher m = HEADER.matcher(line);
+            if (m.matches()) out.add(new Ticket(m.group(2), m.group(1).charAt(0), line));
+        }
+        return out;
+    }
+
+    /** A ticket's whole text, header and body, in a roadmap given as text; empty when the id is not there. */
+    public static Optional<String> ticketText(String roadmapText, String id) {
+        List<String> lines = java.util.Arrays.asList(roadmapText.split("\\R", -1));
+        int h = headerLine(lines, id);
+        if (h < 0) return Optional.empty();
+        return Optional.of(String.join("\n", lines.subList(h, bodyEnd(lines, h))).stripTrailing());
+    }
+
     /** The next free id of a tier: one past the highest suffix in use (A..Z, AA..ZZ, ...), counted over the file. */
     public synchronized String nextId(int tier) {
         String best = "";

@@ -138,7 +138,7 @@ class ProposeStepTest {
             assertThat(x.existingTicket()).isNull();
         });
         assertThat(TicketDrafter.parse("no json here").answered()).isFalse();
-        assertThat(RoadmapIndex.of("- [x] **T4-AB: done thing** x\n- [~] **T2-C deferred one**\n"))
-                .containsExactly("T4-AB [closed] done thing", "T2-C [deferred] deferred one");
+        assertThat(RoadmapIndex.of("- [x] **T4-AB: done thing** x\n- [~] **T2-C going on**\n- [>] **T3-D: set aside**\n"))
+                .containsExactly("T4-AB [closed] done thing", "T2-C [in progress] going on", "T3-D [deferred] set aside");
     }
 }

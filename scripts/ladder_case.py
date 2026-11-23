@@ -36,6 +36,25 @@ def cut(commit, max_closure, any_library, before_rev=None):
         files, ext = before.closure([text])
         if len(files) <= max_closure and light(ext):
             core.append(p); closure |= files
+    spec_sources = []
+    for t in c['test']:
+        try:
+            spec_sources.append((t, h.git('show', f"{c['hash']}:{t}")))
+        except h.subprocess.CalledProcessError:
+            continue
+    allowed, spec, existing = cut_around(before, core, closure, light, spec_sources)
+    # A helper is the operator's like any test; the commit's own change to one would make it specification.
+    changed_helpers = set(existing) & set(c['test']) - set(spec)
+    if changed_helpers:
+        sys.exit(f'the commit changes test helper(s) {sorted(changed_helpers)}; a cut cannot ship them yet')
+    return c, before, core, allowed, spec, existing
+
+
+def cut_around(before, core, closure, light, spec_sources=()):
+    """The module around CORE in BEFORE: the main files CLOSURE reaches, the specification tests among SPEC_SOURCES
+    ((path, text) pairs) and the existing tests of the cut -- each kept only when everything it reaches is in the cut.
+    Shared by the ladder (a past commit, scripts/ladder_case.py) and the carry-through (a forward ticket, T4-FG,
+    scripts/carry_case.py), so both cut by one rule. Returns (allowed main files, spec, existing tests + helpers)."""
     allowed = closure | {p for p in core if p in before.paths}
     names = {p.rsplit('/', 1)[1][:-5] for p in core}
     core_fqns = {p[len(h.MAIN):-5].replace('/', '.') for p in core}
@@ -64,14 +83,7 @@ def cut(commit, max_closure, any_library, before_rev=None):
             return True
         return False
 
-    spec = []
-    for t in c['test']:
-        try:
-            text = h.git('show', f"{c['hash']}:{t}")
-        except h.subprocess.CalledProcessError:
-            continue
-        if reaches(text) and fits(t, text):
-            spec.append(t)
+    spec = [t for t, text in spec_sources if reaches(text) and fits(t, text)]
     # The cut's existing tests: the behaviour it already has, which must keep passing.
     existing = []
     for t in before.paths:
@@ -80,12 +92,8 @@ def cut(commit, max_closure, any_library, before_rev=None):
         text = before.text(t)
         if reaches(text) and fits(t, text):
             existing.append(t)
-    # A helper is the operator's like any test; the commit's own change to one would make it specification.
-    changed_helpers = helpers & set(c['test'])
-    if changed_helpers:
-        sys.exit(f'the commit changes test helper(s) {sorted(changed_helpers)}; a cut cannot ship them yet')
     existing = sorted(set(existing) | (helpers - set(spec)))
-    return c, before, core, sorted(allowed), spec, sorted(existing)
+    return sorted(allowed), spec, existing
 
 
 def module_pom(rev, name):

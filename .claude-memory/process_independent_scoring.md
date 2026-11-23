@@ -54,7 +54,16 @@ fresh agent are the mitigation. `TicketInvestigator` can probe files, so Autobui
 the score does not depend on secrecy, since every score is a reproduction.
 
 **Attempt 1 (rule 1 widened for it only; pool frozen on T4-FG at `b9288354`: T1-GW, T1-GX).** My prediction is
-sealed OUTSIDE the repo: `~/.autobuilder/carry-through/attempt-1/MY-PREDICTION.md`, sha256
+sealed OUTSIDE the repo: `~/.autobuilder/scoring/attempt-1/MY-PREDICTION.md` (moved there unchanged from `~/.autobuilder/carry-through/`, where attempts now write), sha256
 `ed15654aaca722e715e79c28d226255365f79d1fec965f3adc8ea8180afa7607`, written 2026-11-23T01:04+01:00. Check the hash
 before reading it after the run. A different choice than predicted is NOT a defect; score the choice on the reasons
 Autobuilder recorded. Copy the prediction into `process/carry-through/<run-stamp>/` with the score.
+
+**Dry runs before attempt 1 (2026-11-23, session 46; on a clone, nothing recorded in the real roadmap).** Kept here,
+not on T4-FG, because the selector quotes T4-FG to the model. Dry run 1: chose T1-GX, all three file paths guessed
+(`com/autobuilder/...`), refused twice -- fixed by giving the model the commit's real paths. Dry run 2 (fixed): chose
+T1-GX again, passed over T1-GW ("its DoD requires a replay of logged prompts ... sensitive to cache state"), files
+`MergeProcessor`, `ProjectInputService`, `PreservedMembers`, check = a test on the recorded `gradient-flower-field-2`
+trees. Two samples of one prompt, so this says little about the real attempt's choice; it does say the model reads
+T1-GW's replay clause as its deciding cost. The real attempt's choice is scored against the sealed prediction as
+written, not against these.

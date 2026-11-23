@@ -36,7 +36,14 @@ public final class RoadmapIndex {
             String status = switch (m.group(1)) {
                 case "x" -> "closed";
                 case " " -> "open";
-                case "~" -> "deferred";
+                // T4-FG: the roadmap's own markers (scripts/next_work.py). "~" was read as "deferred" since the port
+                // from the drafter script, so the model saw work in progress as set aside.
+                case "~" -> "in progress";
+                case ">" -> "deferred";
+                case "n" -> "declined";
+                case "o" -> "obsoleted";
+                case "s" -> "subsumed";
+                case "r" -> "retracted";
                 case "-" -> "dropped";
                 default -> m.group(1);
             };

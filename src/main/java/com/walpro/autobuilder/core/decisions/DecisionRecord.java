@@ -34,7 +34,9 @@ public final class DecisionRecord {
     public static final String REVIEWS = "meta/decision-reviews.ndjson";
 
     public enum Kind { DRAFT_CHECKED, DRAFT_INVESTIGATED, NOTHING_TO_FILE, TICKET_CREATED, TICKET_CHANGED, TICKET_RETRACTED, TICKET_CLOSED,
-        MEMORY_WRITTEN }
+        MEMORY_WRITTEN,
+        /** T4-FG: which ticket Autobuilder carries through, why, what it passed over, and how it will judge it done. */
+        TICKET_SELECTED }
 
     /** A line a decision rests on, and whether its source holds it. */
     public record Read(String source, int line, String text, boolean holds) {

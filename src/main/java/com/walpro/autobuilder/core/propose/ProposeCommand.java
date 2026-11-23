@@ -30,21 +30,43 @@ import java.util.Arrays;
         com.walpro.autobuilder.core.investigate.TicketInvestigator.class, ProposeStep.class})
 public class ProposeCommand {
 
-    public static void main(String[] args) {
-        if (args.length < 1 || !Files.isDirectory(Path.of(args[0]))) {
-            System.err.println("usage: ProposeCommand <project directory> [--spring properties]");
+    public static void main(String[] args) throws java.io.IOException {
+        // T4-FJ: "-" as the project = an operator's finding with no project ({@code --finding <file> [--about <id>]})
+        if (args.length < 1 || !(args[0].equals("-") || Files.isDirectory(Path.of(args[0])))) {
+            System.err.println("usage: ProposeCommand <project directory | -> [--follow-reviews | --finding <file> [--about <id>]] [--spring properties]");
             System.exit(2);
         }
-        Path project = Path.of(args[0]).toAbsolutePath().normalize();
-        String[] rest = Arrays.stream(args).skip(1).filter(a -> !a.equals("--follow-reviews")).toArray(String[]::new);
-        boolean followOnly = Arrays.asList(args).contains("--follow-reviews");
+        Path project = args[0].equals("-") ? null : Path.of(args[0]).toAbsolutePath().normalize();
+        java.util.List<String> all = Arrays.asList(args);
+        String findingFile = all.contains("--finding") ? all.get(all.indexOf("--finding") + 1) : null;
+        String about = all.contains("--about") ? all.get(all.indexOf("--about") + 1) : null;
+        java.util.Set<String> own = new java.util.HashSet<>(java.util.List.of("--follow-reviews", "--finding", "--about"));
+        java.util.List<String> restList = new java.util.ArrayList<>();
+        for (int i = 1; i < args.length; i++) {
+            if (args[i].equals("--finding") || args[i].equals("--about")) { i++; continue; }
+            if (!own.contains(args[i])) restList.add(args[i]);
+        }
+        String[] rest = restList.toArray(String[]::new);
+        boolean followOnly = all.contains("--follow-reviews");
+        if (project == null && findingFile == null) {
+            System.err.println("ProposeCommand: '-' as the project only with --finding");
+            System.exit(2);
+        }
         int code;
         try (var ctx = new SpringApplicationBuilder(ProposeCommand.class)
                 .web(WebApplicationType.NONE)
                 .bannerMode(Banner.Mode.OFF)
                 .logStartupInfo(false)
-                .properties("file.base-path=" + project, "autobuilder.propose.at-run-end=false")
+                .properties("file.base-path=" + (project == null ? System.getProperty("java.io.tmpdir") : project),
+                        "autobuilder.propose.at-run-end=false")
                 .run(rest)) {
+            if (findingFile != null) {
+                String text = Files.readString(Path.of(findingFile));
+                var made = ctx.getBean(ProposeStep.class).fromOperator(project, text, about);
+                System.out.println("PROPOSE: finding " + made.map(e -> e.kind() + " " + e.id() + " -- " + e.decision())
+                        .orElse("stays a proposal (see the record)"));
+                System.exit(0);
+            }
             if (followOnly) {
                 int n = ctx.getBean(ProposeStep.class).followReviews(project);
                 System.out.println("PROPOSE: followed " + n + " review(s)");

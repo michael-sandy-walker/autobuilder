@@ -69,6 +69,10 @@ public final class TicketActions {
 
     /** Acts on one checked draft; returns the entry of the write, empty when the draft stays a proposal. */
     public Optional<DecisionRecord.Entry> act(DecisionRecord.Entry checked, String projectName) {
+        // T4-FJ: the operator vouches for their own finding; it is investigated like a kept draft
+        if (checked.kind() == DecisionRecord.Kind.OPERATOR_FINDING) {
+            return write(checked, projectName, "the operator asked Autobuilder to look into it", null);
+        }
         String outcome = checked.checker() == null ? null : checked.checker().outcome();
         if (!"KEEP".equals(outcome) && !"CORRECT".equals(outcome)) return Optional.empty();
         return write(checked, projectName, "the checker " + outcome + ": " + checked.why(), null);
@@ -86,15 +90,23 @@ public final class TicketActions {
         String follows = reviewKey != null ? reviewKey : checked.id();
         String revises = reviewKey != null ? checked.id() : null;
         Draft d = draft(checked);
-        String source = "the " + projectName + " run started " + checked.run().started()
-                + (checked.run().archive() == null ? "" : " (archive " + checked.run().archive() + ")")
-                + ", decision `" + checked.id() + "`";
+        boolean operator = checked.kind() == DecisionRecord.Kind.OPERATOR_FINDING;
+        DecisionRecord.Run r = checked.run();
+        String source = operator
+                ? "the operator's finding in the Observatory" + (projectName == null ? "" : " about the " + projectName
+                        + " run" + (r == null || r.started() == null ? "" : " started " + r.started()))
+                        + ", decision `" + checked.id() + "`"
+                : "the " + projectName + " run started " + r.started()
+                        + (r.archive() == null ? "" : " (archive " + r.archive() + ")")
+                        + ", decision `" + checked.id() + "`";
         TicketInvestigator.Findings f = investigate == null ? null : investigate.apply(checked);
         if (f == null || f.outcome() == TicketInvestigator.Outcome.PROPOSAL) {
             String reason = f == null ? "not investigated" : f.reason();
             log.info("T4-FE: draft '{}' stays a proposal -- {}", d.title(), reason);
-            if (project != null) {
-                project.append(checked.run(), DecisionRecord.Kind.DRAFT_INVESTIGATED, checked.on(), checked.tickets(),
+            // an operator's finding with no project is recorded beside the roadmap, where the finding itself is
+            DecisionRecord where = project != null ? project : operator ? own : null;
+            if (where != null) {
+                where.append(checked.run(), DecisionRecord.Kind.DRAFT_INVESTIGATED, checked.on(), checked.tickets(),
                         "stays a proposal: not filed", reason, List.of(), null, revises, follows);
             }
             return Optional.empty();
@@ -119,7 +131,8 @@ public final class TicketActions {
         }
         String recurrence = f.outcome() == TicketInvestigator.Outcome.RECURRENCE ? f.ticket() : null;
         List<String> body = new ArrayList<>();
-        body.add("**Observed (as drafted from the run):** " + d.observed());
+        body.add((operator ? "**Observed (as the operator wrote it):** " : "**Observed (as drafted from the run):** ")
+                + d.observed());
         if (recurrence != null) body.add("**A recurrence of " + recurrence + "**, which is closed: read it first.");
         body.add("**Cause (" + investigated + "):** " + f.cause());
         body.add("**Rests on:** " + rests);
@@ -129,9 +142,12 @@ public final class TicketActions {
         body.add("**Instrument:** " + f.instrument());
         body.add("**DoD:** " + f.dod());
         if (reviewKey != null) body.add("**Filed after all, on the review:** " + why);
-        body.add("**How it came about:** drafted by " + BY + " from " + source + " (T4-FC), checked by reading the run "
-                + "(T4-FA: " + checked.checker().outcome() + "), " + investigated + ", filed under T4-EZ; reviewed "
-                + "after the fact (M-H), not before.");
+        body.add(operator
+                ? "**How it came about:** written by the operator in the Observatory (" + source + ", T4-FJ), "
+                        + investigated + ", filed under T4-EZ; reviewed after the fact (M-H), not before."
+                : "**How it came about:** drafted by " + BY + " from " + source + " (T4-FC), checked by reading the run "
+                        + "(T4-FA: " + checked.checker().outcome() + "), " + investigated + ", filed under T4-EZ; reviewed "
+                        + "after the fact (M-H), not before.");
         String reviewed = reviewKey != null ? "filed on a review" : "not yet reviewed";
         String id = roadmap.create(tier(d.tier()), f.title(), where, "filed " + today() + " by " + BY + " from " + source
                 + "; " + reviewed, body, f.title() + "; filed " + today() + " by " + BY + ", " + reviewed);

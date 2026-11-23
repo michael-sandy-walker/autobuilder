@@ -93,7 +93,9 @@ def records(root=None, archive=None):
 
 def needs_review(entry):
     """An entry that carries out a review (Autobuilder following one) is reviewed by construction; reviewing it again
-    would start a chain."""
+    would start a chain. The operator's own finding (T4-FJ) needs no review either -- what Autobuilder made of it does."""
+    if entry.get("kind") == "OPERATOR_FINDING":
+        return False
     return not str(entry.get("follows") or "").startswith("review of ")
 
 

@@ -85,5 +85,14 @@ class ReviewDecisionsTest(unittest.TestCase):
         self.assertIn("no review at never", str(e.exception))
 
 
+    def test_the_operators_own_finding_is_not_a_topic_but_what_was_made_of_it_is(self):
+        write(os.path.join(self.root, ".claude-memory", "decisions.ndjson"), [
+            {"id": "x#1", "at": "2026-11-23T17:00:00Z", "kind": "OPERATOR_FINDING", "on": "an idea"},
+            {"id": "T4-ZZ#1", "at": "2026-11-23T17:01:00Z", "kind": "TICKET_CREATED", "on": "T4-ZZ", "follows": "x#1"}])
+        ids = [d["entry"]["id"] for d in rd.open_topics(self.root, self.archive)]
+        self.assertNotIn("x#1", ids)
+        self.assertIn("T4-ZZ#1", ids)
+
+
 if __name__ == "__main__":
     unittest.main()

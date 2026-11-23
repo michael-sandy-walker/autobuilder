@@ -36,7 +36,9 @@ public final class DecisionRecord {
     public enum Kind { DRAFT_CHECKED, DRAFT_INVESTIGATED, NOTHING_TO_FILE, TICKET_CREATED, TICKET_CHANGED, TICKET_RETRACTED, TICKET_CLOSED,
         MEMORY_WRITTEN,
         /** T4-FG: which ticket Autobuilder carries through, why, what it passed over, and how it will judge it done. */
-        TICKET_SELECTED }
+        TICKET_SELECTED,
+        /** T4-FJ: a finding the operator handed Autobuilder from the Observatory; what Autobuilder makes of it follows. */
+        OPERATOR_FINDING }
 
     /** A line a decision rests on, and whether its source holds it. */
     public record Read(String source, int line, String text, boolean holds) {

@@ -240,4 +240,47 @@ class TicketActionsTest {
                 .doesNotContain("the first wording");
         assertThat(actions.followReviews(project, "firestarter")).isEmpty();
     }
+
+    /** T4-FJ: the operator's finding is investigated like a kept draft, and the ticket says whose words it carries. */
+    @Test
+    void anOperatorsFindingIsInvestigatedAndFiled_namedAsTheOperators(@TempDir Path dir) throws Exception {
+        setUp(dir);
+        var finding = project.append(RUN, DecisionRecord.Kind.OPERATOR_FINDING,
+                "the planner adds subgoals under a goal it has already marked finished", List.of(),
+                ProposeStep.OPERATOR + "{\"title\": \"the planner adds subgoals under a finished goal\", \"observed\": "
+                        + "\"four subgoals were added 0.2 s after their parent was marked finished\", \"tier\": \"\"}",
+                "the operator's finding", List.of(), new DecisionRecord.Check("OPERATOR", List.of()), null,
+                "2026-11-23_15-51-06#1");
+
+        var made = actions.act(finding, "edit-hunks-withheld").orElseThrow();
+
+        assertThat(investigated).containsExactly(finding);
+        assertThat(made.kind()).isEqualTo(DecisionRecord.Kind.TICKET_CREATED);
+        assertThat(made.follows()).isEqualTo(finding.id());
+        assertThat(Files.readString(roadmap)).contains(
+                "**Observed (as the operator wrote it):** four subgoals were added 0.2 s after their parent was marked finished",
+                "written by the operator in the Observatory (the operator's finding in the Observatory about the "
+                        + "edit-hunks-withheld run");
+    }
+
+    /** T4-FJ: with no project, a finding that stays a proposal is recorded beside the roadmap. */
+    @Test
+    void anOperatorsFindingWithNoProjectThatStaysAProposal_isRecordedBesideTheRoadmap(@TempDir Path dir) throws Exception {
+        setUp(dir);
+        actions = new TicketActions(new RoadmapWriter(roadmap), own, null, e -> {
+            investigated.add(e);
+            return findings(TicketInvestigator.Outcome.PROPOSAL, null);
+        });
+        var finding = own.append(new DecisionRecord.Run("autobuilder", null, "2026-11-23T17:00:00+01:00", null, null),
+                DecisionRecord.Kind.OPERATOR_FINDING, "a vague idea", List.of(),
+                ProposeStep.OPERATOR + "{\"title\": \"a vague idea\", \"observed\": \"something feels slow\"}",
+                "the operator's finding", List.of(), new DecisionRecord.Check("OPERATOR", List.of()), null, null);
+
+        assertThat(actions.act(finding, null)).isEmpty();
+
+        assertThat(own.entries()).last().satisfies(e -> {
+            assertThat(e.kind()).isEqualTo(DecisionRecord.Kind.DRAFT_INVESTIGATED);
+            assertThat(e.follows()).isEqualTo(finding.id());
+        });
+    }
 }

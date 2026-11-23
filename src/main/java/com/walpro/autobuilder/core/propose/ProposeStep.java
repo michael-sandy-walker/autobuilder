@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -171,6 +172,71 @@ public class ProposeStep {
             n++;
         }
         return new Outcome(runText, n, false, null);
+    }
+
+    /** T4-FJ: the head of an operator's finding in the record; the finding as a draft (JSON) follows it. */
+    public static final String OPERATOR = "the operator's finding:\n";
+
+    /**
+     * T4-FJ: a finding the operator handed Autobuilder (from the Observatory), investigated and acted on as a kept draft
+     * is -- recorded first as the operator's, then filed, appended or left a proposal by the same investigation.
+     *
+     * @param project the project whose run is the evidence, or null for none (then Autobuilder's code, roadmap and
+     *                memory index are the sources)
+     * @param text    the operator's words; the first line is the title
+     * @param about   the decision or ticket it concerns, by id, or null
+     * @return the entry of what was made of it (a ticket created or appended to), empty when it stays a proposal
+     */
+    public Optional<DecisionRecord.Entry> fromOperator(Path project, String text, String about) {
+        Path roadmapFile = Path.of(roadmap);
+        DecisionRecord record = project != null ? new DecisionRecord(project) : DecisionRecord.besideRoadmap(roadmapFile);
+        DecisionRecord.Run run = project != null ? run(project, archive)
+                : new DecisionRecord.Run("autobuilder", null, java.time.OffsetDateTime.now().toString(), null, null);
+        String body = text == null ? "" : text.strip();
+        String title = body.lines().findFirst().orElse("the operator's finding");
+        if (title.length() > 140) title = title.substring(0, 140) + " ...";
+        List<String> tickets = new java.util.ArrayList<>();
+        String concerns = "";
+        if (about != null && !about.isBlank()) {
+            if (about.matches("T\\d-[A-Z0-9-]+")) {
+                tickets.add(about);
+            } else {
+                List<DecisionRecord> where = project != null
+                        ? List.of(record, DecisionRecord.besideRoadmap(roadmapFile)) : List.of(record);
+                for (DecisionRecord rec : where) {
+                    for (DecisionRecord.Entry e : rec.entries()) {
+                        if (!about.equals(e.id())) continue;
+                        tickets.addAll(e.tickets());
+                        String d = e.decision() == null ? "" : e.decision();
+                        concerns = "\n\nThe decision it concerns (" + e.id() + ", " + e.kind() + "): " + e.on() + "\n"
+                                + (d.length() > 3000 ? d.substring(0, 3000) + " ..." : d)
+                                + (e.why() == null ? "" : "\nWhy it was decided so: " + e.why());
+                    }
+                }
+            }
+        }
+        java.util.Map<String, Object> draft = new java.util.LinkedHashMap<>();
+        draft.put("title", title);
+        draft.put("observed", body + concerns);
+        draft.put("suspected_cause", "");
+        draft.put("tier", "");
+        draft.put("existing_ticket", tickets.isEmpty() ? null : tickets.get(0));
+        draft.put("definition_of_done", "");
+        String json;
+        try {
+            json = new com.fasterxml.jackson.databind.ObjectMapper().writerWithDefaultPrettyPrinter().writeValueAsString(draft);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+        DecisionRecord.Entry finding = record.append(run, DecisionRecord.Kind.OPERATOR_FINDING, title, tickets,
+                OPERATOR + json, "the operator's finding, written in the Observatory", List.of(),
+                new DecisionRecord.Check("OPERATOR", List.of()), null, about == null || about.isBlank() ? null : about);
+        log.info("T4-FJ: the operator's finding '{}' recorded as {}", title, finding.id());
+        Map<String, List<String>> runSources = project == null ? Map.of()
+                : sources(project, project.resolve(DIR).resolve("digest.txt"), roadmapFile);
+        TicketActions actions = actions(roadmapFile, project != null ? record : null, runSources,
+                project == null ? null : project.resolve("output"));
+        return actions.act(finding, project == null ? null : project.getFileName().toString());
     }
 
     /** Only the review follow-up, without a new proposal: for a review appended after the run's step ran. */

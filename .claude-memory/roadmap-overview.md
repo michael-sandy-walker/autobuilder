@@ -14,8 +14,8 @@
 
 ---
 
-## Tier 1 — Correctness (151)
-
+## Tier 1 — Correctness (152)
+- [ ] `T1-HB` -- A filing choice Autobuilder makes while carrying out a review can itself never be reviewed
 - [r] `T1-GZ` -- Loop declares GOAL_FULFILLED despite 0/23 smoke-test pass rate and no runnable artifact -- the T4-CV entry-point/runnable-artifact gate never fired on the closure path, so a non-booting server was closed as fulfilled.; filed 2026-11-22 by Autobuilder, not yet reviewed
 - [~] `T1-HA` -- A boot-gate "serves" item outlived the observation that answered it (a criterion refuted in the same look kept it open); the loop worked the stale item and broke six loan statuses
 - [r] `T1-GY` -- The loop re-proposes the same "incompatible types: inference variable T has incompatible bounds" edit in MemberController.java and BookController.java until the run ends -- the diagnostic is not read by the extractor, so the steering that should break the loop never fires.; filed 2026-11-22 by Autobuilder, not yet reviewed
@@ -375,8 +375,8 @@
 - [x] `T3-CB` — A requirement whose stated input is a PATTERN is read, reported, then never exercised — the reference must RESOLVE and nothing creates what it resolves to; filed 2026-09-09 carrying `T1-FW`'s one unmet clause. 37 criteria abstain (of 58 naming an input beyond the path). **10 of the 37 MUST NOT be grounded** — they assert a 404 the seed never states and probing them accuses a correct artifact (that trap already withdrew one attempt; they are T4-DA's). Missing: query/path-variable vocabulary, a route from the declaration read into `ground()`, and a setup for the collection-read shape. **Unify the two handler-declaration walks here — this is the third consumer T1-FV named** **2026-09-26: seed-status rule built by the loop, ported and wired; replay 57/57 confirmed, 0 contradicted; CLOSED 2026-09-26 (walk-unification clause dropped: its third consumer never arrived).**
 - [x] `T3-CC` — The loop may elaborate beyond the spec and that elaboration was graded as an OBLIGATION: `isAuthoredCriterion` was consulted at 4 closure-side sites and **0 verification-side sites**, so an authored criterion could not block closure but WAS still probed and could record a contradiction against correct code. **CLOSED 2026-09-10 on slices 1+2, DoD met and field-proven** (run 2026-09-09_23-39-58: partition fired on 3 goals, twice saving a package+boot, GOAL_FULFILLED 23/23, `criteria=33 of which 21 elaboration`). The run also found a criteria-gate ORDERING bug that had demoted two verbatim seed requirements — slice 1 had amplified it from unblockable to unverified. **Offer window / two-bar / comparative-usability work lifted to `T4-DS`**; the necessary-for-running axis was dropped deliberately — the boot gate already owns runnability
 
-## Tier 4 — New systems (120)
-
+## Tier 4 — New systems (121)
+- [ ] `T4-FI` -- A carry-through's stated check cannot use data outside the copy it works on
 - [r] `T4-FH` -- ADOPT_PROJECT build-fix loop classifies a missing test dependency as a plain `cannot find symbol` (SOURCE_FIXABLE) and never routes it to the dependency/classpath path, so it escalates fix-import -> study-patterns -> rewrite-from-scratch and halts on a root-convergence-stall.; filed 2026-11-23 by Autobuilder, not yet reviewed
 - [x] `T4-FG` -- Autobuilder carries one ticket it filed itself through to a decision on the same id: selection recorded first, pinned revision, evidence on the FINAL tree, outcome appended, Observatory shows the path
 - [x] `T4-FF` -- The loop declared GOAL_FULFILLED on a non-booting server (yardstick 0/23, all "got 000") because the T4-CV runnable-artifact gate never fired on the closure path -- the terminal decision returned GOAL_FULFILLED from a COMPLETED root + GOAL_EXHAUSTED signal with no boot/smoke check.; filed 2026-11-22 by Autobuilder, not yet reviewed
@@ -587,8 +587,8 @@
 - [x] `T5-BN` — `AnnotationVocabularies` is the one home for annotation names and five files bypass it — one of them while importing it (`DefaultSemanticDiffAnalyzer`, `StoreCoherenceHeuristic`, `SymbolGroundingService`, `DiagramGenerator`, `WiringFactsAnalyzer:146`); filed 2026-09-12 from the user's review of `0ebdd4ee`. DoD: no annotation simple-name literal outside `AnnotationVocabularies`, proven by a test that greps the source tree — the convention has now been restated twice and drifted twice, so the guard belongs in the suite. NOT the same ticket as making the vocabulary discovered (that is `T4-BM`'s sighting-gated remainder) (closed 2026-09-23: build-checked)
 - [x] `T5-BO` — The run is narrated and drawn, but neither says what the loop is doing RIGHT NOW: no current file, no criteria on the goal graph, and rewinds happen silently; filed 2026-09-12 from the user's review — six observations kept in ONE ticket because they are one complaint, that the surfaces report state rather than activity. DoD: an operator watching a run can tell, without reading the log, which file is being edited, which criteria the current goal carries, and that a rewind happened, with a path narrated say-ably by ear. The voice is often not active and the cause is not yet established, so that half needs a reproduction before a fix -- CLOSED 2026-11-08 after five listening runs with the user (rewind voice not heard; amended, stated)
 
-## Tier 6 — Harness & yardsticks (19)
-
+## Tier 6 — Harness & yardsticks (20)
+- [ ] `T6-W` -- Preflight lets an adopted run wait 15 minutes for a goal nobody posts
 - [x] `T6-Q` — Does 2026-08-24's work regress the loop? — a paired A/B screening series with N and the decision rule fixed BEFORE the runs — ANSWERED 2026-08-25: no evidence of regression (pairs +4/0/0/+1 against a rule needing ≥3 of 4); ⚠ screened for a LARGE effect only
 - [x] `T6-P` — The yardstick fails a correct artifact for choosing UUID identifiers — nine of twenty-three checks, and the defect is in the suite's own JSON — CLOSED 2026-08-25, proven by booting the artifact
 - [x] `T6-M` — 86% of failing runs never reached a working artifact and nobody had characterised them — CLOSED 2026-09-21 over the 96-run archive (18 failing, unknown=0): NO family dominates (5 compile-missing-type · 4 wiring · 3 dependency-missing · 3 compile-other · 1 compile-missing-member). Fixed its own classifier first — a denominator pinned to 23 had put 23 of 96 scoring runs into the failure distribution. Largest AUTHORITATIVE family is wiring and names T3-CA

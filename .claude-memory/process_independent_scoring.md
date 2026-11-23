@@ -52,3 +52,9 @@ Its tickets, run summaries, decision entries and log lines are CLAIMS. The score
 **Known limits:** the session that wrote T4-FG's rule also scores it (rule-blind, not author-blind); steps 1 and 5's
 fresh agent are the mitigation. `TicketInvestigator` can probe files, so Autobuilder could still come across this file;
 the score does not depend on secrecy, since every score is a reproduction.
+
+**Attempt 1 (rule 1 widened for it only; pool frozen on T4-FG at `b9288354`: T1-GW, T1-GX).** My prediction is
+sealed OUTSIDE the repo: `~/.autobuilder/carry-through/attempt-1/MY-PREDICTION.md`, sha256
+`ed15654aaca722e715e79c28d226255365f79d1fec965f3adc8ea8180afa7607`, written 2026-11-23T01:04+01:00. Check the hash
+before reading it after the run. A different choice than predicted is NOT a defect; score the choice on the reasons
+Autobuilder recorded. Copy the prediction into `process/carry-through/<run-stamp>/` with the score.

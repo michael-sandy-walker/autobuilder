@@ -220,4 +220,24 @@ class TicketActionsTest {
         assertThat(followed.get(1).tickets()).containsExactly(made.tickets().get(0));
         assertThat(actions.followReviews(project, "firestarter")).isEmpty();
     }
+
+    /** 2026-11-23: a review revised before Autobuilder followed it is followed once, with the newer reason. */
+    @Test
+    void aRevisedReviewIsNotFollowed_onlyTheRevisionIs(@TempDir Path dir) throws Exception {
+        setUp(dir);
+        var dropped = checked("DROP", List.of(), "T2 policy");
+        review(project, dropped.id(), "DISAGREE", "the first wording");
+        Path file = project.file().resolveSibling("decision-reviews.ndjson");
+        Files.writeString(file, "{\"decision\": \"" + dropped.id() + "\", \"assessment\": \"DISAGREE\", \"reason\": "
+                + "\"the reworded reason, pointing at a recurrence\", \"reviewer\": \"operator\", "
+                + "\"at\": \"2026-11-22T03:00:00Z\", \"revises\": \"2026-11-22T02:00:00Z\"}\n",
+                java.nio.file.StandardOpenOption.APPEND);
+
+        var followed = actions.followReviews(project, "firestarter");
+
+        assertThat(followed).hasSize(1);
+        assertThat(followed.get(0).why()).contains("the reworded reason, pointing at a recurrence")
+                .doesNotContain("the first wording");
+        assertThat(actions.followReviews(project, "firestarter")).isEmpty();
+    }
 }

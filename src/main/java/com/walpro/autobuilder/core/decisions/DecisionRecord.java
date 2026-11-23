@@ -81,14 +81,21 @@ public final class DecisionRecord {
     /**
      * A review appended beside an entry (M-H): by a Claude session or the operator, through
      * {@code scripts/review_decisions.py} or the Observatory. Reviews appended before 2026-11-22 carry the assessment
-     * under their first key name.
+     * under their first key name. {@code revises}: the time of an earlier review of the same decision this one
+     * replaces -- the earlier one stays in the record and is not followed.
      */
-    public record Review(String decision, String assessment, String reason, String reviewer, String at) {
+    public record Review(String decision, String assessment, String reason, String reviewer, String at, String revises) {
+        /** A review that revises none. */
+        public Review(String decision, String assessment, String reason, String reviewer, String at) {
+            this(decision, assessment, reason, reviewer, at, null);
+        }
+
         @JsonCreator
         static Review read(@JsonProperty("decision") String decision, @JsonProperty("assessment") String assessment,
                            @JsonProperty("v" + "erdict") String first, @JsonProperty("reason") String reason,
-                           @JsonProperty("reviewer") String reviewer, @JsonProperty("at") String at) {
-            return new Review(decision, assessment != null ? assessment : first, reason, reviewer, at);
+                           @JsonProperty("reviewer") String reviewer, @JsonProperty("at") String at,
+                           @JsonProperty("revises") String revises) {
+            return new Review(decision, assessment != null ? assessment : first, reason, reviewer, at, revises);
         }
     }
 

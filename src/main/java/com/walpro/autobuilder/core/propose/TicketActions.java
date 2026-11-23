@@ -161,16 +161,17 @@ public final class TicketActions {
         List<DecisionRecord.Entry> mine = own.entries();
         for (DecisionRecord.Review r : own.reviews()) {
             String key = key(r);
-            if (followed.contains(key)) continue;
+            if (followed.contains(key) || revised(r, own.reviews())) continue;
             mine.stream().filter(e -> e.id().equals(r.decision())).findFirst()
                     .flatMap(e -> followOwn(e, r, key)).ifPresent(written::add);
             followed.add(key);
         }
         if (projectRecord != null) {
             List<DecisionRecord.Entry> drafts = projectRecord.entries();
-            for (DecisionRecord.Review r : projectRecord.reviews()) {
+            List<DecisionRecord.Review> reviews = projectRecord.reviews();
+            for (DecisionRecord.Review r : reviews) {
                 String key = key(r);
-                if (followed.contains(key)) continue;
+                if (followed.contains(key) || revised(r, reviews)) continue;
                 drafts.stream().filter(e -> e.id().equals(r.decision()) && (e.kind() == DecisionRecord.Kind.DRAFT_CHECKED
                                 || e.kind() == DecisionRecord.Kind.DRAFT_INVESTIGATED))
                         .findFirst().flatMap(e -> followDraft(e, r, key, project)).ifPresent(written::add);
@@ -178,6 +179,16 @@ public final class TicketActions {
             }
         }
         return written;
+    }
+
+    /**
+     * Whether a later review of the same decision revises this one: the newer counts, so the revised one is not
+     * followed (2026-11-23: an operator's DISAGREE reworded before Autobuilder followed it would otherwise have sent the
+     * draft to investigation twice, once with each reason).
+     */
+    static boolean revised(DecisionRecord.Review r, List<DecisionRecord.Review> all) {
+        return r.at() != null && all.stream().anyMatch(o -> r.decision() != null && r.decision().equals(o.decision())
+                && r.at().equals(o.revises()));
     }
 
     /** A review's key: the decision it is about and when it was appended -- one follow-up per review. */

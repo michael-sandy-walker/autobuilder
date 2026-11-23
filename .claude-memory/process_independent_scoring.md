@@ -67,3 +67,5 @@ T1-GX again, passed over T1-GW ("its DoD requires a replay of logged prompts ...
 trees. Two samples of one prompt, so this says little about the real attempt's choice; it does say the model reads
 T1-GW's replay clause as its deciding cost. The real attempt's choice is scored against the sealed prediction as
 written, not against these.
+
+**Attempt 3 (2026-11-23):** prediction sealed at `~/.autobuilder/scoring/attempt-3/MY-PREDICTION.md`, sha256 `6d93ce0e10f0bcdc9011150ce0fd624af5114d4a4e003742bea213b863bff779`, written before the run. Eligible: T4-FK, T4-FL.

@@ -52,7 +52,9 @@ public final class CarrySelection {
         DecisionRecord.Check check = new DecisionRecord.Check(s.valid() ? "HOLDS" : "DOES NOT HOLD", s.objections());
         List<String> tickets = s.valid() ? List.of(s.ticket(), rule) : List.of(rule);
         DecisionRecord.Entry e = DecisionRecord.besideRoadmap(roadmap).append(run, DecisionRecord.Kind.TICKET_SELECTED,
-                "carry-through " + attempt + ": the ticket to carry through (" + rule + ")", tickets,
+                s.valid() ? "Autobuilder chose " + s.ticket() + " to work on by itself (attempt " + attempt + ", " + rule + ")"
+                        : "Autobuilder found no ticket it could work on by itself (attempt " + attempt + ", " + rule + ")",
+                tickets,
                 s.valid() ? "selected " + s.ticket() : "no selection that holds", s.reason(), read, check, null);
         decision.put("decision", e.id());
         try {

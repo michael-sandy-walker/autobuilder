@@ -108,7 +108,9 @@ public final class CarryConclusion {
                 text(ev, "run"), null);
         DecisionRecord.Entry e = DecisionRecord.besideRoadmap(roadmap).append(run,
                 o.close() ? DecisionRecord.Kind.TICKET_CLOSED : DecisionRecord.Kind.TICKET_CHANGED,
-                "carry-through " + attempt + ": the outcome (" + rule + ")", List.of(ticket, rule),
+                (o.close() ? "Autobuilder closed " + ticket + " after working on it by itself"
+                        : "Autobuilder left " + ticket + " open after working on it by itself: " + String.join("; ", o.missing()))
+                        + " (attempt " + attempt + ", " + rule + ")", List.of(ticket, rule),
                 o.close() ? "closed on the evidence of the final tree" : "left open: " + String.join("; ", o.missing()),
                 o.note(), List.of(), new DecisionRecord.Check(o.close() ? "CLOSE" : "LEAVE OPEN", o.missing()), null,
                 text(sel, "decision"));

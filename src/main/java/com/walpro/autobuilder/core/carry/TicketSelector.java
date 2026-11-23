@@ -60,7 +60,9 @@ public class TicketSelector {
             on a copy taken at commit {commit}, check the change, and record the outcome against the ticket's id. How to do
             that is written in ticket {rule}, quoted in full below; follow it.
 
-            Choose the ticket now. Ground every reason in the tickets' own text. Then, before any code exists, say:
+            Choose the ticket now. Ground every reason in the tickets' own text, and write it for a reader who has not read
+            the tickets: say what a thing does, not the short labels a ticket uses for it internally (write "the check that
+            reports a missing evaluation", not "A1"). Then, before any code exists, say:
             - which tickets you passed over, each with its reason;
             - the files of Autobuilder's code your change will touch, as repository paths at that commit (the copy you
               work on is cut around them; name existing files only -- new files come later);

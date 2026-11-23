@@ -5,9 +5,23 @@
   python3 scripts/review_decisions.py --all                # with the reviewed ones and their reviews
   python3 scripts/review_decisions.py --show <id>          # one decision in full
   python3 scripts/review_decisions.py --review <id> AGREE|DISAGREE|QUESTION "<reason>" [--reviewer <name>] [--project <name>]
+  python3 scripts/review_decisions.py --batch <file> [--dry-run] [--reviewer <name>]
+                                                           # many reviews at once: one JSON object per line,
+                                                           # {"decision", "assessment", "reason", "project"?, "reviewer"?};
+                                                           # every line is checked before any is written
 
-Records: each project's (data/<name>/meta/decisions.ndjson: the drafts Autobuilder checked after a run) and
-Autobuilder's own (.claude-memory/decisions.ndjson: what it did to its roadmap -- tickets created, changed, retracted).
+The open topics are numbered (#1 ...) in the listing, oldest first, so a session can walk them with the operator one
+by one; the numbers are positions in that listing, not ids -- a review always names the decision's id. Who decided is
+the reviewer field: "<model, session>" for a session's own review, "operator" for the operator's, and
+"operator, accepting <model, session>'s recommendation" when the operator approved a session's proposal (one by one
+or in a batch) -- an approval is not the operator's own reading, and the record says which it was.
+
+Records: each project's (data/<name>/meta/decisions.ndjson: the drafts Autobuilder checked after a run), Autobuilder's
+own (.claude-memory/decisions.ndjson: what it did to its roadmap -- tickets created, changed, retracted), and the copy
+preflight archives with each run (~/.autobuilder/run-archive/<stamp>/decisions.ndjson) -- so a run whose project state
+was moved aside or reset still has its decisions listed (2026-11-23: moving firestarter-controllers' state aside before
+two reruns hid ten entries). An entry in both a live record and an archived copy is listed once, from the live one;
+a review of an entry known only from an archive is appended beside that copy.
 Autobuilder follows a review at its next proposal, or at once with POST /autobuilder/propose/reviews or
 ProposeCommand --follow-reviews: DISAGREE on a ticket it created retracts it; on a draft its checker did not keep,
 makes the ticket after all; QUESTION and AGREE are appended to the ticket.
@@ -47,9 +61,14 @@ def lines(path):
     return out
 
 
-def records(root=None):
-    """Every record with its name, its file and its reviews' file: each project's under data/, and Autobuilder's own
-    beside its roadmap (its decisions on the roadmap's tickets, T4-EZ)."""
+ARCHIVE = os.path.expanduser("~/.autobuilder/run-archive")
+
+
+def records(root=None, archive=None):
+    """Every record with its name, its file and its reviews' file: each project's under data/, Autobuilder's own
+    beside its roadmap (its decisions on the roadmap's tickets, T4-EZ), and each archived run's copy. The archive is
+    read for the repository's own root only, unless one is given."""
+    archive = archive if archive is not None else (ARCHIVE if root is None else None)
     root = root or ROOT
     out = []
     for p in sorted(glob.glob(os.path.join(root, "data", "*", RECORD))):
@@ -58,6 +77,12 @@ def records(root=None):
     own = os.path.join(root, ".claude-memory", "decisions.ndjson")
     if os.path.exists(own):
         out.append(("autobuilder-roadmap", own, os.path.join(root, ".claude-memory", "decision-reviews.ndjson")))
+    if archive and os.path.isdir(archive):
+        for p in sorted(glob.glob(os.path.join(archive, "*", "decisions.ndjson"))):
+            run = os.path.dirname(p)
+            target = os.path.join(run, "target.txt")
+            name = open(target).read().strip() if os.path.exists(target) else "?"
+            out.append((f"{name} (archive {os.path.basename(run)})", p, os.path.join(run, "decision-reviews.ndjson")))
     return out
 
 
@@ -67,17 +92,30 @@ def needs_review(entry):
     return not str(entry.get("follows") or "").startswith("review of ")
 
 
-def load(root=None):
-    """Every decision with its record's name and its reviews, oldest first."""
-    out = []
-    for name, record, reviews_file in records(root):
+def load(root=None, archive=None):
+    """Every decision with its record's name and its reviews, oldest first; an entry also in an archived copy is
+    listed once, from its live record, with the reviews of both."""
+    out, seen = [], {}
+    for name, record, reviews_file in records(root, archive):
         reviews = {}
         for r in lines(reviews_file):
             reviews.setdefault(r.get("decision"), []).append(r)
+        archived = " (archive " in name
         for e in lines(record):
-            out.append({"project": name, "reviews_file": reviews_file, "entry": e,
-                        "reviews": reviews.get(e.get("id"), []), "needs_review": needs_review(e)})
+            key = (e.get("id"), e.get("at"))
+            if key in seen:
+                seen[key]["reviews"] = seen[key]["reviews"] + reviews.get(e.get("id"), [])
+                continue
+            d = {"project": name, "reviews_file": reviews_file, "entry": e, "archived": archived,
+                 "reviews": reviews.get(e.get("id"), []), "needs_review": needs_review(e)}
+            seen[key] = d
+            out.append(d)
     return sorted(out, key=lambda d: d["entry"].get("at", ""))
+
+
+def open_topics(root=None, archive=None):
+    """The decisions awaiting a review, oldest first -- the numbered list a session walks with the operator."""
+    return [d for d in load(root, archive) if not d["reviews"] and d["needs_review"]]
 
 
 def run_text(run):
@@ -113,25 +151,68 @@ def full(d):
     return "\n".join(out)
 
 
-def review(decision_id, value, reason, reviewer, root=None, project=None):
+def resolve(decision_id, value, reason, root=None, project=None, archive=None, ds=None):
+    """The one decision a review is for, or the reason it cannot be written."""
     if value not in ASSESSMENTS:
         raise SystemExit(f"the assessment must be one of {ASSESSMENTS}")
     if not reason.strip():
         raise SystemExit("a review gives its reason")
-    match = [d for d in load(root) if d["entry"].get("id") == decision_id and (project is None or d["project"] == project)]
+    ds = ds if ds is not None else load(root, archive)
+    match = [d for d in ds if d["entry"].get("id") == decision_id and (project is None or d["project"] == project)]
     if not match:
         raise SystemExit(f"no decision {decision_id}" + (f" in {project}" if project else ""))
     if len(match) > 1:
         raise SystemExit(f"{decision_id} is in several records ({', '.join(d['project'] for d in match)}): name one with --project")
+    return match[0]
+
+
+def write(d, decision_id, value, reason, reviewer):
     rec = {"decision": decision_id, "assessment": value, "reason": reason.strip(), "reviewer": reviewer,
            "at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
-    with open(match[0]["reviews_file"], "a", encoding="utf-8") as f:
+    with open(d["reviews_file"], "a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     return rec
 
 
+def review(decision_id, value, reason, reviewer, root=None, project=None, archive=None):
+    return write(resolve(decision_id, value, reason, root, project, archive), decision_id, value, reason, reviewer)
+
+
+def batch(rows, reviewer, root=None, archive=None, dry_run=False):
+    """Many reviews at once. Every row is checked first (its assessment, its reason, exactly one decision, not already
+    reviewed, not twice in the batch); one bad row writes nothing. Returns the written (or, dry, the checked) records."""
+    ds = load(root, archive)
+    checked, problems, ids = [], [], set()
+    for n, r in enumerate(rows, 1):
+        did = str(r.get("decision", ""))
+        try:
+            d = resolve(did, str(r.get("assessment", "")).upper(), str(r.get("reason", "")), project=r.get("project"), ds=ds)
+        except SystemExit as e:
+            problems.append(f"line {n} ({did}): {e}")
+            continue
+        if d["reviews"]:
+            problems.append(f"line {n} ({did}): already reviewed")
+        elif (did, d["project"]) in ids:
+            problems.append(f"line {n} ({did}): twice in the batch")
+        ids.add((did, d["project"]))
+        checked.append((d, did, str(r.get("assessment")).upper(), str(r.get("reason")), r.get("reviewer") or reviewer))
+    if problems:
+        raise SystemExit("nothing written:\n  " + "\n  ".join(problems))
+    if dry_run:
+        return [{"decision": did, "assessment": a, "reason": why, "reviewer": who, "record": d["project"]}
+                for d, did, a, why, who in checked]
+    return [write(d, did, a, why, who) for d, did, a, why, who in checked]
+
+
 def main(argv):
     reviewer = argv[argv.index("--reviewer") + 1] if "--reviewer" in argv else "claude-session"
+    if "--batch" in argv:
+        path = argv[argv.index("--batch") + 1]
+        rows = [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
+        for rec in batch(rows, reviewer, dry_run="--dry-run" in argv):
+            print(json.dumps(rec, ensure_ascii=False))
+        print(("checked, nothing written: " if "--dry-run" in argv else "written: ") + f"{len(rows)} review(s)")
+        return
     if "--review" in argv:
         i = argv.index("--review")
         project = argv[argv.index("--project") + 1] if "--project" in argv else None
@@ -146,8 +227,8 @@ def main(argv):
     ds = load()
     open_ = [d for d in ds if not d["reviews"] and d["needs_review"]]
     shown = ds if "--all" in argv else open_
-    for d in shown:
-        print(short(d))
+    for n, d in enumerate(shown, 1):
+        print(("" if "--all" in argv else f"#{n}  ") + short(d))
     print(f"{len(shown)} shown; {len(open_)} of {len(ds)} awaiting a review")
 
 

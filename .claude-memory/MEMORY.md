@@ -151,4 +151,5 @@ Writing:
 - `feedback_curly_quotes.md`: ASCII only (`scripts/charset_guard.py`); no `jq`, use python3. (reviewed 2026-08-28)
 - `feedback_name_outcomes_for_what_they_are.md`: a run I stop is `jvm-stopped`; stop via the recording mechanism. (reviewed 2026-10-17)
 - `feedback_neutral_vocabulary.md`, `feedback_no_symbolic_enumerations.md`, `feedback_no_invented_labels.md`, `feedback_no_co_mention_pairing.md`: no courtroom/military words or emoji; no circled numbers; no invented labels; no co-listing unrelated tickets.; ids = the shared ones only (tickets, run stamps), inherited wording read against the list (2026-11-22) (reviewed 2026-11-22)
+- `feedback_plain_words_for_the_operator.md`: what the operator reads to decide names things by what they do, never A1 / T2-EQ / "the cut"; a ticket id with a few words on it. (reviewed 2026-11-23)
 - `feedback_tts_marytts.md`: narration is in-JVM neural TTS; MaryTTS rejected. (reviewed 2026-07-09)

@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-EK, library-style: code exercised inside the same process, by a test that calls it. Its entry points are the public
@@ -84,7 +85,7 @@ public class LibraryStyleAdapter implements EntryAdapter {
     @Override
     public List<EntryPoint> find(Map<String, String> files, ColdRead coldRead) {
         List<EntryPoint> out = new ArrayList<>();
-        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17));
+        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(JavaSources.LEVEL));
         files.forEach((path, text) -> {
             if (!path.endsWith(".java") || !path.contains(MAIN)) return;
             CompilationUnit cu = parser.parse(text).getResult().orElse(null);
@@ -214,7 +215,7 @@ public class LibraryStyleAdapter implements EntryAdapter {
      */
     public static String imports(Map<String, String> files, String pkg) {
         Map<String, String> bySimple = new java.util.TreeMap<>();
-        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17));
+        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(JavaSources.LEVEL));
         new java.util.TreeMap<>(files).forEach((path, text) -> {
             if (!path.endsWith(".java") || !path.contains(MAIN)) return;
             CompilationUnit cu = parser.parse(text).getResult().orElse(null);

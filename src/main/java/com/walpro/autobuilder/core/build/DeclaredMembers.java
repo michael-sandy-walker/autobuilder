@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-CQ: what a type in the tree ACTUALLY declares for callers -- its public methods, and for a
@@ -36,7 +37,7 @@ public final class DeclaredMembers {
         try {
             // Records need a language level the parser's default does not enable.
             cu = new JavaParser(new ParserConfiguration()
-                    .setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17))
+                    .setLanguageLevel(JavaSources.LEVEL))
                     .parse(source).getResult().orElse(null);
         } catch (RuntimeException e) {
             return List.of();

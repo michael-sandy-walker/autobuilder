@@ -399,6 +399,41 @@ class SubgoalSourcePromptBlockTest {
     }
 
     /**
+     * T4-FK carry-through 2026-11-23_23-50-12: GoalPlannerService was "too large to show here" in every prompt although
+     * it was the file the ticket is about -- a pattern switch over a nested type ({@code case Outer.Inner name ->}) did
+     * not parse at the old language level, and a file that does not parse showed nothing at all. Java 21 source is
+     * shown by the members the work names.
+     */
+    @Test
+    void aFileWithAJava21PatternSwitch_isShownByTheMembersTheWorkNames() {
+        StringBuilder big = new StringBuilder(String.join("\n",
+                "package zeta;",
+                "public class Planner {",
+                "    sealed interface Outcome permits Outcome.Done, Outcome.Refused {",
+                "        record Done() implements Outcome {}",
+                "        record Refused(int open) implements Outcome {}",
+                "    }",
+                "    int settle(Outcome outcome) {",
+                "        switch (outcome) {",
+                "            case Outcome.Refused refused -> { return refused.open(); }",
+                "            case Outcome.Done done -> { return 0; }",
+                "        }",
+                "    }",
+                "    public void addChild(String id, String parentId) {",
+                "        if (parentId == null) throw new IllegalArgumentException(id);",
+                "    }",
+                ""));
+        for (int i = 0; i < 60; i++) big.append("    int filler").append(i).append("(int x) {\n        return x + ").append(i).append(";\n    }\n");
+        String planner = big.append("}\n").toString();
+
+        String block = SubgoalSourcePromptBlock.parts("src/main/java/zeta/Planner.java", planner,
+                "Add a guard in Planner.addChild that refuses a finished parent", 2_000, false);
+
+        assertThat(block).as("a Java 21 file is read, not dropped").isNotNull()
+                .contains("public void addChild(String id, String parentId) {");
+    }
+
+    /**
      * T6-T, field77 (rule-extraction, 2026-10-17): every candidate failed on two lines of a file it never wrote and no
      * prompt showed. The member the build broke in is shown, as the file has it; a file the answer wrote is not (its
      * version is the model's own, and the line numbers are of that).

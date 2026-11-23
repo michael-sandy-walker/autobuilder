@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-CA: cheap deterministic scan for a Java application entry point in a source tree.
@@ -78,7 +79,7 @@ public final class EntryPointScan {
         com.github.javaparser.ast.CompilationUnit unit;
         try {
             unit = new com.github.javaparser.JavaParser(new com.github.javaparser.ParserConfiguration()
-                    .setLanguageLevel(com.github.javaparser.ParserConfiguration.LanguageLevel.JAVA_17))
+                    .setLanguageLevel(JavaSources.LEVEL))
                     .parse(source).getResult().orElse(null);
         } catch (RuntimeException e) {
             unit = null;

@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-CS, second slice: merge the LIBRARY code of two lineages that grew one adopted project in
@@ -81,7 +82,7 @@ public final class LineageCodeMerge {
 
     private static String mergeFile(String path, String o, String a, String b, String la, String lb,
                                     List<LineageTestMerge.Origin> provenance, List<String> conflicts) {
-        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17));
+        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(JavaSources.LEVEL));
         ParseResult<CompilationUnit> po = o == null ? null : parser.parse(o);
         ParseResult<CompilationUnit> pa = parser.parse(a);
         ParseResult<CompilationUnit> pb = parser.parse(b);

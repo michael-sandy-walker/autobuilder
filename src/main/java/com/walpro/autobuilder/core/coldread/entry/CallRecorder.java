@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-EQ: what a library-style claim's calls ANSWERED, recorded as the claim's test runs.
@@ -60,7 +61,7 @@ final class CallRecorder {
         Map<Path, String> before = new LinkedHashMap<>();
         Path main = tree.resolve(MAIN);
         if (!Files.isDirectory(main)) return before;
-        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17));
+        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(JavaSources.LEVEL));
         List<Path> sources;
         try (Stream<Path> walk = Files.walk(main)) {
             sources = walk.filter(p -> p.toString().endsWith(".java")).sorted().toList();

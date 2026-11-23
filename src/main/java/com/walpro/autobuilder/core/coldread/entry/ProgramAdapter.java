@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-EK: a project that is STARTED -- one that has a program entry (a {@code main}). Started, it either keeps running and
@@ -249,7 +250,7 @@ public class ProgramAdapter implements EntryAdapter {
     /** Every type that declares {@code public static void main(String[])} under the main sources. */
     static List<EntryPoint> programs(Map<String, String> files) {
         List<EntryPoint> out = new ArrayList<>();
-        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17));
+        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(JavaSources.LEVEL));
         files.forEach((path, text) -> {
             if (!path.endsWith(".java") || !path.contains(MAIN)) return;
             CompilationUnit cu = parser.parse(text).getResult().orElse(null);

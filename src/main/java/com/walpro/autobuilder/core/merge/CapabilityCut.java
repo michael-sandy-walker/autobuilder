@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-EI: a capability import's cut, worked out without touching either project. Pure: the source's files, its
@@ -86,7 +87,7 @@ public final class CapabilityCut {
     private static final String MAIN = "src/main/java/";
 
     private static JavaParser parser() {
-        return new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17));
+        return new JavaParser(new ParserConfiguration().setLanguageLevel(JavaSources.LEVEL));
     }
 
     /** The source's main Java declarations, by id; a type whose simple name is not unique is named by its package too. */

@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-CQ: the SOURCE of the existing files the current subgoal names, so the model changing them has
@@ -296,7 +297,7 @@ public final class SubgoalSourcePromptBlock {
     static String parts(String path, String content, String text, int tokens, boolean readOnly, String which) {
         if (tokens <= 0) return null;
         CompilationUnit unit = new JavaParser(new ParserConfiguration()
-                .setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17)).parse(content).getResult().orElse(null);
+                .setLanguageLevel(JavaSources.LEVEL)).parse(content).getResult().orElse(null);
         if (unit == null) return null;
         // A member counts as named when the text writes its name as code -- called, qualified, or in a shape
         // prose does not take (camelCase, underscores): "of" or "row" in a sentence names nothing.
@@ -410,7 +411,7 @@ public final class SubgoalSourcePromptBlock {
      */
     static String outline(String path, String content, boolean signatures) {
         CompilationUnit unit = new JavaParser(new ParserConfiguration()
-                .setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17)).parse(content).getResult().orElse(null);
+                .setLanguageLevel(JavaSources.LEVEL)).parse(content).getResult().orElse(null);
         if (unit == null || unit.getTypes().isEmpty()) return null;
         StringBuilder sb = new StringBuilder("- ").append(path).append('\n');
         for (TypeDeclaration<?> type : unit.getTypes()) {
@@ -484,7 +485,7 @@ public final class SubgoalSourcePromptBlock {
         if (tokens <= 0) return null;
         String[] lines = content.split("\n", -1);
         CompilationUnit unit = new JavaParser(new ParserConfiguration()
-                .setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17)).parse(content).getResult().orElse(null);
+                .setLanguageLevel(JavaSources.LEVEL)).parse(content).getResult().orElse(null);
         StringBuilder sb = new StringBuilder("Only parts of ").append(path).append(" are shown here: where the last build"
                 + " failed in it (lines ").append(at.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(", ")))
                 .append("), each exactly as the file has it. No answer has changed this file; change it ONLY with edit"

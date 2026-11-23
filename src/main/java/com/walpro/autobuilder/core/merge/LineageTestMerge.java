@@ -25,6 +25,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-CS, first slice: merge the TEST layers of two lineages whose library code is identical -- an
@@ -66,7 +67,7 @@ public final class LineageTestMerge {
         Map<String, String> out = new TreeMap<>();
         List<Origin> provenance = new ArrayList<>();
         List<String> conflicts = new ArrayList<>();
-        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17));
+        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(JavaSources.LEVEL));
         Set<String> paths = new LinkedHashSet<>(new TreeMap<>(first).keySet());
         paths.addAll(new TreeMap<>(second).keySet());
         for (String path : paths) {

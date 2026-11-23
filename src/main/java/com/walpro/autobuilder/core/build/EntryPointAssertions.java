@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-CQ: does the project's own test suite call an entry point AND assert a value it returns? Read
@@ -122,7 +123,7 @@ public final class EntryPointAssertions {
         List<MethodView> out = new ArrayList<>();
         boolean anyEcosystem = false;
         JavaParser parser = new JavaParser(new ParserConfiguration()
-                .setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17));
+                .setLanguageLevel(JavaSources.LEVEL));
         Map<String, Map<String, String>> returns = declaredReturnTypes(files, parser);
         for (Map.Entry<String, String> e : files.entrySet()) {
             String path = e.getKey().replace('\\', '/');

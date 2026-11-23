@@ -25,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 public class GENASummarizer {
 
@@ -39,7 +40,7 @@ public class GENASummarizer {
 		typeSolver.add(new JavaParserTypeSolver(projectRoot));
 
 		ParserConfiguration config = new ParserConfiguration()
-				.setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17)
+				.setLanguageLevel(JavaSources.LEVEL)
 				.setSymbolResolver(new JavaSymbolSolver(typeSolver));
 		StaticJavaParser.setConfiguration(config);
 

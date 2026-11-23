@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-DY slice A: a stuck loop's failure signature read as a QUESTION about the code, answered from
@@ -406,7 +407,7 @@ public final class StuckQuestions {
     /** Every declaration of {@code name} in the sources: types (nested ones as Outer.Name), record components, fields, methods. */
     private static List<String> declarationsInSources(String name, Map<String, String> sources) {
         List<String> out = new ArrayList<>();
-        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17));
+        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(JavaSources.LEVEL));
         for (Map.Entry<String, String> entry : new java.util.TreeMap<>(sources).entrySet()) {
             if (!entry.getKey().endsWith(".java") || entry.getValue() == null || !entry.getValue().contains(name)) continue;
             CompilationUnit cu;
@@ -584,7 +585,7 @@ public final class StuckQuestions {
     private static Optional<TypeDeclaration<?>> typeIn(String source, String simple, String qualified) {
         CompilationUnit cu;
         try {
-            cu = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17))
+            cu = new JavaParser(new ParserConfiguration().setLanguageLevel(JavaSources.LEVEL))
                     .parse(source).getResult().orElse(null);
         } catch (RuntimeException e) {
             return Optional.empty();

@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-CQ: OBSERVE what an entry point returns, instead of waiting for a model to guess it.
@@ -197,7 +198,7 @@ public class ValueObservationProbe {
     static Optional<String> instrument(String source, String cls, String method, String type, String entryMethod) {
         if (source == null || !source.contains(TestAssertionVocabulary.PROBE_ASSERTION_IMPORT)) return Optional.empty();
         Optional<CompilationUnit> parsed = new JavaParser(new ParserConfiguration()
-                .setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17)).parse(source).getResult();
+                .setLanguageLevel(JavaSources.LEVEL)).parse(source).getResult();
         if (parsed.isEmpty()) return Optional.empty();
         CompilationUnit cu = parsed.get();
         Optional<ClassOrInterfaceDeclaration> klass = cu.getClassByName(cls);

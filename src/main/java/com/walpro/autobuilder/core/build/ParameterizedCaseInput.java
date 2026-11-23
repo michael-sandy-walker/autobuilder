@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-EA: the INPUT of a failing parameterized test case, read from the test's own source.
@@ -143,7 +144,7 @@ public final class ParameterizedCaseInput {
             if (!Files.isRegularFile(file)) continue;
             try {
                 JavaParser parser = new JavaParser(new ParserConfiguration()
-                        .setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17));
+                        .setLanguageLevel(JavaSources.LEVEL));
                 return parser.parse(Files.readString(file)).getResult();
             } catch (Exception e) {
                 return Optional.empty();

@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-CQ: keep what a file declared when the project was ADOPTED, whatever a writer puts there; the
@@ -74,7 +75,7 @@ public final class PreservedMembers {
     public static Result restore(String baseline, String candidate, Set<String> open) {
         Set<String> opened = open == null ? Set.of() : open;
         if (baseline == null || candidate == null || baseline.equals(candidate)) return new Result(candidate, List.of());
-        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17));
+        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(JavaSources.LEVEL));
         // A tree recovered from a syntax error is not the candidate's meaning: leave such a file for the
         // compiler to report, rather than build on a guess at it.
         ParseResult<CompilationUnit> pb = parser.parse(baseline);

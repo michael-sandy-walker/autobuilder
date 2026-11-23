@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-EQ: what a project's source DECLARES about how it is used, read from structure -- never observed, never a model's.
@@ -72,7 +73,7 @@ public final class Declarations {
             log.warn("T4-EQ: the declarations of {} could not be read -- {}", root, e.getMessage());
             return List.of();
         }
-        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17));
+        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(JavaSources.LEVEL));
         List<String> shapes = new ArrayList<>(), values = new ArrayList<>();
         for (Path p : sources) {
             CompilationUnit cu;

@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.walpro.autobuilder.analysis.structure.JavaSources;
 
 /**
  * T4-EK: a tree with one capability taken out of WORKING but not out of the BUILD.
@@ -54,7 +55,7 @@ public final class CapabilityStub {
             if (d == null || d.kind().equals("field")) continue;
             byFile.computeIfAbsent(d.path(), k -> new ArrayList<>()).add(d);
         }
-        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_17));
+        JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(JavaSources.LEVEL));
         Map<String, String> out = new LinkedHashMap<>();
         List<String> methods = new ArrayList<>();
         byFile.forEach((path, declarations) -> {

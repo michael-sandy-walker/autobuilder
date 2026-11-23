@@ -106,7 +106,11 @@ def main():
     work = os.path.join(attempt, 'conclude')
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
+    carry = os.path.join(ROOT, 'data', case, 'bootstrap', 'carry.json')
+    left_out = (json.load(open(carry)).get('left_out_tests') or []) if os.path.isfile(carry) else []
     ev = {'ticket': sel['ticket'], 'decision': sel.get('decision'), 'pinned': rev, 'run': stamp, 'case': case,
+          # tests left out of the copy because they fail on it untouched; they still run in both full suites below
+          'left_out_of_copy': left_out,
           'graded_tree': f'the final tree of run {stamp} (artifact-src.tar.gz), applied to the pinned commit',
           'acceptance_check': sel.get('acceptance_check')}
     if SUITE_FILTER or os.environ.get('CARRY_ARCHIVE'):

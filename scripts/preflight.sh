@@ -143,13 +143,20 @@ probe_model() {
 # script's last line ("SMOKE: n/23") on success, or a failure token (no-pom / artifact-build-failed
 # / no-jar / boot-failed). Used for both the final-files score and the preserved score. Reads the
 # caller's $run_dir and $smoke_script (dynamic scope).
+# Autobuilder's OWN log lines: those that open with the logger's timestamp. A prompt or a model answer is logged
+# on the lines after its "[USR]" / "[LLM RESPONSE]" line, so quoted source and quoted log text never start one.
+# Every state read below reads only these: run 2026-11-23_22-49-12 was ended as GOAL_FULFILLED by a test the
+# model proposed ("// Set up a root goal and a child that will be marked COMPLETED"); over the 617 archived
+# runs every marker match outside these lines was quoted text (source, an investigator's quote), none an event.
+own_log() { grep -aE '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:.]+ \[' "$1"; }
 # T6-T: the loop's log after its last rewind. A halt line the loop backed out of with a rewind (T4-DQ) is
 # not a terminal: field52 run 1 (2026-10-08_17-40-20) was stopped at its first "Root goal exhausted" while
 # the loop was rewinding instead of halting, so neither the path it went back to nor its final preserve ran.
 post_rewind_log() {
-    local last
-    last=$(grep -n 'T4-DQ: REWOUND to' "$1" | tail -1 | cut -d: -f1)
-    tail -n +"$(( ${last:-0} + 1 ))" "$1"
+    local own last
+    own=$(own_log "$1")
+    last=$(printf '%s\n' "$own" | grep -n 'T4-DQ: REWOUND to' | tail -1 | cut -d: -f1)
+    printf '%s\n' "$own" | tail -n +"$(( ${last:-0} + 1 ))"
 }
 # The loop halts in one place, and says so there, after the rewind was declined (AutobuilderService).
 loop_halted() { post_rewind_log "$1" | grep -q 'System is paused (cycle'; }
@@ -340,7 +347,7 @@ run_live() {
         sleep 60
         # A JVM stopped on purpose (scripts/stop_run.sh writes STOPPED.txt first) is recorded as stopped, not died.
         kill -0 "$pid" 2>/dev/null || { if [ -f "$run_dir/STOPPED.txt" ]; then terminal="jvm-stopped"; else terminal="jvm-died"; fi; break; }
-        if grep -qE 'Result: GOAL_FULFILLED|root .* marked COMPLETED' "$applog"; then
+        if own_log "$applog" | grep -qE 'Result: GOAL_FULFILLED|root .* marked COMPLETED'; then
             terminal="GOAL_FULFILLED"
             # Let the framework FINISH its terminal processing before the kill: the fulfilled
             # marker prints mid-tick, but the pause branch (system_paused event + fulfilled
@@ -356,7 +363,7 @@ run_live() {
             # boot-failed preserved). So wait for the end report -- the branch's last step,
             # logged whether it was written or failed -- AFTER the pause line.
             while [ "$(date +%s)" -lt "$t_end" ] && [ "$(date +%s)" -lt "$settle_end" ]; do
-                awk '/Goal fulfilled\. Pausing/{p=1} p && /T4-CD: run end report w/{f=1} END{exit !f}' "$applog" && break
+                own_log "$applog" | awk '/Goal fulfilled\. Pausing/{p=1} p && /T4-CD: run end report w/{f=1} END{exit !f}' && break
                 kill -0 "$pid" 2>/dev/null || break
                 sleep 10
             done
@@ -364,7 +371,7 @@ run_live() {
         fi
         # An operator's POST /autobuilder/pause (scripts/early_stop.sh stops a run whose yardstick
         # stopped improving): the run is scored and archived like any other, under its own name.
-        if grep -q 'pause: reason=user-pause' "$applog"; then terminal="operator-stop"; break; fi
+        if own_log "$applog" | grep -q 'pause: reason=user-pause'; then terminal="operator-stop"; break; fi
         # T6-T: every halt below is read from the log after the last rewind, and only once the loop
         # has actually halted -- a halt line followed by a rewind is the loop going back, not ending.
         # Then wait, bounded, for the end report (the halt branch's last step, after its preserve),
@@ -373,13 +380,13 @@ run_live() {
         # halt line anywhere in the log ends the run at once, rewind or not, with no wait for the end report.
         local old_halt=0
         if [ "${PREFLIGHT_HALT_WAITS_FOR_LOOP:-1}" = 0 ] \
-                && grep -qE 'Root goal exhausted|root .* marked GIVEN_UP|Pausing — manual input required|stagnation-runaway|root convergence stall|Pausing for review|build-blocked-deadlock|Exhaustion runaway detected|run end report written \(' "$applog"; then
+                && own_log "$applog" | grep -qE 'Root goal exhausted|root .* marked GIVEN_UP|Pausing — manual input required|stagnation-runaway|root convergence stall|Pausing for review|build-blocked-deadlock|Exhaustion runaway detected|run end report written \('; then
             old_halt=1
         fi
         if [ "$old_halt" = 1 ] || { [ "${PREFLIGHT_HALT_WAITS_FOR_LOOP:-1}" != 0 ] && loop_halted "$applog"; }; then
             local post="$run_dir/post-rewind.log"
             if [ "$old_halt" = 1 ]; then
-                cp "$applog" "$post"
+                own_log "$applog" > "$post"
             else
                 local halt_settle_end=$(( $(date +%s) + 180 ))
                 while [ "$(date +%s)" -lt "$halt_settle_end" ]; do
@@ -434,7 +441,7 @@ run_live() {
         # log keeps updating during a dead-model stretch, so the silence check alone would
         # let such a run idle to the cap as a misleading "deadline".
         local deadOpens
-        deadOpens=$(awk '/LLM circuit breaker OPEN/{co++} /circuit breaker closed after successful/{co=0} END{print co+0}' "$applog")
+        deadOpens=$(awk '/LLM circuit breaker OPEN/{co++} /circuit breaker closed after successful/{co=0} END{print co+0}' <(own_log "$applog"))
         [ "$deadOpens" -ge 3 ] && { terminal="model-unavailable"; break; }
         local age=$(( $(date +%s) - $(stat -c %Y "$applog") ))
         [ "$age" -gt 900 ] && { terminal="silent-${age}s"; break; }
@@ -443,7 +450,7 @@ run_live() {
     # T6-T: a deadline reached with the loop's own test run passing on its tree, and the root not closed, is
     # "objective-met" -- the last objective line the loop logged decides (the user, 2026-10-18: "call it what it is").
     if [ "$terminal" = "deadline" ] \
-        && [ "$(grep -oE 'T6-T: OBJECTIVE (NOT )?MET' "$applog" | tail -1)" = "T6-T: OBJECTIVE MET" ]; then
+        && [ "$(own_log "$applog" | grep -oE 'T6-T: OBJECTIVE (NOT )?MET' | tail -1)" = "T6-T: OBJECTIVE MET" ]; then
         terminal="objective-met"
     fi
 

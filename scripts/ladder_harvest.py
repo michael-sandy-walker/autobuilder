@@ -103,7 +103,10 @@ class Tree:
         code = NOISE.sub(' ', source)
         # A project class written out in full where it is used, with no import: GoalGraphService names
         # com.walpro.autobuilder.goal.GoalTransition so, and the cut of 355c6ecb left it out and did not compile.
-        for q in QUALIFIED.findall(code):
+        # ... and one broken across lines at a dot (PlannerProtocolContract: `com.walpro.autobuilder.protocol.analysis`
+        # then `.AnalysisObservationsPromptBlock.render(...)` on the next line; T4-FG attempt 2026-11-23_18-14-02's cut
+        # left the package out and did not compile).
+        for q in QUALIFIED.findall(re.sub(r'\s*\.\s*', '.', code)):
             parts = q.split('.')
             for k in range(len(parts), 3, -1):
                 if '.'.join(parts[:k]) in fqns:

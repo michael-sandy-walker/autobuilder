@@ -14,7 +14,7 @@ attempt records that its ticket could not be cut rather than working on a differ
 usage: carry_case.py <selection.json> <name> [--max-closure N]
 exit: 0 cut written, 3 refused (reason on the last line), 2 wrong arguments
 """
-import argparse, datetime, json, os, re, sys
+import argparse, datetime, json, os, re, shutil, subprocess, sys, tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ladder_harvest as h  # noqa: E402
@@ -97,7 +97,12 @@ def main():
             refuse(f'{p} reaches {len(files)} files, more than a cut of {o.max_closure} holds')
         closure |= files
     allowed, _, existing = lc.cut_around(before, core, closure, lambda ext: True, ())
-    existing = sorted(set(existing) | {t for t in tests_named if t in before.paths})
+    # A test the selection named is kept only when the cut's own rule keeps it: attempt 2026-11-23_03-28-40 named an
+    # IT that boots the whole application; the rule left it out, this line added it back without its helper class,
+    # and the module's tests did not compile for the whole run.
+    for t in tests_named:
+        if t not in existing:
+            print(f'named by the selection but left out of the cut: {t}', file=sys.stderr)
     b = os.path.join(ROOT, 'data', o.name, 'bootstrap')
     if os.path.exists(b):
         refuse(f'{b} exists; a toy case is versioned, never overwritten')
@@ -127,8 +132,29 @@ def main():
         f"{tid} (decision {sel.get('decision')}) at {rev[:10]}: {len(core)} named class(es), {len(allowed)} main files, "
         f"{len(existing)} existing tests.\n"
         f"- bootstrap digest: `{toycase_version.digest(o.name)}`\n")
+    problem = compiles(o.name)
+    if problem:
+        shutil.rmtree(os.path.join(ROOT, 'data', o.name))   # the cut this call just wrote, never an older one
+        refuse(f"the cut's own tests do not compile, so a run could not judge any change: {problem}")
     print(f"CARRY-CUT: {o.name}: {tid} at {rev[:8]}, {len(core)} named, {len(allowed)} main files, "
           f"{len(existing)} existing tests -> {b}")
+
+
+def compiles(name):
+    """The cut prepared once and its main and test sources compiled, before any run is spent on it. Empty when they
+    compile; otherwise the first compiler error."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tree = os.path.join(tmp, 'tree')
+        r = subprocess.run([os.path.join(ROOT, 'scripts', 'prepare_module_change.sh'), name, tree],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            return 'the tree could not be prepared: ' + (r.stderr or r.stdout).strip()[-300:]
+        r = subprocess.run(['mvn', '-B', '-q', '-o', 'test-compile'], cwd=tree, capture_output=True, text=True,
+                           env=dict(os.environ, MAVEN_OPTS='-Xmx1g'), timeout=900)
+        if r.returncode == 0:
+            return ''
+        errors = [l for l in r.stdout.splitlines() if '[ERROR]' in l and '.java' in l]
+        return (errors[0] if errors else r.stdout.strip()[-300:]).replace(tree + '/', '')
 
 
 if __name__ == '__main__':

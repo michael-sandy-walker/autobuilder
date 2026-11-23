@@ -11,7 +11,12 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-11-23 (Opus 5.5, session 46, the user's goal) -- WHY GOAL_FULFILLED WAS LOST: T1-HA FILED AND BUILT; RERUN GOAL_FULFILLED 23/23 -- START HERE
+## 2026-11-23 (Opus 5.5, session 46, later) -- T4-FG BUILT (NOT YET ATTEMPTED); M-H OPEN-TOPIC WORKFLOW -- START HERE
+
+- **T4-FG** (`05af46fd`, Observatory `47e4c43`): `scripts/carry_ticket.sh [rev] [minutes]` runs one attempt end to end (select -> cut -> preflight -> evidence on the final tree -> outcome on the ticket). Rule 1 widened for attempt 1 only, pool frozen (T1-GW, T1-GX). Scoring is in `.claude-memory/process_independent_scoring.md` (unindexed on purpose -- Autobuilder reads the roadmap and MEMORY.md; never quote it in a ticket); my prediction sealed at `~/.autobuilder/scoring/attempt-1/` (hash there). **Next: run attempt 1** (stop the home app first; `setsid nohup scripts/carry_ticket.sh HEAD 60`), then score it by that file.
+- **M-H workflow** (`0d885ee4`, at the user's word): open topics numbered, archived run records listed (moving state aside had hidden ten), `--batch` all-or-nothing, the reviewer field says who decided. 15 open topics as of 2026-11-23 01:50.
+
+## 2026-11-23 (Opus 5.5, session 46, the user's goal) -- WHY GOAL_FULFILLED WAS LOST: T1-HA FILED AND BUILT; RERUN GOAL_FULFILLED 23/23
 
 - **The user's goal (via /goal): "investigate and fix the problem regarding the declining GOAL_FULFILLED situation"** -- after I first proposed reviewing drafts; the user asked whether that was really more important (it was not).
 - **Cause, run `2026-11-22_22-06-20` (23/23 at 20 min, deadline 17/23):** the "application exits immediately" item (boot gate, `serves`) stayed open after the app served, because the self-check that saw it serve also refuted one `POST /loans` criterion, and `BootObservation` ANDed the launch evidence with "no refutation". The loop kept working the stale item; at 22:35 a 7-file merge under it gave `DomainException` a default status 400 and turned six 404/409/422 answers into 400.

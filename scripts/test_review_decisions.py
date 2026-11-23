@@ -30,7 +30,7 @@ class ReviewDecisionsTest(unittest.TestCase):
         open(os.path.join(self.archive, "2026-11-22_10-00-00", "target.txt"), "w").write("proj\n")
         gone = {"id": "2026-11-22_12-00-00#1", "at": "2026-11-22T12:00:00Z", "kind": "DRAFT_CHECKED", "on": "moved aside"}
         write(os.path.join(self.archive, "2026-11-22_12-00-00", "decisions.ndjson"), [gone])
-        open(os.path.join(self.archive, "2026-11-22_12-00-00", "target.txt"), "w").write("proj\n")
+        open(os.path.join(self.archive, "2026-11-22_12-00-00", "target.txt"), "w").write("target=proj\ntoycase=proj v1\nbuild=abc\n")
 
     def tearDown(self):
         self.tmp.cleanup()

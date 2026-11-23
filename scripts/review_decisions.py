@@ -81,7 +81,11 @@ def records(root=None, archive=None):
         for p in sorted(glob.glob(os.path.join(archive, "*", "decisions.ndjson"))):
             run = os.path.dirname(p)
             target = os.path.join(run, "target.txt")
-            name = open(target).read().strip() if os.path.exists(target) else "?"
+            name = "?"
+            if os.path.exists(target):  # key=value lines (preflight's target.txt); an older one is the bare name
+                text = open(target).read()
+                kv = dict(l.split("=", 1) for l in text.splitlines() if "=" in l)
+                name = kv.get("target") or text.strip().splitlines()[0] if text.strip() else "?"
             out.append((f"{name} (archive {os.path.basename(run)})", p, os.path.join(run, "decision-reviews.ndjson")))
     return out
 

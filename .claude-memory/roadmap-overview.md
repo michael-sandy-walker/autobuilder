@@ -14,9 +14,11 @@
 
 ---
 
-## Tier 1 — Correctness (155)
+## Tier 1 — Correctness (157)
 - [ ] `T1-HG` -- ScoreRegressionHeuristic fires a CRITICAL 0.95 "Severe score drop" veto on a 0.00 score (=-0.76) even though the T1-EU NOT_EVALUATED short-circuit is present in the code -- the guard is bypassed because the LLM's own verdict is REJECTED (not NOT_EVALUATED), so the heuristic computes  against the prior accepted baseline and overrides.; filed 2026-11-24 by Autobuilder, not yet reviewed
 - [x] `T1-HD` -- A fulfilled run's saved stuck-ledger still says a build failure is pending (merged-code builds never reach it; a return to watching is not saved)
+- [x] `T1-HE` -- Java 21 source (a pattern switch) did not parse, so the evolution prompt never showed the file to change; javaparser 3.26.4, one language level
+- [x] `T1-HF` -- the planner was told the codebase does not compile when only a rejected candidate did, and swapped the ticket's work items for build-fix items
 - [r] `T1-HC` -- Loop declared GOAL_FULFILLED on a run that carried PENDING build failures in the stuck ledger and a rejected last build-fix, because the closure path (T2-DR ledger-clear -> T1-DJ relabel) never gates on build/stuck-ledger state.; filed 2026-11-23 by Autobuilder, not yet reviewed
 - [ ] `T1-HB` -- A filing choice Autobuilder makes while carrying out a review can itself never be reviewed
 - [r] `T1-GZ` -- Loop declares GOAL_FULFILLED despite 0/23 smoke-test pass rate and no runnable artifact -- the T4-CV entry-point/runnable-artifact gate never fired on the closure path, so a non-booting server was closed as fulfilled.; filed 2026-11-22 by Autobuilder, not yet reviewed

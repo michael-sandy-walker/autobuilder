@@ -14,7 +14,8 @@
 
 ---
 
-## Tier 1 — Correctness (154)
+## Tier 1 — Correctness (155)
+- [ ] `T1-HG` -- ScoreRegressionHeuristic fires a CRITICAL 0.95 "Severe score drop" veto on a 0.00 score (=-0.76) even though the T1-EU NOT_EVALUATED short-circuit is present in the code -- the guard is bypassed because the LLM's own verdict is REJECTED (not NOT_EVALUATED), so the heuristic computes  against the prior accepted baseline and overrides.; filed 2026-11-24 by Autobuilder, not yet reviewed
 - [x] `T1-HD` -- A fulfilled run's saved stuck-ledger still says a build failure is pending (merged-code builds never reach it; a return to watching is not saved)
 - [r] `T1-HC` -- Loop declared GOAL_FULFILLED on a run that carried PENDING build failures in the stuck ledger and a rejected last build-fix, because the closure path (T2-DR ledger-clear -> T1-DJ relabel) never gates on build/stuck-ledger state.; filed 2026-11-23 by Autobuilder, not yet reviewed
 - [ ] `T1-HB` -- A filing choice Autobuilder makes while carrying out a review can itself never be reviewed
@@ -379,7 +380,7 @@
 
 ## Tier 4 — New systems (124)
 - [x] `T4-FL` -- The #NoDiff "already implemented" promotion is allowed to proceed when criteria verification abstains (empty pass map) and the behavioural closure verifier cannot execute any criterion -- so a subgoal is marked FULFILLED with zero evidence.; filed 2026-11-23 by Autobuilder, not yet reviewed
-- [ ] `T4-FK` -- The planner injects subgoals under a goal it has already marked COMPLETED -- addSubGoal has no terminal-parent guard, so the T1-DD invariant is violated at the write site and the non-blocking assertGoalTreeIntegrity then fires repeatedly.; filed 2026-11-23 by Autobuilder, not yet reviewed
+- [x] `T4-FK` -- The planner injects subgoals under a goal it has already marked COMPLETED -- addSubGoal has no terminal-parent guard, so the T1-DD invariant is violated at the write site and the non-blocking assertGoalTreeIntegrity then fires repeatedly.; filed 2026-11-23 by Autobuilder, not yet reviewed
 - [x] `T4-FJ` -- The operator hands Autobuilder a finding from the Observatory; Autobuilder investigates and files it itself
 - [ ] `T4-FI` -- A carry-through's stated check cannot use data outside the copy it works on
 - [r] `T4-FH` -- ADOPT_PROJECT build-fix loop classifies a missing test dependency as a plain `cannot find symbol` (SOURCE_FIXABLE) and never routes it to the dependency/classpath path, so it escalates fix-import -> study-patterns -> rewrite-from-scratch and halts on a root-convergence-stall.; filed 2026-11-23 by Autobuilder, not yet reviewed

@@ -54,6 +54,18 @@ class CarryConclusionTest {
         assertThat(replay.note()).contains("LEFT OPEN", "Not closed because: the stated check (replay) is not a test this step can run");
     }
 
+    /** Attempt 2026-11-24_23-25-43 rewrote an existing test the copy did not contain; the existing tests are the operator's. */
+    @Test
+    void aPatchThatChangesOrRemovesAnExistingTest_leavesItOpen() throws Exception {
+        String changed = GOOD.replace("\"modified\": [\"src/main/java/x/Scan.java\"]",
+                "\"modified\": [\"src/main/java/x/Scan.java\", \"src/test/java/x/ScanIT.java\"]");
+        assertThat(CarryConclusion.decide(ev(changed), "a").missing())
+                .anyMatch(m -> m.contains("changes or removes 1 existing test file(s), first src/test/java/x/ScanIT.java"));
+        String removed = GOOD.replace("\"removed\": []", "\"removed\": [\"src/test/java/x/OldTest.java\"]");
+        assertThat(CarryConclusion.decide(ev(removed), "a").close()).isFalse();
+        assertThat(CarryConclusion.decide(ev(GOOD), "a").close()).as("an ADDED test is the loop's").isTrue();
+    }
+
     @Test
     void noChange_orAPatchThatDoesNotApply_orAFailingSuite_leaveItOpen() throws Exception {
         String none = GOOD.replace("\"modified\": [\"src/main/java/x/Scan.java\"]", "\"modified\": []")

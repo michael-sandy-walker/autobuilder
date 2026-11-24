@@ -44,6 +44,13 @@ public final class CarryConclusion {
         int changed = patch.path("modified").size() + patch.path("added").size() + patch.path("removed").size();
         if (!ev.has("error") && changed == 0) missing.add("the run changed nothing under src/");
         if (changed > 0 && !patch.path("applies_to_pinned").asBoolean(false)) missing.add("the patch does not apply to the pinned commit");
+        // The existing tests are the operator's (rule 2): a patch that changes or removes one does not close a ticket.
+        // Attempt 2026-11-24_23-25-43 rewrote DiagnosticScanServiceIT, an existing test the copy did not contain.
+        List<String> touched = new ArrayList<>();
+        for (String kind : List.of("modified", "removed")) {
+            patch.path(kind).forEach(f -> { if (f.asText().startsWith("src/test/")) touched.add(f.asText()); });
+        }
+        if (!touched.isEmpty()) missing.add("the patch changes or removes " + touched.size() + " existing test file(s), first " + touched.get(0));
         JsonNode after = ev.path("suite_patched");
         if (!ev.has("error") && (after.path("exit").asInt(1) != 0 || after.path("fail").asInt(0) > 0 || after.path("cases").asInt(0) == 0)) {
             missing.add("the full suite does not pass with the patch (" + counts(after) + ")");

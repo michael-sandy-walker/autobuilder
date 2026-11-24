@@ -15,7 +15,7 @@
 ---
 
 ## Tier 1 — Correctness (157)
-- [ ] `T1-HG` -- ScoreRegressionHeuristic fires a CRITICAL 0.95 "Severe score drop" veto on a 0.00 score (=-0.76) even though the T1-EU NOT_EVALUATED short-circuit is present in the code -- the guard is bypassed because the LLM's own verdict is REJECTED (not NOT_EVALUATED), so the heuristic computes  against the prior accepted baseline and overrides.; filed 2026-11-24 by Autobuilder, not yet reviewed
+- [r] `T1-HG` -- ScoreRegressionHeuristic fires a CRITICAL 0.95 "Severe score drop" veto on a 0.00 score (=-0.76) even though the T1-EU NOT_EVALUATED short-circuit is present in the code -- the guard is bypassed because the LLM's own verdict is REJECTED (not NOT_EVALUATED), so the heuristic computes  against the prior accepted baseline and overrides.; filed 2026-11-24 by Autobuilder, not yet reviewed
 - [x] `T1-HD` -- A fulfilled run's saved stuck-ledger still says a build failure is pending (merged-code builds never reach it; a return to watching is not saved)
 - [x] `T1-HE` -- Java 21 source (a pattern switch) did not parse, so the evolution prompt never showed the file to change; javaparser 3.26.4, one language level
 - [x] `T1-HF` -- the planner was told the codebase does not compile when only a rejected candidate did, and swapped the ticket's work items for build-fix items

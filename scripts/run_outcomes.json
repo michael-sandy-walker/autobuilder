@@ -19369,7 +19369,39 @@
    "terminal": "jvm-stopped",
    "total_cycles": "1",
    "toycase": "carry-t4-fk-11-23-23-50 v1"
+  },
+  "2026-11-24_00-19-43": {
+   "build": "1fe06fd0",
+   "clauses_closed_vs_control": "0",
+   "cost_readout": "build=298572ms/13 package-gate=65840ms/3 sms-commit=11645ms/13 boot-gate=6626ms/3 sms-batch-build=4232ms/13 sms-lineage-stamp=238ms/13 sms-cycle-merge=178ms/13 sms-cycle-link=130ms/12",
+   "criteria_authored": "36",
+   "criteria_elaboration": "12",
+   "criteria_executable_count": "0",
+   "criteria_executable_pct": "0",
+   "criteria_ungroundable_input": "0",
+   "drift_tail_cycles": "0",
+   "median_cycle_seconds": "223",
+   "merges": "2",
+   "peaked_at_cycle": "cycle-1795478846155 (14/14)",
+   "preserved_source": "reconstructed:cycle-1795478846155",
+   "recorded": "2026-11-24",
+   "repeat_proposals": "0",
+   "repeats_refused": "0",
+   "run_duration_min": "44.5",
+   "score_delta": "+0",
+   "smoke": "SMOKE: 3/3",
+   "smoke_pass": 3,
+   "smoke_preserved": "SMOKE: 3/3",
+   "smoke_strict": "3/3 discounted=none",
+   "smoke_total": 3,
+   "start_cleared_tree": "no",
+   "start_mode": "ADOPT_PROJECT",
+   "start_tree": "FOREIGN",
+   "target": "carry-t4-fk-11-24-00-17",
+   "terminal": "deadline",
+   "total_cycles": "14",
+   "toycase": "carry-t4-fk-11-24-00-17 v1"
   }
  },
- "updated": "2026-11-23"
+ "updated": "2026-11-24"
 }

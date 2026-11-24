@@ -47,9 +47,19 @@ public final class BuildResultPromptBlock {
         // T4-BN-2 follow-up: a failure confined to test sources (main compiles) is steering, not a
         // blocker — the directive must say "fix your tests" rather than "the build is broken".
         boolean testOnly = com.walpro.autobuilder.core.build.TestOnlyCompileFailure.isTestOnly(outcome);
+        // T1-HF: the outcome is a CANDIDATE's when it is the probe fallback, not the tree's own build. The probe keeps a
+        // failing candidate's files only when it steers a test-only failure (CompileProbeService, the same isTestOnly);
+        // any other failing candidate was rolled back, and the project as it stands compiles -- DerivedFacts.buildBroken
+        // already reads it so. This block told the planner "The codebase does not compile ... your only valid
+        // #SubGoalAppend is build-fix work" from such a probe, and in the T4-FK carry-throughs the planner replaced the
+        // ticket's two work items with build-fix items three times (2026-11-23 22:32, 2026-11-24 14:15 and 14:20); one
+        // of those items then merged an unrelated change to two files.
+        boolean notKept = outcome != ctx.buildOutcome() && !testOnly;
 
         StringBuilder sb = new StringBuilder("--- BUILD RESULT ---\n");
-        sb.append("Result: ").append(testOnly ? "TEST_COMPILE_ERROR (main compiles; tests do not)" : outcome.result()).append("\n");
+        sb.append("Result: ").append(testOnly ? "TEST_COMPILE_ERROR (main compiles; tests do not)"
+                : notKept ? outcome.result() + " in the last proposed change, which was NOT kept -- the project as it"
+                        + " stands compiles" : outcome.result()).append("\n");
         sb.append("Command: ").append(outcome.command()).append("\n");
         sb.append("Duration: ").append(outcome.durationMs()).append("ms\n");
 
@@ -73,7 +83,8 @@ public final class BuildResultPromptBlock {
         // T4-AN-5: surface the build tool's own diagnostic (captured on the failed probe) to the
         // audiences that act on it. The evaluator only scores REJECTED, so it doesn't need it.
         String diagnostic = ctx.buildDiagnostic();
-        if (diagnostic != null && !diagnostic.isBlank() && audience != Audience.EVALUATION) {
+        if (diagnostic != null && !diagnostic.isBlank() && audience != Audience.EVALUATION
+                && !(notKept && audience == Audience.PLANNER)) {
             sb.append("\n--- BUILD DIAGNOSTIC (from the build tool itself) ---\n");
             sb.append(diagnostic).append("\n");
             sb.append("Use this to pick correct dependency coordinates/versions instead of guessing.\n\n");
@@ -93,6 +104,19 @@ public final class BuildResultPromptBlock {
                 case PLANNER -> "Main compiles; the project's tests do not. Append a build-fix subgoal targeting "
                         + "the failing tests (and any missing test dependencies) — completion requires the tests "
                         + "to compile and pass.";
+            });
+            return sb.toString();
+        }
+
+        if (notKept) {
+            sb.append(switch (audience) {
+                case EVALUATION -> "This proposed change does not compile. Score this mutation REJECTED with a low score.";
+                case EVOLUTION -> "Your last proposed change did not compile and was not kept. Your next answer MUST address"
+                        + " the errors above. Do NOT respond with #NoDiff for this -- the work is not done.";
+                case PLANNER -> "This is NOT build-fix work: the project as it stands compiles; only the last proposed"
+                        + " change did not, and it was not kept. Keep the current work items -- the next attempt at the"
+                        + " current item is shown these errors. Do not replace or remove a work item, and do not append a"
+                        + " build-fix subgoal, because of them.";
             });
             return sb.toString();
         }

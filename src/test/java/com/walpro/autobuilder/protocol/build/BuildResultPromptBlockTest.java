@@ -111,6 +111,32 @@ class BuildResultPromptBlockTest {
         assertThat(block).doesNotContain("do NOT respond with #NoDiff");
     }
 
+    /**
+     * T1-HF, T4-FK carry-through 2026-11-24_13-57-19: a rejected candidate's probe failed, its files were rolled back,
+     * and the planner was told the codebase does not compile -- it replaced the ticket's work items with build-fix
+     * items. A candidate that was not kept is shown as what it is; the tree's own failed build keeps the build-first
+     * directive (the test above).
+     */
+    @Test
+    void aFailedCandidateThatWasNotKept_isNotShownToThePlannerAsABrokenCodebase() {
+        BuildOutcome probe = new BuildOutcome(BuildResult.COMPILE_ERROR,
+                "[ERROR] /o/src/test/java/z/GuardTest.java:[18,19] constructor Planner in class z.Planner cannot be applied to given types;\n"
+                        + "[ERROR] /o/src/main/java/z/Planner.java:[40,9] cannot find symbol",
+                100L, "mvn test-compile", "c");
+        CycleContextData ctx = CycleContextData.builder().cycleName("c")
+                .buildOutcome(new BuildOutcome(BuildResult.COMPILE_OK, "", 100L, "mvn compile", "c0"))
+                .build().withLastProbeOutcome(probe).withBuildDiagnostic("[INFO] +- some:dependency:jar:1.0");
+
+        String plan = BuildResultPromptBlock.render(ctx, BuildResultPromptBlock.Audience.PLANNER);
+        String evo = BuildResultPromptBlock.render(ctx, BuildResultPromptBlock.Audience.EVOLUTION);
+
+        assertThat(plan).contains("which was NOT kept -- the project as it stands compiles")
+                .contains("This is NOT build-fix work").contains("cannot find symbol")
+                .doesNotContain("only valid #SubGoalAppend is build-fix work").doesNotContain("BUILD DIAGNOSTIC");
+        assertThat(evo).contains("did not compile and was not kept").contains("MUST address")
+                .doesNotContain("The current code does not compile").contains("BUILD DIAGNOSTIC");
+    }
+
     @Test
     void render_compileOk_plannerAudience_returnsNull() {
         CycleContextData ctx = ctxWith(new BuildOutcome(BuildResult.COMPILE_OK, "", 100L, "mvn compile", "c"));

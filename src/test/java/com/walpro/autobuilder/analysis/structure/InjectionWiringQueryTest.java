@@ -58,6 +58,32 @@ class InjectionWiringQueryTest {
                 .contains("no container-managed source provides it");
     }
 
+    /** T1-HH: an optional injection point (required = false) never makes the artifact unable to start. */
+    @Test
+    void optionalInjectionPoint_withNoSource_isNotUnresolved() {
+        String optionalField = CONTROLLER_INJECTING_SERVICE.replace("@Autowired\n", "@Autowired(required = false)\n");
+        String optionalSetter = """
+                package com.example.app.web;
+                import org.springframework.beans.factory.annotation.Autowired;
+                import org.springframework.web.bind.annotation.RestController;
+                @RestController
+                public class OtherController {
+                    private ItemService itemService;
+                    @Autowired(required = false)
+                    public void setItemService(ItemService itemService) { this.itemService = itemService; }
+                }
+                """;
+        assertThat(optionalField).contains("required = false");
+        assertThat(InjectionWiringQuery.unresolvedInjections(Map.of(
+                "web/ItemController.java", optionalField,
+                "web/OtherController.java", optionalSetter,
+                "service/ItemService.java", SERVICE_WITHOUT_MARKER))).isEmpty();
+        // required = true is still a requirement.
+        assertThat(InjectionWiringQuery.unresolvedInjections(Map.of(
+                "web/ItemController.java", CONTROLLER_INJECTING_SERVICE.replace("@Autowired\n", "@Autowired(required = true)\n"),
+                "service/ItemService.java", SERVICE_WITHOUT_MARKER))).hasSize(1);
+    }
+
     @Test
     void markerPresent_resolves() {
         assertThat(InjectionWiringQuery.unresolvedInjections(Map.of(

@@ -174,11 +174,13 @@ public final class InjectionWiringQuery {
 
         for (FieldDeclaration fd : cls.getFields()) {
             if (!hasAnyAnnotation(fd, INJECTION_MARKERS)) continue;
+            if (optional(fd)) continue;
             checkInjectedType(fd.getElementType(), enclosing, "field", declared, provided, violations, seen);
         }
 
         for (MethodDeclaration md : cls.getMethods()) {
             if (!hasAnyAnnotation(md, INJECTION_MARKERS)) continue;
+            if (optional(md)) continue;
             for (Parameter p : md.getParameters()) {
                 checkInjectedType(p.getType(), enclosing, "setter", declared, provided, violations, seen);
             }
@@ -207,6 +209,22 @@ public final class InjectionWiringQuery {
         if (seen.add(name + "@" + enclosing)) {
             violations.add(new UnresolvedInjection(name, enclosing, kind));
         }
+    }
+
+    /**
+     * T1-HH: an injection point its marker declares optional ({@code required = false}) is left empty when nothing
+     * provides it -- the container starts either way, so it is never a reason the artifact "cannot start". T1-GW
+     * carry-through 2026-11-24_22-07-32: all three points this query reported (GoalPlannerService's
+     * SpecEndpointBehaviourQuery and ClosureClaimVerifier, GoalTransitionLog's GoalGraphService) were optional; the
+     * package gate blocked closure on them, and the loop spent 40 minutes adding a configuration class of stand-in
+     * beans -- one that threw -- which failed 21 tests of the full suite.
+     */
+    private static boolean optional(com.github.javaparser.ast.nodeTypes.NodeWithAnnotations<?> node) {
+        return node.getAnnotations().stream()
+                .filter(a -> { String n = a.getNameAsString(); return INJECTION_MARKERS.contains(n.substring(n.lastIndexOf('.') + 1)); })
+                .anyMatch(a -> a instanceof com.github.javaparser.ast.expr.NormalAnnotationExpr na && na.getPairs().stream()
+                        .anyMatch(pair -> pair.getNameAsString().equals("required")
+                                && pair.getValue() instanceof com.github.javaparser.ast.expr.BooleanLiteralExpr b && !b.getValue()));
     }
 
     private static boolean hasAnyAnnotation(com.github.javaparser.ast.nodeTypes.NodeWithAnnotations<?> node,

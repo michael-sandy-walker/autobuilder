@@ -96,6 +96,27 @@ def main():
         if len(files) > o.max_closure:
             refuse(f'{p} reaches {len(files)} files, more than a cut of {o.max_closure} holds')
         closure |= files
+    # The named classes' own tests (a test file named after the class, <Name>...Test.java) come along, and the cut
+    # grows by the main files they reach. Attempt 2026-11-24_00-17-55 changed PlannerAgent with PlannerAgentTest left
+    # out of the copy for one file outside the cut (core/lifecycle/Signal.java): the run never saw the three planner
+    # cases its change broke, and the full suite afterwards did. A test that still does not fit the cut's rule (it
+    # boots the application, say) stays out as before.
+    names = [p.rsplit('/', 1)[1][:-5] for p in core]
+    own = [t for t in before.paths if t.startswith(h.TEST) and t.endswith('Test.java')
+           and any(t.rsplit('/', 1)[1].startswith(n) for n in names)]
+    reached = set()
+    for t in own:
+        files, _ = before.closure([before.text(t)], tests=True)
+        reached |= {f for f in files if f.startswith(h.MAIN)} - closure - set(core)
+    if reached:
+        files, _ = before.closure([before.text(p) for p in sorted(reached)])
+        if len(closure | files | reached) <= o.max_closure:
+            closure |= files | reached
+            print(f"the cut grows by {len(reached)} main file(s) the named classes' own tests reach: "
+                  + ', '.join(sorted(p.rsplit('/', 1)[1] for p in reached)), file=sys.stderr)
+        else:
+            print(f"the named classes' own tests reach {len(reached)} main file(s) more than a cut of "
+                  f"{o.max_closure} holds; they stay out", file=sys.stderr)
     allowed, _, existing = lc.cut_around(before, core, closure, lambda ext: True, ())
     # A test the selection named is kept only when the cut's own rule keeps it: attempt 2026-11-23_03-28-40 named an
     # IT that boots the whole application; the rule left it out, this line added it back without its helper class,

@@ -2161,6 +2161,16 @@ public class GoalPlannerService {
         if (parent == null) {
             throw new IllegalArgumentException("Parent goal not found: " + parentId);
         }
+        // T4-FK: a subgoal added under a COMPLETED parent re-opens that parent (and the ancestors above it), so the
+        // T1-DD state "COMPLETED with ACTIVE children" is never created. Re-open, not refuse: completing a root's last
+        // child completes the root, and work added afterwards -- the planner's next item, a project input kept after
+        // the goal is done (T4-EC) -- belongs under it (GoalPlannerServiceStatusEventTest, ProjectInputServiceTest).
+        // reactivateGoal clears the completed time and resolution and saves each re-opened goal to the graph.
+        // Written by Autobuilder in carry-through attempt 2026-11-24_15-26-06 (T4-FK#34); landed with reactivateGoal.
+        if (parent.getStatus() == GoalStatus.COMPLETED) {
+            log.info("T4-FK: re-opening COMPLETED parent [{}] before adding subgoal [{}]", parentId, id);
+            reactivateGoal(parentId);
+        }
         // T1-CP: allow injection under a GIVEN_UP parent so that replacement subgoals
         // are nested under the stagnated subgoal rather than promoted to root level.
         // Promoting to root inflates the root's direct-child denominator and makes the

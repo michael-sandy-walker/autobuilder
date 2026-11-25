@@ -314,9 +314,15 @@ public class PurposeService implements CheckpointableState {
     /** T4-EY: as above, with whose words the decision is ({@link InputEvent#suggested()}; null = not recorded). */
     public synchronized InputEvent decide(InputEvent open, String decision, String by, List<String> replaces,
                                           String resolution, Boolean suggested) {
+        return decide(open, decision, by, replaces, resolution, suggested, null);
+    }
+
+    /** T1-GX: as above, with the side an own merge of a file both projects have starts from ({@link InputEvent#base()}). */
+    public synchronized InputEvent decide(InputEvent open, String decision, String by, List<String> replaces,
+                                          String resolution, Boolean suggested, String base) {
         return store(new InputEvent(open.id(), open.kind(), open.inputId(), open.subject(), open.receiving(), open.other(),
                 open.heldLine(), open.heldPath(), replaces, InputEvent.DECIDED, decision, by, Instant.now(), resolution,
-                suggested));
+                suggested, base));
     }
 
     /**
@@ -328,7 +334,7 @@ public class PurposeService implements CheckpointableState {
         store(new InputEvent("event-" + UUID.randomUUID(), InputEvent.REOPENED, decided.inputId(), decided.subject(),
                 decided.receiving(), decided.other(), decided.heldLine(), decided.heldPath(), decided.replaces(),
                 InputEvent.DECIDED, decided.decision(), decided.by() + "; reopened by " + by, Instant.now(),
-                decided.resolution(), decided.suggested()));
+                decided.resolution(), decided.suggested(), decided.base()));
         return store(new InputEvent(decided.id(), decided.kind(), decided.inputId(), decided.subject(), decided.receiving(),
                 decided.other(), decided.heldLine(), decided.heldPath(), List.of(), InputEvent.OPEN, null, null,
                 Instant.now()));

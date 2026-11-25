@@ -231,8 +231,8 @@ class HomeControllerTest {
         };
         HomeController c = new HomeController(launcher, new HomeApplication.ProjectsDirectory(projects), run);
 
-        c.decide("event-1", new HomeController.Decision("own", "Remove the menu bar", true));
-        c.decide("event-2", new HomeController.Decision("receiving", null, null));
+        c.decide("event-1", new HomeController.Decision("own", "Remove the menu bar", true, null));
+        c.decide("event-2", new HomeController.Decision("receiving", null, null, null));
 
         assertThat(sent.get(0)).startsWith("/autobuilder/inputs/conflicts/event-1 ")
                 .contains("\"by\":\"operator (home screen)\"").contains("\"suggested\":true")

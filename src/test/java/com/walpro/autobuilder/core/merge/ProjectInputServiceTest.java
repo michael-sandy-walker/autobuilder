@@ -631,6 +631,39 @@ class ProjectInputServiceTest {
                 && g.getDescription().contains("keep both constructors") && g.getStatus() == GoalStatus.ACTIVE);
     }
 
+    /**
+     * T1-GX: an own merge of a file both projects have records which side's file it starts from, and its work item
+     * carries the conflict's id -- so where the merged file lands, the decision is read from the record, not its words.
+     */
+    @Test
+    void anOwnMergeOfAFileRecordsItsBase_andItsWorkItemNamesTheConflict() throws IOException {
+        write(base.resolve("output/src/main/java/org/knot/Knot.java"), "package org.knot;\nclass Ours { }\n");
+        ProjectInputService.Report r = bring();
+        String id = r.conflicts().get(0).id();
+
+        assertThatThrownBy(() -> service.decide(id, "own", "operator", "x", null, "sideways"))
+                .isInstanceOf(IllegalArgumentException.class);
+        var decided = service.decide(id, "own", "operator", "use ours, add what theirs needs", true, "receiving");
+
+        assertThat(decided.base()).isEqualTo("receiving");
+        assertThat(decided.mergesOnto("receiving")).isTrue();
+        assertThat(goals.purpose().event(id).base()).as("kept in the ledger").isEqualTo("receiving");
+        service.keep(r.inputId(), "operator");
+        var work = goals.getAllGoals().stream().filter(g -> g.getDescription().startsWith("Merge src/main/java/org/knot/Knot.java"))
+                .findFirst().orElseThrow();
+        assertThat(work.getDescription()).doesNotContain("conflict:").endsWith("use ours, add what theirs needs");
+        assertThat(goals.getGoalMetadataString(work.getId(), GoalPlannerService.CONFLICT_ID)).isEqualTo(id);
+    }
+
+    /** T1-GX: a base belongs to an own merge of a file; on a rule's decision there is nothing to start from. */
+    @Test
+    void aBaseOnARulesDecisionIsNotRecorded() throws IOException {
+        seedLine();
+        differs(TURNS, false);
+        String id = bring().conflicts().get(0).id();
+        assertThat(service.decide(id, "own", "operator", "at most 5 turns", false, "receiving").base()).isNull();
+    }
+
     @Test
     void aClaimDecidedInTheOperatorsOwnWords_staysOutAndTheirRequirementTakesItsPlace() throws IOException {
         when(comparison.contradicts(anyString(), anyString(), org.mockito.ArgumentMatchers.eq("Knot is final"))).thenReturn(true);
@@ -658,12 +691,14 @@ class ProjectInputServiceTest {
         String id = bring().conflicts().get(0).id();
 
         assertThat(service.progress()).isEmpty();
-        when(comparison.options(anyString(), anyString(), anyString(), anyString(), anyString(), anyString()))
+        when(comparison.options(anyString(), anyString(), anyString(), anyString(), anyString(), anyString(),
+                org.mockito.ArgumentMatchers.anyBoolean()))
                 .thenReturn(List.of(new InputComparison.Option("at most 5 turns", "a middle ground")));
         assertThat(service.options(id)).extracting(InputComparison.Option::resolution).containsExactly("at most 5 turns");
         org.mockito.Mockito.verify(comparison).options(anyString(), org.mockito.ArgumentMatchers.eq(INTENT),
                 org.mockito.ArgumentMatchers.contains("rule"), org.mockito.ArgumentMatchers.eq("the turn limit"),
-                org.mockito.ArgumentMatchers.eq("at most 3 turns"), org.mockito.ArgumentMatchers.eq("at most 9 turns"));
+                org.mockito.ArgumentMatchers.eq("at most 3 turns"), org.mockito.ArgumentMatchers.eq("at most 9 turns"),
+                org.mockito.ArgumentMatchers.eq(false));
         service.decide(id, "receiving", "operator");
         assertThatThrownBy(() -> service.options(id)).isInstanceOf(IllegalArgumentException.class);
     }

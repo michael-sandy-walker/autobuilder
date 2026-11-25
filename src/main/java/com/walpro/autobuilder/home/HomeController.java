@@ -383,7 +383,7 @@ public class HomeController {
 
     /** One conflict decided: {@code input} or {@code receiving} wins, or {@code own} with the operator's resolution. */
     /** T4-EY: {@code suggested} -- the page took the model's suggestion or option unedited; null when it does not say. */
-    public record Decision(String decision, String resolution, Boolean suggested) {}
+    public record Decision(String decision, String resolution, Boolean suggested, String base) {}
 
     /**
      * T4-EY step 2: before Keep, the import's decisions checked against each other and the project's: one screening
@@ -426,6 +426,7 @@ public class HomeController {
             fields.put("by", "operator (home screen)");
             if (d.resolution() != null) fields.put("resolution", d.resolution());
             if (d.suggested() != null) fields.put("suggested", d.suggested());
+            if (d.base() != null && !d.base().isBlank()) fields.put("base", d.base());
             body = JSON.writeValueAsString(fields);
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             return ResponseEntity.badRequest().body("{\"ok\":false,\"message\":\"unreadable decision\"}");

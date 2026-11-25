@@ -418,6 +418,14 @@ public class GoalPlannerService {
 
     /** T4-EC slice 5: a decided rule as work: under the root, carrying the rule as its criterion; a finished root reopened. */
     public String addDecidedWork(String description, String inputId) {
+        return addDecidedWork(description, inputId, null);
+    }
+
+    /** Metadata key: the conflict whose decision made a work item (T1-GX; a merge of a file both projects have). */
+    public static final String CONFLICT_ID = "conflictId";
+
+    /** T1-GX: as above, the work item carrying the id of the conflict whose decision made it. */
+    public String addDecidedWork(String description, String inputId, String conflictId) {
         GoalEntity root = getRootGoal();
         if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
             root.setStatus(GoalStatus.ACTIVE);
@@ -429,6 +437,7 @@ public class GoalPlannerService {
         String id = "goal-" + java.util.UUID.randomUUID();
         addSubGoal(id, description, currentSubGoalId == null, rootGoalId, "planner", null);
         setGoalMetadataString(id, "inputId", inputId);
+        if (conflictId != null && !conflictId.isBlank()) setGoalMetadataString(id, CONFLICT_ID, conflictId);
         setAcceptanceCriteria(id, List.of(description));
         persist();
         return id;

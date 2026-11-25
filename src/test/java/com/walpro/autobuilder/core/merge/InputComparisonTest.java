@@ -144,6 +144,23 @@ class InputComparisonTest {
         assertThat(answering("I cannot tell.").options("s", "i", "a rule", "x", "y", "z")).isEmpty();
     }
 
+    /** T1-GX: for a file both projects have, each option says whose file the merge starts from, as a field of its own. */
+    @Test
+    void aFilesOptionsCarryTheirBase_andOtherOptionsNone() {
+        String answer = "OPTION: Keep ours, add their dependencies | EFFECT: our name and start class stay | BASE: RECEIVING\n"
+                + "OPTION: Take theirs | EFFECT: their start class | BASE: brought | RECOMMENDED\n"
+                + "OPTION: Write a new one from both | EFFECT: both kinds of window | BASE: NONE\n"
+                + "WHY: it is what the import was for.\n";
+
+        List<InputComparison.Option> file = answering(answer).options("s", "i", "a file", "app/pom.xml", "y", "z", true);
+
+        assertThat(file).extracting(InputComparison.Option::base).containsExactly("receiving", "input", null);
+        assertThat(file.get(0).effect()).isEqualTo("our name and start class stay");
+        assertThat(file.get(1).recommended()).isTrue();
+        assertThat(answering(answer).options("s", "i", "a rule", "x", "y", "z")).extracting(InputComparison.Option::base)
+                .as("a rule's options have no base").containsOnlyNulls();
+    }
+
     @Test
     void oneOptionIsRecommended_withItsReason_andASecondMarkDoesNotCount() {
         String answer = "OPTION: Keep 120 | EFFECT: longer imports refused\n"

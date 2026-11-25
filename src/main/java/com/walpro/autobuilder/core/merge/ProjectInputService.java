@@ -374,6 +374,22 @@ public class ProjectInputService {
      */
     public synchronized InputEvent decide(String id, String decision, String by, String resolution, Boolean suggested)
             throws IOException {
+        return decide(id, decision, by, resolution, suggested, null);
+    }
+
+    /**
+     * T1-GX: as above, with {@code base} -- for an own merge of a file both projects have, which side's file the merge
+     * starts from ({@link InputEvent#FOR_RECEIVING} or {@link InputEvent#FOR_INPUT}), or null for a real combination.
+     * Recorded on the decision and carried by its work item; where the merged file lands, the base side's declarations
+     * are kept (ResolutionBaseHeuristic). Field 2026-11-21: "use the receiving project's pom.xml but add missing
+     * dependencies" was carried out the other way round, because which side was the base lived only in those words.
+     */
+    public synchronized InputEvent decide(String id, String decision, String by, String resolution, Boolean suggested,
+                                          String base) throws IOException {
+        if (base != null && !base.isBlank() && !InputEvent.FOR_RECEIVING.equals(base) && !InputEvent.FOR_INPUT.equals(base)) {
+            throw new IllegalArgumentException("a merge's base is receiving or input, or none");
+        }
+        String recordedBase = base == null || base.isBlank() ? null : base;
         if (!InputEvent.FOR_INPUT.equals(decision) && !InputEvent.FOR_RECEIVING.equals(decision)
                 && !InputEvent.FOR_OWN.equals(decision)) {
             throw new IllegalArgumentException("a decision is input, receiving or own");
@@ -384,7 +400,10 @@ public class ProjectInputService {
         InputEvent open = goals.purpose().event(id);
         if (open == null || !open.open()) throw new IllegalArgumentException("no open conflict: " + id);
         boolean difference = open.heldLine() == null && open.heldPath() == null;
-        if (InputEvent.FOR_OWN.equals(decision)) return decideOwn(open, difference, by, resolution.strip(), suggested);
+        if (InputEvent.FOR_OWN.equals(decision)) {
+            // a base belongs to an own merge of a file both projects have; anywhere else there is nothing to start from
+            return decideOwn(open, difference, by, resolution.strip(), suggested, open.heldPath() != null ? recordedBase : null);
+        }
         InputComparison.Difference d = new InputComparison.Difference(open.subject(), open.receiving(), open.other());
         // T1-GQ: a decision for the receiving project rejects the input's rule, so the input's lines for it leave too.
         List<String> replaces = !difference ? List.of()
@@ -407,8 +426,8 @@ public class ProjectInputService {
         return decided;
     }
 
-    private InputEvent decideOwn(InputEvent open, boolean difference, String by, String resolution, Boolean suggested)
-            throws IOException {
+    private InputEvent decideOwn(InputEvent open, boolean difference, String by, String resolution, Boolean suggested,
+                                 String base) throws IOException {
         List<String> replaces = new ArrayList<>();
         if (difference) {
             // T1-GR: both sides are asked which of their lines cannot hold beside the resolution. "Which lines state the
@@ -420,15 +439,18 @@ public class ProjectInputService {
             comparison.contradicting(InputComparison.BROUGHT, broughtLines(open.inputId()), open.subject(), resolution).stream()
                     .filter(l -> !replaces.contains(l)).forEach(replaces::add);
         }
-        InputEvent decided = goals.purpose().decide(open, InputEvent.FOR_OWN, by, replaces, resolution, suggested);
+        InputEvent decided = goals.purpose().decide(open, InputEvent.FOR_OWN, by, replaces, resolution, suggested, base);
         String line = difference ? open.subject() + ": " + resolution
                 : open.heldPath() != null ? "Merge " + open.subject() + " with the copy brought in (kept at " + open.heldPath()
                         + "): " + resolution
                 : resolution;
         InputEntry input = goals.purpose().ledger().entries().stream().filter(e -> e.id().equals(open.inputId())).findFirst().orElseThrow();
         addRequirement(input, line);
-        decidedWork(open.inputId(), line);
-        log.warn("T4-EC: conflict '{}' decided by {} with their own resolution: {}", open.subject(), by, resolution);
+        // T1-GX: a file merge's work item names its conflict, so where the merged file lands the decision -- its base --
+        // is read from the record, not from the work item's words
+        decidedWork(open.inputId(), line, open.heldPath() != null ? open.id() : null);
+        log.warn("T4-EC: conflict '{}' decided by {} with their own resolution: {}{}", open.subject(), by, resolution,
+                base == null ? "" : " (the merge starts from the " + base + " side's file)");
         return decided;
     }
 
@@ -678,10 +700,19 @@ public class ProjectInputService {
 
     /** A decision's work: kept beside the pending import and landed with it (T4-EG: nothing lands while pending). */
     private void decidedWork(String inputId, String line) throws IOException {
+        decidedWork(inputId, line, null);
+    }
+
+    /** One work line; {@code conflictId}, when given, follows it after {@link #WORK_CONFLICT} (T1-GX). */
+    private void decidedWork(String inputId, String line, String conflictId) throws IOException {
         String path = "meta/inputs/" + inputId + WORK_FILE;
         String before = files.exists(path) ? files.readFile(path) : "";
-        files.writeFile(path, before + line.replace('\n', ' ') + "\n");
+        files.writeFile(path, before + line.replace('\n', ' ').replace('\t', ' ')
+                + (conflictId == null ? "" : WORK_CONFLICT + conflictId) + "\n");
     }
+
+    /** T1-GX: separates a work line from the id of the conflict whose decision made it. */
+    static final String WORK_CONFLICT = "\tconflict:";
 
     /**
      * T4-EG slice 4: the kept import enters the goal tree -- its intent as a goal under the root, its own goals unified
@@ -701,7 +732,9 @@ public class ProjectInputService {
             if (tree != null) new GoalUnifier(goals, comparison, goals.specification(), inputId).unify(tree, goalId);
             if (files.exists(dir + WORK_FILE)) {
                 for (String line : files.readFile(dir + WORK_FILE).lines().filter(l -> !l.isBlank()).toList()) {
-                    goals.addDecidedWork(line, inputId);
+                    int at = line.indexOf(WORK_CONFLICT);
+                    if (at < 0) goals.addDecidedWork(line, inputId);
+                    else goals.addDecidedWork(line.substring(0, at), inputId, line.substring(at + WORK_CONFLICT.length()));
                 }
             }
         } catch (IOException e) {
@@ -718,7 +751,8 @@ public class ProjectInputService {
         String kind = open.heldPath() != null ? "a file both projects have"
                 : open.heldLine() != null ? "a requirement the brought project carried, which may not hold here"
                 : "a rule both projects have, with different results";
-        return comparison.options(goals.specification(), intent, kind, open.subject(), open.receiving(), open.other());
+        return comparison.options(goals.specification(), intent, kind, open.subject(), open.receiving(), open.other(),
+                open.heldPath() != null);
     }
 
     /**

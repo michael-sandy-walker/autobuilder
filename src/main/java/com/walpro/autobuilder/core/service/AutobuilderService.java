@@ -2320,9 +2320,16 @@ public class AutobuilderService implements CheckpointableState {
     public com.walpro.autobuilder.goal.purpose.InputEvent decideConflict(
             com.walpro.autobuilder.core.merge.ProjectInputService inputs, String id, String decision, String by,
             String resolution, Boolean suggested) throws IOException {
+        return decideConflict(inputs, id, decision, by, resolution, suggested, null);
+    }
+
+    /** T1-GX: as above, with the side an own merge of a file both projects have starts from (null: a combination). */
+    public com.walpro.autobuilder.goal.purpose.InputEvent decideConflict(
+            com.walpro.autobuilder.core.merge.ProjectInputService inputs, String id, String decision, String by,
+            String resolution, Boolean suggested, String base) throws IOException {
         lock.lock();
         try {
-            var event = inputs.decide(id, decision, by, resolution, suggested);
+            var event = inputs.decide(id, decision, by, resolution, suggested, base);
             if (context != null) {
                 context = context.withPausedReason(null).withGoalExhaustedReason(null)
                         .withCycleResultState(CycleResultState.CONTINUE);

@@ -1127,6 +1127,11 @@ const PHASE = { STARTING: 'starting', SETTING_GOAL: 'setting the goal', DISCOVER
 // What each conflict's own resolution says so far, and the options asked for: kept here, outside the rebuilt HTML.
 const drafts = {};
 const draftOf = id => drafts[id] || (drafts[id] = { open: false, text: '', options: null, asking: false });
+// T1-GX: for a file both projects have, whose file an own merge starts from -- recorded with the decision, never read
+// out of its wording. Unset means this project's file; '' means neither (written anew from both).
+const baseOf = id => { const b = draftOf(id).base; return b === undefined ? 'receiving' : b; };
+const baseLabel = b => b === 'receiving' ? "This project's file" : b === 'input' ? 'What came in' : 'Neither -- written anew from both';
+const isFileConflict = id => { const c = conflicts.find(x => x.id === id); return !!(c && c.heldPath); };
 
 function jobBox() {
   const landed = job.inputs.filter(i => i.status === 'landed').length;
@@ -1315,12 +1320,18 @@ function conflictsHtml() {
       + '<button data-ask="' + esc(c.id) + '"' + (d.asking ? ' disabled' : '') + '>' + (d.asking ? 'Asking...' : 'Ask for options') + '</button></div>'
       + (d.options ? (d.options.length ? d.options.map((o, i) => '<div class="option"><div>' + esc(o.resolution)
           + (o.recommended ? ' <span class="badge rec">recommended</span>' : '')
-          + '<div class="effect">' + esc(o.effect) + '</div>' + (o.recommended && o.why ? '<div class="effect">Why: ' + esc(o.why) + '</div>' : '')
+          + '<div class="effect">' + esc(o.effect) + '</div>' + (file ? '<div class="effect">Starts from: ' + esc(baseLabel(o.base)) + '</div>' : '')
+          + (o.recommended && o.why ? '<div class="effect">Why: ' + esc(o.why) + '</div>' : '')
           + '</div><button data-use="' + esc(c.id) + '" data-i="' + i + '">Use this</button></div>').join('')
           : '<p class="note">The model offered no options; decide in your own words.</p>') : '')
       + (d.open ? '<div class="own"><label style="margin-top:4px">' + esc(file ? 'How to merge the two files' : 'What should hold instead')
           + '</label>' + (d.suggested ? '<div class="suggested">Suggested by the model' + (d.why ? ': ' + esc(d.why) : '') + ' -- review before deciding.</div>' : '')
-          + '<textarea id="own-' + esc(c.id) + '" data-text="' + esc(c.id) + '"></textarea><div class="row">'
+          + '<textarea id="own-' + esc(c.id) + '" data-text="' + esc(c.id) + '"></textarea>'
+          + (file ? '<label style="margin-top:4px">The merged file starts from</label><select data-base="' + esc(c.id) + '">'
+              + ['receiving', 'input', ''].map(v => '<option value="' + v + '"' + (baseOf(c.id) === v ? ' selected' : '') + '>'
+                  + esc(baseLabel(v || null)) + '</option>').join('') + '</select>'
+              + '<div class="note">What that file declares is kept where the merged file lands; the merge may add to it.</div>' : '')
+          + '<div class="row">'
           + '<button data-decide="' + esc(c.id) + '" data-way="own" class="primary">Decide</button>'
           + '<span class="note">It becomes a requirement of this project, and work for the loop.</span></div></div>' : '')
       + '</div>';
@@ -1366,12 +1377,14 @@ function wireConflicts() {
   document.querySelectorAll('[data-use]').forEach(b => b.onclick = () => {
     const d = draftOf(b.dataset.use), o = d.options[Number(b.dataset.i)];
     d.text = o.resolution; d.open = true; d.suggested = !!o.recommended; d.why = o.recommended ? o.why : null;
+    if (o.base !== undefined) d.base = o.base || '';
     d.fromModel = true; rerender();
   });
   document.querySelectorAll('[data-text]').forEach(t => {
     t.value = draftOf(t.dataset.text).text;
     t.oninput = () => { const d = draftOf(t.dataset.text); d.text = t.value; d.suggested = false; d.fromModel = false; };
   });
+  document.querySelectorAll('[data-base]').forEach(sel => sel.onchange = () => { draftOf(sel.dataset.base).base = sel.value; });
   document.querySelectorAll('[data-sel]').forEach(c => c.onchange = () => {
     if (c.checked) selected.add(c.dataset.sel); else selected.delete(c.dataset.sel);
     rerender();
@@ -1406,11 +1419,13 @@ async function runBatch(what) {
       const rec = list.find(o => o.recommended);
       if (!rec) { none++; continue; }
       d.open = true; d.text = rec.resolution; d.suggested = true; d.why = rec.why; d.fromModel = true;
+      if (rec.base !== undefined) d.base = rec.base || '';
       done++;
     } else {
       // T4-EY: whose words the decision is -- the model's (a suggestion or option, unedited) or the operator's.
       const body = { decision: what === 'shown' ? 'own' : what, suggested: what === 'shown' && !!draftOf(id).fromModel };
       if (what === 'shown') body.resolution = draftOf(id).text.trim();
+      if (what === 'shown' && isFileConflict(id)) body.base = baseOf(id);
       const r = await post('/home/run/conflicts/' + encodeURIComponent(id), body);
       if (r.status >= 300) failed++; else { done++; delete drafts[id]; selected.delete(id); }
     }
@@ -1431,6 +1446,7 @@ async function decide(id, way, button) {
   if (way === 'own') {
     body.resolution = draftOf(id).text.trim();
     if (!body.resolution) { toast(false, 'Say what should hold instead.'); return; }
+    if (isFileConflict(id)) body.base = baseOf(id);
   }
   await working(button, 'Deciding...', async () => {
     const r = await post('/home/run/conflicts/' + encodeURIComponent(id), body);

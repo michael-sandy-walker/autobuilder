@@ -26,7 +26,7 @@ import java.util.List;
  */
 public record InputEvent(String id, String kind, String inputId, String subject, String receiving, String other,
                          String heldLine, String heldPath, List<String> replaces, String status, String decision,
-                         String by, Instant at, String resolution, Boolean suggested) {
+                         String by, Instant at, String resolution, Boolean suggested, String base) {
 
     public static final String CORRECTION = "correction";
     public static final String CONFLICT = "conflict";
@@ -67,8 +67,26 @@ public record InputEvent(String id, String kind, String inputId, String subject,
                 resolution, null);
     }
 
+    /** T4-EY: as above, with whose words the decision is; no recorded base. */
+    public InputEvent(String id, String kind, String inputId, String subject, String receiving, String other,
+                      String heldLine, String heldPath, List<String> replaces, String status, String decision,
+                      String by, Instant at, String resolution, Boolean suggested) {
+        this(id, kind, inputId, subject, receiving, other, heldLine, heldPath, replaces, status, decision, by, at,
+                resolution, suggested, null);
+    }
+
     public InputEvent {
         replaces = replaces == null ? List.of() : List.copyOf(replaces);
+    }
+
+    /**
+     * T1-GX: an own resolution of a file both projects have says which side's file the merge starts from --
+     * {@link #FOR_RECEIVING} or {@link #FOR_INPUT} -- or null for a real combination (and on every other decision). The
+     * base side's declarations are then kept where the merged file lands (ResolutionBaseHeuristic), the merge adding to
+     * them. Recorded as a field, never read out of the resolution's wording.
+     */
+    public boolean mergesOnto(String side) {
+        return side != null && side.equals(base) && FOR_OWN.equals(decision) && heldPath != null;
     }
 
     public boolean open() {

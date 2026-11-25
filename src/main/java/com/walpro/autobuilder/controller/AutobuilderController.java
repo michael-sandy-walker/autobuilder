@@ -628,7 +628,7 @@ public class AutobuilderController {
      * with the operator's {@code resolution} -- and by whom.
      */
     /** T4-EY: {@code suggested} -- the decision is the model's suggestion or option taken unedited; null = not said. */
-    public record ConflictDecision(String decision, String by, String resolution, Boolean suggested) {
+    public record ConflictDecision(String decision, String by, String resolution, Boolean suggested, String base) {
     }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -748,7 +748,7 @@ public class AutobuilderController {
         if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(autobuilderService.decideConflict(projectInputService, id, d.decision(),
-                    d.by() == null ? "operator" : d.by(), d.resolution(), d.suggested()));
+                    d.by() == null ? "operator" : d.by(), d.resolution(), d.suggested(), d.base()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (java.io.IOException e) {

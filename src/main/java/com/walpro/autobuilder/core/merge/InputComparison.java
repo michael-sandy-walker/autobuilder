@@ -68,14 +68,19 @@ public class InputComparison {
      * T4-ED: one way a conflict can be resolved, as it would be written down, and what it changes; at most one of a
      * conflict's options is {@code recommended}, with {@code why} in one sentence.
      */
-    public record Option(String resolution, String effect, boolean recommended, String why) {
+    public record Option(String resolution, String effect, boolean recommended, String why, String base) {
         public Option(String resolution, String effect) {
-            this(resolution, effect, false, null);
+            this(resolution, effect, false, null, null);
+        }
+
+        public Option(String resolution, String effect, boolean recommended, String why) {
+            this(resolution, effect, recommended, why, null);
         }
     }
 
     private static final Pattern OPTION = Pattern.compile(
-            "(?m)^\\s*OPTION:\\s*(.+?)\\s*\\|\\s*EFFECT:\\s*(.+?)\\s*(\\|\\s*RECOMMENDED\\W*)?$", Pattern.CASE_INSENSITIVE);
+            "(?m)^\\s*OPTION:\\s*(.+?)\\s*\\|\\s*EFFECT:\\s*(.+?)\\s*(?:\\|\\s*BASE:\\s*(\\w+)\\W*?)?\\s*(\\|\\s*RECOMMENDED\\W*)?$",
+            Pattern.CASE_INSENSITIVE);
     /** The recommendation as a number of its own: a mark at a line's end landed on the WHY line as often as not (field). */
     private static final Pattern RECOMMENDED = Pattern.compile("(?mi)^\\s*RECOMMENDED:\\s*(?:OPTION\\s*)?(\\d+)");
     private static final Pattern WHY = Pattern.compile("(?m)^\\s*WHY:\\s*(.+?)\\s*$");
@@ -89,6 +94,21 @@ public class InputComparison {
      */
     public List<Option> options(String specification, String intent, String kind, String subject, String receiving,
                                 String other) {
+        return options(specification, intent, kind, subject, receiving, other, false);
+    }
+
+    /**
+     * T1-GX: as above; for a file both projects have ({@code aFile}), each option also says whose file the merged file
+     * starts from -- the receiving project's, the brought one's, or neither -- as a field of its own ({@link Option#base},
+     * {@code receiving} / {@code input} / null), so the decision records it and nothing reads it out of the wording.
+     */
+    public List<Option> options(String specification, String intent, String kind, String subject, String receiving,
+                                String other, boolean aFile) {
+        String form = aFile
+                ? "OPTION: <the resolution> | EFFECT: <what it changes> | BASE: <RECEIVING, BROUGHT or NONE>"
+                + "\n\nBASE says whose file the merged file starts from, keeping what that file declares: RECEIVING for the"
+                + " receiving project's, BROUGHT for the brought project's, NONE when it is written anew from both."
+                : "OPTION: <the resolution> | EFFECT: <what it changes>";
         String answer = ask(OPTIONS_SYSTEM, "THE RECEIVING PROJECT IS FOR:\n" + specification
                 + "\n\nANOTHER PROJECT WAS BROUGHT INTO IT, FOR THIS:\n" + intent
                 + "\n\nTHE CONFLICT (" + kind + "): " + subject + "\nTHE RECEIVING PROJECT: " + receiving
@@ -96,15 +116,15 @@ public class InputComparison {
                 + "\n\nList two to four ways to resolve it: keeping the receiving project's side, taking the brought"
                 + " project's, and any combination of the two that makes sense here. Write each resolution as the rule or"
                 + " instruction the merged project should follow, in one sentence, then what choosing it changes for the"
-                + " merged project. One line each, in this form:\n\nOPTION: <the resolution> | EFFECT: <what it changes>"
+                + " merged project. One line each, in this form:\n\n" + form
                 + "\n\nThen say which one option you recommend for this project and the reason it was brought in -- by its number,"
                 + " counting from 1 -- and why, on two lines:\n\nRECOMMENDED: <number>\nWHY: <one sentence>");
         List<Option> found = new ArrayList<>();
         int inline = -1;
         Matcher m = OPTION.matcher(answer);
         while (m.find() && found.size() < 4) {
-            if (m.group(3) != null && inline < 0) inline = found.size();
-            found.add(new Option(m.group(1), m.group(2)));
+            if (m.group(4) != null && inline < 0) inline = found.size();
+            found.add(new Option(m.group(1), m.group(2), false, null, aFile ? baseOf(m.group(3)) : null));
         }
         if (found.isEmpty()) return List.of();
         Matcher why = WHY.matcher(answer);
@@ -124,9 +144,20 @@ public class InputComparison {
         List<Option> out = new ArrayList<>();
         for (int i = 0; i < found.size(); i++) {
             boolean recommended = i == pick;
-            out.add(new Option(found.get(i).resolution(), found.get(i).effect(), recommended, recommended ? reason : null));
+            out.add(new Option(found.get(i).resolution(), found.get(i).effect(), recommended, recommended ? reason : null,
+                    found.get(i).base()));
         }
         return out;
+    }
+
+    /** The BASE field as a decision records it: receiving, input (the brought side), or null. */
+    static String baseOf(String field) {
+        if (field == null) return null;
+        return switch (field.strip().toUpperCase(java.util.Locale.ROOT)) {
+            case "RECEIVING" -> com.walpro.autobuilder.goal.purpose.InputEvent.FOR_RECEIVING;
+            case "BROUGHT" -> com.walpro.autobuilder.goal.purpose.InputEvent.FOR_INPUT;
+            default -> null;
+        };
     }
 
     /** The receiving types that deal with the same concept or rule as {@code source}. */

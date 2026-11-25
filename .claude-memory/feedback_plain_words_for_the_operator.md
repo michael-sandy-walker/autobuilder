@@ -19,3 +19,9 @@ selection reason, because its prompt said "ground every reason in the tickets' o
 read it as the user would and replace every label with what it means. Same family as
 [[feedback-no-internal-ids-in-model-facing-text]] (that one is about prompts the model reads) and
 [[feedback-neutral-vocabulary]].
+
+**2026-11-25, decision ids too:** the user: "Id's like T1-GX#14 are very relative. Only in a specific window, #NR is
+that NR if you know what I mean." A decision id (`T1-GX#14` = Autobuilder's 14th recorded decision on T1-GX; a run
+draft's `2026-11-25_13-15-52#4`) is stable but says nothing without a lookup, and it reads like the walkthrough's
+positional #1..#n. To the operator, name a decision by its date and what it did ("the note Autobuilder added to T1-GX
+on 25 Nov at 12:49"); the id at most in passing.

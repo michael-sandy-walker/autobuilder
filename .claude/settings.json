@@ -23,6 +23,16 @@
             "timeout": 900
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/nudges.py\" --session-start",
+            "statusMessage": "Observatory nudges",
+            "timeout": 15
+          }
+        ]
       }
     ]
   },

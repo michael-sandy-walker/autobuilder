@@ -25,5 +25,6 @@ that NR if you know what I mean." A decision id (`T1-GX#14` = Autobuilder's 14th
 draft's `2026-11-25_13-15-52#4`) is stable but says nothing without a lookup, and it reads like the walkthrough's
 positional #1..#n. To the operator, name a decision by what it did plus its reference in the user's chosen format
 (same day): "Could you write it, e.g., like T1-GX#3, 2026-09-25-12-49-01? Then everybody can pick his favourite
-identifiable part" -- e.g. "the run evidence Autobuilder added to T1-GX (T1-GX#14, 2026-11-25-12-49-58)", local time,
-to the second. The Observatory writes it the same way.
+identifiable part" -- e.g. "the run evidence Autobuilder added to T1-GX (T1-GX#14, 2026-11-25_12-49-58)", local time,
+to the second, an underscore between date and time like the run stamps ("To make things consistent: use an underscore
+between the date and time"). The Observatory writes it the same way.

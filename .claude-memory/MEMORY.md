@@ -140,7 +140,7 @@ Code and design constraints:
 - `feedback_string_consumption_path.md`: no string-scraping for CODE control flow; prose relayed to prompts is fine. (reviewed 2026-07-09)
 Watchers:
 - `feedback_batch_watcher_alarms_on_the_environment.md`: alarm on Neo4j down and <2 GB free; read the bolt port after every suite (Docker Desktop OOM-killed during mvn test). (reviewed 2026-11-16)
-- `feedback_monitor_every_terminal.md`: monitors match EVERY terminal state; pgrep/pkill must not match itself; never pipe a status loop through `uniq` (silent). (reviewed 2026-11-11)
+- `feedback_monitor_every_terminal.md`: monitors match EVERY terminal state; pgrep/pkill must not match itself; never pipe a status loop through `uniq` (silent); kill stale watchers by the files they watch, never by shell-snapshot name (2026-11-25). (reviewed 2026-11-25)
 - `feedback_read_the_reply_before_reporting_state.md`: read every state-changing call's reply and read the state back before reporting it. (reviewed 2026-11-16)
 - `feedback_escalate_unrecoverable_stagnation.md`: detect periodic failure early; same decision while nothing moves = grind. (reviewed 2026-10-19)
 - `feedback_waiter_fires_on_loop_terminal.md`: waiters fire on the LOOP's terminal line. (reviewed 2026-09-24)

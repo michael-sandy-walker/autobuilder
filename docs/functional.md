@@ -393,6 +393,8 @@ budget, and archives and scores the run when it ends (`PREFLIGHT_TARGET=<name> s
 - **In the browser:** `goals.html` shows the goal tree as it changes -- subgoals, their criteria, which are met --
   and can narrate the run aloud; `graph.html` and `graph-explorer.html` show the history in the graph.
 - **Status:** `GET /autobuilder/status` -- the current cycle and goal; `GET /autobuilder/usage` -- model usage.
+- **The Observatory:** its "Target run" view shows the run's cycle, score, merges, current subgoal and latest
+  events on one page ([observatory.md](observatory.md), section 5).
 - **The event log:** `logs/behaviour.ndjson` in the target directory, one structured event per decision (also
   streamed live on `GET /events/behaviour`): which agent ran, what was proposed, what was rejected and why, what
   was merged, each comparison of a change with the project's own tests (`test_delta`), what the stuck layer asked
@@ -483,7 +485,8 @@ proposal. Each such decision is recorded with its reasons and what it read, and 
 disagree or ask, with a reason. Autobuilder carries a review out -- a disagreement retracts a ticket it filed or
 re-opens one it closed, an agreement or question is added to the ticket. The local Observatory
 (`python3 observatory/server.py`, http://127.0.0.1:8090, "Own decisions") shows these decisions, takes the reviews and
-has them carried out at once; technical.md section 18 has the details.
+has them carried out at once. How to use it is in [observatory.md](observatory.md); technical.md section 18 has the
+details.
 
 ---
 

@@ -3,7 +3,8 @@
 backticks must still exist. A rename that orphans the documentation fails here instead of rotting silently,
 which is what happened to README.md and to CLAUDE.md's "scheduled every 60 s".
 
-What is checked, in docs/technical.md and docs/functional.md (configuration.md is generated from the code):
+What is checked, in docs/technical.md, docs/functional.md and docs/observatory.md (configuration.md is generated
+from the code):
   `CamelCase` / `CamelCase.member`   a class of that name under src/main/java or src/main/resources/static
   `autobuilder.*` `llm.*` `spring.*` `server.*` `file.*`   a key the code reads or application.yml sets
                                                            (a trailing .* names a prefix)
@@ -15,7 +16,7 @@ usage: doc_check.py   (exit 1 and a list when something named is gone)
 import os, re, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-DOCS = ['docs/technical.md', 'docs/functional.md']
+DOCS = ['docs/technical.md', 'docs/functional.md', 'docs/observatory.md']
 TICK = re.compile(r'`([^`\n]+)`')
 CAMEL = re.compile(r'^([A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)+)(?:\.[A-Za-z_]\w*)?(?:\(\))?$')
 KEY = re.compile(r'^((?:autobuilder|llm|spring|server|file)\.[a-z0-9.*-]+)(?:=.*)?$')

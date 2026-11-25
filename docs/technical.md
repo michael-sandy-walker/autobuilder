@@ -732,4 +732,4 @@ A Claude session may write a recommendation beside an open decision (`process/re
 operator confirms or changes it, and only then is it a review. The operator can ask for one from the Observatory (a
 nudge, `process/reviews/nudges.ndjson`); sessions are told of waiting nudges at their start and watch for new ones
 with `scripts/nudges.py`. That part is how the people working on Autobuilder review it, not part of what Autobuilder
-does.
+does. Using the Observatory for all this is described in [observatory.md](observatory.md).

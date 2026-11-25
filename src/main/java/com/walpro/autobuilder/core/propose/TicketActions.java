@@ -229,6 +229,18 @@ public final class TicketActions {
             reconsider(e, who, reason, key);
             return Optional.of(retracted);
         }
+        if (assessment.equals("DISAGREE") && e.kind() == DecisionRecord.Kind.TICKET_CLOSED) {
+            // A closure the review disagrees with is undone: the ticket is open again, with the reason on it. It used to be
+            // followed as "withdraws its note" and the ticket stayed [x] (T1-GX#7, 2026-11-25: closed on its stated check,
+            // the review found the change wrong).
+            if (roadmap.find(id).map(t -> t.live()).orElse(true)) return Optional.empty();
+            roadmap.mark(id, ' ', "**" + today() + ", re-opened by " + BY + ": " + who + " disagreed with its closure** (decision `"
+                    + e.id() + "`): " + reason);
+            log.info("T4-FG: re-opened {} after {} disagreed with its closure", id, who);
+            return Optional.of(own.append(null, DecisionRecord.Kind.TICKET_CHANGED, id, List.of(id),
+                    "re-opened " + id + " (marker [ ])", who + " disagreed with the closure: " + reason, List.of(), null,
+                    e.id(), key));
+        }
         String note = switch (assessment) {
             case "DISAGREE" -> "**" + today() + ", " + BY + " withdraws its note of " + e.at().toString().substring(0, 10)
                     + " (decision `" + e.id() + "`): " + who + " disagreed.** " + reason;

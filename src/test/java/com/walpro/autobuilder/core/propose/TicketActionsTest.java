@@ -154,6 +154,27 @@ class TicketActionsTest {
         assertThat(Files.readString(roadmap).split("retracted by Autobuilder", -1)).hasSize(2);
     }
 
+    /** T1-GX#7, 2026-11-25: a closure the review disagrees with re-opens the ticket, once. */
+    @Test
+    void aReviewDisagreeingWithAClosureReopensTheTicket_once(@TempDir Path dir) throws Exception {
+        setUp(dir);
+        assertThat(new RoadmapWriter(roadmap).find("T1-AZ")).get().satisfies(t -> assertThat(t.live()).isFalse());
+        var closed = own.append(null, DecisionRecord.Kind.TICKET_CLOSED, "Autobuilder closed T1-AZ", List.of("T1-AZ"),
+                "closed on the evidence of the final tree", "the check held", List.of(), null, null);
+        review(own, closed.id(), "DISAGREE", "the guard runs on every merge");
+
+        assertThat(actions.followReviews(project, "firestarter")).singleElement().satisfies(e -> {
+            assertThat(e.kind()).isEqualTo(DecisionRecord.Kind.TICKET_CHANGED);
+            assertThat(e.decision()).isEqualTo("re-opened T1-AZ (marker [ ])");
+            assertThat(e.revises()).isEqualTo(closed.id());
+        });
+        assertThat(new RoadmapWriter(roadmap).find("T1-AZ")).get().satisfies(t -> assertThat(t.live()).isTrue());
+        assertThat(Files.readString(roadmap)).contains("re-opened by Autobuilder: the review by Claude disagreed with its closure**"
+                + " (decision `" + closed.id() + "`): the guard runs on every merge");
+        assertThat(Files.readString(roadmap.resolveSibling("roadmap-overview.md"))).contains("- [ ] `T1-AZ`");
+        assertThat(actions.followReviews(project, "firestarter")).isEmpty();
+    }
+
     @Test
     void aQuestionAndAnAgreementAreAppendedToTheTicket(@TempDir Path dir) throws Exception {
         setUp(dir);

@@ -21,7 +21,7 @@
 - [x] `T1-HF` -- the planner was told the codebase does not compile when only a rejected candidate did, and swapped the ticket's work items for build-fix items
 - [~] `T1-HH` -- the package gate called an artifact unable to start because of optional injection points (required = false) and blocked closure on them
 - [r] `T1-HC` -- Loop declared GOAL_FULFILLED on a run that carried PENDING build failures in the stuck ledger and a rejected last build-fix, because the closure path (T2-DR ledger-clear -> T1-DJ relabel) never gates on build/stuck-ledger state.; filed 2026-11-23 by Autobuilder, not yet reviewed
-- [ ] `T1-HB` -- A filing choice Autobuilder makes while carrying out a review can itself never be reviewed
+- [x] `T1-HB` -- A filing choice Autobuilder makes while carrying out a review can itself never be reviewed
 - [r] `T1-GZ` -- Loop declares GOAL_FULFILLED despite 0/23 smoke-test pass rate and no runnable artifact -- the T4-CV entry-point/runnable-artifact gate never fired on the closure path, so a non-booting server was closed as fulfilled.; filed 2026-11-22 by Autobuilder, not yet reviewed
 - [~] `T1-HA` -- A boot-gate "serves" item outlived the observation that answered it (a criterion refuted in the same look kept it open); the loop worked the stale item and broke six loan statuses
 - [r] `T1-GY` -- The loop re-proposes the same "incompatible types: inference variable T has incompatible bounds" edit in MemberController.java and BookController.java until the run ends -- the diagnostic is not read by the extractor, so the steering that should break the loop never fires.; filed 2026-11-22 by Autobuilder, not yet reviewed

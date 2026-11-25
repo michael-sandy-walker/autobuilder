@@ -93,6 +93,34 @@ class ReviewDecisionsTest(unittest.TestCase):
         self.assertNotIn("x#1", ids)
         self.assertIn("T4-ZZ#1", ids)
 
+    def test_a_follow_up_an_investigation_decided_is_a_topic_but_a_mechanical_one_is_not(self):
+        # T1-HB: following a review, a retraction or an appended review note is the review carried out; a finding
+        # appended to a ticket, a new ticket, or a draft left unfiled after a fresh investigation is Autobuilder's choice
+        f = "review of d#1 at 2026-11-23T14:00:00Z"
+        write(os.path.join(self.root, ".claude-memory", "decisions.ndjson"), [
+            {"id": "T4-A#3", "at": "2026-11-23T18:00:00Z", "kind": "TICKET_RETRACTED", "read": [], "follows": f},
+            {"id": "T1-B#4", "at": "2026-11-23T18:01:00Z", "kind": "TICKET_CHANGED", "read": [], "follows": f},
+            {"id": "T1-C#2", "at": "2026-11-23T18:02:00Z", "kind": "TICKET_CHANGED", "read": [], "follows": f,
+             "investigated": True},
+            {"id": "T4-D#1", "at": "2026-11-23T18:03:00Z", "kind": "TICKET_CREATED", "read": [], "follows": f,
+             "investigated": True},
+            {"id": "T1-E#2", "at": "2026-11-23T18:04:00Z", "kind": "TICKET_CHANGED", "read": [], "follows": f,
+             "investigated": None},
+            # written before the field: the shape its path left
+            {"id": "T1-GX#5", "at": "2026-11-23T18:05:00Z", "kind": "TICKET_CHANGED", "follows": f,
+             "read": [{"source": "digest.txt", "line": 14, "text": "t", "holds": True}]},
+            {"id": "T4-F#1", "at": "2026-11-23T18:06:00Z", "kind": "TICKET_CREATED", "read": [], "follows": f}])
+        write(os.path.join(self.root, "data", "p", "meta", "decisions.ndjson"), [
+            {"id": "s#4", "at": "2026-11-23T18:07:00Z", "kind": "DRAFT_INVESTIGATED", "read": [], "follows": f,
+             "investigated": True},
+            {"id": "s#5", "at": "2026-11-23T18:08:00Z", "kind": "DRAFT_INVESTIGATED", "read": [], "follows": f,
+             "investigated": False}])
+        ids = [d["entry"]["id"] for d in rd.open_topics(self.root, self.archive)]
+        for topic in ("T1-C#2", "T4-D#1", "T1-GX#5", "T4-F#1", "s#4"):
+            self.assertIn(topic, ids)
+        for carried_out in ("T4-A#3", "T1-B#4", "T1-E#2", "s#5"):
+            self.assertNotIn(carried_out, ids)
+
 
 if __name__ == "__main__":
     unittest.main()

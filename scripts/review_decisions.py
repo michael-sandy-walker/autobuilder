@@ -91,12 +91,30 @@ def records(root=None, archive=None):
     return out
 
 
+INVESTIGATION_KINDS = ("TICKET_CREATED", "DRAFT_INVESTIGATED")
+
+
+def investigated(entry):
+    """Whether an investigation of a draft (T4-FE) decided what the entry did. Autobuilder records it
+    (`investigated`, T1-HB); an entry written before the field is read by the shape its path left: only an
+    investigation creates a ticket or leaves a draft unfiled, and only it cites what it read -- carrying out a review
+    writes a retraction, a re-opening or an appended note, citing nothing."""
+    if "investigated" in entry:
+        return bool(entry["investigated"])
+    return entry.get("kind") in INVESTIGATION_KINDS or bool(entry.get("read"))
+
+
 def needs_review(entry):
-    """An entry that carries out a review (Autobuilder following one) is reviewed by construction; reviewing it again
-    would start a chain. The operator's own finding (T4-FJ) needs no review either -- what Autobuilder made of it does."""
+    """An entry that carries out a review mechanically (a retraction, a re-opening, an appended review note) is
+    reviewed by construction; reviewing it again would start a chain. One that follows a review but rests on a fresh
+    investigation -- which ticket a finding goes to, a new ticket, none -- is Autobuilder's own choice and is reviewed
+    like any other (T1-HB: `T1-GX#5` appended a finding to an unrelated ticket and was never listed). The operator's
+    own finding (T4-FJ) needs no review either -- what Autobuilder made of it does."""
     if entry.get("kind") == "OPERATOR_FINDING":
         return False
-    return not str(entry.get("follows") or "").startswith("review of ")
+    if not str(entry.get("follows") or "").startswith("review of "):
+        return True
+    return investigated(entry)
 
 
 def load(root=None, archive=None):

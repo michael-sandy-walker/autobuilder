@@ -242,6 +242,41 @@ class TicketActionsTest {
         assertThat(actions.followReviews(project, "firestarter")).isEmpty();
     }
 
+    /**
+     * T1-HB: following a review, what a fresh investigation decided (a ticket made after all, evidence appended to
+     * another ticket, a draft left unfiled) is recorded as investigated, so it is reviewed in its turn; carrying a
+     * review out (a retraction, an appended review note) is not.
+     */
+    @Test
+    void aFollowUpRecordsWhetherAnInvestigationDecidedIt(@TempDir Path dir) throws Exception {
+        setUp(dir);
+        var dropped = checked("DROP", List.of(), "T2 policy");
+        review(project, dropped.id(), "DISAGREE", "the draft is right");
+        var kept = checked("KEEP", List.of(), "T1");
+        var made = actions.act(kept, "firestarter").orElseThrow();
+        assertThat(made.investigated()).isTrue();
+        review(own, made.id(), "DISAGREE", "a duplicate: the evidence belongs on T1-B");
+        next = findings(TicketInvestigator.Outcome.APPEND, "T1-B");
+
+        var followed = actions.followReviews(project, "firestarter");
+
+        assertThat(followed).extracting(DecisionRecord.Entry::kind)
+                .containsExactly(DecisionRecord.Kind.TICKET_RETRACTED, DecisionRecord.Kind.TICKET_CHANGED);
+        assertThat(followed.get(0).investigated()).isNull();   // the retraction carries the review out
+        assertThat(followed.get(1).investigated()).isTrue();   // the dropped draft, appended to T1-B after all
+        var reconsidered = own.entries().stream().filter(e -> e.follows() != null
+                && e.follows().endsWith("(reconsidered)")).findFirst().orElseThrow();
+        assertThat(reconsidered.investigated()).isTrue();      // where the retracted ticket's evidence went
+
+        review(own, followed.get(1).id(), "AGREE", "right ticket");
+        var noted = actions.followReviews(project, "firestarter");
+        assertThat(noted).singleElement().satisfies(e -> {
+            assertThat(e.kind()).isEqualTo(DecisionRecord.Kind.TICKET_CHANGED);
+            assertThat(e.investigated()).isNull();
+        });
+        assertThat(Files.readString(own.file())).contains("\"investigated\":true");
+    }
+
     /** 2026-11-23: a review revised before Autobuilder followed it is followed once, with the newer reason. */
     @Test
     void aRevisedReviewIsNotFollowed_onlyTheRevisionIs(@TempDir Path dir) throws Exception {

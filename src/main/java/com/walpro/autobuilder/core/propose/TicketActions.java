@@ -107,7 +107,7 @@ public final class TicketActions {
             DecisionRecord where = project != null ? project : operator ? own : null;
             if (where != null) {
                 where.append(checked.run(), DecisionRecord.Kind.DRAFT_INVESTIGATED, checked.on(), checked.tickets(),
-                        "stays a proposal: not filed", reason, List.of(), null, revises, follows);
+                        "stays a proposal: not filed", reason, List.of(), null, revises, follows, f != null);
             }
             return Optional.empty();
         }
@@ -127,7 +127,7 @@ public final class TicketActions {
             roadmap.append(id, note);
             log.info("T4-EZ: appended the run's evidence to {}", id);
             return Optional.of(own.append(checked.run(), DecisionRecord.Kind.TICKET_CHANGED, id + ": " + f.title(),
-                    List.of(id), "appended the run's evidence to " + id, why, read, null, revises, follows));
+                    List.of(id), "appended the run's evidence to " + id, why, read, null, revises, follows, true));
         }
         String recurrence = f.outcome() == TicketInvestigator.Outcome.RECURRENCE ? f.ticket() : null;
         List<String> body = new ArrayList<>();
@@ -155,7 +155,7 @@ public final class TicketActions {
         List<String> tickets = recurrence == null ? List.of(id) : List.of(id, recurrence);
         return Optional.of(own.append(checked.run(), DecisionRecord.Kind.TICKET_CREATED, id + ": " + f.title(),
                 tickets, "created " + id + (recurrence == null ? "" : " (a recurrence of " + recurrence + ")"), why,
-                read, null, revises, follows));
+                read, null, revises, follows, true));
     }
 
     private static String cut(String s, int n) {
@@ -271,7 +271,7 @@ public final class TicketActions {
     static DecisionRecord.Entry withReview(DecisionRecord.Entry d, String who, String reason) {
         return new DecisionRecord.Entry(d.id(), d.at(), d.run(), d.kind(), d.on(), d.tickets(), d.decision(),
                 d.why() + "\n\nThe review (" + who + ") disagreed: " + reason, d.read(), d.checker(), d.revises(),
-                d.follows());
+                d.follows(), d.investigated());
     }
 
     private Optional<DecisionRecord.Entry> followDraft(DecisionRecord.Entry draft, DecisionRecord.Review r, String key,

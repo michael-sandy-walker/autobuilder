@@ -74,10 +74,18 @@ public final class DecisionRecord {
 
     /**
      * One decision. {@code tickets}: the roadmap tickets it concerns, by their ids -- the ids Autobuilder, the
-     * Observatory and the sessions working on it share.
+     * Observatory and the sessions working on it share. {@code investigated}: true when an investigation of a draft
+     * (T4-FE) decided what this entry did -- which ticket a finding goes to, a new ticket, or none -- rather than the
+     * entry carrying out a review mechanically (a retraction, a re-opening, an appended review note). An entry that
+     * follows a review stays reviewable when it is investigated (T1-HB); null on entries written before the field.
      */
     public record Entry(String id, Instant at, Run run, Kind kind, String on, List<String> tickets, String decision,
-                        String why, List<Read> read, Check checker, String revises, String follows) {
+                        String why, List<Read> read, Check checker, String revises, String follows, Boolean investigated) {
+        /** An entry no investigation decided. */
+        public Entry(String id, Instant at, Run run, Kind kind, String on, List<String> tickets, String decision,
+                     String why, List<Read> read, Check checker, String revises, String follows) {
+            this(id, at, run, kind, on, tickets, decision, why, read, checker, revises, follows, null);
+        }
     }
 
     /**
@@ -150,12 +158,23 @@ public final class DecisionRecord {
      */
     public synchronized Entry append(Run run, Kind kind, String on, List<String> tickets, String decision, String why,
                                      List<Read> read, Check checker, String revises, String follows) {
+        return append(run, kind, on, tickets, decision, why, read, checker, revises, follows, false);
+    }
+
+    /**
+     * Appends one entry, as above.
+     *
+     * @param investigated whether an investigation of a draft decided it (T4-FE); recorded only when true
+     */
+    public synchronized Entry append(Run run, Kind kind, String on, List<String> tickets, String decision, String why,
+                                     List<Read> read, Check checker, String revises, String follows,
+                                     boolean investigated) {
         boolean onTicket = tickets != null && !tickets.isEmpty() && kind.name().startsWith("TICKET_");
         String prefix = (onTicket ? tickets.get(0) : stamp(run)) + "#";
         long n = entries().stream().filter(x -> x.id() != null && x.id().startsWith(prefix)).count();
         Entry e = new Entry(prefix + (n + 1), Instant.now(), run, kind, on,
                 tickets == null ? List.of() : List.copyOf(tickets), decision, why,
-                read == null ? List.of() : List.copyOf(read), checker, revises, follows);
+                read == null ? List.of() : List.copyOf(read), checker, revises, follows, investigated ? Boolean.TRUE : null);
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(file, MAPPER.writeValueAsString(e) + "\n", StandardCharsets.UTF_8,

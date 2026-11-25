@@ -51,3 +51,5 @@ GOAL_FULFILLED); drivers now refuse an existing prev dir and stop on a failed mv
 and outlived their run). The anchored form that worked: `ps -eo args | grep -q "^/bin/bash scripts/preflight[.]sh live"`.
 
 **2026-11-10/11 (session 33), two more:** (1) a watcher whose status loop was piped through `uniq` stayed SILENT for its whole 30 minutes -- `uniq` emits a line only when a DIFFERENT one follows, so a steady state is never printed; emit the first line unconditionally or drop `uniq`. (2) `pkill -f "t4en_drive.py"` killed the calling shell itself (exit 144), the runbook's self-match trap again; kill by an anchored `ps -eo pid,args | awk '$2 ~ /java$/ && /pattern/'` instead.
+
+**2026-11-25:** killing stale watchers by `pgrep -f <shell-snapshot name>` killed my OWN shell (the current session can share the snapshot); select by the watched FILES (`tail` on old run paths) and kill by pid. And moving a copy out of `data/` moves its `meta/decision-reviews.ndjson` with it: copy those lines beside the run's archive (`~/.autobuilder/run-archive/<stamp>/`) or the reviews read as missing.

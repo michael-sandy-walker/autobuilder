@@ -191,9 +191,11 @@ def obligations(seed_text, sel):
     copy the suite already passes, so the gate alone would let the goal close before any change."""
     import hashlib
     check = ((sel.get('acceptance_check') or {}).get('what') or '').strip()
-    lines = [('The change the ticket asks for is made, and tests added beside the existing ones show it'
-              + (': ' + ' '.join(check.split()) if check else '')),
-             'gate: tests the whole suite passes',
+    # One line per clause of the seed's OBJECTIVE ('the change the ticket asks for, shown by tests you add, with the
+    # whole suite passing'): every obligations file must carry its seed's objective (ObjectiveCoverage).
+    lines = ['The change the ticket asks for' + (': ' + ' '.join(check.split()) if check else ''),
+             'The change is shown by tests you add beside the existing ones',
+             'gate: tests with the whole suite passing',
              "rule: The existing tests are the operator's: do not modify them; add new tests beside them",
              "rule: Keep the project's packages, classes and naming"]
     body = ''.join(l.strip() + '\n' for l in lines if l.strip())

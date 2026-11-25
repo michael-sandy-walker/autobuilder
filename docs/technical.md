@@ -12,7 +12,8 @@ Contents: 1 the shape of the system -- 2 the cycle -- 3 the agents -- 4 what the
 5 from a proposed change to a merged one -- 6 deterministic repairs -- 7 the completion edge -- 8 goals and the
 specification -- 9 brakes, halts and rewind -- 10 starting and resuming a run -- 11 the stuck layer -- 12 the
 model client -- 13 the graph, the trace and what a run keeps -- 14 the REST surface and the browser pages --
-15 profiles and configuration -- 16 tests and the measurement apparatus -- 17 design rules the code follows.
+15 profiles and configuration -- 16 tests and the measurement apparatus -- 17 design rules the code follows --
+18 Autobuilder's own tickets and their review.
 
 ---
 
@@ -702,3 +703,33 @@ These are why the mechanisms above look the way they do.
   are a fallback, and framework names stay out of framework code.
 - **Local model.** Everything is built for a local model: timeouts, output bounds and prompt budgets adapt to the
   endpoint that is actually deployed.
+
+---
+
+## 18. Autobuilder's own tickets and their review
+
+After a run, `ProposeStep` (switched by `autobuilder.propose.at-run-end`) reads the run's digest (`RunDigest`) and
+Autobuilder's roadmap index (`RoadmapIndex`, from `autobuilder.propose.roadmap`), asks `TicketDrafter` for drafts of
+what the run showed to be missing or wrong, and has `DraftChecker` check each against the run's own sources. A kept
+draft is investigated (`TicketInvestigator`: where in Autobuilder's code it comes from and why) and acted on by
+`TicketActions` through `RoadmapWriter`: a ticket filed, evidence appended to an existing one, or the draft left a
+proposal. Every step is an entry in a `DecisionRecord`: the project's (`data/<p>/meta/decisions.ndjson`) for the
+drafts, Autobuilder's own beside the roadmap (`.claude-memory/decisions.ndjson`) for what it did to its tickets. An
+entry says what was decided, why, and what it read.
+
+Nothing waits for a review, but each decision can be reviewed after the fact: AGREE, DISAGREE or QUESTION with a
+reason, appended beside it (`decision-reviews.ndjson`; `scripts/review_decisions.py` from a terminal, the
+Observatory's "Own decisions" view from a browser). `TicketActions.followReviews` carries a review out: an AGREE or
+QUESTION is added to the ticket as a note; a DISAGREE retracts a ticket Autobuilder created, re-opens one it closed,
+withdraws a note it appended, or has a draft looked into again. Each such step is itself an entry naming the review
+it follows, so no review is carried out twice. Reviews are carried out at a run's proposal step, by
+`POST /autobuilder/propose/reviews` on a run context, or offline by `ProposeCommand <project> --follow-reviews`
+(`-` as the project: only the reviews of Autobuilder's own roadmap decisions). The Observatory starts the offline
+command itself after each review it appends, one at a time and never while a run is live. `ProposeCommand - --finding
+<file>` hands Autobuilder an operator's finding to investigate the same way.
+
+A Claude session may write a recommendation beside an open decision (`process/reviews/recommendations.ndjson`); the
+operator confirms or changes it, and only then is it a review. The operator can ask for one from the Observatory (a
+nudge, `process/reviews/nudges.ndjson`); sessions are told of waiting nudges at their start and watch for new ones
+with `scripts/nudges.py`. That part is how the people working on Autobuilder review it, not part of what Autobuilder
+does.

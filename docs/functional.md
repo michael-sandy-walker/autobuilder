@@ -475,6 +475,16 @@ answer -- for example the declarations a type really has, the classes a dependen
 a failing test's calls with the values they returned. That is also where to look before you change the
 specification.
 
+### What Autobuilder decided about itself
+
+After a run Autobuilder also looks at its own part in it: what the run showed to be missing or wrong in Autobuilder,
+written up as drafts, checked, and then filed as tickets on its own roadmap, added to an existing ticket, or left a
+proposal. Each such decision is recorded with its reasons and what it read, and can be reviewed afterwards: agree,
+disagree or ask, with a reason. Autobuilder carries a review out -- a disagreement retracts a ticket it filed or
+re-opens one it closed, an agreement or question is added to the ticket. The local Observatory
+(`python3 observatory/server.py`, http://127.0.0.1:8090, "Own decisions") shows these decisions, takes the reviews and
+has them carried out at once; technical.md section 18 has the details.
+
 ---
 
 ## 8. Worked examples: the toy cases

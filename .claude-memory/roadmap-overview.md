@@ -598,7 +598,7 @@
 - [x] `T5-BO` — The run is narrated and drawn, but neither says what the loop is doing RIGHT NOW: no current file, no criteria on the goal graph, and rewinds happen silently; filed 2026-09-12 from the user's review — six observations kept in ONE ticket because they are one complaint, that the surfaces report state rather than activity. DoD: an operator watching a run can tell, without reading the log, which file is being edited, which criteria the current goal carries, and that a rewind happened, with a path narrated say-ably by ear. The voice is often not active and the cause is not yet established, so that half needs a reproduction before a fix -- CLOSED 2026-11-08 after five listening runs with the user (rewind voice not heard; amended, stated)
 
 ## Tier 6 — Harness & yardsticks (21)
-- [ ] `T6-X` -- a review confirmed in the Observatory is followed by Autobuilder only at its next run or by a session's hand; the confirm should start the follow-up itself
+- [x] `T6-X` -- a review confirmed in the Observatory is followed by Autobuilder only at its next run or by a session's hand; the confirm should start the follow-up itself
 - [ ] `T6-W` -- Preflight lets an adopted run wait 15 minutes for a goal nobody posts
 - [x] `T6-Q` — Does 2026-08-24's work regress the loop? — a paired A/B screening series with N and the decision rule fixed BEFORE the runs — ANSWERED 2026-08-25: no evidence of regression (pairs +4/0/0/+1 against a rule needing ≥3 of 4); ⚠ screened for a LARGE effect only
 - [x] `T6-P` — The yardstick fails a correct artifact for choosing UUID identifiers — nine of twenty-three checks, and the defect is in the suite's own JSON — CLOSED 2026-08-25, proven by booting the artifact

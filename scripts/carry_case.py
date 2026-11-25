@@ -134,7 +134,9 @@ def main():
     open(os.path.join(b, 'module', 'README.md'), 'w').write(
         f"# {o.name}\n\nA part of Autobuilder, cut out at {rev[:10]} for {tid}: "
         + ', '.join(sorted(p.rsplit('/', 1)[1][:-5] for p in allowed)) + '.\n')
-    open(os.path.join(b, 'seed.txt'), 'w').write(seed(sel, ticket, core))
+    seed_text = seed(sel, ticket, core)
+    open(os.path.join(b, 'seed.txt'), 'w').write(seed_text)
+    open(os.path.join(b, 'seed.obligations.txt'), 'w').write(obligations(seed_text, sel))
 
     open(os.path.join(b, 'yardstick'), 'w').write(
         '# T4-DG: the yardstick this target is scored by. One line: <script> [mode]\n'
@@ -175,6 +177,36 @@ def main():
         f"- bootstrap digest: `{toycase_version.digest(o.name)}`\n")
     print(f"CARRY-CUT: {o.name}: {tid} at {rev[:8]}, {len(core)} named, {len(allowed)} main files, "
           f"{len(existing)} existing tests -> {b}")
+
+
+def obligations(seed_text, sel):
+    """The cut's obligations, in the loop's own format (SeedObligationsFile.render), so it reads PRISTINE and the loop's
+    generator never replaces it -- as scripts/seed_from_ticket.py writes them for the ladder.
+
+    Why written here (T4-FM, 2026-11-25): left to the model's split, whether the project's own suite was declared the
+    authority ('gate: tests') varied from run to run -- carry-t1-gw-11-24-22-07 had it, carry-t1-gx-11-25-02-05 did
+    not ('The full suite must pass', unprefixed). Undeclared, nothing ran a change's tests when it was judged
+    (EvaluationTestEvidence, TestRegressionHeuristic and the progress check all wait for the declaration), and that run
+    accepted twelve rewrites of a test file whose cases failed. The stated check stays a binding line: on the untouched
+    copy the suite already passes, so the gate alone would let the goal close before any change."""
+    import hashlib
+    check = ((sel.get('acceptance_check') or {}).get('what') or '').strip()
+    lines = [('The change the ticket asks for is made, and tests added beside the existing ones show it'
+              + (': ' + ' '.join(check.split()) if check else '')),
+             'gate: tests the whole suite passes',
+             "rule: The existing tests are the operator's: do not modify them; add new tests beside them",
+             "rule: Keep the project's packages, classes and naming"]
+    body = ''.join(l.strip() + '\n' for l in lines if l.strip())
+    sha = lambda t: hashlib.sha256(t.encode('utf-8')).hexdigest()
+    return ('# Obligations derived from bootstrap/seed.txt, one per line.\n'
+            '# Edit freely: a hand-edited file is kept, and reported as yours.\n'
+            "# Prefix a line with 'rule:' when it says HOW the work is done rather than something the\n"
+            '# result can be checked for: it still guides the work, but never blocks completion.\n'
+            "# Prefix a line with 'gate: tests' when the project's own test suite answers it: closure then\n"
+            "# takes the test run's verdict instead of asking a model to read the source.\n"
+            '# Written by scripts/carry_case.py: the stated check binds, the suite decides (gate: tests).\n'
+            f'# seed-sha256: {sha(seed_text)}\n'
+            f'# body-sha256: {sha(body)}\n' + body)
 
 
 def write_lists(b, tid, sel, allowed, existing, before):

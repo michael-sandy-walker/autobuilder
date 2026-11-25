@@ -48,6 +48,27 @@ class ProposeStepTest {
         return dir;
     }
 
+    /**
+     * T6-X: the Observatory follows a review at once; a review of one of Autobuilder's own roadmap decisions belongs to
+     * no project, so the follow runs with none (ProposeCommand "-" --follow-reviews) and still finds it.
+     */
+    @Test
+    void reviewsOfTheRoadmapsOwnDecisionsAreFollowedWithNoProject(@TempDir Path dir) throws Exception {
+        Path roadmap = Files.writeString(dir.resolve("roadmap.md"), "## Tier 4\n- [ ] **T4-AA: a thing** body\n");
+        DecisionRecord own = DecisionRecord.besideRoadmap(roadmap);
+        var created = own.append(null, DecisionRecord.Kind.TICKET_CREATED, "T4-AA", List.of("T4-AA"),
+                "created T4-AA", "from a draft", List.of(), null, null);
+        Files.writeString(dir.resolve("decision-reviews.ndjson"), "{\"decision\": \"" + created.id()
+                + "\", \"assessment\": \"QUESTION\", \"reason\": \"which run?\", \"reviewer\": \"operator\","
+                + " \"at\": \"2026-11-25T12:00:00Z\"}\n");
+        ProposeStep s = step(roadmap);
+        ReflectionTestUtils.setField(s, "act", true);
+
+        assertThat(s.followReviews(null)).isEqualTo(1);
+        assertThat(Files.readString(roadmap)).contains("which run?");
+        assertThat(s.followReviews(null)).isZero();
+    }
+
     @Test
     void eachDraftIsCheckedAndRecorded_andTheDigestIsKeptForTheReader(@TempDir Path dir) throws Exception {
         Path p = project(dir.resolve("p"));

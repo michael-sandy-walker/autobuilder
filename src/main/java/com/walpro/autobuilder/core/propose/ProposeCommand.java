@@ -21,7 +21,9 @@ import java.util.Arrays;
  * <pre>java -Dloader.main=com.walpro.autobuilder.core.propose.ProposeCommand -Dautobuilder.log.root=&lt;dir&gt; \
  *      -cp autobuilder.jar org.springframework.boot.loader.launch.PropertiesLauncher &lt;project&gt; [--spring.* ...]</pre>
  *
- * <p>{@code --follow-reviews}: only follow the reviews appended since (T4-EZ), no new proposal.
+ * <p>{@code --follow-reviews}: only follow the reviews appended since (T4-EZ), no new proposal. With "-" as the
+ * project, only the reviews of Autobuilder's own roadmap decisions (T6-X: the Observatory follows a review of one of
+ * those at once, and such a decision belongs to no project).
  *
  * <p>Deliberately not a component, so the application's own scan never picks it up. Exit 0 when the step ran
  * (recorded drafts or "nothing to file"), 1 when it could not, 2 on wrong arguments.
@@ -48,8 +50,8 @@ public class ProposeCommand {
         }
         String[] rest = restList.toArray(String[]::new);
         boolean followOnly = all.contains("--follow-reviews");
-        if (project == null && findingFile == null) {
-            System.err.println("ProposeCommand: '-' as the project only with --finding");
+        if (project == null && findingFile == null && !followOnly) {
+            System.err.println("ProposeCommand: '-' as the project only with --finding or --follow-reviews");
             System.exit(2);
         }
         int code;

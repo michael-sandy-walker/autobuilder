@@ -304,4 +304,47 @@ class TicketActionsTest {
             assertThat(e.follows()).isEqualTo(finding.id());
         });
     }
+
+    /**
+     * 2026-11-25, decision 2026-11-25_02-06-37#2: a review disagreeing with the investigation of an operator's finding
+     * used to be dropped (only a checker's draft was looked for); now the finding is investigated once more, with the
+     * review's reason -- in a project's record and beside the roadmap alike.
+     */
+    @Test
+    void aReviewDisagreeingWithTheInvestigationOfAnOperatorsFinding_investigatesItOnceMore(@TempDir Path dir) throws Exception {
+        setUp(dir);
+        next = findings(TicketInvestigator.Outcome.PROPOSAL, null);
+        var finding = project.append(RUN, DecisionRecord.Kind.OPERATOR_FINDING, "something is still missing", List.of(),
+                ProposeStep.OPERATOR + "{\"title\": \"something is still missing\", \"observed\": \"the test was rewritten 12 times\"}",
+                "the operator's finding", List.of(), new DecisionRecord.Check("OPERATOR", List.of()), null, null);
+        assertThat(actions.act(finding, "carry")).isEmpty();
+        var leftAProposal = project.entries().get(project.entries().size() - 1);
+        assertThat(leftAProposal.kind()).isEqualTo(DecisionRecord.Kind.DRAFT_INVESTIGATED);
+
+        next = findings(TicketInvestigator.Outcome.FILE, null);
+        review(project, leftAProposal.id(), "DISAGREE", "accepted changes never run the tests they add");
+        var made = actions.followReviews(project, "carry");
+
+        assertThat(made).singleElement().satisfies(e -> assertThat(e.kind()).isEqualTo(DecisionRecord.Kind.TICKET_CREATED));
+        assertThat(investigated).last().satisfies(e -> {
+            assertThat(e.kind()).isEqualTo(DecisionRecord.Kind.OPERATOR_FINDING);
+            assertThat(e.why()).contains("disagreed: accepted changes never run the tests they add");
+        });
+        assertThat(actions.followReviews(project, "carry")).isEmpty();
+
+        // beside the roadmap: a finding with no project, its investigation in Autobuilder's own record
+        actions = new TicketActions(new RoadmapWriter(roadmap), own, null, e -> { investigated.add(e); return next; });
+        next = findings(TicketInvestigator.Outcome.PROPOSAL, null);
+        var bare = own.append(new DecisionRecord.Run("autobuilder", null, "2026-11-25T11:00:00+01:00", null, null),
+                DecisionRecord.Kind.OPERATOR_FINDING, "a second idea", List.of(),
+                ProposeStep.OPERATOR + "{\"title\": \"a second idea\", \"observed\": \"x\"}",
+                "the operator's finding", List.of(), new DecisionRecord.Check("OPERATOR", List.of()), null, null);
+        assertThat(actions.act(bare, null)).isEmpty();
+        var ownProposal = own.entries().get(own.entries().size() - 1);
+        int before = investigated.size();
+        review(own, ownProposal.id(), "DISAGREE", "look again");
+        actions.followReviews(null, null);
+        assertThat(investigated).hasSize(before + 1);
+        assertThat(investigated.get(before).id()).isEqualTo(bare.id());
+    }
 }

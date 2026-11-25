@@ -179,7 +179,8 @@ public final class TicketActions {
             String key = key(r);
             if (followed.contains(key) || revised(r, own.reviews())) continue;
             mine.stream().filter(e -> e.id().equals(r.decision())).findFirst()
-                    .flatMap(e -> followOwn(e, r, key)).ifPresent(written::add);
+                    .flatMap(e -> e.kind() == DecisionRecord.Kind.DRAFT_INVESTIGATED
+                            ? followDraft(e, r, key, project) : followOwn(e, r, key)).ifPresent(written::add);
             followed.add(key);
         }
         if (projectRecord != null) {
@@ -277,10 +278,15 @@ public final class TicketActions {
                                                        String project) {
         if (draft.kind() == DecisionRecord.Kind.DRAFT_INVESTIGATED) {
             // the investigation left it a proposal and the review disagrees: investigate once more, with the reason
-            if (!"DISAGREE".equals(r.assessment()) || this.project == null) return Optional.empty();
+            if (!"DISAGREE".equals(r.assessment())) return Optional.empty();
             String source = draft.revises() != null ? draft.revises() : draft.follows();
-            return this.project.entries().stream()
-                    .filter(d -> d.id().equals(source) && d.kind() == DecisionRecord.Kind.DRAFT_CHECKED).findFirst()
+            // What the investigation was of: a checked draft, or an operator's finding from the Observatory (T4-FJ) --
+            // the latter used to match nothing here, so a disagreement with its investigation was dropped in silence
+            // (2026-11-25, decision 2026-11-25_02-06-37#2). A finding with no project is recorded beside the roadmap.
+            return java.util.stream.Stream.concat(this.project == null ? java.util.stream.Stream.empty()
+                            : this.project.entries().stream(), own.entries().stream())
+                    .filter(d -> d.id().equals(source) && (d.kind() == DecisionRecord.Kind.DRAFT_CHECKED
+                            || d.kind() == DecisionRecord.Kind.OPERATOR_FINDING)).findFirst()
                     .flatMap(d -> write(withReview(d, "the review by " + r.reviewer(), r.reason()), project,
                             "the review by " + r.reviewer() + " disagreed with leaving it a proposal: " + r.reason(), key));
         }

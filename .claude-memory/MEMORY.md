@@ -17,7 +17,7 @@ Restamp a line the day you re-check it against its file.
 - `roadmap.md` — backlog and ticket bodies (source of truth). (reviewed 2026-11-26)
 - `tier_definitions.md` — tier meanings. (reviewed 2026-09-08)
 ## Meta / Process (YOU+ME work, not the product)
-- `meta_process.md` — how YOU+ME divide/sequence/staff work; "Model" = which Claude runs a session; M-H: reviews of Autobuilder's decisions, recommendations, nudges (every session watches: SessionStart hook + `scripts/nudges.py --wait`). (reviewed 2026-11-25)
+- `meta_process.md` — how YOU+ME divide/sequence/staff work; "Model" = which Claude runs a session; M-H: reviews of Autobuilder's decisions, recommendations, nudges (every session watches: SessionStart hook + `scripts/nudges.py --wait`); a verdict on a draft judges the checker (2026-11-26). (reviewed 2026-11-26)
 - `refactoring_notes.md` -- review findings per class, not a queue; BEFORE changing a class, read its entry and fold in what fits the ticket. (reviewed 2026-11-21)
 ## Project insights
 Direction and orientation:
@@ -139,7 +139,7 @@ Code and design constraints:
 - `feedback_llm_probes_logs_dynamically.md`: log analysis = an LLM probing iteratively; never code knowing the log format. (reviewed 2026-11-02)
 - `feedback_string_consumption_path.md`: no string-scraping for CODE control flow; prose relayed to prompts is fine. (reviewed 2026-07-09)
 Watchers:
-- `feedback_batch_watcher_alarms_on_the_environment.md`: alarm on Neo4j down and <2 GB free; read the bolt port after every suite (Docker Desktop OOM-killed during mvn test). (reviewed 2026-11-16)
+- `feedback_batch_watcher_alarms_on_the_environment.md`: alarm on Neo4j down and <2 GB free; read the bolt port after every suite (Docker Desktop OOM-killed during mvn test; a Docker Desktop engine restart stops it too, 2026-11-26). (reviewed 2026-11-26)
 - `feedback_monitor_every_terminal.md`: monitors match EVERY terminal state; pgrep/pkill must not match itself; never pipe a status loop through `uniq` (silent); kill stale watchers by the files they watch, never by shell-snapshot name (2026-11-25). (reviewed 2026-11-25)
 - `feedback_read_the_reply_before_reporting_state.md`: read every state-changing call's reply and read the state back before reporting it. (reviewed 2026-11-16)
 - `feedback_escalate_unrecoverable_stagnation.md`: detect periodic failure early; same decision while nothing moves = grind. (reviewed 2026-10-19)

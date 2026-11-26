@@ -20,7 +20,7 @@
 - [x] `T1-HE` -- Java 21 source (a pattern switch) did not parse, so the evolution prompt never showed the file to change; javaparser 3.26.4, one language level
 - [x] `T1-HF` -- the planner was told the codebase does not compile when only a rejected candidate did, and swapped the ticket's work items for build-fix items
 - [~] `T1-HH` -- the package gate called an artifact unable to start because of optional injection points (required = false) and blocked closure on them
-- [ ] `T1-HI` -- an evolution that answered #NoDiff is recorded in the graph as an applied mutation; every reader counting evolutions counts one that changed nothing
+- [x] `T1-HI` -- a #NoDiff evolution is recorded `NO_DIFF` (was an applied mutation); scan A2 reworded; 1,251 old records relabelled with their previous status kept
 - [r] `T1-HC` -- Loop declared GOAL_FULFILLED on a run that carried PENDING build failures in the stuck ledger and a rejected last build-fix, because the closure path (T2-DR ledger-clear -> T1-DJ relabel) never gates on build/stuck-ledger state.; filed 2026-11-23 by Autobuilder, not yet reviewed
 - [x] `T1-HB` -- A filing choice Autobuilder makes while carrying out a review can itself never be reviewed
 - [r] `T1-GZ` -- Loop declares GOAL_FULFILLED despite 0/23 smoke-test pass rate and no runnable artifact -- the T4-CV entry-point/runnable-artifact gate never fired on the closure path, so a non-booting server was closed as fulfilled.; filed 2026-11-22 by Autobuilder, not yet reviewed

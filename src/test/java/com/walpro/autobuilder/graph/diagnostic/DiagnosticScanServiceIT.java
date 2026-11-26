@@ -70,9 +70,13 @@ class DiagnosticScanServiceIT {
         }
     }
 
-    private boolean evaluationWithoutEvolution(String scanningCycle) {
+    private java.util.Optional<DiagnosticMatch> evaluationWithoutChangeMatch(String scanningCycle) {
         return scan.scan("goal-root", SUBGOAL, scanningCycle, 30).matches().stream()
-                .anyMatch(m -> m.diagnosticId().equals("diag_eval_thrashing_no_evo"));
+                .filter(m -> m.diagnosticId().equals("diag_eval_thrashing_no_change")).findFirst();
+    }
+
+    private boolean evaluationWithoutEvolution(String scanningCycle) {
+        return evaluationWithoutChangeMatch(scanningCycle).isPresent();
     }
 
     private void threeEvaluations() {
@@ -88,7 +92,17 @@ class DiagnosticScanServiceIT {
         action("evolution", "NO_DIFF", "cycle-1", "2026-11-18T20:00:00Z");
         action("evolution", "NO_DIFF", "cycle-2", "2026-11-18T20:02:00Z");
         threeEvaluations();
-        assertThat(evaluationWithoutEvolution("cycle-3")).isTrue();
+        DiagnosticMatch match = evaluationWithoutChangeMatch("cycle-3").orElseThrow();
+        // the evolutions ran and answered that nothing needs to change: the finding says that, not "no evolution"
+        assertThat(match.name()).isEqualTo("Repeated evaluation without a proposed change");
+        assertThat(match.observation()).startsWith("evalCount=3, evolutionAnswersWithNoChange=2, lastEval=");
+    }
+
+    @Test
+    void evaluationsWithNoEvolutionAtAll_reportZeroNoChangeAnswers() {
+        threeEvaluations();
+        assertThat(evaluationWithoutChangeMatch("cycle-3").orElseThrow().observation())
+                .startsWith("evalCount=3, evolutionAnswersWithNoChange=0, lastEval=");
     }
 
     @Test

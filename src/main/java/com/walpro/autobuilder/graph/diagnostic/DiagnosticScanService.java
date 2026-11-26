@@ -42,10 +42,12 @@ public class DiagnosticScanService {
         // 2026-11-25 over the whole graph: every alarm A1 still raised after its in-cycle fix (1,774) came from such a
         // settled or soon-judged candidate; none was a candidate left unjudged.
 
-        // A2) Multiple evaluations without evolution (thrash / loop symptom)
-        // T1-HI: an evolution that answered #NoDiff (status NO_DIFF) changed nothing, so it is not an evolution here.
-        // Before, it counted, and A2 could not fire where the loop only answered #NoDiff: over the whole graph
-        // (2026-11-26) A2 had never fired; without the #NoDiff records it fires at 31 evaluations on 11 subgoals.
+        // A2) Multiple evaluations without a proposed change (thrash / loop symptom)
+        // T1-HI: an evolution that answered #NoDiff (status NO_DIFF) ran but proposed nothing, so it does not count as a
+        // change here -- and the finding says so, with how many such answers there were, rather than claiming no
+        // evolution ran. Before, a #NoDiff counted as a change, and A2 could not fire where the loop only answered
+        // #NoDiff: over the whole graph (2026-11-26) A2 had never fired; without them it fires at 31 evaluations on 11
+        // subgoals.
         {
             var row = neo4j.query("""
                 MATCH (ev:Action {type:'evaluation'})
@@ -53,13 +55,16 @@ public class DiagnosticScanService {
                    OR ($scopeGoalId IS NOT NULL AND $scopeGoalId <> '' AND ev.targetsGoalId = $scopeGoalId)
                 WITH count(ev) AS evalCount, max(ev.timestamp) AS lastEvalTs
                 OPTIONAL MATCH (evo:Action {type:'evolution'})
-                WHERE coalesce(evo.status, '') <> 'NO_DIFF'
-                  AND (evo.attemptId = $attemptId
-                   OR ($scopeGoalId IS NOT NULL AND $scopeGoalId <> '' AND evo.targetsGoalId = $scopeGoalId))
-                WITH evalCount, lastEvalTs, count(evo) AS evoCount
-                WHERE evalCount >= 3 AND evoCount = 0
+                WHERE evo.attemptId = $attemptId
+                   OR ($scopeGoalId IS NOT NULL AND $scopeGoalId <> '' AND evo.targetsGoalId = $scopeGoalId)
+                WITH evalCount, lastEvalTs,
+                     sum(CASE WHEN evo IS NOT NULL AND coalesce(evo.status, '') <> 'NO_DIFF' THEN 1 ELSE 0 END) AS changeCount,
+                     sum(CASE WHEN evo.status = 'NO_DIFF' THEN 1 ELSE 0 END) AS noChangeCount
+                WHERE evalCount >= 3 AND changeCount = 0
                 RETURN
-                  'evalCount=' + toString(evalCount) + ', lastEval=' + toString(lastEvalTs) AS observation,
+                  'evalCount=' + toString(evalCount)
+                    + ', evolutionAnswersWithNoChange=' + toString(noChangeCount)
+                    + ', lastEval=' + toString(lastEvalTs) AS observation,
                   CASE WHEN evalCount >= 6 THEN 1.0 ELSE 0.7 END AS rawScore
                 LIMIT 1
                 """)
@@ -73,8 +78,8 @@ public class DiagnosticScanService {
                 double raw = toDouble(row.get("rawScore"), 0.7);
 
                 matches.add(new DiagnosticMatch(
-                        "diag_eval_thrashing_no_evo",
-                        "Repeated evaluation without evolution",
+                        "diag_eval_thrashing_no_change",
+                        "Repeated evaluation without a proposed change",
                         "MEDIUM",
                         clamp01(raw),
                         observation,

@@ -49,9 +49,35 @@ def read(path):
         return f.read()
 
 
-def patch_of(pinned, final, module_files):
-    """The unified diff from the pinned commit to the run's final tree, over src/ only."""
-    fin = sources(final)
+def check_data(case):
+    """T4-FI: the data the stated check reads, as the cut recorded it: {path under the tree: sha-256}."""
+    f = os.path.join(ROOT, 'data', case, 'bootstrap', 'module', 'data.sha256')
+    if not os.path.isfile(f):
+        return {}
+    return {l[66:].strip(): l[:64] for l in open(f) if len(l) > 66}
+
+
+def place_data(case, tree):
+    """The check's data into a whole-repository tree, where the module had it: a test the run wrote reads it there."""
+    src = os.path.join(ROOT, 'data', case, 'bootstrap', 'module', 'data')
+    if os.path.isdir(src):
+        shutil.copytree(src, os.path.join(tree, 'src', 'test', 'resources'), dirs_exist_ok=True)
+
+
+def data_holds(recorded, tree):
+    """Whether every file of the check's data is in the tree with the checksum the cut recorded."""
+    import hashlib
+    for rel, sha in recorded.items():
+        p = os.path.join(tree, rel)
+        if not os.path.isfile(p) or hashlib.sha256(open(p, 'rb').read()).hexdigest() != sha:
+            return False
+    return True
+
+
+def patch_of(pinned, final, module_files, data=()):
+    """The unified diff from the pinned commit to the run's final tree, over src/ only; the check's data is not part of
+    the change (T4-FI)."""
+    fin = {k: v for k, v in sources(final).items() if k not in data}
     changes, chunks = {'modified': [], 'added': [], 'removed': []}, []
     for rel in sorted(fin):
         old = os.path.join(pinned, rel)
@@ -135,7 +161,8 @@ def main():
     pinned_tree(rev, pinned)
     module = [l.strip() for l in open(os.path.join(ROOT, 'data', case, 'bootstrap', 'module', 'files.txt'))
               if l.strip() and not l.startswith('#')]
-    patch, changes = patch_of(pinned, final, module)
+    data = check_data(case)
+    patch, changes = patch_of(pinned, final, module, data)
     patch_path = os.path.join(attempt, 'carry.patch')
     open(patch_path, 'w').write(patch)
     ev['patch'] = {'path': patch_path, 'bytes': len(patch.encode()), **changes}
@@ -145,6 +172,13 @@ def main():
     ev['patch']['applies_to_pinned'] = applies
     if patch and applies:
         subprocess.check_call(['git', 'apply', patch_path], cwd=patched)
+    if data:
+        # what the check ran on: the cut's copies, in both trees, each file's checksum read back from the run's final
+        # tree (unchanged by the run) and from the patched tree
+        place_data(case, pinned)
+        place_data(case, patched)
+        ev['data'] = {'files': len(data), 'paths': (sel.get('acceptance_check') or {}).get('data'),
+                      'unchanged_in_final_tree': data_holds(data, final), 'in_patched_tree': data_holds(data, patched)}
     ev['suite_pinned'], before = suite(pinned, os.path.join(work, 'suite-pinned.log'))
     ev['suite_patched'], after = suite(patched, os.path.join(work, 'suite-patched.log'))
     ev['regressions'] = sorted(k for k, v in before.items() if v == 'pass' and after.get(k) in ('fail', None))

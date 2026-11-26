@@ -88,10 +88,11 @@ public final class CarrySelection {
         }
         m.put("passed_over", passed);
         m.put("files", s.files());
-        Map<String, String> check = new LinkedHashMap<>();
+        Map<String, Object> check = new LinkedHashMap<>();
         check.put("instrument", s.instrument());
         check.put("what", s.what());
         check.put("tree", s.tree());
+        check.put("data", s.data());
         m.put("acceptance_check", check);
         m.put("read", s.read());
         m.put("objections", s.objections());

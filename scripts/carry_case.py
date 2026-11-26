@@ -11,7 +11,12 @@ own words and the check the selection stated are the seed.
 A named file whose closure exceeds --max-closure is not dropped (the ladder drops it): the cut is refused, so the
 attempt records that its ticket could not be cut rather than working on a different change.
 
-usage: carry_case.py <selection.json> <name> [--max-closure N]
+What the stated check reads outside src/ (the selection's acceptance_check.data, T4-FI: recorded run trees under data/,
+untracked, so the commit does not hold them) is copied from disk into bootstrap/module/data/<path>, with each file's
+sha-256 in bootstrap/module/data.sha256; prepare_module_change.sh puts it into the module's src/test/resources/<path>,
+protected like the existing tests. A named path that does not exist, or more than --max-data-mb of it, refuses the cut.
+
+usage: carry_case.py <selection.json> <name> [--max-closure N] [--max-data-mb M]
 exit: 0 cut written, 3 refused (reason on the last line), 2 wrong arguments
 """
 import argparse, datetime, json, os, re, shutil, subprocess, sys, tempfile
@@ -44,6 +49,58 @@ def ticket_text(roadmap, tid):
     return None
 
 
+RESOURCES = 'src/test/resources/'
+
+
+def data_paths(sel):
+    """The paths outside src/ the stated check reads, as the selection names them."""
+    return [d.strip().rstrip('/') for d in ((sel.get('acceptance_check') or {}).get('data') or [])
+            if isinstance(d, str) and d.strip()]
+
+
+def check_data(paths, max_mb):
+    """The reason a cut cannot copy the check's data, or None. Read before anything is written."""
+    total = 0
+    for d in paths:
+        full = os.path.normpath(os.path.join(ROOT, d))
+        if os.path.isabs(d) or not full.startswith(os.path.normpath(ROOT) + os.sep):
+            return f'the stated check reads {d}, which is not a path inside the repository'
+        if d.startswith('src/'):
+            return f'the stated check reads {d}, under src/: name it as a file of the change instead'
+        if not os.path.exists(full):
+            return f'the stated check reads {d}, which does not exist'
+        for f in files_of(full):
+            total += os.path.getsize(f)
+    if total > max_mb * 1024 * 1024:
+        return (f'the data the stated check reads is {total / 1024 / 1024:.1f} MB, more than the {max_mb} MB a copy '
+                f'holds: name the files inside it the check reads')
+    return None
+
+
+def files_of(full):
+    if os.path.isfile(full):
+        return [full]
+    return sorted(os.path.join(dp, f) for dp, _, fs in os.walk(full) for f in fs)
+
+
+def copy_data(paths, b):
+    """Copies each path into bootstrap/module/data/<path> and writes data.sha256 ('<sha>  src/test/resources/<path>'
+    per file). Returns the number of files."""
+    import hashlib
+    lines = []
+    for d in paths:
+        src = os.path.join(ROOT, d)
+        for f in files_of(src):
+            rel = os.path.relpath(f, ROOT).replace(os.sep, '/')
+            dest = os.path.join(b, 'module', 'data', rel)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            shutil.copy2(f, dest)
+            lines.append(f"{hashlib.sha256(open(f, 'rb').read()).hexdigest()}  {RESOURCES}{rel}")
+    if lines:
+        open(os.path.join(b, 'module', 'data.sha256'), 'w').write('\n'.join(sorted(lines, key=lambda l: l[66:])) + '\n')
+    return len(lines)
+
+
 def refuse(reason):
     print(f'CARRY-CUT: refused -- {reason}')
     sys.exit(3)
@@ -62,7 +119,14 @@ def seed(sel, ticket, core):
            '  What will show the change done, as stated before the work began:',
            f"    instrument: {check.get('instrument') or '-'}",
            f"    what it checks: {check.get('what') or '-'}",
-           f"    on which tree: {check.get('tree') or '-'}", '',
+           f"    on which tree: {check.get('tree') or '-'}", '']
+    data = data_paths(sel)
+    if data:
+        out += ['  What the check reads outside the source code is in this project, copied at the same paths under',
+                '  src/test/resources (read-only, like the existing tests):']
+        out += [f'    {RESOURCES}{d}' for d in data]
+        out += ['']
+    out += [
            '  Write the tests the change needs yourself, beside the existing ones. The existing tests must keep',
            '  passing: they are the operator\'s, and if one of them fails, the code is what is wrong.',
            '  Keep the project\'s packages, classes and naming.', '',
@@ -74,6 +138,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument('selection'); a.add_argument('name')
     a.add_argument('--max-closure', type=int, default=400)
+    a.add_argument('--max-data-mb', type=float, default=5)
     o = a.parse_args()
     sel = json.load(open(o.selection))
     if not sel.get('valid'):
@@ -124,10 +189,17 @@ def main():
     for t in tests_named:
         if t not in existing:
             print(f'named by the selection but left out of the cut: {t}', file=sys.stderr)
+    data = data_paths(sel)
+    problem = check_data(data, o.max_data_mb)
+    if problem:
+        refuse(problem)
     b = os.path.join(ROOT, 'data', o.name, 'bootstrap')
     if os.path.exists(b):
         refuse(f'{b} exists; a toy case is versioned, never overwritten')
     os.makedirs(os.path.join(b, 'module'))
+    copied = copy_data(data, b)
+    if data:
+        print(f"the check's data: {copied} file(s) from {', '.join(data)} -> {RESOURCES}", file=sys.stderr)
     open(os.path.join(b, 'origin-rev'), 'w').write(rev + '\n')
     write_lists(b, tid, sel, allowed, existing, before)
     open(os.path.join(b, 'module', 'pom.xml'), 'w').write(lc.module_pom(rev, o.name))
@@ -173,7 +245,9 @@ def main():
         f"# {o.name}\n\n## v1 -- {datetime.date.today().isoformat()}\n\n- reason: generated by scripts/carry_case.py for "
         f"{tid} (decision {sel.get('decision')}) at {rev[:10]}: {len(core)} named class(es), {len(allowed)} main files, "
         f"{len(existing)} existing tests"
-        + (f" ({len(left_out)} left out: they fail on the untouched copy)" if left_out else "") + ".\n"
+        + (f" ({len(left_out)} left out: they fail on the untouched copy)" if left_out else "")
+        + (f"; the check's data: {copied} file(s) from {', '.join(data)}, checksums in module/data.sha256" if data else "")
+        + ".\n"
         f"- bootstrap digest: `{toycase_version.digest(o.name)}`\n")
     print(f"CARRY-CUT: {o.name}: {tid} at {rev[:8]}, {len(core)} named, {len(allowed)} main files, "
           f"{len(existing)} existing tests -> {b}")
@@ -229,11 +303,14 @@ def write_lists(b, tid, sel, allowed, existing, before):
         f"# The cut for {tid} (T4-FG carry-through, attempt {sel.get('attempt')}): main sources around the files the\n"
         f"# selection named and their existing tests, read from git at origin-rev. Generated by scripts/carry_case.py.\n"
         + '\n'.join(allowed + existing) + '\n')
+    data = [RESOURCES + d + ('' if os.path.isfile(os.path.join(ROOT, d)) else '/**') for d in data_paths(sel)]
     open(os.path.join(b, 'protected-paths.txt'), 'w').write(
         '# T4-CQ: paths under output/ the loop may not write, one glob per line.\n'
         '# The existing tests are the operator\'s; the loop may ADD tests.\n' + '\n'.join(existing) + '\n'
         + '# and the test files of the repository the cut does not contain: not the loop\'s to write either.\n'
-        + '\n'.join(others) + '\n')
+        + '\n'.join(others) + '\n'
+        + ('# and the data the stated check reads (T4-FI), copied from the repository at cut time.\n'
+           + '\n'.join(data) + '\n' if data else ''))
 
 
 def baseline(name):

@@ -54,6 +54,9 @@ class TicketSelectorTest {
         PinnedRevision.git(repo, "add", ".");
         PinnedRevision.git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base");
         pinned = PinnedRevision.of(repo, "HEAD");
+        // a recorded run tree: on disk, never committed (T4-FI)
+        Files.createDirectories(repo.resolve("data/run-1/archive/cycle-1"));
+        Files.writeString(repo.resolve("data/run-1/archive/cycle-1/pom.xml"), "<project/>\n");
     }
 
     private static ResponseEntity<ChatResponse> answer(String text) {
@@ -66,7 +69,8 @@ class TicketSelectorTest {
             {"ticket": "T1-AA", "reason": "its DoD is a test",
              "passed_over": [{"ticket": "T1-AB", "reason": "needs a design call first"}],
              "files": ["src/main/java/x/Scan.java"],
-             "acceptance_check": {"instrument": "test", "what": "no match inside the cycle", "tree": "the final tree"}}
+             "acceptance_check": {"instrument": "test", "what": "no match inside the cycle", "tree": "the final tree",
+                                  "data": ["data/run-1/archive/cycle-1/"]}}
             """;
 
     @Test
@@ -100,6 +104,8 @@ class TicketSelectorTest {
         JsonNode file = new ObjectMapper().readTree(dir.resolve("selection.json").toFile());
         assertThat(file.path("pinned").asText()).isEqualTo(pinned.commit());
         assertThat(file.path("decision").asText()).isEqualTo("T1-AA#1");
+        assertThat(file.path("acceptance_check").path("data").get(0).asText()).isEqualTo("data/run-1/archive/cycle-1");
+        assertThat(prompts.get(1)).contains("the files or folders of the repository OUTSIDE src/ that the check reads");
         assertThat(Files.readString(repo.resolve(".claude-memory/roadmap.md")))
                 .contains("  - **" + java.time.LocalDate.now() + ", Autobuilder: selected for a carry-through (T4-ZZ),"
                         + " attempt 2026-11-23_10-00-00, decision `T1-AA#1`, starting from commit `" + pinned.shortCommit());
@@ -111,7 +117,8 @@ class TicketSelectorTest {
         List<String> prompts = new ArrayList<>();
         String bad = """
                 {"ticket": "T1-AC", "reason": "easy", "passed_over": [{"ticket": "T9-XX", "reason": "?"}],
-                 "files": ["src/main/java/x/Gone.java", "pom.xml"], "acceptance_check": {}}
+                 "files": ["src/main/java/x/Gone.java", "pom.xml"],
+                 "acceptance_check": {"data": ["data/run-2/archive", "src/main/java/x", "../elsewhere", "/etc"]}}
                 """;
         when(llm.ask(anyList())).thenAnswer(inv -> {
             List<?> conv = inv.getArgument(0);
@@ -126,7 +133,11 @@ class TicketSelectorTest {
                 "a ticket passed over, T9-XX, is not on the roadmap",
                 "src/main/java/x/Gone.java does not exist at that commit",
                 "pom.xml is not under src/main/java or src/test/java",
-                "no check was named that will show the ticket done");
+                "no check was named that will show the ticket done",
+                "data path data/run-2/archive does not exist in the repository",
+                "data path src/main/java/x is under src/, which the copy holds already: name it under files instead",
+                "data path ../elsewhere is not a path inside the repository",
+                "data path /etc is not a path inside the repository");
         assertThat(prompts).hasSize(3);
         assertThat(prompts.get(2)).contains("Your previous answer did not hold: T1-AC is not open at that commit");
     }

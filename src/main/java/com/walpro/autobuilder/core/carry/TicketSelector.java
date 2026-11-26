@@ -12,6 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -67,13 +69,19 @@ public class TicketSelector {
             - the files of Autobuilder's code your change will touch, as repository paths at that commit (the copy you
               work on is cut around them; name existing files only -- new files come later);
             - what will show the ticket done: the instrument (a test, a replay, or a field run), what it checks, and on
-              which tree it is run.
+              which tree it is run;
+            - the files or folders of the repository OUTSIDE src/ that the check reads (recorded run trees under data/,
+              for example), as repository paths, under "data". The copy holds source files only; these are copied into
+              its test resources at the same path, so a test can read them there. Name the smallest paths that hold
+              what the check reads -- a run's whole folder carries its logs and checkpoints. An empty list when the
+              check reads nothing outside src/.
             {objections}
             Answer with JSON only:
             {"ticket": "<id>", "reason": "...",
              "passed_over": [{"ticket": "<id>", "reason": "..."}],
              "files": ["src/main/java/..."],
-             "acceptance_check": {"instrument": "test | replay | field run", "what": "...", "tree": "..."}}
+             "acceptance_check": {"instrument": "test | replay | field run", "what": "...", "tree": "...",
+                                  "data": ["data/..."]}}
 
             === THE RULE: TICKET {rule} ===
             {ruleText}
@@ -95,8 +103,8 @@ public class TicketSelector {
 
     /** The model's choice as checked. {@code objections} empty = it holds structurally. */
     public record Selection(String ticket, String reason, List<Passed> passedOver, List<String> files,
-                            String instrument, String what, String tree, List<String> read, List<String> objections,
-                            String answer) {
+                            String instrument, String what, String tree, List<String> data, List<String> read,
+                            List<String> objections, String answer) {
         public boolean valid() {
             return ticket != null && objections.isEmpty();
         }
@@ -208,7 +216,7 @@ public class TicketSelector {
     static Selection parse(String answer, List<String> read) {
         JsonNode root = json(answer);
         if (root == null) {
-            return new Selection(null, null, List.of(), List.of(), null, null, null, read,
+            return new Selection(null, null, List.of(), List.of(), null, null, null, List.of(), read,
                     List.of("the answer is not the JSON asked for"), answer);
         }
         List<Passed> passed = new ArrayList<>();
@@ -218,8 +226,12 @@ public class TicketSelector {
         List<String> files = new ArrayList<>();
         for (JsonNode f : root.path("files")) if (f.isTextual() && !f.asText().isBlank()) files.add(f.asText().strip());
         JsonNode c = root.path("acceptance_check");
+        List<String> data = new ArrayList<>();
+        for (JsonNode d : c.path("data")) {
+            if (d.isTextual() && !d.asText().isBlank()) data.add(d.asText().strip().replaceAll("/+$", ""));
+        }
         return new Selection(text(root, "ticket"), text(root, "reason"), passed, files, text(c, "instrument"),
-                text(c, "what"), text(c, "tree"), read, List.of(), answer);
+                text(c, "what"), text(c, "tree"), data, read, List.of(), answer);
     }
 
     /** The structural checks; the objections are worded for the model, which gets them back on a retry. */
@@ -251,8 +263,21 @@ public class TicketSelector {
             }
         }
         if (s.what() == null || s.what().isBlank()) obj.add("no check was named that will show the ticket done");
+        // T4-FI: what the check reads outside src/ is copied from disk at cut time (recorded run trees are untracked, so
+        // the commit does not hold them); a path that is not there now could not be copied, and the cut would refuse.
+        Path root = pinned.repo().toAbsolutePath().normalize();
+        for (String d : s.data()) {
+            Path p = root.resolve(d).normalize();
+            if (d.startsWith("/") || !p.startsWith(root) || p.equals(root)) {
+                obj.add("data path " + d + " is not a path inside the repository");
+            } else if (d.startsWith("src/")) {
+                obj.add("data path " + d + " is under src/, which the copy holds already: name it under files instead");
+            } else if (!Files.exists(p)) {
+                obj.add("data path " + d + " does not exist in the repository");
+            }
+        }
         return new Selection(s.ticket(), s.reason(), s.passedOver(), s.files(), s.instrument(), s.what(), s.tree(),
-                s.read(), obj, s.answer());
+                s.data(), s.read(), obj, s.answer());
     }
 
     private String ask(String role, String prompt) {

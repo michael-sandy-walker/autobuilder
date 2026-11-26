@@ -23,4 +23,7 @@ mkdir -p "$DEST/src/main/java" "$DEST/src/test"   # a new project (no files.txt 
 # A withheld case (T6-U) keeps its specification in bootstrap/withheld, which the loop never sees; bootstrap/spec,
 # when present, then holds only existing tests the commit changed.
 [ -d "$B/spec/src/test" ] && cp -a "$B/spec/src/test/." "$DEST/src/test/"
+# A carry-through's stated check may read data from outside src/ (T4-FI: bootstrap/module/data, copied from the
+# repository at cut time); it goes to the test resources at the same paths.
+if [ -d "$B/module/data" ]; then mkdir -p "$DEST/src/test/resources"; cp -a "$B/module/data/." "$DEST/src/test/resources/"; fi
 echo "prepared $TGT: $(find "$DEST/src/test" -name '*.java' | wc -l) test sources into $DEST"

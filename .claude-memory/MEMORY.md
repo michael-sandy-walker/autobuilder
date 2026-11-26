@@ -100,7 +100,7 @@ How to work:
 Evidence discipline:
 - `feedback_baseline_before_accuracy.md`: four ways a predictor-hunt lies. (reviewed 2026-09-10)
 - `feedback_verify_population_before_claim.md`: scan the full corpus before all/most/never. (reviewed 2026-07-09)
-- `feedback_grep_the_behaviour_not_the_name.md`: test a predicate on a known positive before reporting zero. (reviewed 2026-09-13)
+- `feedback_grep_the_behaviour_not_the_name.md`: test a predicate on a known positive before reporting zero; on self-cut targets prompts quote our source -- grep the logger-prefixed line (2026-11-26). (reviewed 2026-11-26)
 - `feedback_count_events_not_log_lines.md`: count the EVENT, not lines mentioning it. (reviewed 2026-08-01)
 - `feedback_dont_group_defects_by_vocabulary.md`: a shared description is not a shared cause. (reviewed 2026-08-29)
 - `feedback_compare_against_the_last_good_build.md`: compare to the last GOOD build; name it in the batch header. (reviewed 2026-10-11)

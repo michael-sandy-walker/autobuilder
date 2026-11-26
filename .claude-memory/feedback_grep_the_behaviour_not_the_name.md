@@ -51,3 +51,11 @@ of a string is the weakest evidence in the repo and it keeps getting reported as
   these" is a finding; "it never fired" is a guess.
 - Related: [[feedback-count-events-not-log-lines]] (counting the record instead of the event) and
   [[feedback-verify-population-before-claim]] (the corpus behind an all/most/never claim).
+
+**2026-11-26 (T1-HI regression batch): the false POSITIVE twin.** On a target cut from Autobuilder itself (edit-hunks*,
+the carry-throughs, ladder cases), the prompts quote Autobuilder's own source, so a log-message grep also matches the
+`log.info("...")` line inside a prompt. "contains #NoDiff" counted 25-30 per edit-hunks run; by the logger line
+(`EvolutionResponseParser - Evolution response contains #NoDiff`, distinct timestamps) it is about 0 -- and I picked
+the case for a field check on the wrong number (run `2026-11-26_18-02-00`: 0 answers). **How to apply:** grep a log
+event by its logger-prefixed form, count distinct timestamps (the parser logs one answer twice), and check one hit in
+context before ranking cases by it.

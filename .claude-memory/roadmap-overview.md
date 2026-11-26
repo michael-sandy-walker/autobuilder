@@ -600,7 +600,7 @@
 
 ## Tier 6 — Harness & yardsticks (21)
 - [x] `T6-X` -- a review confirmed in the Observatory is followed by Autobuilder only at its next run or by a session's hand; the confirm should start the follow-up itself
-- [~] `T6-Y` -- a review that agrees with a draft writes nothing: its ticket notes and the checker's agreement never reach the roadmap
+- [x] `T6-Y` -- a review that agrees with a draft writes nothing: its ticket notes and the checker's agreement never reach the roadmap
 - [x] `T6-W` -- Preflight lets an adopted run wait 15 minutes for a goal nobody posts
 - [x] `T6-Q` — Does 2026-08-24's work regress the loop? — a paired A/B screening series with N and the decision rule fixed BEFORE the runs — ANSWERED 2026-08-25: no evidence of regression (pairs +4/0/0/+1 against a rule needing ≥3 of 4); ⚠ screened for a LARGE effect only
 - [x] `T6-P` — The yardstick fails a correct artifact for choosing UUID identifiers — nine of twenty-three checks, and the defect is in the suite's own JSON — CLOSED 2026-08-25, proven by booting the artifact

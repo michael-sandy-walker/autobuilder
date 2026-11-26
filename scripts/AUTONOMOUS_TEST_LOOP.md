@@ -56,6 +56,7 @@ while work remains:
 | GOAL_EXHAUSTED | <20/23 | honest give-up | record blocker from GoalStack.json; continue |
 | PAUSED / deadline | any | brake or slow run | record; continue |
 | jvm-died / silent-* | any | infrastructure failure | STOP — report console.log tail |
+| waiting-for-goal | any | adopted target got no goal (no seed, or the post failed: `post-goal.log`) | STOP — fix the setup |
 
 **Smoke `boot-failed` or `artifact-build-failed` with terminal=GOAL_FULFILLED is always a
 false completion. STOP and report.**

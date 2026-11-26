@@ -113,6 +113,9 @@ while [ "$run_no" -lt "$MAX_RUNS" ]; do
             finish "FULFILLED" "$run_no" ;;
         model-unavailable|jvm-died*|silent-*)
             finish "ENVIRONMENT" "$run_no" ;;
+        waiting-for-goal)
+            # T6-W: an adopted target whose goal never came (no seed, or the post failed) -- the setup, not the loop.
+            finish "NO-GOAL" "$run_no" ;;
     esac
     if grep -q "ABANDONED" "$run_dir/ABANDONED.txt" 2>/dev/null; then
         finish "ENVIRONMENT" "$run_no"

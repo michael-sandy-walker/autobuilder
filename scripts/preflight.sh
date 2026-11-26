@@ -160,6 +160,17 @@ post_rewind_log() {
 }
 # The loop halts in one place, and says so there, after the rewind was declined (AutobuilderService).
 loop_halted() { post_rewind_log "$1" | grep -q 'System is paused (cycle'; }
+# T6-W: true when the run on target dir $1 says it is waiting for a goal (an adopted tree with no goal, T4-CQ).
+# The target path in the answer keeps another app on the port from being taken for this run.
+awaiting_goal() {
+    curl -s -m 10 "http://localhost:8081/autobuilder/start-state" 2>/dev/null | python3 -c "
+import sys, json
+try:
+    s = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+sys.exit(0 if s.get('awaitingGoal') is True and s.get('targetPath') == sys.argv[1] else 1)" "$(cd "$1" && pwd)"
+}
 
 build_boot_smoke() {
     local tree="$1" port="$2" tag="$3"
@@ -332,8 +343,47 @@ run_live() {
     pid=$!
     echo "$pid" > "$run_dir/jvm.pid"   # scripts/stop_run.sh stops the run by this pid, and says so in STOPPED.txt
     say "pid $pid — run_dir $run_dir"
+    # T6-W: an adopted tree with no goal waits for one (T4-CQ). Three runs held the machine 15 minutes each and ended
+    # silent with zero cycles because nobody posted it (2026-11-04_15-46-47, 2026-11-15_23-24-24, 2026-11-22_21-34-53).
+    # So: a target with a tracked seed gets its seed posted here (scripts/post_adopted_goal.sh, output in post-goal.log);
+    # PREFLIGHT_GOAL_BY_OPERATOR=1 leaves the goal to the operator as before; with neither, or once the post has
+    # failed, a run still waiting for its goal ends as "waiting-for-goal" within two minutes.
+    local goal_by="" poster=""
+    if [[ " ${PREFLIGHT_EXTRA_FLAGS:-} " == *" --autobuilder.start.mode=ADOPT_PROJECT "* ]]; then
+        if [ "${PREFLIGHT_GOAL_BY_OPERATOR:-0}" = 1 ]; then
+            goal_by="operator"
+        elif [ -f "$target/bootstrap/seed.txt" ]; then
+            goal_by="seed"
+            ( "$REPO/scripts/post_adopted_goal.sh" "$target_name" "$target/bootstrap/seed.txt" > "$run_dir/post-goal.log" 2>&1
+              echo $? > "$run_dir/post-goal.exit" ) &
+            poster=$!
+        else
+            goal_by="nobody"
+        fi
+        say "adopted run: goal_by=$goal_by (seed = preflight posts bootstrap/seed.txt, log post-goal.log)"
+        echo "goal_by=$goal_by" >> "$run_dir/target.txt"
+    fi
+    # The goal can no longer arrive: nobody posts it, or the post ended without setting it.
+    no_goal_coming() {
+        case "$goal_by" in
+            nobody) return 0 ;;
+            seed) [ -f "$run_dir/post-goal.exit" ] && [ "$(cat "$run_dir/post-goal.exit")" != 0 ] ;;
+            *) return 1 ;;
+        esac
+    }
     sleep 30
     kill -0 "$pid" 2>/dev/null || { FAILURES+=("jvm-died-at-startup (see $run_dir/console.log)"); fail_out; }
+    local terminal="deadline"
+    if [ "$goal_by" = nobody ]; then
+        # Bounded so the whole wait stays under two minutes from launch; an app that has a goal, or is still booting
+        # by then, goes on into the watch below, which checks again every minute.
+        local goal_wait_end=$(( $(date +%s) + 80 ))
+        while [ "$(date +%s)" -lt "$goal_wait_end" ]; do
+            awaiting_goal "$target" && { terminal="waiting-for-goal"; break; }
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 5
+        done
+    fi
 
     # G3: resolve THIS run's log files (newest matching the launch window), not the unsuffixed pair.
     local applog behlog
@@ -342,9 +392,10 @@ run_live() {
     say "live logs: $applog / $behlog"
 
     t_end=$(( $(date +%s) + minutes * 60 ))
-    local terminal="deadline"
+    [ "$terminal" = "waiting-for-goal" ] && t_end=0
     while [ "$(date +%s)" -lt "$t_end" ]; do
         sleep 60
+        if [ -n "$goal_by" ] && no_goal_coming && awaiting_goal "$target"; then terminal="waiting-for-goal"; break; fi
         # A JVM stopped on purpose (scripts/stop_run.sh writes STOPPED.txt first) is recorded as stopped, not died.
         kill -0 "$pid" 2>/dev/null || { if [ -f "$run_dir/STOPPED.txt" ]; then terminal="jvm-stopped"; else terminal="jvm-died"; fi; break; }
         if own_log "$applog" | grep -qE 'Result: GOAL_FULFILLED|root .* marked COMPLETED'; then
@@ -465,6 +516,8 @@ run_live() {
     # T4-CD slice 2: capture the run end report (terminal self-description) when one was written
     cp "$target"/meta/run-end-report.json "$run_dir/" 2>/dev/null
     kill "$pid" 2>/dev/null; sleep 5; kill -9 "$pid" 2>/dev/null
+    # T6-W: a goal post still waiting must not outlive its run and post into the next one on the same port.
+    [ -n "$poster" ] && { pkill -P "$poster" 2>/dev/null; kill "$poster" 2>/dev/null; }
 
     # T5-BD: capture the graph's current content alongside the log/GoalStack/output run_dir —
     # the primary store (Neo4j) was being silently overwritten by the next run with nothing

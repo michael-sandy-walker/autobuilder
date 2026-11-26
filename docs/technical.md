@@ -677,7 +677,9 @@ Every configuration key the code reads, with its default and the class reading i
   prepares its pristine tree and `scripts/smoke_ladder_case.sh` scores it.
 - **Runs** are driven by `scripts/preflight.sh` (build, launch, archive, score) and cut early by
   `scripts/early_stop.sh` when the score stops moving; every run is archived with its logs, goal state, artifact and
-  summary. `scripts/post_adopted_goal.sh` posts an adopted target's goal.
+  summary. For an adopted target preflight posts `bootstrap/seed.txt` through `scripts/post_adopted_goal.sh` itself
+  (`PREFLIGHT_GOAL_BY_OPERATOR=1` to post by hand) and ends a run still waiting for a goal that cannot come as
+  `waiting-for-goal`.
 - **Replay** instead of new runs where possible: a recorded run's model answers can be replayed
   (`LlmExchangeRecorder`), a run's tree frozen and a cycle's input replayed (`scripts/freeze_scenario.sh`), and the
   archive re-read for one decision (for example `scripts/test_delta_replay.py`, `scripts/closure_replay_prep.py`).

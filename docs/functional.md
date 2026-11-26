@@ -383,7 +383,9 @@ digest of every file, so "nothing else was changed" can later be proven, not gue
 
 `scripts/preflight.sh` does all of this for a target under `data/` -- builds Autobuilder, starts it with a time
 budget, and archives and scores the run when it ends (`PREFLIGHT_TARGET=<name> scripts/preflight.sh live 60`).
-`scripts/post_adopted_goal.sh <name> <goal-file>` posts the goal of an adopted project once it is ready, and
+For an adopted project with a seed, preflight posts the seed as the goal itself once the project is ready
+(`PREFLIGHT_GOAL_BY_OPERATOR=1` leaves it to you, for example with `scripts/post_adopted_goal.sh <name> <goal-file>`);
+an adopted run whose goal cannot come -- no seed, or the post failed -- ends as `waiting-for-goal` within two minutes.
 `scripts/early_stop.sh` started beside a run pauses it when its score stops moving.
 
 ---

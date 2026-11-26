@@ -60,14 +60,13 @@ grep -q '^CARRY-CUT: refused' "$DIR/cut.out" && stop_with "the cut was refused -
     || stop_with "the cut's tree could not be prepared (see prepare.out)"
 
 # 3. run: adopted, its goal the case's seed, as every change target runs
+# (T6-W: preflight posts the seed of an adopted target itself; its answer lands in the run's post-goal.log, copied
+# here as goal.out.)
 PREFLIGHT_TARGET="$CASE" PREFLIGHT_EXTRA_FLAGS="--autobuilder.start.mode=ADOPT_PROJECT" \
-    "$REPO/scripts/preflight.sh" live "$MINUTES" > "$DIR/preflight.log" 2>&1 &
-PF=$!
-"$REPO/scripts/post_adopted_goal.sh" "$CASE" "$REPO/data/$CASE/bootstrap/seed.txt" > "$DIR/goal.out" 2>&1 \
-    || say "the goal step did not confirm (see goal.out); the run will be judged as it ends"
-wait $PF
+    "$REPO/scripts/preflight.sh" live "$MINUTES" > "$DIR/preflight.log" 2>&1
 STAMP=$(grep -o 'run_dir /tmp/preflight_runs/[0-9_-]*' "$DIR/preflight.log" | head -1 | awk -F/ '{print $NF}')
 [ -n "$STAMP" ] || stop_with "preflight named no run (see preflight.log)"
+cp "/tmp/preflight_runs/$STAMP/post-goal.log" "$DIR/goal.out" 2>/dev/null
 echo "$STAMP" > "$DIR/run.txt"
 say "run $STAMP: $(tail -1 "$DIR/preflight.log")"
 # run -> ticket: the run's archive names the attempt and the ticket it worked for

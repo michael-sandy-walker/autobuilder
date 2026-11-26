@@ -19,8 +19,10 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * T1-GW: the analysis scans from inside a cycle -- after its evolution, before its evaluation. An evaluation that has
- * not run yet in THIS cycle is not missing; one an earlier cycle never got is. In Cypher, so tested on a real graph.
+ * T1-GW: the scan no longer reports an evaluation as missing after an evolution. Inside a cycle the evaluation is
+ * simply next; across cycles the engine itself keeps an unjudged candidate in evaluation (from the cycle's own state),
+ * and the graph does not record the outcomes that settle one without an evaluation (#NoDiff, a refused repeat). In
+ * Cypher, so tested on a real graph.
  */
 @Testcontainers
 @SpringBootTest
@@ -75,11 +77,13 @@ class DiagnosticScanServiceIT {
     }
 
     @Test
-    void anEarlierCyclesEvolution_neverEvaluated_isStillAMissingEvaluation() {
+    void anEarlierCyclesEvolution_withNoEvaluationRecorded_isNotReportedEither() {
+        // what the graph shows after an evolution that answered #NoDiff, or a repeat refused without a new evaluation:
+        // the candidate is settled, the engine knows it, the graph has no evaluation action for it
         action("evaluation", "cycle-0", "2026-11-18T19:55:00Z");
-        action("evolution", "cycle-1", "2026-11-18T20:00:00Z"); // cycle-1 ended without an evaluation
+        action("evolution", "cycle-1", "2026-11-18T20:00:00Z");
         action("evolution", "cycle-2", "2026-11-18T20:05:00Z");
-        assertThat(missingEvaluation("cycle-2")).isTrue();
+        assertThat(missingEvaluation("cycle-2")).isFalse();
     }
 
     @Test

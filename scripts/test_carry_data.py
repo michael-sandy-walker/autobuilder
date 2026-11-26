@@ -70,5 +70,39 @@ class CarryDataTest(unittest.TestCase):
                                                         ['src/main/java/x/A.java']))
 
 
+    def test_the_protected_paths_hold_each_data_path_a_folder_as_a_glob_a_file_as_itself(self):
+        sel = {'attempt': 'a', 'files': ['src/main/java/x/A.java'],
+               'acceptance_check': {'data': ['data/run/archive/cycle-1', 'data/run/mutations/cycle-2/app/pom.xml']}}
+        b = os.path.join(self.root, 'data', 'case', 'bootstrap')
+        os.makedirs(os.path.join(b, 'module'))
+        before = type('Tree', (), {'paths': ['src/test/java/x/ATest.java']})()
+        cut.write_lists(b, 'T1-AA', sel, ['src/main/java/x/A.java'], ['src/test/java/x/ATest.java'], before)
+        lines = open(os.path.join(b, 'protected-paths.txt')).read().splitlines()
+        self.assertIn('src/test/java/x/ATest.java', lines)
+        self.assertIn('src/test/resources/data/run/archive/cycle-1/**', lines)
+        self.assertIn('src/test/resources/data/run/mutations/cycle-2/app/pom.xml', lines)
+        # without data, nothing about it is written
+        cut.write_lists(b, 'T1-AA', {'attempt': 'a', 'files': []}, [], [], before)
+        self.assertNotIn('resources', open(os.path.join(b, 'protected-paths.txt')).read())
+
+    def test_the_prepared_module_holds_the_data_in_its_test_resources(self):
+        import shutil, subprocess
+        here = os.path.dirname(os.path.abspath(__file__))
+        os.makedirs(os.path.join(self.root, 'scripts'))
+        shutil.copy2(os.path.join(here, 'prepare_module_change.sh'), os.path.join(self.root, 'scripts'))
+        b = os.path.join(self.root, 'data', 'case', 'bootstrap')
+        write(os.path.join(b, 'origin-rev'), 'HEAD\n')
+        write(os.path.join(b, 'module', 'files.txt'), '# no source files\n')
+        write(os.path.join(b, 'module', 'pom.xml'), '<project/>\n')
+        write(os.path.join(b, 'module', 'README.md'), '# case\n')
+        cut.copy_data(['data/run/archive/cycle-1'], b)
+        dest = os.path.join(self.root, 'tree')
+        r = subprocess.run([os.path.join(self.root, 'scripts', 'prepare_module_change.sh'), 'case', dest],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(conclude.data_holds(conclude.check_data('case'), dest))
+        self.assertTrue(os.path.isfile(os.path.join(dest, 'src/test/resources/data/run/archive/cycle-1/app/pom.xml')))
+
+
 if __name__ == '__main__':
     unittest.main()

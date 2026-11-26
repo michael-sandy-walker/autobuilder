@@ -329,6 +329,12 @@ public class ExecutionEligibilityExplainer {
             // Require that evolution actually ran under this attempt. Without a corresponding
             // evolution, an ACCEPTED evaluation is a phantom state (e.g. a meta-step re-evaluation
             // of a stale diff) and must not block the next evolution attempt.
+            // T1-HI: an evolution that answered #NoDiff (status NO_DIFF) still counts here, deliberately. Its ACCEPTED
+            // evaluation is a real verdict on the current output, not a phantom of a stale diff, and the block below
+            // also needs ACCEPTED variants on disk -- which a #NoDiff never writes, so any found belong to an earlier
+            // attempt of this subgoal and are merge's to take before a new evolution. Measured 2026-11-26: 443 attempts
+            // end on a #NoDiff with an ACCEPTED evaluation and no merge; not counting it would let evolution run over
+            // such variants.
             boolean evolved = snapshot.lastEvolution() != null;
 
             boolean accepted = snapshot.lastEvaluation() != null

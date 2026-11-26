@@ -134,6 +134,33 @@ class RecurringCriticalHeuristicsTest {
         assertThat(output).doesNotContain("Recurring Heuristic Warnings");
     }
 
+    // --- T1-HI: an evolution that answered #NoDiff is shown as what it was -------------------
+
+    @Test
+    void llmBlock_namesANoDiffLastEvolution_andDefinesIt() {
+        OrchestrationSnapshot snap = OrchestrationSnapshot.fromRow("g", "s", java.util.Map.of(
+                "attemptId", "attempt-1", "evoActionId", "evo-1", "evoStatus", "NO_DIFF", "evoTs", "t1",
+                "recentActions", List.of(java.util.Map.of("id", "evo-1", "type", "evolution", "status", "NO_DIFF",
+                        "cycleId", "c1", "attemptId", "attempt-1", "ts", "t1"))));
+
+        String out = OrchestrationSnapshotFormatter.toLLMBlock(snap, 5);
+
+        assertThat(out).contains("--- Last Evolution ---\nActionId: evo-1\n"
+                + "Status: NO_DIFF (answered that nothing needs to change; no files written)\n");
+        assertThat(out).contains("- t1 type=evolution status=NO_DIFF cycle=c1 attempt=attempt-1\n");
+        assertThat(out).doesNotContain("MUTATION_APPLIED");
+    }
+
+    @Test
+    void llmBlock_otherEvolutionStatuses_renderAsBefore() {
+        for (String status : List.of("MUTATION_APPLIED", "RECOMBINATION")) {
+            OrchestrationSnapshot snap = OrchestrationSnapshot.fromRow("g", "s", java.util.Map.of(
+                    "attemptId", "attempt-1", "evoActionId", "evo-1", "evoStatus", status, "evoTs", "t1"));
+            assertThat(OrchestrationSnapshotFormatter.toLLMBlock(snap, 5))
+                    .contains("ActionId: evo-1\nStatus: " + status + "\nTs: t1\n");
+        }
+    }
+
     // --- T4-CJ slice 2: presentation half — mark, do not hide -----------------------------
 
     @Test

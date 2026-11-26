@@ -43,6 +43,9 @@ public class DiagnosticScanService {
         // settled or soon-judged candidate; none was a candidate left unjudged.
 
         // A2) Multiple evaluations without evolution (thrash / loop symptom)
+        // T1-HI: an evolution that answered #NoDiff (status NO_DIFF) changed nothing, so it is not an evolution here.
+        // Before, it counted, and A2 could not fire where the loop only answered #NoDiff: over the whole graph
+        // (2026-11-26) A2 had never fired; without the #NoDiff records it fires at 31 evaluations on 11 subgoals.
         {
             var row = neo4j.query("""
                 MATCH (ev:Action {type:'evaluation'})
@@ -50,8 +53,9 @@ public class DiagnosticScanService {
                    OR ($scopeGoalId IS NOT NULL AND $scopeGoalId <> '' AND ev.targetsGoalId = $scopeGoalId)
                 WITH count(ev) AS evalCount, max(ev.timestamp) AS lastEvalTs
                 OPTIONAL MATCH (evo:Action {type:'evolution'})
-                WHERE evo.attemptId = $attemptId
-                   OR ($scopeGoalId IS NOT NULL AND $scopeGoalId <> '' AND evo.targetsGoalId = $scopeGoalId)
+                WHERE coalesce(evo.status, '') <> 'NO_DIFF'
+                  AND (evo.attemptId = $attemptId
+                   OR ($scopeGoalId IS NOT NULL AND $scopeGoalId <> '' AND evo.targetsGoalId = $scopeGoalId))
                 WITH evalCount, lastEvalTs, count(evo) AS evoCount
                 WHERE evalCount >= 3 AND evoCount = 0
                 RETURN

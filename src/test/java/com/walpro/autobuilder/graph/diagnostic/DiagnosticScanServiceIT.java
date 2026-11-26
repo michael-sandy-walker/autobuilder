@@ -63,6 +63,49 @@ class DiagnosticScanServiceIT {
         }
     }
 
+    private void action(String type, String status, String cycle, String at) {
+        try (Session s = driver.session()) {
+            s.run("CREATE (:Action {type: $type, status: $status, attemptId: $cycle, targetsGoalId: $sub, timestamp: datetime($at)})",
+                    Map.of("type", type, "status", status, "cycle", cycle, "sub", SUBGOAL, "at", at)).consume();
+        }
+    }
+
+    private boolean evaluationWithoutEvolution(String scanningCycle) {
+        return scan.scan("goal-root", SUBGOAL, scanningCycle, 30).matches().stream()
+                .anyMatch(m -> m.diagnosticId().equals("diag_eval_thrashing_no_evo"));
+    }
+
+    private void threeEvaluations() {
+        action("evaluation", "ACCEPTED", "cycle-1", "2026-11-18T20:01:00Z");
+        action("evaluation", "ACCEPTED", "cycle-2", "2026-11-18T20:03:00Z");
+        action("evaluation", "ACCEPTED", "cycle-3", "2026-11-18T20:05:00Z");
+    }
+
+    // T1-HI: A2 counts only evolutions that proposed a change.
+
+    @Test
+    void evaluationsWhoseEvolutionsAllAnsweredNoDiff_areEvaluationsWithoutEvolution() {
+        action("evolution", "NO_DIFF", "cycle-1", "2026-11-18T20:00:00Z");
+        action("evolution", "NO_DIFF", "cycle-2", "2026-11-18T20:02:00Z");
+        threeEvaluations();
+        assertThat(evaluationWithoutEvolution("cycle-3")).isTrue();
+    }
+
+    @Test
+    void oneEvolutionThatProposedFiles_stillCounts() {
+        action("evolution", "NO_DIFF", "cycle-1", "2026-11-18T20:00:00Z");
+        action("evolution", "MUTATION_APPLIED", "cycle-2", "2026-11-18T20:02:00Z");
+        threeEvaluations();
+        assertThat(evaluationWithoutEvolution("cycle-3")).isFalse();
+    }
+
+    @Test
+    void anEvolutionRecordedWithoutAStatus_stillCounts() {
+        action("evolution", "cycle-1", "2026-11-18T20:00:00Z");
+        threeEvaluations();
+        assertThat(evaluationWithoutEvolution("cycle-3")).isFalse();
+    }
+
     private boolean missingEvaluation(String scanningCycle) {
         return scan.scan("goal-root", SUBGOAL, scanningCycle, 30).matches().stream()
                 .anyMatch(m -> m.diagnosticId().equals("diag_eval_missing_after_evo"));

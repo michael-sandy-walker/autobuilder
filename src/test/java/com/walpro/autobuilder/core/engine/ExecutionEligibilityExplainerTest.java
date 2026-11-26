@@ -136,6 +136,35 @@ class ExecutionEligibilityExplainerTest {
     }
 
     @Test
+    void evolution_acceptedAfterANoDiffAnswer_withVariantsPending_stillBlocks() {
+        // T1-HI: a #NoDiff answer is recorded NO_DIFF, and this gate keeps counting it as the attempt's evolution on
+        // purpose -- the variants on disk come from an earlier attempt and are merge's to take first.
+        CycleContextData ctx = mock(CycleContextData.class);
+        GoalEntity currentSubGoalEntity = mock(GoalEntity.class);
+        when(currentSubGoalEntity.getId()).thenReturn("sg1");
+        when(goalPlannerService.getCurrentSubGoal()).thenReturn(currentSubGoalEntity);
+        when(ctx.currentGoalId()).thenReturn("g1");
+        when(ctx.currentSubGoalId()).thenReturn("sg1");
+        when(ctx.lastAttemptId()).thenReturn("attempt-1");
+        when(ctx.hasWindowAtLeast(eq("evolution"), anyDouble())).thenReturn(true);
+
+        OrchestrationSnapshot snap = mock(OrchestrationSnapshot.class);
+        when(orchestrationSnapshotService.fetchSnapshot("g1", "sg1", "attempt-1", 10)).thenReturn(snap);
+        when(snap.lastEvaluation()).thenReturn(new ActionRecord("ev", "evaluation", "ACCEPTED", "c", "attempt-1", "t2", Map.of()));
+        when(snap.lastEvolution()).thenReturn(new ActionRecord("evo", "evolution", "NO_DIFF", "c", "attempt-1", "t1", Map.of()));
+        when(snap.lastMerge()).thenReturn(null);
+        when(snap.mergedViaGraph()).thenReturn(Boolean.FALSE);
+        try {
+            when(fileVariantCollector.hasAnyVariant(ctx)).thenReturn(true);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+
+        assertThat(explainer.explainBlockers("evolution", ctx))
+                .contains("latest evaluation already ACCEPTED, but merge still pending");
+    }
+
+    @Test
     void evolution_acceptedWithoutEvolution_doesNotBlock() {
         // A meta-step evaluation can record ACCEPTED under an attempt that has no corresponding
         // evolution. This phantom state must not block the next evolution attempt.

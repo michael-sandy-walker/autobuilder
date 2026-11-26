@@ -51,7 +51,7 @@ public final class OrchestrationSnapshotFormatter {
         if (snap.lastEvolution() != null) {
             sb.append("\n--- Last Evolution ---\n");
             sb.append("ActionId: ").append(nullSafe(snap.lastEvolution().id())).append("\n");
-            sb.append("Status: ").append(nullSafe(snap.lastEvolution().status())).append("\n");
+            sb.append("Status: ").append(evolutionStatus(snap.lastEvolution().status())).append("\n");
             sb.append("Ts: ").append(nullSafe(snap.lastEvolution().ts())).append("\n");
         } else {
             sb.append("\n--- Last Evolution ---\n(none)\n");
@@ -175,6 +175,16 @@ public final class OrchestrationSnapshotFormatter {
                 && snap.attemptRunId() != null
                 && currentRunId != null
                 && !snap.attemptRunId().equals(currentRunId);
+    }
+
+    /**
+     * T1-HI: an evolution that answered #NoDiff is recorded as {@code NO_DIFF}; the status line says what that means,
+     * since this prompt does not otherwise define it. Before, such an answer read {@code MUTATION_APPLIED} here.
+     */
+    static final String NO_DIFF_LAST_EVOLUTION = "NO_DIFF (answered that nothing needs to change; no files written)";
+
+    private static String evolutionStatus(String status) {
+        return "NO_DIFF".equals(status) ? NO_DIFF_LAST_EVOLUTION : nullSafe(status);
     }
 
     private static String nullSafe(Object o) {

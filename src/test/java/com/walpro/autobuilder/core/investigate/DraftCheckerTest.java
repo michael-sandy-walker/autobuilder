@@ -185,6 +185,27 @@ class DraftCheckerTest {
     }
 
     @Test
+    void anItemSayingNone_isAnEmptySection_notACitationOfASourceNamedNone() {
+        for (String empty : new String[]{"- (none)", "- None.", "(none)", "* n/a", "- [nothing]"}) {
+            var p = DraftChecker.parse("""
+                    OUTCOME: DROP
+                    RESTS ON:
+                    - autobuilder.log 2: "21:57 goal fulfilled"
+                    NOT IN:
+                    %s
+                    REASON: r""".formatted(empty));
+            assertThat(p.notIn()).as(empty).isEmpty();
+            assertThat(DraftChecker.objection(p, sources(null, null))).as(empty).isNull();
+        }
+        // a real source whose name merely starts with "none" is still a citation
+        assertThat(DraftChecker.parse("""
+                OUTCOME: DROP
+                NOT IN:
+                - nonexistent.log: "x"
+                REASON: r""").notIn()).hasSize(1);
+    }
+
+    @Test
     void severalQuotesInOneItem_areEachLookedUp_andOnlyADropIsToldWhereMissingWordsAre() {
         String answer = """
                 OUTCOME: %s

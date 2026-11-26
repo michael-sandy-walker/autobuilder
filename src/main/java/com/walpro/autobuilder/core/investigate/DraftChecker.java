@@ -200,6 +200,13 @@ public class DraftChecker {
     private static final Pattern SECTION = Pattern.compile(
             "^\\s*\\**\\s*(RESTS ON|NOT IN|REASON|CORRECTED)\\s*\\**\\s*:\\s*(.*)$", Pattern.CASE_INSENSITIVE);
     /** {@code - <source> [line]: "<text>"}; the source is the first token, a line number may follow. */
+    /**
+     * An item that says the section is empty ("- (none)", "- None.", "- n/a"). Read as a citation it named a source
+     * "(none" whose absence claim could not be checked; two objections later the verdict was recorded UNCHECKED --
+     * 7 of the 20 UNCHECKED drafts in the records up to 2026-11-26.
+     */
+    private static final Pattern EMPTY_ITEM = Pattern.compile(
+            "^\\s*[-*]?\\s*[(\\[]?\\s*(none|nothing|n/?a|empty)\\s*[)\\]]?\\s*\\.?\\s*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern ITEM = Pattern.compile(
             "^\\s*[-*]\\s*`?([^\\s:`]+)`?(?:\\s*[: ]\\s*(?:lines?\\s*)?(\\d+)(?:\\s*[-\\u2013]\\s*\\d+)?)?\\s*:?\\s*(.+)$",
             Pattern.CASE_INSENSITIVE);
@@ -228,6 +235,7 @@ public class DraftChecker {
             if (section == null) continue;
             switch (section) {
                 case "RESTS ON", "NOT IN" -> {
+                    if (EMPTY_ITEM.matcher(line).matches()) continue;
                     Matcher item = ITEM.matcher(line);
                     if (!item.matches()) continue;
                     String text = quoted(item.group(3));

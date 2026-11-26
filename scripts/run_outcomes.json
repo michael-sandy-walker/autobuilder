@@ -19698,7 +19698,39 @@
    "terminal": "objective-met",
    "total_cycles": "8",
    "toycase": "carry-t1-gx-11-25-13-14 v1"
+  },
+  "2026-11-26_16-54-47": {
+   "build": "4023145e",
+   "clauses_closed_vs_control": "5",
+   "cost_readout": "build=297362ms/79 package-gate=143786ms/34 boot-gate=136867ms/34 sms-commit=29583ms/30 sms-batch-build=8293ms/30 sms-lineage-stamp=677ms/30 sms-cycle-merge=442ms/30 sms-cycle-link=361ms/29",
+   "criteria_authored": "59",
+   "criteria_elaboration": "9",
+   "criteria_executable_count": "38",
+   "criteria_executable_pct": "64",
+   "criteria_ungroundable_input": "4",
+   "drift_tail_cycles": "0",
+   "median_cycle_seconds": "82",
+   "merges": "19",
+   "peaked_at_cycle": "cycle-1795711393640 (31/31)",
+   "preserved_source": "loop-preserved",
+   "recorded": "2026-11-26",
+   "repeat_proposals": "0",
+   "repeats_refused": "0",
+   "run_duration_min": "49.5",
+   "score_delta": "+0",
+   "smoke": "SMOKE: 23/23",
+   "smoke_pass": 23,
+   "smoke_preserved": "SMOKE: 23/23",
+   "smoke_strict": "23/23 discounted=none",
+   "smoke_total": 23,
+   "start_cleared_tree": "yes",
+   "start_mode": "NEW_PROJECT",
+   "start_tree": "LOOP_AUTHORED",
+   "target": "firestarter",
+   "terminal": "GOAL_FULFILLED",
+   "total_cycles": "31",
+   "toycase": "firestarter v3"
   }
  },
- "updated": "2026-11-25"
+ "updated": "2026-11-26"
 }

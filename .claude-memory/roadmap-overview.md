@@ -600,7 +600,7 @@
 
 ## Tier 6 — Harness & yardsticks (21)
 - [x] `T6-X` -- a review confirmed in the Observatory is followed by Autobuilder only at its next run or by a session's hand; the confirm should start the follow-up itself
-- [ ] `T6-W` -- Preflight lets an adopted run wait 15 minutes for a goal nobody posts
+- [x] `T6-W` -- Preflight lets an adopted run wait 15 minutes for a goal nobody posts
 - [x] `T6-Q` — Does 2026-08-24's work regress the loop? — a paired A/B screening series with N and the decision rule fixed BEFORE the runs — ANSWERED 2026-08-25: no evidence of regression (pairs +4/0/0/+1 against a rule needing ≥3 of 4); ⚠ screened for a LARGE effect only
 - [x] `T6-P` — The yardstick fails a correct artifact for choosing UUID identifiers — nine of twenty-three checks, and the defect is in the suite's own JSON — CLOSED 2026-08-25, proven by booting the artifact
 - [x] `T6-M` — 86% of failing runs never reached a working artifact and nobody had characterised them — CLOSED 2026-09-21 over the 96-run archive (18 failing, unknown=0): NO family dominates (5 compile-missing-type · 4 wiring · 3 dependency-missing · 3 compile-other · 1 compile-missing-member). Fixed its own classifier first — a denominator pinned to 23 had put 23 of 96 scoring runs into the failure distribution. Largest AUTHORITATIVE family is wiring and names T3-CA

@@ -11,7 +11,14 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-11-26 (Opus 5.5, session 50) -- T1-HI BUILT AND CLOSED: A #NoDiff EVOLUTION IS RECORDED NO_DIFF; LLM REGRESSION REPLAYED WITH A NEUTRAL-EDIT CONTROL -- START HERE
+## 2026-11-26 (Opus 5.5, session 51) -- T6-W BUILT AND CLOSED: PREFLIGHT POSTS AN ADOPTED TARGET'S SEED ITSELF -- START HERE
+
+- **T6-W** (the user picked it from my "what's next": T6-W, then T4-FI): preflight starts `post_adopted_goal.sh` for an ADOPT_PROJECT target with a seed; no seed or a failed post ends the run as `waiting-for-goal` within two minutes; `PREFLIGHT_GOAL_BY_OPERATOR=1` keeps the hand step. `carry_ticket.sh` no longer posts its own. **Do not run `post_adopted_goal.sh` beside preflight any more** (harmless -- the second post is refused -- but its 15-minute wait ends in a failure line).
+- **Field, batch `~/.autobuilder/field146`:** `2026-11-26_21-20-50` (scratch, no seed) waiting-for-goal in 30 s; `2026-11-26_21-23-59` edit-hunks-withheld v2 GF 11/11 in 8.9 min with the goal posted by preflight. The home app was stopped for it at the user's word and restarted IDLE on 8080 (log in session `c61ab1d2`'s scratchpad as before).
+- **Next agreed:** T4-FI (a carry-through's stated check cannot use data outside its copy).
+- **State:** no run live; 19 untracked `data/carry-*` untouched.
+
+## 2026-11-26 (Opus 5.5, session 50) -- T1-HI BUILT AND CLOSED: A #NoDiff EVOLUTION IS RECORDED NO_DIFF; LLM REGRESSION REPLAYED WITH A NEUTRAL-EDIT CONTROL
 
 - **T1-HI** (`33571991`, `a17fe37d`; notes `6de19818`, `ed094841`, this commit): `EvolutionActionRegistrar` records `NO_DIFF` for a #NoDiff answer; scan A2 counts only evolutions that proposed files and is worded "Repeated evaluation without a proposed change" with `evolutionAnswersWithNoChange=N` (the user's question "an evolution attempt WAS made ... are we falsifying data?" -- the record was right, the old A2 title was not); the snapshot shows the model "NO_DIFF (answered that nothing needs to change; no files written)"; `isAcceptedNotMergedAttempt` keeps counting a #NoDiff on purpose (comment + test); goal activity shows a `NO_DIFF` row. Suite 4953/0/0/32. **1,251 old graph records relabelled at the user's word**, `previousStatus` + `relabelledBy: 'T1-HI'` kept on each.
 - **Harm measured first:** A2 never fired on the whole graph (0/12,513 evaluation moments); no logged analysis call would have read a different scan; the snapshot misled the model in 7 analysis calls, all in run `2026-08-05_22-14-13`.

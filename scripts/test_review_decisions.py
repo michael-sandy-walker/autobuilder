@@ -122,5 +122,33 @@ class ReviewDecisionsTest(unittest.TestCase):
             self.assertNotIn(carried_out, ids)
 
 
+
+    def test_agreement_reads_each_reviews_judgement_of_the_checker_the_latest_counting_unchecked_apart(self):
+        rows = [{"id": f"2026-11-26_10-00-00#{n}", "at": f"2026-11-26T10:00:0{n}Z", "kind": "DRAFT_CHECKED",
+                 "on": str(n), "checker": {"outcome": o}}
+                for n, o in enumerate(["DROP", "KEEP", "CORRECT", "UNCHECKED", "DROP", "KEEP"], 1)]
+        rows.append({"id": "2026-11-26_10-00-00#7", "at": "2026-11-26T10:00:07Z", "kind": "DRAFT_INVESTIGATED",
+                     "on": "an investigation", "follows": "2026-11-26_10-00-00#2"})
+        write(os.path.join(self.root, "data", "p2", "meta", "decisions.ndjson"), rows)
+        rv = lambda n, a, at, **k: {"decision": f"2026-11-26_10-00-00#{n}", "assessment": a, "reason": "r",
+                                    "reviewer": "s", "at": at, **k}
+        write(os.path.join(self.root, "data", "p2", "meta", "decision-reviews.ndjson"), [
+            rv(1, "AGREE", "2026-11-26T11:00:00Z"),                      # a drop that held
+            rv(2, "DISAGREE", "2026-11-26T11:00:00Z"),                   # a keep that was wrong
+            rv(3, "AGREE", "2026-11-26T11:00:00Z"),                      # revised below: the latest counts
+            rv(3, "DISAGREE", "2026-11-27T09:00:00Z", revises="2026-11-26T11:00:00Z"),
+            rv(4, "AGREE", "2026-11-26T11:00:00Z"),                      # unchecked: apart
+            rv(5, "QUESTION", "2026-11-26T11:00:00Z"),                   # a question scores nothing
+            rv(7, "AGREE", "2026-11-26T11:00:00Z"),                      # an investigation is not the checker
+        ])
+        rows = {x["decision"][-2:]: x for x in rd.agreement(self.root, self.archive)}
+        self.assertEqual(sorted(rows), ["#1", "#2", "#3", "#4"])
+        self.assertEqual([rows[k]["held"] for k in ("#1", "#2", "#3", "#4")], [True, False, False, None])
+        self.assertEqual(rows["#3"]["day"], "2026-11-27")
+        text = rd.agreement_text(list(rows.values()))
+        self.assertIn("2026-11-26: the checker's outcome held in 1 of 2 scored (1 UNCHECKED apart); wrong: "
+                      "2026-11-26_10-00-00#2 (KEEP, review DISAGREE)", text)
+        self.assertIn("all: the checker's outcome held in 1 of 3 scored (1 UNCHECKED apart)", text)
+
 if __name__ == "__main__":
     unittest.main()

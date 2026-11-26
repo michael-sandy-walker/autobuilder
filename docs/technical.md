@@ -722,7 +722,8 @@ entry says what was decided, why, and what it read.
 Nothing waits for a review, but each decision can be reviewed after the fact: AGREE, DISAGREE or QUESTION with a
 reason, appended beside it (`decision-reviews.ndjson`; `scripts/review_decisions.py` from a terminal, the
 Observatory's "Own decisions" view from a browser). `TicketActions.followReviews` carries a review out: an AGREE or
-QUESTION is added to the ticket as a note; a DISAGREE retracts a ticket Autobuilder created, re-opens one it closed,
+QUESTION is added to the ticket as a note -- on a draft, to each open ticket the review's reason names (T6-Y), nothing
+when it names none; a DISAGREE retracts a ticket Autobuilder created, re-opens one it closed,
 withdraws a note it appended, or has a draft looked into again. Each such step is itself an entry naming the review
 it follows, so no review is carried out twice. Reviews are carried out at a run's proposal step, by
 `POST /autobuilder/propose/reviews` on a run context, or offline by `ProposeCommand <project> --follow-reviews`

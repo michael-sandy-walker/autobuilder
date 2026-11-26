@@ -176,6 +176,49 @@ def full(d):
     return "\n".join(out)
 
 
+JUDGED = ("KEEP", "CORRECT", "DROP")
+
+
+def agreement(root=None, archive=None, ds=None):
+    """T6-Y: how often the checker's outcome matched the review, from the records (T4-FA's fresh measure, counted by
+    hand after each batch until 2026-11-26). The review of a checked draft judges the checker's outcome ("a true
+    finding, rightly kept"; "right to throw this away"); what an investigation then made of a kept draft is reviewed
+    on its own entry. So per checked draft: its latest AGREE or DISAGREE -- a revision counts, a QUESTION does not --
+    AGREE = the outcome held. UNCHECKED is counted apart. Rows by the day of the review."""
+    ds = ds if ds is not None else load(root, archive)
+    rows = []
+    for d in ds:
+        e = d["entry"]
+        if e.get("kind") != "DRAFT_CHECKED":
+            continue
+        scored = [r for r in d["reviews"] if assessment(r) in ("AGREE", "DISAGREE")]
+        if not scored:
+            continue
+        r = max(scored, key=lambda x: x.get("at") or "")
+        outcome = (e.get("checker") or {}).get("outcome") or "?"
+        rows.append({"decision": e.get("id"), "project": d["project"], "outcome": outcome, "review": assessment(r),
+                     "day": (r.get("at") or "")[:10],
+                     "held": (assessment(r) == "AGREE") if outcome in JUDGED else None})
+    return rows
+
+
+def agreement_text(rows):
+    days = {}
+    for x in rows:
+        days.setdefault(x["day"], []).append(x)
+    out = []
+    for day in sorted(days) + ["all"]:
+        xs = rows if day == "all" else days[day]
+        scored = [x for x in xs if x["held"] is not None]
+        held = sum(1 for x in scored if x["held"])
+        unchecked = sum(1 for x in xs if x["held"] is None)
+        out.append(f"{day}: the checker's outcome held in {held} of {len(scored)} scored"
+                   f"{f' ({unchecked} UNCHECKED apart)' if unchecked else ''}"
+                   + ("" if day == "all" else "; wrong: " + (", ".join(f"{x['decision']} ({x['outcome']}, review "
+                      f"{x['review']})" for x in scored if not x["held"]) or "none")))
+    return "\n".join(out)
+
+
 def resolve(decision_id, value, reason, root=None, project=None, archive=None, ds=None):
     """The one decision a review is for, or the reason it cannot be written."""
     if value not in ASSESSMENTS:
@@ -251,6 +294,9 @@ def main(argv):
         revises = argv[argv.index("--revises") + 1] if "--revises" in argv else None
         print(json.dumps(review(argv[i + 1], argv[i + 2].upper(), argv[i + 3], reviewer, project=project,
                                 revises=revises)))
+        return
+    if "--agreement" in argv:
+        print(agreement_text(agreement()))
         return
     if "--show" in argv:
         did = argv[argv.index("--show") + 1]

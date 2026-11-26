@@ -99,13 +99,19 @@ decision:
 | a ticket Autobuilder closed | added to the ticket as a note | the ticket is re-opened, with your reason |
 | a note Autobuilder added to a ticket | added to the ticket as a note | the note is withdrawn |
 | anything else it did to a ticket (for example choosing it to work on by itself) | added to the ticket as a note | recorded; a Claude session acts on it |
-| a draft its check kept, and what was made of it | nothing happens | what was made of the draft is retracted |
-| a draft its check dropped | nothing happens; it stays dropped | Autobuilder acts on the draft after all |
-| a draft it looked into and left as a proposal | nothing happens; it stays unfiled | the draft is looked into again, with your reason |
+| a draft its check kept, and what was made of it | added as a note to each open ticket your reason names | what was made of the draft is retracted |
+| a draft its check dropped | it stays dropped; added as a note to each open ticket your reason names | Autobuilder acts on the draft after all |
+| a draft it looked into and left as a proposal | it stays unfiled; added as a note to each open ticket your reason names | the draft is looked into again, with your reason |
 | a decision of an archived run | recorded only (the run's project state is gone) | recorded only |
 
 Word a recommendation, and your own reason, by its effect. For example, an AGREE on a draft Autobuilder did not keep
-files nothing. If you think the draft should become a ticket, that is a DISAGREE.
+files nothing. If you think the draft should become a ticket, that is a DISAGREE. If the draft's observation belongs
+to a ticket that is already open, name that ticket in the reason: the review is then added to it as a note. A reason
+that names no open ticket writes nothing to the roadmap.
+
+On a draft, the verdict judges Autobuilder's check: AGREE means the check was right to keep the draft (or to drop it),
+DISAGREE that it was wrong. The view's first lines count how often the check was right, by the day of the review and
+in all (`scripts/review_decisions.py --agreement`); an UNCHECKED draft is counted apart.
 
 ### 2.3 Seeing a review carried out
 

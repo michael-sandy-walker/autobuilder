@@ -243,6 +243,44 @@ class TicketActionsTest {
     }
 
     /**
+     * T6-Y: an AGREE or QUESTION on a draft leaves the draft as it is and appends the review to each live ticket its
+     * REASON names -- not the draft's own ticket field, not a closed or unknown id -- once; a reason naming none writes
+     * nothing. A DISAGREE is followed as before.
+     */
+    @Test
+    void anAgreementOnADraft_isAppendedToTheLiveTicketsItsReasonNames_once(@TempDir Path dir) throws Exception {
+        setUp(dir);
+        var dropped = checked("DROP", List.of("T1-AZ"), "T2 policy");
+        review(project, dropped.id(), "AGREE", "right not to file; it belongs to T1-B, as the closed T1-AZ did and T9-Q never did; T1-B again");
+        var unnamed = checked("DROP", List.of("T1-B"), "T2 policy");
+        review(project, unnamed.id(), "AGREE", "right not to file");
+        var onlyClosed = checked("UNCHECKED", List.of(), "T2 policy");
+        review(project, onlyClosed.id(), "QUESTION", "is this not what T1-AZ fixed, or T4-EZ?");
+        String before = Files.readString(roadmap);
+
+        var followed = actions.followReviews(project, "firestarter");
+
+        assertThat(followed).hasSize(2);
+        assertThat(followed.get(0).kind()).isEqualTo(DecisionRecord.Kind.TICKET_CHANGED);
+        assertThat(followed.get(0).tickets()).containsExactly("T1-B");
+        assertThat(followed.get(0).revises()).isEqualTo(dropped.id());
+        assertThat(followed.get(0).follows()).isEqualTo("review of " + dropped.id() + " at 2026-11-22T02:00:00Z");
+        assertThat(followed.get(1).tickets()).containsExactly("T4-EZ");
+        String after = Files.readString(roadmap);
+        assertThat(after.split("agreed with leaving draft", -1)).hasSize(2);
+        assertThat(after).contains("the review by Claude agreed with leaving draft `" + dropped.id() + "` from the "
+                + "firestarter run started 2026-11-22T01:10:00.000+01:00 (archive 2026-11-22_01-09-00) as it is, and named "
+                + "this ticket.** The draft: \"the gate misreads a value assertion\". The review: right not to file; it "
+                + "belongs to T1-B");
+        assertThat(after).contains("a question from the review by Claude on draft `" + onlyClosed.id() + "`");
+        // the closed ticket is not written to
+        assertThat(after.substring(after.indexOf("**T1-AZ:"), after.indexOf("**T1-B:")))
+                .isEqualTo(before.substring(before.indexOf("**T1-AZ:"), before.indexOf("**T1-B:")));
+        assertThat(actions.followReviews(project, "firestarter")).isEmpty();
+        assertThat(Files.readString(roadmap)).isEqualTo(after);
+    }
+
+    /**
      * T1-HB: following a review, what a fresh investigation decided (a ticket made after all, evidence appended to
      * another ticket, a draft left unfiled) is recorded as investigated, so it is reviewed in its turn; carrying a
      * review out (a retraction, an appended review note) is not.

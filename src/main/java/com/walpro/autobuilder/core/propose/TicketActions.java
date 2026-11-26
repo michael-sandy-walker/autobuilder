@@ -32,7 +32,8 @@ import java.util.regex.Pattern;
  * created retracts it ({@code [r]}: the diagnosis was wrong), DISAGREE on a note it appended withdraws the note,
  * QUESTION appends the question to the ticket, AGREE appends that it was reviewed. On a checked draft in a project's
  * record: DISAGREE with a checker that kept it retracts what was made of it; DISAGREE with a checker that did not keep
- * it makes the roadmap work after all. Each review is followed once.
+ * it makes the roadmap work after all; AGREE or QUESTION on a draft appends the review to each live ticket its reason
+ * names (T6-Y), and writes nothing when it names none. Each review is followed once.
  *
  * <p>Every write leaves exactly one entry in Autobuilder's own record (beside the roadmap), naming the ticket and the
  * decision it follows from. Nothing is removed from the roadmap: a retraction changes the marker and says why.
@@ -42,6 +43,8 @@ public final class TicketActions {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Pattern TIER = Pattern.compile("T(\\d)");
+    /** A ticket id as a review names it in prose. */
+    private static final Pattern TICKET_ID = Pattern.compile("\\bT[1-6]-[A-Z]{1,3}\\b");
     private static final String BY = "Autobuilder";
 
     private final RoadmapWriter roadmap;
@@ -255,6 +258,42 @@ public final class TicketActions {
     }
 
     /**
+     * T6-Y: an AGREE or QUESTION on a draft leaves the draft as it is, but what its reason says about a ticket belongs
+     * on that ticket. It used to write nothing: on 2026-11-26 seventeen confirmed reviews were followed with
+     * "followed 0 review(s)" while four of them named where the draft belonged (T4-DS, T4-EU). The tickets are those the
+     * REVIEW names, and only live ones -- the drafts' own ticket fields named closed or absent tickets. One entry for
+     * the write, following the review, so it is followed once and counts as carried out.
+     */
+    private Optional<DecisionRecord.Entry> noteOnNamedTickets(DecisionRecord.Entry draft, DecisionRecord.Review r,
+                                                              String key, String project) {
+        String assessment = r.assessment() == null ? "" : r.assessment();
+        if (!assessment.equals("AGREE") && !assessment.equals("QUESTION")) return Optional.empty();
+        String reason = r.reason() == null ? "" : r.reason();
+        List<String> named = new ArrayList<>();
+        Matcher m = TICKET_ID.matcher(reason);
+        while (m.find()) {
+            String id = m.group();
+            if (!named.contains(id) && roadmap.find(id).map(RoadmapWriter.Ticket::live).orElse(false)) named.add(id);
+        }
+        if (named.isEmpty()) return Optional.empty();
+        DecisionRecord.Run run = draft.run();
+        String from = run == null ? "" : " from the " + (project != null ? project : run.project()) + " run started "
+                + run.started() + (run.archive() == null ? "" : " (archive " + run.archive() + ")");
+        String who = "the review by " + r.reviewer();
+        String head = assessment.equals("AGREE")
+                ? who + " agreed with leaving draft `" + draft.id() + "`" + from + " as it is, and named this ticket"
+                : "a question from " + who + " on draft `" + draft.id() + "`" + from + ", naming this ticket";
+        String note = "**" + today() + ", " + head + ".** The draft: \"" + cut(draft.on(), 200) + "\". The review: " + reason;
+        List<String> written = new ArrayList<>();
+        for (String id : named) if (roadmap.append(id, note)) written.add(id);
+        if (written.isEmpty()) return Optional.empty();
+        log.info("T6-Y: appended {} of draft {} to {}", assessment.toLowerCase(), draft.id(), written);
+        return Optional.of(own.append(run, DecisionRecord.Kind.TICKET_CHANGED, String.join(", ", written) + ": " + draft.on(),
+                written, "appended " + who + "'s " + assessment.toLowerCase() + " of draft " + draft.id() + " to "
+                        + String.join(", ", written), reason, List.of(), null, draft.id(), key));
+    }
+
+    /**
      * After a retraction: the draft it was made from is investigated once more, the review's reason given to the
      * investigation -- so evidence that belongs on another ticket lands there (field, 2026-11-22: a duplicate of
      * deferred T2-FF retracted, its evidence still owed to T2-FF).
@@ -276,9 +315,9 @@ public final class TicketActions {
 
     private Optional<DecisionRecord.Entry> followDraft(DecisionRecord.Entry draft, DecisionRecord.Review r, String key,
                                                        String project) {
+        if (!"DISAGREE".equals(r.assessment())) return noteOnNamedTickets(draft, r, key, project);
         if (draft.kind() == DecisionRecord.Kind.DRAFT_INVESTIGATED) {
             // the investigation left it a proposal and the review disagrees: investigate once more, with the reason
-            if (!"DISAGREE".equals(r.assessment())) return Optional.empty();
             String source = draft.revises() != null ? draft.revises() : draft.follows();
             // What the investigation was of: a checked draft, or an operator's finding from the Observatory (T4-FJ) --
             // the latter used to match nothing here, so a disagreement with its investigation was dropped in silence
@@ -293,7 +332,6 @@ public final class TicketActions {
         String outcome = draft.checker() == null ? "" : draft.checker().outcome();
         boolean actedOn = outcome.equals("KEEP") || outcome.equals("CORRECT");
         String who = "the review by " + r.reviewer();
-        if (!"DISAGREE".equals(r.assessment())) return Optional.empty();
         if (actedOn) {
             // what was made of the draft is withdrawn: its own decision, followed as if reviewed itself
             for (DecisionRecord.Entry made : own.entries()) {

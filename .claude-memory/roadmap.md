@@ -10376,6 +10376,12 @@ And  - **⚠ THE RE-ENTRY CONDITION NAMES A PROXY THAT STOPPED TRACKING THE REQU
     - **Both indexes are in `ensureSchema`, so a fresh graph gets them at boot** — they were created by hand here only to take the measurement, which is the mistake `T6-J` recorded (hand-made indexes lost on the next fresh graph, and the 21% with them).
 
 
+- [ ] **T5-CA: a review note on a ticket names the decision it reviews by id only, so notes written after later events read as current statements** (`core/propose/TicketActions` note wording: the AGREE / QUESTION / DISAGREE notes, the re-open and retract lines, the notes on tickets a draft's review names) -- **filed 2026-11-27 (Opus 5.5, session 52) at the user's word ("Go with 1 and file the note-wording ticket").**
+  - **Observed (2026-11-27):** the operator's DISAGREE on `T3-CE#6` re-opened T3-CE at 11:02 (`T3-CE#7`); the reviews of the attempts' earlier decisions (`T3-CE#1`, `#2`, `#4`, `#5`) come after it, and each AGREE appends "**<review date>, reviewed: <who> agreed with decision `T3-CE#n`.** <reason>" at the ticket's end. Read top to bottom, a note such as `#2`'s ("Right to leave T3-CE open") follows the re-opening as if it were about now. The user asked whether confirming the last review first and the earlier ones after causes chronological chaos: the records and effects do not (each review is about a separate act; none changes another's effect), only the ticket text reads out of order.
+  - **Cause (read in the code, 2026-11-27):** the notes carry the review's date (`today()`) and the decision's id; not when the decision was taken, nor what it was (the DISAGREE withdrawal already names the withdrawn note's date, `e.at()`).
+  - **Fix direction:** each note names the reviewed decision's own time and what it did, beside the id -- e.g. "reviewed: <who> agreed with decision `T3-CE#1` (00:15, selected T3-CE for attempt 2026-11-27_01-15-03)" -- so a note reads right wherever it lands. Wording only; no change to which notes are written or where.
+  - **DoD:** `TicketActions` tests for each note kind assert the decision's time and its one-line `decision` text in the note; the existing note tests pass; the full suite passes.
+
 ## Tier 6 — Harness & yardsticks
 
 Work whose subject is the measurement/driving apparatus AROUND the loop. See `tier_definitions.md`; selected deliberately, never queued by recency.

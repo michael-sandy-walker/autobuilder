@@ -337,8 +337,9 @@
 - [x] `T2-H3` — Propagate InterpretationAgent summary/directives to next-cycle agent prompts
 - [x] `T2-FL` — The loop verifies a near-complete artifact before its OWN halt and never before the operator's: T2-EH's verifyAndPromoteBeforePause has one caller (the convergence brake) while `deadline` is the terminal runs actually end on, and T2-FH's budget arithmetic already knows the run is nearly out of time and spends that only on braking. Run 2026-09-22_15-59-33: deadline at 23/23 final AND preserved, peaked at cycle 33 of 69 with a 36-cycle drift tail, 4 ACTIVE leaves all naming endpoints the artifact SERVES, none gate-stamped (so T4-DW correctly fired zero times). This is the authored-leaf residue the 40-run window measured and nothing owns. CORRECTED same day (user-raised): recognising a goal is ALREADY SOLVED is the first-class claim, and the "not periodic" constraint was a category error -- the loop already has a deterministic no-LLM check (endpointFromWorkItem + isBuilt) that it only ever asks the NEGATIVE half of, so the design is two tiers: cheap structural promotion run regularly, expensive criteria verification once at the budget edge. Filed 2026-09-22 CLOSED 2026-09-23 (run 2026-09-23_21-53-03: a leaf promoted by observation, root closed 57 s later, 23/23)
 
-## Tier 3 — Feature completion (45)
+## Tier 3 — Feature completion (46)
 
+- [ ] `T3-CG` -- a carry-through closes its ticket on the tests its own patch adds; nothing asks whether they assert what the DoD names (filed 2026-11-27 from attempt 2026-11-27_10-58-35)
 - [ ] `T3-CF` -- the carry-through selection accepts a data path the chosen ticket never names (filed 2026-11-27 from attempt 2026-11-27_01-47-02)
 - [ ] `T3-CE` -- the draft checker looks up absence claims only under NOT IN; one written in REASON is taken unread (filed 2026-11-27 as T1-HK, re-tiered)
 - [ ] `T3-CD` -- the ticket investigation appends a finding to the ticket it names without checking the cause concerns that ticket (filed 2026-11-27 as T1-HJ, re-tiered)

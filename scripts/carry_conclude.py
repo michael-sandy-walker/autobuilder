@@ -29,10 +29,28 @@ def git(*args, cwd=ROOT):
 
 
 def pinned_tree(rev, dest):
+    """The repository at <rev>, submodules included: `git archive` leaves a submodule's directory empty, so the full
+    suite's PythonTestsTest[observatory] found no tests and failed on every commit (attempt 2026-11-27_01-15-03).
+    Each submodule is filled from its own repository at the commit <rev> records for it; one that does not have
+    that commit stops the conclusion rather than running the suite on a tree the pinned revision never had."""
     os.makedirs(dest)
-    p = subprocess.Popen(['git', '-C', ROOT, 'archive', rev], stdout=subprocess.PIPE)
-    subprocess.check_call(['tar', '-x', '-C', dest], stdin=p.stdout)
-    p.wait()
+    archive_into(ROOT, rev, dest)
+    for line in git('ls-tree', '-r', rev, cwd=ROOT).splitlines():
+        meta, path = line.split('\t', 1)
+        mode, kind, sha = meta.split()
+        if kind != 'commit':
+            continue
+        repo = os.path.join(ROOT, path)
+        target = os.path.join(dest, path)
+        os.makedirs(target, exist_ok=True)
+        archive_into(repo, sha, target)
+
+
+def archive_into(repo, rev, dest):
+    p = subprocess.Popen(['git', '-C', repo, 'archive', rev], stdout=subprocess.PIPE)
+    untarred = subprocess.call(['tar', '-x', '-C', dest], stdin=p.stdout)
+    if p.wait() != 0 or untarred != 0:
+        raise SystemExit(f'CARRY-CONCLUDE: cannot archive {repo} at {rev}')
 
 
 def sources(tree):

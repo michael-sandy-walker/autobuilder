@@ -19871,7 +19871,39 @@
    "terminal": "GOAL_FULFILLED",
    "total_cycles": "6",
    "toycase": "edit-hunks-withheld v2"
+  },
+  "2026-11-27_01-16-06": {
+   "build": "14d79101",
+   "clauses_closed_vs_control": "0",
+   "cost_readout": "build=188152ms/14 package-gate=6895ms/1 sms-commit=4397ms/3 sms-batch-build=1982ms/3 boot-gate=464ms/1 sms-cycle-merge=75ms/3 sms-lineage-stamp=74ms/3 sms-cycle-link=28ms/2",
+   "criteria_authored": "16",
+   "criteria_elaboration": "1",
+   "criteria_executable_count": "0",
+   "criteria_executable_pct": "0",
+   "criteria_ungroundable_input": "0",
+   "drift_tail_cycles": "0",
+   "median_cycle_seconds": "222",
+   "merges": "2",
+   "peaked_at_cycle": "cycle-1795739236607 (4/4)",
+   "preserved_source": "loop-preserved",
+   "recorded": "2026-11-27",
+   "repeat_proposals": "0",
+   "repeats_refused": "0",
+   "run_duration_min": "10.2",
+   "score_delta": "+0",
+   "smoke": "SMOKE: 3/3",
+   "smoke_pass": 3,
+   "smoke_preserved": "SMOKE: 3/3",
+   "smoke_strict": "3/3 discounted=none",
+   "smoke_total": 3,
+   "start_cleared_tree": "no",
+   "start_mode": "ADOPT_PROJECT",
+   "start_tree": "FOREIGN",
+   "target": "carry-t3-ce-11-27-01-15",
+   "terminal": "GOAL_FULFILLED",
+   "total_cycles": "4",
+   "toycase": "carry-t3-ce-11-27-01-15 v1"
   }
  },
- "updated": "2026-11-26"
+ "updated": "2026-11-27"
 }

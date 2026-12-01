@@ -1,9 +1,12 @@
 package com.walpro.autobuilder.core.service.merge;
 
+import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
+import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.agent.merge.model.FileVariant;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.kernel.ChangeExecution;
 import com.walpro.autobuilder.model.FileInfo;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +39,35 @@ class FileVariantCollectorTest {
     @BeforeEach
     void setUp() {
         collector = new FileVariantCollector(fileService, mutationSnapshotService, com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+    }
+
+    @Test
+    void collectorReadsOnlyDeclaredWritesWithAnEvaluationForTheirProposal() throws Exception {
+        var folder = Path.of("mutations/cycle");
+        var meta = folder.resolve("meta.json");
+        var currentFile = folder.resolve("current");
+        var staleFile = folder.resolve("stale");
+        when(fileService.listSubfolders("mutations")).thenReturn(List.of(folder));
+        when(fileService.resolveSecurePath(anyString())).thenAnswer(invocation -> Path.of(invocation.getArgument(0, String.class)));
+        when(fileService.existsResolved(any())).thenReturn(true);
+        when(fileService.readStringResolved(currentFile)).thenReturn("new");
+        var proposal = new ChangeExecution.Proposal("proposal", "prior", "goal", "fingerprint");
+        var context = CycleContextData.builder().cycleName("cycle").currentSubGoalId("goal")
+                .currentSubGoalDescription("Apply change")
+                .changeProposal(proposal).mutationState(MutationAcceptanceState.ACCEPTED)
+                .evolutionOutcome(new EvolutionOutcome(List.of(new FileMutation("current", "new")), List.of(), "", ""))
+                .build();
+        when(mutationSnapshotService.readMutationMetaResolved(meta)).thenReturn(
+                context.withChangeEvaluation(new ChangeExecution.Evaluation("prior", ChangeExecution.Verdict.ACCEPTED, 1.0)),
+                context.recordChangeEvaluation(0.9));
+
+        assertThat(collector.collect("current", List.of(), "goal")).isEmpty();
+        assertThat(collector.collect("stale", List.of(), "goal")).isEmpty();
+        assertThat(collector.collect("current", List.of(), "goal")).singleElement().satisfies(variant -> {
+            assertThat(variant.proposalId()).isEqualTo("proposal");
+            assertThat(variant.originCycleId()).isEqualTo("cycle");
+        });
+        verify(fileService, never()).readStringResolved(staleFile);
     }
 
     @Test

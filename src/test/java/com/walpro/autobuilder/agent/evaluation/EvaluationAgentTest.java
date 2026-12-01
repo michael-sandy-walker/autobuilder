@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.agent.evaluation;
 
+import com.walpro.autobuilder.kernel.ChangeExecution;
+
 import com.walpro.autobuilder.agent.evaluation.EvaluationInterpreter.InterpretationResult;
 import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
 import com.walpro.autobuilder.agent.evaluation.score.ScoringService;
@@ -456,6 +458,7 @@ class EvaluationAgentTest {
 
         CycleContextData ctx = baseContext().toBuilder()
                 .currentGoalId("goal-123")
+                .changeProposal(new ChangeExecution.Proposal("proposal-123", "prior", "goal-123", "diff"))
                 .build();
 
         EvaluationOutcome raw = new EvaluationOutcome(
@@ -479,6 +482,8 @@ class EvaluationAgentTest {
         assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
         assertThat(result.goalProgress()).isEqualTo(GoalProgressState.PROGRESSING);
         assertThat(result.hasWindow("merge")).isTrue();
+        assertThat(result.changeEvaluation()).isEqualTo(
+                new ChangeExecution.Evaluation("proposal-123", ChangeExecution.Verdict.ACCEPTED, 0.88));
     }
 
     @Test

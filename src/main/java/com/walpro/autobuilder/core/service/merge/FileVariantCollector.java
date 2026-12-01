@@ -88,14 +88,15 @@ public class FileVariantCollector {
                 continue;
             }
 
-            if (ctx.mutationState() != MutationAcceptanceState.ACCEPTED) {
+            if (!acceptedProposal(ctx)) {
                 log.debug("Skipping cycle {} — mutationState is {} (not ACCEPTED)", cycleId, ctx.mutationState());
                 continue;
             }
+            if (!belongsToProposal(ctx, cycleId, relativePath)) continue;
 
             String content = fileService.readStringResolved(resolvedVariantPath);
             Double score = ctx.evaluationOutcome() != null ? ctx.evaluationOutcome().score() : null;
-            variants.add(new FileVariant(content, Set.of(meta), cycleId, score));
+            variants.add(new FileVariant(content, Set.of(meta), cycleId, score, proposalId(ctx, cycleId)));
         }
 
         return variants;
@@ -115,7 +116,7 @@ public class FileVariantCollector {
 
                 CycleContextData ctx = mutationSnapshotService.readMutationMetaResolved(metaPath);
                 if (ctx == null || ctx.merged()) continue;
-                if (ctx.mutationState() != MutationAcceptanceState.ACCEPTED) continue;
+                if (!acceptedProposal(ctx)) continue;
 
                 // Build-config files are project-wide. ACCEPTED variants are also scope-free:
                 // a mutation that passed evaluation is ready to merge regardless of goal-tree
@@ -128,6 +129,7 @@ public class FileVariantCollector {
                 for (FileInfo file : files) {
                     String relative = file.getName().replace('\\', '/');
                     if (relative.equals("meta.json")) continue;
+                    if (!belongsToProposal(ctx, cycleId, relative)) continue;
                     if (!subGoalMatches && !isBuildConfigFile(relative)) continue;
                     allPaths.add(relative);
                 }
@@ -158,5 +160,28 @@ public class FileVariantCollector {
         }
 
         return false;
+    }
+
+    public static boolean acceptedProposal(CycleContextData snapshot) {
+        if (snapshot.mutationState() != MutationAcceptanceState.ACCEPTED) return false;
+        var proposal = snapshot.changeProposal();
+        return proposal == null || (snapshot.changeEvaluation() != null
+                && snapshot.changeEvaluation().authorizes(proposal));
+    }
+
+    public static String proposalId(CycleContextData snapshot, String originCycleId) {
+        if (snapshot.changeProposal() != null) return snapshot.changeProposal().id();
+        var attemptId = snapshot.lastAttemptId();
+        return attemptId == null || attemptId.isBlank() ? originCycleId : attemptId;
+    }
+
+    private static boolean belongsToProposal(CycleContextData snapshot, String cycleId, String path) {
+        // A retry can reuse a cycle directory that still contains files from its predecessor.
+        // A regular cycle has a single owner and may also contain files added by the build probe.
+        if (snapshot.changeProposal() == null || snapshot.changeProposal().id().equals(cycleId)) return true;
+        var outcome = snapshot.evolutionOutcome();
+        return outcome != null && outcome.addedOrChangedFiles() != null
+                && outcome.addedOrChangedFiles().stream()
+                .anyMatch(file -> file != null && file.path() != null && file.path().replace('\\', '/').equals(path));
     }
 }

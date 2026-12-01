@@ -8,6 +8,7 @@ import com.walpro.autobuilder.goal.GoalStatus;
 import com.walpro.autobuilder.goal.GoalType;
 import com.walpro.autobuilder.goal.AbandonedGoalQueryService;
 import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
+import com.walpro.autobuilder.kernel.ChangeExecution;
 import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
 import com.walpro.autobuilder.core.lifecycle.SignalType;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static com.walpro.autobuilder.core.lifecycle.BasicSignals.*;
 
@@ -65,12 +67,22 @@ class CycleContextCoordinatorTest {
         CycleContextData previous = CycleContextData.builder()
                 .cycleName("prev")
                 .recentEvolutionFingerprints(List.of("fp-1", "fp-2"))
+                .merged(true)
+                .mutationPath("mutations/prev")
+                .changeProposal(new ChangeExecution.Proposal("pending", null, "g1", "fp-2"))
+                .changeExecution(new ChangeExecution.Result(
+                        ChangeExecution.Status.APPLIED, Set.of("other"), Set.of("a.txt")))
                 .build();
 
         Optional<CycleContextData> outOpt = sut.prepareRuntimeContext(previous);
 
         assertThat(outOpt).isPresent();
         assertThat(outOpt.get().recentEvolutionFingerprints()).containsExactly("fp-1", "fp-2");
+        assertThat(outOpt.get().changeProposal()).isEqualTo(previous.changeProposal());
+        assertThat(outOpt.get().changeExecution()).isNull();
+        var applied = previous.withChangeExecution(new ChangeExecution.Result(
+                ChangeExecution.Status.APPLIED, Set.of("pending"), Set.of("a.txt")));
+        assertThat(sut.prepareRuntimeContext(applied).orElseThrow().changeProposal()).isNull();
 //        assertThat(outOpt.get().recentEvolutionFingerprints()).isNotSameAs(previous.recentEvolutionFingerprints()); // TODO: Should this be a copy instead?
     }
 

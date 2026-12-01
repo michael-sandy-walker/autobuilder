@@ -1,5 +1,8 @@
 package com.walpro.autobuilder.agent.evolution;
 
+import com.walpro.autobuilder.goal.AttemptIds;
+import com.walpro.autobuilder.kernel.ChangeExecution;
+
 import com.walpro.autobuilder.core.lifecycle.ParticipationWindow;
 import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
 import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
@@ -108,7 +111,8 @@ public class EvolutionAgent implements ExecutionAgent {
     private CycleContextData runEvolution(CycleContextData context,
                                           boolean divergent,
                                           String logPrefix) throws IOException {
-        context = ensureAttemptId(context);
+        AttemptIds attempt = nextAttemptIds(context);
+        context = context.withLastAttemptId(attempt.attemptId()).withChangeProposal(null).withChangeEvaluation(null);
 
         // T2-DT: evaluate the compile-diagnostic steering block against the pre-evolve context
         // so the signal/event reflect what the prompt actually contained. Both the block render
@@ -203,6 +207,8 @@ public class EvolutionAgent implements ExecutionAgent {
             // unmergedEvolutionWork, set here exactly where the deleted emitter fired and
             // cleared by lineage on merge/subgoal change.
             context = context
+                    .withChangeProposal(new ChangeExecution.Proposal(attempt.attemptId(), attempt.parentAttemptId(),
+                            context.currentSubGoalId(), context.lastEvolutionFingerprint()))
                     .withEvolutionRanThisCycle(true)
                     .withUnmergedEvolutionWork(true)
                     .grantWindow(ParticipationWindow.of("evaluation", 1.0, 0.05, "evolution-wrote-files"));
@@ -428,17 +434,13 @@ public class EvolutionAgent implements ExecutionAgent {
         evolutionGraphService.saveAttempt(node);
     }
 
-    private CycleContextData ensureAttemptId(CycleContextData ctx) {
-        if (ctx == null) return null;
-
-        // Rule: 1 attempt per cycle => attemptId == cycleName.
-        // Always overwrite so each cycle gets a fresh ID and deliberation (which runs
-        // before evolution) inherits the PREVIOUS cycle's name via previous.toBuilder().
-        String attemptId = (ctx.cycleName() != null && !ctx.cycleName().isBlank())
+    private AttemptIds nextAttemptIds(CycleContextData ctx) {
+        // The scheduled path issues one proposal per cycle. A direct retry within the
+        // same cycle still needs its own ID to invalidate the earlier evaluation.
+        return new AttemptIds(!ctx.evolutionRanThisCycle()
+                && ctx.cycleName() != null && !ctx.cycleName().isBlank()
                 ? ctx.cycleName()
-                : UUID.randomUUID().toString();
-
-        return ctx.withLastAttemptId(attemptId);
+                : UUID.randomUUID().toString(), ctx.parentAttemptId());
     }
 
     /**

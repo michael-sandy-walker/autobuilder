@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.agent.merge;
 
+import com.walpro.autobuilder.kernel.ChangeExecution;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.core.build.BuildOutcome;
@@ -93,6 +95,8 @@ class MergeAgentDeletionMergePathTest {
                 .cycleName("cycle-a").outputPath("output").currentSubGoalId("goal-1")
                 .currentSubGoalDescription("Unify the store")
                 .mutationState(MutationAcceptanceState.ACCEPTED).merged(false)
+                .changeProposal(new ChangeExecution.Proposal("proposal-a", null, "goal-1", "diff"))
+                .changeEvaluation(new ChangeExecution.Evaluation("proposal-a", ChangeExecution.Verdict.ACCEPTED, 0.8))
                 .evolutionOutcome(new EvolutionOutcome(
                         List.of(new FileMutation(STORE_PATH, "class BookStore {}")), List.of(REPO_PATH), "llm", ""))
                 .build());
@@ -106,8 +110,6 @@ class MergeAgentDeletionMergePathTest {
         CycleContextData ctx = CycleContextData.builder()
                 .cycleName("cycle-merge").outputPath(absoluteOutput).currentSubGoalId("goal-1")
                 .previousOutput(Map.of(REPO_PATH, "class BookRepository {}"))
-                .evolutionOutcome(new EvolutionOutcome(
-                        List.of(new FileMutation(STORE_PATH, "class BookStore {}")), List.of(REPO_PATH), "llm", ""))
                 .build()
                 .withMergeTrace(new MergeTrace(new ArrayList<>(), new HashMap<>(), new HashMap<>()))
                 .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 1.0, 0.0, "test"));
@@ -120,6 +122,9 @@ class MergeAgentDeletionMergePathTest {
                 .isFalse();
         assertThat(repoPresentDuringGate).as("the post-merge build gate compiled the tree without it").containsExactly(false);
         assertThat(after.merged()).isTrue();
+        assertThat(after.changeExecution().status()).isEqualTo(ChangeExecution.Status.APPLIED);
+        assertThat(after.changeExecution().proposalIds()).containsExactly("proposal-a");
+        assertThat(after.changeExecution().paths()).containsExactlyInAnyOrder(STORE_PATH, REPO_PATH);
     }
 
     @Test
@@ -157,6 +162,8 @@ class MergeAgentDeletionMergePathTest {
                 .cycleName("cycle-a").outputPath("output").currentSubGoalId("goal-1")
                 .currentSubGoalDescription("Unify the store")
                 .mutationState(MutationAcceptanceState.ACCEPTED).merged(false)
+                .changeProposal(new ChangeExecution.Proposal("proposal-a", null, "goal-1", "diff"))
+                .changeEvaluation(new ChangeExecution.Evaluation("proposal-a", ChangeExecution.Verdict.ACCEPTED, 0.8))
                 .evolutionOutcome(new EvolutionOutcome(
                         List.of(new FileMutation(STORE_PATH, "class BookStore {}")), List.of(REPO_PATH), "llm", ""))
                 .build());
@@ -170,8 +177,6 @@ class MergeAgentDeletionMergePathTest {
                 .cycleName("cycle-merge").outputPath(fileService.resolveSecurePath("output").toString())
                 .currentSubGoalId("goal-1").previousOutput(Map.of(REPO_PATH, "class BookRepository {}"))
                 .buildOutcome(new BuildOutcome(BuildResult.COMPILE_OK, "", 1L, "compile", "before"))
-                .evolutionOutcome(new EvolutionOutcome(
-                        List.of(new FileMutation(STORE_PATH, "class BookStore {}")), List.of(REPO_PATH), "llm", ""))
                 .build()
                 .withMergeTrace(new MergeTrace(new ArrayList<>(), new HashMap<>(), new HashMap<>()))
                 .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 1.0, 0.0, "test"));
@@ -179,6 +184,12 @@ class MergeAgentDeletionMergePathTest {
         CycleContextData after = agent.mergeCompletedBranch(ctx);
 
         assertThat(after.rolledBackThisCycle()).isTrue();
+        assertThat(after.changeExecution().status()).isEqualTo(ChangeExecution.Status.ROLLED_BACK);
+        assertThat(after.changeExecution().proposalIds()).containsExactly("proposal-a");
+        assertThat(after.changeExecution().paths()).containsExactlyInAnyOrder(STORE_PATH, REPO_PATH);
+        var retired = snapshotService.readMutationMeta("mutations/cycle-a/meta.json");
+        assertThat(retired.mutationState()).isEqualTo(MutationAcceptanceState.REJECTED);
+        assertThat(retired.changeEvaluation().verdict()).isEqualTo(ChangeExecution.Verdict.ACCEPTED);
         assertThat(fileService.exists("output/" + REPO_PATH)).as("rolled back: the deleted file is restored").isTrue();
         assertThat(fileService.exists("output/" + STORE_PATH)).as("rolled back: the added file is removed").isFalse();
     }

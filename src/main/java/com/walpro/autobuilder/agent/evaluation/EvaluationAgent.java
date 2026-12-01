@@ -512,7 +512,8 @@ public class EvaluationAgent implements ExecutionAgent {
                 .withGoalProgress(result.goalProgress())
                 .withEvaluationFeedback(finalOutcome.feedbackMessage())
                 .withRecommendation(finalOutcome.recommendation())
-                .withLastEvaluatedEvolutionFingerprint(context.lastEvolutionFingerprint());
+                .withLastEvaluatedEvolutionFingerprint(context.lastEvolutionFingerprint())
+                .recordChangeEvaluation(finalOutcome.score());
 
         // T4-BX: relay the authored reasons for a SEMANTIC rejection to the next cycle so the
         // evolution agent (which today receives none of them) and the planner learn what NOT to do.
@@ -1148,6 +1149,7 @@ public class EvaluationAgent implements ExecutionAgent {
         // artifact. This is the same file whose unreadability sterilised run 17-37-09; the failure
         // mode there was a state that could not be read back, here it would be a state never
         // written, and both end with the record disagreeing with what happened.
+        out = out.recordChangeEvaluation(outcome.score());
         persistMutationStateToMeta(out);
 
         // Deliberately NOT recorded to the graph as an evaluation. No evaluation happened — the

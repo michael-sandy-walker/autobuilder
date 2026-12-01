@@ -116,7 +116,20 @@ public class MutationSnapshotService {
                 return;
             }
             if (existingMeta == null) return;
-            writeMutationMeta(existingMeta.withMutationState(ctx.mutationState()));
+            if (existingMeta.changeProposal() != null
+                    && (ctx.changeEvaluation() == null
+                    || !existingMeta.changeProposal().id().equals(ctx.changeEvaluation().proposalId()))) {
+                log.debug("Ignoring evaluation for a different proposal at {}", metaRelativePath);
+                return;
+            }
+            var evaluated = existingMeta.withMutationState(ctx.mutationState())
+                    .withChangeEvaluation(ctx.changeEvaluation());
+            if (existingMeta.changeProposal() != null && ctx.evolutionOutcome() != null) {
+                // Compile-probe fixes can add files before the verdict. The snapshot
+                // must describe the files the evaluator actually judged.
+                evaluated = evaluated.withEvolutionOutcome(ctx.evolutionOutcome());
+            }
+            writeMutationMeta(evaluated);
             log.debug("persisted mutationState={} to {}", ctx.mutationState(), metaRelativePath);
         } catch (IOException e) {
             if (thisCycle) {
@@ -144,6 +157,8 @@ public class MutationSnapshotService {
         try {
             CycleContextData existingMeta = readMutationMeta(metaRelativePath);
             if (existingMeta == null) return;
+            // Execution can retire a candidate after its evaluation. Preserve the verdict
+            // as recorded evidence and block retrial through the existing eligibility state.
             writeMutationMeta(existingMeta.withMutationState(MutationAcceptanceState.REJECTED));
             log.info("T1-EG: marked mutation {} as REJECTED in meta.json after rollback", mutationCycleId);
         } catch (IOException e) {

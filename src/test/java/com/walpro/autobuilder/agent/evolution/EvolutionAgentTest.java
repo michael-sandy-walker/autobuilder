@@ -218,6 +218,9 @@ class EvolutionAgentTest {
         // second execute() → normal again (flag consumed)
         CycleContextData second = agent.execute(first);
         assertThat(second.evolutionOutcome().rawResponse()).isEqualTo("#normal");
+        assertThat(first.changeProposal().id()).isEqualTo(first.cycleName());
+        assertThat(second.changeProposal().id()).isNotEqualTo(first.changeProposal().id());
+        assertThat(second.changeProposal().fingerprint()).isEqualTo(first.changeProposal().fingerprint());
         verify(evolutionAdapter, times(1)).evolveDivergent(any(CycleContextData.class));
         verify(evolutionAdapter, atLeastOnce()).evolve(any(CycleContextData.class));
     }

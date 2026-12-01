@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.lifecycle;
 
+import com.walpro.autobuilder.kernel.ChangeExecution;
+
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -70,6 +72,9 @@ public record CycleContextData(
         String recommendation,
         EvolutionOutcome evolutionOutcome,
         EvaluationOutcome evaluationOutcome,
+        ChangeExecution.Proposal changeProposal,
+        ChangeExecution.Evaluation changeEvaluation,
+        ChangeExecution.Result changeExecution,
         PlannerOutcome plannerOutcome,
         AnalysisOutcome analysisOutcome,
         String evaluationFeedback,
@@ -411,6 +416,12 @@ public record CycleContextData(
     // accumulated strength/age/decay into a window, then apply the operation; dropping the
     // twin outright would collapse a recorded 3.0 role strength to the fresh grant's boost.
     // ------------------------------------------------------------------
+
+    public CycleContextData recordChangeEvaluation(Double score) {
+        return changeProposal == null || mutationState == null ? this
+                : withChangeEvaluation(new ChangeExecution.Evaluation(changeProposal.id(),
+                        ChangeExecution.Verdict.valueOf(mutationState.name()), score));
+    }
 
     public boolean hasWindow(String role) {
         return windows.hasActive(role);

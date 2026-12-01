@@ -283,8 +283,8 @@ class MergeAgentTest {
         verify(cycleMergeTracker).track(context, relativePath, mergeResult);
         verify(cycleMergeTracker).markCyclesAsMerged(context);
 
-        // The final context is whatever markCyclesAsMerged returned (here: same as input)
-        assertThat(result).isSameAs(context);
+        // The adapter adds a receipt to the context produced by the tracker.
+        assertThat(result.withChangeExecution(null)).isEqualTo(context);
     }
 
     // ── T4-AN-1: post-merge compile gate ────────────────────────────────────
@@ -1116,7 +1116,7 @@ class MergeAgentTest {
         verify(fileService).writeFileResolved(resolved, "merged-content");
         verify(cycleMergeTracker).markCyclesAsMerged(context);
 
-        assertThat(result).isSameAs(context);
+        assertThat(result.withChangeExecution(null)).isEqualTo(context);
     }
 
     @Test
@@ -1251,8 +1251,8 @@ class MergeAgentTest {
         when(fileVariantCollector.getAllVariantPaths(context))
                 .thenReturn(new java.util.LinkedHashSet<>(List.of(pathA, pathB)));
 
-        List<FileVariant> variantsA = List.of(mock(FileVariant.class));
-        List<FileVariant> variantsB = List.of(mock(FileVariant.class));
+        List<FileVariant> variantsA = List.of(new FileVariant("A", Set.of(), "source-a", null, "proposal-a"));
+        List<FileVariant> variantsB = List.of(new FileVariant("B", Set.of(), "source-b", null, "proposal-b"));
 
         when(fileVariantCollector.collect(eq(pathA), anyList(), any())).thenReturn(variantsA);
         when(fileVariantCollector.collect(eq(pathB), anyList(), any())).thenReturn(variantsB);
@@ -1265,8 +1265,8 @@ class MergeAgentTest {
 //        when(fileService.readString(anyString())).thenReturn("");
 
         // Merge results: both successful
-        MergeResult resultA = MergeResult.asAdopted("", "merged-pom", Set.of(cycleId));
-        MergeResult resultB = MergeResult.asAdopted("", "merged-controller", Set.of(cycleId));
+        MergeResult resultA = MergeResult.asAdopted("", "merged-pom", Set.of("source-a"));
+        MergeResult resultB = MergeResult.asAdopted("", "merged-controller", Set.of("source-b"));
 
         when(mergeProcessor.process(eq(pathA), eq(""), eq(variantsA), eq(false), any(CycleContextData.class)))
                 .thenReturn(resultA);
@@ -1305,7 +1305,9 @@ class MergeAgentTest {
         // Final: marked merged
         verify(cycleMergeTracker).markCyclesAsMerged(context);
 
-        assertThat(result).isSameAs(context);
+        assertThat(result.withChangeExecution(null)).isEqualTo(context);
+        assertThat(result.changeExecution().proposalIds()).containsExactlyInAnyOrder("proposal-a", "proposal-b");
+        assertThat(result.changeExecution().paths()).containsExactlyInAnyOrder(pathA, pathB);
     }
 
     @Test
@@ -1364,7 +1366,7 @@ class MergeAgentTest {
 
         verify(cycleMergeTracker).markCyclesAsMerged(context);
 
-        assertThat(result).isSameAs(context);
+        assertThat(result.withChangeExecution(null)).isEqualTo(context);
     }
 
     @Test

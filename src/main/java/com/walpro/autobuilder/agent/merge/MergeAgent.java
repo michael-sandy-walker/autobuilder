@@ -31,6 +31,7 @@ import com.walpro.autobuilder.core.service.merge.MergeResult;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.graph.merge.MergeActionRegistrar;
+import com.walpro.autobuilder.kernel.ChangeExecution;
 import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
@@ -183,6 +184,8 @@ public class MergeAgent implements ExecutionAgent {
         // Used in the rollback branch to mark each contributing cycle's meta.json as REJECTED so
         // FileVariantCollector does not re-pick it on subsequent cycles.
         Set<String> contributingCyclesAccumulated = new LinkedHashSet<>();
+        Map<String, String> contributingProposals = new LinkedHashMap<>();
+        Set<String> proposalIds = new LinkedHashSet<>();
         // T4-BA: package-fragmentation conflicts found by the interim guard this cycle. Threaded
         // into PackageFragmentationReport after the loop so the next evolution prompt sees them.
         List<PackageFragmentationReport.Conflict> fragmentationConflicts = new java.util.ArrayList<>();
@@ -272,6 +275,12 @@ public class MergeAgent implements ExecutionAgent {
             successfullyMergedPaths.add(path);
             if (result.contributingCycles() != null) {
                 contributingCyclesAccumulated.addAll(result.contributingCycles());
+                for (FileVariant variant : variants) {
+                    if (variant.proposalId() != null && result.contributingCycles().contains(variant.originCycleId())) {
+                        contributingProposals.put(variant.originCycleId(), variant.proposalId());
+                        proposalIds.add(variant.proposalId());
+                    }
+                }
             }
             anyMergeRegistered = true;
         }
@@ -281,8 +290,10 @@ public class MergeAgent implements ExecutionAgent {
         // and until 2026-09-14 was never applied: the file the model asked to remove stayed in
         // the tree, and the loop then judged the tree for the defect the deletion had cleared.
         // The originals go into the rollback point like any overwritten file.
-        Set<String> deletedInMerge = applyDeletions(context, contributingCyclesAccumulated,
-                outputPath, originalContents);
+        Set<String> deletedInMerge = applyDeletions(context, contributingCyclesAccumulated, contributingProposals,
+                outputPath, originalContents, proposalIds);
+        Set<String> touchedPaths = new LinkedHashSet<>(successfullyMergedPaths);
+        touchedPaths.addAll(deletedInMerge);
 
         // T4-BA: if the guard rejected any fragmenting file this cycle, carry the conflicts
         // forward exactly one cycle (single-cycle TTL via ContextLineageTracker) so the next
@@ -452,6 +463,8 @@ public class MergeAgent implements ExecutionAgent {
         // otherwise read as phantom progress (mutationState=ACCEPTED, merged=true, score>=0.75).
         if (rolledBackThisCycle) {
             return context
+                    .withChangeExecution(new ChangeExecution.Result(
+                            ChangeExecution.Status.ROLLED_BACK, proposalIds, touchedPaths))
                     .withRolledBackThisCycle(true)
                     .withMerged(false)
                     .withMutationState(null)
@@ -464,13 +477,16 @@ public class MergeAgent implements ExecutionAgent {
         // a merge — i.e. something was written AND rollback did not undo it. Build-disabled mode
         // satisfies this trivially (rolledBackThisCycle stays false). The SKIPPED-merge branch
         // (successfullyMergedPaths empty) does not commit because there is nothing to commit.
-        if (!successfullyMergedPaths.isEmpty() || !deletedInMerge.isEmpty()) {
+        var execution = new ChangeExecution.Result(touchedPaths.isEmpty()
+                ? ChangeExecution.Status.SKIPPED : ChangeExecution.Status.APPLIED, proposalIds, touchedPaths);
+        if (execution.status() == ChangeExecution.Status.APPLIED) {
             commitMergeState(context, successfullyMergedPaths, mergedFileCount);
         }
 
         // Consume merge role signal so it doesn't keep firing.
         return cycleMergeTracker
                 .markCyclesAsMerged(context)
+                .withChangeExecution(execution)
                 .withLastAcceptedMutationFileCount(mergedFileCount)
                 .revokeWindow("merge");
     }
@@ -661,24 +677,27 @@ public class MergeAgent implements ExecutionAgent {
      * @return the paths removed from {@code output/}
      */
     private Set<String> applyDeletions(CycleContextData context, Set<String> contributingCycles,
-                                       String outputPath, Map<String, String> originalContents) {
-        Set<String> asked = new LinkedHashSet<>();
-        EvolutionOutcome own = context.evolutionOutcome();
-        if (own != null && own.deletedFiles() != null) asked.addAll(own.deletedFiles());
+                                       Map<String, String> contributingProposals, String outputPath,
+                                       Map<String, String> originalContents, Set<String> proposalIds) {
+        Map<String, Set<String>> asked = new LinkedHashMap<>();
+        if (context.changeProposal() == null || FileVariantCollector.acceptedProposal(context)) {
+            collectDeletions(asked, context, context.cycleName());
+        }
         for (String cycle : contributingCycles) {
             if (cycle == null || cycle.isBlank() || cycle.equals(context.cycleName())) continue;
             try {
                 CycleContextData meta = mutationSnapshotService.readMutationMeta("mutations/" + cycle + "/meta.json");
-                if (meta != null && meta.evolutionOutcome() != null && meta.evolutionOutcome().deletedFiles() != null) {
-                    asked.addAll(meta.evolutionOutcome().deletedFiles());
+                if (meta != null && (meta.changeProposal() == null
+                        || meta.changeProposal().id().equals(contributingProposals.get(cycle)))) {
+                    collectDeletions(asked, meta, cycle);
                 }
             } catch (IOException | RuntimeException e) {
                 log.debug("merge: no recorded delete list for contributing cycle {}: {}", cycle, e.getMessage());
             }
         }
         Set<String> deleted = new LinkedHashSet<>();
-        for (String path : asked) {
-            if (path == null || path.isBlank()) continue;
+        for (var entry : asked.entrySet()) {
+            String path = entry.getKey();
             String rel = outputPath + "/" + path;
             try {
                 if (!fileService.exists(rel)) continue;
@@ -687,6 +706,7 @@ public class MergeAgent implements ExecutionAgent {
                 }
                 fileService.deleteFile(rel);
                 deleted.add(path);
+                proposalIds.addAll(entry.getValue());
             } catch (IOException e) {
                 log.warn("merge: could not delete {}: {}", path, e.getMessage());
             }
@@ -695,6 +715,17 @@ public class MergeAgent implements ExecutionAgent {
             log.info("merge: deleted {} path(s) the mutation asked to remove: {}", deleted.size(), deleted);
         }
         return deleted;
+    }
+
+    private void collectDeletions(Map<String, Set<String>> asked, CycleContextData source, String cycle) {
+        var evolution = source.evolutionOutcome();
+        if (evolution == null || evolution.deletedFiles() == null) return;
+        String proposalId = FileVariantCollector.proposalId(source, cycle);
+        for (String path : evolution.deletedFiles()) {
+            if (path == null || path.isBlank()) continue;
+            var ids = asked.computeIfAbsent(path, ignored -> new LinkedHashSet<>());
+            if (proposalId != null && !proposalId.isBlank()) ids.add(proposalId);
+        }
     }
 
     private static Set<String> collectBasenames(EvolutionOutcome evolutionOutcome) {

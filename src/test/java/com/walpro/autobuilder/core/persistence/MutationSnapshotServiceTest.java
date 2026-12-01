@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.kernel.ChangeExecution;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.BeforeEach;
@@ -87,6 +88,29 @@ class MutationSnapshotServiceTest {
         CycleContextData saved = (CycleContextData) written.getValue();
         assertThat(saved.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
         assertThat(saved.currentSubGoalId()).isEqualTo("goal-X");
+    }
+
+    @Test
+    void evaluationIsPersistedOnlyForTheProposalInTheSnapshot() throws Exception {
+        var proposed = new ChangeExecution.Proposal("proposal-replacement", null, "goal", "same-fingerprint");
+        var existing = CycleContextData.builder().cycleName("cycle").changeProposal(proposed).build();
+        var evaluation = new ChangeExecution.Evaluation("proposal-old", ChangeExecution.Verdict.ACCEPTED, 0.8);
+        var context = existing.withMutationPath("mutations/cycle").withMutationState(MutationAcceptanceState.ACCEPTED);
+        var path = Path.of("/abs/mutations/cycle/meta.json");
+        when(fileService.resolveSecurePath("mutations/cycle/meta.json")).thenReturn(path);
+        when(fileService.existsResolved(path)).thenReturn(true);
+        when(fileService.readStringResolved(path)).thenReturn("{}");
+        when(objectMapper.readValue("{}", CycleContextData.class)).thenReturn(existing);
+
+        service.persistMutationState(context.withChangeEvaluation(evaluation), null);
+        verify(fileService, never()).writeJson(anyString(), any());
+
+        var matched = context.recordChangeEvaluation(0.8);
+        service.persistMutationState(matched, null);
+        var saved = ArgumentCaptor.forClass(CycleContextData.class);
+        verify(fileService).writeJson(eq("mutations/cycle/meta.json"), saved.capture());
+        assertThat(saved.getValue().changeEvaluation()).isEqualTo(matched.changeEvaluation());
+        assertThat(saved.getValue().changeEvaluation().authorizes(proposed)).isTrue();
     }
 
     @Test

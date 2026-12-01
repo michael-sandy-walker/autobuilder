@@ -9,6 +9,7 @@ import com.walpro.autobuilder.goal.AbandonedGoalCluster;
 import com.walpro.autobuilder.goal.AbandonedGoalQueryService;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
+import com.walpro.autobuilder.kernel.ChangeExecution;
 import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
@@ -156,6 +157,9 @@ public class CycleContextCoordinator {
                 .recommendation(null)
                 .evolutionOutcome(null)
                 .evaluationOutcome(null)
+                .changeProposal(pendingProposal(previous, subgoal))
+                .changeEvaluation(null)
+                .changeExecution(null)
                 .plannerOutcome(null)
                 .evaluationFeedback(null)
                 .evaluationInterpretation(null)
@@ -267,6 +271,15 @@ public class CycleContextCoordinator {
         }
     }
     
+    private static ChangeExecution.Proposal pendingProposal(CycleContextData previous, GoalEntity subgoal) {
+        if (previous == null || previous.changeProposal() == null || previous.mutationPath() == null
+                || previous.subgoalPromoted() || subgoalChanged(previous, subgoal)) return null;
+        var proposal = previous.changeProposal();
+        var execution = previous.changeExecution();
+        boolean finished = execution == null ? previous.merged() : execution.proposalIds().contains(proposal.id());
+        return finished ? null : proposal;
+    }
+
     private static boolean subgoalChanged(CycleContextData previous, GoalEntity subgoal) {
         if (previous == null) return false;
         String prevId = previous.currentSubGoalId();

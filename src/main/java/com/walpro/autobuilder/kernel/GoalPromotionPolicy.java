@@ -42,6 +42,11 @@ public final class GoalPromotionPolicy {
         return next != null ? next : firstActiveLeaf(tree, tree.rootId());
     }
 
+    public static boolean hasActiveDescendants(Tree tree, String goalId) {
+        return goalId != null && tree.children(goalId).stream()
+                .anyMatch(child -> active(child) || hasActiveDescendants(tree, child.id()));
+    }
+
     public static boolean shouldReplaceAfterPruning(GoalStatus status) {
         return status == GoalStatus.GIVEN_UP || status == GoalStatus.SUBSUMED;
     }

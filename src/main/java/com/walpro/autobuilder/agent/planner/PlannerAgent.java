@@ -1,6 +1,8 @@
 package com.walpro.autobuilder.agent.planner;
 
+import com.walpro.autobuilder.kernel.GoalLifecycleKernel;
 import com.walpro.autobuilder.kernel.GoalPromotionPolicy;
+import com.walpro.autobuilder.kernel.GoalRetirementFlow;
 import com.walpro.autobuilder.core.checkpoint.CheckpointableState;
 import com.walpro.autobuilder.core.checkpoint.StateBucket;
 import com.walpro.autobuilder.core.checkpoint.StateHolder;
@@ -18,6 +20,8 @@ import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalSimilarityService;
 import com.walpro.autobuilder.goal.GoalStatus;
+import com.walpro.autobuilder.goal.SubsumptionReason;
+import com.walpro.autobuilder.core.build.BlockerTypes;
 import com.walpro.autobuilder.goal.AbandonedGoalCluster;
 import com.walpro.autobuilder.goal.AbandonedGoalQueryService;
 import jakarta.annotation.PostConstruct;
@@ -546,104 +550,75 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
             return prunedDescriptions;
         }
 
-        int[] pruned = {0};
+        var reviewState = GoalLifecycleKernel.State.ready(
+                new GoalLifecycleKernel.World(context.currentGoalId(), context.currentSubGoalId(), List.of(), Set.of()));
         for (String entry : outcome.goalsToRemove()) {
             goalPlannerService.getRemainingGoals().stream()
                     .filter(g -> entry.equalsIgnoreCase(g.getId())
                             || (g.getDescription() != null && entry.equalsIgnoreCase(g.getDescription())))
                     .findFirst()
                     .ifPresentOrElse(
-                            g -> {
-                                // T1-DC: residual guard for unevaluated mutations only.
-                                // T1-DA's accepted-but-unmerged guard is no longer needed: EvaluationAgent
-                                // now writes mutationState in-cycle and emits ROLE_MERGE on ACCEPTED, so
-                                // merge runs before planner can disturb the active subgoal pointer.
-                                // The remaining hole is when evolution proposed a mutation this cycle
-                                // that has not yet been evaluated — fingerprints diverge in that window.
-                                if (g.getId().equals(context.currentSubGoalId())
-                                        && context.lastEvolutionFingerprint() != null
-                                        && !java.util.Objects.equals(
-                                                context.lastEvolutionFingerprint(),
-                                                context.lastEvaluatedEvolutionFingerprint())) {
-                                    log.warn("T1-DC: refusing to prune subgoal [{}] — evolution this cycle has not been evaluated yet", g.getId());
-                                    return;
-                                }
-                                // A gate's work item is an OBSERVATION, and the planner may not
-                                // delete one. Run 2026-09-03_19-05-02: the boot gate watched the
-                                // artifact die at startup, injected the exact message as work at
-                                // 19:15:23 — and 36 seconds later the planner listed that id under
-                                // #SubGoalRemove and replaced it with "implement the complete
-                                // BookController". The loop then did exactly that, merging the
-                                // controller five times over 25 minutes while the unregistered
-                                // repository that actually stopped it was never touched again. The
-                                // run shipped an artifact that could not start.
-                                //
-                                // Rewriting a plan cannot un-observe a failure. Such a goal is
-                                // still retired the ordinary ways — fulfilled when the fix lands,
-                                // given up when the subgoal exhausts — so this strands nothing; it
-                                // only removes the one route that discards the observation while
-                                // it still holds.
-                                if (com.walpro.autobuilder.core.build.BlockerTypes.isFromGate(g.getMetadata())) {
-                                    log.warn("Refusing to prune subgoal [{}] — it was raised by {} from a "
-                                                    + "direct observation of the artifact, so replanning cannot retire it",
-                                            g.getId(),
-                                            g.getMetadata().get(com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY));
-                                    return;
-                                }
-                                // T4-DY: a subgoal whose work is done is fulfilled, not superseded:
-                                // replanning away finished work hid it ("0 done") and made a merging
-                                // run look stuck to the flat-root signal.
-                                if (goalPlannerService.fulfilledInsteadOfPruned(g.getId(), context)) {
-                                    log.info("Planner asked to prune subgoal [{}], but its criteria hold -- fulfilled instead", g.getId());
-                                    return;
-                                }
-                                // T4-EI: a goal an import landed is the OPERATOR's input, kept on purpose. Field
-                                // 2026-11-06 (firestarter-cashbook, twice): two minutes after the capability import
-                                // was kept, the planner listed its goal under #SubGoalRemove as stale and appended
-                                // the receiver's own finished spec in its place; the loop then deleted the imported
-                                // code as a build fix. Replanning may refine such a goal's work, never retire it; it
-                                // still closes the ordinary ways (fulfilled, or given up when it exhausts).
-                                if (g.getMetadata() != null && g.getMetadata().get("inputId") != null) {
-                                    log.warn("T4-EI: refusing to prune subgoal [{}] -- an import the operator kept landed it ({}), "
-                                            + "so replanning cannot retire it", g.getId(), g.getMetadata().get("inputId"));
-                                    return;
-                                }
-                                // Planner removal IS supersession — replacement work carries
-                                // the obligation, so the retired goal becomes SUBSUMED (not
-                                // GIVEN_UP), which T2-DR's closure rule treats as a
-                                // legitimate pass-through rather than a blocker.
-                                goalPlannerService.transitionGoal(g.getId(),
-                                        com.walpro.autobuilder.goal.GoalStatus.SUBSUMED,
-                                        "superseded by replanning",
-                                        com.walpro.autobuilder.goal.SubsumptionReason.REPLACED);
-                                if (g.getDescription() != null && !g.getDescription().isBlank()) {
-                                    prunedDescriptions.add(g.getDescription().strip());
-                                }
-                                pruned[0]++;
-                                log.info("Planner pruned subgoal [{}]: {}", g.getId(), entry);
-                            },
-                            () -> log.warn("Planner #SubGoalRemove: no active subgoal found for entry='{}'", entry)
-                    );
+                            goal -> applyRemoval(reviewState, goal, entry, context, prunedDescriptions),
+                            () -> log.warn("Planner #SubGoalRemove: no active subgoal found for entry='{}'", entry));
         }
 
-        // If currentSubGoalId is now terminal (T4-BC: SUBSUMED via SUPERSEDED, or pre-existing
-        // GIVEN_UP path), advance to the next active subgoal.
         GoalEntity current = goalPlannerService.getCurrentSubGoal();
-        if (current != null && GoalPromotionPolicy.shouldReplaceAfterPruning(current.getStatus())) {
-            GoalPromotionPolicy.firstAfterPruning(
-                    goalPlannerService.getRemainingGoals().stream().map(GoalEntity::getId).toList()).ifPresentOrElse(
-                    next -> {
-                        try {
-                            goalPlannerService.setCurrentSubGoal(next);
-                            log.info("Advanced current subgoal to [{}] after removal.", next);
-                        } catch (Exception e) {
-                            log.warn("Could not advance current subgoal after removal: {}", e.getMessage());
-                        }
-                    },
-                    () -> log.warn("All subgoals given up after removal — no active subgoal remains.")
-            );
+        if (current != null) {
+            var pointerState = GoalLifecycleKernel.State.ready(
+                    new GoalLifecycleKernel.World(context.currentGoalId(), current.getId(), List.of(), Set.of()));
+            var check = GoalLifecycleKernel.step(pointerState, new GoalRetirementFlow.CheckPrunedPointer(current.getStatus()));
+            if (check.state().phase() instanceof GoalRetirementFlow.ReadRemainingWork) {
+                var ready = GoalLifecycleKernel.step(check.state(), new GoalRetirementFlow.RemainingWork(
+                        goalPlannerService.getRemainingGoals().stream().map(GoalEntity::getId).toList()));
+                if (ready.effects().isEmpty()) {
+                    log.warn("All subgoals given up after removal — no active subgoal remains.");
+                } else {
+                    var next = (GoalRetirementFlow.SelectNext) ready.effects().getFirst();
+                    try {
+                        goalPlannerService.setCurrentSubGoal(next.nextGoalId());
+                        log.info("Advanced current subgoal to [{}] after removal.", next.nextGoalId());
+                    } catch (Exception e) {
+                        log.warn("Could not advance current subgoal after removal: {}", e.getMessage());
+                    }
+                }
+            }
         }
         return prunedDescriptions;
+    }
+
+    private void applyRemoval(GoalLifecycleKernel.State state, GoalEntity goal, String entry,
+                              CycleContextData context, List<String> prunedDescriptions) {
+        String id = goal.getId();
+        var decision = GoalLifecycleKernel.step(state, new GoalRetirementFlow.ReviewRemoval(
+                id, context.currentSubGoalId(), context.lastEvolutionFingerprint(),
+                context.lastEvaluatedEvolutionFingerprint(), BlockerTypes.isFromGate(goal.getMetadata())));
+        if (decision.state().phase() instanceof GoalRetirementFlow.InspectRemoval) {
+            boolean fulfilled = goalPlannerService.fulfilledInsteadOfPruned(id, context);
+            boolean keptInput = !fulfilled && goal.getMetadata() != null && goal.getMetadata().get("inputId") != null;
+            decision = GoalLifecycleKernel.step(decision.state(), new GoalRetirementFlow.RemovalInspected(fulfilled, keptInput));
+        }
+        var result = (GoalRetirementFlow.RemovalDecision) decision.effects().getFirst();
+        switch (result.outcome()) {
+            case UNEVALUATED ->
+                    log.warn("T1-DC: refusing to prune subgoal [{}] — evolution this cycle has not been evaluated yet", id);
+            case GATE_OBSERVATION ->
+                    log.warn("Refusing to prune subgoal [{}] — it was raised by {} from a "
+                                    + "direct observation of the artifact, so replanning cannot retire it",
+                            id, goal.getMetadata().get(BlockerTypes.ORIGINATING_GATE_KEY));
+            case FULFILLED ->
+                    log.info("Planner asked to prune subgoal [{}], but its criteria hold -- fulfilled instead", id);
+            case OPERATOR_INPUT ->
+                    log.warn("T4-EI: refusing to prune subgoal [{}] -- an import the operator kept landed it ({}), "
+                            + "so replanning cannot retire it", id, goal.getMetadata().get("inputId"));
+            case SUPERSEDE -> {
+                goalPlannerService.transitionGoal(id, GoalStatus.SUBSUMED, "superseded by replanning",
+                        SubsumptionReason.REPLACED);
+                if (goal.getDescription() != null && !goal.getDescription().isBlank()) {
+                    prunedDescriptions.add(goal.getDescription().strip());
+                }
+                log.info("Planner pruned subgoal [{}]: {}", id, entry);
+            }
+        }
     }
 
     /**

@@ -13,7 +13,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
@@ -164,6 +166,63 @@ class GoalPlannerServiceStatusEventTest {
         }
         order.verify(goalGraphService).setParent("protected", "parent");
         order.verify(goalGraphService).setState("root", "protected");
+    }
+
+    @Test
+    void directSubsumptionWritesItsStatusBeforeAdvancingOnlyTheGraphPointer() throws IOException {
+        service.resetInitialGoal("root", "Main Goal");
+        service.addSubGoal("parent", "Implement the resource", false, "root");
+        service.addSubGoal("old", "Implement the original design", true, "parent");
+        service.addSubGoal("child", "Keep evidence of the original design", false, "old");
+        service.addSubGoal("replacement", "Implement the updated design", false, "parent");
+        clearInvocations(behaviourLogger, fileService, goalGraphService);
+
+        service.transitionGoal("old", GoalStatus.SUBSUMED, "superseded by replanning", SubsumptionReason.REPLACED);
+
+        var old = service.getGoalById("old");
+        var order = inOrder(behaviourLogger, fileService, goalGraphService);
+        order.verify(behaviourLogger).goalStatusChanged(
+                eq("cycle-t5i"), eq("old"), eq("ACTIVE"), eq("SUBSUMED"), any());
+        order.verify(fileService).writeFile(eq("meta/GoalStack.json"), contains("\"currentSubGoalId\" : \"old\""));
+        order.verify(goalGraphService).save(old);
+        order.verify(goalGraphService).setState("root", "replacement");
+        verify(fileService, times(1)).writeFile(eq("meta/GoalStack.json"), anyString());
+        assertThat(old.getMetadata()).containsEntry(SubsumptionReason.METADATA_KEY, "REPLACED");
+        assertThat(service.getGoalById("child").getStatus()).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(service.getCurrentSubGoalId()).isEqualTo("replacement");
+    }
+
+    @Test
+    void reactivationSavesTargetAndTerminalAncestorsBeforePersistingOneSnapshot() throws IOException {
+        service.resetInitialGoal("root", "Main Goal");
+        service.addSubGoal("parent", "Implement the resource", false, "root");
+        service.addSubGoal("leaf", "Implement the original design", true, "parent");
+        service.setAcceptanceCriteria("leaf", List.of("retain the bank"));
+        service.saveCriteriaPassStatus("leaf", Map.of(1, true));
+        var leaf = service.getGoalById("leaf");
+        var parent = service.getGoalById("parent");
+        var root = service.getRootGoal();
+        for (var goal : List.of(leaf, parent, root)) {
+            goal.markGivenUp();
+            goal.setResolution("previous verdict");
+        }
+        clearInvocations(fileService, goalGraphService);
+
+        assertThat(service.reactivateGoal("leaf")).containsExactly("leaf", "parent", "root");
+
+        var order = inOrder(fileService, goalGraphService);
+        order.verify(goalGraphService).save(leaf);
+        order.verify(goalGraphService).save(parent);
+        order.verify(goalGraphService).save(root);
+        order.verify(fileService).writeFile(eq("meta/GoalStack.json"), contains("\"currentSubGoalId\" : \"leaf\""));
+        verify(fileService, times(1)).writeFile(eq("meta/GoalStack.json"), anyString());
+        verify(goalGraphService, never()).setState(anyString(), any());
+        assertThat(service.getCriteriaPassStatus(leaf)).containsEntry(1, true);
+        for (var goal : List.of(leaf, parent, root)) {
+            assertThat(goal.getStatus()).isEqualTo(GoalStatus.ACTIVE);
+            assertThat(goal.getGivenUp()).isNull();
+            assertThat(goal.getResolution()).isNull();
+        }
     }
 
     @Test

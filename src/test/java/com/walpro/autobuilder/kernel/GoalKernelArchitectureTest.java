@@ -25,6 +25,7 @@ class GoalKernelArchitectureTest {
                 String name = matcher.group(1);
                 if (!name.startsWith("java.") && !name.startsWith("com.walpro.autobuilder.kernel.")
                         && !name.equals("com.walpro.autobuilder.goal.GoalStatus")
+                        && !name.equals("com.walpro.autobuilder.goal.SubsumptionReason")
                         && !name.equals("com.walpro.autobuilder.goal.ClaimRefutation")) {
                     prohibited.add(file.getFileName() + ": " + name);
                 }

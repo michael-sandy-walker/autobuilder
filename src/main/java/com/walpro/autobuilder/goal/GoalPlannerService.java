@@ -309,10 +309,7 @@ public class GoalPlannerService {
      */
     public String landIntent(String inputId, String intent, List<String> criteria) {
         GoalEntity root = getRootGoal();
-        if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
-            root.setStatus(GoalStatus.ACTIVE);
-            root.setCompleted(null);
-            root.setGivenUp(null);
+        if (applyObservedReopen(root, GoalRetirementFlow.ReopenKind.ROOT_WORK, 0, null).isPresent()) {
             goalGraphService.save(root);
             log.info("T4-EC: root goal reset to ACTIVE: an input arrived");
         }
@@ -431,10 +428,7 @@ public class GoalPlannerService {
     /** T1-GX: as above, the work item carrying the id of the conflict whose decision made it. */
     public String addDecidedWork(String description, String inputId, String conflictId) {
         GoalEntity root = getRootGoal();
-        if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
-            root.setStatus(GoalStatus.ACTIVE);
-            root.setCompleted(null);
-            root.setGivenUp(null);
+        if (applyObservedReopen(root, GoalRetirementFlow.ReopenKind.ROOT_WORK, 0, null).isPresent()) {
             goalGraphService.save(root);
         }
         unanswerableAtClosure = null;
@@ -963,20 +957,16 @@ public class GoalPlannerService {
      * replanning" -- the root closed on "1 subsumed", and the interface showed the finished work as not done.
      */
     public boolean fulfilledInsteadOfPruned(String subGoalId, CycleContextData context) {
-        GoalEntity sg = subGoalId == null ? null : goalMap.get(subGoalId);
-        if (sg == null || sg.getStatus() != GoalStatus.ACTIVE || !hasNoActiveDescendants(subGoalId)) return false;
-        if (allCriteriaDefinedAndBanked(subGoalId)) {
-            applyGoalProgress(subGoalId, GoalProgressState.FULFILLED,
-                    "criteria already banked -- fulfilled instead of superseded by replanning");
-            return true;
+        var step = GoalLifecycleKernel.step(GoalLifecycleKernel.State.ready(completionWorld(false)),
+                new GoalRetirementFlow.CheckPrune(subGoalId, criteriaVerificationService != null && context != null));
+        if (step.state().phase() instanceof GoalRetirementFlow.VerifyPrune verify) {
+            var goal = goalMap.get(verify.goalId());
+            var evidence = criteriaVerificationService.verifyAndRecord(
+                    context, verify.goalId(), verify.criteria(), goal.getDescription());
+            step = GoalLifecycleKernel.step(step.state(), new GoalRetirementFlow.PruneVerified(evidence));
         }
-        List<String> criteria = acceptanceCriteriaOf(sg);
-        if (criteriaVerificationService == null || context == null || criteria.isEmpty()) return false;
-        Map<Integer, Boolean> passMap = criteriaVerificationService.verifyAndRecord(
-                context, subGoalId, criteria, sg.getDescription());
-        if (passMap.size() == criteria.size() && passMap.values().stream().allMatch(Boolean::booleanValue)) {
-            applyGoalProgress(subGoalId, GoalProgressState.FULFILLED,
-                    "acceptance criteria verified against current code -- fulfilled instead of superseded by replanning");
+        if (!step.effects().isEmpty() && step.effects().getFirst() instanceof GoalRetirementFlow.FulfillBeforePrune fulfill) {
+            applyGoalProgress(fulfill.goalId(), GoalProgressState.FULFILLED, fulfill.resolution());
             return true;
         }
         return false;
@@ -3129,29 +3119,35 @@ public class GoalPlannerService {
      */
     private GoalProgressApplicationResult transitionToSubsumed(GoalEntity g, String resolution,
                                                                 SubsumptionReason subsumptionReason) {
-        var retirement = GoalRetirementPolicy.subsume(g.getId(), currentSubGoalId);
-        String goalId = retirement.goalId();
+        String goalId = g.getId();
         String beforeCurrentSubGoalId = currentSubGoalId;
         GoalStatus rootBefore = (rootGoalId != null && goalMap.get(rootGoalId) != null)
                 ? goalMap.get(rootGoalId).getStatus()
                 : null;
-
-        markGoalStatus(goalId, gx -> {
-            gx.setResolutionIfAbsent(resolution);
-            gx.setStatus(retirement.status());
-            gx.setGivenUp(java.time.Instant.now());
-            if (subsumptionReason != null) {
-                gx.getMetadata().put(SubsumptionReason.METADATA_KEY, subsumptionReason.name());
+        var step = GoalLifecycleKernel.step(GoalLifecycleKernel.State.ready(completionWorld(false)),
+                new GoalRetirementFlow.Subsume(goalId, resolution, subsumptionReason));
+        for (var effect : step.effects()) {
+            if (!(effect instanceof GoalRetirementFlow.WriteSubsumed write)) {
+                throw new IllegalStateException("Unexpected subsumption effect: " + effect);
             }
-            return null;
-        });
-        goalGraphService.save(g);
-        log.info("transitionGoal: goalId={} -> SUBSUMED (reason={}, resolution='{}')",
-                goalId, subsumptionReason, resolution);
-
-        if (retirement.selectNext()) {
-            currentSubGoalId = GoalPromotionPolicy.selectAfterRetirement(promotionTree(), goalId);
-            if (currentSubGoalId != null) ensureAttemptIdsFor(currentSubGoalId);
+            markGoalStatus(write.goalId(), goal -> {
+                goal.setResolutionIfAbsent(write.resolution());
+                goal.setStatus(GoalStatus.SUBSUMED);
+                goal.setGivenUp(java.time.Instant.now());
+                if (write.reason() != null) {
+                    goal.getMetadata().put(SubsumptionReason.METADATA_KEY, write.reason().name());
+                }
+                return null;
+            });
+            goalGraphService.save(g);
+            log.info("transitionGoal: goalId={} -> SUBSUMED (reason={}, resolution='{}')",
+                    write.goalId(), write.reason(), write.resolution());
+        }
+        if (step.state().phase() instanceof GoalRetirementFlow.AdvanceAfterSubsumption) {
+            var advanced = GoalLifecycleKernel.step(step.state(),
+                    new GoalRetirementFlow.SubsumptionWritten(completionWorld(true)));
+            var next = (GoalRetirementFlow.SelectNext) advanced.effects().getFirst();
+            applyRetirementPointer(next);
             persistPointersToGraph();
         }
 
@@ -3372,13 +3368,17 @@ public class GoalPlannerService {
             return List.of();
         }
 
-        List<String> flipped = new ArrayList<>(GoalRetirementPolicy.reactivationOrder(promotionTree(), id));
-        for (String goalId : flipped) {
+        var step = GoalLifecycleKernel.step(GoalLifecycleKernel.State.ready(completionWorld(false)),
+                new GoalRetirementFlow.Reopen(id));
+        List<String> flipped = new ArrayList<>();
+        for (var effect : step.effects()) {
+            if (!(effect instanceof GoalRetirementFlow.ReopenGoal reopen)) {
+                throw new IllegalStateException("Unexpected reopen effect: " + effect);
+            }
+            String goalId = reopen.goalId();
+            flipped.add(goalId);
             GoalEntity goal = goalMap.get(goalId);
-            goal.setStatus(GoalStatus.ACTIVE);
-            goal.setCompleted(null);
-            goal.setGivenUp(null);
-            goal.setResolution(null);
+            applyReopenFields(goal, reopen);
             try {
                 goalGraphService.save(goal);
             } catch (HttpServerErrorException e) {
@@ -3394,6 +3394,35 @@ public class GoalPlannerService {
             log.info("reactivateGoal: goalId={} already ACTIVE — nothing to flip", id);
         }
         return flipped;
+    }
+
+    private Optional<GoalRetirementFlow.ReopenGoal> applyObservedReopen(
+            GoalEntity goal, GoalRetirementFlow.ReopenKind kind, int priorReopens, String observation) {
+        var world = new GoalLifecycleKernel.World(rootGoalId, currentSubGoalId, List.of(completionGoal(goal)), Set.of());
+        var step = GoalLifecycleKernel.step(GoalLifecycleKernel.State.ready(world),
+                new GoalRetirementFlow.ReopenObserved(goal.getId(), kind, priorReopens, observation));
+        if (step.effects().isEmpty()) return Optional.empty();
+        var reopen = (GoalRetirementFlow.ReopenGoal) step.effects().getFirst();
+        applyReopenFields(goal, reopen);
+        return Optional.of(reopen);
+    }
+
+    private void applyReopenFields(GoalEntity goal, GoalRetirementFlow.ReopenGoal reopen) {
+        goal.setStatus(GoalStatus.ACTIVE);
+        if (reopen.clearCompleted()) goal.setCompleted(null);
+        goal.setGivenUp(null);
+        if (reopen.clearResolution()) goal.setResolution(null);
+        if (reopen.kind() == GoalRetirementFlow.ReopenKind.GATE_OBSERVATION) goal.setDescription(reopen.observation());
+        if (reopen.clearBank()) goal.getMetadata().remove("criteriaPassStatus");
+        if (reopen.kind() == GoalRetirementFlow.ReopenKind.SUITE_MOVED) goal.getMetadata().put(SUITE_MOVED_REOPENS, 1);
+        if (reopen.resetStagnation()) {
+            if (reopen.kind() == GoalRetirementFlow.ReopenKind.SUITE_MOVED) {
+                goal.getMetadata().put("cumulativeStagnatingCycles", 0);
+            } else {
+                goal.getMetadata().remove("cumulativeStagnatingCycles");
+            }
+        }
+        if (reopen.closureReopens() != null) goal.getMetadata().put("closureEdgeReopens", reopen.closureReopens());
     }
 
     /**
@@ -3440,8 +3469,7 @@ public class GoalPlannerService {
                                 child.getId(), child.getMergeCount(), adoption.formerParentId(), adoption.parentId());
                     }
                     case GoalRetirementFlow.SelectNext next -> {
-                        currentSubGoalId = next.nextGoalId();
-                        if (currentSubGoalId != null) ensureAttemptIdsFor(currentSubGoalId);
+                        applyRetirementPointer(next);
                         advanced = true;
                     }
                     default -> throw new IllegalStateException("Unexpected retirement effect: " + effect);
@@ -3462,6 +3490,11 @@ public class GoalPlannerService {
             };
             step = GoalLifecycleKernel.step(state, observation);
         }
+    }
+
+    private void applyRetirementPointer(GoalRetirementFlow.SelectNext next) {
+        currentSubGoalId = next.nextGoalId();
+        if (currentSubGoalId != null) ensureAttemptIdsFor(currentSubGoalId);
     }
 
     private void saveRetiredGoal(GoalRetirementFlow.SaveRetired save) {
@@ -5114,10 +5147,7 @@ public class GoalPlannerService {
             Object prior = sg.getMetadata().get("closureEdgeReopens");
             int priorReopens = prior instanceof Number n ? n.intValue() : 0;
             if (!RootClosurePolicy.reopenContradictedCompletion(sg.getStatus(), check, priorReopens)) continue;
-            sg.setStatus(GoalStatus.ACTIVE);
-            sg.setCompleted(null);
-            sg.setGivenUp(null);
-            sg.getMetadata().put("closureEdgeReopens", 1);
+            if (applyObservedReopen(sg, GoalRetirementFlow.ReopenKind.CONTRADICTED, priorReopens, null).isEmpty()) continue;
             reopened++;
             // First reopen of a goal is a convergence-brake observation, same class as the T1-FG reopen.
             closureEdgeInjections++;
@@ -5169,10 +5199,7 @@ public class GoalPlannerService {
             if (!suiteImproved || priorReopens >= 1) continue;
             if (!RootClosurePolicy.reopenStaleGiveUp(sg.getStatus(), checkSubgoalClosure(sg),
                     priorReopens, suiteImproved)) continue;
-            sg.setStatus(GoalStatus.ACTIVE);
-            sg.setGivenUp(null);
-            sg.getMetadata().put(SUITE_MOVED_REOPENS, 1);
-            sg.getMetadata().put("cumulativeStagnatingCycles", 0);
+            if (applyObservedReopen(sg, GoalRetirementFlow.ReopenKind.SUITE_MOVED, priorReopens, null).isEmpty()) continue;
             reopened++;
             closureEdgeInjections++;
             log.warn("T2-DR: given-up blocker [{}] reopened -- {} when it was given up, {} now", sg.getId(),
@@ -5383,9 +5410,12 @@ public class GoalPlannerService {
             for (String desc : missing) {
                 GoalEntity givenUpTwin = gateObservation ? findGivenUpGateTwin(desc) : null;
                 if (givenUpTwin != null) {
-                    if (reopenForGateObservation(givenUpTwin, desc) == 1) revivedFirstTime++;
-                    revivedIds.add(givenUpTwin.getId());
-                    continue;
+                    var reopens = reopenForGateObservation(givenUpTwin, desc);
+                    if (reopens.isPresent()) {
+                        if (reopens.get() == 1) revivedFirstTime++;
+                        revivedIds.add(givenUpTwin.getId());
+                        continue;
+                    }
                 }
                 long givenUpMatches = goalSimilarityService.countGivenUpMatches(desc);
                 if (givenUpMatches >= GoalSimilarityService.GIVEN_UP_RETRY_LIMIT) {
@@ -5445,17 +5475,12 @@ public class GoalPlannerService {
                     log.info("coverage-review: [{}] was let go with the objective met -- not reopened: {}", twin.getId(), desc);
                 }
                 case REOPEN -> {
-                    twin.setStatus(GoalStatus.ACTIVE);
-                    twin.setCompleted(null);
-                    twin.setGivenUp(null);
-                    // The banked pass-map is part of the contradicted completion — without clearing
-                    // it, T3-BL's "all criteria banked" early exit re-promotes the reopened goal the
-                    // next cycle with zero work, and the edge oscillates (run 9, 2026-07-04: 262
-                    // reopens of one goal at ~4/min). Reopened work must earn its promotion again.
-                    twin.getMetadata().remove("criteriaPassStatus");
                     Object prior = twin.getMetadata().get("closureEdgeReopens");
-                    int reopens = prior instanceof Number n ? n.intValue() + 1 : 1;
-                    twin.getMetadata().put("closureEdgeReopens", reopens);
+                    int previousReopens = prior instanceof Number n ? n.intValue() : 0;
+                    // Reopened work must earn its promotion against the current artifact.
+                    var reopen = applyObservedReopen(twin, GoalRetirementFlow.ReopenKind.TWIN, previousReopens, null);
+                    if (reopen.isEmpty()) continue;
+                    int reopens = reopen.get().closureReopens();
                     reopened++;
                     // Only the FIRST reopen of a goal is convergence-brake observation: a repeat reopen
                     // means promote-falsely/reopen cycling, and counting it would let the oscillation
@@ -5484,10 +5509,7 @@ public class GoalPlannerService {
                 blocking.size(), toCreate.size(), reopened, alreadyQueued, dropped);
 
         // Reactivate root if it reached a terminal state so the loop can resume
-        if (RootClosurePolicy.reopenRootForNewCoverage(root.getStatus())) {
-            root.setStatus(GoalStatus.ACTIVE);
-            root.setCompleted(null);
-            root.setGivenUp(null);
+        if (applyObservedReopen(root, GoalRetirementFlow.ReopenKind.ROOT_WORK, 0, null).isPresent()) {
             log.info("coverage-review: root goal reset to ACTIVE to allow new subgoals to be worked on");
         }
 
@@ -5537,17 +5559,13 @@ public class GoalPlannerService {
         return best;
     }
 
-    /** Reopens a given-up gate item under the gate's current observation; returns its reopen count. */
-    private int reopenForGateObservation(GoalEntity g, String observation) {
-        g.setStatus(GoalStatus.ACTIVE);
-        g.setGivenUp(null);
-        g.setCompleted(null);
-        g.setDescription(observation);
-        g.getMetadata().remove("criteriaPassStatus");
-        g.getMetadata().remove("cumulativeStagnatingCycles");
+    /** Reopens a given-up gate item under the gate's current observation. */
+    private Optional<Integer> reopenForGateObservation(GoalEntity g, String observation) {
         Object prior = g.getMetadata().get("closureEdgeReopens");
-        int reopens = prior instanceof Number n ? n.intValue() + 1 : 1;
-        g.getMetadata().put("closureEdgeReopens", reopens);
+        int previousReopens = prior instanceof Number n ? n.intValue() : 0;
+        var reopened = applyObservedReopen(g, GoalRetirementFlow.ReopenKind.GATE_OBSERVATION, previousReopens, observation);
+        if (reopened.isEmpty()) return Optional.empty();
+        int reopens = reopened.get().closureReopens();
         log.warn("T4-CQ: the gate still observes the defect a given-up item was raised for — reopening [{}]"
                 + " (reopen #{}) under the current observation: {}", g.getId(), reopens, observation);
         try {
@@ -5555,7 +5573,7 @@ public class GoalPlannerService {
         } catch (Exception e) {
             log.debug("Neo4j reopen update failed for goal {} (ignoring): {}", g.getId(), e.getMessage());
         }
-        return reopens;
+        return Optional.of(reopens);
     }
 
     /**
@@ -5607,12 +5625,7 @@ public class GoalPlannerService {
      * keep us from the fast path).
      */
     public boolean hasNoActiveDescendants(String goalId) {
-        if (goalId == null) return true;
-        for (GoalEntity child : getSubGoals(goalId)) {
-            if (child.getStatus() == GoalStatus.ACTIVE) return false;
-            if (!hasNoActiveDescendants(child.getId())) return false;
-        }
-        return true;
+        return !GoalPromotionPolicy.hasActiveDescendants(promotionTree(), goalId);
     }
 
     /**

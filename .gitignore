@@ -7,6 +7,9 @@ target
 # Target-agnostic by construction — a new target under data/ needs no edit here.
 /data/*/*
 !/data/*/bootstrap/
+# Carry-through copies (scripts/carry_ticket.sh): the attempt's record lives in
+# ~/.autobuilder/carry-through/<stamp>/, the copy is re-cut from the pinned commit.
+/data/carry-*/
 /.idea/compiler.xml
 /.idea/IntelliLang.xml
 /.idea/jarRepositories.xml

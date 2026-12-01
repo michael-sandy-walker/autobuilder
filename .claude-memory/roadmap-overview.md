@@ -14,6 +14,8 @@
 
 ---
 
+**Architecture track (2026-12-01):** the future-proof architecture's eight phases mapped to tickets -- `roadmap.md`, section "Architecture track". Current: phase 02 for goals (`T4-FN`).
+
 ## Tier 1 — Correctness (157)
 - [r] `T1-HG` -- ScoreRegressionHeuristic fires a CRITICAL 0.95 "Severe score drop" veto on a 0.00 score (=-0.76) even though the T1-EU NOT_EVALUATED short-circuit is present in the code -- the guard is bypassed because the LLM's own verdict is REJECTED (not NOT_EVALUATED), so the heuristic computes  against the prior accepted baseline and overrides.; filed 2026-11-24 by Autobuilder, not yet reviewed
 - [x] `T1-HD` -- A fulfilled run's saved stuck-ledger still says a build failure is pending (merged-code builds never reach it; a return to watching is not saved)

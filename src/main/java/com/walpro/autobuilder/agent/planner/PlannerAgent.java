@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.agent.planner;
 
+import com.walpro.autobuilder.kernel.GoalPromotionPolicy;
 import com.walpro.autobuilder.core.checkpoint.CheckpointableState;
 import com.walpro.autobuilder.core.checkpoint.StateBucket;
 import com.walpro.autobuilder.core.checkpoint.StateHolder;
@@ -222,8 +223,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                 // (e.g. 6/14 = 43% < 50% threshold instead of 6/8 = 75%).
                 String effectiveParentId = context.currentSubGoalId();
                 if (effectiveParentId != null && afterRemoval != null
-                        && (afterRemoval.getStatus() == GoalStatus.GIVEN_UP
-                                || afterRemoval.getStatus() == GoalStatus.SUBSUMED)) {
+                        && GoalPromotionPolicy.shouldReplaceAfterPruning(afterRemoval.getStatus())) {
                     log.info("backlog empty with current subgoal [{}] terminal — injecting replacements under dead parent",
                             subGoalIdAfterRemovals);
                     // T1-CH: clear stale evolution fingerprints so the new subgoals get a clean
@@ -629,14 +629,13 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         // If currentSubGoalId is now terminal (T4-BC: SUBSUMED via SUPERSEDED, or pre-existing
         // GIVEN_UP path), advance to the next active subgoal.
         GoalEntity current = goalPlannerService.getCurrentSubGoal();
-        if (current != null
-                && (current.getStatus() == GoalStatus.GIVEN_UP
-                        || current.getStatus() == GoalStatus.SUBSUMED)) {
-            goalPlannerService.getRemainingGoals().stream().findFirst().ifPresentOrElse(
+        if (current != null && GoalPromotionPolicy.shouldReplaceAfterPruning(current.getStatus())) {
+            GoalPromotionPolicy.firstAfterPruning(
+                    goalPlannerService.getRemainingGoals().stream().map(GoalEntity::getId).toList()).ifPresentOrElse(
                     next -> {
                         try {
-                            goalPlannerService.setCurrentSubGoal(next.getId());
-                            log.info("Advanced current subgoal to [{}] after removal.", next.getId());
+                            goalPlannerService.setCurrentSubGoal(next);
+                            log.info("Advanced current subgoal to [{}] after removal.", next);
                         } catch (Exception e) {
                             log.warn("Could not advance current subgoal after removal: {}", e.getMessage());
                         }

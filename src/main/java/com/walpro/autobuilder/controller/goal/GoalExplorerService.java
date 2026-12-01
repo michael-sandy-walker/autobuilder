@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.controller.goal;
 
+import com.walpro.autobuilder.kernel.GoalCriteriaPolicy;
 import com.walpro.autobuilder.core.lifecycle.BasicSignals;
 import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
@@ -357,17 +358,14 @@ public class GoalExplorerService {
         GoalEntity g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
         List<String> criteria = asStringList(g.getMetadata().get("acceptanceCriteria"));
-        if (criterionIndex < 1 || criterionIndex > criteria.size()) {
+        if (!GoalCriteriaPolicy.validPosition(criterionIndex, criteria)) {
             return ActionResultDto.fail("Criterion index out of range: " + criterionIndex);
         }
 
-        Map<Integer, Boolean> status = new LinkedHashMap<>(goalPlannerService.getCriteriaPassStatus(g));
-        status.put(criterionIndex, true);
-        goalPlannerService.saveCriteriaPassStatus(goalId, status);
-
-        Map<Integer, Integer> streak = new LinkedHashMap<>(goalPlannerService.getCriteriaFailStreak(g));
-        streak.remove(criterionIndex);
-        goalPlannerService.saveCriteriaFailStreak(goalId, streak);
+        var evidence = GoalCriteriaPolicy.markMet(criterionIndex,
+                goalPlannerService.getCriteriaPassStatus(g), goalPlannerService.getCriteriaFailStreak(g));
+        goalPlannerService.saveCriteriaPassStatus(goalId, evidence.bank());
+        goalPlannerService.saveCriteriaFailStreak(goalId, evidence.failStreak());
 
         log.info("T4-AM: markCriterionMet goalId={} index={} reason={}", goalId, criterionIndex, reason);
         broadcastTreeChanged();
@@ -383,12 +381,11 @@ public class GoalExplorerService {
         GoalEntity g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
         if (text == null || text.isBlank()) return ActionResultDto.fail("Criterion text must not be blank");
-        List<String> criteria = new ArrayList<>(asStringList(g.getMetadata().get("acceptanceCriteria")));
-        if (criterionIndex < 1 || criterionIndex > criteria.size()) {
+        List<String> criteria = asStringList(g.getMetadata().get("acceptanceCriteria"));
+        if (!GoalCriteriaPolicy.validPosition(criterionIndex, criteria)) {
             return ActionResultDto.fail("Criterion index out of range: " + criterionIndex);
         }
-        criteria.set(criterionIndex - 1, text.trim());
-        goalPlannerService.setAcceptanceCriteria(goalId, criteria);
+        goalPlannerService.setAcceptanceCriteria(goalId, GoalCriteriaPolicy.replaceCriterion(criteria, criterionIndex, text));
         log.info("T5-BB: updateCriterionText goalId={} index={}", goalId, criterionIndex);
         broadcastTreeChanged();
         return ActionResultDto.ok("Criterion " + criterionIndex + " updated.", goalId);
@@ -405,14 +402,14 @@ public class GoalExplorerService {
     private ActionResultDto doDeleteCriterion(String goalId, int criterionIndex) {
         GoalEntity g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
-        List<String> criteria = new ArrayList<>(asStringList(g.getMetadata().get("acceptanceCriteria")));
-        if (criterionIndex < 1 || criterionIndex > criteria.size()) {
+        List<String> criteria = asStringList(g.getMetadata().get("acceptanceCriteria"));
+        if (!GoalCriteriaPolicy.validPosition(criterionIndex, criteria)) {
             return ActionResultDto.fail("Criterion index out of range: " + criterionIndex);
         }
-        criteria.remove(criterionIndex - 1);
-        goalPlannerService.setAcceptanceCriteria(goalId, criteria);
-        goalPlannerService.saveCriteriaPassStatus(goalId, Map.of());
-        goalPlannerService.saveCriteriaFailStreak(goalId, Map.of());
+        var removal = GoalCriteriaPolicy.removeCriterion(criteria, criterionIndex);
+        goalPlannerService.setAcceptanceCriteria(goalId, removal.criteria());
+        goalPlannerService.saveCriteriaPassStatus(goalId, removal.evidence().bank());
+        goalPlannerService.saveCriteriaFailStreak(goalId, removal.evidence().failStreak());
         log.info("T5-BB: deleteCriterion goalId={} index={}", goalId, criterionIndex);
         broadcastTreeChanged();
         return ActionResultDto.ok("Criterion " + criterionIndex + " deleted (pass/fail history reset).", goalId);
@@ -427,9 +424,8 @@ public class GoalExplorerService {
         GoalEntity g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
         if (text == null || text.isBlank()) return ActionResultDto.fail("Criterion text must not be blank");
-        List<String> criteria = new ArrayList<>(asStringList(g.getMetadata().get("acceptanceCriteria")));
-        criteria.add(text.trim());
-        goalPlannerService.setAcceptanceCriteria(goalId, criteria);
+        List<String> criteria = asStringList(g.getMetadata().get("acceptanceCriteria"));
+        goalPlannerService.setAcceptanceCriteria(goalId, GoalCriteriaPolicy.appendCriterion(criteria, text));
         log.info("T5-BB: addCriterion goalId={} newIndex={}", goalId, criteria.size());
         broadcastTreeChanged();
         return ActionResultDto.ok("Criterion " + criteria.size() + " added.", goalId);

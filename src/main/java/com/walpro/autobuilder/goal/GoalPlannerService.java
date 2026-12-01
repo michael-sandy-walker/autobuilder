@@ -15,6 +15,14 @@ import com.walpro.autobuilder.core.lifecycle.SignalType;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphState;
+import com.walpro.autobuilder.kernel.GoalCompletionPolicy;
+import com.walpro.autobuilder.kernel.GoalCriteriaPolicy;
+import com.walpro.autobuilder.kernel.GoalExhaustionPolicy;
+import com.walpro.autobuilder.kernel.GoalProgressPolicy;
+import com.walpro.autobuilder.kernel.GoalPromotionPolicy;
+import com.walpro.autobuilder.kernel.GoalRescopePolicy;
+import com.walpro.autobuilder.kernel.GoalRetirementPolicy;
+import com.walpro.autobuilder.kernel.RootClosurePolicy;
 import com.walpro.autobuilder.model.GoalProgressState;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -331,13 +339,13 @@ public class GoalPlannerService {
         if (sourceGoalId != null) setGoalMetadataString(id, "sourceGoalId", sourceGoalId);
         if (criteria != null && !criteria.isEmpty()) setAcceptanceCriteria(id, criteria);
         if (passStatus != null && !passStatus.isEmpty()) saveCriteriaPassStatus(id, passStatus);
-        if (met) {
-            GoalEntity g = goalMap.get(id);
-            g.setStatus(GoalStatus.COMPLETED);
-            g.setCompleted(java.time.Instant.now());
-            g.setResolution("already met when its import was kept");
-            goalGraphService.save(g);
-        }
+        GoalCompletionPolicy.importedCompletion(met).ifPresent(completion -> {
+            GoalEntity goal = goalMap.get(id);
+            goal.setStatus(GoalStatus.COMPLETED);
+            goal.setCompleted(java.time.Instant.now());
+            goal.setResolution(completion.resolution());
+            goalGraphService.save(goal);
+        });
         persist();
         return id;
     }
@@ -350,15 +358,11 @@ public class GoalPlannerService {
         List<String> added = criteria.stream().filter(c -> !all.contains(c)).distinct().toList();
         if (added.isEmpty()) return;
         all.addAll(added);
-        Map<Integer, Boolean> status = new HashMap<>(getCriteriaPassStatus(g));
+        Map<Integer, Boolean> bank = getCriteriaPassStatus(g);
         setAcceptanceCriteria(goalId, all);
         // Banked by where each one actually stands: the write may drop a line it will not keep as a criterion.
         List<String> stored = acceptanceCriteriaOf(g);
-        for (String c : added) {
-            int at = stored.indexOf(c);
-            if (at >= 0) status.put(at + 1, true);
-        }
-        saveCriteriaPassStatus(goalId, status);
+        saveCriteriaPassStatus(goalId, GoalCriteriaPolicy.confirmImportedCriteria(stored, added, bank));
         persist();
     }
 
@@ -385,11 +389,8 @@ public class GoalPlannerService {
      * convergence brake halted the run, with the work undone (field121; three runs of 2026-10-26 before it).
      */
     private void unbank(GoalEntity g, List<String> criteria, List<String> refused) {
-        Map<Integer, Boolean> status = new HashMap<>(getCriteriaPassStatus(g));
-        for (int i = 0; i < criteria.size(); i++) {
-            if (refused.contains(criteria.get(i))) status.put(i + 1, false);
-        }
-        saveCriteriaPassStatus(g.getId(), status);
+        saveCriteriaPassStatus(g.getId(),
+                GoalCriteriaPolicy.refuteCriteria(criteria, refused, getCriteriaPassStatus(g)));
     }
 
     /**
@@ -402,7 +403,7 @@ public class GoalPlannerService {
         for (GoalEntity g : List.copyOf(goalMap.values())) {
             if (g.getMetadata() == null || !inputId.equals(g.getMetadata().get("inputId"))) continue;
             carried.addAll(acceptanceCriteriaOf(g));
-            if (g.getStatus() == GoalStatus.ACTIVE || g.getStatus() == GoalStatus.COMPLETED) {
+            if (GoalRetirementPolicy.withdrawImportedGoal(g.getStatus())) {
                 g.setStatus(GoalStatus.SUBSUMED);
                 g.setResolution("its import was cancelled");
                 goalGraphService.save(g);
@@ -568,8 +569,13 @@ public class GoalPlannerService {
         if (goal == null || goal.getMetadata() == null) return false;
         Object banks = goal.getMetadata().get("criteriaPassStatus");
         if (!(banks instanceof Map<?, ?> m) || m.isEmpty()) return false;
-        Map<Integer, Boolean> narrowed = narrowBankDrop(goal, refutedCriteria);
-        if (narrowed != null) {
+        Object rawCriteria = goal.getMetadata().get("acceptanceCriteria");
+        List<String> declared = rawCriteria instanceof List<?> criteria
+                ? criteria.stream().map(value -> value == null ? null : value.toString()).toList()
+                : List.of();
+        var change = GoalCriteriaPolicy.afterRefutation(declared, getCriteriaPassStatus(goal), refutedCriteria);
+        if (change instanceof GoalCriteriaPolicy.ReplaceBank replacement) {
+            Map<Integer, Boolean> narrowed = replacement.remaining();
             saveCriteriaPassStatus(goalId, narrowed);
             log.info("T2-FB: cleared {} of {} banked criterion read(s) for {} — the refutation named"
                             + " which criteria it contradicted, so the rest stand",
@@ -581,40 +587,6 @@ public class GoalPlannerService {
         log.info("T2-FB: cleared {} banked criterion read(s) for {} — the claim they supported was"
                 + " refuted, so they must be re-earned before it can be made again", m.size(), goalId);
         return true;
-    }
-
-    /**
-     * The bank that survives a refutation naming {@code refutedCriteria}, or null when the drop
-     * cannot be narrowed and the whole map must go.
-     *
-     * <p>Returns null rather than an empty map for "do not narrow", because an empty map is a
-     * legitimate narrowing result (every banked read was refuted) and must not be confused with
-     * a refusal to attribute. The bank is keyed by the criterion's 1-based position in
-     * {@code acceptanceCriteria}, so a criterion whose text is no longer in that list cannot be
-     * located and forces the wide drop.
-     */
-    private Map<Integer, Boolean> narrowBankDrop(GoalEntity goal, List<String> refutedCriteria) {
-        if (refutedCriteria == null || refutedCriteria.isEmpty()) return null;
-        Object raw = goal.getMetadata().get("acceptanceCriteria");
-        if (!(raw instanceof List<?> declared) || declared.isEmpty()) return null;
-        Set<Integer> drop = new java.util.LinkedHashSet<>();
-        for (String refuted : refutedCriteria) {
-            if (refuted == null) continue;
-            int at = -1;
-            for (int i = 0; i < declared.size(); i++) {
-                Object d = declared.get(i);
-                if (d != null && refuted.equals(d.toString())) { at = i + 1; break; }
-            }
-            if (at < 0) return null;   // cannot place it — do not guess, drop everything
-            drop.add(at);
-        }
-        // The bank's keys are Strings in metadata and Integers in the API; getCriteriaPassStatus
-        // is the one home for that conversion and this must not become a second one.
-        Map<Integer, Boolean> kept = new LinkedHashMap<>();
-        getCriteriaPassStatus(goal).forEach((key, value) -> {
-            if (!drop.contains(key)) kept.put(key, value);
-        });
-        return kept;
     }
 
     /** T4-CC: stores a string flag in goal metadata and persists the change. */
@@ -691,6 +663,15 @@ public class GoalPlannerService {
     /** Increments the merge count for a goal (called by MergeAgent after a successful merge). */
     public void incrementGoalMergeCount(String goalId) {
         incrementGoalMetadataInt(goalId, "mergeCount");
+    }
+
+    /** Carries successful merge evidence to the goal that remains after consolidation. */
+    public void carryMergeCount(GoalEntity subsumedGoal, GoalEntity keptGoal) {
+        int carried = getGoalMetadataInt(subsumedGoal, "mergeCount");
+        if (carried <= 0) return;
+        int previous = getGoalMetadataInt(keptGoal, "mergeCount");
+        keptGoal.getMetadata().put("mergeCount", previous + carried);
+        saveGoalMetadata(keptGoal);
     }
 
     /**
@@ -1000,12 +981,7 @@ public class GoalPlannerService {
         if (goal == null) return false;
         Object raw = goal.getMetadata().get("acceptanceCriteria");
         if (!(raw instanceof List<?> l) || l.isEmpty()) return false;
-        Map<Integer, Boolean> passStatus = getCriteriaPassStatus(goal);
-        for (int i = 1; i <= l.size(); i++) {
-            Boolean passing = passStatus.get(i);
-            if (passing == null || !passing) return false;
-        }
-        return true;
+        return GoalCriteriaPolicy.allBanked(l.size(), getCriteriaPassStatus(goal));
     }
 
     /**
@@ -1175,32 +1151,19 @@ public class GoalPlannerService {
         int guardRefused = 0;
         List<String> reasons = new ArrayList<>();
         for (GoalEntity leaf : leaves) {
-            if (leaf.getStatus() != GoalStatus.ACTIVE) continue; // a sibling's promotion may have moved it
             List<String> criteria = criteriaTextOf(leaf);
-            if (criteria.isEmpty()) continue; // nothing stated is nothing observed
-            // Counted here rather than at the filter above: a leaf stating no criteria is not one
-            // this sweep declined, it is one the sweep has no question to ask about.
+            if (!GoalProgressPolicy.canInspectObservedLeaf(leaf.getStatus(), criteria.size())) continue;
             candidates++;
-            Optional<String> refusal = whyNotSatisfied(criteria, specText, seen, output);
+            Optional<String> criterionRefusal = whyNotSatisfied(criteria, specText, seen, output);
+            Optional<String> refusal = GoalProgressPolicy.observedLeafRefusal(criterionRefusal,
+                    () -> descriptionSurfaceIsBuilt(leaf, output));
             if (refusal.isPresent()) {
-                // T2-FL: said out loud, because otherwise "declined" and "never ran" are the same
-                // silence. Run 2026-09-23_02-48-06 declined on every cycle and the only way to
-                // establish it had run at all was noticing T4-DW logging beside it. The debug line
-                // below did NOT achieve that: the runs log at INFO and emit zero DEBUG lines, so
-                // run 2026-09-23_17-47-43 reproduced the same ambiguity with this fix in place.
-                // The behaviour event below is what carries it; the debug line stays for a
-                // developer running the loop at DEBUG.
-                log.debug("T2-FL: goalId={} not promoted {} {}", leaf.getId(), "—", refusal.get());
+                if (criterionRefusal.isPresent()) {
+                    log.debug("T2-FL: goalId={} not promoted {} {}", leaf.getId(), "—", refusal.get());
+                }
                 declined++;
                 if (reasons.size() < PROMOTION_REASON_SAMPLE_CAP) {
                     reasons.add(leaf.getId() + " — " + refusal.get());
-                }
-                continue;
-            }
-            if (!descriptionSurfaceIsBuilt(leaf, output)) {
-                declined++;
-                if (reasons.size() < PROMOTION_REASON_SAMPLE_CAP) {
-                    reasons.add(leaf.getId() + " — the surface its description names is not built yet");
                 }
                 continue;
             }
@@ -1411,17 +1374,12 @@ public class GoalPlannerService {
         if (goal == null) return false;
         Object raw = goal.getMetadata().get("acceptanceCriteria");
         if (raw instanceof List<?> l && !l.isEmpty()) {
-            Map<Integer, Boolean> passStatus = getCriteriaPassStatus(goal);
-            for (int i = 1; i <= l.size(); i++) {
-                Boolean passing = passStatus.get(i);
-                if (passing == null || !passing) return false;
-            }
-            return true;
+            return GoalCriteriaPolicy.allBanked(l.size(), getCriteriaPassStatus(goal));
         }
         // No defined criteria — proxy: at least one merge occurred with no outstanding suppressed evictions
         int mergeCount = getGoalMetadataInt(goal, "mergeCount");
         int suppressedEvictions = getGoalMetadataInt(goal, "consecutiveSuppressedEvictions");
-        return mergeCount > 0 && suppressedEvictions == 0;
+        return GoalCriteriaPolicy.hasMergeEvidence(mergeCount, suppressedEvictions);
     }
 
     // T2-BW: session-level counter for total analysis injections; resets on service restart.
@@ -1739,11 +1697,8 @@ public class GoalPlannerService {
                     // fall back to the first remaining if all are held (shouldn't happen — cap≥1
                     // guarantees an admitted leaf exists).
                     Set<String> held = heldByAdmission();
-                    String recovered = remaining.stream()
-                            .map(GoalEntity::getId)
-                            .filter(id -> !held.contains(id))
-                            .findFirst()
-                            .orElse(remaining.get(0).getId());
+                    String recovered = GoalPromotionPolicy.recoverPointer(
+                            remaining.stream().map(GoalEntity::getId).toList(), held);
                     log.info("T1-DB: recovered null currentSubGoalId — advancing to active subgoal [{}]", recovered);
                     currentSubGoalId = recovered;
                     ensureAttemptIdsFor(currentSubGoalId);
@@ -1795,17 +1750,12 @@ public class GoalPlannerService {
      * zero-work cycles until other logic eventually rebinds the pointer.
      */
     public SubGoalRepair repairCurrentSubGoalIfStale() {
-        if (currentSubGoalId == null) return null;
-        GoalEntity current = goalMap.get(currentSubGoalId);
-        if (current != null && current.getStatus() == GoalStatus.ACTIVE) {
-            return null;
-        }
-        String oldId = currentSubGoalId;
-        String reason = (current == null) ? "missing"
-                : (current.getStatus() == GoalStatus.COMPLETED ? "completed"
-                : current.getStatus() == GoalStatus.GIVEN_UP ? "given_up"
-                : current.getStatus().name().toLowerCase());
-        String newId = (rootGoalId != null) ? resolveNextActiveLeaf(rootGoalId) : null;
+        var repair = GoalPromotionPolicy.repairPointer(promotionTree(), currentSubGoalId);
+        if (repair == null) return null;
+
+        String oldId = repair.previousGoalId();
+        String newId = repair.nextGoalId();
+        String reason = repair.reason();
         currentSubGoalId = newId;
         if (newId != null) {
             ensureAttemptIdsFor(newId);
@@ -1819,19 +1769,8 @@ public class GoalPlannerService {
 
     public void setCurrentSubGoal(String goalId) {
         GoalEntity goal = goalMap.get(goalId);
-        if (goal == null) {
-            throw new IllegalArgumentException("No such goal: " + goalId);
-        }
-
-        if (goal.getStatus() != GoalStatus.ACTIVE) {
-            throw new IllegalStateException("Cannot activate non-active goal: " + goalId + " (status=" + goal.getStatus() + ")");
-        }
-
-        if (goal.getType() != GoalType.SUBGOAL) {
-            throw new IllegalArgumentException("Current subgoal must be a SUBGOAL: " + goalId);
-        }
-
-        this.currentSubGoalId = goalId;
+        this.currentSubGoalId = GoalPromotionPolicy.selectManually(goalId,
+                goal == null ? null : goal.getStatus(), goal != null && goal.getType() == GoalType.SUBGOAL);
 
         // ensure attempt context for the newly active scope
         ensureAttemptIdsFor(goalId);
@@ -1952,39 +1891,29 @@ public class GoalPlannerService {
             case MarkCompletedResult.UnknownGoal unknown -> { /* nothing happened; fall through */ }
         }
 
-        String next = findNextSiblingOrAncestor(completedId);
-
-        // If no next and parent needs planning, try that
+        var work = GoalPromotionPolicy.afterCompletion(promotionTree(), completedId);
+        String parentId = work.planUnderGoalId();
         boolean plannerWasCalled = false;
         int plannerInjectedCount = 0;
-        if (next == null && shouldTriggerPlanner(completedId)) {
-            String parentId = goalMap.get(completedId).getParentId();
-            if (parentId != null) {
-                // T1-DH: before invoking the planner, give the root a chance to auto-complete on
-                // the just-finished first wave. If the ratio of COMPLETED first-wave children is
-                // already above the threshold, marking the root terminal here avoids an entire
-                // re-plan wave whose subgoals would only paraphrase already-completed work.
-                autoCompleteRootIfSatisfied();
-                GoalEntity rootGoal = rootGoalId != null ? goalMap.get(rootGoalId) : null;
-                if (rootGoal != null && rootGoal.getStatus() != GoalStatus.ACTIVE) {
-                    log.info("T1-DH: skipping re-plan under [{}] — root [{}] became {} via pre-plan auto-complete",
-                            parentId, rootGoalId, rootGoal.getStatus());
-                } else {
-                    plannerInjectedCount = planningCallback.planInto(currentCycleContext, parentId);
-                    plannerWasCalled = true;
-                    markPlannedOnce(parentId);
-                    next = findNextSiblingOrAncestor(parentId);
-                }
+        if (parentId != null) {
+            // T1-DH: before invoking the planner, give the root a chance to auto-complete on
+            // the just-finished first wave. If the ratio of COMPLETED first-wave children is
+            // already above the threshold, marking the root terminal here avoids an entire
+            // re-plan wave whose subgoals would only paraphrase already-completed work.
+            autoCompleteRootIfSatisfied();
+            GoalEntity rootGoal = rootGoalId != null ? goalMap.get(rootGoalId) : null;
+            if (rootGoal != null && rootGoal.getStatus() != GoalStatus.ACTIVE) {
+                log.info("T1-DH: skipping re-plan under [{}] — root [{}] became {} via pre-plan auto-complete",
+                        parentId, rootGoalId, rootGoal.getStatus());
+            } else {
+                plannerInjectedCount = planningCallback.planInto(currentCycleContext, parentId);
+                plannerWasCalled = true;
+                markPlannedOnce(parentId);
             }
         }
-
-        // If still null, try global search
-        if (next == null) {
-            next = resolveNextActiveLeaf(rootGoalId);
-        }
-
-        // Set current or null if truly done
-        currentSubGoalId = next;
+        // Planning may have changed the tree. Select against the current view.
+        currentSubGoalId = GoalPromotionPolicy.selectNext(
+                promotionTree(), work, plannerWasCalled ? parentId : null);
 
         if (currentSubGoalId != null) {
             ensureAttemptIdsFor(currentSubGoalId);
@@ -2022,37 +1951,6 @@ public class GoalPlannerService {
 
         persistPointersToGraph();
         persist();
-
-        return true;
-    }
-
-    private boolean shouldTriggerPlanner(String fromSubgoalId) {
-        if (fromSubgoalId == null) return false;
-
-        GoalEntity current = goalMap.get(fromSubgoalId);
-        if (current == null) return false;
-
-        String parentId = current.getParentId();
-        while (parentId != null) {
-            GoalEntity parent = goalMap.get(parentId);
-            if (parent == null) break;
-
-            List<GoalEntity> siblings = getSubGoals(parentId);
-            boolean allInactive = siblings.stream().allMatch(g -> g.getStatus() != GoalStatus.ACTIVE);
-
-            if (!allInactive) return false;
-
-            if (Boolean.TRUE.equals(parent.getMetadata().get("plannedOnce"))) {
-                log.debug("Branch under '{}' already planned once — skipping replanning.", parentId);
-                return false;
-            }
-
-            if (Objects.equals(parentId, rootGoalId)) {
-                return true;
-            }
-
-            parentId = parent.getParentId();
-        }
 
         return true;
     }
@@ -2311,9 +2209,10 @@ public class GoalPlannerService {
             log.info("rescopeResidueSubGoal: {} is already a residue goal — one generation only, proceeding with give-up", exhaustedGoalId);
             return Optional.empty();
         }
-        String residueDescription = "Implement the remaining unmet behaviour of: " + g.getDescription();
-        if (goalSimilarityService != null
-                && goalSimilarityService.countGivenUpMatches(residueDescription) >= GoalSimilarityService.GIVEN_UP_RETRY_LIMIT) {
+        var replacement = GoalRescopePolicy.residue(g.getDescription(), unmetCriteria);
+        String residueDescription = replacement.description();
+        if (goalSimilarityService != null && !GoalRescopePolicy.retryAllowed(
+                goalSimilarityService.countGivenUpMatches(residueDescription), GoalSimilarityService.GIVEN_UP_RETRY_LIMIT)) {
             log.info("rescopeResidueSubGoal: residue for {} already failed as GIVEN_UP — proceeding with give-up", exhaustedGoalId);
             return Optional.empty();
         }
@@ -2321,7 +2220,7 @@ public class GoalPlannerService {
         String parentId = g.getParentId() != null ? g.getParentId() : rootGoalId;
         addSubGoal(id, residueDescription, true, parentId, VERIFICATION_RESIDUE_ROLE,
                 GoalKindClassifier.GoalKind.EXECUTABLE);
-        setAcceptanceCriteria(id, unmetCriteria);
+        setAcceptanceCriteria(id, replacement.criteria());
         transitionGoal(exhaustedGoalId, GoalStatus.SUBSUMED,
                 "unmet verified criteria re-scoped into " + id, SubsumptionReason.COVERED);
         log.info("T4-BP-4: re-scoped {} unmet criteria of {} into residue subgoal {} (original SUBSUMED)",
@@ -2357,21 +2256,18 @@ public class GoalPlannerService {
                     exhaustedGoalId, g.getRole());
             return List.of();
         }
-        List<String> distinct = unmetCriteria.stream()
-                .filter(c -> c != null && !c.isBlank())
-                .map(String::trim)
-                .distinct()
-                .toList();
-        if (distinct.size() < 2) return List.of();
+        var replacements = GoalRescopePolicy.divide(g.getDescription(), unmetCriteria);
+        if (replacements.isEmpty()) return List.of();
 
         String parentId = g.getParentId() != null ? g.getParentId() : rootGoalId;
         Object origin = g.getMetadata() != null ? g.getMetadata().get(SUBGOAL_ORIGIN_KEY) : null;
         List<String> childIds = new ArrayList<>();
-        for (String criterion : distinct) {
-            String description = "Implement a single behaviour of [" + g.getDescription() + "]: " + criterion;
-            if (goalSimilarityService != null
-                    && goalSimilarityService.countGivenUpMatches(description) >= GoalSimilarityService.GIVEN_UP_RETRY_LIMIT) {
-                log.info("divideExhaustedSubGoal: criterion already failed as GIVEN_UP, not re-proposing: {}", criterion);
+        for (var replacement : replacements) {
+            String description = replacement.description();
+            if (goalSimilarityService != null && !GoalRescopePolicy.retryAllowed(
+                    goalSimilarityService.countGivenUpMatches(description), GoalSimilarityService.GIVEN_UP_RETRY_LIMIT)) {
+                log.info("divideExhaustedSubGoal: criterion already failed as GIVEN_UP, not re-proposing: {}",
+                        replacement.criteria().getFirst());
                 continue;
             }
             String id = "goal-" + UUID.randomUUID();
@@ -2381,7 +2277,7 @@ public class GoalPlannerService {
             if (child != null && origin != null) {
                 child.getMetadata().put(SUBGOAL_ORIGIN_KEY, origin);
             }
-            setAcceptanceCriteria(id, List.of(criterion));
+            setAcceptanceCriteria(id, replacement.criteria());
             childIds.add(id);
         }
         if (childIds.isEmpty()) {
@@ -2392,7 +2288,7 @@ public class GoalPlannerService {
         transitionGoal(exhaustedGoalId, GoalStatus.SUBSUMED,
                 "unmet criteria divided into per-criterion subgoals " + childIds, SubsumptionReason.COVERED);
         log.info("T2-EJ: divided {} unmet criteria of {} into {} per-criterion subgoals {} (original SUBSUMED)",
-                distinct.size(), exhaustedGoalId, childIds.size(), childIds);
+                replacements.size(), exhaustedGoalId, childIds.size(), childIds);
         return childIds;
     }
 
@@ -2820,29 +2716,29 @@ public class GoalPlannerService {
         if (subGoalId == null || subGoalId.isBlank()) return false;
 
         GoalEntity g = goalMap.get(subGoalId);
-        if (g == null) {
-            log.warn("activateSubGoal: unknown goalId={} (reason={})", subGoalId, reason);
-            return false;
+        var activation = GoalPromotionPolicy.activation(subGoalId, g != null,
+                g != null && g.getType() == GoalType.SUBGOAL, g == null ? null : g.getStatus(), currentSubGoalId);
+        switch (activation) {
+            case MISSING -> {
+                log.warn("activateSubGoal: unknown goalId={} (reason={})", subGoalId, reason);
+                return false;
+            }
+            case WRONG_TYPE -> {
+                log.warn("activateSubGoal: goalId={} is not SUBGOAL (type={}) (reason={})",
+                        subGoalId, g.getType(), reason);
+                return false;
+            }
+            case INACTIVE -> {
+                log.warn("activateSubGoal: goalId={} is not ACTIVE (status={}) (reason={})",
+                        subGoalId, g.getStatus(), reason);
+                return false;
+            }
+            case ALREADY_CURRENT -> {
+                log.debug("activateSubGoal: already active goalId={} (reason={})", subGoalId, reason);
+                return true;
+            }
+            case SELECT -> this.currentSubGoalId = subGoalId;
         }
-
-        if (g.getType() != GoalType.SUBGOAL) {
-            log.warn("activateSubGoal: goalId={} is not SUBGOAL (type={}) (reason={})",
-                    subGoalId, g.getType(), reason);
-            return false;
-        }
-
-        if (g.getStatus() != GoalStatus.ACTIVE) {
-            log.warn("activateSubGoal: goalId={} is not ACTIVE (status={}) (reason={})",
-                    subGoalId, g.getStatus(), reason);
-            return false;
-        }
-
-        if (Objects.equals(currentSubGoalId, subGoalId)) {
-            log.debug("activateSubGoal: already active goalId={} (reason={})", subGoalId, reason);
-            return true;
-        }
-
-        this.currentSubGoalId = subGoalId;
 
         // ensure lineage context exists for this scope
         ensureAttemptIdsFor(subGoalId);
@@ -3318,9 +3214,7 @@ public class GoalPlannerService {
         if (g == null) return;
         Object raw = g.getMetadata().get("acceptanceCriteria");
         if (!(raw instanceof List<?> l) || l.isEmpty()) return;
-        Map<Integer, Boolean> all = new LinkedHashMap<>();
-        for (int i = 1; i <= l.size(); i++) all.put(i, Boolean.TRUE);
-        saveCriteriaPassStatus(goalId, all);
+        saveCriteriaPassStatus(goalId, GoalCriteriaPolicy.fulfilledCriteria(l.size()));
     }
 
     /**
@@ -3331,7 +3225,8 @@ public class GoalPlannerService {
      */
     private GoalProgressApplicationResult transitionToSubsumed(GoalEntity g, String resolution,
                                                                 SubsumptionReason subsumptionReason) {
-        String goalId = g.getId();
+        var retirement = GoalRetirementPolicy.subsume(g.getId(), currentSubGoalId);
+        String goalId = retirement.goalId();
         String beforeCurrentSubGoalId = currentSubGoalId;
         GoalStatus rootBefore = (rootGoalId != null && goalMap.get(rootGoalId) != null)
                 ? goalMap.get(rootGoalId).getStatus()
@@ -3339,7 +3234,7 @@ public class GoalPlannerService {
 
         markGoalStatus(goalId, gx -> {
             gx.setResolutionIfAbsent(resolution);
-            gx.setStatus(GoalStatus.SUBSUMED);
+            gx.setStatus(retirement.status());
             gx.setGivenUp(java.time.Instant.now());
             if (subsumptionReason != null) {
                 gx.getMetadata().put(SubsumptionReason.METADATA_KEY, subsumptionReason.name());
@@ -3350,10 +3245,8 @@ public class GoalPlannerService {
         log.info("transitionGoal: goalId={} -> SUBSUMED (reason={}, resolution='{}')",
                 goalId, subsumptionReason, resolution);
 
-        if (goalId.equals(currentSubGoalId)) {
-            String next = findNextSiblingOrAncestor(goalId);
-            if (next == null) next = resolveNextActiveLeaf(rootGoalId);
-            currentSubGoalId = next;
+        if (retirement.selectNext()) {
+            currentSubGoalId = GoalPromotionPolicy.selectAfterRetirement(promotionTree(), goalId);
             if (currentSubGoalId != null) ensureAttemptIdsFor(currentSubGoalId);
             persistPointersToGraph();
         }
@@ -3396,49 +3289,57 @@ public class GoalPlannerService {
         long activeChildren = getSubGoals(id).stream()
                 .filter(c -> c.getStatus() == GoalStatus.ACTIVE)
                 .count();
-        if (activeChildren > 0) {
-            String activeLeaf = resolveNextActiveLeaf(id);
-            log.warn("T1-DD: refusing to mark [{}] COMPLETED — {} active descendants. Re-pointing currentSubGoalId to next active leaf {}.",
-                    id, activeChildren, activeLeaf);
-            if (behaviourLogger != null) {
-                String cycleId = currentCycleContext != null ? currentCycleContext.cycleName() : "unknown";
-                behaviourLogger.guardViolated(cycleId, "T1-DD",
-                        "refused COMPLETED on goalId=" + id + " with " + activeChildren + " active descendants; repointing to " + activeLeaf);
-            }
-            if (activeLeaf != null && !activeLeaf.equals(currentSubGoalId)) {
-                currentSubGoalId = activeLeaf;
-                ensureAttemptIdsFor(currentSubGoalId);
-                persistPointersToGraph();
-            }
-            return new MarkCompletedResult.RefusedActiveDescendants(id, activeLeaf, activeChildren);
-        }
-        // T4-CU: the last point before the flip, and the one both completion paths reach —
-        // transitionGoal(COMPLETED) arrives via applyGoalProgress, promoteCurrentSubGoal calls
-        // here directly. A claim the running artifact contradicts must not become a banked fact:
-        // run 2026-07-30_21-25-43 closed a validation subgoal whose criteria said POST /books
-        // answers 400 while the endpoint answered 201, and the banked tick then starved the
-        // parent that had correctly diagnosed the same defect.
-        //
-        // The verifier only ever refutes — silence means "not checked" as often as "holds" — so
-        // this can turn a false COMPLETED into an honest still-ACTIVE and can never block a
-        // closure on absence of evidence.
-        Optional<ClaimRefutation> refuted = refuteClosureClaim(id);
-        if (refuted.isPresent()) {
-            recordRefutedClosure(id, refuted.get());
-            return new MarkCompletedResult.RefusedClaimRefuted(id, refuted.get());
-        }
+        var snapshot = new GoalCompletionPolicy.Snapshot(new GoalCompletionPolicy.Request(id, resolution),
+                new GoalCompletionPolicy.State(g.getStatus(), currentSubGoalId),
+                activeChildren, activeChildren > 0 ? resolveNextActiveLeaf(id) : null);
+        var transition = switch (GoalCompletionPolicy.prepare(snapshot)) {
+            case GoalCompletionPolicy.Transition ready -> ready;
+            case GoalCompletionPolicy.VerificationRequired verification ->
+                    GoalCompletionPolicy.resolve(verification, refuteClosureClaim(verification.request().goalId()));
+        };
+        return applyCompletionTransition(transition);
+    }
 
-        markGoalStatus(id, gx -> {
-            gx.setResolutionIfAbsent(resolution);
-            gx.markCompleted();
-            return null;
+    private MarkCompletedResult applyCompletionTransition(GoalCompletionPolicy.Transition transition) {
+        String id = transition.goalId();
+        MarkCompletedResult result = switch (transition.reason()) {
+            case GoalCompletionPolicy.ActiveChildren children -> {
+                long activeChildren = children.count();
+                String activeLeaf = children.eligibleLeafId();
+                log.warn("T1-DD: refusing to mark [{}] COMPLETED — {} active descendants. Re-pointing currentSubGoalId to next active leaf {}.",
+                        id, activeChildren, activeLeaf);
+                if (behaviourLogger != null) {
+                    String cycleId = currentCycleContext != null ? currentCycleContext.cycleName() : "unknown";
+                    behaviourLogger.guardViolated(cycleId, "T1-DD",
+                            "refused COMPLETED on goalId=" + id + " with " + activeChildren + " active descendants; repointing to " + activeLeaf);
+                }
+                yield new MarkCompletedResult.RefusedActiveDescendants(id, activeLeaf, activeChildren);
+            }
+            case GoalCompletionPolicy.Refuted refuted -> {
+                recordRefutedClosure(id, refuted.evidence());
+                yield new MarkCompletedResult.RefusedClaimRefuted(id, refuted.evidence());
+            }
+            case GoalCompletionPolicy.Complete completed -> new MarkCompletedResult.Completed(id);
+        };
+        transition.activeGoalWrite().ifPresent(activeLeaf -> {
+            currentSubGoalId = activeLeaf;
+            ensureAttemptIdsFor(activeLeaf);
+            persistPointersToGraph();
         });
-        if (resolution != null) {
-            goalGraphService.markCompleted(id, resolution);
-        } else {
-            goalGraphService.markCompleted(id);
-        }
-        return new MarkCompletedResult.Completed(id);
+        transition.completionWrite().ifPresent(write -> {
+            String resolution = write.resolution();
+            markGoalStatus(id, goal -> {
+                goal.setResolutionIfAbsent(resolution);
+                goal.markCompleted();
+                return null;
+            });
+            if (resolution != null) {
+                goalGraphService.markCompleted(id, resolution);
+            } else {
+                goalGraphService.markCompleted(id);
+            }
+        });
+        return result;
     }
 
     /**
@@ -3459,25 +3360,18 @@ public class GoalPlannerService {
             return List.of();
         }
 
-        List<String> flipped = new ArrayList<>();
-        GoalEntity cursor = g;
-        int guard = 0;
-        while (cursor != null && guard++ < 64) {
-            if (cursor.getStatus() != GoalStatus.ACTIVE) {
-                cursor.setStatus(GoalStatus.ACTIVE);
-                cursor.setCompleted(null);
-                cursor.setGivenUp(null);
-                cursor.setResolution(null);
-                flipped.add(cursor.getId());
-                try {
-                    goalGraphService.save(cursor);
-                } catch (HttpServerErrorException e) {
-                    log.debug("Neo4j reactivate save failed for {} (ignoring): {}", cursor.getId(), e.getMessage());
-                }
+        List<String> flipped = new ArrayList<>(GoalRetirementPolicy.reactivationOrder(promotionTree(), id));
+        for (String goalId : flipped) {
+            GoalEntity goal = goalMap.get(goalId);
+            goal.setStatus(GoalStatus.ACTIVE);
+            goal.setCompleted(null);
+            goal.setGivenUp(null);
+            goal.setResolution(null);
+            try {
+                goalGraphService.save(goal);
+            } catch (HttpServerErrorException e) {
+                log.debug("Neo4j reactivate save failed for {} (ignoring): {}", goalId, e.getMessage());
             }
-            String parentId = cursor.getParentId();
-            if (parentId == null || parentId.isBlank()) break;
-            cursor = goalMap.get(parentId);
         }
 
         if (!flipped.isEmpty()) {
@@ -3517,8 +3411,11 @@ public class GoalPlannerService {
             // already all banked-true. Distinguishes "given up but work already done" from
             // "given up because we failed" so the observation-ledger closure rule can pass
             // over it instead of blocking root completion.
-            if (g.getType() == GoalType.SUBGOAL && allCriteriaDefinedAndBanked(id)) {
-                g.setStatus(GoalStatus.SUBSUMED);
+            boolean subgoal = g.getType() == GoalType.SUBGOAL;
+            GoalStatus terminalStatus = GoalRetirementPolicy.statusAfterGiveUp(
+                    subgoal, subgoal && allCriteriaDefinedAndBanked(id));
+            if (terminalStatus == GoalStatus.SUBSUMED) {
+                g.setStatus(terminalStatus);
                 log.info("T2-DR: subgoalId={} promoted GIVEN_UP -> SUBSUMED (all criteria banked at give-up)", id);
             }
             // T6-T: what the operator's suite said of the tree this was given up on -- the root give-up
@@ -3536,19 +3433,24 @@ public class GoalPlannerService {
             // carry real merged work and must not be silently wiped. They may still exhaust
             // naturally via the per-parent exhaustion path. Mirrors the isMergeBearingProtected
             // criterion at line ~374.
-            for (GoalEntity child : getSubGoals(id)) {
-                if (child.getStatus() != GoalStatus.ACTIVE) continue;
-                int childMergeCount = child.getMergeCount();
-                int childSuppressedEvictions = getGoalMetadataInt(child, "consecutiveSuppressedEvictions");
-                if (childMergeCount > 0 && childSuppressedEvictions == 0) {
-                    // T1-EK: reparent merge-bearing protected children so the loop can still reach them.
-                    String adopted = adoptStrandedChild(child, id, resolution);
-                    log.info("markGoalGivenUp cascade: goalId={} PROTECTED (mergeCount={}, parent={}) — adopted to ancestorId={}",
-                            child.getId(), childMergeCount, id, adopted);
-                    continue;
+            List<GoalRetirementPolicy.Child> children = getSubGoals(id).stream()
+                    .map(child -> new GoalRetirementPolicy.Child(child.getId(), child.getStatus(),
+                            child.getMergeCount(), getGoalMetadataInt(child, "consecutiveSuppressedEvictions")))
+                    .toList();
+            for (var change : GoalRetirementPolicy.cascade(children)) {
+                String childId = change.goalId();
+                switch (change) {
+                    case GoalRetirementPolicy.Adopt adopt -> {
+                        GoalEntity child = goalMap.get(childId);
+                        String adopted = adoptStrandedChild(child, id, resolution);
+                        log.info("markGoalGivenUp cascade: goalId={} PROTECTED (mergeCount={}, parent={}) — adopted to ancestorId={}",
+                                childId, child.getMergeCount(), id, adopted);
+                    }
+                    case GoalRetirementPolicy.Retire retire -> {
+                        log.info("markGoalGivenUp cascade: goalId={} marked GIVEN_UP (parent={})", childId, id);
+                        markGoalGivenUp(childId, "cascade from parent: " + (resolution != null ? resolution : "given up"));
+                    }
                 }
-                log.info("markGoalGivenUp cascade: goalId={} marked GIVEN_UP (parent={})", child.getId(), id);
-                markGoalGivenUp(child.getId(), "cascade from parent: " + (resolution != null ? resolution : "given up"));
             }
         }
     }
@@ -3569,20 +3471,7 @@ public class GoalPlannerService {
         // unavailable / no confident match → fall through to the T1-EK ancestor logic.
         String semanticParentId = findSemanticAdoptiveParent(child, givenUpParentId);
 
-        String targetParentId = semanticParentId != null ? semanticParentId : rootGoalId;
-        if (semanticParentId == null) {
-            GoalEntity givenUpParent = goalMap.get(givenUpParentId);
-            String grandparentId = givenUpParent != null ? givenUpParent.getParentId() : null;
-            if (grandparentId != null && !grandparentId.equals(givenUpParentId)) {
-                GoalEntity grandparent = goalMap.get(grandparentId);
-                if (grandparent != null && grandparent.getStatus() == GoalStatus.ACTIVE) {
-                    targetParentId = grandparentId;
-                }
-            }
-        }
-        if (targetParentId == null || targetParentId.equals(givenUpParentId)) {
-            targetParentId = rootGoalId;
-        }
+        String targetParentId = GoalRetirementPolicy.adoptiveParent(promotionTree(), givenUpParentId, semanticParentId);
 
         String originalParentId = child.getParentId();
         child.setParentId(targetParentId);
@@ -3669,9 +3558,9 @@ public class GoalPlannerService {
 
         long givenUpCount = regularSiblings.stream().filter(s -> s.getStatus() == GoalStatus.GIVEN_UP).count();
         long completedCount = regularSiblings.stream().filter(s -> s.getStatus() == GoalStatus.COMPLETED).count();
-        int effectiveThreshold = Math.max(minFloor, (int) Math.ceil(regularSiblings.size() * 0.51));
+        int effectiveThreshold = GoalExhaustionPolicy.parentThreshold(regularSiblings.size(), minFloor);
 
-        if (givenUpCount >= effectiveThreshold && completedCount == 0) {
+        if (GoalExhaustionPolicy.exhaustParent(givenUpCount, completedCount, effectiveThreshold)) {
             log.warn("Per-parent exhaustion: {}/{} regular children GIVEN_UP (threshold={}) with no completions under parentId={}. Marking parent GIVEN_UP.",
                     givenUpCount, regularSiblings.size(), effectiveThreshold, parentId);
             String exhaustionRationale = "per-parent exhaustion: " + givenUpCount + "/" + regularSiblings.size()
@@ -3679,11 +3568,7 @@ public class GoalPlannerService {
             markGoalGivenUp(parentId, exhaustionRationale); // cascades to remaining ACTIVE children
 
             // advance currentSubGoalId past the dead branch (mirrors applyGoalProgress GIVEN_UP path)
-            String next = findNextSiblingOrAncestor(parentId);
-            if (next == null) {
-                next = resolveNextActiveLeaf(rootGoalId);
-            }
-            currentSubGoalId = next;
+            currentSubGoalId = GoalPromotionPolicy.selectAfterRetirement(promotionTree(), parentId);
             if (currentSubGoalId != null) {
                 ensureAttemptIdsFor(currentSubGoalId);
             }
@@ -3719,28 +3604,7 @@ public class GoalPlannerService {
     }
 
     private String resolveNextActiveLeaf(String parentId) {
-        return resolveNextActiveLeaf(parentId, heldByAdmission());
-    }
-
-    private String resolveNextActiveLeaf(String parentId, Set<String> held) {
-        if (parentId == null || !goalMap.containsKey(parentId)) return null;
-
-        List<GoalEntity> children = getSubGoals(parentId);
-        for (GoalEntity child : children) {
-            if (child.getStatus() != GoalStatus.ACTIVE) continue;
-
-            String deeper = resolveNextActiveLeaf(child.getId(), held);
-            if (deeper != null) return deeper;
-
-            // T2-EI: a held active leaf is not selectable as current — skip it so its files never
-            // reach the shared disk. It keeps ACTIVE status and will be surfaced once admitted
-            // leaves terminate and the working set drops below the cap.
-            if (held.contains(child.getId())) continue;
-
-            return child.getId();
-        }
-
-        return null;
+        return GoalPromotionPolicy.firstActiveLeaf(promotionTree(), parentId);
     }
 
     /**
@@ -3764,31 +3628,13 @@ public class GoalPlannerService {
                 .sorted(java.util.Comparator.comparing(GoalEntity::getCreated,
                         java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
                 .toList();
-        if (leaves.size() <= cap) return Set.of();
-
-        java.util.LinkedHashSet<String> admitted = new java.util.LinkedHashSet<>();
-        if (currentSubGoalId != null
-                && leaves.stream().anyMatch(g -> g.getId().equals(currentSubGoalId))) {
-            admitted.add(currentSubGoalId);
-        }
-        for (GoalEntity g : leaves) {
-            if (admitted.size() >= cap) break;
-            admitted.add(g.getId());
-        }
-        Set<String> held = new java.util.HashSet<>();
-        for (GoalEntity g : leaves) {
-            if (!admitted.contains(g.getId())) held.add(g.getId());
-        }
+        Set<String> held = GoalPromotionPolicy.heldLeaves(
+                leaves.stream().map(GoalEntity::getId).toList(), currentSubGoalId, cap);
         if (!held.isEmpty()) {
             log.info("T2-EI admission queue: {} active leaf(s), cap {} — holding {} (admitted {})",
-                    leaves.size(), cap, held.size(), admitted.size());
+                    leaves.size(), cap, held.size(), leaves.size() - held.size());
         }
         return held;
-    }
-
-    /** T2-EI: true when {@code id} is an ACTIVE leaf currently held by the admission cap. */
-    private boolean isHeldLeaf(String id) {
-        return id != null && heldByAdmission().contains(id);
     }
 
     public List<GoalEntity> getAllGoals() {
@@ -3979,11 +3825,7 @@ public class GoalPlannerService {
                         restoredRootGoalId, this.rootGoalId);
             }
 
-            this.currentSubGoalId = restoredSubGoalId != null
-                    && goalMap.containsKey(restoredSubGoalId)
-                    && goalMap.get(restoredSubGoalId).getStatus() == GoalStatus.ACTIVE
-                    ? restoredSubGoalId
-                    : resolveNextActiveLeaf(rootGoalId);
+            this.currentSubGoalId = GoalPromotionPolicy.restorePointer(promotionTree(), restoredSubGoalId, false);
         } finally {
             rewindInProgress = false;
         }
@@ -4026,24 +3868,9 @@ public class GoalPlannerService {
                     .filter(goalMap::containsKey)
                     .orElse(inferredRoot);
 
-            // --- CURRENT SUBGOAL ---
-            if (stateOpt.isPresent()) {
-                // IMPORTANT: null means exhausted — preserve it
-                String storedCurrent = stateOpt.get().currentSubGoalId();
-
-                if (storedCurrent == null) {
-                    this.currentSubGoalId = null;
-                } else if (goalMap.containsKey(storedCurrent)
-                        && goalMap.get(storedCurrent).getStatus() == GoalStatus.ACTIVE) {
-                    this.currentSubGoalId = storedCurrent;
-                } else {
-                    // Pointer invalid → fallback
-                    this.currentSubGoalId = resolveNextActiveLeaf(rootGoalId);
-                }
-            } else {
-                // No SystemState at all → legacy fallback
-                this.currentSubGoalId = resolveNextActiveLeaf(rootGoalId);
-            }
+            // A stored null is authoritative. Old graphs without SystemState need a leaf search.
+            this.currentSubGoalId = GoalPromotionPolicy.restorePointer(promotionTree(),
+                    stateOpt.map(GoalGraphState::currentSubGoalId).orElse(null), stateOpt.isPresent());
 
             // Persist authoritative pointers back (normalizes state)
             persistPointersToGraph();
@@ -4140,19 +3967,13 @@ public class GoalPlannerService {
         int promoted = 0;
         for (GoalEntity sg : activeLeaves) {
             String sgId = sg.getId();
-            // Already banked but never promoted — the brake's "merges land, no promotion" case.
-            if (allCriteriaDefinedAndBanked(sgId)) {
-                applyGoalProgress(sgId, GoalProgressState.FULFILLED,
-                        "T2-EH: criteria already banked — promoted before convergence-stall pause");
-                promoted++;
-                continue;
-            }
-            if (criteriaVerificationService == null || context == null) continue;
-            Map<Integer, Boolean> passMap = criteriaVerificationService.verifyAndRecord(
-                    context, sgId, acceptanceCriteriaOf(sg), sg.getDescription());
-            if (!passMap.isEmpty() && passMap.values().stream().allMatch(Boolean::booleanValue)) {
-                applyGoalProgress(sgId, GoalProgressState.FULFILLED,
-                        "T2-EH: acceptance criteria verified against current code before pause");
+            var request = GoalProgressPolicy.beforeConvergencePause(sgId, allCriteriaDefinedAndBanked(sgId),
+                    () -> criteriaVerificationService == null || context == null ? Map.of()
+                            : criteriaVerificationService.verifyAndRecord(
+                                    context, sgId, acceptanceCriteriaOf(sg), sg.getDescription()));
+            if (request.isPresent()) {
+                var completion = request.orElseThrow();
+                applyGoalProgress(completion.goalId(), GoalProgressState.FULFILLED, completion.resolution());
                 promoted++;
             }
         }
@@ -4590,10 +4411,8 @@ public class GoalPlannerService {
         List<GoalEntity> allSubgoals = goalMap.values().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && isDescendantOf(g, root.getId()))
                 .toList();
-        if (allSubgoals.isEmpty()) return;
-
-        boolean anyActive = allSubgoals.stream().anyMatch(g -> g.getStatus() == GoalStatus.ACTIVE);
-        if (anyActive) return;
+        if (!RootClosurePolicy.canEvaluate(root.getStatus(),
+                allSubgoals.stream().map(GoalEntity::getStatus).toList())) return;
 
         // T4-CQ: an attempt whose inputs have not changed cannot reach a different verdict. The
         // gates below package, boot and test the artifact and may ask a model; the first adopted
@@ -4639,7 +4458,7 @@ public class GoalPlannerService {
         // actual current code below, since banked pass-status can be set optimistically.
         java.util.LinkedHashSet<String> passingCriteria = new java.util.LinkedHashSet<>();
         for (GoalEntity sg : allSubgoals) {
-            ClosureCheck check = checkSubgoalClosure(sg);
+            var check = checkSubgoalClosure(sg);
             if (check.passes()) {
                 passing++;
                 if (sg.getStatus() == GoalStatus.SUBSUMED) subsumed++;
@@ -4681,12 +4500,12 @@ public class GoalPlannerService {
                         if (c != null && !isAuthoredCriterion(sg, ci + 1)) passingCriteria.add(c.toString());
                     }
                 }
-            } else if (isExtraForClosure(sg)) {
+            } else if (RootClosurePolicy.blocksRoot(check, isExtraForClosure(sg))) {
+                blockers.add(sg.getId() + ": " + check.reason());
+            } else {
                 absorbedExtra++;
                 log.info("T2-EI: absorbing EXTRA-origin closure failure for subgoal [{}] ({}) — not a root blocker",
                         sg.getId(), check.reason());
-            } else {
-                blockers.add(sg.getId() + ": " + check.reason());
             }
         }
         if (absorbedExtra > 0) {
@@ -4694,502 +4513,10 @@ public class GoalPlannerService {
                     absorbedExtra, blockers.size());
         }
 
-        if (blockers.isEmpty()) {
-            // T2-EI (D2, P5): the deterministic half of the coverage invariant, ahead of every
-            // LLM gate. Spec-named endpoints (intended, from the root description) are compared
-            // against the output's request mappings (built, derived live from the sources) — a
-            // spec-named endpoint with no mapping refuses closure and becomes a work item. This
-            // is the check false completion #2 lacked: the ledger was clean because resources 2-3
-            // were never planned, and the LLM coverage reviewer timed out. No LLM, no paraphrase
-            // minting; the query abstains when the spec names no endpoints or the built set
-            // cannot be grounded (see EndpointSurfaceQuery).
-            if (endpointSurfaceQuery != null) {
-                Map<String, String> output = outputNow();
-                // T4-CV: an artifact that cannot START cannot serve any endpoint the spec names,
-                // so the entry-point gap is raised in the SAME pass and listed first. Six recorded
-                // runs ended `Unable to find main class` with a compiling, endpoint-bearing tree —
-                // including 2026-07-27_19-37-42, which spent 65 cycles and 10 merges and never
-                // wrote one. Nothing in the loop required it: PackageGate sits behind this very
-                // check, the T2-EQ halt-edge rescue only covers halt terminals (that run hit the
-                // deadline), and PreservedArtifactService decides "required" retrospectively.
-                // Abstains when the output cannot be seen — absence of evidence is not a gap.
-                List<String> missingEndpoints = new java.util.ArrayList<>();
-                boolean entryPointMissing = output != null && !output.isEmpty()
-                        && endpointSurfaceQuery.specRequiresRunnableArtifact(specification())
-                        && !com.walpro.autobuilder.core.persistence.EntryPointScan.hasJavaEntryPointInSources(output);
-                if (entryPointMissing) {
-                    missingEndpoints.add(
-                            com.walpro.autobuilder.core.persistence.EntryPointScan.MISSING_ENTRY_POINT_WORK_ITEM);
-                }
-                missingEndpoints.addAll(endpointSurfaceQuery.missingEndpointWorkItems(
-                        specification(), output));
-                if (!missingEndpoints.isEmpty()) {
-                    CoverageReviewResult injected = injectCoverageGaps(root, missingEndpoints);
-                    if (!injected.injected().isEmpty()) {
-                        // The work item's done-when is the mapping's existence — declared as a
-                        // criterion so promotion never falls back to description-as-criterion
-                        // (the description embeds "no request mapping … exists", a defect
-                        // statement that is unconfirmable once the endpoint is built; run 11
-                        // carried it into the completion set and walled T4-BP-3).
-                        for (String id : injected.injectedIds()) {
-                            GoalEntity workItem = goalMap.get(id);
-                            if (workItem == null) continue;
-                            if (com.walpro.autobuilder.core.persistence.EntryPointScan
-                                    .MISSING_ENTRY_POINT_WORK_ITEM.equals(workItem.getDescription())) {
-                                setAcceptanceCriteria(id, List.of(
-                                        com.walpro.autobuilder.core.persistence.EntryPointScan.ENTRY_POINT_CRITERION));
-                                continue;
-                            }
-                            endpointSurfaceQuery.endpointFromWorkItem(workItem.getDescription())
-                                    .ifPresent(e -> setAcceptanceCriteria(id,
-                                            coverageItemCriteria(e, specification())));
-                        }
-                        if (entryPointMissing) {
-                            log.warn("T4-CV: root closure blocked — the specification names endpoints but no"
-                                    + " application source declares an entry point; injected as a work item");
-                            recordClosureRefusal("T4-CV", root.getId(),
-                                    "the specification names endpoints but no application source"
-                                    + " declares an entry point", List.of());
-                        }
-                        log.warn("T2-EI D2: root closure blocked — {} coverage gap(s) injected as work items: {}",
-                                injected.injected().size(), injected.injected());
-                        recordClosureRefusal("T2-EI", root.getId(),
-                                injected.injected().size() + " endpoint coverage gap(s)", List.of());
-                        return;
-                    }
-                    refuseClosureUnrepairable("T2-EI D2", missingEndpoints.size() + " missing endpoint(s)");
-                    return;
-                }
-            }
-            // T4-AN-8: the compile-only probes never check that the artifact is a startable
-            // application (no criterion names the entry point). One package-level build at the
-            // completion edge; a failure is injected as a work item instead of completing. If
-            // the injected subgoal later goes GIVEN_UP with unmet criteria, the ledger above
-            // blocks closure honestly — no special handling needed.
-            if (packageGate != null) {
-                java.util.Optional<String> packagingFailure = packageGate.verifyPackageable(
-                        currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge");
-                // T4-BN-3 at the live edge: the packaging step compiles test sources (its
-                // -DskipTests skips only execution), so a missing test dependency first fails
-                // HERE — the in-cycle consult never fires (main-compile-only probe). Apply the
-                // deterministic pom fix and re-verify once before handing the failure to the
-                // LLM as a work item (2026-07-02 run 2: closure reached 0 required blockers,
-                // then churned to a T2-CB halt on `cannot find symbol: class Test`).
-                if (packagingFailure.isPresent() && testDependencyEnsurer != null
-                        && packagingFailure.get().contains("src/test/")
-                        && testDependencyEnsurer.ensure()) {
-                    packagingFailure = packageGate.verifyPackageable(
-                            currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge");
-                    if (packagingFailure.isEmpty()) {
-                        log.info("T4-BN-3: packaging failure cleared by adding the test dependency — closure proceeds");
-                    }
-                }
-                // T4-BN-3 slice 2: on a goal whose spec never asked for tests, a packaging failure
-                // confined to test sources gets the deterministic removal path after the injected
-                // work item's repair round fails — runs 2/16/17 all died in this trap with the
-                // removal option offered only as prose the model never took (run 17: false give-up
-                // on a runtime-correct artifact). The quarantine component owns the repair-round
-                // discipline; test-requiring specs never reach it.
-                if (packagingFailure.isPresent() && brokenTestQuarantine != null
-                        && packagingFailure.get().contains("src/test/")
-                        && !packagingFailure.get().contains("src/main/")
-                        && !com.walpro.autobuilder.core.build.TestRunGate.specRequiresTests(specification())) {
-                    List<String> quarantined = brokenTestQuarantine.recordBlockedVisit(
-                            root.getId(), packagingFailure.get(),
-                            currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge");
-                    if (!quarantined.isEmpty()) {
-                        packagingFailure = packageGate.verifyPackageable(
-                                currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge");
-                        if (packagingFailure.isEmpty()) {
-                            log.info("T4-BN-3: packaging failure cleared by quarantining {} unrequested "
-                                    + "non-compiling test source(s) — closure proceeds", quarantined.size());
-                        }
-                    }
-                } else if (packagingFailure.isEmpty() && brokenTestQuarantine != null) {
-                    brokenTestQuarantine.reset(root.getId());
-                }
-                if (packagingFailure.isPresent()) {
-                    CoverageReviewResult injected = injectCoverageGaps(root, List.of(
-                            "[BUILD_FIX] Make the application packageable and startable — packaging failed: "
-                                    + packagingFailure.get()), true);
-                    if (!injected.injected().isEmpty()) {
-                        // Same blob-becomes-criterion guard as the T4-BP-3 injection below: the
-                        // done-when is the requirement, not the captured build output. The package
-                        // gate re-checks it deterministically at every closure attempt.
-                        for (String id : injected.injectedIds()) {
-                            setAcceptanceCriteria(id, List.of(
-                                    "The project packages into a startable application artifact without build errors"));
-                            // T4-CC: acceptance of fixes on this work item is decided by re-running
-                            // this gate, not by the LLM evaluator's opinion.
-                            setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                                    com.walpro.autobuilder.core.build.BlockerTypes.GATE_PACKAGE);
-                        }
-                        log.warn("T4-AN-8: root closure blocked — artifact is not packageable; work item injected: {}",
-                                packagingFailure.get());
-                        recordClosureRefusal("T4-AN-8", root.getId(), packagingFailure.get(), List.of());
-                        return;
-                    }
-                    refuseClosureUnrepairable("T4-AN-8", packagingFailure.get());
-                    return;
-                }
-            }
-            // T4-BV: execution observation. Packaging + compiling prove nothing about runtime — the
-            // 2026-07-02/03 fulfilled artifacts passed every static gate while their spec-named
-            // endpoints were unreachable in the running application, and false completion #2's
-            // jar died at launch. Boot the freshly packaged artifact once and probe the spec's
-            // parameterless GET endpoints live; a startup crash or a dead endpoint becomes a
-            // work item instead of a completion. Runs right after the package gate so the
-            // artifact under observation is the one just packaged.
-            if (bootGate != null) {
-                // T4-CU: the gate also executes the tree's SPEC-bound acceptance criteria against
-                // the artifact it just booted. Run 2026-07-27_16-41-48 closed with the criterion
-                // "POST /books with invalid input returns HTTP 400" marked ✓ by the evaluator and
-                // no validation anywhere in the artifact — a claim about runtime behaviour that
-                // only a request can settle.
-                // T4-DB: this is THE completion edge — the one call site of four that is not
-                // inside a cycle — so the model fallback is permitted here and nowhere else.
-                // T4-CY measured that path costing 29.5 and 14.9 minutes of a 90-minute run when
-                // called per cycle, and recorded that it is "affordable at the completion edge".
-                // Roughly 15 of 18 remaining abstentions need one thing the deterministic path
-                // cannot supply: a request body the application will accept.
-                java.util.Optional<String> bootFailure = bootGate.verifyBootsAndServes(
-                        currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge",
-                        specification(),
-                        specBoundBehaviouralCriteria(),
-                        true);
-                if (bootFailure.isPresent()) {
-                    // T4-DO (reachability, 2026-08-28): this branch is NOT where the repair earns
-                    // its keep. Run 2026-08-28_20-37-30 produced `no main manifest attribute` — the
-                    // exact defect — and T4-DO fired zero times, because the run stalled at 29
-                    // cycles with 0 closure attempts and 0 boot-gate runs. **A run whose artifact
-                    // cannot run is precisely the run that stalls before closure**, so gating the
-                    // repair here makes it unreachable for the case it exists for.
-                    //
-                    // ⚠ CORRECTED 2026-09-21: this comment used to claim the check "now also runs
-                    // after the package gate", pointing at the second call further down. Both call
-                    // sites are inside THIS method, so the 2026-08-28 fix moved the call within
-                    // the unreachable region rather than out of it, and the ticket recorded it as
-                    // fixed. Run 2026-09-21_00-32-59 measured the consequence: thirty minutes with
-                    // an unlaunchable jar, closure_attempts=0, this repair firing zero times. The
-                    // real per-cycle route is now the boot gate's own T1-GD branch; both calls
-                    // here remain as the closure-edge backstop for runs that DO get here, which is
-                    // how clitarget exercised it.
-                    // Before asking the MODEL to make the artifact runnable, check whether
-                    // the answer is deterministic. A jar with no Main-Class cannot run and the
-                    // sources say what it should run; that repair needs no model and no ecosystem
-                    // table. Measured cause of the 2026-08-28 regression series, where packaging
-                    // appeared in 0 / 1 / 1 of three runs on one seed and `boot-failed` landed in
-                    // exactly the run that lacked it. Abstains whenever the project has already
-                    // answered — a jar declaring an entry point, or sources naming no single one.
-                    if (applyRunnablePackagingRepair()) {
-                        log.warn("T4-DO: root closure blocked — the packaged artifact could not run; "
-                                + "declared its entry point deterministically. Next cycle rebuilds.");
-                        recordClosureRefusal("T4-DO", root.getId(),
-                                "the packaged artifact could not run", List.of());
-                        return;
-                    }
-                    CoverageReviewResult injected = injectCoverageGaps(root, List.of(
-                            // T4-DD item 3: the imperative must not re-assert a completion model
-                            // the artifact may not have — the gate's own summary already says what
-                            // running it revealed, and on a target that terminates by design
-                            // "start and serve the specified endpoints" was an instruction to
-                            // build a network surface the specification never asked for.
-                            "[BUILD_FIX] Make the packaged application behave as the specification states when run — "
-                                    + bootFailure.get()), true);
-                    if (!injected.injected().isEmpty()) {
-                        for (String id : injected.injectedIds()) {
-                            setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                                    com.walpro.autobuilder.core.build.BlockerTypes.GATE_BOOT);
-                            // T4-DW: the claim is that the packaged artifact does not run as the
-                            // specification states, so only a launch that served cleanly retires it.
-                            setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_KEY,
-                                    com.walpro.autobuilder.core.build.BlockerTypes.CLAIM_SERVES);
-                        }
-                        log.warn("T4-BV: root closure blocked — {}; work item injected", bootFailure.get());
-                        recordClosureRefusal("T4-BV", root.getId(), bootFailure.get(), List.of());
-                        return;
-                    }
-                    refuseClosureUnrepairable("T4-BV", bootFailure.get());
-                    return;
-                }
-            }
-            // T4-DO: reached when the boot gate did not block — it abstained, is disabled, or
-            // found no fresh artifact — so the packaging question still has to be asked before the
-            // root may close. Repair here and block this cycle; the next package gate rebuilds
-            // against the repaired pom.
-            //
-            // ⚠ This is NOT the early route it was written as. The original comment read "a jar
-            // exists as soon as packaging succeeds, which is many cycles before any closure
-            // attempt" — but reaching this line IS a closure attempt, so on a run that never gets
-            // here the repair never fires. That route is the boot gate's T1-GD branch.
-            if (applyRunnablePackagingRepair()) {
-                log.warn("T4-DO: the packaged artifact could not run; declared its entry point "
-                        + "deterministically at the packaging edge. Next cycle rebuilds.");
-                return;
-            }
-            // T4-CX: the static injection-wiring FORECAST, now that the gate which measures the
-            // same property by starting the artifact has had its turn. It used to be the last step
-            // of the package gate, where it blocked closure before anything booted — in run
-            // 2026-07-27_22-48-26 the package gate passed 4x, this forecast blocked each time, the
-            // boot gate ran 0 times, and the criterion probes riding it never executed. Reached
-            // here only when the boot gate did not block, which includes the paths where it
-            // abstains (disabled, no artifact, artifact older than sources) — so an unstartable
-            // artifact still cannot complete the root unobserved.
-            if (packageGate != null) {
-                java.util.Optional<String> wiringFailure = packageGate.predictedStartupWiringFailure();
-                if (wiringFailure.isPresent()) {
-                    CoverageReviewResult injected = injectCoverageGaps(root, List.of(
-                            "[BUILD_FIX] Make the application startable — " + wiringFailure.get()), true);
-                    if (!injected.injected().isEmpty()) {
-                        for (String id : injected.injectedIds()) {
-                            setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                                    com.walpro.autobuilder.core.build.BlockerTypes.GATE_PACKAGE);
-                        }
-                        log.warn("T4-BW: root closure blocked — {}; work item injected", wiringFailure.get());
-                        recordClosureRefusal("T4-BW", root.getId(), wiringFailure.get(), List.of());
-                        return;
-                    }
-                    refuseClosureUnrepairable("T4-BW", wiringFailure.get());
-                    return;
-                }
-            }
-            // T4-AN-2: tests compile under the package gate but are never executed — the first
-            // verified-packageable fulfilled artifact (2026-06-12 18:00) had 7+ failing tests.
-            // Same once-per-completion-claim discipline as the package gate above.
-            if (testRunGate != null) {
-                // T4-AN-2b: when the goal spec itself calls for tests, their absence blocks closure —
-                // otherwise `mvn test` passes vacuously and a test-required goal completes with zero
-                // tests (observed 2026-06-22).
-                boolean testsRequired = com.walpro.autobuilder.core.build.TestRunGate
-                        .specRequiresTests(specification());
-                // T6-T: a run of the tree itself -- it is also the baseline candidates are compared with
-                java.util.Optional<String> testFailure = testRunGate.runOnTree(
-                        currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge",
-                        testsRequired);
-                if (testFailure.isPresent()) {
-                    // Run 2 (2026-07-03) churned to a T2-CB halt on this work item: the model had
-                    // authored a hollow test unprompted (test infrastructure never initialized),
-                    // could not repair it across 5 gate blocks, and repair was the only offered
-                    // resolution. When the goal itself never asked for tests, removing broken
-                    // self-authored test sources is an honest resolution — the T4-AN-2b guard
-                    // still blocks ABSENCE whenever the spec requires tests, so this wording
-                    // cannot open a delete-the-tests path on test-requiring goals.
-                    String resolutionHint = testsRequired
-                            ? ""
-                            : " (repair is preferred; since the goal specification does not call for"
-                                    + " automated tests, removing test sources that cannot be made to"
-                                    + " pass is also an acceptable resolution)";
-                    CoverageReviewResult injected = injectCoverageGaps(root, List.of(
-                            TEST_SUITE_WORK_ITEM + testFailure.get()
-                                    + resolutionHint), true);
-                    if (!injected.injected().isEmpty()) {
-                        // Same blob-becomes-criterion guard as the T4-BP-3 injection below; the
-                        // test gate re-checks the requirement deterministically at closure.
-                        for (String id : injected.injectedIds()) {
-                            setAcceptanceCriteria(id, List.of(
-                                    "The project's own automated test suite passes"));
-                            setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                                    com.walpro.autobuilder.core.build.BlockerTypes.GATE_TEST);
-                        }
-                        log.warn("T4-AN-2: root closure blocked — {}; work item injected", testFailure.get());
-                        recordClosureRefusal("T4-AN-2", root.getId(), testFailure.get(), List.of());
-                        return;
-                    }
-                    refuseClosureUnrepairable("T4-AN-2", testFailure.get());
-                    return;
-                }
-            }
-            // T4-BP step 3: positive corroboration. The gates above prove the artifact compiles
-            // and its tests pass; closure otherwise trusts each subgoal's BANKED criteria pass-
-            // status, which score-based / #NoDiff promotion can set without verifying the final
-            // code — so a hollow artifact (stub bodies, uncomputed values) reached a false COMPLETED
-            // (2026-06-16). Re-verify the passing criteria against the code that exists NOW, via the
-            // LLM's pattern recognition (criterion-by-criterion, not the coverage gate's leading
-            // "is this gap implemented?"). Digest-cached + call-counted (cost measured, not guessed);
-            // conservative — abstains on no observation, blocks only on a confirmed-unconfirmed criterion.
-            // T4-CQ: the SEED's obligations are checked even when no banked criterion survives.
-            // This gate used to run only with passing criteria in hand, so a run whose subgoal
-            // criteria were all stamped AUTHORED -- the first adopted project, whose objective is
-            // written entirely as obligations -- closed GOAL_FULFILLED with one of seven routes
-            // tested and the seed never consulted (run 2026-09-24_12-09-57). Having no evidence
-            // must not be the one case that skips the check.
-            boolean seedObligationsToCheck = criteriaVerificationService != null && passingCriteria.isEmpty()
-                    && !uncoveredSeedAtClosure(root, List.of()).isEmpty();
-            if (criteriaVerificationService != null && (!passingCriteria.isEmpty() || seedObligationsToCheck)) {
-                Map<String, String> output = outputNow();
-                // T4-DK (open half): hand the SEED's own obligations to the same verifier. Closure
-                // used to check only the banked criteria of surviving subgoals, so a requirement
-                // whose subgoal was given up or subsumed left the ledger unchecked — which is how
-                // run 2026-08-28_05-27-49 completed a flight simulator with a placeholder renderer
-                // and no HUD. Requirements already covered by a banked criterion are skipped, so
-                // the verifier is not asked the same question twice.
-                List<String> toVerify = new ArrayList<>(passingCriteria);
-                // T6-T: a banked criterion that restates a rule: line guides the work and never blocks it -- the
-                // obligations file says so, and the root's own obligations already leave rule lines out.
-                List<String> rules = requirements().rules();
-                // T4-EC slice 5: a claim held as a conflict, or set aside by a decision, is no requirement to verify.
-                toVerify.removeIf(c -> purpose().linesOut().contains(c.strip()));
-                List<String> restated = toVerify.stream().filter(c -> SeedRequirements.restatesRule(c, rules)).toList();
-                if (!restated.isEmpty()) {
-                    toVerify.removeAll(restated);
-                    log.info("T6-T: {} banked criterion(s) restate a rule: line -- they guide the work, closure does not"
-                            + " check them: {}", restated.size(), String.join("; ", restated));
-                }
-                List<String> uncoveredSeed = uncoveredSeedAtClosure(root, toVerify);
-                if (!uncoveredSeed.isEmpty()) {
-                    log.info("T4-DK: {} seed requirement(s) are covered by no banked criterion — "
-                            + "verifying them against the artifact too", uncoveredSeed.size());
-                    toVerify.addAll(uncoveredSeed);
-                }
-                // T4-DT: offer the SPECIFICATION's own obligations to the EXECUTION probe before
-                // asking a model to read the source for them.
-                //
-                // The seed's worked example is a seed requirement, and seed requirements reached
-                // only `verifyCompletion` — a model reading the parser. Run 2026-09-10_21-46-44
-                // closed GOAL_FULFILLED at 15/19 with that model calling "a file containing
-                // a,"b,c","d""e" is parsed into one row with three fields" satisfied; running the
-                // artifact reports two. The oracle for that claim was in the seed the whole time.
-                //
-                // Where the probe speaks it OUTRANKS the reading, because it ran the tool. Where it
-                // abstains — no packageable artifact, nothing exercisable — nothing changes and the
-                // model is asked exactly as before.
-                Optional<String> refutedByExecution = refuteUncoveredSeedByExecution(root, uncoveredSeed);
-                if (refutedByExecution.isPresent()) {
-                    log.warn("T4-DT: root closure REFUSED by the running artifact — {}",
-                            refutedByExecution.get());
-                    injectExecutionRefutation(root, refutedByExecution.get(), uncoveredSeed);
-                    return;
-                }
-                // T4-CQ: an obligation naming an entry point is answered by the test sources before a
-                // model is asked: run 2026-09-25_04-35-01 closed GOAL_FULFILLED at 6/11 after the
-                // verifier marked all 26 requirements met, "a test must assert what the entry point
-                // returns" among them, over a test that asserted only that a string came back. Only
-                // ever a refusal; a met check still goes to the verifier. The SEED's obligations only:
-                // a planner criterion naming a controller method is met on a web target by a request,
-                // which never calls the method, and judging it here would wall a correct run.
-                java.util.Map<String, com.walpro.autobuilder.core.build.EntryPointAssertions.Finding> unasserted =
-                        com.walpro.autobuilder.core.build.EntryPointAssertions.unmet(
-                                requirements().verifiableObligationsOrSplit(),
-                                output);
-                if (!unasserted.isEmpty() && protectedPaths != null && output.containsKey("pom.xml")
-                        && protectedPaths.coversMavenTestTrees(fileService.getRootDir().resolve("output"))) {
-                    String reason = "closure requires a Java test that calls an entry point and asserts its return value,"
-                            + " but the operator protects all Maven test sources: " + unasserted.values().stream()
-                            .map(com.walpro.autobuilder.core.build.EntryPointAssertions.Finding::describe)
-                            .distinct().limit(5).collect(Collectors.joining("; "));
-                    recordClosureRefusal("T4-CQ", root.getId(), reason, new ArrayList<>(unasserted.keySet()));
-                    unanswerableAtClosure = reason;
-                    return;
-                }
-                // T4-CQ: and where a test already calls the entry point, OBSERVE what it returns, so the
-                // work item carries the value to assert instead of asking the model to guess it.
-                String observedValues = "";
-                if (!unasserted.isEmpty() && valueObservationProbe != null) {
-                    var observations = valueObservationProbe.observe(unasserted, output,
-                            currentCycleContext != null ? currentCycleContext.cycleName() : "closure");
-                    if (!observations.isEmpty()) {
-                        observedValues = " Observed by running the existing tests: " + observations.stream()
-                                .map(com.walpro.autobuilder.core.build.ValueObservationProbe.Observation::describe)
-                                .reduce((a, b) -> a + "; " + b).orElse("") + ".";
-                    }
-                }
-                final String observedSuffix = observedValues;
-                var completionVerification = unasserted.isEmpty()
-                        ? criteriaVerificationService.verifyCompletion(specification(), toVerify, output)
-                        : com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.blocked(
-                                unasserted.size() + " obligation(s) name an entry point no test calls and value-asserts: "
-                                        + unasserted.values().stream().map(
-                                                com.walpro.autobuilder.core.build.EntryPointAssertions.Finding::describe)
-                                                .distinct().limit(5).reduce((a, b) -> a + "; " + b).orElse("")
-                                        + ". To learn a value you do not know, assert your best guess with an equality"
-                                        + " assertion: the test run reports what the code actually returned ('but was'),"
-                                        + " and that is the value to assert." + observedSuffix,
-                                new ArrayList<>(unasserted.keySet()));
-                if (!unasserted.isEmpty()) {
-                    log.warn("T4-CQ: root closure refused by the test sources -- {}", completionVerification.unconfirmed().orElse(""));
-                }
-                if (!completionVerification.answered()) {
-                    log.warn("T4-BP-3: completion verification gave no verdict (no answer, or criteria it could not settle"
-                            + " on whole files) — deferring completion; an unanswered check must not complete the root");
-                    return;
-                }
-                java.util.Optional<String> unconfirmed = completionVerification.unconfirmed();
-                if (unconfirmed.isEmpty() && !completionVerification.outsideTree().isEmpty()) {
-                    // T6-T: everything this tree can answer is confirmed; what is left asks only for files the tree does
-                    // not have (rule-extraction run 2026-10-19_01-35-23: measurements of another repository copied
-                    // from the ticket deferred every closure for an hour). Close only on the objective met by the
-                    // project's own tests, and name them open; without that, defer as before.
-                    if (objectiveMetClosure == null || !objectiveMetClosure.objectiveMet()) {
-                        log.warn("T6-T: {} criterion(s) cannot be judged in this tree and the objective is not met by the"
-                                + " project's own tests -- deferring completion: {}", completionVerification.outsideTree().size(),
-                                String.join("; ", completionVerification.outsideTree()));
-                        return;
-                    }
-                    String reason = ObjectiveMetClosure.outsideTreeReason(completionVerification.outsideTree());
-                    if (!completeRootUnlessUnanswerable(root)) return;
-                    markGoalCompleted(root.getId(), "root goal satisfied: " + reason);
-                    log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), reason);
-                    return;
-                }
-                if (unconfirmed.isPresent() && objectiveMetClosure != null && objectiveMetClosure.objectiveMet()
-                        && objectiveMetClosure.allStalled(completionVerification.unconfirmedCriteria())) {
-                    String reason = ObjectiveMetClosure.reason(completionVerification.unconfirmedCriteria());
-                    if (!completeRootUnlessUnanswerable(root)) return;
-                    markGoalCompleted(root.getId(), "root goal satisfied: " + reason);
-                    log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), reason);
-                    return;
-                }
-                if (unconfirmed.isPresent()) {
-                    CoverageReviewResult injected = injectCoverageGaps(root, List.of(
-                            "[BUILD_FIX] Implement the unconfirmed acceptance criteria against the current code — " + unconfirmed.get()));
-                    if (!injected.injected().isEmpty()) {
-                        // The work item's done-when is the actual unmet criteria. Left criteria-less,
-                        // promotion declares the log-text description above as the criterion and the
-                        // next verification blocks on the blob itself — recursively re-injecting
-                        // (run 4, 2026-07-03: verification #4 blocked on verification #1's work item).
-                        for (String id : injected.injectedIds()) {
-                            // The criteria on this item are the SPECIFICATION's unmet requirements,
-                            // not build-status facts — stamped so the three sites that read the
-                            // [BUILD_FIX] tag as "gate-owned build health" can tell them apart.
-                            // Unstamped, a COMPILE_OK observation retired this item 48 seconds
-                            // after it was raised (run 2026-08-30_00-06-00) and the root completed
-                            // with the multi-line-row requirement still unmet.
-                            //
-                            // ⚠ MARKER FIRST, CRITERIA SECOND, AND THE ORDER IS THE WHOLE POINT.
-                            // setAcceptanceCriteria stamps the per-criterion binding, and that
-                            // stamp asks isFromCriteriaGate(metadata). Written the other way round
-                            // the guard read a map that did not carry the marker yet, concluded
-                            // "gate-owned BUILD_FIX", and stamped the SPECIFICATION's own words
-                            // AUTHORED — observed in run 2026-09-09_23-39-58 on "GET /books/{id}
-                            // returns HTTP 404 when the book is absent", which the seed states
-                            // verbatim. A correct guard consulted before its input exists is an
-                            // absent guard.
-                            setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                                    com.walpro.autobuilder.core.build.BlockerTypes.GATE_CRITERIA);
-                            setAcceptanceCriteria(id, completionVerification.unconfirmedCriteria());
-                        }
-                        log.warn("T4-BP-3: root closure blocked — {}; work item injected", unconfirmed.get());
-                        // The criteria this gate could not confirm ARE known here, so this gate
-                        // attributes too -- it is the only other one that judges criteria.
-                        recordClosureRefusal("T4-BP-3", root.getId(), unconfirmed.get(),
-                                completionVerification.unconfirmedCriteria());
-                        return;
-                    }
-                    refuseClosureUnrepairable("T4-BP-3", unconfirmed.get());
-                    return;
-                }
-            }
-            String rationale = "closure ledger clear: " + passing + " subgoal(s) accounted for"
-                    + (subsumed > 0 ? " (" + subsumed + " subsumed)" : "");
-            // T6-T: criteria let go earlier are banked as met once their work item is fulfilled, so the ledger
-            // reads clear; the reason still names them (rung1 run 2026-10-19_19-40-28 said "ledger clear").
-            if (objectiveMetClosure != null && !objectiveMetClosure.stalledCriteria().isEmpty()) {
-                rationale += "; let go earlier with the objective met by the project's own tests, open: "
-                        + String.join("; ", objectiveMetClosure.stalledCriteria());
-            }
-            if (!completeRootUnlessUnanswerable(root)) return;
-            markGoalCompleted(root.getId(), "root goal satisfied: " + rationale);
-            log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), rationale);
+        var ledger = RootClosurePolicy.afterLedger(
+                root.getId(), blockers, new ArrayList<>(passingCriteria), passing, subsumed);
+        if (ledger instanceof RootClosurePolicy.RunGates gates) {
+            runRootClosureGates(root, gates);
         } else {
             // Run 18 (2026-07-06): a COMPLETED blocker whose banked criteria disagree with its
             // own completion claim is a CONTRADICTION, not exhausted work — the #NoDiff
@@ -5200,25 +4527,561 @@ public class GoalPlannerService {
             // a completion claim reopens the goal; the retry/division/give-up ladder then owns
             // it. One reopen per goal — a second contradiction means promote-falsely/reopen
             // cycling, and the give-up below is then the honest terminal.
+            var recovery = (RootClosurePolicy.RecoverBlockers) ledger;
             int reopened = reopenClosedButUnmetBlockers(allSubgoals);
             if (reopened > 0) {
                 log.warn("T2-DR: {} closed-but-unmet blocker(s) reopened for rework instead of giving up the root", reopened);
                 return;
             }
-            int moved = reopenGivenUpBlockersTheSuiteMovedPast(allSubgoals);
-            if (moved > 0) {
+            var verdict = RootClosurePolicy.afterRecovery(recovery, reopenGivenUpBlockersTheSuiteMovedPast(allSubgoals));
+            if (verdict instanceof RootClosurePolicy.Reopened moved) {
                 log.warn("T2-DR: {} given-up blocker(s) reopened -- the operator's suite has improved since they were "
-                        + "given up -- instead of giving up the root", moved);
+                        + "given up -- instead of giving up the root", moved.count());
                 return;
             }
-            String rationale = blockers.size() + " subgoal(s) blocking closure";
-            markGoalGivenUp(root.getId(), "root goal exhausted: " + rationale);
+            var giveUp = (RootClosurePolicy.GiveUpRoot) verdict;
+            markGoalGivenUp(giveUp.rootId(), giveUp.resolution());
             log.warn("T2-DR: root '{}' marked GIVEN_UP — {}; blockers={}",
-                    root.getId(), rationale, blockers);
+                    giveUp.rootId(), giveUp.rationale(), giveUp.blockers());
             if (currentCycleContext != null) {
                 currentCycleContext = currentCycleContext.withGoalExhaustedReason("root-given-up");
             }
         }
+    }
+
+    private void runRootClosureGates(GoalEntity root, RootClosurePolicy.RunGates ledger) {
+        RootClosurePolicy.GateStep step = RootClosurePolicy.firstGate();
+        while (step instanceof RootClosurePolicy.RequestGate gate) {
+            var result = switch (gate.gate()) {
+                case COVERAGE -> checkRootCoverage(root);
+                case PACKAGE -> checkRootPackage(root);
+                case BOOT -> checkRootBoot(root);
+                case RUNNABLE_REPAIR -> checkRootRunnableRepair();
+                case WIRING -> checkRootWiring(root);
+                case TESTS -> checkRootTests(root);
+                case CRITERIA -> checkRootCriteria(root, ledger);
+                case INPUT_INTENT -> completeRootUnlessUnanswerable(root)
+                        ? new RootClosurePolicy.Pass() : new RootClosurePolicy.Deferred("input intent blocked closure");
+            };
+            step = RootClosurePolicy.afterGate(gate, result);
+        }
+        if (step instanceof RootClosurePolicy.CompleteRoot completion) {
+            markGoalCompleted(root.getId(), completion.resolution());
+            log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), completion.reason());
+        }
+    }
+
+    private RootClosurePolicy.GateResult checkRootCoverage(GoalEntity root) {
+        // T2-EI (D2, P5): the deterministic half of the coverage invariant, ahead of every
+        // LLM gate. Spec-named endpoints (intended, from the root description) are compared
+        // against the output's request mappings (built, derived live from the sources) — a
+        // spec-named endpoint with no mapping refuses closure and becomes a work item. This
+        // is the check false completion #2 lacked: the ledger was clean because resources 2-3
+        // were never planned, and the LLM coverage reviewer timed out. No LLM, no paraphrase
+        // minting; the query abstains when the spec names no endpoints or the built set
+        // cannot be grounded (see EndpointSurfaceQuery).
+        if (endpointSurfaceQuery != null) {
+            Map<String, String> output = outputNow();
+            // T4-CV: an artifact that cannot START cannot serve any endpoint the spec names,
+            // so the entry-point gap is raised in the SAME pass and listed first. Six recorded
+            // runs ended `Unable to find main class` with a compiling, endpoint-bearing tree —
+            // including 2026-07-27_19-37-42, which spent 65 cycles and 10 merges and never
+            // wrote one. Nothing in the loop required it: PackageGate sits behind this very
+            // check, the T2-EQ halt-edge rescue only covers halt terminals (that run hit the
+            // deadline), and PreservedArtifactService decides "required" retrospectively.
+            // Abstains when the output cannot be seen — absence of evidence is not a gap.
+            List<String> missingEndpoints = new java.util.ArrayList<>();
+            boolean entryPointMissing = output != null && !output.isEmpty()
+                    && endpointSurfaceQuery.specRequiresRunnableArtifact(specification())
+                    && !com.walpro.autobuilder.core.persistence.EntryPointScan.hasJavaEntryPointInSources(output);
+            if (entryPointMissing) {
+                missingEndpoints.add(
+                        com.walpro.autobuilder.core.persistence.EntryPointScan.MISSING_ENTRY_POINT_WORK_ITEM);
+            }
+            missingEndpoints.addAll(endpointSurfaceQuery.missingEndpointWorkItems(
+                    specification(), output));
+            if (!missingEndpoints.isEmpty()) {
+                CoverageReviewResult injected = injectCoverageGaps(root, missingEndpoints);
+                if (!injected.injected().isEmpty()) {
+                    // The work item's done-when is the mapping's existence — declared as a
+                    // criterion so promotion never falls back to description-as-criterion
+                    // (the description embeds "no request mapping … exists", a defect
+                    // statement that is unconfirmable once the endpoint is built; run 11
+                    // carried it into the completion set and walled T4-BP-3).
+                    for (String id : injected.injectedIds()) {
+                        GoalEntity workItem = goalMap.get(id);
+                        if (workItem == null) continue;
+                        if (com.walpro.autobuilder.core.persistence.EntryPointScan
+                                .MISSING_ENTRY_POINT_WORK_ITEM.equals(workItem.getDescription())) {
+                            setAcceptanceCriteria(id, List.of(
+                                    com.walpro.autobuilder.core.persistence.EntryPointScan.ENTRY_POINT_CRITERION));
+                            continue;
+                        }
+                        endpointSurfaceQuery.endpointFromWorkItem(workItem.getDescription())
+                                .ifPresent(e -> setAcceptanceCriteria(id,
+                                        coverageItemCriteria(e, specification())));
+                    }
+                    if (entryPointMissing) {
+                        log.warn("T4-CV: root closure blocked — the specification names endpoints but no"
+                                + " application source declares an entry point; injected as a work item");
+                        recordClosureRefusal("T4-CV", root.getId(),
+                                "the specification names endpoints but no application source"
+                                + " declares an entry point", List.of());
+                    }
+                    log.warn("T2-EI D2: root closure blocked — {} coverage gap(s) injected as work items: {}",
+                            injected.injected().size(), injected.injected());
+                    recordClosureRefusal("T2-EI", root.getId(),
+                            injected.injected().size() + " endpoint coverage gap(s)", List.of());
+                    return new RootClosurePolicy.Blocked(injected.injected().size() + " endpoint coverage gap(s)", injected.injectedIds());
+                }
+                refuseClosureUnrepairable("T2-EI D2", missingEndpoints.size() + " missing endpoint(s)");
+                return new RootClosurePolicy.Blocked(missingEndpoints.size() + " missing endpoint(s)", List.of());
+            }
+        }
+        return new RootClosurePolicy.Pass();
+    }
+
+    private RootClosurePolicy.GateResult checkRootPackage(GoalEntity root) {
+        // T4-AN-8: the compile-only probes never check that the artifact is a startable
+        // application (no criterion names the entry point). One package-level build at the
+        // completion edge; a failure is injected as a work item instead of completing. If
+        // the injected subgoal later goes GIVEN_UP with unmet criteria, the ledger above
+        // blocks closure honestly — no special handling needed.
+        if (packageGate != null) {
+            java.util.Optional<String> packagingFailure = packageGate.verifyPackageable(
+                    currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge");
+            // T4-BN-3 at the live edge: the packaging step compiles test sources (its
+            // -DskipTests skips only execution), so a missing test dependency first fails
+            // HERE — the in-cycle consult never fires (main-compile-only probe). Apply the
+            // deterministic pom fix and re-verify once before handing the failure to the
+            // LLM as a work item (2026-07-02 run 2: closure reached 0 required blockers,
+            // then churned to a T2-CB halt on `cannot find symbol: class Test`).
+            if (packagingFailure.isPresent() && testDependencyEnsurer != null
+                    && packagingFailure.get().contains("src/test/")
+                    && testDependencyEnsurer.ensure()) {
+                packagingFailure = packageGate.verifyPackageable(
+                        currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge");
+                if (packagingFailure.isEmpty()) {
+                    log.info("T4-BN-3: packaging failure cleared by adding the test dependency — closure proceeds");
+                }
+            }
+            // T4-BN-3 slice 2: on a goal whose spec never asked for tests, a packaging failure
+            // confined to test sources gets the deterministic removal path after the injected
+            // work item's repair round fails — runs 2/16/17 all died in this trap with the
+            // removal option offered only as prose the model never took (run 17: false give-up
+            // on a runtime-correct artifact). The quarantine component owns the repair-round
+            // discipline; test-requiring specs never reach it.
+            if (packagingFailure.isPresent() && brokenTestQuarantine != null
+                    && packagingFailure.get().contains("src/test/")
+                    && !packagingFailure.get().contains("src/main/")
+                    && !com.walpro.autobuilder.core.build.TestRunGate.specRequiresTests(specification())) {
+                List<String> quarantined = brokenTestQuarantine.recordBlockedVisit(
+                        root.getId(), packagingFailure.get(),
+                        currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge");
+                if (!quarantined.isEmpty()) {
+                    packagingFailure = packageGate.verifyPackageable(
+                            currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge");
+                    if (packagingFailure.isEmpty()) {
+                        log.info("T4-BN-3: packaging failure cleared by quarantining {} unrequested "
+                                + "non-compiling test source(s) — closure proceeds", quarantined.size());
+                    }
+                }
+            } else if (packagingFailure.isEmpty() && brokenTestQuarantine != null) {
+                brokenTestQuarantine.reset(root.getId());
+            }
+            if (packagingFailure.isPresent()) {
+                CoverageReviewResult injected = injectCoverageGaps(root, List.of(
+                        "[BUILD_FIX] Make the application packageable and startable — packaging failed: "
+                                + packagingFailure.get()), true);
+                if (!injected.injected().isEmpty()) {
+                    // Same blob-becomes-criterion guard as the T4-BP-3 injection below: the
+                    // done-when is the requirement, not the captured build output. The package
+                    // gate re-checks it deterministically at every closure attempt.
+                    for (String id : injected.injectedIds()) {
+                        setAcceptanceCriteria(id, List.of(
+                                "The project packages into a startable application artifact without build errors"));
+                        // T4-CC: acceptance of fixes on this work item is decided by re-running
+                        // this gate, not by the LLM evaluator's opinion.
+                        setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
+                                com.walpro.autobuilder.core.build.BlockerTypes.GATE_PACKAGE);
+                    }
+                    log.warn("T4-AN-8: root closure blocked — artifact is not packageable; work item injected: {}",
+                            packagingFailure.get());
+                    recordClosureRefusal("T4-AN-8", root.getId(), packagingFailure.get(), List.of());
+                    return new RootClosurePolicy.Blocked(packagingFailure.get(), injected.injectedIds());
+                }
+                refuseClosureUnrepairable("T4-AN-8", packagingFailure.get());
+                return new RootClosurePolicy.Blocked(packagingFailure.get(), List.of());
+            }
+        }
+        return new RootClosurePolicy.Pass();
+    }
+
+    private RootClosurePolicy.GateResult checkRootBoot(GoalEntity root) {
+        // T4-BV: execution observation. Packaging + compiling prove nothing about runtime — the
+        // 2026-07-02/03 fulfilled artifacts passed every static gate while their spec-named
+        // endpoints were unreachable in the running application, and false completion #2's
+        // jar died at launch. Boot the freshly packaged artifact once and probe the spec's
+        // parameterless GET endpoints live; a startup crash or a dead endpoint becomes a
+        // work item instead of a completion. Runs right after the package gate so the
+        // artifact under observation is the one just packaged.
+        if (bootGate != null) {
+            // T4-CU: the gate also executes the tree's SPEC-bound acceptance criteria against
+            // the artifact it just booted. Run 2026-07-27_16-41-48 closed with the criterion
+            // "POST /books with invalid input returns HTTP 400" marked ✓ by the evaluator and
+            // no validation anywhere in the artifact — a claim about runtime behaviour that
+            // only a request can settle.
+            // T4-DB: this is THE completion edge — the one call site of four that is not
+            // inside a cycle — so the model fallback is permitted here and nowhere else.
+            // T4-CY measured that path costing 29.5 and 14.9 minutes of a 90-minute run when
+            // called per cycle, and recorded that it is "affordable at the completion edge".
+            // Roughly 15 of 18 remaining abstentions need one thing the deterministic path
+            // cannot supply: a request body the application will accept.
+            java.util.Optional<String> bootFailure = bootGate.verifyBootsAndServes(
+                    currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge",
+                    specification(),
+                    specBoundBehaviouralCriteria(),
+                    true);
+            if (bootFailure.isPresent()) {
+                // T4-DO (reachability, 2026-08-28): this branch is NOT where the repair earns
+                // its keep. Run 2026-08-28_20-37-30 produced `no main manifest attribute` — the
+                // exact defect — and T4-DO fired zero times, because the run stalled at 29
+                // cycles with 0 closure attempts and 0 boot-gate runs. **A run whose artifact
+                // cannot run is precisely the run that stalls before closure**, so gating the
+                // repair here makes it unreachable for the case it exists for.
+                //
+                // ⚠ CORRECTED 2026-09-21: this comment used to claim the check "now also runs
+                // after the package gate", pointing at the second call further down. Both call
+                // sites are inside THIS method, so the 2026-08-28 fix moved the call within
+                // the unreachable region rather than out of it, and the ticket recorded it as
+                // fixed. Run 2026-09-21_00-32-59 measured the consequence: thirty minutes with
+                // an unlaunchable jar, closure_attempts=0, this repair firing zero times. The
+                // real per-cycle route is now the boot gate's own T1-GD branch; both calls
+                // here remain as the closure-edge backstop for runs that DO get here, which is
+                // how clitarget exercised it.
+                // Before asking the MODEL to make the artifact runnable, check whether
+                // the answer is deterministic. A jar with no Main-Class cannot run and the
+                // sources say what it should run; that repair needs no model and no ecosystem
+                // table. Measured cause of the 2026-08-28 regression series, where packaging
+                // appeared in 0 / 1 / 1 of three runs on one seed and `boot-failed` landed in
+                // exactly the run that lacked it. Abstains whenever the project has already
+                // answered — a jar declaring an entry point, or sources naming no single one.
+                if (applyRunnablePackagingRepair()) {
+                    log.warn("T4-DO: root closure blocked — the packaged artifact could not run; "
+                            + "declared its entry point deterministically. Next cycle rebuilds.");
+                    recordClosureRefusal("T4-DO", root.getId(),
+                            "the packaged artifact could not run", List.of());
+                    return new RootClosurePolicy.Repaired("declared an entry point for the packaged artifact");
+                }
+                CoverageReviewResult injected = injectCoverageGaps(root, List.of(
+                        // T4-DD item 3: the imperative must not re-assert a completion model
+                        // the artifact may not have — the gate's own summary already says what
+                        // running it revealed, and on a target that terminates by design
+                        // "start and serve the specified endpoints" was an instruction to
+                        // build a network surface the specification never asked for.
+                        "[BUILD_FIX] Make the packaged application behave as the specification states when run — "
+                                + bootFailure.get()), true);
+                if (!injected.injected().isEmpty()) {
+                    for (String id : injected.injectedIds()) {
+                        setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
+                                com.walpro.autobuilder.core.build.BlockerTypes.GATE_BOOT);
+                        // T4-DW: the claim is that the packaged artifact does not run as the
+                        // specification states, so only a launch that served cleanly retires it.
+                        setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_KEY,
+                                com.walpro.autobuilder.core.build.BlockerTypes.CLAIM_SERVES);
+                    }
+                    log.warn("T4-BV: root closure blocked — {}; work item injected", bootFailure.get());
+                    recordClosureRefusal("T4-BV", root.getId(), bootFailure.get(), List.of());
+                    return new RootClosurePolicy.Blocked(bootFailure.get(), injected.injectedIds());
+                }
+                refuseClosureUnrepairable("T4-BV", bootFailure.get());
+                return new RootClosurePolicy.Blocked(bootFailure.get(), List.of());
+            }
+        }
+        return new RootClosurePolicy.Pass();
+    }
+
+    private RootClosurePolicy.GateResult checkRootRunnableRepair() {
+        // T4-DO: reached when the boot gate did not block — it abstained, is disabled, or
+        // found no fresh artifact — so the packaging question still has to be asked before the
+        // root may close. Repair here and block this cycle; the next package gate rebuilds
+        // against the repaired pom.
+        //
+        // ⚠ This is NOT the early route it was written as. The original comment read "a jar
+        // exists as soon as packaging succeeds, which is many cycles before any closure
+        // attempt" — but reaching this line IS a closure attempt, so on a run that never gets
+        // here the repair never fires. That route is the boot gate's T1-GD branch.
+        if (applyRunnablePackagingRepair()) {
+            log.warn("T4-DO: the packaged artifact could not run; declared its entry point "
+                    + "deterministically at the packaging edge. Next cycle rebuilds.");
+            return new RootClosurePolicy.Repaired("declared an entry point for the packaged artifact");
+        }
+        return new RootClosurePolicy.Pass();
+    }
+
+    private RootClosurePolicy.GateResult checkRootWiring(GoalEntity root) {
+        // T4-CX: the static injection-wiring FORECAST, now that the gate which measures the
+        // same property by starting the artifact has had its turn. It used to be the last step
+        // of the package gate, where it blocked closure before anything booted — in run
+        // 2026-07-27_22-48-26 the package gate passed 4x, this forecast blocked each time, the
+        // boot gate ran 0 times, and the criterion probes riding it never executed. Reached
+        // here only when the boot gate did not block, which includes the paths where it
+        // abstains (disabled, no artifact, artifact older than sources) — so an unstartable
+        // artifact still cannot complete the root unobserved.
+        if (packageGate != null) {
+            java.util.Optional<String> wiringFailure = packageGate.predictedStartupWiringFailure();
+            if (wiringFailure.isPresent()) {
+                CoverageReviewResult injected = injectCoverageGaps(root, List.of(
+                        "[BUILD_FIX] Make the application startable — " + wiringFailure.get()), true);
+                if (!injected.injected().isEmpty()) {
+                    for (String id : injected.injectedIds()) {
+                        setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
+                                com.walpro.autobuilder.core.build.BlockerTypes.GATE_PACKAGE);
+                    }
+                    log.warn("T4-BW: root closure blocked — {}; work item injected", wiringFailure.get());
+                    recordClosureRefusal("T4-BW", root.getId(), wiringFailure.get(), List.of());
+                    return new RootClosurePolicy.Blocked(wiringFailure.get(), injected.injectedIds());
+                }
+                refuseClosureUnrepairable("T4-BW", wiringFailure.get());
+                return new RootClosurePolicy.Blocked(wiringFailure.get(), List.of());
+            }
+        }
+        return new RootClosurePolicy.Pass();
+    }
+
+    private RootClosurePolicy.GateResult checkRootTests(GoalEntity root) {
+        // T4-AN-2: tests compile under the package gate but are never executed — the first
+        // verified-packageable fulfilled artifact (2026-06-12 18:00) had 7+ failing tests.
+        // Same once-per-completion-claim discipline as the package gate above.
+        if (testRunGate != null) {
+            // T4-AN-2b: when the goal spec itself calls for tests, their absence blocks closure —
+            // otherwise `mvn test` passes vacuously and a test-required goal completes with zero
+            // tests (observed 2026-06-22).
+            boolean testsRequired = com.walpro.autobuilder.core.build.TestRunGate
+                    .specRequiresTests(specification());
+            // T6-T: a run of the tree itself -- it is also the baseline candidates are compared with
+            java.util.Optional<String> testFailure = testRunGate.runOnTree(
+                    currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge",
+                    testsRequired);
+            if (testFailure.isPresent()) {
+                // Run 2 (2026-07-03) churned to a T2-CB halt on this work item: the model had
+                // authored a hollow test unprompted (test infrastructure never initialized),
+                // could not repair it across 5 gate blocks, and repair was the only offered
+                // resolution. When the goal itself never asked for tests, removing broken
+                // self-authored test sources is an honest resolution — the T4-AN-2b guard
+                // still blocks ABSENCE whenever the spec requires tests, so this wording
+                // cannot open a delete-the-tests path on test-requiring goals.
+                String resolutionHint = testsRequired
+                        ? ""
+                        : " (repair is preferred; since the goal specification does not call for"
+                                + " automated tests, removing test sources that cannot be made to"
+                                + " pass is also an acceptable resolution)";
+                CoverageReviewResult injected = injectCoverageGaps(root, List.of(
+                        TEST_SUITE_WORK_ITEM + testFailure.get()
+                                + resolutionHint), true);
+                if (!injected.injected().isEmpty()) {
+                    // Same blob-becomes-criterion guard as the T4-BP-3 injection below; the
+                    // test gate re-checks the requirement deterministically at closure.
+                    for (String id : injected.injectedIds()) {
+                        setAcceptanceCriteria(id, List.of(
+                                "The project's own automated test suite passes"));
+                        setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
+                                com.walpro.autobuilder.core.build.BlockerTypes.GATE_TEST);
+                    }
+                    log.warn("T4-AN-2: root closure blocked — {}; work item injected", testFailure.get());
+                    recordClosureRefusal("T4-AN-2", root.getId(), testFailure.get(), List.of());
+                    return new RootClosurePolicy.Blocked(testFailure.get(), injected.injectedIds());
+                }
+                refuseClosureUnrepairable("T4-AN-2", testFailure.get());
+                return new RootClosurePolicy.Blocked(testFailure.get(), List.of());
+            }
+        }
+        return new RootClosurePolicy.Pass();
+    }
+
+    private RootClosurePolicy.GateResult checkRootCriteria(GoalEntity root, RootClosurePolicy.RunGates gates) {
+        // T4-BP step 3: positive corroboration. The gates above prove the artifact compiles
+        // and its tests pass; closure otherwise trusts each subgoal's BANKED criteria pass-
+        // status, which score-based / #NoDiff promotion can set without verifying the final
+        // code — so a hollow artifact (stub bodies, uncomputed values) reached a false COMPLETED
+        // (2026-06-16). Re-verify the passing criteria against the code that exists NOW, via the
+        // LLM's pattern recognition (criterion-by-criterion, not the coverage gate's leading
+        // "is this gap implemented?"). Digest-cached + call-counted (cost measured, not guessed);
+        // conservative — abstains on no observation, blocks only on a confirmed-unconfirmed criterion.
+        // T4-CQ: the SEED's obligations are checked even when no banked criterion survives.
+        // This gate used to run only with passing criteria in hand, so a run whose subgoal
+        // criteria were all stamped AUTHORED -- the first adopted project, whose objective is
+        // written entirely as obligations -- closed GOAL_FULFILLED with one of seven routes
+        // tested and the seed never consulted (run 2026-09-24_12-09-57). Having no evidence
+        // must not be the one case that skips the check.
+        boolean seedObligationsToCheck = criteriaVerificationService != null && gates.passingCriteria().isEmpty()
+                && !uncoveredSeedAtClosure(root, List.of()).isEmpty();
+        if (criteriaVerificationService != null && (!gates.passingCriteria().isEmpty() || seedObligationsToCheck)) {
+            Map<String, String> output = outputNow();
+            // T4-DK (open half): hand the SEED's own obligations to the same verifier. Closure
+            // used to check only the banked criteria of surviving subgoals, so a requirement
+            // whose subgoal was given up or subsumed left the ledger unchecked — which is how
+            // run 2026-08-28_05-27-49 completed a flight simulator with a placeholder renderer
+            // and no HUD. Requirements already covered by a banked criterion are skipped, so
+            // the verifier is not asked the same question twice.
+            List<String> toVerify = new ArrayList<>(gates.passingCriteria());
+            // T6-T: a banked criterion that restates a rule: line guides the work and never blocks it -- the
+            // obligations file says so, and the root's own obligations already leave rule lines out.
+            List<String> rules = requirements().rules();
+            // T4-EC slice 5: a claim held as a conflict, or set aside by a decision, is no requirement to verify.
+            toVerify.removeIf(c -> purpose().linesOut().contains(c.strip()));
+            List<String> restated = toVerify.stream().filter(c -> SeedRequirements.restatesRule(c, rules)).toList();
+            if (!restated.isEmpty()) {
+                toVerify.removeAll(restated);
+                log.info("T6-T: {} banked criterion(s) restate a rule: line -- they guide the work, closure does not"
+                        + " check them: {}", restated.size(), String.join("; ", restated));
+            }
+            List<String> uncoveredSeed = uncoveredSeedAtClosure(root, toVerify);
+            if (!uncoveredSeed.isEmpty()) {
+                log.info("T4-DK: {} seed requirement(s) are covered by no banked criterion — "
+                        + "verifying them against the artifact too", uncoveredSeed.size());
+                toVerify.addAll(uncoveredSeed);
+            }
+            // T4-DT: offer the SPECIFICATION's own obligations to the EXECUTION probe before
+            // asking a model to read the source for them.
+            //
+            // The seed's worked example is a seed requirement, and seed requirements reached
+            // only `verifyCompletion` — a model reading the parser. Run 2026-09-10_21-46-44
+            // closed GOAL_FULFILLED at 15/19 with that model calling "a file containing
+            // a,"b,c","d""e" is parsed into one row with three fields" satisfied; running the
+            // artifact reports two. The oracle for that claim was in the seed the whole time.
+            //
+            // Where the probe speaks it OUTRANKS the reading, because it ran the tool. Where it
+            // abstains — no packageable artifact, nothing exercisable — nothing changes and the
+            // model is asked exactly as before.
+            Optional<String> refutedByExecution = refuteUncoveredSeedByExecution(root, uncoveredSeed);
+            if (refutedByExecution.isPresent()) {
+                log.warn("T4-DT: root closure REFUSED by the running artifact — {}",
+                        refutedByExecution.get());
+                injectExecutionRefutation(root, refutedByExecution.get(), uncoveredSeed);
+                return new RootClosurePolicy.Deferred(refutedByExecution.get());
+            }
+            // T4-CQ: an obligation naming an entry point is answered by the test sources before a
+            // model is asked: run 2026-09-25_04-35-01 closed GOAL_FULFILLED at 6/11 after the
+            // verifier marked all 26 requirements met, "a test must assert what the entry point
+            // returns" among them, over a test that asserted only that a string came back. Only
+            // ever a refusal; a met check still goes to the verifier. The SEED's obligations only:
+            // a planner criterion naming a controller method is met on a web target by a request,
+            // which never calls the method, and judging it here would wall a correct run.
+            java.util.Map<String, com.walpro.autobuilder.core.build.EntryPointAssertions.Finding> unasserted =
+                    com.walpro.autobuilder.core.build.EntryPointAssertions.unmet(
+                            requirements().verifiableObligationsOrSplit(),
+                            output);
+            if (!unasserted.isEmpty() && protectedPaths != null && output.containsKey("pom.xml")
+                    && protectedPaths.coversMavenTestTrees(fileService.getRootDir().resolve("output"))) {
+                String reason = "closure requires a Java test that calls an entry point and asserts its return value,"
+                        + " but the operator protects all Maven test sources: " + unasserted.values().stream()
+                        .map(com.walpro.autobuilder.core.build.EntryPointAssertions.Finding::describe)
+                        .distinct().limit(5).collect(Collectors.joining("; "));
+                recordClosureRefusal("T4-CQ", root.getId(), reason, new ArrayList<>(unasserted.keySet()));
+                unanswerableAtClosure = reason;
+                return new RootClosurePolicy.Blocked(reason, List.of());
+            }
+            // T4-CQ: and where a test already calls the entry point, OBSERVE what it returns, so the
+            // work item carries the value to assert instead of asking the model to guess it.
+            String observedValues = "";
+            if (!unasserted.isEmpty() && valueObservationProbe != null) {
+                var observations = valueObservationProbe.observe(unasserted, output,
+                        currentCycleContext != null ? currentCycleContext.cycleName() : "closure");
+                if (!observations.isEmpty()) {
+                    observedValues = " Observed by running the existing tests: " + observations.stream()
+                            .map(com.walpro.autobuilder.core.build.ValueObservationProbe.Observation::describe)
+                            .reduce((a, b) -> a + "; " + b).orElse("") + ".";
+                }
+            }
+            final String observedSuffix = observedValues;
+            var completionVerification = unasserted.isEmpty()
+                    ? criteriaVerificationService.verifyCompletion(specification(), toVerify, output)
+                    : com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.blocked(
+                            unasserted.size() + " obligation(s) name an entry point no test calls and value-asserts: "
+                                    + unasserted.values().stream().map(
+                                            com.walpro.autobuilder.core.build.EntryPointAssertions.Finding::describe)
+                                            .distinct().limit(5).reduce((a, b) -> a + "; " + b).orElse("")
+                                    + ". To learn a value you do not know, assert your best guess with an equality"
+                                    + " assertion: the test run reports what the code actually returned ('but was'),"
+                                    + " and that is the value to assert." + observedSuffix,
+                            new ArrayList<>(unasserted.keySet()));
+            if (!unasserted.isEmpty()) {
+                log.warn("T4-CQ: root closure refused by the test sources -- {}", completionVerification.unconfirmed().orElse(""));
+            }
+            if (!completionVerification.answered()) {
+                log.warn("T4-BP-3: completion verification gave no verdict (no answer, or criteria it could not settle"
+                        + " on whole files) — deferring completion; an unanswered check must not complete the root");
+                return new RootClosurePolicy.Deferred("completion verification gave no verdict");
+            }
+            java.util.Optional<String> unconfirmed = completionVerification.unconfirmed();
+            if (unconfirmed.isEmpty() && !completionVerification.outsideTree().isEmpty()) {
+                // T6-T: everything this tree can answer is confirmed; what is left asks only for files the tree does
+                // not have (rule-extraction run 2026-10-19_01-35-23: measurements of another repository copied
+                // from the ticket deferred every closure for an hour). Close only on the objective met by the
+                // project's own tests, and name them open; without that, defer as before.
+                if (objectiveMetClosure == null || !objectiveMetClosure.objectiveMet()) {
+                    log.warn("T6-T: {} criterion(s) cannot be judged in this tree and the objective is not met by the"
+                            + " project's own tests -- deferring completion: {}", completionVerification.outsideTree().size(),
+                            String.join("; ", completionVerification.outsideTree()));
+                    return new RootClosurePolicy.Deferred("criteria outside the tree remain unverified");
+                }
+                String reason = ObjectiveMetClosure.outsideTreeReason(completionVerification.outsideTree());
+                return new RootClosurePolicy.CriteriaPassed(reason);
+            }
+            if (unconfirmed.isPresent() && objectiveMetClosure != null && objectiveMetClosure.objectiveMet()
+                    && objectiveMetClosure.allStalled(completionVerification.unconfirmedCriteria())) {
+                String reason = ObjectiveMetClosure.reason(completionVerification.unconfirmedCriteria());
+                return new RootClosurePolicy.CriteriaPassed(reason);
+            }
+            if (unconfirmed.isPresent()) {
+                CoverageReviewResult injected = injectCoverageGaps(root, List.of(
+                        "[BUILD_FIX] Implement the unconfirmed acceptance criteria against the current code — " + unconfirmed.get()));
+                if (!injected.injected().isEmpty()) {
+                    // The work item's done-when is the actual unmet criteria. Left criteria-less,
+                    // promotion declares the log-text description above as the criterion and the
+                    // next verification blocks on the blob itself — recursively re-injecting
+                    // (run 4, 2026-07-03: verification #4 blocked on verification #1's work item).
+                    for (String id : injected.injectedIds()) {
+                        // The criteria on this item are the SPECIFICATION's unmet requirements,
+                        // not build-status facts — stamped so the three sites that read the
+                        // [BUILD_FIX] tag as "gate-owned build health" can tell them apart.
+                        // Unstamped, a COMPILE_OK observation retired this item 48 seconds
+                        // after it was raised (run 2026-08-30_00-06-00) and the root completed
+                        // with the multi-line-row requirement still unmet.
+                        //
+                        // ⚠ MARKER FIRST, CRITERIA SECOND, AND THE ORDER IS THE WHOLE POINT.
+                        // setAcceptanceCriteria stamps the per-criterion binding, and that
+                        // stamp asks isFromCriteriaGate(metadata). Written the other way round
+                        // the guard read a map that did not carry the marker yet, concluded
+                        // "gate-owned BUILD_FIX", and stamped the SPECIFICATION's own words
+                        // AUTHORED — observed in run 2026-09-09_23-39-58 on "GET /books/{id}
+                        // returns HTTP 404 when the book is absent", which the seed states
+                        // verbatim. A correct guard consulted before its input exists is an
+                        // absent guard.
+                        setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
+                                com.walpro.autobuilder.core.build.BlockerTypes.GATE_CRITERIA);
+                        setAcceptanceCriteria(id, completionVerification.unconfirmedCriteria());
+                    }
+                    log.warn("T4-BP-3: root closure blocked — {}; work item injected", unconfirmed.get());
+                    // The criteria this gate could not confirm ARE known here, so this gate
+                    // attributes too -- it is the only other one that judges criteria.
+                    recordClosureRefusal("T4-BP-3", root.getId(), unconfirmed.get(),
+                            completionVerification.unconfirmedCriteria());
+                    return new RootClosurePolicy.Blocked(unconfirmed.get(), injected.injectedIds());
+                }
+                refuseClosureUnrepairable("T4-BP-3", unconfirmed.get());
+                return new RootClosurePolicy.Blocked(unconfirmed.get(), List.of());
+            }
+        }
+        String rationale = gates.completionRationale();
+        // T6-T: criteria let go earlier are banked as met once their work item is fulfilled, so the ledger
+        // reads clear; the reason still names them (rung1 run 2026-10-19_19-40-28 said "ledger clear").
+        if (objectiveMetClosure != null && !objectiveMetClosure.stalledCriteria().isEmpty()) {
+            rationale += "; let go earlier with the objective met by the project's own tests, open: "
+                    + String.join("; ", objectiveMetClosure.stalledCriteria());
+        }
+        return new RootClosurePolicy.CriteriaPassed(rationale);
     }
 
     /**
@@ -5235,10 +5098,10 @@ public class GoalPlannerService {
         int reopened = 0;
         for (GoalEntity sg : allSubgoals) {
             if (sg.getStatus() != GoalStatus.COMPLETED) continue;
-            ClosureCheck check = checkSubgoalClosure(sg);
-            if (check.passes()) continue;
+            var check = checkSubgoalClosure(sg);
             Object prior = sg.getMetadata().get("closureEdgeReopens");
-            if (prior instanceof Number n && n.intValue() >= 1) continue;
+            int priorReopens = prior instanceof Number n ? n.intValue() : 0;
+            if (!RootClosurePolicy.reopenContradictedCompletion(sg.getStatus(), check, priorReopens)) continue;
             sg.setStatus(GoalStatus.ACTIVE);
             sg.setCompleted(null);
             sg.setGivenUp(null);
@@ -5289,9 +5152,11 @@ public class GoalPlannerService {
             if (!(compiles instanceof Boolean c) || !(failing instanceof Number f)) continue;
             com.walpro.autobuilder.core.build.TreeTestMeasure atGiveUp =
                     new com.walpro.autobuilder.core.build.TreeTestMeasure(c, f.intValue());
-            if (!atGiveUp.worseThan(now)) continue;
-            if (getGoalMetadataInt(sg, SUITE_MOVED_REOPENS) >= 1) continue;
-            if (checkSubgoalClosure(sg).passes()) continue;
+            boolean suiteImproved = atGiveUp.worseThan(now);
+            int priorReopens = getGoalMetadataInt(sg, SUITE_MOVED_REOPENS);
+            if (!suiteImproved || priorReopens >= 1) continue;
+            if (!RootClosurePolicy.reopenStaleGiveUp(sg.getStatus(), checkSubgoalClosure(sg),
+                    priorReopens, suiteImproved)) continue;
             sg.setStatus(GoalStatus.ACTIVE);
             sg.setGivenUp(null);
             sg.getMetadata().put(SUITE_MOVED_REOPENS, 1);
@@ -5315,56 +5180,11 @@ public class GoalPlannerService {
      * subgoal does not block root closure; {@code reason} is populated either way for
      * logging.
      */
-    private record ClosureCheck(boolean passes, String reason) {
-        static ClosureCheck pass(String reason) { return new ClosureCheck(true, reason); }
-        static ClosureCheck block(String reason) { return new ClosureCheck(false, reason); }
-    }
-
-    private ClosureCheck checkSubgoalClosure(GoalEntity sg) {
-        GoalStatus s = sg.getStatus();
-        if (s == GoalStatus.SUBSUMED) return ClosureCheck.pass("subsumed");
-        if (s == GoalStatus.ACTIVE) return ClosureCheck.block("still ACTIVE");
-
-        Object raw = sg.getMetadata() != null ? sg.getMetadata().get("acceptanceCriteria") : null;
-        if (!(raw instanceof List<?> l) || l.isEmpty()) {
-            // A COMPLETED goal with no declared criteria was accepted by the evaluation that
-            // promoted it — its description was the requirement and the completion is the
-            // observation. Blocking it starves root closure on bookkeeping (observed 2026-06-11
-            // 23:57: 2 of the 4 final blockers were COMPLETED goals whose only fault was
-            // declaring no criteria). GIVEN_UP without criteria stays a blocker: abandoned
-            // work with no observation of coverage.
-            if (s == GoalStatus.COMPLETED) {
-                return ClosureCheck.pass("completed; description was the requirement");
-            }
-            return ClosureCheck.block("no acceptanceCriteria declared");
-        }
-
-        Map<Integer, Boolean> passStatus = getCriteriaPassStatus(sg);
-        List<Integer> unmet = new ArrayList<>();
-        int authoredUnmet = 0;
-        for (int i = 1; i <= l.size(); i++) {
-            Boolean passing = passStatus.get(i);
-            if (passing == null || !passing) {
-                // Spec-grounding (run 19): an unmet AUTHORED criterion cannot block root
-                // closure — it is a requirement the loop invented (compile-diagnostic
-                // fossil, unrequested test, minted type constraint), not something the
-                // specification asks for. Runs 17/18/19 each died at this exact edge on
-                // authored requirements while the spec-level behaviour worked.
-                if (isAuthoredCriterion(sg, i)) {
-                    authoredUnmet++;
-                } else {
-                    unmet.add(i);
-                }
-            }
-        }
-        if (unmet.isEmpty()) {
-            if (authoredUnmet > 0) {
-                return ClosureCheck.pass("spec-bound criteria banked (" + authoredUnmet
-                        + " unmet AUTHORED criterion(s) advisory, not blocking)");
-            }
-            return ClosureCheck.pass(s == GoalStatus.COMPLETED ? "all criteria banked" : "criteria banked despite " + s);
-        }
-        return ClosureCheck.block(s + " with unmet criteria " + unmet);
+    private RootClosurePolicy.LedgerCheck checkSubgoalClosure(GoalEntity goal) {
+        Object raw = goal.getMetadata() != null ? goal.getMetadata().get("acceptanceCriteria") : null;
+        int criterionCount = raw instanceof List<?> criteria ? criteria.size() : 0;
+        return RootClosurePolicy.check(goal.getStatus(), criterionCount, getCriteriaPassStatus(goal),
+                position -> isAuthoredCriterion(goal, position));
     }
 
     /**
@@ -5596,45 +5416,50 @@ public class GoalPlannerService {
         int reopenBrakeObservations = revivedFirstTime;
         for (String desc : toInject) {
             GoalEntity twin = findExactSubgoalTwin(desc);
-            if (twin == null) {
-                toCreate.add(desc);
-                blocking.add(desc);
-            } else if (twin.getStatus() == GoalStatus.ACTIVE) {
-                alreadyQueued++;
-                blocking.add(desc);
-            } else if (twin.getStatus() == GoalStatus.GIVEN_UP) {
-                dropped++;
-            } else if (Boolean.TRUE.equals(twin.getMetadata().get(LET_GO_KEY))) {
-                // T4-EC: let go with the objective met -- its completion is not contradicted by the same refusal again.
-                dropped++;
-                log.info("coverage-review: [{}] was let go with the objective met -- not reopened: {}", twin.getId(), desc);
-            } else { // COMPLETED or SUBSUMED — contradicted by the re-detected gap
-                twin.setStatus(GoalStatus.ACTIVE);
-                twin.setCompleted(null);
-                twin.setGivenUp(null);
-                // The banked pass-map is part of the contradicted completion — without clearing
-                // it, T3-BL's "all criteria banked" early exit re-promotes the reopened goal the
-                // next cycle with zero work, and the edge oscillates (run 9, 2026-07-04: 262
-                // reopens of one goal at ~4/min). Reopened work must earn its promotion again.
-                twin.getMetadata().remove("criteriaPassStatus");
-                Object prior = twin.getMetadata().get("closureEdgeReopens");
-                int reopens = prior instanceof Number n ? n.intValue() + 1 : 1;
-                twin.getMetadata().put("closureEdgeReopens", reopens);
-                reopened++;
-                // Only the FIRST reopen of a goal is convergence-brake observation: a repeat reopen
-                // means promote-falsely/reopen cycling, and counting it would let the oscillation
-                // reset the brake forever.
-                if (reopens == 1) {
-                    reopenBrakeObservations++;
+            var action = RootClosurePolicy.coverageGap(twin == null ? null : twin.getStatus(),
+                    twin != null && twin.getMetadata() != null && Boolean.TRUE.equals(twin.getMetadata().get(LET_GO_KEY)));
+            switch (action) {
+                case CREATE -> {
+                    toCreate.add(desc);
+                    blocking.add(desc);
                 }
-                liveIds.add(twin.getId());
-                blocking.add(desc);
-                log.warn("coverage-review: gap contradicts recorded completion — reopening [{}] (reopen #{}) instead of injecting a twin: {}",
-                        twin.getId(), reopens, desc);
-                try {
-                    goalGraphService.save(twin);
-                } catch (Exception e) {
-                    log.debug("Neo4j reopen update failed for goal {} (ignoring): {}", twin.getId(), e.getMessage());
+                case KEEP_QUEUED -> {
+                    alreadyQueued++;
+                    blocking.add(desc);
+                }
+                case DROP_EXHAUSTED -> dropped++;
+                case DROP_RELEASED -> {
+                    dropped++;
+                    log.info("coverage-review: [{}] was let go with the objective met -- not reopened: {}", twin.getId(), desc);
+                }
+                case REOPEN -> {
+                    twin.setStatus(GoalStatus.ACTIVE);
+                    twin.setCompleted(null);
+                    twin.setGivenUp(null);
+                    // The banked pass-map is part of the contradicted completion — without clearing
+                    // it, T3-BL's "all criteria banked" early exit re-promotes the reopened goal the
+                    // next cycle with zero work, and the edge oscillates (run 9, 2026-07-04: 262
+                    // reopens of one goal at ~4/min). Reopened work must earn its promotion again.
+                    twin.getMetadata().remove("criteriaPassStatus");
+                    Object prior = twin.getMetadata().get("closureEdgeReopens");
+                    int reopens = prior instanceof Number n ? n.intValue() + 1 : 1;
+                    twin.getMetadata().put("closureEdgeReopens", reopens);
+                    reopened++;
+                    // Only the FIRST reopen of a goal is convergence-brake observation: a repeat reopen
+                    // means promote-falsely/reopen cycling, and counting it would let the oscillation
+                    // reset the brake forever.
+                    if (reopens == 1) {
+                        reopenBrakeObservations++;
+                    }
+                    liveIds.add(twin.getId());
+                    blocking.add(desc);
+                    log.warn("coverage-review: gap contradicts recorded completion — reopening [{}] (reopen #{}) instead of injecting a twin: {}",
+                            twin.getId(), reopens, desc);
+                    try {
+                        goalGraphService.save(twin);
+                    } catch (Exception e) {
+                        log.debug("Neo4j reopen update failed for goal {} (ignoring): {}", twin.getId(), e.getMessage());
+                    }
                 }
             }
         }
@@ -5647,7 +5472,7 @@ public class GoalPlannerService {
                 blocking.size(), toCreate.size(), reopened, alreadyQueued, dropped);
 
         // Reactivate root if it reached a terminal state so the loop can resume
-        if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
+        if (RootClosurePolicy.reopenRootForNewCoverage(root.getStatus())) {
             root.setStatus(GoalStatus.ACTIVE);
             root.setCompleted(null);
             root.setGivenUp(null);
@@ -5852,50 +5677,34 @@ public class GoalPlannerService {
         persist();
     }
 
-    private String findNextSiblingOrAncestor(String fromId) {
-        String childId = fromId;
-
-        while (childId != null) {
-            String parentId = goalMap.containsKey(childId) ? goalMap.get(childId).getParentId() : null;
-            if (parentId == null) break;
-
-            GoalEntity parent = goalMap.get(parentId);
-            if (parent != null && !parentId.equals(rootGoalId)) {
-                List<GoalEntity> children = getSubGoals(parentId);
-                boolean hasActiveChildren = children.stream().anyMatch(c -> c.getStatus() == GoalStatus.ACTIVE);
-
-                // TODO (branch-closure semantics):
-                // When a parent becomes current because all of its descendants are inactive,
-                // we currently require an explicit evaluation step to decide whether the parent
-                // should be marked COMPLETED/GIVEN_UP or whether replanning is needed.
-                // Re-evaluate if additional automatic actions are needed here, e.g.:
-                //  - trigger planningCallback for the parent (once) if it has no actionable children
-                //  - auto-promote the parent only when it is structurally a pure container (no work itself)
-                // Keep explicit promotion as default to preserve evaluation-driven completion.
-                if (!hasActiveChildren && parent.getStatus() == GoalStatus.ACTIVE) {
-                    return parent.getId(); // parent becomes currentSubGoal (requires explicit completion decision)
-                }
-
-                // Look for remaining active siblings after the current one
-                boolean passed = false;
-                for (GoalEntity sibling : children) {
-                    if (sibling.getId().equals(childId)) {
-                        passed = true;
-                        continue;
-                    }
-                    if (passed && sibling.getStatus() == GoalStatus.ACTIVE) {
-                        String leaf = resolveNextActiveLeaf(sibling.getId());
-                        if (leaf != null) return leaf;
-                        // T2-EI: skip a held sibling leaf — keep scanning for an admitted one.
-                        if (!isHeldLeaf(sibling.getId())) return sibling.getId();
-                    }
-                }
+    private GoalPromotionPolicy.Tree promotionTree() {
+        return new GoalPromotionPolicy.Tree() {
+            @Override
+            public String rootId() {
+                return rootGoalId;
             }
 
-            childId = parentId;
-        }
+            @Override
+            public GoalPromotionPolicy.Goal goal(String id) {
+                GoalEntity entity = goalMap.get(id);
+                return entity == null ? null : promotionGoal(entity);
+            }
 
-        return null;
+            @Override
+            public List<GoalPromotionPolicy.Goal> children(String id) {
+                return getSubGoals(id).stream().map(GoalPlannerService::promotionGoal).toList();
+            }
+
+            @Override
+            public Set<String> heldLeaves() {
+                return heldByAdmission();
+            }
+        };
+    }
+
+    private static GoalPromotionPolicy.Goal promotionGoal(GoalEntity entity) {
+        return new GoalPromotionPolicy.Goal(entity.getId(), entity.getParentId(), entity.getStatus(),
+                entity.getMetadata() != null && Boolean.TRUE.equals(entity.getMetadata().get("plannedOnce")));
     }
 
     public GoalProgressApplicationResult applyGoalProgress(String goalId, GoalProgressState progress) {
@@ -6054,11 +5863,7 @@ public class GoalPlannerService {
                 log.info("applyGoalProgress: GIVEN_UP for goalId={} -> marking given up.", goalId);
                 markGoalGivenUp(goalId);
                 if (goalId.equals(currentSubGoalId)) {
-                    String next = findNextSiblingOrAncestor(goalId);
-                    if (next == null) {
-                        next = resolveNextActiveLeaf(rootGoalId);
-                    }
-                    currentSubGoalId = next;
+                    currentSubGoalId = GoalPromotionPolicy.selectAfterRetirement(promotionTree(), goalId);
                     if (currentSubGoalId != null) {
                         ensureAttemptIdsFor(currentSubGoalId);
                     }
@@ -6119,16 +5924,8 @@ public class GoalPlannerService {
                 this.rootGoalId = state.rootGoalId();
             }
 
-            // IMPORTANT: null currentSubGoalId means exhausted — preserve it
-            String storedCurrent = state.currentSubGoalId();
-            if (storedCurrent == null) {
-                this.currentSubGoalId = null;
-            } else if (goalMap.containsKey(storedCurrent)
-                    && goalMap.get(storedCurrent).getStatus() == GoalStatus.ACTIVE) {
-                this.currentSubGoalId = storedCurrent;
-            } else {
-                this.currentSubGoalId = resolveNextActiveLeaf(rootGoalId);
-            }
+            this.currentSubGoalId = GoalPromotionPolicy.restorePointer(
+                    promotionTree(), state.currentSubGoalId(), true);
         });
     }
 

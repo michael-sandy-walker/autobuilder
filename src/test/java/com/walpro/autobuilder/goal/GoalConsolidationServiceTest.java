@@ -218,9 +218,7 @@ class GoalConsolidationServiceTest {
         verify(goalPlannerService).setAcceptanceCriteria(eq("keep"), eq(List.of(
                 "Service exposes a retrieval method",
                 "Missing entries produce a not-found response")));
-        // mergeCount carry: 2 + 1
-        assertThat(keptGoal.getMetadata().get("mergeCount")).isEqualTo(3);
-        verify(goalPlannerService).saveGoalMetadata(keptGoal);
+        verify(goalPlannerService).carryMergeCount(duplicate, keptGoal);
         verify(behaviourLogger).goalConsolidation(anyString(), eq("keep"), eq("lose"),
                 eq(0.92), eq("active-duplicate"), eq(1));
     }

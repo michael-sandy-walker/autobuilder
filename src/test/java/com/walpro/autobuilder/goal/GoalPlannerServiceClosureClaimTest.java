@@ -21,6 +21,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
  * T4-CU: a claim the running artifact refutes must not become a banked fact.
@@ -71,6 +74,38 @@ class GoalPlannerServiceClosureClaimTest {
     /** Answers whatever it is told to, so the test controls the one fact under examination. */
     private void withVerifier(Optional<ClaimRefutation> verdict) {
         service.setClosureClaimVerifier((goalId, criteria, specText) -> verdict);
+    }
+
+    @Test
+    void activeChildRedirectsWorkBeforeClaimVerification() {
+        service.addSubGoal("B", "Exercise validation", false, "A");
+        ClosureClaimVerifier verifier = mock(ClosureClaimVerifier.class);
+        service.setClosureClaimVerifier(verifier);
+
+        assertThat(service.markGoalCompleted("A"))
+                .isInstanceOf(MarkCompletedResult.RefusedActiveDescendants.class);
+        assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(service.getCurrentSubGoal().getId()).isEqualTo("B");
+        verifyNoInteractions(verifier);
+    }
+
+    @Test
+    void finalGuardReportsAndRecordsTheRefutation() {
+        withVerifier(Optional.of(ClaimRefutation.unattributed(CONTRADICTION)));
+
+        assertThat(service.markGoalCompleted("A"))
+                .isInstanceOf(MarkCompletedResult.RefusedClaimRefuted.class);
+        assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(service.getGoalById("A").getMetadata()).containsEntry("closureRefutedBy", CONTRADICTION);
+    }
+
+    @Test
+    void finalGuardReportsCompletionAndWritesItToTheGraph() {
+        withVerifier(Optional.empty());
+
+        assertThat(service.markGoalCompleted("A")).isInstanceOf(MarkCompletedResult.Completed.class);
+        assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.COMPLETED);
+        verify(goalGraphService).markCompleted("A");
     }
 
     @Test

@@ -1,5 +1,8 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.kernel.GoalCriteriaPolicy;
+import com.walpro.autobuilder.kernel.GoalExhaustionPolicy;
+import com.walpro.autobuilder.kernel.GoalProgressPolicy;
 import com.walpro.autobuilder.core.checkpoint.CheckpointableState;
 import com.walpro.autobuilder.core.checkpoint.StateBucket;
 import com.walpro.autobuilder.core.checkpoint.StateHolder;
@@ -1125,7 +1128,7 @@ public class AutobuilderService implements CheckpointableState {
                 Map<Integer, Boolean> pcVerified = criteriaVerificationService != null && pcSubGoalId != null
                         ? criteriaVerificationService.verifyAndRecord(context, pcSubGoalId)
                         : Map.<Integer, Boolean>of();
-                if (!pcVerified.isEmpty() && pcVerified.values().stream().allMatch(Boolean::booleanValue)) {
+                if (GoalCriteriaPolicy.verifiesAll(pcVerified)) {
                     log.info("POTENTIALLY_COMPLETE confirmed by output verification ({} criteria) — promoting subgoal {} to FULFILLED.",
                             pcVerified.size(), pcSubGoalId);
                     bankVerifiedCriteria(pcSubGoalId, context, pcVerified);
@@ -1175,7 +1178,7 @@ public class AutobuilderService implements CheckpointableState {
                     // subgoal from becoming immortal. After the cap is hit, allow eviction to proceed.
                     if (context.merged()) {
                         int suppressedCount = goalPlannerService.getGoalMetadataInt(subGoalId, "consecutiveSuppressedEvictions");
-                        if (suppressedCount < MAX_SUPPRESSED_EVICTIONS) {
+                        if (GoalExhaustionPolicy.suppressAfterMerge(suppressedCount, MAX_SUPPRESSED_EVICTIONS)) {
                             log.info("SUBGOAL_EXHAUSTED but merge occurred — suppressing eviction (count={}/{}) for subGoalId={}.",
                                     suppressedCount + 1, MAX_SUPPRESSED_EVICTIONS, subGoalId);
                             goalPlannerService.incrementGoalMetadataInt(subGoalId, "consecutiveSuppressedEvictions");
@@ -1228,7 +1231,9 @@ public class AutobuilderService implements CheckpointableState {
                     Map<Integer, Boolean> verified = criteriaVerificationService != null
                             ? criteriaVerificationService.verifyAndRecord(context, subGoalId)
                             : Map.<Integer, Boolean>of();
-                    if (!verified.isEmpty() && verified.values().stream().allMatch(Boolean::booleanValue)) {
+                    var verification = GoalExhaustionPolicy.afterVerification(verified,
+                            consecutiveSubgoalExhaustionsWithoutMerge, maxConsecutiveSubgoalExhaustionsWithoutMerge);
+                    if (verification.fulfilled()) {
                         log.info("SUBGOAL_EXHAUSTED but output verification passed all {} criteria — promoting to FULFILLED instead of GIVEN_UP (subGoalId={}).",
                                 verified.size(), subGoalId);
                         bankVerifiedCriteria(subGoalId, context, verified);
@@ -1246,7 +1251,7 @@ public class AutobuilderService implements CheckpointableState {
                                 .withGoalProgress(GoalProgressState.NOT_EVALUATED);
                         break;
                     }
-                    if (!verified.isEmpty()) {
+                    if (verification.bankResults()) {
                         // Partial pass: bank what the verification proved so T2-DR and any later
                         // check see the real coverage instead of an empty ledger.
                         bankVerifiedCriteria(subGoalId, context, verified);
@@ -1258,9 +1263,7 @@ public class AutobuilderService implements CheckpointableState {
                         // GIVEN_UP over one subgoal whose unmet residue the verifier had already
                         // named). The exhaustion counter still increments — the runaway brake
                         // must see re-scopes the same as give-ups; at the cap the give-up wins.
-                        boolean truePartial = verified.containsValue(true) && verified.containsValue(false);
-                        if (truePartial
-                                && consecutiveSubgoalExhaustionsWithoutMerge + 1 < maxConsecutiveSubgoalExhaustionsWithoutMerge) {
+                        if (verification.rescopeResidue()) {
                             java.util.List<String> unmet = unmetCriteriaTexts(context, verified);
                             var residueId = goalPlannerService.rescopeResidueSubGoal(subGoalId, unmet);
                             if (residueId.isPresent()) {
@@ -1291,7 +1294,7 @@ public class AutobuilderService implements CheckpointableState {
                             && !goalPlannerService.isExtraOriginSubgoal(subGoalId)) {
                         int budget = goalPlannerService.countUnmetCriteria(subGoalId);
                         int used = subgoalRetryCount.merge(subGoalId, 1, Integer::sum);
-                        if (used <= budget) {
+                        if (GoalExhaustionPolicy.retryGranted(used, budget)) {
                             goalPlannerService.resetGoalMetadataInt(subGoalId, "cumulativeStagnatingCycles");
                             consecutiveStagnatingCyclesWithoutMerge = 0;
                             lastEvaluatedScore = Double.NaN;
@@ -1318,7 +1321,8 @@ public class AutobuilderService implements CheckpointableState {
                     // divides nothing. Counts toward the exhaustion runaway brake exactly like
                     // the T4-BP-4 residue path — at the cap the give-up wins. EXTRA-origin
                     // subgoals are not divided (absorbed at closure anyway).
-                    if (consecutiveSubgoalExhaustionsWithoutMerge + 1 < maxConsecutiveSubgoalExhaustionsWithoutMerge
+                    if (GoalExhaustionPolicy.mayReplace(
+                            consecutiveSubgoalExhaustionsWithoutMerge, maxConsecutiveSubgoalExhaustionsWithoutMerge)
                             && !goalPlannerService.isExtraOriginSubgoal(subGoalId)) {
                         java.util.List<String> unmet = unmetCriteriaTexts(context, verified);
                         java.util.List<String> childIds = goalPlannerService.divideExhaustedSubGoal(subGoalId, unmet);
@@ -1655,8 +1659,7 @@ public class AutobuilderService implements CheckpointableState {
                 }
                 Double scoreNow = anchoredInThisRun ? snap.evalScoreNow() : null;
                 Double scoreBefore = anchoredInThisRun ? snap.evalScoreBefore() : null;
-                if (scoreNow != null && scoreNow >= 0.75
-                        && (scoreBefore == null || scoreNow >= scoreBefore - 0.05)) {
+                if (GoalProgressPolicy.fingerprintEvidenceCanComplete(scoreNow, scoreBefore)) {
                     log.info("{} consecutive same-fingerprint cycles + stable score ({}) — promoting criteria-less subgoal to FULFILLED (subGoalId={}).",
                             consecutiveSameFingerprintCycles, scoreNow, cdSubGoalId);
                     consecutiveSameFingerprintCycles = 0;
@@ -1963,7 +1966,7 @@ public class AutobuilderService implements CheckpointableState {
         // current one — promoting the wrong subgoal would leave it FULFILLED with zero observation.
         if (noOpSignal != null && noOpSignal.meta() != null) {
             Object signalSubGoalId = noOpSignal.meta().get("subGoalId");
-            if (signalSubGoalId != null && !signalSubGoalId.toString().equals(noOpSubGoalId)) {
+            if (!GoalProgressPolicy.noDiffMatchesActiveGoal(signalSubGoalId, noOpSubGoalId)) {
                 log.debug("T1-EE: EVOLUTION_NOOP was for subGoalId={} but current is {} — discarding stale signal",
                         signalSubGoalId, noOpSubGoalId);
                 noOpSubGoalId = null;
@@ -1971,7 +1974,9 @@ public class AutobuilderService implements CheckpointableState {
         }
         if (noOpSubGoalId != null) {
             // T1-DN: outer gate — refuse promotion when concrete state contradicts the LLM.
-            String refusalReason = whyRefuseNoDiffPromotion(context);
+            BuildOutcome buildOutcome = context.buildOutcome();
+            String refusalReason = GoalProgressPolicy.noDiffRefusal(
+                    buildOutcome != null && buildOutcome.failed(), context.cumulativeCriteriaStatus());
             // T4-BP step 3 on the #NoDiff route (run 18, 2026-07-06): the step-1 pass used to
             // run AFTER the promotion decision — recording only — so its ✗ landed on an
             // already-COMPLETED goal. That closed-but-unmet contradiction had no owner: T2-DR
@@ -1990,11 +1995,11 @@ public class AutobuilderService implements CheckpointableState {
                 } catch (Exception e) {
                     log.warn("T4-BP-1: #NoDiff criteria verification failed (no answer — promotion proceeds): {}", e.getMessage());
                 }
-                if (verifiedNow.containsValue(Boolean.FALSE)) {
-                    refusalReason = "verified-criteria-unmet";
-                } else if (verifiedNow.isEmpty() && adoptedAndUnchanged()) {
-                    refusalReason = VERIFICATION_ABSTAINED;
-                }
+                refusalReason = switch (GoalProgressPolicy.noDiffVerdict(verifiedNow, this::adoptedAndUnchanged)) {
+                    case VERIFIED_UNMET -> "verified-criteria-unmet";
+                    case VERIFICATION_ABSTAINED -> VERIFICATION_ABSTAINED;
+                    case ALLOW -> null;
+                };
             }
             if (refusalReason != null) {
                 log.warn("T1-DN: refusing #NoDiff promotion — {} (subGoalId={})", refusalReason, noOpSubGoalId);
@@ -2145,22 +2150,6 @@ public class AutobuilderService implements CheckpointableState {
             if (Boolean.FALSE.equals(status.get(i + 1))) out.add(criteria.get(i));
         }
         return List.copyOf(out);
-    }
-
-    /**
-     * T1-DN: returns null when #NoDiff promotion is safe, or a short reason string when it
-     * should be refused. Refuses if the build is known-broken or any criterion is unmet.
-     */
-    private String whyRefuseNoDiffPromotion(CycleContextData context) {
-        BuildOutcome buildOutcome = context.buildOutcome();
-        if (buildOutcome != null && buildOutcome.failed()) {
-            return "build-failed";
-        }
-        Map<Integer, Boolean> criteriaStatus = context.cumulativeCriteriaStatus();
-        if (criteriaStatus != null && criteriaStatus.containsValue(Boolean.FALSE)) {
-            return "criteria-unmet";
-        }
-        return null;
     }
 
     // T2-AP: update plateauCycles based on this cycle's evaluation outcome.

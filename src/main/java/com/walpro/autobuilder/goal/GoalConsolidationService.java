@@ -338,7 +338,7 @@ public class GoalConsolidationService implements CheckpointableState {
     private void fold(String cycleId, GoalEntity keptGoal, GoalEntity subsumedGoal, double confidence,
                       String kind) {
         int criteriaCarried = carryCriteria(subsumedGoal, keptGoal);
-        carryMergeCount(subsumedGoal, keptGoal);
+        goalPlannerService.carryMergeCount(subsumedGoal, keptGoal);
         goalPlannerService.transitionGoal(
                 subsumedGoal.getId(),
                 GoalStatus.SUBSUMED,
@@ -381,14 +381,6 @@ public class GoalConsolidationService implements CheckpointableState {
             goalPlannerService.setAcceptanceCriteria(keptGoal.getId(), new ArrayList<>(merged));
         }
         return carried;
-    }
-
-    private void carryMergeCount(GoalEntity subsumedGoal, GoalEntity keptGoal) {
-        int subsumedMerges = goalPlannerService.getGoalMetadataInt(subsumedGoal, "mergeCount");
-        if (subsumedMerges <= 0) return;
-        int keptMerges = goalPlannerService.getGoalMetadataInt(keptGoal, "mergeCount");
-        keptGoal.getMetadata().put("mergeCount", keptMerges + subsumedMerges);
-        goalPlannerService.saveGoalMetadata(keptGoal);
     }
 
     private static List<String> criteriaOf(GoalEntity g) {

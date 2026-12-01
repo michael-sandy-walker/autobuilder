@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.lifecycle;
 
+import com.walpro.autobuilder.kernel.GoalCriteriaPolicy;
+import com.walpro.autobuilder.kernel.GoalProgressPolicy;
 import com.walpro.autobuilder.core.checkpoint.CheckpointableState;
 import com.walpro.autobuilder.core.checkpoint.StateBucket;
 import com.walpro.autobuilder.core.checkpoint.StateHolder;
@@ -178,10 +180,10 @@ public class CycleExecutor implements CheckpointableState {
         // would still end without running any agent. Defer to ordinary cycle execution so the
         // leaves get worked. Mirrors the T1-DD invariant at the early-exit producer site.
         String earlyExitSubGoalId = context.currentSubGoalId();
-        if (earlyExitSubGoalId != null
-                && goalPlannerService.allCriteriaDefinedAndBanked(earlyExitSubGoalId)
-                && goalPlannerService.getGoalMetadataInt(earlyExitSubGoalId, "mergeCount") > 0
-                && goalPlannerService.hasNoActiveDescendants(earlyExitSubGoalId)) {
+        if (GoalProgressPolicy.canCompleteFromBank(earlyExitSubGoalId,
+                () -> goalPlannerService.allCriteriaDefinedAndBanked(earlyExitSubGoalId),
+                () -> goalPlannerService.getGoalMetadataInt(earlyExitSubGoalId, "mergeCount"),
+                () -> goalPlannerService.hasNoActiveDescendants(earlyExitSubGoalId))) {
             log.info("T3-BL: all criteria banked for subGoalId={}. Applying FULFILLED early exit.", earlyExitSubGoalId);
             GoalProgressApplicationResult earlyResult =
                     goalPlannerService.applyGoalProgress(earlyExitSubGoalId, GoalProgressState.FULFILLED, "all acceptance criteria banked");
@@ -507,23 +509,23 @@ public class CycleExecutor implements CheckpointableState {
     }
 
     /**
-     * T1-DY: defer criteria banking (pass-status and fail-streak) until the build gate
-     * confirms the merge. EvaluationAgent stopped persisting these directly so that a
-     * cycle whose merge is rolled back by T1-DW does not leave behind banked criteria
+     * T1-DY: defer criteria banking (pass-status and fail-streak) until the merge
+     * rollback outcome is known. EvaluationAgent stopped persisting these directly so
+     * a cycle whose merge is rolled back by T1-DW does not leave behind banked criteria
      * on the goal entity that would later trigger T3-BL's criteria-banked early exit
      * on phantom progress.
      */
     private void flushPendingCriteriaIfNotRolledBack(CycleContextData ctx) {
         if (ctx == null) return;
-        if (ctx.rolledBackThisCycle()) return;
-        String subGoalId = ctx.currentSubGoalId();
-        if (subGoalId == null) return;
-        if (ctx.cumulativeCriteriaStatus() != null) {
-            goalPlannerService.saveCriteriaPassStatus(subGoalId, ctx.cumulativeCriteriaStatus());
-        }
-        if (ctx.criteriaConsecutiveFailCount() != null) {
-            goalPlannerService.saveCriteriaFailStreak(subGoalId, ctx.criteriaConsecutiveFailCount());
-        }
+        GoalCriteriaPolicy.evaluationWrite(ctx.currentSubGoalId(), ctx.rolledBackThisCycle(),
+                ctx.cumulativeCriteriaStatus(), ctx.criteriaConsecutiveFailCount()).ifPresent(write -> {
+            if (write.bank() != null) {
+                goalPlannerService.saveCriteriaPassStatus(write.goalId(), write.bank());
+            }
+            if (write.failStreak() != null) {
+                goalPlannerService.saveCriteriaFailStreak(write.goalId(), write.failStreak());
+            }
+        });
     }
 
     private CycleResultState deriveCycleResult(CycleContextData ctx) {
@@ -600,18 +602,15 @@ public class CycleExecutor implements CheckpointableState {
 
         // T1-DX: a rolled-back cycle did NOT make progress regardless of mutationState/score.
         // Skip evaluation-driven progress promotion entirely.
-        if (ctx.rolledBackThisCycle()) {
-            log.debug("T1-DX: skipping evaluation progress on rolled-back cycle");
-            return ctx;
-        }
-
-        if (DerivedFacts.subgoalScopeMismatch(ctx)) {
-            log.debug("Skipping evaluation progress due to SUBGOAL_SCOPE_MISMATCH");
-            return ctx;
-        }
-
-        if (DerivedFacts.scopeOutOfScope(ctx)) {
-            log.debug("Skipping evaluation progress due to SCOPE_OUT_OF_SCOPE");
+        var block = GoalProgressPolicy.cycleBlock(ctx.rolledBackThisCycle(),
+                DerivedFacts.subgoalScopeMismatch(ctx), DerivedFacts.scopeOutOfScope(ctx));
+        if (block != GoalProgressPolicy.CycleBlock.NONE) {
+            switch (block) {
+                case ROLLED_BACK -> log.debug("T1-DX: skipping evaluation progress on rolled-back cycle");
+                case SUBGOAL_MISMATCH -> log.debug("Skipping evaluation progress due to SUBGOAL_SCOPE_MISMATCH");
+                case OUT_OF_SCOPE -> log.debug("Skipping evaluation progress due to SCOPE_OUT_OF_SCOPE");
+                case NONE -> { }
+            }
             return ctx;
         }
 
@@ -643,18 +642,15 @@ public class CycleExecutor implements CheckpointableState {
         // and score≥threshold remained on the context before rollback. Without this guard,
         // score-based closure promotes a subgoal whose code was just reverted from disk —
         // the operator-visible state would say GOAL_FULFILLED while output/ stays empty.
-        if (ctx.rolledBackThisCycle()) {
-            log.debug("T1-DX: skipping subgoal closure on rolled-back cycle");
-            return ctx;
-        }
-
-        if (DerivedFacts.subgoalScopeMismatch(ctx)) {
-            log.debug("Skipping completion due to SUBGOAL_SCOPE_MISMATCH");
-            return ctx;
-        }
-
-        if (DerivedFacts.scopeOutOfScope(ctx)) {
-            log.debug("Skipping completion due to SCOPE_OUT_OF_SCOPE");
+        var block = GoalProgressPolicy.cycleBlock(ctx.rolledBackThisCycle(),
+                DerivedFacts.subgoalScopeMismatch(ctx), DerivedFacts.scopeOutOfScope(ctx));
+        if (block != GoalProgressPolicy.CycleBlock.NONE) {
+            switch (block) {
+                case ROLLED_BACK -> log.debug("T1-DX: skipping subgoal closure on rolled-back cycle");
+                case SUBGOAL_MISMATCH -> log.debug("Skipping completion due to SUBGOAL_SCOPE_MISMATCH");
+                case OUT_OF_SCOPE -> log.debug("Skipping completion due to SCOPE_OUT_OF_SCOPE");
+                case NONE -> { }
+            }
             return ctx;
         }
 
@@ -666,32 +662,27 @@ public class CycleExecutor implements CheckpointableState {
         GoalCompletionDecider.CompletionDecision completionDecision = goalCompletionDecider.decide(ctx, decision.fulfilled());
         log.info("Completion decision: {}", completionDecision); // TODO: do something more useful with this (or eventually remove it)
 
-        if (!decision.fulfilled()) {
+        // A newly accepted mutation is not completion evidence until it lands.
+        var request = GoalProgressPolicy.assessCycleCompletion(subGoalId, decision.fulfilled(),
+                decision.confidence(), decision.rationale(), ctx.mutationState() == MutationAcceptanceState.ACCEPTED,
+                ctx.merged(), () -> ctx.hasOpenRequest(BasicSignals.EVOLUTION_NOOP),
+                () -> goalPlannerService.getGoalMetadataInt(subGoalId, "mergeCount"),
+                decision.graduated(), decision.unmetCriteriaIndices());
+        if (request instanceof GoalProgressPolicy.NoCompletion) {
             log.info("Subgoal not fulfilled (rationale={}). subGoalId={}", decision.rationale(), subGoalId);
             return ctx;
         }
-
-        // T1-CU: guard score-based closure — do not fire FULFILLED when an accepted mutation has
-        // not been merged yet. The evolve→evaluate→merge→complete sequence must be preserved.
-        // Bypass when EVOLUTION_NOOP is present (the code was already in output from a prior merge
-        // so no merge step is needed) or when the subgoal has a prior successful merge (mergeCount>0)
-        // so we only block the very first merge-less FULFILLED on a freshly-started subgoal.
-        if (ctx.mutationState() == MutationAcceptanceState.ACCEPTED
-                && !ctx.merged()
-                && !ctx.hasOpenRequest(BasicSignals.EVOLUTION_NOOP)) {
-            int mergeCount = goalPlannerService.getGoalMetadataInt(subGoalId, "mergeCount");
-            if (mergeCount == 0) {
-                log.warn("T1-CU: suppressing FULFILLED — accepted mutation not merged and mergeCount=0. subGoalId={}", subGoalId);
-                return ctx;
-            }
+        if (request instanceof GoalProgressPolicy.AwaitMerge) {
+            log.warn("T1-CU: suppressing FULFILLED — accepted mutation not merged and mergeCount=0. subGoalId={}", subGoalId);
+            return ctx;
         }
 
-        // T3-BK: graduation — inject one micro-subgoal per structurally-stuck unmet criterion before
-        // marking the parent FULFILLED so progress is banked and the system moves forward.
-        if (decision.graduated()) {
+        // T3-BK: create the unmet criterion work before applying completion.
+        var fulfillment = (GoalProgressPolicy.Fulfill) request;
+        if (fulfillment.graduate()) {
             log.info("T3-BK: graduation triggered for subGoalId={}. Injecting {} micro-subgoal(s) for unmet criteria: {}",
-                    subGoalId, decision.unmetCriteriaIndices().size(), decision.unmetCriteriaIndices());
-            goalPlannerService.injectGraduationMicroSubgoals(subGoalId, decision.unmetCriteriaIndices(),
+                    subGoalId, fulfillment.graduationCriteria().size(), fulfillment.graduationCriteria());
+            goalPlannerService.injectGraduationMicroSubgoals(subGoalId, fulfillment.graduationCriteria(),
                     ctx.currentSubGoalCriteria());
         }
 
@@ -701,10 +692,8 @@ public class CycleExecutor implements CheckpointableState {
                 decision.rationale(),
                 subGoalId
         );
-        // TODO: trigger merge here?
-        String fulfillmentResolution = String.format(java.util.Locale.ROOT,
-                "fulfilled (score=%.2f): %s", decision.confidence(), decision.rationale());
-        GoalProgressApplicationResult applied = goalPlannerService.applyGoalProgress(subGoalId, GoalProgressState.FULFILLED, fulfillmentResolution);
+        GoalProgressApplicationResult applied = goalPlannerService.applyGoalProgress(
+                fulfillment.goalId(), GoalProgressState.FULFILLED, fulfillment.resolution());
 
         boolean promoted = applied != null && applied.promoted();
 

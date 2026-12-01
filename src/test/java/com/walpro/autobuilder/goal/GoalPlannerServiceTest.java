@@ -67,6 +67,25 @@ class GoalPlannerServiceTest {
     }
 
     @Test
+    void consolidationCarriesOnlyPositiveMergeEvidenceThroughTheGoalService() {
+        service.resetInitialGoal("root", "Main Goal");
+        service.addSubGoal("kept", "Keep this goal", false, "root");
+        service.addSubGoal("source", "Retire this goal", false, "root");
+        service.incrementGoalMergeCount("kept");
+        GoalEntity kept = service.getGoalById("kept");
+        GoalEntity source = service.getGoalById("source");
+
+        service.carryMergeCount(source, kept);
+        assertThat(kept.getMergeCount()).isEqualTo(1);
+
+        service.incrementGoalMergeCount("source");
+        service.incrementGoalMergeCount("source");
+        service.carryMergeCount(source, kept);
+        assertThat(kept.getMergeCount()).isEqualTo(3);
+        assertThat(source.getMergeCount()).isEqualTo(2);
+    }
+
+    @Test
     void addSubGoal_buildFixDescriptionPrefix_stampsBlockerMetadata() {
         service.resetInitialGoal("root", "Main Goal");
 

@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -68,6 +69,29 @@ class GoalPlannerServiceRewindTest {
         assertThat(service.getGoalById("s1").getCompleted()).isNull();
         assertThat(result.statusesRestored()).isEqualTo(1);
         assertThat(result.currentSubGoalId()).isEqualTo("s1");
+    }
+
+    @Test
+    void legacyFoldKeepsTheTwoStepRetirementAndTheRecordedCriteriaBank() throws Exception {
+        GoalEntity retired = goal("leaf", "root", GoalStatus.SUBSUMED);
+        retired.getMetadata().put("criteriaPassStatus", Map.of("1", true));
+        installTree(goal("root", null, GoalStatus.ACTIVE), retired);
+        Path transitions = tmp.resolve(GoalTransitionLog.LOG_PATH);
+        Files.createDirectories(transitions.getParent());
+        Files.writeString(transitions, """
+                {"seq":1,"goalId":"root","to":"ACTIVE","kind":"CREATED","at":"2026-07-06T15:00:00Z"}
+                {"seq":2,"goalId":"leaf","to":"ACTIVE","kind":"CREATED","at":"2026-07-06T15:00:01Z"}
+                {"seq":3,"cycleId":"cycle-5","goalId":"leaf","from":"ACTIVE","to":"GIVEN_UP","kind":"CHANGED","at":"2026-07-06T15:00:02Z"}
+                {"seq":4,"cycleId":"cycle-5","goalId":"leaf","from":"GIVEN_UP","to":"SUBSUMED","kind":"CHANGED","at":"2026-07-06T15:00:03Z"}
+                """);
+
+        assertThat(log.statusesAsOf(3)).containsEntry("leaf", GoalStatus.GIVEN_UP);
+        assertThat(log.statusesAsOf(4)).containsEntry("leaf", GoalStatus.SUBSUMED);
+        var rewind = service.restoreGoalStateAsOf(log.statusesAsOf(2), log.goalsExistingAsOf(2), "leaf", "root");
+
+        assertThat(rewind.currentSubGoalId()).isEqualTo("leaf");
+        assertThat(service.getGoalById("leaf").getStatus()).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(service.getCriteriaPassStatus(service.getGoalById("leaf"))).containsExactlyEntriesOf(Map.of(1, true));
     }
 
     @Test

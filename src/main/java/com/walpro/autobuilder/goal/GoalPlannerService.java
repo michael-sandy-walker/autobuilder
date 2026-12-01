@@ -18,6 +18,7 @@ import com.walpro.autobuilder.graph.goal.GoalGraphState;
 import com.walpro.autobuilder.kernel.GoalCompletionPolicy;
 import com.walpro.autobuilder.kernel.GoalCriteriaPolicy;
 import com.walpro.autobuilder.kernel.GoalExhaustionPolicy;
+import com.walpro.autobuilder.kernel.GoalLifecycleKernel;
 import com.walpro.autobuilder.kernel.GoalProgressPolicy;
 import com.walpro.autobuilder.kernel.GoalPromotionPolicy;
 import com.walpro.autobuilder.kernel.GoalRescopePolicy;
@@ -574,6 +575,14 @@ public class GoalPlannerService {
                 ? criteria.stream().map(value -> value == null ? null : value.toString()).toList()
                 : List.of();
         var change = GoalCriteriaPolicy.afterRefutation(declared, getCriteriaPassStatus(goal), refutedCriteria);
+        return applyRefutedCriteriaChange(goalId, change);
+    }
+
+    private boolean applyRefutedCriteriaChange(String goalId, GoalCriteriaPolicy.CriteriaChange change) {
+        GoalEntity goal = goalMap.get(goalId);
+        if (goal == null || goal.getMetadata() == null) return false;
+        Object banks = goal.getMetadata().get("criteriaPassStatus");
+        if (!(banks instanceof Map<?, ?> m) || m.isEmpty()) return false;
         if (change instanceof GoalCriteriaPolicy.ReplaceBank replacement) {
             Map<Integer, Boolean> narrowed = replacement.remaining();
             saveCriteriaPassStatus(goalId, narrowed);
@@ -1823,6 +1832,10 @@ public class GoalPlannerService {
     }
 
     public boolean promoteCurrentSubGoal() {
+        return promoteCurrentSubGoal(false);
+    }
+
+    private boolean promoteCurrentSubGoal(boolean bankCriteria) {
         String completedId = currentSubGoalId;
 
         if (completedId == null || !goalMap.containsKey(completedId)) {
@@ -1836,123 +1849,12 @@ public class GoalPlannerService {
         }
 
         if (completedId.equals(rootGoalId) && getSubGoals(rootGoalId).isEmpty()) {
+            if (bankCriteria) bankAllCriteriaTrueIfDefined(completedId);
             log.info("Root goal has no subgoals; skipping promotion.");
             return false;
         }
 
-        MarkCompletedResult completionResult = markGoalCompleted(completedId, pendingFulfillmentResolution);
-
-        // T1-ET Part B: T1-DD refusal already re-pointed currentSubGoalId to a safe active leaf
-        // and persisted to graph. Falling through to findNextSiblingOrAncestor / resolveNextActiveLeaf
-        // / `currentSubGoalId = next` would clobber that pointer (often to null), then T1-DB's
-        // null-recovery would re-pick the parent itself, and the next cycle re-enters T3-BL early-exit
-        // on the same parent — the zero-work loop documented in
-        // `behaviour-2026-05-25_00-31-18.ndjson`.
-        switch (completionResult) {
-            case MarkCompletedResult.RefusedActiveDescendants refused -> {
-                // EVOLUTION_NOOP wipe still belongs to "we moved past the previous subgoal"; we did,
-                // just via the T1-DD repoint rather than the standard promotion path.
-                if (currentCycleContext != null) {
-                    currentCycleContext = currentCycleContext.consumeRequest(BasicSignals.EVOLUTION_NOOP);
-                }
-                return true;
-            }
-            case MarkCompletedResult.RefusedClaimRefuted refuted -> {
-                // T4-CU: the work is not done, so the loop stays on it. currentSubGoalId is left
-                // where it was, deliberately — advancing would leave the defect with nothing
-                // pointing at it, which is how the measured chain ended.
-                //
-                // Returns FALSE, unlike the T1-DD branch above: that one returns true because it
-                // genuinely did move past the subgoal, just via a repoint rather than the standard
-                // path. Nothing was adopted here. No production caller reads this value today
-                // (the one in applyGoalProgress discards it), so this is about not misleading the
-                // first one that does.
-                log.warn("T4-CU: not promoting past {} — its own acceptance criteria are contradicted"
-                        + " by the running artifact", refuted.goalId());
-                // T2-FB: the banked pass-map belongs to the claim that was just refuted, so it is
-                // hypothesis rather than fact and must be re-earned. Without this the criteria stay
-                // banked, T3-BL's "all criteria banked" early exit re-declares FULFILLED next cycle,
-                // T4-CU refuses again, and the loop spins with zero work — measured in run
-                // 2026-08-01_19-29-42 as 78 early exits on ONE subgoal, 148 package-gate runs
-                // against 26 in a comparable run, ~16 of its 50 minutes, ended by the T4-I brake.
-                //
-                // Same correction, same reason, as the closure-edge reopen path and the T4-CD
-                // resume re-grounding: a contradicted bank is dropped so the loop's own
-                // verification re-derives it. Dropping the WHOLE map rather than the one refuted
-                // criterion is deliberate — the refutation arrives as prose from a port that does
-                // not name which criterion failed, and matching it back to one would be code
-                // consuming prose for control flow. Re-verifying a criterion that did hold costs a
-                // re-check; trusting one inside a refuted claim is how false completions happen.
-                clearCriteriaBankAfterRefutation(refuted.goalId(), refuted.refutation().refutedCriteria());
-                injectClaimRefutationRepair(refuted.goalId(), refuted.refutation());
-                return false;
-            }
-            case MarkCompletedResult.Completed completed -> { /* standard promotion continues below */ }
-            case MarkCompletedResult.UnknownGoal unknown -> { /* nothing happened; fall through */ }
-        }
-
-        var work = GoalPromotionPolicy.afterCompletion(promotionTree(), completedId);
-        String parentId = work.planUnderGoalId();
-        boolean plannerWasCalled = false;
-        int plannerInjectedCount = 0;
-        if (parentId != null) {
-            // T1-DH: before invoking the planner, give the root a chance to auto-complete on
-            // the just-finished first wave. If the ratio of COMPLETED first-wave children is
-            // already above the threshold, marking the root terminal here avoids an entire
-            // re-plan wave whose subgoals would only paraphrase already-completed work.
-            autoCompleteRootIfSatisfied();
-            GoalEntity rootGoal = rootGoalId != null ? goalMap.get(rootGoalId) : null;
-            if (rootGoal != null && rootGoal.getStatus() != GoalStatus.ACTIVE) {
-                log.info("T1-DH: skipping re-plan under [{}] — root [{}] became {} via pre-plan auto-complete",
-                        parentId, rootGoalId, rootGoal.getStatus());
-            } else {
-                plannerInjectedCount = planningCallback.planInto(currentCycleContext, parentId);
-                plannerWasCalled = true;
-                markPlannedOnce(parentId);
-            }
-        }
-        // Planning may have changed the tree. Select against the current view.
-        currentSubGoalId = GoalPromotionPolicy.selectNext(
-                promotionTree(), work, plannerWasCalled ? parentId : null);
-
-        if (currentSubGoalId != null) {
-            ensureAttemptIdsFor(currentSubGoalId);
-        }
-
-        // T1-EE Fix #2: a stale EVOLUTION_NOOP must not outlive the subgoal it was emitted for.
-        // Belt-and-braces with the subGoalId stamp check in AutobuilderService.
-        if (currentCycleContext != null) {
-            currentCycleContext = currentCycleContext.consumeRequest(BasicSignals.EVOLUTION_NOOP);
-        }
-
-        // T1-BK: if the planner was invoked but injected nothing (all proposals blocked by
-        // deduplication), do NOT auto-complete the root — the system cannot distinguish
-        // "genuinely done" from "planner tried to add work but was deduped".
-        // Instead, surface REPLAN_REQUESTED so the next cycle re-attempts planning.
-        if (plannerWasCalled && plannerInjectedCount == 0) {
-            log.warn("planInto returned 0 injected subgoals — skipping autoCompleteRootIfSatisfied and raising REPLAN_REQUESTED");
-            if (currentCycleContext != null) {
-                currentCycleContext = currentCycleContext.issueRequest(
-                        com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
-                                BasicSignals.REPLAN_REQUESTED, 1.0, "planInto-deduped",
-                                com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.2)));
-            }
-        } else {
-            autoCompleteRootIfSatisfied();
-        }
-
-        // T5-I: the pointer advanced past a completed leaf — the promotion event. The T1-DD
-        // refusal path returned earlier (its repoint is a guard_violated, not a promotion).
-        if (behaviourLogger != null) {
-            behaviourLogger.subgoalPromoted(
-                    currentCycleContext != null ? currentCycleContext.cycleName() : null,
-                    completedId, currentSubGoalId);
-        }
-
-        persistPointersToGraph();
-        persist();
-
-        return true;
+        return runGoalCompletion(completedId, pendingFulfillmentResolution, true, bankCriteria).promoted();
     }
 
     public void markPlannedOnce(String goalId) {
@@ -3273,31 +3175,130 @@ public class GoalPlannerService {
     /** @deprecated see {@link #markGoalCompleted(String)}. */
     @Deprecated
     MarkCompletedResult markGoalCompleted(String id, String resolution) {
-        // T1-DD: refuse to mark a node COMPLETED while any direct descendant is ACTIVE.
-        // Otherwise children become unreachable — getRemainingGoals filters them out via the
-        // now-COMPLETED parent and resolveNextActiveLeaf cannot re-enter through a terminal
-        // ancestor — so the dead branch silently drops out of the active backlog and the
-        // first-wave completion ratio drifts off the actual tree state.
-        // T1-ET Part B: returns a structured {@link MarkCompletedResult} so callers
-        // (promoteCurrentSubGoal, applyGoalProgress) can distinguish a real flip from a
-        // T1-DD refusal — previously the refusal was a silent side-effect on
-        // {@code currentSubGoalId} that callers clobbered immediately after.
-        GoalEntity g = goalMap.get(id);
-        if (g == null) {
-            return new MarkCompletedResult.UnknownGoal(id);
+        return runGoalCompletion(id, resolution, false, false).result();
+    }
+
+    private record CompletionRun(MarkCompletedResult result, boolean promoted) {}
+
+    private CompletionRun runGoalCompletion(String goalId, String resolution, boolean promote, boolean bankCriteria) {
+        if (goalMap.get(goalId) == null) {
+            return new CompletionRun(new MarkCompletedResult.UnknownGoal(goalId), false);
         }
-        long activeChildren = getSubGoals(id).stream()
-                .filter(c -> c.getStatus() == GoalStatus.ACTIVE)
-                .count();
-        var snapshot = new GoalCompletionPolicy.Snapshot(new GoalCompletionPolicy.Request(id, resolution),
-                new GoalCompletionPolicy.State(g.getStatus(), currentSubGoalId),
-                activeChildren, activeChildren > 0 ? resolveNextActiveLeaf(id) : null);
-        var transition = switch (GoalCompletionPolicy.prepare(snapshot)) {
-            case GoalCompletionPolicy.Transition ready -> ready;
-            case GoalCompletionPolicy.VerificationRequired verification ->
-                    GoalCompletionPolicy.resolve(verification, refuteClosureClaim(verification.request().goalId()));
-        };
-        return applyCompletionTransition(transition);
+
+        var request = new GoalLifecycleKernel.CompleteGoal(goalId, resolution, promote, bankCriteria);
+        var step = GoalLifecycleKernel.step(GoalLifecycleKernel.State.ready(
+                completionWorld(getSubGoals(goalId).stream().anyMatch(g -> g.getStatus() == GoalStatus.ACTIVE))),
+                request);
+        MarkCompletedResult result = new MarkCompletedResult.UnknownGoal(goalId);
+        while (true) {
+            for (var effect : step.effects()) {
+                switch (effect) {
+                    case GoalLifecycleKernel.WriteBank bank -> {
+                        if (bank.refutation()) {
+                            applyRefutedCriteriaChange(bank.goalId(), bank.change());
+                        } else if (bank.change() instanceof GoalCriteriaPolicy.ReplaceBank replacement) {
+                            saveCriteriaPassStatus(bank.goalId(), replacement.remaining());
+                        }
+                    }
+                    case GoalLifecycleKernel.ApplyCompletion completion -> {
+                        result = applyCompletionTransition(completion.transition());
+                        if (promote && result instanceof MarkCompletedResult.RefusedClaimRefuted refuted) {
+                            log.warn("T4-CU: not promoting past {} — its own acceptance criteria are contradicted"
+                                    + " by the running artifact", refuted.goalId());
+                        }
+                    }
+                    case GoalLifecycleKernel.RefutationRepair repair ->
+                            injectClaimRefutationRepair(repair.goalId(), repair.evidence());
+                    case GoalLifecycleKernel.ClearNoOp ignored -> {
+                        if (currentCycleContext != null) {
+                            currentCycleContext = currentCycleContext.consumeRequest(BasicSignals.EVOLUTION_NOOP);
+                        }
+                    }
+                    case GoalLifecycleKernel.MarkPlanned planned -> markPlannedOnce(planned.goalId());
+                    case GoalLifecycleKernel.AdvancePointer next -> {
+                        currentSubGoalId = next.nextGoalId();
+                        if (currentSubGoalId != null) ensureAttemptIdsFor(currentSubGoalId);
+                    }
+                    case GoalLifecycleKernel.RequestReplan ignored -> {
+                        log.warn("planInto returned 0 injected subgoals — skipping autoCompleteRootIfSatisfied and raising REPLAN_REQUESTED");
+                        if (currentCycleContext != null) {
+                            currentCycleContext = currentCycleContext.issueRequest(
+                                    com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+                                            BasicSignals.REPLAN_REQUESTED, 1.0, "planInto-deduped",
+                                            com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.2)));
+                        }
+                    }
+                    case GoalLifecycleKernel.FinishPromotion promotion -> finishPromotion(promotion.completedGoalId());
+                }
+            }
+
+            var state = step.state();
+            if (state.phase() instanceof GoalLifecycleKernel.Finished finished) {
+                return new CompletionRun(result, finished.promoted());
+            }
+            GoalLifecycleKernel.Command observation = switch (state.phase()) {
+                case GoalLifecycleKernel.VerifyClaim check -> {
+                    String checkedId = check.command().goalId();
+                    var refutation = refuteClosureClaim(checkedId);
+                    yield new GoalLifecycleKernel.ClaimChecked(checkedId, refutation,
+                            refutation.isPresent() ? completionWorld(false) : state.world());
+                }
+                case GoalLifecycleKernel.ObserveCompletion ignored ->
+                        new GoalLifecycleKernel.CompletionApplied(completionWorld(true));
+                case GoalLifecycleKernel.CheckRoot check -> {
+                    autoCompleteRootIfSatisfied();
+                    GoalEntity root = rootGoalId == null ? null : goalMap.get(rootGoalId);
+                    if (root != null && root.getStatus() != GoalStatus.ACTIVE) {
+                        log.info("T1-DH: skipping re-plan under [{}] — root [{}] became {} via pre-plan auto-complete",
+                                check.work().planUnderGoalId(), rootGoalId, root.getStatus());
+                    }
+                    yield new GoalLifecycleKernel.RootChecked(completionWorld(true));
+                }
+                case GoalLifecycleKernel.CheckRootAfterPromotion ignored -> {
+                    autoCompleteRootIfSatisfied();
+                    yield new GoalLifecycleKernel.RootChecked(completionWorld(true));
+                }
+                case GoalLifecycleKernel.Plan plan -> {
+                    String parentId = plan.work().planUnderGoalId();
+                    int injected = planningCallback.planInto(currentCycleContext, parentId);
+                    yield new GoalLifecycleKernel.PlanningFinished(completionWorld(true), injected);
+                }
+                case GoalLifecycleKernel.Ready ignored -> throw new IllegalStateException("Completion was not started");
+                case GoalLifecycleKernel.Finished ignored -> throw new IllegalStateException("Completion already finished");
+            };
+            step = GoalLifecycleKernel.step(state, observation);
+        }
+    }
+
+    private GoalLifecycleKernel.World completionWorld(boolean includeAdmission) {
+        var ordered = goalMap.values().stream()
+                .sorted(Comparator.comparing(GoalEntity::getCreated, Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(this::completionGoal)
+                .toList();
+        return new GoalLifecycleKernel.World(rootGoalId, currentSubGoalId, ordered,
+                includeAdmission ? heldByAdmission() : Set.of());
+    }
+
+    private GoalLifecycleKernel.Goal completionGoal(GoalEntity goal) {
+        Map<String, Object> metadata = goal.getMetadata() == null ? Map.of() : goal.getMetadata();
+        Object rawCriteria = metadata.get("acceptanceCriteria");
+        List<String> criteria = rawCriteria instanceof List<?> declared
+                ? declared.stream().map(value -> value == null ? null : value.toString()).toList()
+                : List.of();
+        Object rawBank = metadata.get("criteriaPassStatus");
+        Map<Integer, Boolean> bank = rawBank instanceof Map<?, ?> map && !map.isEmpty()
+                ? getCriteriaPassStatus(goal) : null;
+        return new GoalLifecycleKernel.Goal(promotionGoal(goal), goal.getType() == GoalType.SUBGOAL, criteria, bank);
+    }
+
+    private void finishPromotion(String completedId) {
+        if (behaviourLogger != null) {
+            behaviourLogger.subgoalPromoted(
+                    currentCycleContext != null ? currentCycleContext.cycleName() : null,
+                    completedId, currentSubGoalId);
+        }
+        persistPointersToGraph();
+        persist();
     }
 
     private MarkCompletedResult applyCompletionTransition(GoalCompletionPolicy.Transition transition) {
@@ -5824,16 +5825,10 @@ public class GoalPlannerService {
                         }
                     }
                 }
-                // Bank every defined criterion as true before flipping status — FULFILLED
-                // means "criteria are met", so the ledger must reflect that. Centralising the
-                // bank here covers every FULFILLED entry point (transitionGoal, the T2-CC
-                // #NoDiff close, the T3-BL early-exit, etc.) so no caller can drift apart.
-                bankAllCriteriaTrueIfDefined(goalId);
+                // The completion command banks defined criteria before the final guard.
                 if (goalId.equals(currentSubGoalId)) {
                     log.info("applyGoalProgress: FULFILLED for currentSubGoalId={} -> promoting branch.", goalId);
-
-                    // promoteCurrentSubGoal() already marks current as completed and advances currentSubGoalId
-                    promoteCurrentSubGoal();
+                    promoteCurrentSubGoal(true);
                     promoted = true;
 
                     if (goalPlannerConfig.isSyncFromGraph()) {
@@ -5841,7 +5836,7 @@ public class GoalPlannerService {
                     }
                 } else {
                     log.info("applyGoalProgress: FULFILLED for non-current goalId={} -> marking completed.", goalId);
-                    MarkCompletedResult nonCurrentResult = markGoalCompleted(goalId);
+                    MarkCompletedResult nonCurrentResult = runGoalCompletion(goalId, null, false, true).result();
                     // T1-ET Part B: the result carries the T1-DD refusal directly — no need to
                     // re-read goalMap state to infer what markGoalCompleted just did. The
                     // post-hoc {@code getStatus() == ACTIVE} check was both fragile (other

@@ -15,9 +15,12 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -34,14 +37,16 @@ class GoalPlannerServiceStatusEventTest {
 
     private GoalPlannerService service;
     private BehaviourLogger behaviourLogger;
+    private FileService fileService;
+    private GoalGraphService goalGraphService;
 
     @TempDir
     Path tempDir;
 
     @BeforeEach
     void setUp() throws IOException {
-        FileService fileService = mock(FileService.class);
-        GoalGraphService goalGraphService = mock(GoalGraphService.class);
+        fileService = mock(FileService.class);
+        goalGraphService = mock(GoalGraphService.class);
         GoalPlannerConfigProperties config = mock(GoalPlannerConfigProperties.class);
 
         when(config.isSyncFromGraph()).thenReturn(false);
@@ -116,6 +121,26 @@ class GoalPlannerServiceStatusEventTest {
         service.promoteCurrentSubGoal();
 
         verify(behaviourLogger, times(1)).subgoalPromoted(eq("cycle-t5i"), eq("sub-1"), eq("sub-2"));
+    }
+
+    @Test
+    void completionPersistsTheStatusBeforePublishingAndPersistingTheNextPointer() throws IOException {
+        service.resetInitialGoal("root", "Main Goal");
+        service.addSubGoal("parent", "Implement the resource", false, "root");
+        service.addSubGoal("sub-1", "Implement the first operation", true, "parent");
+        service.addSubGoal("sub-2", "Implement the second operation", false, "parent");
+        clearInvocations(behaviourLogger, fileService, goalGraphService);
+
+        service.promoteCurrentSubGoal();
+
+        var order = inOrder(behaviourLogger, fileService, goalGraphService);
+        order.verify(behaviourLogger).goalStatusChanged(
+                eq("cycle-t5i"), eq("sub-1"), eq("ACTIVE"), eq("COMPLETED"), any());
+        order.verify(fileService).writeFile(eq("meta/GoalStack.json"), contains("\"currentSubGoalId\" : \"sub-1\""));
+        order.verify(goalGraphService).markCompleted("sub-1");
+        order.verify(behaviourLogger).subgoalPromoted("cycle-t5i", "sub-1", "sub-2");
+        order.verify(goalGraphService).setState("root", "sub-2");
+        order.verify(fileService).writeFile(eq("meta/GoalStack.json"), contains("\"currentSubGoalId\" : \"sub-2\""));
     }
 
     @Test

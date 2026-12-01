@@ -17,11 +17,13 @@ import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphState;
 import com.walpro.autobuilder.kernel.GoalCompletionPolicy;
 import com.walpro.autobuilder.kernel.GoalCriteriaPolicy;
+import com.walpro.autobuilder.kernel.GoalExhaustionFlow;
 import com.walpro.autobuilder.kernel.GoalExhaustionPolicy;
 import com.walpro.autobuilder.kernel.GoalLifecycleKernel;
 import com.walpro.autobuilder.kernel.GoalProgressPolicy;
 import com.walpro.autobuilder.kernel.GoalPromotionPolicy;
 import com.walpro.autobuilder.kernel.GoalRescopePolicy;
+import com.walpro.autobuilder.kernel.GoalRetirementFlow;
 import com.walpro.autobuilder.kernel.GoalRetirementPolicy;
 import com.walpro.autobuilder.kernel.RootClosurePolicy;
 import com.walpro.autobuilder.model.GoalProgressState;
@@ -3229,6 +3231,8 @@ public class GoalPlannerService {
                         }
                     }
                     case GoalLifecycleKernel.FinishPromotion promotion -> finishPromotion(promotion.completedGoalId());
+                    case GoalRetirementFlow.Effect ignored -> throw new IllegalStateException("Retirement effect in completion");
+                    case GoalExhaustionFlow.Effect ignored -> throw new IllegalStateException("Exhaustion effect in completion");
                 }
             }
 
@@ -3263,11 +3267,17 @@ public class GoalPlannerService {
                     int injected = planningCallback.planInto(currentCycleContext, parentId);
                     yield new GoalLifecycleKernel.PlanningFinished(completionWorld(true), injected);
                 }
+                case GoalRetirementFlow.Phase ignored -> throw new IllegalStateException("Retirement phase in completion");
+                case GoalExhaustionFlow.Phase ignored -> throw new IllegalStateException("Exhaustion phase in completion");
                 case GoalLifecycleKernel.Ready ignored -> throw new IllegalStateException("Completion was not started");
                 case GoalLifecycleKernel.Finished ignored -> throw new IllegalStateException("Completion already finished");
             };
             step = GoalLifecycleKernel.step(state, observation);
         }
+    }
+
+    public GoalLifecycleKernel.World goalLifecycleWorld() {
+        return completionWorld(true);
     }
 
     private GoalLifecycleKernel.World completionWorld(boolean includeAdmission) {
@@ -3288,7 +3298,8 @@ public class GoalPlannerService {
         Object rawBank = metadata.get("criteriaPassStatus");
         Map<Integer, Boolean> bank = rawBank instanceof Map<?, ?> map && !map.isEmpty()
                 ? getCriteriaPassStatus(goal) : null;
-        return new GoalLifecycleKernel.Goal(promotionGoal(goal), goal.getType() == GoalType.SUBGOAL, criteria, bank);
+        return new GoalLifecycleKernel.Goal(promotionGoal(goal), goal.getType() == GoalType.SUBGOAL, criteria, bank,
+                goal.getMergeCount(), getGoalMetadataInt(goal, "consecutiveSuppressedEvictions"));
     }
 
     private void finishPromotion(String completedId) {
@@ -3400,60 +3411,74 @@ public class GoalPlannerService {
     /** @deprecated see {@link #markGoalGivenUp(String)}. */
     @Deprecated
     void markGoalGivenUp(String id, String resolution) {
-        markGoalStatus(id, g -> {
-            g.setResolutionIfAbsent(resolution);
-            g.markGivenUp();
-            return null;
-        });
+        runGoalRetirement(id, resolution, GoalRetirementFlow.Advance.NEVER);
+    }
 
-        GoalEntity g = goalMap.get(id);
-        if (g != null) {
-            // T2-DR: promote to SUBSUMED when the subgoal's own acceptance criteria are
-            // already all banked-true. Distinguishes "given up but work already done" from
-            // "given up because we failed" so the observation-ledger closure rule can pass
-            // over it instead of blocking root completion.
-            boolean subgoal = g.getType() == GoalType.SUBGOAL;
-            GoalStatus terminalStatus = GoalRetirementPolicy.statusAfterGiveUp(
-                    subgoal, subgoal && allCriteriaDefinedAndBanked(id));
-            if (terminalStatus == GoalStatus.SUBSUMED) {
-                g.setStatus(terminalStatus);
-                log.info("T2-DR: subgoalId={} promoted GIVEN_UP -> SUBSUMED (all criteria banked at give-up)", id);
-            }
-            // T6-T: what the operator's suite said of the tree this was given up on -- the root give-up
-            // asks whether the tree has moved past it since.
-            if (g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.GIVEN_UP && suiteMeasure != null) {
-                com.walpro.autobuilder.core.build.TreeTestMeasure atGiveUp = suiteMeasure.ofTree();
-                if (atGiveUp != null) {
-                    g.getMetadata().put(SUITE_AT_GIVE_UP_COMPILES, atGiveUp.testsCompile());
-                    g.getMetadata().put(SUITE_AT_GIVE_UP_FAILING, atGiveUp.failing());
-                }
-            }
-            goalGraphService.save(g); // properties-only update of status + resolution
-            // T1-CA + T1-EJ: cascade GIVEN_UP to direct ACTIVE children, but skip merge-bearing
-            // descendants — children with mergeCount > 0 and no outstanding suppressed evictions
-            // carry real merged work and must not be silently wiped. They may still exhaust
-            // naturally via the per-parent exhaustion path. Mirrors the isMergeBearingProtected
-            // criterion at line ~374.
-            List<GoalRetirementPolicy.Child> children = getSubGoals(id).stream()
-                    .map(child -> new GoalRetirementPolicy.Child(child.getId(), child.getStatus(),
-                            child.getMergeCount(), getGoalMetadataInt(child, "consecutiveSuppressedEvictions")))
-                    .toList();
-            for (var change : GoalRetirementPolicy.cascade(children)) {
-                String childId = change.goalId();
-                switch (change) {
-                    case GoalRetirementPolicy.Adopt adopt -> {
-                        GoalEntity child = goalMap.get(childId);
-                        String adopted = adoptStrandedChild(child, id, resolution);
+    private boolean runGoalRetirement(String goalId, String resolution, GoalRetirementFlow.Advance advance) {
+        var step = GoalLifecycleKernel.step(GoalLifecycleKernel.State.ready(completionWorld(false)),
+                new GoalRetirementFlow.Retire(goalId, resolution, advance));
+        boolean advanced = false;
+        while (true) {
+            for (var effect : step.effects()) {
+                switch (effect) {
+                    case GoalRetirementFlow.WriteGivenUp write -> {
+                        if (write.cascadeParentId() != null) {
+                            log.info("markGoalGivenUp cascade: goalId={} marked GIVEN_UP (parent={})",
+                                    write.goalId(), write.cascadeParentId());
+                        }
+                        markGoalStatus(write.goalId(), goal -> {
+                            goal.setResolutionIfAbsent(write.resolution());
+                            goal.markGivenUp();
+                            return null;
+                        });
+                    }
+                    case GoalRetirementFlow.SaveRetired save -> saveRetiredGoal(save);
+                    case GoalRetirementFlow.AdoptChild adoption -> {
+                        GoalEntity child = goalMap.get(adoption.goalId());
+                        applyStrandedChildAdoption(child, adoption);
                         log.info("markGoalGivenUp cascade: goalId={} PROTECTED (mergeCount={}, parent={}) — adopted to ancestorId={}",
-                                childId, child.getMergeCount(), id, adopted);
+                                child.getId(), child.getMergeCount(), adoption.formerParentId(), adoption.parentId());
                     }
-                    case GoalRetirementPolicy.Retire retire -> {
-                        log.info("markGoalGivenUp cascade: goalId={} marked GIVEN_UP (parent={})", childId, id);
-                        markGoalGivenUp(childId, "cascade from parent: " + (resolution != null ? resolution : "given up"));
+                    case GoalRetirementFlow.SelectNext next -> {
+                        currentSubGoalId = next.nextGoalId();
+                        if (currentSubGoalId != null) ensureAttemptIdsFor(currentSubGoalId);
+                        advanced = true;
                     }
+                    default -> throw new IllegalStateException("Unexpected retirement effect: " + effect);
                 }
+            }
+
+            var state = step.state();
+            if (state.phase() instanceof GoalLifecycleKernel.Finished) return advanced;
+            GoalRetirementFlow.Command observation = switch (state.phase()) {
+                case GoalRetirementFlow.AfterWrite write ->
+                        new GoalRetirementFlow.Written(completionWorld(write.request().advance() != GoalRetirementFlow.Advance.NEVER));
+                case GoalRetirementFlow.ReviewAdoption review -> {
+                    var child = review.child();
+                    String semantic = findSemanticAdoptiveParent(goalMap.get(child.goalId()), child.parentId());
+                    yield new GoalRetirementFlow.AdoptionReviewed(completionWorld(false), child.goalId(), semantic);
+                }
+                default -> throw new IllegalStateException("Unexpected retirement phase: " + state.phase());
+            };
+            step = GoalLifecycleKernel.step(state, observation);
+        }
+    }
+
+    private void saveRetiredGoal(GoalRetirementFlow.SaveRetired save) {
+        GoalEntity goal = goalMap.get(save.goalId());
+        // Keep the GIVEN_UP persist before SUBSUMED: the journal records both transitions.
+        if (save.finalStatus() == GoalStatus.SUBSUMED) {
+            goal.setStatus(save.finalStatus());
+            log.info("T2-DR: subgoalId={} promoted GIVEN_UP -> SUBSUMED (all criteria banked at give-up)", save.goalId());
+        }
+        if (save.measureSuite() && suiteMeasure != null) {
+            var atGiveUp = suiteMeasure.ofTree();
+            if (atGiveUp != null) {
+                goal.getMetadata().put(SUITE_AT_GIVE_UP_COMPILES, atGiveUp.testsCompile());
+                goal.getMetadata().put(SUITE_AT_GIVE_UP_FAILING, atGiveUp.failing());
             }
         }
+        goalGraphService.save(goal);
     }
 
     /**
@@ -3463,17 +3488,10 @@ public class GoalPlannerService {
      * is auditable and the {@link #isStaleOrphan} guard recognises the child as belonging
      * to the current planning run.
      *
-     * <p>Returns the id of the new parent the child was adopted to.
      */
-    private String adoptStrandedChild(GoalEntity child, String givenUpParentId, String givenUpResolution) {
-        // T4-AJ Part A: prefer a semantically compatible ACTIVE goal anywhere in the tree over
-        // the purely structural nearest-ACTIVE-ancestor choice. Candidates exclude descendants
-        // of the dying parent (would re-strand the child) and the root. Best-effort: reviewer
-        // unavailable / no confident match → fall through to the T1-EK ancestor logic.
-        String semanticParentId = findSemanticAdoptiveParent(child, givenUpParentId);
-
-        String targetParentId = GoalRetirementPolicy.adoptiveParent(promotionTree(), givenUpParentId, semanticParentId);
-
+    private void applyStrandedChildAdoption(GoalEntity child, GoalRetirementFlow.AdoptChild adoption) {
+        String targetParentId = adoption.parentId();
+        String givenUpResolution = adoption.resolution();
         String originalParentId = child.getParentId();
         child.setParentId(targetParentId);
 
@@ -3486,7 +3504,7 @@ public class GoalPlannerService {
         meta.put("adoptionReason", "parent given up: " + (givenUpResolution != null ? givenUpResolution : "given up"));
         // T4-AJ: record how the parent was chosen — semantic (reviewer match) vs structural
         // (nearest ACTIVE ancestor / root fallback).
-        meta.put("adoptionSource", semanticParentId != null ? "semantic-reviewer" : "structural-ancestor");
+        meta.put("adoptionSource", adoption.semantic() ? "semantic-reviewer" : "structural-ancestor");
         if (currentCycleContext != null && currentCycleContext.cycleName() != null) {
             meta.put("adoptionCycleId", currentCycleContext.cycleName());
         }
@@ -3501,7 +3519,6 @@ public class GoalPlannerService {
             log.debug("Neo4j adoption save failed for {} (ignoring): {}", child.getId(), e.getMessage());
         }
         persist();
-        return targetParentId;
     }
 
     /**
@@ -3566,13 +3583,7 @@ public class GoalPlannerService {
                     givenUpCount, regularSiblings.size(), effectiveThreshold, parentId);
             String exhaustionRationale = "per-parent exhaustion: " + givenUpCount + "/" + regularSiblings.size()
                     + " regular children given up (threshold=" + effectiveThreshold + ")";
-            markGoalGivenUp(parentId, exhaustionRationale); // cascades to remaining ACTIVE children
-
-            // advance currentSubGoalId past the dead branch (mirrors applyGoalProgress GIVEN_UP path)
-            currentSubGoalId = GoalPromotionPolicy.selectAfterRetirement(promotionTree(), parentId);
-            if (currentSubGoalId != null) {
-                ensureAttemptIdsFor(currentSubGoalId);
-            }
+            runGoalRetirement(parentId, exhaustionRationale, GoalRetirementFlow.Advance.ALWAYS);
             log.info("Per-parent exhaustion: advanced currentSubGoalId from {} to {}", parentId, currentSubGoalId);
             persistPointersToGraph();
             return true;
@@ -5856,12 +5867,7 @@ public class GoalPlannerService {
             }
             case GIVEN_UP -> {
                 log.info("applyGoalProgress: GIVEN_UP for goalId={} -> marking given up.", goalId);
-                markGoalGivenUp(goalId);
-                if (goalId.equals(currentSubGoalId)) {
-                    currentSubGoalId = GoalPromotionPolicy.selectAfterRetirement(promotionTree(), goalId);
-                    if (currentSubGoalId != null) {
-                        ensureAttemptIdsFor(currentSubGoalId);
-                    }
+                if (runGoalRetirement(goalId, null, GoalRetirementFlow.Advance.IF_CURRENT)) {
                     log.info("applyGoalProgress: GIVEN_UP advanced currentSubGoalId from {} to {}", goalId, currentSubGoalId);
                     persistPointersToGraph();
                 }

@@ -4,6 +4,7 @@ import com.walpro.autobuilder.config.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
+import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -141,6 +142,28 @@ class GoalPlannerServiceStatusEventTest {
         order.verify(behaviourLogger).subgoalPromoted("cycle-t5i", "sub-1", "sub-2");
         order.verify(goalGraphService).setState("root", "sub-2");
         order.verify(fileService).writeFile(eq("meta/GoalStack.json"), contains("\"currentSubGoalId\" : \"sub-2\""));
+    }
+
+    @Test
+    void retirementFinishesTheDepthFirstCascadeBeforeAdoptingAndAdvancing() {
+        service.resetInitialGoal("root", "Main Goal");
+        service.addSubGoal("parent", "Implement the resource", false, "root");
+        service.addSubGoal("exhausted", "Implement the first operation", true, "parent");
+        service.addSubGoal("branch", "Try the original design", false, "exhausted");
+        service.addSubGoal("ordinary", "Complete the original design", false, "branch");
+        service.addSubGoal("protected", "Retain the merged operation", false, "exhausted");
+        service.incrementGoalMergeCount("protected");
+        clearInvocations(behaviourLogger, goalGraphService);
+
+        service.applyGoalProgress("exhausted", GoalProgressState.GIVEN_UP, "retry budget exhausted");
+
+        var order = inOrder(behaviourLogger, goalGraphService);
+        for (String id : List.of("exhausted", "branch", "ordinary")) {
+            order.verify(behaviourLogger).goalStatusChanged(
+                    eq("cycle-t5i"), eq(id), eq("ACTIVE"), eq("GIVEN_UP"), any());
+        }
+        order.verify(goalGraphService).setParent("protected", "parent");
+        order.verify(goalGraphService).setState("root", "protected");
     }
 
     @Test

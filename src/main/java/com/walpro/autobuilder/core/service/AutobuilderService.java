@@ -1,7 +1,8 @@
 package com.walpro.autobuilder.core.service;
 
 import com.walpro.autobuilder.kernel.GoalCriteriaPolicy;
-import com.walpro.autobuilder.kernel.GoalExhaustionPolicy;
+import com.walpro.autobuilder.kernel.GoalExhaustionFlow;
+import com.walpro.autobuilder.kernel.GoalLifecycleKernel;
 import com.walpro.autobuilder.kernel.GoalProgressPolicy;
 import com.walpro.autobuilder.core.checkpoint.CheckpointableState;
 import com.walpro.autobuilder.core.checkpoint.StateBucket;
@@ -524,18 +525,154 @@ public class AutobuilderService implements CheckpointableState {
         goalPlannerService.saveCriteriaPassStatus(subGoalId, verified);
     }
 
-    /** T4-BP-4: texts of the criteria the verification graded ✗ (1-based pass-map indices). */
-    private static java.util.List<String> unmetCriteriaTexts(CycleContextData ctx, Map<Integer, Boolean> verified) {
-        java.util.List<String> declared = ctx.currentSubGoalCriteria();
-        if (declared == null || declared.isEmpty()) return java.util.List.of();
-        java.util.List<String> unmet = new java.util.ArrayList<>();
-        for (Map.Entry<Integer, Boolean> e : verified.entrySet()) {
-            int idx = e.getKey() - 1;
-            if (!e.getValue() && idx >= 0 && idx < declared.size()) {
-                unmet.add(declared.get(idx));
+    /** Returns true when the exhaustion signal has no goal to recover. */
+    private boolean recoverExhaustedSubgoal() {
+        String goalId = context.currentSubGoalId();
+        int suppressions = context.merged()
+                ? goalPlannerService.getGoalMetadataInt(goalId, "consecutiveSuppressedEvictions") : 0;
+        var request = new GoalExhaustionFlow.Exhaust(goalId, context.merged(), suppressions, MAX_SUPPRESSED_EVICTIONS,
+                consecutiveSubgoalExhaustionsWithoutMerge, maxConsecutiveSubgoalExhaustionsWithoutMerge);
+        var step = GoalLifecycleKernel.step(GoalLifecycleKernel.State.ready(exhaustionWorld()), request);
+
+        while (true) {
+            for (var effect : step.effects()) {
+                switch (effect) {
+                    case GoalExhaustionFlow.Suppress suppress -> {
+                        log.info("SUBGOAL_EXHAUSTED but merge occurred — suppressing eviction (count={}/{}) for subGoalId={}.",
+                                suppress.count(), suppress.limit(), suppress.goalId());
+                        goalPlannerService.incrementGoalMetadataInt(suppress.goalId(), "consecutiveSuppressedEvictions");
+                        context = context.consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED);
+                    }
+                    case GoalExhaustionFlow.SuppressionLimit reached ->
+                            log.warn("SUBGOAL_EXHAUSTED + merge occurred but suppression cap reached ({}/{}) — allowing eviction for subGoalId={}.",
+                                    reached.count(), reached.limit(), reached.goalId());
+                    case GoalExhaustionFlow.Halt halt -> {
+                        log.error("SUBGOAL_EXHAUSTED with null currentSubGoalId — no subgoal to recover. Halting system.");
+                        context = context.withGoalExhaustedReason(halt.reason()).withPausedReason(halt.reason());
+                        return true;
+                    }
+                    case GoalExhaustionFlow.Bank bank -> {
+                        if (bank.fulfilled()) {
+                            log.info("SUBGOAL_EXHAUSTED but output verification passed all {} criteria — promoting to FULFILLED instead of GIVEN_UP (subGoalId={}).",
+                                    bank.criteria().size(), bank.goalId());
+                        }
+                        bankVerifiedCriteria(bank.goalId(), context, bank.criteria());
+                    }
+                    case GoalExhaustionFlow.Complete complete -> {
+                        if (complete.previouslyBanked()) {
+                            log.info("SUBGOAL_EXHAUSTED but all criteria met — promoting to FULFILLED instead of GIVEN_UP (subGoalId={}).",
+                                    complete.goalId());
+                        }
+                        resetExhaustionStagnation();
+                        goalPlannerService.applyGoalProgress(
+                                complete.goalId(), GoalProgressState.FULFILLED, complete.resolution());
+                        clearExhaustionSignals();
+                    }
+                    case GoalExhaustionFlow.RecordRetry retry -> applyExhaustionRetry(retry);
+                    case GoalExhaustionFlow.Replaced replaced -> {
+                        consecutiveSubgoalExhaustionsWithoutMerge = replaced.exhaustionCount();
+                        if (replaced.kind() == GoalExhaustionFlow.Replacement.DIVIDE) {
+                            log.warn("T2-EJ: divided exhausted subgoal {} into {} per-criterion subgoals instead of giving up",
+                                    replaced.goalId(), replaced.replacements().size());
+                        }
+                        resetExhaustionStagnation();
+                        clearExhaustionSignals();
+                    }
+                    case GoalExhaustionFlow.GiveUp giveUp -> {
+                        consecutiveSubgoalExhaustionsWithoutMerge = giveUp.exhaustionCount();
+                        resetExhaustionStagnation();
+                        log.warn("Subgoal exhausted (subGoalId={}, consecutiveWithoutMerge={}/{}). Marking GIVEN_UP and recovering.",
+                                giveUp.goalId(), giveUp.exhaustionCount(), giveUp.limit());
+                        goalPlannerService.applyGoalProgress(
+                                giveUp.goalId(), GoalProgressState.GIVEN_UP, giveUp.resolution());
+                        goalPlannerService.exhaustParentIfStuck(giveUp.goalId(), minExhaustedChildrenFloor);
+                    }
+                    case GoalExhaustionFlow.Recover ignored -> {
+                        clearExhaustionSignals();
+                        if (!context.hasStrongRequest(BasicSignals.REPLAN_REQUESTED, 0.50)) {
+                            context = context.issueRequest(ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0,
+                                    "exhaustion-recovery", ChannelRequest.horizonFromDecay(1.0, 0.20)));
+                        }
+                    }
+                    case GoalExhaustionFlow.Runaway runaway -> {
+                        log.error("Exhaustion runaway detected: {} consecutive subgoal exhaustions without a merge. Escalating to root exhaustion — manual input required.",
+                                runaway.exhaustionCount());
+                        if (stuckLayer != null) {
+                            stuckLayer.report(com.walpro.autobuilder.core.stuck.StuckObservation.Source.EXHAUSTION,
+                                    runaway.exhaustionCount() + " subgoals in a row were given up without a merge", List.of());
+                        }
+                        context = context.withGoalExhaustedReason("exhaustion-runaway").withPausedReason("exhaustion-runaway");
+                    }
+                    default -> throw new IllegalStateException("Unexpected exhaustion effect: " + effect);
+                }
             }
+
+            var state = step.state();
+            if (state.phase() instanceof GoalLifecycleKernel.Finished) return false;
+            GoalExhaustionFlow.Command observation = switch (state.phase()) {
+                case GoalExhaustionFlow.ReadBank bank ->
+                        new GoalExhaustionFlow.BankRead(goalPlannerService.areCriteriaCumulativelySatisfied(bank.request().goalId()));
+                case GoalExhaustionFlow.Verify verify -> new GoalExhaustionFlow.Verified(
+                        criteriaVerificationService == null ? Map.of()
+                                : criteriaVerificationService.verifyAndRecord(context, verify.request().goalId()),
+                        context.currentSubGoalCriteria());
+                case GoalExhaustionFlow.Replace replace -> {
+                    String target = replace.request().goalId();
+                    List<String> replacements = switch (replace.kind()) {
+                        case RESCOPE -> goalPlannerService.rescopeResidueSubGoal(target, replace.unmetCriteria()).stream().toList();
+                        case DIVIDE -> goalPlannerService.divideExhaustedSubGoal(target, replace.unmetCriteria());
+                    };
+                    yield new GoalExhaustionFlow.ReplacementApplied(
+                            replacements.isEmpty() ? state.world() : exhaustionWorld(), replacements);
+                }
+                case GoalExhaustionFlow.ReadRetry retry -> {
+                    String target = retry.request().goalId();
+                    boolean extra = goalPlannerService.isExtraOriginSubgoal(target);
+                    yield new GoalExhaustionFlow.RetryRead(extra, subgoalRetryCount.getOrDefault(target, 0),
+                            extra ? 0 : goalPlannerService.countUnmetCriteria(target));
+                }
+                case GoalExhaustionFlow.ReadDivision division ->
+                        new GoalExhaustionFlow.DivisionRead(goalPlannerService.isExtraOriginSubgoal(division.request().goalId()));
+                case GoalExhaustionFlow.ApplyRecovery ignored -> new GoalExhaustionFlow.RecoveryApplied(exhaustionWorld());
+                default -> throw new IllegalStateException("Unexpected exhaustion phase: " + state.phase());
+            };
+            step = GoalLifecycleKernel.step(state, observation);
         }
-        return unmet;
+    }
+
+    private GoalLifecycleKernel.World exhaustionWorld() {
+        var world = goalPlannerService.goalLifecycleWorld();
+        return world == null ? new GoalLifecycleKernel.World(
+                context.currentGoalId(), context.currentSubGoalId(), List.of(), java.util.Set.of()) : world;
+    }
+
+    private void applyExhaustionRetry(GoalExhaustionFlow.RecordRetry retry) {
+        subgoalRetryCount.put(retry.goalId(), retry.used());
+        if (retry.granted()) {
+            goalPlannerService.resetGoalMetadataInt(retry.goalId(), "cumulativeStagnatingCycles");
+            resetExhaustionStagnation();
+            clearExhaustionSignals();
+            log.warn("T2-EI slice 1b: required subgoal {} exhausted — retry {}/{} (budget = unmet criteria; reset stagnation, not giving up)",
+                    retry.goalId(), retry.used(), retry.budget());
+        } else {
+            log.warn("T2-EI slice 1b: required subgoal {} exhausted its retry budget ({}/{}, budget = unmet criteria) — giving up",
+                    retry.goalId(), retry.used(), retry.budget());
+        }
+    }
+
+    private void resetExhaustionStagnation() {
+        consecutiveStagnatingCyclesWithoutMerge = 0;
+        lastEvaluatedScore = Double.NaN;
+        context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
+    }
+
+    private void clearExhaustionSignals() {
+        context = context.consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED)
+                .consumeRequest(BasicSignals.STAGNATION)
+                .consumeRequest(BasicSignals.REPETITION_DETECTED)
+                .consumeRequest(BasicSignals.LOW_CONFIDENCE)
+                .withStagnationCircuitBreakerActive(false)
+                .withGoalProgress(GoalProgressState.NOT_EVALUATED);
     }
 
     /**
@@ -1170,218 +1307,7 @@ public class AutobuilderService implements CheckpointableState {
                     return;
                 }
                 case SUBGOAL_EXHAUSTED -> {
-                    String subGoalId = context.currentSubGoalId();
-
-                    // T1-AR Fix 2: a subgoal that produced a successful merge in the just-completed
-                    // cycle must not be given up. Clear the exhaustion signal and continue.
-                    // T1-BY: cap suppression at MAX_SUPPRESSED_EVICTIONS to prevent a plateau-merging
-                    // subgoal from becoming immortal. After the cap is hit, allow eviction to proceed.
-                    if (context.merged()) {
-                        int suppressedCount = goalPlannerService.getGoalMetadataInt(subGoalId, "consecutiveSuppressedEvictions");
-                        if (GoalExhaustionPolicy.suppressAfterMerge(suppressedCount, MAX_SUPPRESSED_EVICTIONS)) {
-                            log.info("SUBGOAL_EXHAUSTED but merge occurred — suppressing eviction (count={}/{}) for subGoalId={}.",
-                                    suppressedCount + 1, MAX_SUPPRESSED_EVICTIONS, subGoalId);
-                            goalPlannerService.incrementGoalMetadataInt(subGoalId, "consecutiveSuppressedEvictions");
-                            context = context.consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED);
-                            break;
-                        }
-                        log.warn("SUBGOAL_EXHAUSTED + merge occurred but suppression cap reached ({}/{}) — allowing eviction for subGoalId={}.",
-                                suppressedCount, MAX_SUPPRESSED_EVICTIONS, subGoalId);
-                    }
-
-                    // T1-AR Fix 1: when all subgoals are already given up (currentSubGoalId=null),
-                    // applyGoalProgress(null, GIVEN_UP) is a no-op. Halt immediately instead of
-                    // looping through recovery cycles that produce no useful work.
-                    if (subGoalId == null) {
-                        log.error("SUBGOAL_EXHAUSTED with null currentSubGoalId — no subgoal to recover. Halting system.");
-                        context = context
-                                .withGoalExhaustedReason("null-subgoal-halt")
-                                .withPausedReason("null-subgoal-halt");
-                        return;
-                    }
-
-                    // T1-CF: if all acceptance criteria are already cumulatively satisfied, the
-                    // subgoal is done — evolution simply ran out of new diffs to generate. Promote
-                    // to FULFILLED rather than abandoning work that is provably complete.
-                    if (goalPlannerService.areCriteriaCumulativelySatisfied(subGoalId)) {
-                        log.info("SUBGOAL_EXHAUSTED but all criteria met — promoting to FULFILLED instead of GIVEN_UP (subGoalId={}).", subGoalId);
-                        consecutiveStagnatingCyclesWithoutMerge = 0;
-                        lastEvaluatedScore = Double.NaN;
-                        context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
-                        goalPlannerService.applyGoalProgress(subGoalId, GoalProgressState.FULFILLED,
-                                "exhausted but all criteria cumulatively satisfied");
-                        context = context
-                                .consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED)
-                                .consumeRequest(BasicSignals.STAGNATION)
-                                .consumeRequest(BasicSignals.REPETITION_DETECTED)
-                                .consumeRequest(BasicSignals.LOW_CONFIDENCE)
-                                .withStagnationCircuitBreakerActive(false)
-                                .withGoalProgress(GoalProgressState.NOT_EVALUATED);
-                        break;
-                    }
-
-                    // T4-BP step 3 (promoting direction): before giving up, verify the criteria
-                    // against the actual output files. Work frequently lands under SIBLING
-                    // subgoals (a controller merge implements several endpoints at once), so this
-                    // subgoal's own attempts all look like no-progress and its criteria are never
-                    // banked — observed 2026-06-11 22:11: POST /loans/{id}/return given up with
-                    // "unmet criteria [1,2,3]" while the endpoint sat implemented on disk, taking
-                    // the root to GIVEN_UP over finished work. A banked observation (above) is cheap
-                    // and checked first; this is one focused LLM pass, only on the give-up edge.
-                    Map<Integer, Boolean> verified = criteriaVerificationService != null
-                            ? criteriaVerificationService.verifyAndRecord(context, subGoalId)
-                            : Map.<Integer, Boolean>of();
-                    var verification = GoalExhaustionPolicy.afterVerification(verified,
-                            consecutiveSubgoalExhaustionsWithoutMerge, maxConsecutiveSubgoalExhaustionsWithoutMerge);
-                    if (verification.fulfilled()) {
-                        log.info("SUBGOAL_EXHAUSTED but output verification passed all {} criteria — promoting to FULFILLED instead of GIVEN_UP (subGoalId={}).",
-                                verified.size(), subGoalId);
-                        bankVerifiedCriteria(subGoalId, context, verified);
-                        consecutiveStagnatingCyclesWithoutMerge = 0;
-                        lastEvaluatedScore = Double.NaN;
-                        context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
-                        goalPlannerService.applyGoalProgress(subGoalId, GoalProgressState.FULFILLED,
-                                "exhausted but output verification confirmed all acceptance criteria");
-                        context = context
-                                .consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED)
-                                .consumeRequest(BasicSignals.STAGNATION)
-                                .consumeRequest(BasicSignals.REPETITION_DETECTED)
-                                .consumeRequest(BasicSignals.LOW_CONFIDENCE)
-                                .withStagnationCircuitBreakerActive(false)
-                                .withGoalProgress(GoalProgressState.NOT_EVALUATED);
-                        break;
-                    }
-                    if (verification.bankResults()) {
-                        // Partial pass: bank what the verification proved so T2-DR and any later
-                        // check see the real coverage instead of an empty ledger.
-                        bankVerifiedCriteria(subGoalId, context, verified);
-
-                        // T4-BP consumer #4: a true partial pass (some ✓, some ✗) is an exact
-                        // diagnosis of what is still missing — convert the unmet criteria into one
-                        // focused follow-up subgoal instead of carrying a known diagnosis to the
-                        // root ledger as a GIVEN_UP blocker (observed 2026-06-12 14:45 run: root
-                        // GIVEN_UP over one subgoal whose unmet residue the verifier had already
-                        // named). The exhaustion counter still increments — the runaway brake
-                        // must see re-scopes the same as give-ups; at the cap the give-up wins.
-                        if (verification.rescopeResidue()) {
-                            java.util.List<String> unmet = unmetCriteriaTexts(context, verified);
-                            var residueId = goalPlannerService.rescopeResidueSubGoal(subGoalId, unmet);
-                            if (residueId.isPresent()) {
-                                consecutiveSubgoalExhaustionsWithoutMerge++;
-                                consecutiveStagnatingCyclesWithoutMerge = 0;
-                                lastEvaluatedScore = Double.NaN;
-                                context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU)
-                                        .consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED)
-                                        .consumeRequest(BasicSignals.STAGNATION)
-                                        .consumeRequest(BasicSignals.REPETITION_DETECTED)
-                                        .consumeRequest(BasicSignals.LOW_CONFIDENCE)
-                                        .withStagnationCircuitBreakerActive(false)
-                                        .withGoalProgress(GoalProgressState.NOT_EVALUATED);
-                                break;
-                            }
-                        }
-                    }
-
-                    // T2-EI slice 1b: earned per-leaf retry budget. Before giving up a REQUIRED
-                    // subgoal, grant it fresh attempts — reset its stagnation state (incl. the
-                    // cumulativeStagnatingCycles history that would otherwise re-fire exhaustion
-                    // Rule D next cycle) and keep it current. The model is stochastic; a fresh
-                    // attempt has a real chance (the reliability batch showed identical configs
-                    // fulfilling or dying on variance). The budget is one attempt per currently-
-                    // unmet criterion (floor 1) — relative to the item's remaining declared scope,
-                    // not a constant. EXTRA-origin subgoals skip this (absorbed at closure anyway).
-                    if (subGoalId != null
-                            && !goalPlannerService.isExtraOriginSubgoal(subGoalId)) {
-                        int budget = goalPlannerService.countUnmetCriteria(subGoalId);
-                        int used = subgoalRetryCount.merge(subGoalId, 1, Integer::sum);
-                        if (GoalExhaustionPolicy.retryGranted(used, budget)) {
-                            goalPlannerService.resetGoalMetadataInt(subGoalId, "cumulativeStagnatingCycles");
-                            consecutiveStagnatingCyclesWithoutMerge = 0;
-                            lastEvaluatedScore = Double.NaN;
-                            context = context.withPlateauCycles(0)
-                                    .consumeRequest(BasicSignals.SCORE_PLATEAU)
-                                    .consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED)
-                                    .consumeRequest(BasicSignals.STAGNATION)
-                                    .consumeRequest(BasicSignals.REPETITION_DETECTED)
-                                    .consumeRequest(BasicSignals.LOW_CONFIDENCE)
-                                    .withStagnationCircuitBreakerActive(false)
-                                    .withGoalProgress(GoalProgressState.NOT_EVALUATED);
-                            log.warn("T2-EI slice 1b: required subgoal {} exhausted — retry {}/{} (budget = unmet criteria; reset stagnation, not giving up)",
-                                    subGoalId, used, budget);
-                            break;
-                        }
-                        log.warn("T2-EI slice 1b: required subgoal {} exhausted its retry budget ({}/{}, budget = unmet criteria) — giving up",
-                                subGoalId, used, budget);
-                    }
-
-                    // T2-EJ: retries are spent (the block above fell through) and the subgoal is
-                    // about to be given up. If verification graded >= 2 distinct criteria unmet,
-                    // divide it into per-criterion subgoals — each gets its own retry budget and
-                    // banks progress independently. Observation-based: an empty verification map
-                    // divides nothing. Counts toward the exhaustion runaway brake exactly like
-                    // the T4-BP-4 residue path — at the cap the give-up wins. EXTRA-origin
-                    // subgoals are not divided (absorbed at closure anyway).
-                    if (GoalExhaustionPolicy.mayReplace(
-                            consecutiveSubgoalExhaustionsWithoutMerge, maxConsecutiveSubgoalExhaustionsWithoutMerge)
-                            && !goalPlannerService.isExtraOriginSubgoal(subGoalId)) {
-                        java.util.List<String> unmet = unmetCriteriaTexts(context, verified);
-                        java.util.List<String> childIds = goalPlannerService.divideExhaustedSubGoal(subGoalId, unmet);
-                        if (!childIds.isEmpty()) {
-                            consecutiveSubgoalExhaustionsWithoutMerge++;
-                            consecutiveStagnatingCyclesWithoutMerge = 0;
-                            lastEvaluatedScore = Double.NaN;
-                            log.warn("T2-EJ: divided exhausted subgoal {} into {} per-criterion subgoals instead of giving up",
-                                    subGoalId, childIds.size());
-                            context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU)
-                                    .consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED)
-                                    .consumeRequest(BasicSignals.STAGNATION)
-                                    .consumeRequest(BasicSignals.REPETITION_DETECTED)
-                                    .consumeRequest(BasicSignals.LOW_CONFIDENCE)
-                                    .withStagnationCircuitBreakerActive(false)
-                                    .withGoalProgress(GoalProgressState.NOT_EVALUATED);
-                            break;
-                        }
-                    }
-
-                    consecutiveSubgoalExhaustionsWithoutMerge++;
-                    consecutiveStagnatingCyclesWithoutMerge = 0;
-                    lastEvaluatedScore = Double.NaN;
-                    context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
-                    log.warn("Subgoal exhausted (subGoalId={}, consecutiveWithoutMerge={}/{}). Marking GIVEN_UP and recovering.",
-                            subGoalId, consecutiveSubgoalExhaustionsWithoutMerge, maxConsecutiveSubgoalExhaustionsWithoutMerge);
-
-                    goalPlannerService.applyGoalProgress(subGoalId, GoalProgressState.GIVEN_UP,
-                            "exhausted after " + consecutiveSubgoalExhaustionsWithoutMerge + " cycles without merge");
-
-                    // T2-AL: if a strict majority of siblings are GIVEN_UP with no completions,
-                    // give up on the parent branch entirely rather than replanning more siblings.
-                    goalPlannerService.exhaustParentIfStuck(subGoalId, minExhaustedChildrenFloor);
-
-                    if (consecutiveSubgoalExhaustionsWithoutMerge >= maxConsecutiveSubgoalExhaustionsWithoutMerge) {
-                        log.error("Exhaustion runaway detected: {} consecutive subgoal exhaustions without a merge. Escalating to root exhaustion — manual input required.",
-                                consecutiveSubgoalExhaustionsWithoutMerge);
-                        if (stuckLayer != null) {
-                            stuckLayer.report(com.walpro.autobuilder.core.stuck.StuckObservation.Source.EXHAUSTION,
-                                    consecutiveSubgoalExhaustionsWithoutMerge + " subgoals in a row were given up without a merge",
-                                    java.util.List.of());
-                        }
-                        // Emit GOAL_EXHAUSTED + SYSTEM_PAUSED signals; the cycle continues normally
-                        // so deriveCycleResult picks up GOAL_EXHAUSTED → next scheduled run halts.
-                        context = context
-                                .withGoalExhaustedReason("exhaustion-runaway")
-                                .withPausedReason("exhaustion-runaway");
-                    } else {
-                        context = context
-                                .consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED)
-                                .consumeRequest(BasicSignals.STAGNATION)
-                                .consumeRequest(BasicSignals.REPETITION_DETECTED)
-                                .consumeRequest(BasicSignals.LOW_CONFIDENCE)
-                                .withStagnationCircuitBreakerActive(false)
-                                .withGoalProgress(GoalProgressState.NOT_EVALUATED);
-                        if (!context.hasStrongRequest(BasicSignals.REPLAN_REQUESTED, 0.50)) {
-                            context = context.issueRequest(ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "exhaustion-recovery", ChannelRequest.horizonFromDecay(1.0, 0.20)));
-                        }
-                    }
+                    if (recoverExhaustedSubgoal()) return;
                 }
                 case GOAL_EXHAUSTED -> {
                     String rootGoalId = context.currentGoalId();

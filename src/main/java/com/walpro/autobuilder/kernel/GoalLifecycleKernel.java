@@ -13,13 +13,22 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-/** Executes the completion lifecycle against immutable state and explicit observations. */
+/** Executes goal lifecycle commands against immutable state and explicit observations. */
 public final class GoalLifecycleKernel {
     private GoalLifecycleKernel() {}
 
     /** A null bank represents absent evidence. */
     public record Goal(GoalPromotionPolicy.Goal position, boolean subgoal,
-                       List<String> criteria, Map<Integer, Boolean> bank) {
+                       List<String> criteria, Map<Integer, Boolean> bank, int mergeCount, int suppressedEvictions) {
+        public Goal(GoalPromotionPolicy.Goal position, boolean subgoal, List<String> criteria,
+                    Map<Integer, Boolean> bank) {
+            this(position, subgoal, criteria, bank, 0, 0);
+        }
+
+        Goal withPosition(GoalPromotionPolicy.Goal updated) {
+            return new Goal(updated, subgoal, criteria, bank, mergeCount, suppressedEvictions);
+        }
+
         public Goal {
             criteria = Collections.unmodifiableList(new ArrayList<>(criteria));
             if (bank != null) bank = Collections.unmodifiableMap(new LinkedHashMap<>(bank));
@@ -51,7 +60,8 @@ public final class GoalLifecycleKernel {
 
         World withBank(String goalId, Map<Integer, Boolean> updated) {
             var changed = goals.stream().map(goal -> goal.position().id().equals(goalId)
-                    ? new Goal(goal.position(), goal.subgoal(), goal.criteria(), updated) : goal).toList();
+                    ? new Goal(goal.position(), goal.subgoal(), goal.criteria(), updated,
+                            goal.mergeCount(), goal.suppressedEvictions()) : goal).toList();
             return new World(rootId, activeGoalId, changed, heldLeaves);
         }
 
@@ -62,25 +72,32 @@ public final class GoalLifecycleKernel {
         World plannedOnce(String goalId) {
             var updated = goals.stream().map(goal -> {
                 var position = goal.position();
-                return position.id().equals(goalId) ? new Goal(new GoalPromotionPolicy.Goal(
-                        goalId, position.parentId(), position.status(), true), goal.subgoal(),
-                        goal.criteria(), goal.bank()) : goal;
+                return position.id().equals(goalId) ? goal.withPosition(new GoalPromotionPolicy.Goal(
+                        goalId, position.parentId(), position.status(), true)) : goal;
             }).toList();
             return new World(rootId, activeGoalId, updated, heldLeaves);
         }
 
-        World completed(String goalId) {
+        World withStatus(String goalId, GoalStatus status) {
             var updated = goals.stream().map(goal -> {
                 var position = goal.position();
-                return position.id().equals(goalId) ? new Goal(new GoalPromotionPolicy.Goal(
-                        goalId, position.parentId(), GoalStatus.COMPLETED, position.plannedOnce()), goal.subgoal(),
-                        goal.criteria(), goal.bank()) : goal;
+                return position.id().equals(goalId) ? goal.withPosition(new GoalPromotionPolicy.Goal(
+                        goalId, position.parentId(), status, position.plannedOnce())) : goal;
             }).toList();
             return new World(rootId, activeGoalId, updated, heldLeaves);
         }
+        World withParent(String goalId, String parentId) {
+            var updated = goals.stream().map(goal -> {
+                var position = goal.position();
+                return position.id().equals(goalId) ? goal.withPosition(new GoalPromotionPolicy.Goal(
+                        goalId, parentId, position.status(), position.plannedOnce())) : goal;
+            }).toList();
+            return new World(rootId, activeGoalId, updated, heldLeaves);
+        }
+
     }
 
-    public sealed interface Command permits CompleteGoal, ClaimChecked, CompletionApplied, RootChecked, PlanningFinished {}
+    public sealed interface Command permits CompleteGoal, ClaimChecked, CompletionApplied, RootChecked, PlanningFinished, GoalRetirementFlow.Command, GoalExhaustionFlow.Command {}
 
     public record CompleteGoal(String goalId, String resolution, boolean promote, boolean bankCriteria) implements Command {}
     public record ClaimChecked(String goalId, Optional<ClaimRefutation> refutation, World world) implements Command {}
@@ -88,7 +105,7 @@ public final class GoalLifecycleKernel {
     public record RootChecked(World world) implements Command {}
     public record PlanningFinished(World world, int injected) implements Command {}
 
-    public sealed interface Phase permits Ready, VerifyClaim, ObserveCompletion, CheckRoot, Plan, CheckRootAfterPromotion, Finished {}
+    public sealed interface Phase permits Ready, VerifyClaim, ObserveCompletion, CheckRoot, Plan, CheckRootAfterPromotion, Finished, GoalRetirementFlow.Phase, GoalExhaustionFlow.Phase {}
 
     public record Ready() implements Phase {}
     public record VerifyClaim(CompleteGoal command, GoalCompletionPolicy.VerificationRequired verification) implements Phase {}
@@ -99,7 +116,7 @@ public final class GoalLifecycleKernel {
     public record Finished(boolean promoted) implements Phase {}
 
     public sealed interface Effect permits WriteBank, ApplyCompletion, RefutationRepair, ClearNoOp,
-            MarkPlanned, AdvancePointer, RequestReplan, FinishPromotion {}
+            MarkPlanned, AdvancePointer, RequestReplan, FinishPromotion, GoalRetirementFlow.Effect, GoalExhaustionFlow.Effect {}
 
     public record WriteBank(String goalId, GoalCriteriaPolicy.CriteriaChange change, boolean refutation) implements Effect {}
     public record ApplyCompletion(Transition transition) implements Effect {}
@@ -125,6 +142,8 @@ public final class GoalLifecycleKernel {
     public static Step step(State state, Command command) {
         World world = state.world();
         return switch (command) {
+            case GoalRetirementFlow.Command retirement -> GoalRetirementFlow.step(state, retirement);
+            case GoalExhaustionFlow.Command exhaustion -> GoalExhaustionFlow.step(state, exhaustion);
             case CompleteGoal request when state.phase() instanceof Ready || state.phase() instanceof Finished -> begin(world, request);
             case ClaimChecked checked when state.phase() instanceof VerifyClaim verify
                     && Objects.equals(checked.goalId(), verify.command().goalId()) ->
@@ -192,7 +211,7 @@ public final class GoalLifecycleKernel {
                 }
                 yield next(world, new Finished(false), effects);
             }
-            case GoalCompletionPolicy.Complete completed -> next(world.completed(command.goalId()),
+            case GoalCompletionPolicy.Complete completed -> next(world.withStatus(command.goalId(), GoalStatus.COMPLETED),
                     command.promote() ? new ObserveCompletion(command.goalId()) : new Finished(false), effects);
         };
     }

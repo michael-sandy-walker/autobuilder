@@ -1,7 +1,6 @@
 package com.walpro.autobuilder.kernel.domain.capability;
 
 import com.walpro.autobuilder.kernel.domain.TypeReference;
-import com.walpro.autobuilder.kernel.domain.TypeReferences;
 
 public record CapabilityType(
         String namespace,
@@ -10,7 +9,7 @@ public record CapabilityType(
 ) implements TypeReference {
 
     public CapabilityType {
-        TypeReferences.validate(
+        TypeReference.validate(
                 namespace, name, schemaVersion
         );
     }

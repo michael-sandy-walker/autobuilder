@@ -111,16 +111,16 @@ public record KernelSnapshot(
                 .orElse(false);
     }
 
-    public Optional<VersionId> currentVersion(
+    public Optional<ArtifactVersion> currentVersion(
             ArtifactId id
     ) {
         return Optional.ofNullable(artifacts.get(id))
-                .map(Artifact::currentVersion);
+                .flatMap(Artifact::currentVersion);
     }
 
     public boolean isCurrentVersion(
             ArtifactId id,
-            VersionId expected
+            ArtifactVersion expected
     ) {
         return currentVersion(id)
                 .filter(expected::equals)

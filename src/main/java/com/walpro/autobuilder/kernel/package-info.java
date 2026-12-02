@@ -43,19 +43,16 @@
  *       contracts while authoritative command handlers remain under kernel control.</li>
  * </ul>
  *
- * <h2>Prototype seams</h2>
- * <p>The design uses a typed ID for stable identity, a domain version for a
- * particular revision, and a domain reference for the pair. A semantic type
- * describes the kind and schema of a value. A content reference points to
- * payload bytes. {@code CapabilityType} implements {@code TypeReference}
- * directly, while several other semantic types still wrap it.
+ * <h2>Domain conventions</h2>
+ * <p>A typed ID represents stable identity. A domain version identifies a
+ * particular revision, and a domain reference combines the two. A semantic
+ * type implements {@code TypeReference} and identifies the kind and schema of
+ * a value. A content reference points to payload bytes.
  *
- * <p>Reconcile {@code VersionId} with {@code ArtifactVersion} and the older
- * mutation-local {@code ArtifactChange} with the artifact-owned
- * {@code ArtifactChangeSet} when connecting their consumers. The
- * {@code CreateGoalHandler} signature also needs to align with
- * {@code CommandHandler}. These seams describe work still needed before the
- * prototype can become the legacy system's source of authority.
+ * <p>Mutation proposals use the artifact-owned {@code ArtifactChangeSet}.
+ * Creation requires a new artifact identity. Modification and deletion
+ * require a current base revision. The intended integration flow checks these conditions again
+ * before writing because the artifact state can advance after acceptance.
  *
  * @see <a href="https://chatgpt.com/share/6b107ab7-03dc-83eb-b1c2-551d0cb04bc6">Modular architecture design discussion</a>
  */

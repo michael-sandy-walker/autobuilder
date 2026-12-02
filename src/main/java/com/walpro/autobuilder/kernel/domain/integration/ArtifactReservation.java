@@ -13,7 +13,7 @@ import java.time.Instant;
 public record ArtifactReservation(
         ArtifactId artifactId,
         IntegrationId integrationId,
-        VersionId expectedBaseVersion,
+        ArtifactVersion expectedBaseVersion,
         ActorId reservedFor,
         long fencingToken,
         Instant expiresAt

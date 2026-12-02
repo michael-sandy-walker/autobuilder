@@ -18,7 +18,7 @@ public record Evidence(
         EvidenceId id,
         EvidenceType type,
         EvidenceSubject subject,
-        Map<ArtifactId, VersionId> evaluatedVersions,
+        Map<ArtifactId, ArtifactVersion> evaluatedVersions,
         ActorId producer,
         Optional<ExecutionAttemptId> attemptId,
         ContentReference payload,

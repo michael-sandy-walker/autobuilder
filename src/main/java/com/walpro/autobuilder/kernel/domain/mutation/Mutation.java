@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.kernel.domain.mutation;
 
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChange;
 import com.walpro.autobuilder.kernel.domain.goal.GoalId;
 
 import java.util.List;
@@ -24,7 +25,7 @@ public record Mutation(
     }
 
     public List<ArtifactChange> changes() {
-        return proposal.changes();
+        return proposal.changeSet().changes();
     }
 
     public Mutation withStatus(MutationStatus newStatus) {

@@ -1,4 +1,4 @@
-package org.autobuilder.capability.api;
+package com.walpro.autobuilder.kernel.domain.capability;
 
 import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 

@@ -1,8 +1,7 @@
-package com.walpro.autobuilder.kernel.policy;
+package com.walpro.autobuilder.kernel.domain.policy;
 
 import com.walpro.autobuilder.kernel.command.KernelCommand;
 import com.walpro.autobuilder.kernel.domain.authority.AuthorityContext;
-import com.walpro.autobuilder.kernel.domain.policy.*;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 
 public interface KernelPolicy<C extends KernelCommand> {

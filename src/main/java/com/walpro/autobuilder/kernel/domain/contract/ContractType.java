@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.kernel.domain.contract;
 
-import com.walpro.autobuilder.kernel.domain.*;
+import com.walpro.autobuilder.kernel.domain.TypeReference;
 
 public record ContractType(
         String namespace,
@@ -9,7 +9,7 @@ public record ContractType(
 ) implements TypeReference {
 
     public ContractType {
-        TypeReferences.validate(
+        TypeReference.validate(
                 namespace, name, schemaVersion
         );
     }

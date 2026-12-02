@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.kernel.domain.goal;
 
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
-import com.walpro.autobuilder.kernel.domain.artifact.VersionId;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactVersion;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
@@ -21,7 +21,7 @@ public record CriterionAssessment(
         CriterionId criterionId,
         String criterionSpecificationDigest,
         AssessmentOutcome outcome,
-        Map<ArtifactId, VersionId> evaluatedVersions,
+        Map<ArtifactId, ArtifactVersion> evaluatedVersions,
         Set<EvidenceId> supportingEvidence,
         CapabilityReference evaluator,
         ActorId assessor,

@@ -24,7 +24,8 @@ public final class CreateGoalHandler
     @Override
     public KernelDecision handle(
             CreateGoalCommand command,
-            KernelSnapshot snapshot
+            KernelSnapshot snapshot,
+            DecisionContext context
     ) {
 
         if (snapshot.containsGoal(command.goalId())) {

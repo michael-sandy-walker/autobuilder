@@ -5,7 +5,7 @@ import com.walpro.autobuilder.kernel.domain.DomainId;
 import java.util.Objects;
 import java.util.UUID;
 
-public record GoalId(UUID value) implements DomainId {
+public record GoalId(UUID value) implements DomainId<UUID> {
 
     public GoalId {
         Objects.requireNonNull(value);

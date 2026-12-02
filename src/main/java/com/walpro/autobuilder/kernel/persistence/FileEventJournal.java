@@ -56,36 +56,53 @@ public final class FileEventJournal implements EventJournal {
             throw new IllegalArgumentException("Expected a non-empty event batch");
         }
 
+        try {
+            return withWriteLock(() -> append(commandId, expectedRevision, batch));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot commit kernel journal " + file, e);
+        }
+    }
+
+    /**
+     * Serializes a filesystem integration effect with all appends to this journal.
+     * The operation may read the journal but must release the lock before submitting a command.
+     */
+    public <T> T withWriteLock(WriteOperation<T> operation) throws IOException {
         synchronized (WRITER_LOCK) {
-            try {
-                Files.createDirectories(file.getParent());
-                try (var lockChannel = FileChannel.open(lockFile, CREATE, WRITE);
-                     var ignored = lockChannel.lock()) {
-                    var existing = load();
-                    var duplicate = findCommand(existing, commandId);
-                    if (duplicate.isPresent()) {
-                        return duplicate.get();
-                    }
-                    long revision = existing.isEmpty() ? 0 : existing.getLast().sequence();
-                    if (revision != expectedRevision) {
-                        return new CommitResult.Conflict(expectedRevision, revision);
-                    }
-                    var actor = batch.getFirst().actor();
-                    for (var event : batch) {
-                        if (event.sequence() != ++revision || !commandId.equals(event.commandId())
-                                || !actor.equals(event.actor())) {
-                            throw new IllegalArgumentException("Invalid event batch");
-                        }
-                    }
-                    var updated = new ArrayList<>(existing);
-                    updated.addAll(batch);
-                    replace(updated);
-                    return new CommitResult.Committed(revision, batch);
-                }
-            } catch (IOException e) {
-                throw new UncheckedIOException("Cannot commit kernel journal " + file, e);
+            Files.createDirectories(file.getParent());
+            try (var lockChannel = FileChannel.open(lockFile, CREATE, WRITE);
+                 var ignored = lockChannel.lock()) {
+                return operation.run();
             }
         }
+    }
+
+    @FunctionalInterface
+    public interface WriteOperation<T> {
+        T run() throws IOException;
+    }
+
+    private CommitResult append(UUID commandId, long expectedRevision, List<EventEnvelope> batch) throws IOException {
+        var existing = load();
+        var duplicate = findCommand(existing, commandId);
+        if (duplicate.isPresent()) {
+            return duplicate.get();
+        }
+        long revision = existing.isEmpty() ? 0 : existing.getLast().sequence();
+        if (revision != expectedRevision) {
+            return new CommitResult.Conflict(expectedRevision, revision);
+        }
+        var actor = batch.getFirst().actor();
+        for (var event : batch) {
+            if (event.sequence() != ++revision || !commandId.equals(event.commandId())
+                    || !actor.equals(event.actor())) {
+                throw new IllegalArgumentException("Invalid event batch");
+            }
+        }
+        var updated = new ArrayList<>(existing);
+        updated.addAll(batch);
+        replace(updated);
+        return new CommitResult.Committed(revision, batch);
     }
 
     private List<EventEnvelope> load() {

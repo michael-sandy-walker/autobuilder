@@ -1,6 +1,8 @@
 package com.walpro.autobuilder.kernel;
 
 import com.walpro.autobuilder.capability.adapter.CandidateManifestCapture;
+import com.walpro.autobuilder.capability.adapter.FencedTreePublisher;
+import com.walpro.autobuilder.capability.adapter.FencedTreePublisher.WriteRequest;
 import com.walpro.autobuilder.kernel.authority.AccessRequirement;
 import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
 import com.walpro.autobuilder.kernel.command.CommandMetadata;
@@ -16,6 +18,7 @@ import com.walpro.autobuilder.kernel.domain.artifact.Artifact;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactType;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactReference;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChangeSet;
@@ -45,7 +48,11 @@ import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.ZoneOffset;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -55,6 +62,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class BeginIntegrationTest {
     @TempDir
@@ -189,6 +197,86 @@ class BeginIntegrationTest {
         assertThat(restored.mutations().get(first).status()).isEqualTo(MutationStatus.ACCEPTED);
     }
 
+    @Test
+    void publisherChecksIdentityTokenAndExpiryBeforeTouchingTheTree() throws Exception {
+        var fixture = fixture();
+        var proposal = new IntegrationProposal(
+                IntegrationId.random(), Set.of(first, second), fixture.changes(), Set.of(evidenceId));
+        var kernel = kernel(fixture.seed(), true);
+        assertThat(kernel.submit(command(0, proposal), authority)).isInstanceOf(SubmissionResult.Committed.class);
+        var request = writeRequest(kernel.snapshot(), proposal.id(), fixture.baseline());
+        var output = Files.createDirectory(directory.resolve("output"));
+        Files.write(output.resolve("file"), new byte[]{0});
+
+        var publisher = publisher(fixture, output, time);
+        assertThatThrownBy(() -> publisher.publish(new WriteRequest(
+                proposal.id(), reviewer, request.tokens(), request.baselines())))
+                .isInstanceOf(IOException.class).hasMessageContaining("Stale or foreign");
+        var oldTokens = new HashMap<>(request.tokens());
+        oldTokens.replaceAll((id, token) -> token - 1);
+        assertThatThrownBy(() -> publisher.publish(new WriteRequest(
+                proposal.id(), actor, oldTokens, request.baselines())))
+                .isInstanceOf(IOException.class).hasMessageContaining("Stale or foreign");
+        assertThatThrownBy(() -> publisher(fixture, output, time.plusSeconds(60)).publish(request))
+                .isInstanceOf(IOException.class).hasMessageContaining("expired");
+        assertThat(Files.readAllBytes(output.resolve("file"))).containsExactly(0);
+        assertThat(output.resolve("new")).doesNotExist();
+
+        var receipt = publisher.publish(request);
+        assertThat(receipt.actualResults()).hasSize(2);
+        assertThat(Files.readAllBytes(output.resolve("file"))).containsExactly(3);
+        assertThat(Files.readAllBytes(output.resolve("new"))).containsExactly(4);
+        assertThat(publisher.publish(request).actualResults()).isEqualTo(receipt.actualResults());
+    }
+
+    @Test
+    void publisherRecoversAPartialWriteOnlyAfterTheKernelFencesTheNormalWriter() throws Exception {
+        var fixture = fixture();
+        var proposal = new IntegrationProposal(
+                IntegrationId.random(), Set.of(first, second), fixture.changes(), Set.of(evidenceId));
+        var kernel = kernel(fixture.seed(), true);
+        assertThat(kernel.submit(command(0, proposal), authority)).isInstanceOf(SubmissionResult.Committed.class);
+        var request = writeRequest(kernel.snapshot(), proposal.id(), fixture.baseline());
+        var output = Files.createDirectory(directory.resolve("output"));
+        Files.write(output.resolve("file"), new byte[]{0});
+
+        var creation = (ArtifactCreation) proposal.changes().changes().getLast();
+        Files.delete(directory.resolve("content").resolve(creation.candidate().content().digest().value()));
+        var publisher = publisher(fixture, output, time);
+        assertThatThrownBy(() -> publisher.publish(request)).isInstanceOf(IOException.class);
+        assertThat(Files.readAllBytes(output.resolve("file"))).containsExactly(3);
+        assertThat(output.resolve("new")).doesNotExist();
+        assertThatThrownBy(() -> publisher.restoreBaseline(request)).isInstanceOf(IOException.class);
+
+        assertThat(kernel.submit(new ReportIntegrationFailureCommand(metadata(1), proposal.id(), "partial write"),
+                authority)).isInstanceOf(SubmissionResult.Committed.class);
+        var restarted = publisher(fixture, output, time.plusSeconds(61));
+        assertThatThrownBy(() -> restarted.publish(request)).isInstanceOf(IOException.class);
+        var recovered = restarted.restoreBaseline(request);
+        assertThat(recovered.actualResults()).containsOnlyKeys(fixture.baseline().reference().id());
+        assertThat(Files.readAllBytes(output.resolve("file"))).containsExactly(0);
+        assertThat(kernel.snapshot().reservations()).hasSize(2);
+        var proof = new VerifiedExecutionReceipt(recovered, reviewer,
+                new CapabilityReference(new CapabilityId("test", "verifier"), new CapabilityVersion("1")),
+                recovered.executedAt());
+        assertThat(kernel.submit(new ResolveIntegrationCommand(metadata(2), proof, Resolution.RESTORE_BASELINE),
+                new AuthorityContext(reviewer, recovered.executedAt(), "recovery review")))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(kernel.snapshot().reservations()).isEmpty();
+        assertThatThrownBy(() -> restarted.restoreBaseline(request)).isInstanceOf(IOException.class);
+    }
+
+    private WriteRequest writeRequest(KernelSnapshot snapshot, IntegrationId id, ArtifactRevision baseline) {
+        var tokens = new HashMap<ArtifactId, Long>();
+        snapshot.reservations().forEach((artifact, reservation) -> tokens.put(artifact, reservation.fencingToken()));
+        return new WriteRequest(id, actor, tokens, Map.of(baseline.reference().id(), baseline));
+    }
+
+    private FencedTreePublisher publisher(Fixture fixture, Path output, Instant at) {
+        return new FencedTreePublisher(output, new FileEventJournal(directory.resolve("journal.json")),
+                fixture.seed(), new FileContentStore(directory.resolve("content")), Clock.fixed(at, ZoneOffset.UTC));
+    }
+
     private VerifiedExecutionReceipt receipt(
             KernelSnapshot snapshot, IntegrationId id, Map<ArtifactId, ArtifactReference> results, ActorId verifier
     ) {
@@ -240,7 +328,7 @@ class BeginIntegrationTest {
                 Map.of(actor, new Actor(actor, "executor", ActorType.SERVICE, Set.of(), true),
                         reviewer, new Actor(reviewer, "reviewer", ActorType.SERVICE, Set.of(), true)),
                 Map.of(grantId, grant, reviewGrantId, reviewGrant), Set.of());
-        return new Fixture(seed, synthesis);
+        return new Fixture(seed, synthesis, baseline);
     }
 
     private Mutation accepted(MutationId id, ArtifactChangeSet changes) {
@@ -262,5 +350,5 @@ class BeginIntegrationTest {
         return ((SubmissionResult.Denied) result).rejection().code();
     }
 
-    private record Fixture(KernelSnapshot seed, ArtifactChangeSet changes) {}
+    private record Fixture(KernelSnapshot seed, ArtifactChangeSet changes, ArtifactRevision baseline) {}
 }

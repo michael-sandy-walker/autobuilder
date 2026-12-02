@@ -5,6 +5,7 @@ import com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion;
 import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeService.ProbeResult;
+import com.walpro.autobuilder.core.build.TestRunGate;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactReference;
@@ -87,7 +88,8 @@ public class LegacyEvaluationObserver {
 
     public Optional<UUID> record(
             LegacyCandidateObserver.Observation candidate, CycleContextData context, ProbeResult probe,
-            EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict
+            EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict,
+            TestRunGate.Delta testDelta
     ) {
         if (probe == null || !probe.appliedFixes().isEmpty() || probe.outcome() == null
                 || !candidate.id().equals(context.kernelCandidateObservationId())) {
@@ -107,7 +109,7 @@ public class LegacyEvaluationObserver {
             }
 
             var observation = new Observation(UUID.randomUUID(), candidate.id(), context.cycleName(),
-                    Instant.now(), probe.outcome(), modelOutcome, opinions, verdict);
+                    Instant.now(), probe.outcome(), modelOutcome, opinions, verdict, testDelta);
             var report = directory.resolve("evaluation-" + observation.id() + ".json");
             candidates.writeObservation(report, observation);
             comparison.compare(candidate, observation, report);
@@ -167,7 +169,8 @@ public class LegacyEvaluationObserver {
     /** Reported legacy observations. Trust and coverage are evaluated separately. */
     public record Observation(
             UUID id, UUID candidateId, String cycle, Instant observedAt, BuildOutcome build,
-            EvaluationOutcome modelOutcome, List<HeuristicOpinion> heuristicOpinions, MutationAcceptanceState verdict
+            EvaluationOutcome modelOutcome, List<HeuristicOpinion> heuristicOpinions, MutationAcceptanceState verdict,
+            TestRunGate.Delta testDelta
     ) {
         public Observation {
             heuristicOpinions = List.copyOf(heuristicOpinions);

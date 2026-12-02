@@ -63,7 +63,7 @@ class LegacyEvaluationObserverTest {
         Files.writeString(project.resolve("output/file.txt"), "after");
 
         var id = observer.record(candidate, context, stagedProbe(), model, List.of(),
-                MutationAcceptanceState.REJECTED).orElseThrow();
+                MutationAcceptanceState.REJECTED, null).orElseThrow();
         var report = KernelPersistenceJson.createMapper().readValue(
                 project.resolve("meta/kernel-shadow/evaluation-" + id + ".json").toFile(),
                 LegacyEvaluationObserver.Observation.class
@@ -93,14 +93,14 @@ class LegacyEvaluationObserverTest {
         Files.writeString(project.resolve("output/file.txt"), "unrelated");
         assertThat(observer.beforeProbe(context)).isEmpty();
         assertThat(observer.record(candidate, context, stagedProbe(), model, List.of(),
-                MutationAcceptanceState.ACCEPTED)).isEmpty();
+                MutationAcceptanceState.ACCEPTED, null)).isEmpty();
 
         Files.writeString(project.resolve("output/file.txt"), "after");
         var differentDiff = context.withProjectDiff(new ProjectDiffResult(null, Map.of("file.txt", "different"), Set.of()));
         assertThat(observer.record(candidate, differentDiff, stagedProbe(), model, List.of(),
-                MutationAcceptanceState.ACCEPTED)).isEmpty();
+                MutationAcceptanceState.ACCEPTED, null)).isEmpty();
         assertThat(observer.record(candidate, context, new ProbeResult(build, null), model, List.of(),
-                MutationAcceptanceState.ACCEPTED)).isEmpty();
+                MutationAcceptanceState.ACCEPTED, null)).isEmpty();
     }
 
     @Test
@@ -112,7 +112,7 @@ class LegacyEvaluationObserverTest {
                 "reported defect", 0.2
         );
         var id = observer.record(candidate, context, stagedProbe(), model, List.of(defect),
-                MutationAcceptanceState.ACCEPTED).orElseThrow();
+                MutationAcceptanceState.ACCEPTED, null).orElseThrow();
 
         var comparison = KernelPersistenceJson.createMapper().readValue(
                 project.resolve("meta/kernel-shadow/comparison-" + id + ".json").toFile(),
@@ -135,10 +135,10 @@ class LegacyEvaluationObserverTest {
 
         var failure = new BuildOutcome(BuildResult.COMPILE_ERROR, "failed", 10, "mvn compile", "cycle-1-probe");
         var unmatched = new ProbeResult(failure, null, List.of(), null, java.util.UUID.randomUUID());
-        assertThat(observer.record(candidate, context, unmatched, null, List.of(), MutationAcceptanceState.REJECTED))
+        assertThat(observer.record(candidate, context, unmatched, null, List.of(), MutationAcceptanceState.REJECTED, null))
                 .isEmpty();
         var failed = new ProbeResult(failure, null, List.of(), null, witnessed);
-        var id = observer.record(candidate, context, failed, null, List.of(), MutationAcceptanceState.REJECTED)
+        var id = observer.record(candidate, context, failed, null, List.of(), MutationAcceptanceState.REJECTED, null)
                 .orElseThrow();
 
         var comparison = KernelPersistenceJson.createMapper().readValue(
@@ -148,6 +148,24 @@ class LegacyEvaluationObserverTest {
         assertThat(comparison.kernelAccepted()).isFalse();
         assertThat(comparison.disagrees()).isFalse();
         assertThat(Files.readString(project.resolve("output/file.txt"))).isEqualTo("before");
+    }
+
+    @Test
+    void measuredSuiteProgressCanOutweighAModelRejection() throws Exception {
+        var candidate = observer.beforeProbe(context).orElseThrow();
+        Files.writeString(project.resolve("output/file.txt"), "after");
+        var negative = new EvaluationOutcome(0.2, MutationAcceptanceState.REJECTED,
+                GoalProgressState.NOT_EVALUATED, "model opinion", null);
+        var delta = new com.walpro.autobuilder.core.build.TestRunGate.Delta("BETTER", 7, 9, 0, 2);
+        var id = observer.record(candidate, context, stagedProbe(), negative, List.of(),
+                MutationAcceptanceState.REJECTED, delta).orElseThrow();
+
+        var comparison = KernelPersistenceJson.createMapper().readValue(
+                project.resolve("meta/kernel-shadow/comparison-" + id + ".json").toFile(),
+                LegacyShadowAcceptance.Comparison.class
+        );
+        assertThat(comparison.kernelAccepted()).isTrue();
+        assertThat(comparison.disagrees()).isTrue();
     }
 
     private ProbeResult stagedProbe() {

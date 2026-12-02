@@ -15,6 +15,7 @@ import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
 import com.walpro.autobuilder.core.build.BlockerTypes;
 import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeService;
+import com.walpro.autobuilder.core.build.TestRunGate;
 import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
 import com.walpro.autobuilder.core.build.inject.FixProposal;
 import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
@@ -454,7 +455,8 @@ public class EvaluationAgent implements ExecutionAgent {
             context = criteriaMetByGate(context);
         }
         EvaluationOutcome preProgressOutcome = finalOutcome;
-        finalOutcome = applyTestProgressCheck(context, negotiationResult, finalOutcome);
+        var testProgress = measureTestProgress(context, negotiationResult, finalOutcome);
+        finalOutcome = testProgress.outcome();
         boolean progressAccepted = finalOutcome != preProgressOutcome;
 
         if (behaviourLogger != null) {
@@ -585,7 +587,7 @@ public class EvaluationAgent implements ExecutionAgent {
 
         if (kernelCandidate != null) {
             kernelEvaluationObserver.record(kernelCandidate, context, probeResult,
-                    evaluatorWritten, negotiationResult.allOpinions(), result.mutationState());
+                    evaluatorWritten, negotiationResult.allOpinions(), result.mutationState(), testProgress.delta());
         }
 
         // T1-DC: emit ROLE_MERGE on ACCEPTED so the merge agent in the signal-driven loop
@@ -840,17 +842,22 @@ public class EvaluationAgent implements ExecutionAgent {
      */
     EvaluationOutcome applyTestProgressCheck(CycleContextData context, NegotiationResult negotiationResult,
                                              EvaluationOutcome outcome) {
+        return measureTestProgress(context, negotiationResult, outcome).outcome();
+    }
+
+    private TestProgress measureTestProgress(CycleContextData context, NegotiationResult negotiationResult,
+                                             EvaluationOutcome outcome) {
         if (outcome == null || testRunGate == null || declaredTestSuite == null || !declaredTestSuite.isDeclared()
                 || !testRunGate.isLive()) {
-            return outcome;
+            return new TestProgress(outcome, null);
         }
         var probe = context.lastProbeOutcome();
-        if (probe == null || probe.result() != BuildResult.COMPILE_OK) return outcome;
+        if (probe == null || probe.result() != BuildResult.COMPILE_OK) return new TestProgress(outcome, null);
         var report = testRunGate.freshReport();
         // T6-T: tests that still do not compile are compared by the test files that do not -- a change the operator's
         // suite needs in several classes at once is then kept one class at a time (ladder-grind, field44).
         var delta = report.isPresent() ? testRunGate.compareWithTree(report.get()) : testRunGate.compareUncompiledWithTree();
-        if (report.isEmpty() && "UNKNOWN".equals(delta.verdict())) return outcome;
+        if (report.isEmpty() && "UNKNOWN".equals(delta.verdict())) return new TestProgress(outcome, null);
         if (rewriteBrake != null && report.isPresent() && context.evolutionOutcome() != null) {
             // A rewrite that leaves fewer tests failing did something, though one newly failing keeps it from being
             // BETTER: ladder-rows run 2026-10-16_04-11-22 held the row reader after the rewrite that took 7 failing to 5.
@@ -874,8 +881,10 @@ public class EvaluationAgent implements ExecutionAgent {
                     decided.mutationState() == null ? null : decided.mutationState().name(), decided != outcome,
                     delta.byCompilation() ? "compilation" : "tests");
         }
-        return decided;
+        return new TestProgress(decided, delta);
     }
+
+    private record TestProgress(EvaluationOutcome outcome, TestRunGate.Delta delta) {}
 
     /** Runs the stamped gate against the staged candidate; null when the gate bean is absent. */
     private java.util.Optional<String> runOriginatingGate(String gate, CycleContextData context) {

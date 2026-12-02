@@ -184,17 +184,25 @@ public class LegacyShadowAcceptance {
     private List<Violation> evaluate(
             LegacyEvaluationObserver.Observation evaluation, EvidenceId evidence, Set<EvidenceId> supporting
     ) {
-        if (!supporting.contains(evidence) || evaluation.build().result() != BuildResult.COMPILE_OK
-                || evaluation.modelOutcome() == null
-                || evaluation.modelOutcome().mutationState() != MutationAcceptanceState.ACCEPTED) {
+        if (!supporting.contains(evidence) || evaluation.build().result() != BuildResult.COMPILE_OK) {
             return List.of(new Violation(RejectionCode.INSUFFICIENT_EVIDENCE,
-                    "Shadow comparison requires a successful probe and a positive model opinion", Map.of()));
+                    "Shadow comparison requires a successful probe", Map.of()));
         }
-        return evaluation.heuristicOpinions().stream()
+        var defects = evaluation.heuristicOpinions().stream()
                 .filter(opinion -> opinion.defectFinding() && opinion.mutationState() == MutationAcceptanceState.REJECTED)
                 .map(opinion -> new Violation(RejectionCode.POLICY_VIOLATION, opinion.rationale(),
                         Map.of("heuristic", opinion.name())))
                 .toList();
+        if (!defects.isEmpty()) {
+            return defects;
+        }
+        if (evaluation.testDelta() != null && evaluation.testDelta().better()
+                || evaluation.modelOutcome() != null
+                && evaluation.modelOutcome().mutationState() == MutationAcceptanceState.ACCEPTED) {
+            return List.of();
+        }
+        return List.of(new Violation(RejectionCode.INSUFFICIENT_EVIDENCE,
+                "Shadow comparison requires a positive model opinion or measured suite progress", Map.of()));
     }
 
     private CommandMetadata metadata(LegacyEvaluationObserver.Observation evaluation, String operation, long revision) {

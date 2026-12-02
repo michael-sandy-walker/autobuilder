@@ -100,6 +100,18 @@ class BootGateTest {
     }
 
     @Test
+    void observesTheExplicitCandidateArtifactWhenLiveOutputHasNone() throws Exception {
+        Path candidate = Files.createDirectory(tempDir.resolve("candidate"));
+        Path target = Files.createDirectory(candidate.resolve("target"));
+        Files.writeString(target.resolve("app.jar"), "fixture");
+        BootGate gate = gate(true, "false", "", 2000);
+
+        assertThat(gate.verifyBootsAndServes("live", SPEC_WITH_ENDPOINTS)).isEmpty();
+        assertThat(gate.observeBootsAndServesIn(candidate, "candidate", SPEC_WITH_ENDPOINTS, List.of()).refutation())
+                .hasValueSatisfying(refutation -> assertThat(refutation.description()).contains("exit 1"));
+    }
+
+    @Test
     void startupCrash_blocksWithExitCode() throws Exception {
         packagedArtifact();
         Optional<String> blocker = gate(true, "false", "", 2000)

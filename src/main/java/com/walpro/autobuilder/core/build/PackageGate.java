@@ -114,9 +114,18 @@ public class PackageGate {
     private BuildCostTracker buildCostTracker;
 
     public Optional<String> verifyPackageable(String cycleId) {
+        return verifyPackageable(cycleId, null);
+    }
+
+    /** Runs the packaging build and all archive checks on an explicit candidate tree. */
+    public Optional<String> verifyPackageableIn(java.nio.file.Path tree, String cycleId) {
+        return verifyPackageable(cycleId, tree.toAbsolutePath().normalize().toString());
+    }
+
+    private Optional<String> verifyPackageable(String cycleId, String candidateTree) {
         long t0 = System.nanoTime();
         try {
-            return verifyPackageableTimed(cycleId);
+            return verifyPackageableTimed(cycleId, candidateTree);
         } finally {
             if (buildCostTracker != null) {
                 buildCostTracker.record(cycleId, "package-gate", (System.nanoTime() - t0) / 1_000_000L);
@@ -151,7 +160,10 @@ public class PackageGate {
      */
     public boolean declareEntryPointIfArchiveCannotRun() {
         if (!enabled || !buildExecutor.isEnabled()) return false;
-        String projectRoot = buildExecutor.resolveWorkingDir(fileBasePath);
+        return declareEntryPointIfArchiveCannotRun(buildExecutor.resolveWorkingDir(fileBasePath));
+    }
+
+    private boolean declareEntryPointIfArchiveCannotRun(String projectRoot) {
         if (projectRoot == null) return false;
         // T4-CQ: the build file of a project the operator has protected is not the loop's to edit.
         if (protectedPaths != null && protectedPaths.isProtected("pom.xml")) return false;
@@ -172,7 +184,7 @@ public class PackageGate {
         return projectRoot != null && RunnableJarGuarantee.entryPointDeclared(java.nio.file.Path.of(projectRoot));
     }
 
-    private Optional<String> verifyPackageableTimed(String cycleId) {
+    private Optional<String> verifyPackageableTimed(String cycleId, String candidateTree) {
         if (!enabled || !buildExecutor.isEnabled()) {
             return Optional.empty();
         }
@@ -200,12 +212,15 @@ public class PackageGate {
         // guard false completion #2 produced (an entry point pinned to a nonexistent class, the
         // manifest written unverified, ClassNotFoundException at launch). A repair that built its
         // own artifact would certify itself and step around exactly that check.
-        if (declareEntryPointIfArchiveCannotRun()) {
+        String tree = candidateTree == null ? buildExecutor.resolveWorkingDir(fileBasePath) : candidateTree;
+        if (declareEntryPointIfArchiveCannotRun(tree)) {
             log.debug("T4-DO: the repair above was applied immediately before this build, "
                     + "so this build consumes it");
         }
 
-        BuildOutcome outcome = buildExecutor.execute(fileBasePath, cycleId, packageCommand);
+        BuildOutcome outcome = candidateTree == null
+                ? buildExecutor.execute(fileBasePath, cycleId, packageCommand)
+                : buildExecutor.executeIn(tree, cycleId, packageCommand);
         log.info("T4-AN-8: package gate result={} (durationMs={})", outcome.result(), outcome.durationMs());
         if (outcome.result() == BuildResult.COMPILE_OK) reportBuildSucceeded(cycleId);
         if (behaviourLogger != null) {
@@ -227,11 +242,11 @@ public class PackageGate {
             if (outcome.result() != BuildResult.COMPILE_OK) {
                 return Optional.empty();
             }
-            Optional<String> declaredEntryPointFailure = verifyDeclaredEntryPointExists();
+            Optional<String> declaredEntryPointFailure = verifyDeclaredEntryPointExists(tree);
             if (declaredEntryPointFailure.isPresent()) {
                 return declaredEntryPointFailure;
             }
-            Optional<String> archiveFailure = verifyArchiveLaunchable();
+            Optional<String> archiveFailure = verifyArchiveLaunchable(tree);
             if (archiveFailure.isPresent()) {
                 return archiveFailure;
             }
@@ -255,9 +270,9 @@ public class PackageGate {
      * step's own search already verified an entry point exists, or packaging would have failed).
      * Best-effort like the rest of the gate: unreadable config = no answer, never a block.
      */
-    private Optional<String> verifyDeclaredEntryPointExists() {
+    private Optional<String> verifyDeclaredEntryPointExists(String tree) {
         try {
-            java.nio.file.Path buildDir = java.nio.file.Path.of(buildExecutor.resolveWorkingDir(fileBasePath));
+            java.nio.file.Path buildDir = java.nio.file.Path.of(tree);
             java.nio.file.Path buildConfig = buildDir.resolve("pom.xml");
             if (!java.nio.file.Files.isRegularFile(buildConfig)) return Optional.empty();
             var matcher = DECLARED_ENTRY_POINT.matcher(java.nio.file.Files.readString(buildConfig));
@@ -293,12 +308,12 @@ public class PackageGate {
      * The marker list is config data, not framework vocabulary (T4-BM discovery territory).
      * Best-effort like the rest of the gate: unreadable config/archive = no answer, never a block.
      */
-    private Optional<String> verifyArchiveLaunchable() {
+    private Optional<String> verifyArchiveLaunchable(String tree) {
         if (applicationPackagingMarkers == null || applicationPackagingMarkers.isBlank()) {
             return Optional.empty();
         }
         try {
-            java.nio.file.Path buildDir = java.nio.file.Path.of(buildExecutor.resolveWorkingDir(fileBasePath));
+            java.nio.file.Path buildDir = java.nio.file.Path.of(tree);
             java.nio.file.Path buildConfig = buildDir.resolve("pom.xml");
             if (!java.nio.file.Files.isRegularFile(buildConfig)) return Optional.empty();
             String configText = java.nio.file.Files.readString(buildConfig);

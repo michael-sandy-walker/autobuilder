@@ -320,9 +320,22 @@ public class BootGate {
     public BootObservation observeBootsAndServes(String cycleId, String specText,
                                                  List<String> behaviouralCriteria,
                                                  boolean allowModelFallback) {
+        return observeBootsAndServes(cycleId, specText, behaviouralCriteria, allowModelFallback, null);
+    }
+
+    /** Launches and measures the artifact built in the given candidate tree. */
+    public BootObservation observeBootsAndServesIn(
+            Path tree, String cycleId, String specText, List<String> behaviouralCriteria
+    ) {
+        return observeBootsAndServes(cycleId, specText, behaviouralCriteria, false, tree);
+    }
+
+    private BootObservation observeBootsAndServes(
+            String cycleId, String specText, List<String> behaviouralCriteria, boolean allowModelFallback, Path tree
+    ) {
         long t0 = System.nanoTime();
         try {
-            return observeTimed(cycleId, specText, behaviouralCriteria, allowModelFallback);
+            return observeTimed(cycleId, specText, behaviouralCriteria, allowModelFallback, tree);
         } finally {
             if (buildCostTracker != null) {
                 buildCostTracker.record(cycleId, "boot-gate", (System.nanoTime() - t0) / 1_000_000L);
@@ -356,11 +369,11 @@ public class BootGate {
 
     private BootObservation observeTimed(String cycleId, String specText,
                                                        List<String> behaviouralCriteria,
-                                                       boolean allowModelFallback) {
+                                                       boolean allowModelFallback, Path tree) {
         Evidence evidence = new Evidence();
         Optional<ClaimRefutation> refutation =
                 verifyBootsAndServesTimed(cycleId, specText, behaviouralCriteria,
-                        allowModelFallback, evidence);
+                        allowModelFallback, evidence, tree);
         // The launch evidence is kept as observed: servesCleanly() asks for the refutation as well, and
         // servesWithCriteriaOwnedElsewhere() reads a criterion refutation as the other claim it is.
         return new BootObservation(evidence.launchedAndServed,
@@ -371,7 +384,7 @@ public class BootGate {
     private Optional<ClaimRefutation> verifyBootsAndServesTimed(String cycleId, String specText,
                                                        List<String> behaviouralCriteria,
                                                        boolean allowModelFallback,
-                                                       Evidence evidence) {
+                                                       Evidence evidence, Path tree) {
         if (!enabled || !buildExecutor.isEnabled()) {
             return Optional.empty();
         }
@@ -383,7 +396,8 @@ public class BootGate {
         // producing "Unable to access jarfile ...": the gate blocked every completion attempt on
         // its own path bug, not a real defect. JUnit's @TempDir always hands back absolute paths,
         // so no unit test exercised this relative-path interaction.
-        Path workingDir = Path.of(buildExecutor.resolveWorkingDir(fileBasePath)).toAbsolutePath().normalize();
+        Path workingDir = (tree == null ? Path.of(buildExecutor.resolveWorkingDir(fileBasePath)) : tree)
+                .toAbsolutePath().normalize();
         Optional<Path> artifact = findPackagedArtifact(workingDir);
         if (artifact.isEmpty()) {
             log.info("T4-BV: no packaged artifact under {} — abstaining (packageability is the package gate's question)",

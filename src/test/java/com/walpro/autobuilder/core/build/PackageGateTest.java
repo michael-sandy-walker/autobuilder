@@ -59,6 +59,19 @@ class PackageGateTest {
     }
 
     @Test
+    void packagingAndEntryPointChecksUseTheExplicitCandidateTree() throws Exception {
+        Path candidate = Files.createDirectory(tempDir.resolve("candidate"));
+        Files.writeString(candidate.resolve("pom.xml"), "<project><mainClass>candidate.Missing</mainClass></project>");
+        when(buildExecutor.isEnabled()).thenReturn(true);
+        when(buildExecutor.executeIn(candidate.toString(), "isolated", "mvn package -DskipTests"))
+                .thenReturn(new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "mvn package -DskipTests", "isolated"));
+
+        assertThat(gate(true).verifyPackageableIn(candidate, "isolated"))
+                .hasValueSatisfying(reason -> assertThat(reason).contains("candidate.Missing"));
+        verify(buildExecutor, never()).execute(any(), any(), any());
+    }
+
+    @Test
     void packagingClean_returnsEmpty() {
         when(buildExecutor.isEnabled()).thenReturn(true);
         when(buildExecutor.execute(any(), any(), any()))

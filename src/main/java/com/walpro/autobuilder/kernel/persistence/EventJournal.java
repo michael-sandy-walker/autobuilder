@@ -3,6 +3,7 @@ package com.walpro.autobuilder.kernel.persistence;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -11,6 +12,9 @@ import java.util.UUID;
  * previous command ID and a revision conflict via {@link CommitResult}.
  */
 public interface EventJournal {
+
+    /** Returns the committed batch for a command ID, if any. */
+    Optional<CommitResult.Duplicate> findCommand(UUID commandId);
 
     CommitResult appendAtomically(
             UUID commandId,

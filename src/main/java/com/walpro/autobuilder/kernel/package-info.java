@@ -5,20 +5,19 @@
  * inputs after an adapter assigns domain identities and captures provenance.
  *
  * <h2>Command path</h2>
- * <p>A future submission service should load one
- * {@link com.walpro.autobuilder.kernel.state.KernelSnapshot}, establish runtime
- * authority, and check permissions, mandatory invariants and applicable policies
+ * <p>The submission service loads one
+ * {@link com.walpro.autobuilder.kernel.state.KernelSnapshot}, establishes runtime
+ * authority, and checks permissions, mandatory invariants and applicable policies
  * before dispatching to a fixed registry of typed handlers. A handler decides
  * the requested transition against that snapshot. Rejections carry violations.
  * Accepted decisions carry event payloads for the journal to append atomically
- * using the command ID and expected revision. Committed events would drive
- * state updates. An acceptance in memory alone grants no permission to write.
+ * using the command ID and expected revision. The state repository replays
+ * committed changes synchronously from a fixed revision-zero seed. An
+ * acceptance in memory alone grants no permission to write.
  *
- * <p>The prototype includes pieces of that path, including goal creation and
- * mutation acceptance handlers, a base-version invariant and a goal completion
- * evaluator. Dispatch, event reduction, durable persistence and the remaining
- * command flows still need wiring. Event records document the intended
- * vocabulary and may exist before their commands and handlers.
+ * <p>The executable paths cover goal creation, mutation proposal and mutation
+ * acceptance. The file journal and reducer support the events emitted by
+ * these handlers. Other event records describe future command flows.
  *
  * <h2>Legacy refactoring boundaries</h2>
  * <ul>

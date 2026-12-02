@@ -16,7 +16,8 @@
  * acceptance in memory alone grants no permission to write.
  *
  * <p>The executable paths cover goal creation, mutation proposal and mutation
- * acceptance. The file journal and reducer support the events emitted by
+ * acceptance, and reservations for independently evaluated integration
+ * proposals. The file journal and reducer support the events emitted by
  * these handlers. Other event records describe future command flows.
  *
  * <h2>Legacy refactoring boundaries</h2>

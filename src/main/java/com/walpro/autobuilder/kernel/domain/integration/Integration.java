@@ -1,18 +1,16 @@
 package com.walpro.autobuilder.kernel.domain.integration;
 
-import com.walpro.autobuilder.kernel.domain.mutation.*;
 import com.walpro.autobuilder.kernel.domain.artifact.*;
 
 import java.util.List;
 import java.util.Map;
 
 /**
- * Tracks application of an accepted mutation through reservation, execution and
+ * Tracks application of a synthesized proposal through reservation, execution and
  * verification, including states that require recovery.
  */
 public record Integration(
-        IntegrationId id,
-        MutationId mutationId,
+        IntegrationProposal proposal,
         IntegrationStatus status,
         List<ArtifactReservation> reservations,
         Map<ArtifactId, ArtifactReference> resultingArtifacts
@@ -23,5 +21,8 @@ public record Integration(
 
         resultingArtifacts =
                 Map.copyOf(resultingArtifacts);
+    }
+    public IntegrationId id() {
+        return proposal.id();
     }
 }

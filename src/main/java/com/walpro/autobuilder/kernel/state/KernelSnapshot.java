@@ -173,11 +173,7 @@ public record KernelSnapshot(
                                 || integration.status()
                                 == IntegrationStatus.RECOVERY_REQUIRED
                 )
-                .anyMatch(integration ->
-                        findMutation(integration.mutationId())
-                                .map(Mutation::goalId)
-                                .filter(goalId::equals)
-                                .isPresent()
-                );
+                .flatMap(integration -> integration.proposal().contributors().stream())
+                .anyMatch(id -> findMutation(id).map(Mutation::goalId).filter(goalId::equals).isPresent());
     }
 }

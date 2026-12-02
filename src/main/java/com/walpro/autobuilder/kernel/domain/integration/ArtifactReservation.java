@@ -4,6 +4,7 @@ import com.walpro.autobuilder.kernel.domain.artifact.*;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 
 import java.time.Instant;
+import java.util.Optional;
 
 /**
  * Records the expected base version and the executor’s exclusive claim for an
@@ -13,7 +14,7 @@ import java.time.Instant;
 public record ArtifactReservation(
         ArtifactId artifactId,
         IntegrationId integrationId,
-        ArtifactVersion expectedBaseVersion,
+        Optional<ArtifactVersion> expectedBaseVersion,
         ActorId reservedFor,
         long fencingToken,
         Instant expiresAt

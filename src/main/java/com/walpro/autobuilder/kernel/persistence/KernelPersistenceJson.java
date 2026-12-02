@@ -2,19 +2,29 @@ package com.walpro.autobuilder.kernel.persistence;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonSerializer;
+import com.fasterxml.jackson.databind.KeyDeserializer;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializerProvider;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChange;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.event.DomainEvent;
 import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
+import com.walpro.autobuilder.kernel.event.integration.IntegrationStarted;
 import com.walpro.autobuilder.kernel.event.mutation.MutationAccepted;
 import com.walpro.autobuilder.kernel.event.mutation.MutationProposed;
+
+import java.io.IOException;
 
 /** Explicit JSON types shared by the journal and observation files. */
 public final class KernelPersistenceJson {
@@ -25,14 +35,33 @@ public final class KernelPersistenceJson {
                 .disable(MapperFeature.AUTO_DETECT_IS_GETTERS)
                 .addModule(new Jdk8Module())
                 .addModule(new JavaTimeModule())
+                .addModule(artifactKeys())
                 .addMixIn(DomainEvent.class, StoredEvent.class)
                 .addMixIn(ArtifactChange.class, StoredArtifactChange.class)
                 .build();
     }
 
+    private static SimpleModule artifactKeys() {
+        var module = new SimpleModule("kernel-artifact-keys");
+        module.addKeySerializer(ArtifactId.class, new JsonSerializer<>() {
+            @Override
+            public void serialize(ArtifactId id, JsonGenerator output, SerializerProvider serializers) throws IOException {
+                output.writeFieldName(id.value().toString());
+            }
+        });
+        module.addKeyDeserializer(ArtifactId.class, new KeyDeserializer() {
+            @Override
+            public ArtifactId deserializeKey(String key, DeserializationContext context) {
+                return ArtifactId.of(key);
+            }
+        });
+        return module;
+    }
+
     @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "payloadType")
     @JsonSubTypes({
             @JsonSubTypes.Type(value = GoalCreated.class, name = "GoalCreated"),
+            @JsonSubTypes.Type(value = IntegrationStarted.class, name = "IntegrationStarted"),
             @JsonSubTypes.Type(value = MutationProposed.class, name = "MutationProposed"),
             @JsonSubTypes.Type(value = MutationAccepted.class, name = "MutationAccepted")
     })

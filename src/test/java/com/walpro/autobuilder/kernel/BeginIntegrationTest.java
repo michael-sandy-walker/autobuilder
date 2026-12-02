@@ -1,0 +1,146 @@
+package com.walpro.autobuilder.kernel;
+
+import com.walpro.autobuilder.capability.adapter.CandidateManifestCapture;
+import com.walpro.autobuilder.kernel.authority.AccessRequirement;
+import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
+import com.walpro.autobuilder.kernel.command.CommandMetadata;
+import com.walpro.autobuilder.kernel.command.integration.BeginIntegrationCommand;
+import com.walpro.autobuilder.kernel.decision.RejectionCode;
+import com.walpro.autobuilder.kernel.decision.SubmissionResult;
+import com.walpro.autobuilder.kernel.decision.Violation;
+import com.walpro.autobuilder.kernel.domain.artifact.Artifact;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactType;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChangeSet;
+import com.walpro.autobuilder.kernel.domain.authority.*;
+import com.walpro.autobuilder.kernel.domain.evidence.*;
+import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
+import com.walpro.autobuilder.kernel.domain.goal.GoalId;
+import com.walpro.autobuilder.kernel.domain.integration.IntegrationId;
+import com.walpro.autobuilder.kernel.domain.integration.IntegrationProposal;
+import com.walpro.autobuilder.kernel.domain.mutation.*;
+import com.walpro.autobuilder.kernel.domain.policy.RegisteredPolicyEngine;
+import com.walpro.autobuilder.kernel.handler.integration.BeginIntegrationHandler;
+import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
+import com.walpro.autobuilder.kernel.persistence.FileContentStore;
+import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
+import com.walpro.autobuilder.kernel.state.KernelSnapshot;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class BeginIntegrationTest {
+    @TempDir
+    Path directory;
+
+    private final ActorId actor = ActorId.random();
+    private final Instant time = Instant.EPOCH.plusSeconds(10);
+    private final AuthorityContext authority = new AuthorityContext(actor, time, "test session");
+    private final GoalId goal = GoalId.random();
+    private final MutationId first = MutationId.random();
+    private final MutationId second = MutationId.random();
+    private final MutationId other = MutationId.random();
+    private final EvidenceId evidenceId = EvidenceId.random();
+
+    @Test
+    void reservesExactSynthesisAcrossReopenAndRejectsAnOverlappingProposal() {
+        var fixture = fixture();
+        var proposal = new IntegrationProposal(
+                IntegrationId.random(), Set.of(first, second), fixture.changes(), Set.of(evidenceId)
+        );
+        var kernel = kernel(fixture.seed(), true);
+        var command = command(0, proposal);
+
+        assertThat(kernel.submit(command, authority)).isInstanceOf(SubmissionResult.Committed.class);
+        var reopened = kernel(fixture.seed(), true);
+        var state = reopened.snapshot();
+        assertThat(state.integrations().get(proposal.id()).proposal()).isEqualTo(proposal);
+        assertThat(state.mutations().get(first).status()).isEqualTo(MutationStatus.INTEGRATING);
+        assertThat(state.mutations().get(second).status()).isEqualTo(MutationStatus.INTEGRATING);
+        assertThat(state.hasPendingIntegrations(goal)).isTrue();
+        assertThat(state.reservations().values()).hasSize(2).allSatisfy(reservation -> {
+            assertThat(reservation.integrationId()).isEqualTo(proposal.id());
+            assertThat(reservation.fencingToken()).isEqualTo(1);
+        });
+        assertThat(state.artifacts()).isEqualTo(fixture.seed().artifacts());
+        assertThat(((SubmissionResult.Committed) reopened.submit(command, authority)).duplicate()).isTrue();
+
+        var overlap = new IntegrationProposal(IntegrationId.random(), Set.of(other), fixture.changes(), Set.of(evidenceId));
+        assertThat(rejection(reopened.submit(command(1, overlap), authority))).isEqualTo(RejectionCode.ARTIFACT_RESERVED);
+        assertThat(reopened.snapshot()).isEqualTo(state);
+    }
+
+    @Test
+    void refusesToReserveAnUnverifiedSynthesisDespiteAcceptedContributors() {
+        var fixture = fixture();
+        var proposal = new IntegrationProposal(
+                IntegrationId.random(), Set.of(first, second), fixture.changes(), Set.of(evidenceId)
+        );
+        var kernel = kernel(fixture.seed(), false);
+
+        assertThat(rejection(kernel.submit(command(0, proposal), authority))).isEqualTo(RejectionCode.INSUFFICIENT_EVIDENCE);
+        assertThat(kernel.snapshot()).isEqualTo(fixture.seed());
+    }
+
+    private KernelSubmissionService kernel(KernelSnapshot seed, boolean verified) {
+        var grant = seed.authorityGrants().values().iterator().next();
+        var resource = grant.scope().resources().iterator().next();
+        return new KernelSubmissionService(seed, new FileEventJournal(directory.resolve("journal.json")),
+                new AuthorityVerifier((command, snapshot) ->
+                        Optional.of(List.of(new AccessRequirement(grant.permission(), resource)))),
+                new InvariantEngine(List.of()), new RegisteredPolicyEngine(List.of()),
+                List.of(new BeginIntegrationHandler((proposal, snapshot, context) -> verified ? List.of()
+                        : List.of(new Violation(RejectionCode.INSUFFICIENT_EVIDENCE, "Synthesis not verified", Map.of())))));
+    }
+
+    private Fixture fixture() {
+        var project = UUID.randomUUID();
+        var capture = new CandidateManifestCapture(new FileContentStore(directory.resolve("content")));
+        var baseline = capture.captureBaseline(project, "file", new byte[]{0}, actor, time);
+        var before = Map.of("file", baseline);
+        var artifact = new Artifact(baseline.reference().id(), new ArtifactType("test", "file", 1),
+                "file", Optional.of(baseline.reference().version()), Map.of());
+        var firstChanges = capture.capture(project, before, Map.of("file", new byte[]{1}), actor, time).orElseThrow();
+        var secondChanges = capture.capture(project, before, Map.of("file", new byte[]{2}), actor, time).orElseThrow();
+        var synthesis = capture.capture(project, before, Map.of("file", new byte[]{3}, "new", new byte[]{4}), actor, time)
+                .orElseThrow();
+        var evidence = new Evidence(evidenceId, new EvidenceType("test", "report", 1),
+                new EvidenceSubject.GoalSubject(goal), Map.of(), actor, Optional.empty(), baseline.content(), time);
+        var grantId = GrantId.random();
+        var grant = new AuthorityGrant(grantId, actor, actor, new Permission("test", "integrate"),
+                new ResourceScope(Set.of(new ResourceReference("test", "project"))), Instant.EPOCH, Instant.MAX);
+        var seed = new KernelSnapshot(0, Map.of(), Set.of(), Map.of(artifact.id(), artifact),
+                Map.of(first, accepted(first, firstChanges), second, accepted(second, secondChanges),
+                        other, accepted(other, firstChanges)),
+                Map.of(evidenceId, evidence), List.of(), List.of(), Map.of(), Map.of(), Map.of(), Map.of(),
+                Map.of(actor, new Actor(actor, "executor", ActorType.SERVICE, Set.of(), true)),
+                Map.of(grantId, grant), Set.of());
+        return new Fixture(seed, synthesis);
+    }
+
+    private Mutation accepted(MutationId id, ArtifactChangeSet changes) {
+        var proposal = new MutationProposal(id, goal, ExecutionAttemptId.random(), actor, changes, "candidate", time);
+        return new Mutation(proposal, MutationStatus.ACCEPTED, Optional.of(
+                new MutationAcceptance(actor, Set.of(evidenceId), Set.of(), "accepted", time)
+        ));
+    }
+
+    private BeginIntegrationCommand command(long revision, IntegrationProposal proposal) {
+        return new BeginIntegrationCommand(new CommandMetadata(UUID.randomUUID(), UUID.randomUUID(), null, revision, time),
+                proposal, time.plusSeconds(60));
+    }
+
+    private RejectionCode rejection(SubmissionResult result) {
+        return ((SubmissionResult.Denied) result).rejection().code();
+    }
+
+    private record Fixture(KernelSnapshot seed, ArtifactChangeSet changes) {}
+}

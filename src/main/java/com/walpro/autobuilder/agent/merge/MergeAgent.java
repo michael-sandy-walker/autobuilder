@@ -3,6 +3,7 @@ package com.walpro.autobuilder.agent.merge;
 import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.agent.merge.model.FileVariant;
+import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
 import com.walpro.autobuilder.core.build.BuildExecutor;
@@ -112,6 +113,9 @@ public class MergeAgent implements ExecutionAgent {
     @Setter
     @Autowired(required = false)
     private com.walpro.autobuilder.core.build.TestRunGate testRunGate;
+
+    @Autowired(required = false)
+    private LegacyMergeObserver kernelMergeObserver;
 
     private static final String AGENT_ID = "StaticMergeAgent";
 
@@ -331,6 +335,12 @@ public class MergeAgent implements ExecutionAgent {
         // T1-DX: track whether this cycle was rolled back so the trailer skips
         // markCyclesAsMerged + clears state instead of reporting phantom progress.
         boolean rolledBackThisCycle = false;
+        LegacyMergeObserver.Staged kernelStaged = null;
+        if (kernelMergeObserver != null) {
+            kernelStaged = kernelMergeObserver.staged(context, originalContents, newlyAddedPaths,
+                    successfullyMergedPaths, deletedInMerge, contributingCyclesAccumulated).orElse(null);
+        }
+        BuildOutcome observedMergeBuild = null;
 
         // T4-AN-1: post-merge compile gate. Only invoke when something was actually written —
         // running the build on a SKIPPED merge would just re-validate the prior state.
@@ -338,6 +348,7 @@ public class MergeAgent implements ExecutionAgent {
             // T1-DW: capture previous outcome BEFORE overwriting — rollback condition needs it.
             BuildOutcome previousBuildOutcome = context.buildOutcome();
             BuildOutcome buildOutcome = buildExecutor.execute(fileBasePath, context.cycleName());
+            observedMergeBuild = buildOutcome;
             log.info("MergeAgent T4-AN-1: post-merge build result={} ({} paths merged)",
                     buildOutcome.result(), successfullyMergedPaths.size());
             if (buildOutcome.result() == BuildResult.COMPILE_OK) reportBuildSucceeded(context.cycleName());
@@ -445,6 +456,10 @@ public class MergeAgent implements ExecutionAgent {
                 // T1-DU/T4-BZ-2: no stored BUILD_BROKEN to clear — DerivedFacts.buildBroken
                 // reads the buildOutcome this branch just observed as COMPILE_OK.
             }
+        }
+
+        if (kernelStaged != null) {
+            kernelMergeObserver.completed(context, kernelStaged, observedMergeBuild, rolledBackThisCycle);
         }
 
         // T1-DX: on the rollback path, skip markCyclesAsMerged (the cycle did NOT merge)

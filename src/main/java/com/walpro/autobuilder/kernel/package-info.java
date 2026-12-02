@@ -33,6 +33,10 @@
  * matched observation. The initial comparison checks for a successful
  * probe, a positive model opinion and the absence of a structural defect
  * veto. Disagreements are recorded alongside the observation.
+ * Merge observations separately record contributing legacy cycles,
+ * synthesized bytes at the build boundary, and any changes remaining after
+ * the legacy gate and rollback. A staged record can exist without an outcome
+ * if the run stopped before observation finished.
  *
  * <ul>
  *   <li>Keep agent selection in {@code AdaptiveExecutionEngine}. Adapt planning

@@ -28,7 +28,11 @@
  * The evaluation observer records the compile report, model opinion,
  * heuristic opinions and legacy verdict when the initial candidate, staged
  * output and evaluation diff agree. These records are observations for
- * comparison, with no authority over the legacy decision.
+ * comparison, with no authority over the legacy decision. A separate
+ * journal runs the kernel's proposal and acceptance handlers against each
+ * matched observation. The initial comparison checks for a successful
+ * probe, a positive model opinion and the absence of a structural defect
+ * veto. Disagreements are recorded alongside the observation.
  *
  * <ul>
  *   <li>Keep agent selection in {@code AdaptiveExecutionEngine}. Adapt planning

@@ -38,10 +38,14 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class LegacyEvaluationObserver {
     private final FileService files;
     private final LegacyCandidateObserver candidates;
+    private final LegacyShadowAcceptance comparison;
 
-    public LegacyEvaluationObserver(FileService files, LegacyCandidateObserver candidates) {
+    public LegacyEvaluationObserver(
+            FileService files, LegacyCandidateObserver candidates, LegacyShadowAcceptance comparison
+    ) {
         this.files = files;
         this.candidates = candidates;
+        this.comparison = comparison;
     }
 
     /** Recheck the proposal and its base before the compile probe can stage it. */
@@ -81,7 +85,9 @@ public class LegacyEvaluationObserver {
 
             var observation = new Observation(UUID.randomUUID(), candidate.id(), context.cycleName(),
                     Instant.now(), probe.outcome(), modelOutcome, opinions, verdict);
-            candidates.writeObservation(directory.resolve("evaluation-" + observation.id() + ".json"), observation);
+            var report = directory.resolve("evaluation-" + observation.id() + ".json");
+            candidates.writeObservation(report, observation);
+            comparison.compare(candidate, observation, report);
             return Optional.of(observation.id());
         } catch (IOException | RuntimeException e) {
             log.warn("Unable to capture kernel evaluation for cycle {}: {}", context.cycleName(), e.toString());

@@ -36,7 +36,7 @@ import java.util.UUID;
  */
 public final class CandidateManifestCapture {
 
-    private static final ArtifactType FILE = new ArtifactType("autobuilder", "project-file", 1);
+    static final ArtifactType FILE_TYPE = new ArtifactType("autobuilder", "project-file", 1);
 
     private final ContentStore contentStore;
 
@@ -88,7 +88,7 @@ public final class CandidateManifestCapture {
             }
             var next = revision(id, previous, content, author, capturedAt);
             if (previous == null) {
-                changes.add(new ArtifactCreation(new Artifact(id, FILE, path, Optional.empty(), Map.of()), next));
+                changes.add(new ArtifactCreation(new Artifact(id, FILE_TYPE, path, Optional.empty(), Map.of()), next));
             } else {
                 changes.add(new ArtifactModification(previous.reference(), next));
             }

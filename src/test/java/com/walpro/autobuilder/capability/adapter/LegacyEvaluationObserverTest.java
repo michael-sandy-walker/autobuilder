@@ -44,7 +44,7 @@ class LegacyEvaluationObserverTest {
         Files.writeString(project.resolve("mutations/cycle-1/file.txt"), "after");
         var files = new FileService(project.toString(), new ObjectMapper());
         var candidates = new LegacyCandidateObserver(files);
-        observer = new LegacyEvaluationObserver(files, candidates);
+        observer = new LegacyEvaluationObserver(files, candidates, new LegacyShadowAcceptance(candidates));
 
         context = CycleContextData.builder()
                 .cycleName("cycle-1")
@@ -72,6 +72,17 @@ class LegacyEvaluationObserverTest {
         assertThat(report.build()).isEqualTo(build);
         assertThat(report.modelOutcome()).isEqualTo(model);
         assertThat(report.verdict()).isEqualTo(MutationAcceptanceState.REJECTED);
+        var comparison = KernelPersistenceJson.createMapper().readValue(
+                project.resolve("meta/kernel-shadow/comparison-" + id + ".json").toFile(),
+                LegacyShadowAcceptance.Comparison.class
+        );
+        assertThat(comparison.kernelAccepted()).isTrue();
+        assertThat(comparison.disagrees()).isTrue();
+        var journal = new com.walpro.autobuilder.kernel.persistence.FileEventJournal(
+                project.resolve("meta/kernel-shadow/decision-events-" + id + ".json")
+        );
+        assertThat(journal.readAfter(0, 10)).extracting(event -> event.eventType())
+                .containsExactly("MutationProposed", "MutationAccepted");
         assertThat(Files.readString(project.resolve("output/file.txt"))).isEqualTo("after");
     }
 
@@ -90,6 +101,27 @@ class LegacyEvaluationObserverTest {
                 MutationAcceptanceState.ACCEPTED)).isEmpty();
         assertThat(observer.record(candidate, context, new ProbeResult(build, null), model, List.of(),
                 MutationAcceptanceState.ACCEPTED)).isEmpty();
+    }
+
+    @Test
+    void reportsADeterministicDefectAsAShadowRejectionEvenIfLegacyAccepted() throws Exception {
+        var candidate = observer.beforeProbe(context).orElseThrow();
+        Files.writeString(project.resolve("output/file.txt"), "after");
+        var defect = com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion.ofDefectWithScore(
+                "defect", 0.9, MutationAcceptanceState.REJECTED, GoalProgressState.NOT_EVALUATED,
+                "reported defect", 0.2
+        );
+        var id = observer.record(candidate, context, stagedProbe(), model, List.of(defect),
+                MutationAcceptanceState.ACCEPTED).orElseThrow();
+
+        var comparison = KernelPersistenceJson.createMapper().readValue(
+                project.resolve("meta/kernel-shadow/comparison-" + id + ".json").toFile(),
+                LegacyShadowAcceptance.Comparison.class
+        );
+        assertThat(comparison.kernelAccepted()).isFalse();
+        assertThat(comparison.disagrees()).isTrue();
+        assertThat(comparison.violations()).extracting(violation -> violation.message()).containsExactly("reported defect");
+        assertThat(Files.readString(project.resolve("output/file.txt"))).isEqualTo("after");
     }
 
     private ProbeResult stagedProbe() {

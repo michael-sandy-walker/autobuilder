@@ -20,6 +20,12 @@
  * these handlers. Other event records describe future command flows.
  *
  * <h2>Legacy refactoring boundaries</h2>
+ * <p>Enable passive evolution capture with
+ * {@code autobuilder.kernel.shadow-enabled=true}. Each successful capture
+ * records an observation and content blobs under {@code meta/kernel-shadow}
+ * in the selected project. Project identity is scoped to its canonical root
+ * and legacy baselines are reconstructed from observed output bytes.
+ *
  * <ul>
  *   <li>Keep agent selection in {@code AdaptiveExecutionEngine}. Adapt planning
  *       proposals from {@code PlannerAgent} and lifecycle operations in

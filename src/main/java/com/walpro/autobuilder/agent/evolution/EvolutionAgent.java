@@ -6,6 +6,7 @@ import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffService;
+import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.core.build.BlockerTypes;
 import com.walpro.autobuilder.protocol.evolution.CompileDiagnosticPromptBlock;
 import com.walpro.autobuilder.protocol.evolution.EvolutionProtocolContract;
@@ -62,6 +63,9 @@ public class EvolutionAgent implements ExecutionAgent {
     @Autowired(required = false)
     private BehaviourLogger behaviourLogger;
 
+    @Autowired(required = false)
+    private LegacyCandidateObserver kernelCandidateObserver;
+
     @Override
     public CycleContextData execute(CycleContextData context) {
         log.info("Executing agent (role={})", role());
@@ -108,7 +112,7 @@ public class EvolutionAgent implements ExecutionAgent {
     private CycleContextData runEvolution(CycleContextData context,
                                           boolean divergent,
                                           String logPrefix) throws IOException {
-        context = ensureAttemptId(context);
+        context = ensureAttemptId(context).withKernelCandidateObservationId(null);
 
         // T2-DT: evaluate the compile-diagnostic steering block against the pre-evolve context
         // so the signal/event reflect what the prompt actually contained. Both the block render
@@ -214,6 +218,10 @@ public class EvolutionAgent implements ExecutionAgent {
             context = context.withProjectDiff(diff);
 
             recordEvolutionAttempt(context, divergent);
+            if (changed && kernelCandidateObserver != null) {
+                var observation = kernelCandidateObserver.observe(context);
+                context = context.withKernelCandidateObservationId(observation.orElse(null));
+            }
         } catch (IOException e) {
             log.error("Failed to apply mutations", e);
             return context;

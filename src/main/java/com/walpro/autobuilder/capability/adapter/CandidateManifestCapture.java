@@ -50,6 +50,13 @@ public final class CandidateManifestCapture {
         return new ArtifactId(UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)));
     }
 
+    /** Assigns a reproducible initial revision to bytes observed in a legacy output tree. */
+    public ArtifactRevision captureBaseline(
+            UUID projectId, String path, byte[] bytes, ActorId observer, Instant at
+    ) {
+        return revision(artifactId(projectId, path), null, store(bytes), observer, at);
+    }
+
     /**
      * Both maps represent the same tracked scope. A path missing from the
      * candidate map is a deletion. Identical bytes produce no change.
@@ -75,8 +82,7 @@ public final class CandidateManifestCapture {
                 continue;
             }
 
-            var bytes = candidate.get(path);
-            var content = contentStore.store(new ByteArrayInputStream(bytes), "application/octet-stream");
+            var content = store(candidate.get(path));
             if (previous != null && previous.content().id().equals(content.id())) {
                 continue;
             }
@@ -88,6 +94,10 @@ public final class CandidateManifestCapture {
             }
         }
         return changes.isEmpty() ? Optional.empty() : Optional.of(new ArtifactChangeSet(changes));
+    }
+
+    private ContentReference store(byte[] bytes) {
+        return contentStore.store(new ByteArrayInputStream(bytes), "application/octet-stream");
     }
 
     private ArtifactRevision revision(

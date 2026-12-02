@@ -4,6 +4,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import com.walpro.autobuilder.agent.analysis.model.AnalysisOutcome;
 import com.walpro.autobuilder.agent.evaluation.EvaluationInterpreter.InterpretationResult;
@@ -98,6 +101,8 @@ public record CycleContextData(
         PlannerOutcome lastPlannerOutcome,
         AnalysisOutcome lastAnalysisOutcome,
         String lastAttemptId,
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        UUID kernelCandidateObservationId,
         String parentAttemptId,
 
         // Merge

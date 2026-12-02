@@ -1,0 +1,48 @@
+package com.walpro.autobuilder.kernel.persistence;
+
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChange;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
+import com.walpro.autobuilder.kernel.event.DomainEvent;
+import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
+import com.walpro.autobuilder.kernel.event.mutation.MutationAccepted;
+import com.walpro.autobuilder.kernel.event.mutation.MutationProposed;
+
+/** Explicit JSON types shared by the journal and observation files. */
+public final class KernelPersistenceJson {
+    private KernelPersistenceJson() {}
+
+    public static ObjectMapper createMapper() {
+        return JsonMapper.builder()
+                .disable(MapperFeature.AUTO_DETECT_IS_GETTERS)
+                .addModule(new Jdk8Module())
+                .addModule(new JavaTimeModule())
+                .addMixIn(DomainEvent.class, StoredEvent.class)
+                .addMixIn(ArtifactChange.class, StoredArtifactChange.class)
+                .build();
+    }
+
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "payloadType")
+    @JsonSubTypes({
+            @JsonSubTypes.Type(value = GoalCreated.class, name = "GoalCreated"),
+            @JsonSubTypes.Type(value = MutationProposed.class, name = "MutationProposed"),
+            @JsonSubTypes.Type(value = MutationAccepted.class, name = "MutationAccepted")
+    })
+    private interface StoredEvent {}
+
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "changeType")
+    @JsonSubTypes({
+            @JsonSubTypes.Type(value = ArtifactCreation.class, name = "creation"),
+            @JsonSubTypes.Type(value = ArtifactModification.class, name = "modification"),
+            @JsonSubTypes.Type(value = ArtifactDeletion.class, name = "deletion")
+    })
+    private interface StoredArtifactChange {}
+}

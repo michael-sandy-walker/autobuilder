@@ -1,0 +1,18 @@
+package com.walpro.autobuilder.kernel.domain.mutation;
+
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChangeSet;
+import com.walpro.autobuilder.kernel.domain.authority.ActorId;
+import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
+import com.walpro.autobuilder.kernel.domain.goal.GoalId;
+
+import java.time.Instant;
+
+public record MutationProposal(
+        MutationId id,
+        GoalId goalId,
+        ExecutionAttemptId attemptId,
+        ActorId proposer,
+        ArtifactChangeSet changeSet,
+        String rationale,
+        Instant proposedAt
+) {}

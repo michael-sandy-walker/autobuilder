@@ -1,0 +1,35 @@
+package com.walpro.autobuilder.kernel.domain.goal;
+
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
+import com.walpro.autobuilder.kernel.domain.artifact.VersionId;
+import com.walpro.autobuilder.kernel.domain.authority.ActorId;
+import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
+
+import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+public record CriterionAssessment(
+        UUID assessmentId,
+        GoalId goalId,
+        CriterionId criterionId,
+        String criterionSpecificationDigest,
+        AssessmentOutcome outcome,
+        Map<ArtifactId, VersionId> evaluatedVersions,
+        Set<EvidenceId> supportingEvidence,
+        CapabilityReference evaluator,
+        ActorId assessor,
+        String explanation,
+        Instant assessedAt
+) {
+
+    public CriterionAssessment {
+        evaluatedVersions =
+                Map.copyOf(evaluatedVersions);
+
+        supportingEvidence =
+                Set.copyOf(supportingEvidence);
+    }
+}

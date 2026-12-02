@@ -10,6 +10,8 @@ import com.walpro.autobuilder.analysis.heuristic.NegotiationResult;
 import com.walpro.autobuilder.analysis.problem.ProblemDetector;
 import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
+import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
 import com.walpro.autobuilder.core.build.BlockerTypes;
 import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeService;
@@ -60,6 +62,9 @@ public class EvaluationAgent implements ExecutionAgent {
     @org.springframework.beans.factory.annotation.Value("${autobuilder.evaluation.relay-evaluator-diagnosis:true}")
     private boolean relayEvaluatorDiagnosis = true;
 
+
+    @Autowired(required = false)
+    private LegacyEvaluationObserver kernelEvaluationObserver;
 
     private final EvaluationLLMAdapter evaluationAdapter;
     private final ScoringService scoringService;
@@ -298,7 +303,11 @@ public class EvaluationAgent implements ExecutionAgent {
         // COMPILE_ERROR the probe restored the working tree; we short-circuit to REJECTED
         // without paying for an LLM call.
         CompileProbeService.ProbeResult probeResult = null;
+        LegacyCandidateObserver.Observation kernelCandidate = null;
         if (!fingerprintUnchanged) {
+            if (kernelEvaluationObserver != null) {
+                kernelCandidate = kernelEvaluationObserver.beforeProbe(context).orElse(null);
+            }
             probeResult = compileProbeService.probe(context);
             // T4-BD: thread the probe outcome onto context so downstream consumers
             // (BuildResultPromptBlock fallback, CompileDiagnosticPromptBlock,
@@ -572,6 +581,11 @@ public class EvaluationAgent implements ExecutionAgent {
                 rejectedProposalLedger.recordRejection(context.lastEvolutionFingerprint(),
                         treeStateOf(context), recorded, context.currentSubGoalId());
             }
+        }
+
+        if (kernelCandidate != null) {
+            kernelEvaluationObserver.record(kernelCandidate, context, probeResult,
+                    evaluatorWritten, negotiationResult.allOpinions(), result.mutationState());
         }
 
         // T1-DC: emit ROLE_MERGE on ACCEPTED so the merge agent in the signal-driven loop

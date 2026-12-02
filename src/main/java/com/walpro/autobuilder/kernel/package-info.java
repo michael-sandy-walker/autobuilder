@@ -25,6 +25,10 @@
  * records an observation and content blobs under {@code meta/kernel-shadow}
  * in the selected project. Project identity is scoped to its canonical root
  * and legacy baselines are reconstructed from observed output bytes.
+ * The evaluation observer records the compile report, model opinion,
+ * heuristic opinions and legacy verdict when the initial candidate, staged
+ * output and evaluation diff agree. These records are observations for
+ * comparison, with no authority over the legacy decision.
  *
  * <ul>
  *   <li>Keep agent selection in {@code AdaptiveExecutionEngine}. Adapt planning

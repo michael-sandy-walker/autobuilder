@@ -43,75 +43,74 @@ public class LegacyCandidateObserver {
     }
 
     public Optional<UUID> observe(CycleContextData context) {
-        String goal = context.currentSubGoalId() != null ? context.currentSubGoalId() : context.currentGoalId();
-        if (context.evolutionOutcome() == null || context.cycleName() == null
-                || context.lastAttemptId() == null || goal == null) {
-            return Optional.empty();
-        }
         try {
-            var root = files.getRootDir().toRealPath();
-            var output = files.resolveSecurePath(context.outputPath()).toRealPath();
-            var staging = files.resolveSecurePath("mutations/" + context.cycleName()).toRealPath();
-            if (!output.startsWith(root) || !staging.startsWith(root)) {
-                throw new IOException("Candidate trees must be inside the project");
-            }
-            var directory = files.resolveSecurePath(STORAGE_PATH);
-            // Reject symlinked storage before it can create files outside the project.
-            verifyStoragePath(root, directory);
-            var project = UUID.nameUUIDFromBytes(root.toString().getBytes(UTF_8));
-            var actor = new ActorId(UUID.nameUUIDFromBytes((project + ":legacy-evolution").getBytes(UTF_8)));
-            var capture = new CandidateManifestCapture(new FileContentStore(directory.resolve("content")));
-            var createdAt = Instant.now();
-
-            var candidate = new LinkedHashMap<String, byte[]>();
-            for (var write : context.evolutionOutcome().addedOrChangedFiles()) {
-                candidate.put(write.path(), write.content().getBytes(UTF_8));
-            }
-            var paths = new TreeSet<>(candidate.keySet());
-            for (var deletion : context.evolutionOutcome().deletedFiles()) {
-                paths.add(deletion);
-                candidate.remove(deletion);
-            }
-
-            var baseRevisions = new HashMap<String, ArtifactRevision>();
-            for (String path : paths) {
-                capture.artifactId(project, path); // Validate before reading either tree.
-                readFile(output, path).ifPresent(bytes -> baseRevisions.put(
-                        path, capture.captureBaseline(project, path, bytes, actor, createdAt)
-                ));
-                if (candidate.containsKey(path)
-                        && readFile(staging, path).filter(bytes -> Arrays.equals(bytes, candidate.get(path))).isEmpty()) {
-                    throw new IOException("Staged content differs from the proposed write at " + path);
-                }
-            }
-
-            var changes = capture.capture(project, baseRevisions, candidate, actor, createdAt);
-            if (changes.isEmpty()) {
+            var observation = inspect(context, UUID.randomUUID(), Instant.now());
+            if (observation.isEmpty()) {
                 return Optional.empty();
             }
-
-            var id = UUID.randomUUID();
-            writeObservation(directory, new Observation(
-                    id, project, goal, context.lastAttemptId(), createdAt, baseRevisions, changes.get()
-            ));
-            return Optional.of(id);
+            var value = observation.get();
+            writeObservation(storageDirectory().resolve(value.id() + ".json"), value);
+            return Optional.of(value.id());
         } catch (IOException | RuntimeException e) {
             log.warn("Unable to capture kernel candidate for cycle {}: {}", context.cycleName(), e.toString());
             return Optional.empty();
         }
     }
 
+    Optional<Observation> inspect(CycleContextData context, UUID id, Instant createdAt) throws IOException {
+        String goal = context.currentSubGoalId() != null ? context.currentSubGoalId() : context.currentGoalId();
+        if (context.evolutionOutcome() == null || context.cycleName() == null
+                || context.lastAttemptId() == null || goal == null) {
+            return Optional.empty();
+        }
+        var root = files.getRootDir().toRealPath();
+        var output = files.resolveSecurePath(context.outputPath()).toRealPath();
+        var staging = files.resolveSecurePath("mutations/" + context.cycleName()).toRealPath();
+        if (!output.startsWith(root) || !staging.startsWith(root)) {
+            throw new IOException("Candidate trees must be inside the project");
+        }
+        var directory = storageDirectory();
+        var project = UUID.nameUUIDFromBytes(root.toString().getBytes(UTF_8));
+        var actor = new ActorId(UUID.nameUUIDFromBytes((project + ":legacy-evolution").getBytes(UTF_8)));
+        var capture = new CandidateManifestCapture(new FileContentStore(directory.resolve("content")));
+
+        var candidate = new LinkedHashMap<String, byte[]>();
+        for (var write : context.evolutionOutcome().addedOrChangedFiles()) {
+            candidate.put(write.path(), write.content().getBytes(UTF_8));
+        }
+        var paths = new TreeSet<>(candidate.keySet());
+        for (var deletion : context.evolutionOutcome().deletedFiles()) {
+            paths.add(deletion);
+            candidate.remove(deletion);
+        }
+
+        var baseRevisions = new HashMap<String, ArtifactRevision>();
+        for (String path : paths) {
+            capture.artifactId(project, path); // Validate before reading either tree.
+            readFile(output, path).ifPresent(bytes -> baseRevisions.put(
+                    path, capture.captureBaseline(project, path, bytes, actor, createdAt)
+            ));
+            if (candidate.containsKey(path)
+                    && readFile(staging, path).filter(bytes -> Arrays.equals(bytes, candidate.get(path))).isEmpty()) {
+                throw new IOException("Staged content differs from the proposed write at " + path);
+            }
+        }
+
+        return capture.capture(project, baseRevisions, candidate, actor, createdAt)
+                .map(changes -> new Observation(
+                        id, project, goal, context.lastAttemptId(), createdAt, baseRevisions, changes
+                ));
+    }
+
     public Optional<Observation> load(UUID id) throws IOException {
-        var directory = files.resolveSecurePath(STORAGE_PATH);
-        verifyStoragePath(files.getRootDir().toRealPath(), directory);
         try {
-            return Optional.of(json.readValue(Files.readAllBytes(directory.resolve(id + ".json")), Observation.class));
+            return Optional.of(json.readValue(Files.readAllBytes(storageDirectory().resolve(id + ".json")), Observation.class));
         } catch (NoSuchFileException ignored) {
             return Optional.empty();
         }
     }
 
-    private Optional<byte[]> readFile(Path tree, String path) throws IOException {
+    Optional<byte[]> readFile(Path tree, String path) throws IOException {
         try {
             var real = tree.resolve(path).toRealPath();
             if (!real.startsWith(tree) || !Files.readAttributes(real, BasicFileAttributes.class).isRegularFile()) {
@@ -123,8 +122,9 @@ public class LegacyCandidateObserver {
         }
     }
 
-    private void verifyStoragePath(Path root, Path directory) throws IOException {
-        var current = root;
+    Path storageDirectory() throws IOException {
+        var directory = files.resolveSecurePath(STORAGE_PATH);
+        var current = files.getRootDir().toRealPath();
         for (var segment : files.getRootDir().relativize(directory)) {
             current = current.resolve(segment);
             if (Files.isSymbolicLink(current)) {
@@ -134,14 +134,16 @@ public class LegacyCandidateObserver {
         if (Files.isSymbolicLink(current.resolve("content"))) {
             throw new IOException("Symbolic link in kernel content storage");
         }
+        return directory;
     }
 
-    private void writeObservation(Path directory, Observation observation) throws IOException {
+    void writeObservation(Path destination, Object observation) throws IOException {
+        var directory = destination.getParent();
         Files.createDirectories(directory);
-        var temp = Files.createTempFile(directory, "candidate-", ".tmp");
+        var temp = Files.createTempFile(directory, "shadow-", ".tmp");
         try {
             json.writeValue(temp.toFile(), observation);
-            Files.move(temp, directory.resolve(observation.id() + ".json"), ATOMIC_MOVE);
+            Files.move(temp, destination, ATOMIC_MOVE);
         } finally {
             Files.deleteIfExists(temp);
         }

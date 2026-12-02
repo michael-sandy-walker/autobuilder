@@ -74,7 +74,7 @@ public final class BeginIntegrationHandler implements CommandHandler<BeginIntegr
                 context.actor(), fencingToken, command.expiresAt()
         )).toList();
         return Accepted.of(new IntegrationStarted(new Integration(
-                proposal, IntegrationStatus.IN_PROGRESS, reservations, Map.of(), Optional.empty()
+                proposal, IntegrationStatus.IN_PROGRESS, reservations, Map.of(), Optional.empty(), Optional.empty()
         )));
     }
 }

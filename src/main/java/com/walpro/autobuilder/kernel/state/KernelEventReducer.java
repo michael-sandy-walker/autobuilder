@@ -21,6 +21,7 @@ import com.walpro.autobuilder.kernel.event.integration.IntegrationStarted;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationCompleted;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationFailed;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationRecovered;
+import com.walpro.autobuilder.kernel.event.integration.IntegrationVerified;
 import com.walpro.autobuilder.kernel.event.mutation.MutationAccepted;
 import com.walpro.autobuilder.kernel.event.mutation.MutationProposed;
 
@@ -98,6 +99,13 @@ public final class KernelEventReducer {
             }
             case IntegrationRecovered recovered -> {
                 return resolveIntegration(snapshot, event.sequence(), recovered.proof(), true);
+            }
+            case IntegrationVerified verified -> {
+                var proof = verified.verification();
+                var integration = requireIntegration(snapshot, proof.integrationId(), IntegrationStatus.APPLIED);
+                integrations = new HashMap<>(integrations);
+                integrations.put(integration.id(), integration.verified(proof));
+                mutations = updateContributors(mutations, integration, MutationStatus.VERIFIED);
             }
             default -> throw new IllegalStateException("Unsupported event " + event.eventType());
         }

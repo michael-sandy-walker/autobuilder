@@ -15,7 +15,8 @@ public record Integration(
         IntegrationStatus status,
         List<ArtifactReservation> reservations,
         Map<ArtifactId, ArtifactReference> resultingArtifacts,
-        Optional<VerifiedExecutionReceipt> receipt
+        Optional<VerifiedExecutionReceipt> receipt,
+        Optional<IntegrationVerification> verification
 ) {
 
     public Integration {
@@ -25,11 +26,16 @@ public record Integration(
                 Map.copyOf(resultingArtifacts);
     }
     public Integration requiringRecovery() {
-        return new Integration(proposal, IntegrationStatus.RECOVERY_REQUIRED, reservations, resultingArtifacts, receipt);
+        return new Integration(proposal, IntegrationStatus.RECOVERY_REQUIRED, reservations, resultingArtifacts, receipt, verification);
     }
 
     public Integration resolved(IntegrationStatus status, VerifiedExecutionReceipt proof) {
-        return new Integration(proposal, status, List.of(), proof.receipt().actualResults(), Optional.of(proof));
+        return new Integration(proposal, status, List.of(), proof.receipt().actualResults(), Optional.of(proof), Optional.empty());
+    }
+
+    public Integration verified(IntegrationVerification proof) {
+        return new Integration(proposal, IntegrationStatus.VERIFIED, reservations, resultingArtifacts,
+                receipt, Optional.of(proof));
     }
 
     public IntegrationId id() {

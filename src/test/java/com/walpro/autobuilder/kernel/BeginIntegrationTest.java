@@ -8,6 +8,7 @@ import com.walpro.autobuilder.kernel.command.integration.BeginIntegrationCommand
 import com.walpro.autobuilder.kernel.command.integration.ReportIntegrationFailureCommand;
 import com.walpro.autobuilder.kernel.command.integration.ResolveIntegrationCommand;
 import com.walpro.autobuilder.kernel.command.integration.ResolveIntegrationCommand.Resolution;
+import com.walpro.autobuilder.kernel.command.integration.VerifyIntegrationCommand;
 import com.walpro.autobuilder.kernel.decision.RejectionCode;
 import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.decision.Violation;
@@ -28,6 +29,7 @@ import com.walpro.autobuilder.kernel.domain.goal.GoalId;
 import com.walpro.autobuilder.kernel.domain.integration.IntegrationId;
 import com.walpro.autobuilder.kernel.domain.integration.IntegrationProposal;
 import com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus;
+import com.walpro.autobuilder.kernel.domain.integration.IntegrationVerification;
 import com.walpro.autobuilder.kernel.domain.integration.ExecutionReceipt;
 import com.walpro.autobuilder.kernel.domain.integration.VerifiedExecutionReceipt;
 import com.walpro.autobuilder.kernel.domain.mutation.*;
@@ -35,6 +37,7 @@ import com.walpro.autobuilder.kernel.domain.policy.RegisteredPolicyEngine;
 import com.walpro.autobuilder.kernel.handler.integration.BeginIntegrationHandler;
 import com.walpro.autobuilder.kernel.handler.integration.ReportIntegrationFailureHandler;
 import com.walpro.autobuilder.kernel.handler.integration.ResolveIntegrationHandler;
+import com.walpro.autobuilder.kernel.handler.integration.VerifyIntegrationHandler;
 import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
 import com.walpro.autobuilder.kernel.persistence.FileContentStore;
 import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
@@ -143,6 +146,20 @@ class BeginIntegrationTest {
         assertThat(published.mutations().get(first).status()).isEqualTo(MutationStatus.APPLIED);
         expected.forEach((id, reference) ->
                 assertThat(published.artifacts().get(id).currentReference()).contains(reference));
+        assertThat(published.hasPendingIntegrations(goal)).isTrue();
+
+        var missingRevision = new IntegrationVerification(proposal.id(), reviewer, proof.verifier(),
+                Set.of(), Set.of(evidenceId), time);
+        assertThat(rejection(kernel.submit(new VerifyIntegrationCommand(metadata(2), missingRevision),
+                reviewAuthority))).isEqualTo(RejectionCode.INTEGRATION_RESULT_MISMATCH);
+        var verification = new IntegrationVerification(proposal.id(), reviewer, proof.verifier(),
+                Set.copyOf(expected.values()), Set.of(evidenceId), time);
+        assertThat(kernel.submit(new VerifyIntegrationCommand(metadata(2), verification), reviewAuthority))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        var verified = kernel(fixture.seed(), true).snapshot();
+        assertThat(verified.integrations().get(proposal.id()).verification()).contains(verification);
+        assertThat(verified.mutations().get(first).status()).isEqualTo(MutationStatus.VERIFIED);
+        assertThat(verified.hasPendingIntegrations(goal)).isFalse();
     }
 
     @Test
@@ -193,7 +210,8 @@ class BeginIntegrationTest {
                 List.of(new BeginIntegrationHandler((proposal, snapshot, context) -> verified ? List.of()
                                 : List.of(new Violation(RejectionCode.INSUFFICIENT_EVIDENCE, "Synthesis not verified", Map.of()))),
                         new ReportIntegrationFailureHandler(),
-                        new ResolveIntegrationHandler((command, integration, context) -> List.of())));
+                        new ResolveIntegrationHandler((command, integration, context) -> List.of()),
+                        new VerifyIntegrationHandler((verification, integration, snapshot) -> List.of())));
     }
 
     private Fixture fixture() {

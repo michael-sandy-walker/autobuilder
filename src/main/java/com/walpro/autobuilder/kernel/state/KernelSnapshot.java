@@ -172,6 +172,7 @@ public record KernelSnapshot(
                                 == IntegrationStatus.IN_PROGRESS
                                 || integration.status()
                                 == IntegrationStatus.RECOVERY_REQUIRED
+                                || integration.status() == IntegrationStatus.APPLIED
                 )
                 .flatMap(integration -> integration.proposal().contributors().stream())
                 .anyMatch(id -> findMutation(id).map(Mutation::goalId).filter(goalId::equals).isPresent());

@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.build;
 
+import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
 import com.walpro.autobuilder.core.build.inject.FixProposal;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.UUID;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -51,6 +53,9 @@ public class CompileProbeService {
     /** T4-CQ: notes a failure that keeps recurring; optional in narrow tests. */
     @Autowired(required = false)
     private GrindDetector grindDetector;
+    @Autowired(required = false)
+    private LegacyEvaluationObserver kernelEvaluationObserver;
+
     private final BuildExecutor buildExecutor;
     private final CompileFixInjector compileFixInjector;
     private final PackageFragmentationCheck packageFragmentationCheck;
@@ -91,7 +96,12 @@ public class CompileProbeService {
      * extended snapshot covering both LLM and injector files when the second build cleared.
      */
     public record ProbeResult(BuildOutcome outcome, MergeRollbackPoint rollbackPoint, List<FixProposal> appliedFixes,
-                              PackageFragmentationCheck.Conflict fragmentationConflict) {
+                              PackageFragmentationCheck.Conflict fragmentationConflict, UUID kernelBuildCandidateId) {
+        public ProbeResult(BuildOutcome outcome, MergeRollbackPoint rollbackPoint, List<FixProposal> appliedFixes,
+                           PackageFragmentationCheck.Conflict fragmentationConflict) {
+            this(outcome, rollbackPoint, appliedFixes, fragmentationConflict, null);
+        }
+
         public ProbeResult(BuildOutcome outcome, MergeRollbackPoint rollbackPoint) {
             this(outcome, rollbackPoint, List.of(), null);
         }
@@ -239,6 +249,8 @@ public class CompileProbeService {
         boolean confinedToTestSources = touchesTestSources && proposedFiles.keySet().stream()
                 .allMatch(CompileProbeService::isTestSourcePath);
         String probeCommand = touchesTestSources ? testScopeCommand : null;
+        UUID kernelBuildCandidateId = kernelEvaluationObserver == null
+                ? null : kernelEvaluationObserver.matchBuildInput(context);
         BuildOutcome outcome = probeCommand != null
                 ? buildExecutor.execute(fileBasePath, cycleId, probeCommand)
                 : buildExecutor.execute(fileBasePath, cycleId);
@@ -293,7 +305,7 @@ public class CompileProbeService {
             // No fix or fix-write failed — restore so the working tree is clean for the next attempt.
             mergeRollbackService.rollback(rollbackPoint, outputPath, fileService);
             observeResidual(context, outcome, List.of(), proposedFiles);
-            return new ProbeResult(outcome, null, List.of());
+            return new ProbeResult(outcome, null, List.of(), null, kernelBuildCandidateId);
         }
 
         // COMPILE_OK (or TIMEOUT/SKIPPED): leave files on disk; caller decides what to do next.

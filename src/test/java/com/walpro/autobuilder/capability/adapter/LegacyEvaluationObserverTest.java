@@ -124,6 +124,32 @@ class LegacyEvaluationObserverTest {
         assertThat(Files.readString(project.resolve("output/file.txt"))).isEqualTo("after");
     }
 
+    @Test
+    void comparesAFailedProbeAgainstBytesSeenBeforeRollback() throws Exception {
+        var candidate = observer.beforeProbe(context).orElseThrow();
+        assertThat(observer.matchBuildInput(context)).isNull();
+        Files.writeString(project.resolve("output/file.txt"), "after");
+        var witnessed = observer.matchBuildInput(context);
+        assertThat(witnessed).isEqualTo(candidate.id());
+        Files.writeString(project.resolve("output/file.txt"), "before");
+
+        var failure = new BuildOutcome(BuildResult.COMPILE_ERROR, "failed", 10, "mvn compile", "cycle-1-probe");
+        var unmatched = new ProbeResult(failure, null, List.of(), null, java.util.UUID.randomUUID());
+        assertThat(observer.record(candidate, context, unmatched, null, List.of(), MutationAcceptanceState.REJECTED))
+                .isEmpty();
+        var failed = new ProbeResult(failure, null, List.of(), null, witnessed);
+        var id = observer.record(candidate, context, failed, null, List.of(), MutationAcceptanceState.REJECTED)
+                .orElseThrow();
+
+        var comparison = KernelPersistenceJson.createMapper().readValue(
+                project.resolve("meta/kernel-shadow/comparison-" + id + ".json").toFile(),
+                LegacyShadowAcceptance.Comparison.class
+        );
+        assertThat(comparison.kernelAccepted()).isFalse();
+        assertThat(comparison.disagrees()).isFalse();
+        assertThat(Files.readString(project.resolve("output/file.txt"))).isEqualTo("before");
+    }
+
     private ProbeResult stagedProbe() {
         return new ProbeResult(build, new MergeRollbackPoint("cycle-1-probe", Map.of("file.txt", "before"), Set.of()));
     }

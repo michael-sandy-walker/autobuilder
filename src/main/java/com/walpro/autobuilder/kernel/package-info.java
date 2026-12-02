@@ -31,7 +31,9 @@
  * and legacy baselines are reconstructed from observed output bytes.
  * The evaluation observer records the compile report, model opinion,
  * heuristic opinions and legacy verdict when the initial candidate, staged
- * output and evaluation diff agree. These records are observations for
+ * output and evaluation diff agree. Failed first probes can be recorded
+ * when the candidate was matched before the build and its rollback.
+ * These records are observations for
  * comparison, with no authority over the legacy decision. A separate
  * journal runs the kernel's proposal and acceptance handlers against each
  * matched observation. The initial comparison checks for a successful

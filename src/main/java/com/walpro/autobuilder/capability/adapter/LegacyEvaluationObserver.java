@@ -67,19 +67,42 @@ public class LegacyEvaluationObserver {
         }
     }
 
+    /** Identifies the exact candidate seen by the first compiler invocation, before any rollback. */
+    public UUID matchBuildInput(CycleContextData context) {
+        UUID id = context.kernelCandidateObservationId();
+        if (id == null) {
+            return null;
+        }
+        try {
+            var candidate = candidates.load(id);
+            if (candidate.isPresent() && matchesInputs(candidate.get(), context,
+                    new FileContentStore(candidates.storageDirectory().resolve("content")))) {
+                return id;
+            }
+        } catch (IOException | RuntimeException e) {
+            log.warn("Unable to match kernel build input for cycle {}: {}", context.cycleName(), e.toString());
+        }
+        return null;
+    }
+
     public Optional<UUID> record(
             LegacyCandidateObserver.Observation candidate, CycleContextData context, ProbeResult probe,
             EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict
     ) {
-        // The rollback path cannot attest what was on disk. A fixed proposal has a different manifest.
-        if (probe == null || !probe.filesOnDisk() || !probe.appliedFixes().isEmpty() || probe.outcome() == null
-                || probe.outcome().result() != BuildResult.COMPILE_OK || modelOutcome == null
+        if (probe == null || !probe.appliedFixes().isEmpty() || probe.outcome() == null
                 || !candidate.id().equals(context.kernelCandidateObservationId())) {
+            return Optional.empty();
+        }
+        var result = probe.outcome().result();
+        boolean failedProbe = result == BuildResult.COMPILE_ERROR && !probe.filesOnDisk()
+                && candidate.id().equals(probe.kernelBuildCandidateId());
+        boolean compiled = result == BuildResult.COMPILE_OK && probe.filesOnDisk() && modelOutcome != null;
+        if (!compiled && !failedProbe) {
             return Optional.empty();
         }
         try {
             var directory = candidates.storageDirectory();
-            if (!matchesInputs(candidate, context, new FileContentStore(directory.resolve("content")))) {
+            if (compiled && !matchesInputs(candidate, context, new FileContentStore(directory.resolve("content")))) {
                 return Optional.empty();
             }
 

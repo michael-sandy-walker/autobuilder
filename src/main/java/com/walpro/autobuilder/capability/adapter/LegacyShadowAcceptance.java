@@ -185,6 +185,7 @@ public class LegacyShadowAcceptance {
             LegacyEvaluationObserver.Observation evaluation, EvidenceId evidence, Set<EvidenceId> supporting
     ) {
         if (!supporting.contains(evidence) || evaluation.build().result() != BuildResult.COMPILE_OK
+                || evaluation.modelOutcome() == null
                 || evaluation.modelOutcome().mutationState() != MutationAcceptanceState.ACCEPTED) {
             return List.of(new Violation(RejectionCode.INSUFFICIENT_EVIDENCE,
                     "Shadow comparison requires a successful probe and a positive model opinion", Map.of()));

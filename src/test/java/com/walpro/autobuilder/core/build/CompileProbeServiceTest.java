@@ -3,6 +3,10 @@ package com.walpro.autobuilder.core.build;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
+import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
+import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
+import com.walpro.autobuilder.capability.adapter.LegacyShadowAcceptance;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
 import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
 import com.walpro.autobuilder.core.build.inject.FixProposal;
@@ -19,7 +23,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -94,6 +100,26 @@ class CompileProbeServiceTest {
                 .evolutionOutcome(new EvolutionOutcome(
                         List.of(new FileMutation(MEMBER_CONTROLLER, LLM_CONTENT)),
                         List.of(), "llm", ""));
+    }
+
+    @Test
+    void firstFailedBuildCarriesAnExactInputWitnessAfterRollback() throws IOException {
+        var candidates = new LegacyCandidateObserver(fileService);
+        var observer = new LegacyEvaluationObserver(fileService, candidates, new LegacyShadowAcceptance(candidates));
+        ReflectionTestUtils.setField(probe, "kernelEvaluationObserver", observer);
+        fileService.writeFile("mutations/cycle-current/" + MEMBER_CONTROLLER, LLM_CONTENT);
+
+        var context = baseContext().currentSubGoalId("goal").lastAttemptId("attempt")
+                .projectDiff(new ProjectDiffResult(null, Map.of(MEMBER_CONTROLLER, LLM_CONTENT), Set.of()))
+                .build();
+        var id = candidates.observe(context).orElseThrow();
+
+        var result = probe.probe(context.withKernelCandidateObservationId(id), false);
+
+        assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_ERROR);
+        assertThat(result.filesOnDisk()).isFalse();
+        assertThat(result.kernelBuildCandidateId()).isEqualTo(id);
+        assertThat(fileService.exists("output/" + MEMBER_CONTROLLER)).isFalse();
     }
 
     /**

@@ -40,21 +40,24 @@ public class TestDependencyEnsurer {
 
     private final FileService fileService;
 
-    private static final String POM_PATH = "output/pom.xml";
-
     /**
      * Reads {@code output/pom.xml}, injects the test starter if needed, and writes it back.
      * Returns true when the pom was modified. Best-effort: any IO/parse problem is swallowed
      * (this is a steering aid, never allowed to wedge the loop).
      */
     public boolean ensure() {
-        if (false) return false;
+        return ensureIn("output");
+    }
+
+    /** Applies the same dependency steering to an explicit project tree. */
+    public boolean ensureIn(String outputPath) {
+        String pomPath = outputPath + "/pom.xml";
         try {
-            if (!fileService.exists(POM_PATH)) return false;
-            String pom = fileService.readFile(POM_PATH);
+            if (!fileService.exists(pomPath)) return false;
+            String pom = fileService.readFile(pomPath);
             Optional<String> updated = injectTestStarterIfNeeded(pom);
             if (updated.isEmpty()) return false;
-            fileService.writeFile(POM_PATH, updated.get());
+            fileService.writeFile(pomPath, updated.get());
             log.info("T4-BN-3: added the Spring Boot test starter to pom.xml (test sources need it)");
             return true;
         } catch (Exception e) {

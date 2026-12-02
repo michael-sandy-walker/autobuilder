@@ -61,6 +61,10 @@ public class CompileProbeService {
     private final PackageFragmentationCheck packageFragmentationCheck;
     private final com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer testDependencyEnsurer;
 
+    @Setter
+    @Value("${autobuilder.build.isolate-deferred-probes:false}")
+    private boolean isolateDeferredProbes;
+
     @Value("${file.base-path:}")
     private String fileBasePath;
 
@@ -141,6 +145,30 @@ public class CompileProbeService {
      * cleanly rather than masked.
      */
     public ProbeResult probe(CycleContextData context, boolean allowInjection) {
+        return !allowInjection && isolateDeferredProbes
+                ? probeIsolated(context, false) : probe(context, allowInjection, false);
+    }
+
+    /**
+     * Compiles the candidate and any injector edits in a disposable output copy.
+     * Returns the build outcome and proposed fixes after disposing of that copy.
+     */
+    public ProbeResult probeIsolated(CycleContextData context, boolean allowInjection) {
+        if (!buildExecutor.isEnabled()) {
+            return new ProbeResult(BuildOutcome.skipped("build executor disabled"), null);
+        }
+        try (var workspace = CompileProbeWorkspace.copy(
+                fileService.getRootDir(), fileService.resolveSecurePath(context.outputPath()))) {
+            var result = probe(context.withOutputPath(workspace.directory().toString()), allowInjection, true);
+            return new ProbeResult(result.outcome(), null, result.appliedFixes(),
+                    result.fragmentationConflict(), result.kernelBuildCandidateId());
+        } catch (IOException | RuntimeException e) {
+            log.warn("Isolated compile probe could not run for {}: {}", context.cycleName(), e.toString());
+            return new ProbeResult(BuildOutcome.skipped("isolated workspace could not be probed"), null);
+        }
+    }
+
+    private ProbeResult probe(CycleContextData context, boolean allowInjection, boolean isolated) {
         if (!buildExecutor.isEnabled()) {
             return new ProbeResult(BuildOutcome.skipped("build executor disabled"), null);
         }
@@ -196,6 +224,7 @@ public class CompileProbeService {
         try {
             for (FileMutation mutation : mutations) {
                 if (mutation == null || mutation.path() == null || mutation.content() == null) continue;
+                if (isolated) CompileProbeWorkspace.validatePath(outputPath, mutation.path());
                 String relPath = outputPath + "/" + mutation.path();
                 // T1-FE: capture the original only on FIRST touch — the LLM emits the same path
                 // twice in one response often enough that the second iteration would otherwise
@@ -225,6 +254,7 @@ public class CompileProbeService {
             // judged with both present.
             for (String deleted : deletions) {
                 if (deleted == null || deleted.isBlank()) continue;
+                if (isolated) CompileProbeWorkspace.validatePath(outputPath, deleted);
                 String relPath = outputPath + "/" + deleted;
                 if (!fileService.exists(relPath)) continue;
                 if (!originalContents.containsKey(deleted)) {
@@ -236,7 +266,9 @@ public class CompileProbeService {
             log.warn("T1-EC: probe write failed: {}", e.getMessage());
             // Best-effort restore of any files we managed to write before the IOException.
             MergeRollbackPoint partial = mergeRollbackService.snapshot(cycleId, originalContents, newlyAddedPaths);
-            try { mergeRollbackService.rollback(partial, outputPath, fileService); } catch (Exception ignored) {}
+            if (!isolated) {
+                try { mergeRollbackService.rollback(partial, outputPath, fileService); } catch (Exception ignored) {}
+            }
             return new ProbeResult(BuildOutcome.skipped("probe write failed: " + e.getMessage()), null);
         }
 
@@ -251,9 +283,7 @@ public class CompileProbeService {
         String probeCommand = touchesTestSources ? testScopeCommand : null;
         UUID kernelBuildCandidateId = kernelEvaluationObserver == null
                 ? null : kernelEvaluationObserver.matchBuildInput(context);
-        BuildOutcome outcome = probeCommand != null
-                ? buildExecutor.execute(fileBasePath, cycleId, probeCommand)
-                : buildExecutor.execute(fileBasePath, cycleId);
+        BuildOutcome outcome = executeProbe(outputPath, cycleId, probeCommand, isolated);
         log.info("T1-EC: probe result={} ({} files written{}{})", outcome.result(), originalContents.size(),
                 deletions.isEmpty() ? "" : ", " + deletions.size() + " deleted",
                 touchesTestSources ? ", test-scoped probe" : "");
@@ -273,7 +303,16 @@ public class CompileProbeService {
             // only ran on the steer branch, so a mutation whose OWN staged test broke (the gate
             // branch) never got the deterministic fix and had to rely on the LLM noticing and
             // fixing the missing dependency from prose alone (observed live 2026-07-07).
-            testDependencyEnsurer.ensure();
+            if (isolated) {
+                try {
+                    CompileProbeWorkspace.validatePath(outputPath, "pom.xml");
+                    testDependencyEnsurer.ensureIn(outputPath);
+                } catch (IOException e) {
+                    log.debug("Skipping dependency steering in the probe workspace: {}", e.getMessage());
+                }
+            } else {
+                testDependencyEnsurer.ensure();
+            }
 
             // T4-BN-3: a mutation consisting ONLY of test sources that themselves fail to compile
             // sacrifices no main work when rejected — steering it through would merge a born-broken
@@ -293,7 +332,7 @@ public class CompileProbeService {
         if (outcome.result() == BuildResult.COMPILE_ERROR) {
             ProbeResult injected = allowInjection
                     ? tryInjectAndReProbe(context, outcome, outputPath, cycleId, originalContents, newlyAddedPaths,
-                            probeCommand, proposedFiles.keySet())
+                            probeCommand, proposedFiles.keySet(), isolated)
                     : null;
             if (injected != null) {
                 // T2-EF: feed the run-level recurring-defect tracker with the POST-inner-loop
@@ -303,7 +342,9 @@ public class CompileProbeService {
                 return injected;
             }
             // No fix or fix-write failed — restore so the working tree is clean for the next attempt.
-            mergeRollbackService.rollback(rollbackPoint, outputPath, fileService);
+            if (!isolated) {
+                mergeRollbackService.rollback(rollbackPoint, outputPath, fileService);
+            }
             observeResidual(context, outcome, List.of(), proposedFiles);
             return new ProbeResult(outcome, null, List.of(), null, kernelBuildCandidateId);
         }
@@ -311,6 +352,14 @@ public class CompileProbeService {
         // COMPILE_OK (or TIMEOUT/SKIPPED): leave files on disk; caller decides what to do next.
         observeResidual(context, outcome, List.of(), proposedFiles);
         return new ProbeResult(outcome, rollbackPoint, List.of());
+    }
+
+    private BuildOutcome executeProbe(String outputPath, String cycleId, String command, boolean isolated) {
+        if (isolated) {
+            return buildExecutor.executeIn(outputPath, cycleId, command);
+        }
+        return command == null ? buildExecutor.execute(fileBasePath, cycleId)
+                : buildExecutor.execute(fileBasePath, cycleId, command);
     }
 
     /** True for a path under a {@code src/test} source tree (separator-tolerant). */
@@ -384,7 +433,8 @@ public class CompileProbeService {
                                             Map<String, String> originalContents,
                                             Set<String> newlyAddedPaths,
                                             String probeCommand,
-                                            Set<String> llmStagedPaths) {
+                                            Set<String> llmStagedPaths,
+                                            boolean isolated) {
         // T1-EO: directory holding the LLM mutations this injector fix augments. When evolution
         // ran this cycle the mutations live in mutations/<cycleId>/; otherwise they were carried
         // over from a prior cycle and live at context.mutationPath(). This mirrors
@@ -435,6 +485,7 @@ public class CompileProbeService {
             try {
                 for (FileMutation m : proposal.mutations()) {
                     if (m == null || m.path() == null || m.content() == null) continue;
+                    if (isolated) CompileProbeWorkspace.validatePath(outputPath, m.path());
                     String relPath = outputPath + "/" + m.path();
                     // Capture original for rollback only the first time we touch a path this cycle.
                     if (!originalContents.containsKey(m.path())) {
@@ -448,7 +499,9 @@ public class CompileProbeService {
                     fileService.writeFileResolved(fileService.resolveSecurePath(relPath), content);
                     // Mirror into the cycle's mutation dir so MergeAgent picks the file up alongside
                     // the LLM-produced mutations and the meta.json provenance can reference it.
-                    fileService.writeFile(mutationDir + "/" + m.path(), content);
+                    if (!isolated) {
+                        fileService.writeFile(mutationDir + "/" + m.path(), content);
+                    }
                 }
             } catch (IOException e) {
                 log.warn("CompileFixInjector: write failed: {}", e.getMessage());
@@ -459,9 +512,7 @@ public class CompileProbeService {
             extendedRollback = mergeRollbackService.snapshot(cycleId, originalContents, newlyAddedPaths);
             // Re-probe with the same command as the initial probe — a test-scoped probe whose fix
             // is re-checked main-only would go green while the staged test source is still broken.
-            BuildOutcome secondOutcome = probeCommand != null
-                    ? buildExecutor.execute(fileBasePath, cycleId, probeCommand)
-                    : buildExecutor.execute(fileBasePath, cycleId);
+            BuildOutcome secondOutcome = executeProbe(outputPath, cycleId, probeCommand, isolated);
             log.info("CompileFixInjector: re-probe after rule={} result={} (pass {})",
                     proposal.record().rule(), secondOutcome.result(), pass + 1);
             emitBuildFixAttempt(context.cycleName(), "inner-loop", pass + 1, proposal, secondOutcome);
@@ -497,6 +548,7 @@ public class CompileProbeService {
         }
 
         if (applied.isEmpty()) return null;
+        if (isolated) return new ProbeResult(currentOutcome, null, applied);
 
         // Chain stopped (no proposal or no progress), build still failing — restore working tree and
         // return the last (most informative) outcome with applied-fix provenance so the

@@ -122,6 +122,60 @@ class CompileProbeServiceTest {
         assertThat(fileService.exists("output/" + MEMBER_CONTROLLER)).isFalse();
     }
 
+    @Test
+    void isolatedProbeAppliesInjectorFixesOnlyInTheDisposableTree() throws IOException {
+        fileService.writeFile("output/" + MEMBER_CONTROLLER, "live original");
+        fileService.writeFile("mutations/cycle-current/" + MEMBER_CONTROLLER, LLM_CONTENT);
+        var context = baseContext().evolutionRanThisCycle(true).build();
+        var workingTrees = new java.util.ArrayList<Path>();
+        when(buildExecutor.executeIn(any(), any(), any())).thenAnswer(invocation -> {
+            Path tree = Path.of(invocation.getArgument(0, String.class));
+            workingTrees.add(tree);
+            assertThat(tree).isNotEqualTo(tmp.resolve("output"));
+            String staged = Files.readString(tree.resolve(MEMBER_CONTROLLER));
+            assertThat(Files.readString(tmp.resolve("output").resolve(MEMBER_CONTROLLER))).isEqualTo("live original");
+            if (workingTrees.size() == 1) {
+                assertThat(staged).isEqualTo(LLM_CONTENT);
+                return new BuildOutcome(BuildResult.COMPILE_ERROR, "symbol: class List", 1, "mvn", "probe");
+            }
+            assertThat(staged).isEqualTo(INJECTED_CONTENT);
+            return new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "mvn", "probe");
+        });
+
+        var result = probe.probeIsolated(context, true);
+
+        assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_OK);
+        assertThat(result.appliedFixes()).hasSize(1);
+        assertThat(result.rollbackPoint()).isNull();
+        assertThat(workingTrees).hasSize(2).allSatisfy(tree -> assertThat(tree).doesNotExist());
+        assertThat(fileService.readFile("output/" + MEMBER_CONTROLLER)).isEqualTo("live original");
+        assertThat(fileService.readFile("mutations/cycle-current/" + MEMBER_CONTROLLER)).isEqualTo(LLM_CONTENT);
+    }
+
+    @Test
+    void deferredCompileFailureLeavesLiveOutputAndDeletesTheWorkspace() throws IOException {
+        fileService.writeFile("output/removed.txt", "keep this in live output");
+        probe.setIsolateDeferredProbes(true);
+        var context = baseContext().evolutionOutcome(new EvolutionOutcome(
+                List.of(new FileMutation(MEMBER_CONTROLLER, LLM_CONTENT)), List.of("removed.txt"), "", "")).build();
+        var workingTrees = new java.util.ArrayList<Path>();
+        when(buildExecutor.executeIn(any(), any(), any())).thenAnswer(invocation -> {
+            Path tree = Path.of(invocation.getArgument(0, String.class));
+            workingTrees.add(tree);
+            assertThat(tree.resolve("removed.txt")).doesNotExist();
+            assertThat(tree.resolve(MEMBER_CONTROLLER)).exists();
+            return new BuildOutcome(BuildResult.COMPILE_ERROR, "broken", 1, "mvn", "probe");
+        });
+
+        var result = probe.probe(context, false);
+
+        assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_ERROR);
+        assertThat(result.filesOnDisk()).isFalse();
+        assertThat(workingTrees).hasSize(1).allSatisfy(tree -> assertThat(tree).doesNotExist());
+        assertThat(fileService.readFile("output/removed.txt")).isEqualTo("keep this in live output");
+        assertThat(tmp.resolve("output").resolve(MEMBER_CONTROLLER)).doesNotExist();
+    }
+
     /**
      * T5-N: the initial probe build and each inner-loop pass emit attempt-level
      * {@code build_fix_attempt} events with source, sequence, rule and duration.

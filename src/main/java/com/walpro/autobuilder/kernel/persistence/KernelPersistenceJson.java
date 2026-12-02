@@ -21,6 +21,9 @@ import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification
 import com.walpro.autobuilder.kernel.event.DomainEvent;
 import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationStarted;
+import com.walpro.autobuilder.kernel.event.integration.IntegrationCompleted;
+import com.walpro.autobuilder.kernel.event.integration.IntegrationFailed;
+import com.walpro.autobuilder.kernel.event.integration.IntegrationRecovered;
 import com.walpro.autobuilder.kernel.event.mutation.MutationAccepted;
 import com.walpro.autobuilder.kernel.event.mutation.MutationProposed;
 
@@ -62,6 +65,9 @@ public final class KernelPersistenceJson {
     @JsonSubTypes({
             @JsonSubTypes.Type(value = GoalCreated.class, name = "GoalCreated"),
             @JsonSubTypes.Type(value = IntegrationStarted.class, name = "IntegrationStarted"),
+            @JsonSubTypes.Type(value = IntegrationCompleted.class, name = "IntegrationCompleted"),
+            @JsonSubTypes.Type(value = IntegrationFailed.class, name = "IntegrationFailed"),
+            @JsonSubTypes.Type(value = IntegrationRecovered.class, name = "IntegrationRecovered"),
             @JsonSubTypes.Type(value = MutationProposed.class, name = "MutationProposed"),
             @JsonSubTypes.Type(value = MutationAccepted.class, name = "MutationAccepted")
     })

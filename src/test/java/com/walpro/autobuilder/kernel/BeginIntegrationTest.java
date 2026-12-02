@@ -5,21 +5,36 @@ import com.walpro.autobuilder.kernel.authority.AccessRequirement;
 import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
 import com.walpro.autobuilder.kernel.command.CommandMetadata;
 import com.walpro.autobuilder.kernel.command.integration.BeginIntegrationCommand;
+import com.walpro.autobuilder.kernel.command.integration.ReportIntegrationFailureCommand;
+import com.walpro.autobuilder.kernel.command.integration.ResolveIntegrationCommand;
+import com.walpro.autobuilder.kernel.command.integration.ResolveIntegrationCommand.Resolution;
 import com.walpro.autobuilder.kernel.decision.RejectionCode;
 import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.decision.Violation;
 import com.walpro.autobuilder.kernel.domain.artifact.Artifact;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactType;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactReference;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChangeSet;
 import com.walpro.autobuilder.kernel.domain.authority.*;
 import com.walpro.autobuilder.kernel.domain.evidence.*;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityId;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion;
 import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
 import com.walpro.autobuilder.kernel.domain.goal.GoalId;
 import com.walpro.autobuilder.kernel.domain.integration.IntegrationId;
 import com.walpro.autobuilder.kernel.domain.integration.IntegrationProposal;
+import com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus;
+import com.walpro.autobuilder.kernel.domain.integration.ExecutionReceipt;
+import com.walpro.autobuilder.kernel.domain.integration.VerifiedExecutionReceipt;
 import com.walpro.autobuilder.kernel.domain.mutation.*;
 import com.walpro.autobuilder.kernel.domain.policy.RegisteredPolicyEngine;
 import com.walpro.autobuilder.kernel.handler.integration.BeginIntegrationHandler;
+import com.walpro.autobuilder.kernel.handler.integration.ReportIntegrationFailureHandler;
+import com.walpro.autobuilder.kernel.handler.integration.ResolveIntegrationHandler;
 import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
 import com.walpro.autobuilder.kernel.persistence.FileContentStore;
 import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
@@ -29,6 +44,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,8 +58,10 @@ class BeginIntegrationTest {
     Path directory;
 
     private final ActorId actor = ActorId.random();
+    private final ActorId reviewer = ActorId.random();
     private final Instant time = Instant.EPOCH.plusSeconds(10);
     private final AuthorityContext authority = new AuthorityContext(actor, time, "test session");
+    private final AuthorityContext reviewAuthority = new AuthorityContext(reviewer, time.plusSeconds(5), "review session");
     private final GoalId goal = GoalId.random();
     private final MutationId first = MutationId.random();
     private final MutationId second = MutationId.random();
@@ -90,6 +108,81 @@ class BeginIntegrationTest {
         assertThat(kernel.snapshot()).isEqualTo(fixture.seed());
     }
 
+    @Test
+    void publishesOnlyTheExactIndependentlyVerifiedResult() {
+        var fixture = fixture();
+        var proposal = new IntegrationProposal(
+                IntegrationId.random(), Set.of(first, second), fixture.changes(), Set.of(evidenceId));
+        var kernel = kernel(fixture.seed(), true);
+        assertThat(kernel.submit(command(0, proposal), authority)).isInstanceOf(SubmissionResult.Committed.class);
+        var staged = kernel.snapshot();
+        var expected = new HashMap<ArtifactId, ArtifactReference>();
+        for (var change : proposal.changes().changes()) {
+            switch (change) {
+                case ArtifactCreation creation -> expected.put(creation.artifactId(), creation.candidate().reference());
+                case ArtifactModification modification ->
+                        expected.put(modification.artifactId(), modification.candidate().reference());
+                default -> throw new AssertionError("Unexpected change");
+            }
+        }
+
+        var different = receipt(staged, proposal.id(), Map.of(), reviewer);
+        assertThat(rejection(kernel.submit(new ResolveIntegrationCommand(metadata(1), different,
+                Resolution.PUBLISH_SYNTHESIS), reviewAuthority))).isEqualTo(RejectionCode.INTEGRATION_RESULT_MISMATCH);
+        var selfVerified = receipt(staged, proposal.id(), expected, actor);
+        assertThat(rejection(kernel.submit(new ResolveIntegrationCommand(metadata(1), selfVerified,
+                Resolution.PUBLISH_SYNTHESIS), authority))).isEqualTo(RejectionCode.UNVERIFIED_EXECUTION);
+        assertThat(kernel.snapshot()).isEqualTo(staged);
+
+        var proof = receipt(staged, proposal.id(), expected, reviewer);
+        var confirmation = new ResolveIntegrationCommand(metadata(1), proof, Resolution.PUBLISH_SYNTHESIS);
+        assertThat(kernel.submit(confirmation, reviewAuthority)).isInstanceOf(SubmissionResult.Committed.class);
+        var published = kernel(fixture.seed(), true).snapshot();
+        assertThat(published.integrations().get(proposal.id()).receipt()).contains(proof);
+        assertThat(published.reservations()).isEmpty();
+        assertThat(published.mutations().get(first).status()).isEqualTo(MutationStatus.APPLIED);
+        expected.forEach((id, reference) ->
+                assertThat(published.artifacts().get(id).currentReference()).contains(reference));
+    }
+
+    @Test
+    void uncertainWritesHoldReservationsUntilBaselineRecoveryIsVerified() {
+        var fixture = fixture();
+        var proposal = new IntegrationProposal(
+                IntegrationId.random(), Set.of(first, second), fixture.changes(), Set.of(evidenceId));
+        var kernel = kernel(fixture.seed(), true);
+        assertThat(kernel.submit(command(0, proposal), authority)).isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(kernel.submit(new ReportIntegrationFailureCommand(metadata(1), proposal.id(), "partial write"),
+                authority)).isInstanceOf(SubmissionResult.Committed.class);
+        var reopened = kernel(fixture.seed(), true);
+        var failed = reopened.snapshot();
+        assertThat(failed.integrations().get(proposal.id()).status()).isEqualTo(IntegrationStatus.RECOVERY_REQUIRED);
+        assertThat(failed.reservations()).hasSize(2);
+        assertThat(failed.artifacts()).isEqualTo(fixture.seed().artifacts());
+
+        var prior = new HashMap<ArtifactId, ArtifactReference>();
+        fixture.seed().artifacts().forEach((id, file) -> prior.put(id, file.currentReference().orElseThrow()));
+        var proof = receipt(failed, proposal.id(), prior, reviewer);
+        assertThat(reopened.submit(new ResolveIntegrationCommand(metadata(2), proof, Resolution.RESTORE_BASELINE),
+                reviewAuthority)).isInstanceOf(SubmissionResult.Committed.class);
+        var restored = kernel(fixture.seed(), true).snapshot();
+        assertThat(restored.reservations()).isEmpty();
+        assertThat(restored.artifacts()).isEqualTo(fixture.seed().artifacts());
+        assertThat(restored.integrations().get(proposal.id()).status()).isEqualTo(IntegrationStatus.ABORTED);
+        assertThat(restored.mutations().get(first).status()).isEqualTo(MutationStatus.ACCEPTED);
+    }
+
+    private VerifiedExecutionReceipt receipt(
+            KernelSnapshot snapshot, IntegrationId id, Map<ArtifactId, ArtifactReference> results, ActorId verifier
+    ) {
+        var tokens = new HashMap<ArtifactId, Long>();
+        snapshot.reservations().forEach((artifact, reservation) -> tokens.put(artifact, reservation.fencingToken()));
+        var receipt = new ExecutionReceipt(UUID.randomUUID(), id, actor, tokens, results,
+                snapshot.evidence().get(evidenceId).payload(), time);
+        return new VerifiedExecutionReceipt(receipt, verifier,
+                new CapabilityReference(new CapabilityId("test", "verifier"), new CapabilityVersion("1")), time);
+    }
+
     private KernelSubmissionService kernel(KernelSnapshot seed, boolean verified) {
         var grant = seed.authorityGrants().values().iterator().next();
         var resource = grant.scope().resources().iterator().next();
@@ -98,7 +191,9 @@ class BeginIntegrationTest {
                         Optional.of(List.of(new AccessRequirement(grant.permission(), resource)))),
                 new InvariantEngine(List.of()), new RegisteredPolicyEngine(List.of()),
                 List.of(new BeginIntegrationHandler((proposal, snapshot, context) -> verified ? List.of()
-                        : List.of(new Violation(RejectionCode.INSUFFICIENT_EVIDENCE, "Synthesis not verified", Map.of())))));
+                                : List.of(new Violation(RejectionCode.INSUFFICIENT_EVIDENCE, "Synthesis not verified", Map.of()))),
+                        new ReportIntegrationFailureHandler(),
+                        new ResolveIntegrationHandler((command, integration, context) -> List.of())));
     }
 
     private Fixture fixture() {
@@ -117,12 +212,16 @@ class BeginIntegrationTest {
         var grantId = GrantId.random();
         var grant = new AuthorityGrant(grantId, actor, actor, new Permission("test", "integrate"),
                 new ResourceScope(Set.of(new ResourceReference("test", "project"))), Instant.EPOCH, Instant.MAX);
+        var reviewGrantId = GrantId.random();
+        var reviewGrant = new AuthorityGrant(reviewGrantId, reviewer, actor, grant.permission(),
+                grant.scope(), Instant.EPOCH, Instant.MAX);
         var seed = new KernelSnapshot(0, Map.of(), Set.of(), Map.of(artifact.id(), artifact),
                 Map.of(first, accepted(first, firstChanges), second, accepted(second, secondChanges),
                         other, accepted(other, firstChanges)),
                 Map.of(evidenceId, evidence), List.of(), List.of(), Map.of(), Map.of(), Map.of(), Map.of(),
-                Map.of(actor, new Actor(actor, "executor", ActorType.SERVICE, Set.of(), true)),
-                Map.of(grantId, grant), Set.of());
+                Map.of(actor, new Actor(actor, "executor", ActorType.SERVICE, Set.of(), true),
+                        reviewer, new Actor(reviewer, "reviewer", ActorType.SERVICE, Set.of(), true)),
+                Map.of(grantId, grant, reviewGrantId, reviewGrant), Set.of());
         return new Fixture(seed, synthesis);
     }
 
@@ -134,8 +233,11 @@ class BeginIntegrationTest {
     }
 
     private BeginIntegrationCommand command(long revision, IntegrationProposal proposal) {
-        return new BeginIntegrationCommand(new CommandMetadata(UUID.randomUUID(), UUID.randomUUID(), null, revision, time),
-                proposal, time.plusSeconds(60));
+        return new BeginIntegrationCommand(metadata(revision), proposal, time.plusSeconds(60));
+    }
+
+    private CommandMetadata metadata(long revision) {
+        return new CommandMetadata(UUID.randomUUID(), UUID.randomUUID(), null, revision, time);
     }
 
     private RejectionCode rejection(SubmissionResult result) {

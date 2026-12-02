@@ -4,6 +4,7 @@ import com.walpro.autobuilder.kernel.domain.artifact.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Tracks application of a synthesized proposal through reservation, execution and
@@ -13,7 +14,8 @@ public record Integration(
         IntegrationProposal proposal,
         IntegrationStatus status,
         List<ArtifactReservation> reservations,
-        Map<ArtifactId, ArtifactReference> resultingArtifacts
+        Map<ArtifactId, ArtifactReference> resultingArtifacts,
+        Optional<VerifiedExecutionReceipt> receipt
 ) {
 
     public Integration {
@@ -22,6 +24,14 @@ public record Integration(
         resultingArtifacts =
                 Map.copyOf(resultingArtifacts);
     }
+    public Integration requiringRecovery() {
+        return new Integration(proposal, IntegrationStatus.RECOVERY_REQUIRED, reservations, resultingArtifacts, receipt);
+    }
+
+    public Integration resolved(IntegrationStatus status, VerifiedExecutionReceipt proof) {
+        return new Integration(proposal, status, List.of(), proof.receipt().actualResults(), Optional.of(proof));
+    }
+
     public IntegrationId id() {
         return proposal.id();
     }

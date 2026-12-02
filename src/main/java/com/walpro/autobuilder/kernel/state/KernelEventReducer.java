@@ -1,9 +1,15 @@
 package com.walpro.autobuilder.kernel.state;
 
+import com.walpro.autobuilder.kernel.domain.artifact.Artifact;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.integration.ArtifactReservation;
 import com.walpro.autobuilder.kernel.domain.integration.Integration;
 import com.walpro.autobuilder.kernel.domain.integration.IntegrationId;
+import com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus;
+import com.walpro.autobuilder.kernel.domain.integration.VerifiedExecutionReceipt;
 import com.walpro.autobuilder.kernel.domain.goal.Goal;
 import com.walpro.autobuilder.kernel.domain.goal.GoalId;
 import com.walpro.autobuilder.kernel.domain.mutation.Mutation;
@@ -12,6 +18,9 @@ import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationStarted;
+import com.walpro.autobuilder.kernel.event.integration.IntegrationCompleted;
+import com.walpro.autobuilder.kernel.event.integration.IntegrationFailed;
+import com.walpro.autobuilder.kernel.event.integration.IntegrationRecovered;
 import com.walpro.autobuilder.kernel.event.mutation.MutationAccepted;
 import com.walpro.autobuilder.kernel.event.mutation.MutationProposed;
 
@@ -78,11 +87,86 @@ public final class KernelEventReducer {
                     mutations.put(id, mutation.withStatus(MutationStatus.INTEGRATING));
                 }
             }
+            case IntegrationFailed failed -> {
+                var integration = requireIntegration(snapshot, failed.failure().integrationId(), IntegrationStatus.IN_PROGRESS);
+                integrations = new HashMap<>(integrations);
+                integrations.put(integration.id(), integration.requiringRecovery());
+                mutations = updateContributors(mutations, integration, MutationStatus.RECOVERY_REQUIRED);
+            }
+            case IntegrationCompleted completed -> {
+                return resolveIntegration(snapshot, event.sequence(), completed.proof(), false);
+            }
+            case IntegrationRecovered recovered -> {
+                return resolveIntegration(snapshot, event.sequence(), recovered.proof(), true);
+            }
             default -> throw new IllegalStateException("Unsupported event " + event.eventType());
         }
 
+        return withState(snapshot, event.sequence(), goals, snapshot.artifacts(), mutations, integrations, reservations);
+    }
+
+    private KernelSnapshot resolveIntegration(
+            KernelSnapshot snapshot, long revision, VerifiedExecutionReceipt proof, boolean restored
+    ) {
+        var integration = requireIntegration(snapshot, proof.receipt().integrationId(),
+                restored ? IntegrationStatus.RECOVERY_REQUIRED : IntegrationStatus.IN_PROGRESS);
+        var integrations = new HashMap<>(snapshot.integrations());
+        integrations.put(integration.id(), integration.resolved(
+                restored ? IntegrationStatus.ABORTED : IntegrationStatus.APPLIED, proof));
+        var reservations = new HashMap<>(snapshot.reservations());
+        for (var reservation : integration.reservations()) {
+            if (!reservations.remove(reservation.artifactId(), reservation)) {
+                throw new IllegalStateException("Integration no longer holds the reservation");
+            }
+        }
+
+        Map<ArtifactId, Artifact> artifacts = snapshot.artifacts();
+        if (!restored) {
+            artifacts = new HashMap<>(artifacts);
+            for (var change : integration.proposal().changes().changes()) {
+                switch (change) {
+                    case ArtifactCreation creation -> artifacts.put(change.artifactId(),
+                            creation.artifact().withVersion(creation.candidate().reference().version()));
+                    case ArtifactModification modification -> artifacts.put(change.artifactId(),
+                            artifacts.get(change.artifactId()).withVersion(modification.candidate().reference().version()));
+                    case ArtifactDeletion deletion -> artifacts.remove(deletion.artifactId());
+                }
+            }
+        }
+        var mutations = updateContributors(snapshot.mutations(), integration,
+                restored ? MutationStatus.ACCEPTED : MutationStatus.APPLIED);
+        return withState(snapshot, revision, snapshot.goals(), artifacts, mutations, integrations, reservations);
+    }
+
+    private Integration requireIntegration(KernelSnapshot snapshot, IntegrationId id, IntegrationStatus status) {
+        var integration = snapshot.integrations().get(id);
+        if (integration == null || integration.status() != status) {
+            throw new IllegalStateException("Integration is missing or has an unexpected status: " + id);
+        }
+        return integration;
+    }
+
+    private Map<MutationId, Mutation> updateContributors(
+            Map<MutationId, Mutation> previous, Integration integration, MutationStatus status
+    ) {
+        var mutations = new HashMap<>(previous);
+        for (var id : integration.proposal().contributors()) {
+            var mutation = mutations.get(id);
+            if (mutation == null) {
+                throw new IllegalStateException("Unknown integration contributor " + id);
+            }
+            mutations.put(id, mutation.withStatus(status));
+        }
+        return mutations;
+    }
+
+    private KernelSnapshot withState(
+            KernelSnapshot snapshot, long revision, Map<GoalId, Goal> goals, Map<ArtifactId, Artifact> artifacts,
+            Map<MutationId, Mutation> mutations, Map<IntegrationId, Integration> integrations,
+            Map<ArtifactId, ArtifactReservation> reservations
+    ) {
         return new KernelSnapshot(
-                event.sequence(), goals, snapshot.goalRelationships(), snapshot.artifacts(),
+                revision, goals, snapshot.goalRelationships(), artifacts,
                 mutations, snapshot.evidence(), snapshot.verifications(), snapshot.assessments(),
                 integrations, reservations, snapshot.capabilities(),
                 snapshot.attempts(), snapshot.actors(), snapshot.authorityGrants(), snapshot.activePolicies()

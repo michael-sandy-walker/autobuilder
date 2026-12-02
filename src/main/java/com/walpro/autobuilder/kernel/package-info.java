@@ -17,7 +17,10 @@
  *
  * <p>The executable paths cover goal creation, mutation proposal and mutation
  * acceptance, and reservations for independently evaluated integration
- * proposals. The file journal and reducer support the events emitted by
+ * proposals. Verified receipts publish the exact reserved revisions.
+ * An uncertain write holds its reservations until a verifier confirms
+ * baseline recovery and that previous writers have been fenced out.
+ * The file journal and reducer support the events emitted by
  * these handlers. Other event records describe future command flows.
  *
  * <h2>Legacy refactoring boundaries</h2>

@@ -18,6 +18,7 @@ import com.walpro.autobuilder.kernel.verification.IntegrationProposalVerifier;
 
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /** Grants an exclusive reservation for each artifact in an independently evaluated synthesis. */
 public final class BeginIntegrationHandler implements CommandHandler<BeginIntegrationCommand> {
@@ -73,7 +74,7 @@ public final class BeginIntegrationHandler implements CommandHandler<BeginIntegr
                 context.actor(), fencingToken, command.expiresAt()
         )).toList();
         return Accepted.of(new IntegrationStarted(new Integration(
-                proposal, IntegrationStatus.IN_PROGRESS, reservations, Map.of()
+                proposal, IntegrationStatus.IN_PROGRESS, reservations, Map.of(), Optional.empty()
         )));
     }
 }

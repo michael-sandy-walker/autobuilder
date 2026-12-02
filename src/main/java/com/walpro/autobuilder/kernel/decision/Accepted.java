@@ -4,6 +4,10 @@ import com.walpro.autobuilder.kernel.event.DomainEvent;
 
 import java.util.List;
 
+/**
+ * Holds the events produced by a successful decision. The journal commit is a
+ * separate step that determines whether they become authoritative.
+ */
 public record Accepted(
         List<DomainEvent> events
 ) implements KernelDecision {

@@ -6,6 +6,10 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Adds sequence, schema, actor and tracing metadata to a domain event for journaling.
+ * Consumers can use this metadata to order and attribute committed outcomes.
+ */
 public record EventEnvelope(
         EventId eventId,
         UUID commandId,

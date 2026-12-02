@@ -9,6 +9,10 @@ import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 
 import java.util.List;
 
+/**
+ * Checks uniqueness and parent existence, then emits a creation event for a goal
+ * in the CREATED state. Planning and activation belong to separate operations.
+ */
 public final class CreateGoalHandler
         implements CommandHandler<CreateGoalCommand> {
 

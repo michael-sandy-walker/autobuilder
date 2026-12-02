@@ -9,6 +9,11 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Records an observation about a subject and the versions evaluated. The payload
+ * may support or challenge a claim. Trust is established through separate
+ * verification records and evaluated in the context of a decision.
+ */
 public record Evidence(
         EvidenceId id,
         EvidenceType type,

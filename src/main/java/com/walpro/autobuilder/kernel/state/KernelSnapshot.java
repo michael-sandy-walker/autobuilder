@@ -12,6 +12,11 @@ import com.walpro.autobuilder.kernel.domain.policy.*;
 
 import java.util.*;
 
+/**
+ * Revisioned read view shared by authority checks, invariants, policies and handlers.
+ * Completion queries connect required goal relationships and integrations back to
+ * the goal being assessed. State publication and event reduction are future wiring.
+ */
 public record KernelSnapshot(
         long revision,
 

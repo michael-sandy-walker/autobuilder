@@ -8,6 +8,11 @@ import com.walpro.autobuilder.kernel.handler.CommandHandler;
 import com.walpro.autobuilder.kernel.lifecycle.MutationAcceptanceEvaluator;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 
+/**
+ * Checks that the stored proposal is awaiting a decision and its goal is active.
+ * The acceptance evaluator judges the cited evidence. The resulting event records
+ * who accepted the proposal, why, and which policies informed the decision.
+ */
 public final class AcceptMutationHandler
         implements CommandHandler<AcceptMutationCommand> {
 

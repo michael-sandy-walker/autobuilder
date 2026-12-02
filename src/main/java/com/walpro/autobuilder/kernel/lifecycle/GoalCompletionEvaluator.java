@@ -8,6 +8,11 @@ import com.walpro.autobuilder.kernel.verification.AssessmentTrustVerifier;
 
 import java.util.*;
 
+/**
+ * Produces a completion report from state and trusted assessments. It checks
+ * required subgoals and pending integrations, then counts distinct assessors for
+ * each required criterion. A trusted negative assessment blocks that criterion.
+ */
 public final class GoalCompletionEvaluator {
 
     private final AssessmentTrustVerifier trustVerifier;

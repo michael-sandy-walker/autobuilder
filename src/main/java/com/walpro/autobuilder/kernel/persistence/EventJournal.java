@@ -5,6 +5,11 @@ import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Port for atomic append at an expected revision and for reading ordered events.
+ * Implementations are expected to distinguish a committed command, a replay of a
+ * previous command ID and a revision conflict via {@link CommitResult}.
+ */
 public interface EventJournal {
 
     CommitResult appendAtomically(

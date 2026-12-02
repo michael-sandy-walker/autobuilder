@@ -6,6 +6,10 @@ import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 
 import java.util.*;
 
+/**
+ * Collects violations from the registered invariants that apply to the command.
+ * The caller uses the resulting rejection to stop the decision pipeline.
+ */
 public final class InvariantEngine {
 
     private final List<KernelInvariant<?>> invariants;

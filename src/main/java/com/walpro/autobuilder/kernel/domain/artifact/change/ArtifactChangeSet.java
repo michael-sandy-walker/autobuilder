@@ -2,6 +2,10 @@ package com.walpro.autobuilder.kernel.domain.artifact.change;
 
 import java.util.List;
 
+/**
+ * Groups the artifact creations, modifications and deletions proposed together
+ * in a mutation.
+ */
 public record ArtifactChangeSet(
         List<ArtifactChange> changes
 ) {

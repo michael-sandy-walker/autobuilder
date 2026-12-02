@@ -2,6 +2,10 @@ package com.walpro.autobuilder.kernel.lifecycle;
 
 import com.walpro.autobuilder.kernel.domain.goal.GoalStatus;
 
+/**
+ * Defines permitted transitions between goal statuses. Completion eligibility
+ * is evaluated separately by {@link GoalCompletionEvaluator}.
+ */
 public final class GoalLifecycle {
 
     private GoalLifecycle() {}

@@ -7,6 +7,10 @@ import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * Requests authorization of a specific proposed mutation and cites the evidence
+ * and rationale for that decision. The request refers to the stored proposal by ID.
+ */
 public record AcceptMutationCommand(
         CommandMetadata metadata,
         MutationId mutationId,

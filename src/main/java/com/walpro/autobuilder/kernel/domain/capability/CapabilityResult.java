@@ -5,6 +5,10 @@ import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Reports the outcome of executing work. The proposed runtime interpreter would
+ * translate relevant results into kernel commands for a separate decision.
+ */
 public sealed interface CapabilityResult<O> {
 
     record Success<O>(

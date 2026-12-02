@@ -8,6 +8,10 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Reports the executor’s claimed results, including the actual artifact revisions
+ * and fencing tokens. A trusted verifier is expected to validate this receipt.
+ */
 public record ExecutionReceipt(
         UUID receiptId,
         IntegrationId integrationId,

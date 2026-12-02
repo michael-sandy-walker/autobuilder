@@ -5,6 +5,10 @@ import com.walpro.autobuilder.kernel.domain.goal.GoalId;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Tracks the lifecycle of a proposal and its acceptance record. Integration
+ * records separately track execution against the affected artifacts.
+ */
 public record Mutation(
         MutationProposal proposal,
         MutationStatus status,

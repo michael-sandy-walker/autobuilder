@@ -9,6 +9,10 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Records the evidence and policy basis for certifying particular implementation
+ * and descriptor digests, with an expiry for that certification.
+ */
 public record CapabilityCertification(
         UUID certificationId,
         CapabilityReference capability,

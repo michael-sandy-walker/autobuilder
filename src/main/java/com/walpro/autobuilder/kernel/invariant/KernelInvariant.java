@@ -6,6 +6,10 @@ import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 
 import java.util.List;
 
+/**
+ * Defines a mandatory, command-specific consistency rule. Dispatch applies the
+ * rule only to commands of its declared type.
+ */
 public interface KernelInvariant<C extends KernelCommand> {
 
     Class<C> commandType();

@@ -2,6 +2,10 @@ package com.walpro.autobuilder.kernel.domain.goal;
 
 import java.util.List;
 
+/**
+ * Summarizes readiness for fulfillment by listing satisfied criteria, unsatisfied
+ * criteria and lifecycle blockers. A fulfillment event would record the final decision.
+ */
 public record GoalCompletionReport(
         GoalId goalId,
         List<CriterionId> satisfiedCriteria,

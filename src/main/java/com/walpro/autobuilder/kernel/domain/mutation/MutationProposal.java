@@ -7,6 +7,10 @@ import com.walpro.autobuilder.kernel.domain.goal.GoalId;
 
 import java.time.Instant;
 
+/**
+ * Binds a candidate change set to the goal, execution attempt and actor that
+ * produced it. The proposal is retained as its lifecycle advances.
+ */
 public record MutationProposal(
         MutationId id,
         GoalId goalId,

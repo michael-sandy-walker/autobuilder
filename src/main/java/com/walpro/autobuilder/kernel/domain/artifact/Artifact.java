@@ -3,6 +3,10 @@ package com.walpro.autobuilder.kernel.domain.artifact;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Stable artifact identity and its current version pointer. An artifact revision
+ * records the content and lineage for a specific version.
+ */
 public record Artifact(
         ArtifactId id,
         ArtifactType type,

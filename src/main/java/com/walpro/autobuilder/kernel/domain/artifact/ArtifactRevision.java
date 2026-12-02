@@ -6,6 +6,10 @@ import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 import java.time.Instant;
 import java.util.Set;
 
+/**
+ * Associates a versioned artifact reference with stored content, predecessor
+ * revisions and creation provenance.
+ */
 public record ArtifactRevision(
         ArtifactReference reference,
         ContentReference content,

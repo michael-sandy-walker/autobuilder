@@ -7,6 +7,11 @@ import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 
 import java.util.*;
 
+/**
+ * Expresses the prototype check that a proposal still targets the current base
+ * versions at acceptance. A later integration reservation needs its own fresh
+ * check because the artifacts can advance after acceptance.
+ */
 public final class AcceptMutationVersionInvariant
         implements KernelInvariant<AcceptMutationCommand> {
 

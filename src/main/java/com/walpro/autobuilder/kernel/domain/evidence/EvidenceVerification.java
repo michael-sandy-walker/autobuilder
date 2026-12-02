@@ -7,6 +7,10 @@ import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Records a validator’s finding for an evidence item and its payload digest.
+ * The digest ties the finding to the particular content that was checked.
+ */
 public record EvidenceVerification(
         UUID verificationId,
         EvidenceId evidenceId,

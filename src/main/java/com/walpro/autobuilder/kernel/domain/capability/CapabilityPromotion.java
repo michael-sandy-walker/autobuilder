@@ -7,6 +7,10 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Records who authorized promotion of a certified capability version and the
+ * certification and policies that supported the decision.
+ */
 public record CapabilityPromotion(
         CapabilityReference capability,
         UUID certificationId,

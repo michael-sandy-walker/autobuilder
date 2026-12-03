@@ -81,6 +81,24 @@ public class LegacyMergeObserver {
 
     public record VerifiedInputs(UUID stagedId, Map<String, String> inputs, BuildOutcome build, Instant verifiedAt) {}
 
+    /** Records a standalone repair and the inputs that passed its package gate before the POM is replaced. */
+    public void recordVerifiedBuildRepair(String cycle, String rule, String path, String before, String after,
+                                          Map<String, String> baseline, Map<String, String> inputs, String command)
+            throws IOException {
+        var directory = observations.storageDirectory();
+        var id = UUID.randomUUID();
+        var store = new FileContentStore(directory.resolve("content"));
+        var previous = store.store(new ByteArrayInputStream(before.getBytes(UTF_8)), "application/xml");
+        var repaired = store.store(new ByteArrayInputStream(after.getBytes(UTF_8)), "application/xml");
+        var witness = new VerifiedBuildRepair(id, cycle, rule, path, previous, repaired, baseline, inputs,
+                command, Instant.now());
+        observations.writeObservation(directory.resolve("build-repair-verified-" + id + ".json"), witness);
+    }
+
+    public record VerifiedBuildRepair(UUID id, String cycle, String rule, String path, ContentReference before,
+                                      ContentReference after, Map<String, String> baseline,
+                                      Map<String, String> inputs, String packageCommand, Instant verifiedAt) {}
+
     /**
      * Records the immediate pre-merge baseline and the bytes staged for the gate.
      * The baseline can already include writes staged by evaluation.

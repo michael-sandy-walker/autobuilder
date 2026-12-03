@@ -1,12 +1,19 @@
 package com.walpro.autobuilder.core.build;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
+import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
+import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.jar.Attributes;
@@ -234,12 +241,16 @@ class PackageGateTest {
     }
 
     private void writeJar(String name, String mainClass) throws Exception {
+        writeJar(tempDir, name, mainClass);
+    }
+
+    private void writeJar(Path directory, String name, String mainClass) throws Exception {
         java.util.jar.Manifest manifest = new java.util.jar.Manifest();
         manifest.getMainAttributes().put(java.util.jar.Attributes.Name.MANIFEST_VERSION, "1.0");
         if (mainClass != null) {
             manifest.getMainAttributes().put(java.util.jar.Attributes.Name.MAIN_CLASS, mainClass);
         }
-        java.nio.file.Path target = tempDir.resolve("target");
+        java.nio.file.Path target = directory.resolve("target");
         java.nio.file.Files.createDirectories(target);
         try (var out = new java.util.jar.JarOutputStream(
                 java.nio.file.Files.newOutputStream(target.resolve(name)), manifest)) {
@@ -252,6 +263,94 @@ class PackageGateTest {
                 out.closeEntry();
             }
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void livePackageBuildUsesAnEntryPointRepairOnlyAfterAFreshStagedArchive(boolean runnable) throws Exception {
+        var gate = stagedGate();
+        writeUnrunnableArtifact();
+        var command = "mvn package -DskipTests";
+        when(buildExecutor.executeIn(any(), eq("cycle"), eq(command))).thenAnswer(call -> {
+            var workspace = Path.of(call.getArgument(0, String.class));
+            assertThat(Files.readString(tempDir.resolve("pom.xml"))).isEqualTo("<project></project>");
+            assertThat(Files.readString(workspace.resolve("pom.xml"))).contains("com.demo.Main");
+            assertThat(workspace.resolve("target")).doesNotExist();
+            var compiled = workspace.resolve("target/classes/com/demo/Main.class");
+            Files.createDirectories(compiled.getParent());
+            Files.createFile(compiled);
+            writeJar(workspace, "app.jar", runnable ? "com.demo.Main" : null);
+            return new BuildOutcome(BuildResult.COMPILE_OK, "", 1, command, "cycle");
+        });
+        when(buildExecutor.execute(any(), eq("cycle"), eq(command))).thenAnswer(call -> {
+            var livePom = Files.readString(tempDir.resolve("pom.xml"));
+            if (runnable) {
+                assertThat(livePom).contains("com.demo.Main");
+                var compiled = tempDir.resolve("target/classes/com/demo/Main.class");
+                Files.createDirectories(compiled.getParent());
+                Files.createFile(compiled);
+                writeJar(tempDir, "app.jar", "com.demo.Main");
+                Path evidence = tempDir.getParent().resolve("meta/kernel-shadow");
+                try (var reports = Files.list(evidence)) {
+                    var report = reports.filter(file -> file.getFileName().toString().startsWith("build-repair-verified-"))
+                            .findFirst().orElseThrow();
+                    var witness = new ObjectMapper().readTree(report.toFile());
+                    assertThat(witness.path("rule").asText()).isEqualTo("archive-entry-point");
+                    assertThat(witness.path("inputs").path("pom.xml").asText())
+                            .isEqualTo(com.walpro.autobuilder.util.HashingUtils.hashSha256(livePom));
+                }
+            } else {
+                assertThat(livePom).isEqualTo("<project></project>");
+                assertThat(tempDir.getParent().resolve("meta/kernel-shadow")).doesNotExist();
+            }
+            return new BuildOutcome(BuildResult.COMPILE_OK, "", 1, command, "cycle");
+        });
+
+        assertThat(gate.verifyPackageable("cycle")).isEmpty();
+        verify(buildExecutor).executeIn(any(), eq("cycle"), eq(command));
+        verify(buildExecutor).execute(any(), eq("cycle"), eq(command));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void closureDependencyRepairRequiresSuccessfulPackagingAndKeepsBuildSideEffectsIsolated(boolean compiles)
+            throws Exception {
+        var gate = stagedGate();
+        String original = """
+                <project>
+                   <dependencies>
+                      <dependency><artifactId>spring-boot-starter-web</artifactId></dependency>
+                   </dependencies>
+                </project>
+                """;
+        var pom = tempDir.resolve("pom.xml");
+        Files.writeString(pom, original);
+        when(buildExecutor.executeIn(any(), eq("closure"), any())).thenAnswer(call -> {
+            var workspace = Path.of(call.getArgument(0, String.class));
+            assertThat(Files.readString(pom)).isEqualTo(original);
+            assertThat(Files.readString(workspace.resolve("pom.xml"))).contains("spring-boot-starter-test");
+            return new BuildOutcome(compiles ? BuildResult.COMPILE_OK : BuildResult.TIMEOUT, "", 1, "package", "closure");
+        });
+
+        assertThat(gate.repairTestDependency("closure")).isEqualTo(compiles);
+        if (compiles) assertThat(Files.readString(pom)).contains("spring-boot-starter-test");
+        else assertThat(Files.readString(pom)).isEqualTo(original);
+        verify(buildExecutor, never()).execute(any(), any(), any());
+    }
+
+    private PackageGate stagedGate() throws Exception {
+        var projectRoot = tempDir;
+        tempDir = Files.createDirectory(projectRoot.resolve("output"));
+        var gate = new PackageGate(true, "mvn package -DskipTests", buildExecutor);
+        gate.setFileBasePath(projectRoot.toString());
+        when(buildExecutor.isEnabled()).thenReturn(true);
+        when(buildExecutor.resolveWorkingDir(projectRoot.toString())).thenReturn(tempDir.toString());
+        var files = new FileService(projectRoot.toString(), new ObjectMapper());
+        var props = new BuildToolProbeProperties();
+        props.setOutputDirectories(Map.of("maven", List.of("target")));
+        gate.setStagedPomRepair(new StagedPomRepair(files, new FileRoleClassifier(props), new ProtectedPaths(files),
+                new LegacyMergeObserver(files, new LegacyCandidateObserver(files))));
+        return gate;
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.build;
 
+import com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer;
 import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -7,6 +8,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
@@ -52,6 +56,10 @@ public class PackageGate {
     /** T4-CQ: operator-declared paths no writer may touch; optional in narrow tests. */
     @Autowired(required = false)
     private ProtectedPaths protectedPaths;
+
+    @Setter
+    @Autowired(required = false)
+    private StagedPomRepair stagedPomRepair;
 
     private final boolean enabled;
     private final String packageCommand;
@@ -114,7 +122,7 @@ public class PackageGate {
     private BuildCostTracker buildCostTracker;
 
     public Optional<String> verifyPackageable(String cycleId) {
-        return observePackaging(cycleId, null).blocker();
+        return observePackaging(cycleId, null, true).blocker();
     }
 
     /** Runs the packaging build and all archive checks on an explicit candidate tree. */
@@ -124,15 +132,15 @@ public class PackageGate {
 
     /** Reports whether the packaging command ran and whether the gate repaired its input. */
     public PackageObservation observePackageableIn(java.nio.file.Path tree, String cycleId) {
-        return observePackaging(cycleId, tree.toAbsolutePath().normalize().toString());
+        return observePackaging(cycleId, tree.toAbsolutePath().normalize().toString(), true);
     }
 
     public record PackageObservation(BuildResult buildResult, Optional<String> blocker, boolean repairedInput) {}
 
-    private PackageObservation observePackaging(String cycleId, String candidateTree) {
+    private PackageObservation observePackaging(String cycleId, String candidateTree, boolean allowRepair) {
         long t0 = System.nanoTime();
         try {
-            return verifyPackageableTimed(cycleId, candidateTree);
+            return verifyPackageableTimed(cycleId, candidateTree, allowRepair);
         } finally {
             if (buildCostTracker != null) {
                 buildCostTracker.record(cycleId, "package-gate", (System.nanoTime() - t0) / 1_000_000L);
@@ -141,7 +149,8 @@ public class PackageGate {
     }
 
     /**
-     * T4-DO's deterministic packaging repair, on its own, with no build attached.
+     * T4-DO's deterministic packaging repair, reachable before the ordinary package check.
+     * In staged mode the repair must first produce a runnable archive in a disposable tree.
      *
      * <p><b>T2-FK: extracted so the repair is not rationed by an observation budget.</b> It used
      * to exist only inside {@link #verifyPackageableTimed}, so it could fire only when something
@@ -166,18 +175,55 @@ public class PackageGate {
      * @return {@code true} when a repair was just written
      */
     public boolean declareEntryPointIfArchiveCannotRun() {
-        if (!enabled || !buildExecutor.isEnabled()) return false;
-        return declareEntryPointIfArchiveCannotRun(buildExecutor.resolveWorkingDir(fileBasePath));
+        return declareEntryPointIfArchiveCannotRun("pre-cycle");
     }
 
-    private boolean declareEntryPointIfArchiveCannotRun(String projectRoot) {
+    public boolean declareEntryPointIfArchiveCannotRun(String cycleId) {
+        if (!enabled || !buildExecutor.isEnabled()) return false;
+        return declareEntryPointIfArchiveCannotRun(buildExecutor.resolveWorkingDir(fileBasePath), cycleId, false);
+    }
+
+    private boolean declareEntryPointIfArchiveCannotRun(String projectRoot, String cycleId, boolean candidate) {
         if (projectRoot == null) return false;
         // T4-CQ: the build file of a project the operator has protected is not the loop's to edit.
         if (protectedPaths != null && protectedPaths.isProtected("pom.xml")) return false;
-        if (!RunnableJarGuarantee.repairOnDisk(java.nio.file.Path.of(projectRoot))) return false;
+        var tree = Path.of(projectRoot).toAbsolutePath().normalize();
+        if (stagedPomRepair != null && !candidate) {
+            var proposal = RunnableJarGuarantee.proposeRepair(tree);
+            if (proposal.isEmpty() || !stagedPomRepair.apply(tree, proposal.get(), cycleId, "archive-entry-point",
+                    packageCommand, workspace -> passesStagedPackaging(workspace, cycleId)
+                            && RunnableJarGuarantee.builtRunnableArchive(workspace))) return false;
+        } else if (!RunnableJarGuarantee.repairOnDisk(tree)) {
+            return false;
+        }
         log.info("T4-DO: the packaged artifact could not run — declared its entry point "
                 + "deterministically from the project's own sources");
         return true;
+    }
+
+    private boolean passesStagedPackaging(Path workspace, String cycleId) {
+        var packaged = observePackaging(cycleId, workspace.toString(), false);
+        return packaged.buildResult() == BuildResult.COMPILE_OK && packaged.blocker().isEmpty();
+    }
+
+    /** Proposes and tests the closure dependency repair with the package command before replacing the POM. */
+    public boolean repairTestDependency(String cycleId) {
+        if (stagedPomRepair == null || !isLive()) return false;
+        var root = buildExecutor.resolveWorkingDir(fileBasePath);
+        if (root == null) return false;
+        var tree = Path.of(root).toAbsolutePath().normalize();
+        var pom = tree.resolve("pom.xml");
+        if (!Files.isRegularFile(pom)) return false;
+        try {
+            String before = Files.readString(pom);
+            var after = TestDependencyEnsurer.injectTestStarterIfNeeded(before);
+            if (after.isEmpty()) return false;
+            return stagedPomRepair.apply(tree, new StagedPomRepair.Proposal(pom, before, after.get()), cycleId,
+                    "test-dependency-steering", packageCommand, workspace -> passesStagedPackaging(workspace, cycleId));
+        } catch (IOException e) {
+            log.debug("Skipping staged closure dependency proposal: {}", e.toString());
+            return false;
+        }
     }
 
     /**
@@ -191,7 +237,7 @@ public class PackageGate {
         return projectRoot != null && RunnableJarGuarantee.entryPointDeclared(java.nio.file.Path.of(projectRoot));
     }
 
-    private PackageObservation verifyPackageableTimed(String cycleId, String candidateTree) {
+    private PackageObservation verifyPackageableTimed(String cycleId, String candidateTree, boolean allowRepair) {
         if (!enabled || !buildExecutor.isEnabled()) {
             return new PackageObservation(BuildResult.SKIPPED, Optional.empty(), false);
         }
@@ -220,7 +266,7 @@ public class PackageGate {
         // manifest written unverified, ClassNotFoundException at launch). A repair that built its
         // own artifact would certify itself and step around exactly that check.
         String tree = candidateTree == null ? buildExecutor.resolveWorkingDir(fileBasePath) : candidateTree;
-        boolean repairedInput = declareEntryPointIfArchiveCannotRun(tree);
+        boolean repairedInput = allowRepair && declareEntryPointIfArchiveCannotRun(tree, cycleId, candidateTree != null);
         if (repairedInput) {
             log.debug("T4-DO: the repair above was applied immediately before this build, "
                     + "so this build consumes it");
@@ -230,7 +276,7 @@ public class PackageGate {
                 ? buildExecutor.execute(fileBasePath, cycleId, packageCommand)
                 : buildExecutor.executeIn(tree, cycleId, packageCommand);
         log.info("T4-AN-8: package gate result={} (durationMs={})", outcome.result(), outcome.durationMs());
-        if (outcome.result() == BuildResult.COMPILE_OK) reportBuildSucceeded(cycleId);
+        if (allowRepair && outcome.result() == BuildResult.COMPILE_OK) reportBuildSucceeded(cycleId);
         if (behaviourLogger != null) {
             String errorKind = null;
             if (outcome.result() == BuildResult.COMPILE_ERROR) {

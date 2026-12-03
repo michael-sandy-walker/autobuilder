@@ -21,6 +21,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -982,8 +984,9 @@ public class GoalPlannerServiceClosureTest {
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
-    @Test
-    void autoCompleteRoot_testSourcePackagingFailure_ensurerFixesPom_completionProceeds() throws IOException {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void autoCompleteRoot_testSourcePackagingFailure_ensurerFixesPom_completionProceeds(boolean staged) throws IOException {
         // T4-BN-3 at the live edge (2026-07-02 run 2): closure reached 0 required blockers, then
         // the package gate failed on a test source missing the test-framework dependency and the
         // LLM churned to a halt on the injected work item. When the failure is in test sources
@@ -1002,9 +1005,11 @@ public class GoalPlannerServiceClosureTest {
                         "/x/output/src/test/java/com/example/LoanControllerIntegrationTest.java:[74,6] cannot find symbol: class Test"))
                 .thenReturn(java.util.Optional.empty());
         service.setPackageGate(packageGate);
+        ReflectionTestUtils.setField(service, "stageMerges", staged);
         com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer ensurer =
                 mock(com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer.class);
-        when(ensurer.ensure()).thenReturn(true);
+        if (staged) when(packageGate.repairTestDependency("completion-edge")).thenReturn(true);
+        else when(ensurer.ensure()).thenReturn(true);
         service.setTestDependencyEnsurer(ensurer);
 
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
@@ -1020,7 +1025,12 @@ public class GoalPlannerServiceClosureTest {
 
         service.autoCompleteRootIfSatisfied();
 
-        verify(ensurer).ensure();
+        if (staged) {
+            verify(packageGate).repairTestDependency("completion-edge");
+            verifyNoInteractions(ensurer);
+        } else {
+            verify(ensurer).ensure();
+        }
         verify(packageGate, times(2)).verifyPackageable(any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }

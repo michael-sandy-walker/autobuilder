@@ -190,27 +190,44 @@ public final class RunnableJarGuarantee {
      * <p>It decides nothing the in-memory form does not: same questions, same abstentions.
      */
     public static boolean repairOnDisk(Path projectRoot) {
-        if (projectRoot == null) return false;
+        var proposed = proposeRepair(projectRoot);
+        if (proposed.isEmpty()) return false;
+        var repair = proposed.get();
+        try {
+            Files.writeString(repair.path(), repair.after());
+            return true;
+        } catch (IOException | RuntimeException e) {
+            log.warn("T4-DO: could not apply the packaging repair to {} — {}", repair.path(), e.toString());
+            return false;
+        }
+    }
+
+    static Optional<StagedPomRepair.Proposal> proposeRepair(Path projectRoot) {
+        if (projectRoot == null) return Optional.empty();
         // T1-GV: the runnable artifact is built in the module that runs, not at the build root of a project of modules
         // (gradient-flower-field: jar in app/target; asked at the root, this found no jar and abstained every cycle).
         Path artifactRoot = ProjectLayout.runnableRoot(projectRoot);
         Path pomPath = artifactRoot.resolve("pom.xml");
-        if (!Files.isRegularFile(pomPath)) return false;
+        if (!Files.isRegularFile(pomPath)) return Optional.empty();
         // T2-FK cost gate. Asked before the source tree is read so the per-cycle caller pays a
         // directory listing and a manifest read to abstain, not a full tree walk. The same
         // question is asked again inside repairedPom, which keeps ONE home for the decision
         // ([[feedback-one-invariant-one-home]]) at the price of a second cheap read.
-        if (archiveNeedingEntryPoint(artifactRoot).isEmpty()) return false;
+        if (archiveNeedingEntryPoint(artifactRoot).isEmpty()) return Optional.empty();
         try {
             String pom = Files.readString(pomPath);
-            Optional<String> repaired = repairedPom(artifactRoot, pom, readSources(artifactRoot));
-            if (repaired.isEmpty()) return false;
-            Files.writeString(pomPath, repaired.get());
-            return true;
+            return repairedPom(artifactRoot, pom, readSources(artifactRoot))
+                    .map(repaired -> new StagedPomRepair.Proposal(pomPath, pom, repaired));
         } catch (IOException | RuntimeException e) {
-            log.warn("T4-DO: could not apply the packaging repair under {} — {}", artifactRoot, e.toString());
-            return false;
+            log.warn("T4-DO: could not propose the packaging repair under {} — {}", artifactRoot, e.toString());
+            return Optional.empty();
         }
+    }
+
+    /** Positive evidence from the archive itself, used to verify a freshly staged repair. */
+    static boolean builtRunnableArchive(Path projectRoot) {
+        return builtJar(ProjectLayout.runnableRoot(projectRoot)).filter(RunnableJarGuarantee::manifestNamesMainClass)
+                .isPresent();
     }
 
     /**

@@ -284,7 +284,7 @@ public class CycleExecutor implements CheckpointableState {
         // source-tree read to sit behind that check), and it is idempotent, so a cycle that
         // changed nothing writes nothing.
         if (packageGate != null) {
-            packageGate.declareEntryPointIfArchiveCannotRun();
+            packageGate.declareEntryPointIfArchiveCannotRun(context.cycleName());
         }
         // T4-DW: the retiring direction of the repair just above, on the same cycle. An item saying
         // the archive declares no entry point is answered by the build config and the jar, which

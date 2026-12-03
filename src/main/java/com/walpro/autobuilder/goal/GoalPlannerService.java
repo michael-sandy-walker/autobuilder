@@ -202,6 +202,9 @@ public class GoalPlannerService {
     @Autowired(required = false)
     private com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer testDependencyEnsurer;
 
+    @org.springframework.beans.factory.annotation.Value("${autobuilder.kernel.stage-merges:false}")
+    private boolean stageMerges;
+
     @Setter
     @Autowired(required = false)
     private BehaviourLogger behaviourLogger;
@@ -4767,19 +4770,19 @@ public class GoalPlannerService {
             // the injected subgoal later goes GIVEN_UP with unmet criteria, the ledger above
             // blocks closure honestly — no special handling needed.
             if (packageGate != null) {
-                java.util.Optional<String> packagingFailure = packageGate.verifyPackageable(
-                        currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge");
+                String cycleId = currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge";
+                java.util.Optional<String> packagingFailure = packageGate.verifyPackageable(cycleId);
                 // T4-BN-3 at the live edge: the packaging step compiles test sources (its
                 // -DskipTests skips only execution), so a missing test dependency first fails
                 // HERE — the in-cycle consult never fires (main-compile-only probe). Apply the
                 // deterministic pom fix and re-verify once before handing the failure to the
                 // LLM as a work item (2026-07-02 run 2: closure reached 0 required blockers,
                 // then churned to a T2-CB halt on `cannot find symbol: class Test`).
-                if (packagingFailure.isPresent() && testDependencyEnsurer != null
-                        && packagingFailure.get().contains("src/test/")
-                        && testDependencyEnsurer.ensure()) {
-                    packagingFailure = packageGate.verifyPackageable(
-                            currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge");
+                if (packagingFailure.isPresent() && packagingFailure.get().contains("src/test/")
+                        && (stageMerges ? packageGate.repairTestDependency(cycleId)
+                        : testDependencyEnsurer != null && testDependencyEnsurer.ensure())) {
+                    // The live package supplies the archive that the subsequent boot gate will use.
+                    packagingFailure = packageGate.verifyPackageable(cycleId);
                     if (packagingFailure.isEmpty()) {
                         log.info("T4-BN-3: packaging failure cleared by adding the test dependency — closure proceeds");
                     }

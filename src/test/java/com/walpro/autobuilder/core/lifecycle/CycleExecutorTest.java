@@ -1185,7 +1185,7 @@ class CycleExecutorTest {
 
         cycleExecutor.runCycle(baseContext("cycle-1"));
 
-        verify(packageGate).declareEntryPointIfArchiveCannotRun();
+        verify(packageGate).declareEntryPointIfArchiveCannotRun("cycle-1");
     }
 
     /**

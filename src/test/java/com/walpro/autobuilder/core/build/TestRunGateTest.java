@@ -38,6 +38,36 @@ class TestRunGateTest {
     }
 
     @Test
+    void candidateSuiteUsesItsOwnRootWithoutReplacingTheLiveObservation(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path candidate) {
+        stubOutcome(BuildResult.TIMEOUT, "");
+        TestRunGate gate = gate(true);
+        assertThat(gate.verifyTestsPass("live")).isPresent();
+        when(buildExecutor.executeIn(candidate.toString(), "candidate", "mvn test"))
+                .thenReturn(new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "mvn test", "candidate"));
+        var authority = mock(DerivedTestAuthority.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(gate, "derivedTestAuthority", authority);
+
+        var suite = gate.runOnCandidate(candidate, "candidate", false);
+
+        assertThat(suite.build().result()).isEqualTo(BuildResult.COMPILE_OK);
+        assertThat(suite.blocker()).isEmpty();
+        assertThat(gate.lastRunTimedOut()).isTrue();
+        verify(authority).restoreInto(candidate);
+        verify(buildExecutor).executeIn(candidate.toString(), "candidate", "mvn test");
+    }
+
+    @Test
+    void candidateWithRequiredButMissingTestsIsBlockedBeforeTheBuild(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path candidate) {
+        when(buildExecutor.isEnabled()).thenReturn(true);
+
+        assertThat(gate(true).runOnCandidate(candidate, "candidate", true).blocker())
+                .hasValueSatisfying(reason -> assertThat(reason).contains("requires automated tests"));
+        verify(buildExecutor, org.mockito.Mockito.never()).executeIn(any(), any(), any());
+    }
+
+    @Test
     void theProjectsServicesAreStartedAroundItsTestsAndRemovedAfter() {
         // T4-EO: tests start the project too; they get the services every other start of it gets.
         var containers = mock(com.walpro.autobuilder.core.services.ServiceContainers.class);

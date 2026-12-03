@@ -398,6 +398,77 @@ public class TestRunGate {
     }
 
     /**
+     * Measures an isolated candidate without replacing the live suite's last observation.
+     * Callers can compare the returned report with the current tree baseline.
+     */
+    public CandidateSuite runOnCandidate(Path tree, String cycleId, boolean testsRequired) {
+        if (!isLive()) {
+            return CandidateSuite.abstained("test gate disabled");
+        }
+        Path root = tree.toAbsolutePath().normalize();
+        try {
+            if (derivedTestAuthority != null) derivedTestAuthority.restoreInto(root);
+        } catch (UnsupportedOperationException e) {
+            return CandidateSuite.abstained(e.getMessage());
+        }
+        if (testsRequired && !testSourcesPresent(root)) {
+            return new CandidateSuite(BuildOutcome.skipped("required test sources absent"), Optional.empty(),
+                    Optional.of("the goal requires automated tests but none were authored"), Set.of());
+        }
+
+        long startedAt = System.currentTimeMillis();
+        BuildOutcome outcome;
+        try (var services = serviceContainers == null ? com.walpro.autobuilder.core.services.ServiceContainers.Started.none()
+                : serviceContainers.startFresh(root)) {
+            if (services.failed()) {
+                return CandidateSuite.abstained("required services unavailable");
+            }
+            try (ClaimTests.Placed placed = claimTests == null ? ClaimTests.Placed.none() : claimTests.place(root)) {
+                outcome = buildExecutor.executeIn(root.toString(), cycleId, testCommand);
+            }
+        }
+        if (outcome.result() == BuildResult.TIMEOUT) {
+            return new CandidateSuite(outcome, Optional.empty(),
+                    Optional.of(suiteDidNotFinish(root, startedAt, outcome.durationMs())), Set.of());
+        }
+        if (outcome.result() == BuildResult.SKIPPED) {
+            return new CandidateSuite(outcome, Optional.empty(), Optional.empty(), Set.of());
+        }
+        var report = reportOf(root, startedAt);
+        if (outcome.result() != BuildResult.COMPILE_ERROR) {
+            return new CandidateSuite(outcome, report, Optional.empty(), Set.of());
+        }
+        String plain = BuildErrorClassifier.ANSI_ESCAPE.matcher(
+                outcome.stderrTail() == null ? "" : outcome.stderrTail()).replaceAll("");
+        if (NO_TESTS.matcher(plain).find() && !plain.contains("<<< FAILURE!") && !plain.contains("<<< ERROR!")) {
+            return new CandidateSuite(outcome, Optional.empty(), Optional.empty(), Set.of());
+        }
+        String uncompiled = testsDoNotCompile(plain, root.toString());
+        if (uncompiled != null) {
+            var files = uncompiledFiles(outcome.errorFiles(), root.toString());
+            return new CandidateSuite(outcome, Optional.empty(), Optional.of(uncompiled), files == null ? Set.of() : files);
+        }
+        var causes = rootCausesFromReports(root);
+        String summary = summarise(plain);
+        if (!causes.isEmpty()) {
+            summary += "; root cause(s): " + String.join(" | ", causes);
+        }
+        return new CandidateSuite(outcome, report, Optional.of(summary), Set.of());
+    }
+
+    public record CandidateSuite(
+            BuildOutcome build, Optional<TestRunReport> report, Optional<String> blocker, Set<String> uncompiled
+    ) {
+        public CandidateSuite {
+            uncompiled = Set.copyOf(uncompiled);
+        }
+
+        private static CandidateSuite abstained(String reason) {
+            return new CandidateSuite(BuildOutcome.skipped(reason), Optional.empty(), Optional.empty(), Set.of());
+        }
+    }
+
+    /**
      * T6-T: the failing tests ({@code Class.method}) of the tree as merged, and of the last candidate run;
      * null while unknown. The tree's set is the regression baseline: a candidate failing more tests than
      * the tree does makes the operator's suite worse (TestRegressionHeuristic).
@@ -458,7 +529,10 @@ public class TestRunGate {
      * run finished; the ones that did not are where a test hangs or loops.
      */
     private String suiteDidNotFinish(long durationMs) {
-        Path out = Path.of(fileBasePath, "output");
+        return suiteDidNotFinish(Path.of(fileBasePath, "output"), lastRunStartedAt, durationMs);
+    }
+
+    private String suiteDidNotFinish(Path out, long startedAt, long durationMs) {
         java.util.TreeSet<String> all = new java.util.TreeSet<>();
         for (Path tests : ProjectLayout.underEveryModule(out, "src/test/java")) {
             try (Stream<Path> walk = Files.walk(tests)) {
@@ -474,7 +548,7 @@ public class TestRunGate {
             try (Stream<Path> files = Files.list(reports)) {
                 files.filter(p -> p.toString().endsWith(".txt")).forEach(p -> {
                     try {
-                        if (Files.getLastModifiedTime(p).toMillis() >= lastRunStartedAt) {
+                        if (Files.getLastModifiedTime(p).toMillis() >= startedAt) {
                             String n = p.getFileName().toString().replace(".txt", "");
                             finished.add(n.substring(n.lastIndexOf('.') + 1));
                         }
@@ -717,9 +791,13 @@ public class TestRunGate {
      * error.
      */
     private List<String> rootCausesFromReports() {
+        return rootCausesFromReports(Path.of(fileBasePath, "output"));
+    }
+
+    private List<String> rootCausesFromReports(Path root) {
         List<String> causes = new ArrayList<>();
         for (Path reportDir : TEST_REPORT_DIRS.stream()
-                .flatMap(d -> ProjectLayout.underEveryModule(Path.of(fileBasePath, "output"), d).stream()).toList()) {
+                .flatMap(d -> ProjectLayout.underEveryModule(root, d).stream()).toList()) {
             if (!Files.isDirectory(reportDir)) continue;
             try (Stream<Path> files = Files.list(reportDir)) {
                 files.filter(p -> p.toString().endsWith(".txt")).sorted().forEach(report -> {
@@ -735,7 +813,7 @@ public class TestRunGate {
                         String reportName = report.getFileName().toString();
                         String testClass = reportName.substring(0, reportName.length() - ".txt".length());
                         List<String> found = deepest != null ? List.of(crop(deepest, MAX_CAUSE_LENGTH))
-                                : failureLines(lines, Path.of(fileBasePath, "output"), testClass);
+                                : failureLines(lines, root, testClass);
                         for (String cause : found) {
                             if (!causes.contains(cause)) {
                                 causes.add(cause);
@@ -800,7 +878,10 @@ public class TestRunGate {
 
     /** True when at least one {@code .java} file lives under a {@code src/test} dir in the project. */
     private boolean testSourcesPresent() {
-        Path projectRoot = Path.of(fileBasePath, "output");
+        return testSourcesPresent(Path.of(fileBasePath, "output"));
+    }
+
+    private boolean testSourcesPresent(Path projectRoot) {
         if (!Files.isDirectory(projectRoot)) {
             return false;
         }

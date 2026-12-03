@@ -16,6 +16,11 @@ public interface DerivedTestAuthority {
     /** Writes every accepted test into the tree as it was accepted; called before the suite runs. */
     void restore();
 
+    /** Restores accepted tests in an explicitly selected candidate tree. */
+    default void restoreInto(java.nio.file.Path tree) {
+        throw new UnsupportedOperationException("This authority cannot restore tests into a candidate tree");
+    }
+
     /** What became of the proposals since the last call, for the model; null or blank when nothing. */
     String drainNotes();
 }

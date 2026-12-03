@@ -29,6 +29,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -976,11 +977,34 @@ public class DerivedTests implements DerivedTestAuthority {
 
     @Override
     public void restore() {
+        restoreTests("output", null);
+    }
+
+    @Override
+    public void restoreInto(Path tree) {
+        Path root = tree.toAbsolutePath().normalize();
+        restoreTests(root.toString(), root);
+    }
+
+    private void restoreTests(String tree, Path candidateRoot) {
         int written = 0;
         for (Entry e : DerivedTestsFile.read(files)) {
             if (!e.accepted() || e.path() == null) continue;
-            String rel = "output/" + e.path();
+            String rel = tree + "/" + e.path();
             try {
+                if (candidateRoot != null) {
+                    var relative = Path.of(e.path());
+                    if (relative.isAbsolute() || !relative.normalize().equals(relative) || relative.startsWith("..")) {
+                        throw new IOException("Invalid candidate test path");
+                    }
+                    var current = candidateRoot;
+                    for (var segment : relative) {
+                        current = current.resolve(segment);
+                        if (Files.isSymbolicLink(current)) {
+                            throw new IOException("Symbolic link in candidate test path");
+                        }
+                    }
+                }
                 if (files.exists(rel) && e.content().equals(files.readFile(rel))) continue;
                 files.writeFile(rel, e.content());
                 written++;

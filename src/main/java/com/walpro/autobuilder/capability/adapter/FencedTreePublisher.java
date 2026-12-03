@@ -7,6 +7,7 @@ import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
+import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 import com.walpro.autobuilder.kernel.domain.integration.ArtifactReservation;
 import com.walpro.autobuilder.kernel.domain.integration.ExecutionReceipt;
 import com.walpro.autobuilder.kernel.domain.integration.IntegrationId;
@@ -71,7 +72,27 @@ public final class FencedTreePublisher {
         return journal.withWriteLock(() -> perform(request, true));
     }
 
-    private ExecutionReceipt perform(WriteRequest request, boolean restoring) throws IOException {
+    /** Reads the reserved tree again and checks the original executor's receipt and report. */
+    public void corroborate(WriteRequest request, ExecutionReceipt receipt, boolean restoring) throws IOException {
+        journal.withWriteLock(() -> {
+            var plan = prepare(request, restoring);
+            Map<ArtifactId, ArtifactReference> observed = observeResults(plan, restoring);
+            if (!request.integration().equals(receipt.integrationId()) || !request.worker().equals(receipt.executor())
+                    || !request.tokens().equals(receipt.fencingTokens()) || !observed.equals(receipt.actualResults())
+                    || receipt.executionReport() == null || receipt.executedAt().isAfter(clock.instant())) {
+                throw new IOException("Execution receipt differs from the reserved publication");
+            }
+            var expected = new WriteReport(receipt.receiptId(), receipt.integrationId(), receipt.executor(),
+                    restoring, receipt.fencingTokens(), receipt.actualResults());
+            byte[] bytes = readContent(receipt.executionReport());
+            if (!expected.equals(KernelPersistenceJson.createMapper().readValue(bytes, WriteReport.class))) {
+                throw new IOException("Execution report differs from the independently read tree");
+            }
+            return null;
+        });
+    }
+
+    private PreparedWrite prepare(WriteRequest request, boolean restoring) throws IOException {
         var snapshot = state.load();
         var integration = snapshot.integrations().get(request.integration());
         var requiredStatus = restoring ? IntegrationStatus.RECOVERY_REQUIRED : IntegrationStatus.IN_PROGRESS;
@@ -92,6 +113,13 @@ public final class FencedTreePublisher {
         }
         if (!reservations.keySet().equals(request.tokens().keySet())) {
             throw new IOException("Fencing tokens must cover exactly the reserved artifacts");
+        }
+        var existingArtifacts = reservations.values().stream()
+                .filter(reservation -> reservation.expectedBaseVersion().isPresent())
+                .map(ArtifactReservation::artifactId)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        if (!existingArtifacts.equals(request.baselines().keySet())) {
+            throw new IOException("Baseline references must cover exactly the existing reserved artifacts");
         }
 
         var root = output.toRealPath();
@@ -128,26 +156,22 @@ public final class FencedTreePublisher {
             writes.add(write);
         }
 
-        for (var write : writes) {
+        return new PreparedWrite(root, List.copyOf(writes), Map.copyOf(reservations));
+    }
+
+    private ExecutionReceipt perform(WriteRequest request, boolean restoring) throws IOException {
+        var plan = prepare(request, restoring);
+        for (var write : plan.writes()) {
             verifyPreimage(write.path(), write.baseline(), write.candidate());
         }
 
-        Map<ArtifactId, ArtifactReference> results = new HashMap<>();
-        for (var write : writes) {
+        for (var write : plan.writes()) {
             var desired = restoring ? write.baseline() : write.candidate();
             var alternative = restoring ? write.candidate() : write.baseline();
             verifyPreimage(write.path(), desired, alternative);
-            writeRevision(root, write.path(), desired, reservations.get(write.id()), restoring);
-            if (desired != null) {
-                results.put(write.id(), desired.reference());
-            }
+            writeRevision(plan.root(), write.path(), desired, plan.reservations().get(write.id()), restoring);
         }
-        for (var write : writes) {
-            checkDeadline(reservations.get(write.id()), restoring);
-            if (!matches(write.path(), restoring ? write.baseline() : write.candidate())) {
-                throw new IOException("Publication bytes differ from the reserved revision");
-            }
-        }
+        var results = observeResults(plan, restoring);
         var id = UUID.randomUUID();
         var report = KernelPersistenceJson.createMapper().writeValueAsBytes(new WriteReport(
                 id, request.integration(), request.worker(), restoring, request.tokens(), results
@@ -158,6 +182,21 @@ public final class FencedTreePublisher {
         } catch (UncheckedIOException e) {
             throw new IOException("Unable to persist the publication receipt", e);
         }
+    }
+
+    private Map<ArtifactId, ArtifactReference> observeResults(PreparedWrite plan, boolean restoring) throws IOException {
+        Map<ArtifactId, ArtifactReference> results = new HashMap<>();
+        for (var write : plan.writes()) {
+            checkDeadline(plan.reservations().get(write.id()), restoring);
+            var expected = restoring ? write.baseline() : write.candidate();
+            if (!matches(write.path(), expected)) {
+                throw new IOException("Publication bytes differ from the reserved revision");
+            }
+            if (expected != null) {
+                results.put(write.id(), expected.reference());
+            }
+        }
+        return Map.copyOf(results);
     }
 
     private void checkDeadline(ArtifactReservation reservation, boolean restoring) throws IOException {
@@ -182,7 +221,7 @@ public final class FencedTreePublisher {
                 return false;
             }
             try (var bytes = Files.newInputStream(path, READ, NOFOLLOW_LINKS)) {
-                return digestMatches(bytes.readAllBytes(), revision);
+                return digestMatches(bytes.readAllBytes(), revision.content());
             }
         } catch (NoSuchFileException ignored) {
             return revision == null;
@@ -217,15 +256,7 @@ public final class FencedTreePublisher {
             syncDirectory(path.getParent());
             return;
         }
-        byte[] bytes;
-        try (var stored = content.retrieve(desired.content().id())) {
-            bytes = stored.readAllBytes();
-        } catch (UncheckedIOException e) {
-            throw new IOException("Unable to read reserved artifact content", e);
-        }
-        if (bytes.length != desired.content().sizeBytes() || !digestMatches(bytes, desired)) {
-            throw new IOException("Stored content does not match the reserved revision");
-        }
+        byte[] bytes = readContent(desired.content());
         checkDeadline(reservation, restoring);
         Files.createDirectories(path.getParent());
         var temp = Files.createTempFile(path.getParent(), ".kernel-write-", ".tmp");
@@ -251,8 +282,21 @@ public final class FencedTreePublisher {
         }
     }
 
-    private boolean digestMatches(byte[] bytes, ArtifactRevision revision) throws IOException {
-        var digest = revision.content().digest();
+    private byte[] readContent(ContentReference reference) throws IOException {
+        byte[] bytes;
+        try (var stored = content.retrieve(reference.id())) {
+            bytes = stored.readAllBytes();
+        } catch (UncheckedIOException e) {
+            throw new IOException("Unable to read reserved content", e);
+        }
+        if (bytes.length != reference.sizeBytes() || !digestMatches(bytes, reference)) {
+            throw new IOException("Stored content does not match its reference");
+        }
+        return bytes;
+    }
+
+    private boolean digestMatches(byte[] bytes, ContentReference reference) throws IOException {
+        var digest = reference.digest();
         if (!"sha256".equals(digest.algorithm())) {
             throw new IOException("Unsupported artifact digest algorithm: " + digest.algorithm());
         }
@@ -272,6 +316,8 @@ public final class FencedTreePublisher {
             baselines = Map.copyOf(baselines);
         }
     }
+
+    private record PreparedWrite(Path root, List<Write> writes, Map<ArtifactId, ArtifactReservation> reservations) {}
 
     private record Write(ArtifactId id, Path path, ArtifactRevision baseline, ArtifactRevision candidate) {}
 

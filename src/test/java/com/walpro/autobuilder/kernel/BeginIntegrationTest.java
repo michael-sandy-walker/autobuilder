@@ -45,6 +45,7 @@ import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
 import com.walpro.autobuilder.kernel.persistence.FileContentStore;
 import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
+import com.walpro.autobuilder.kernel.verification.IntegrationReceiptVerifier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -227,6 +228,16 @@ class BeginIntegrationTest {
         assertThat(Files.readAllBytes(output.resolve("file"))).containsExactly(3);
         assertThat(Files.readAllBytes(output.resolve("new"))).containsExactly(4);
         assertThat(publisher.publish(request).actualResults()).isEqualTo(receipt.actualResults());
+        publisher.corroborate(request, receipt, false);
+
+        var altered = new ExecutionReceipt(UUID.randomUUID(), receipt.integrationId(), receipt.executor(),
+                receipt.fencingTokens(), receipt.actualResults(), receipt.executionReport(), receipt.executedAt());
+        assertThatThrownBy(() -> publisher.corroborate(request, altered, false))
+                .isInstanceOf(IOException.class).hasMessageContaining("Execution report differs");
+        Files.write(output.resolve("new"), new byte[]{5});
+        assertThatThrownBy(() -> publisher.corroborate(request, receipt, false))
+                .isInstanceOf(IOException.class).hasMessageContaining("Publication bytes differ");
+        assertThat(Files.readAllBytes(output.resolve("new"))).containsExactly(5);
     }
 
     @Test
@@ -259,7 +270,15 @@ class BeginIntegrationTest {
         var proof = new VerifiedExecutionReceipt(recovered, reviewer,
                 new CapabilityReference(new CapabilityId("test", "verifier"), new CapabilityVersion("1")),
                 recovered.executedAt());
-        assertThat(kernel.submit(new ResolveIntegrationCommand(metadata(2), proof, Resolution.RESTORE_BASELINE),
+        var verifier = kernel(fixture.seed(), true, (command, integration, context) -> {
+            try {
+                restarted.corroborate(request, command.proof().receipt(), true);
+                return List.of();
+            } catch (IOException e) {
+                return List.of(new Violation(RejectionCode.UNVERIFIED_EXECUTION, e.getMessage(), Map.of()));
+            }
+        });
+        assertThat(verifier.submit(new ResolveIntegrationCommand(metadata(2), proof, Resolution.RESTORE_BASELINE),
                 new AuthorityContext(reviewer, recovered.executedAt(), "recovery review")))
                 .isInstanceOf(SubmissionResult.Committed.class);
         assertThat(kernel.snapshot().reservations()).isEmpty();
@@ -289,6 +308,12 @@ class BeginIntegrationTest {
     }
 
     private KernelSubmissionService kernel(KernelSnapshot seed, boolean verified) {
+        return kernel(seed, verified, (command, integration, context) -> List.of());
+    }
+
+    private KernelSubmissionService kernel(
+            KernelSnapshot seed, boolean verified, IntegrationReceiptVerifier receiptVerifier
+    ) {
         var grant = seed.authorityGrants().values().iterator().next();
         var resource = grant.scope().resources().iterator().next();
         return new KernelSubmissionService(seed, new FileEventJournal(directory.resolve("journal.json")),
@@ -298,7 +323,7 @@ class BeginIntegrationTest {
                 List.of(new BeginIntegrationHandler((proposal, snapshot, context) -> verified ? List.of()
                                 : List.of(new Violation(RejectionCode.INSUFFICIENT_EVIDENCE, "Synthesis not verified", Map.of()))),
                         new ReportIntegrationFailureHandler(),
-                        new ResolveIntegrationHandler((command, integration, context) -> List.of()),
+                        new ResolveIntegrationHandler(receiptVerifier),
                         new VerifyIntegrationHandler((verification, integration, snapshot) -> List.of())));
     }
 

@@ -10,6 +10,9 @@ import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
 import com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer;
 import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
+import com.walpro.autobuilder.kernel.persistence.FileContentStore;
+import com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson;
+import com.walpro.autobuilder.util.HashingUtils;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
@@ -200,7 +203,7 @@ class MergeAgentDeletionMergePathTest {
         assertThat(fileService.exists("output/" + STORE_PATH)).as("rolled back: the added file is removed").isFalse();
     }
 
-    enum Gate { PASS, FAIL, TIMEOUT, INTERRUPTED, CHANGED_STAGE }
+    enum Gate { PASS, FAIL, TIMEOUT, INTERRUPTED, CHANGED_STAGE, CHANGED_BUILD_INPUT, CHANGED_LIVE_BASELINE }
 
     @ParameterizedTest
     @EnumSource(Gate.class)
@@ -236,6 +239,7 @@ class MergeAgentDeletionMergePathTest {
         String synthesis = "class BookStore { int combined = 3; }";
         files.writeFile("output/" + STORE_PATH, oldStore);
         files.writeFile("output/" + REPO_PATH, oldRepo);
+        files.writeFile("output/settings.txt", "project setting");
         var deferred = writeAcceptedVariant(files, snapshots, "cycle-deferred", "class BookStore { int first; }", List.of(REPO_PATH));
         var current = writeAcceptedVariant(files, snapshots, "cycle-current", "class BookStore { int second; }", List.of());
 
@@ -256,11 +260,11 @@ class MergeAgentDeletionMergePathTest {
             assertThat(tree.resolve(REPO_PATH)).doesNotExist();
             assertThat(files.readFile("output/" + STORE_PATH)).isEqualTo(oldStore);
             assertThat(files.readFile("output/" + REPO_PATH)).isEqualTo(oldRepo);
-            try (var evidence = Files.list(tempDir.resolve("meta/kernel-shadow"))) {
-                assertThat(evidence.filter(p -> p.getFileName().toString().startsWith("merge-staged-")).count()).isEqualTo(1);
-            }
+            assertManifest(deferred.cycleName(), current.cycleName(), synthesis);
             if (gate == Gate.INTERRUPTED) Thread.currentThread().interrupt();
             if (gate == Gate.CHANGED_STAGE) Files.writeString(tree.resolve(STORE_PATH), oldStore);
+            if (gate == Gate.CHANGED_BUILD_INPUT) Files.writeString(tree.resolve("settings.txt"), "changed by build");
+            if (gate == Gate.CHANGED_LIVE_BASELINE) files.writeFile("output/settings.txt", "operator change");
             return switch (gate) {
                 case FAIL -> new BuildOutcome(BuildResult.COMPILE_ERROR, "cannot find symbol BookRepository", 1, "compile", "cycle-current");
                 case TIMEOUT -> new BuildOutcome(BuildResult.TIMEOUT, "", 1, "compile", "cycle-current");
@@ -285,8 +289,10 @@ class MergeAgentDeletionMergePathTest {
                     Thread.interrupted();
                 }
             }
-            case CHANGED_STAGE -> assertThatThrownBy(() -> agent.mergeCompletedBranch(context))
+            case CHANGED_STAGE, CHANGED_BUILD_INPUT -> assertThatThrownBy(() -> agent.mergeCompletedBranch(context))
                     .isInstanceOf(IOException.class).hasMessageContaining("changed during staged build");
+            case CHANGED_LIVE_BASELINE -> assertThatThrownBy(() -> agent.mergeCompletedBranch(context))
+                    .isInstanceOf(IOException.class).hasMessageContaining("Published inputs changed while staging merge at settings.txt");
         }
 
         verify(build, never()).execute(any(), anyString());
@@ -295,13 +301,42 @@ class MergeAgentDeletionMergePathTest {
             assertThat(files.readFile("output/" + STORE_PATH)).isEqualTo(synthesis);
             assertThat(tempDir.resolve("output/" + REPO_PATH)).doesNotExist();
             verify(processor).recordMerge(eq(STORE_PATH), eq("cycle-current"), any());
+            var verified = readMergeRecord("merge-verified-", LegacyMergeObserver.VerifiedInputs.class);
+            assertThat(verified.build().result()).isEqualTo(BuildResult.COMPILE_OK);
+            assertThat(verified.inputs()).containsEntry(STORE_PATH, HashingUtils.hashSha256(synthesis)).doesNotContainKey(REPO_PATH);
         } else {
             assertThat(files.readFile("output/" + STORE_PATH)).isEqualTo(oldStore);
             assertThat(files.readFile("output/" + REPO_PATH)).isEqualTo(oldRepo);
             verify(processor, never()).recordMerge(any(), any(), any());
+            try (var evidence = Files.list(tempDir.resolve("meta/kernel-shadow"))) {
+                assertThat(evidence.noneMatch(p -> p.getFileName().toString().startsWith("merge-verified-"))).isTrue();
+            }
         }
         try (var paths = Files.list(tempDir)) {
             assertThat(paths.noneMatch(p -> p.getFileName().toString().startsWith(".autobuilder-probe-"))).isTrue();
+        }
+    }
+
+    private void assertManifest(String deferred, String current, String synthesized) throws IOException {
+        var manifest = readMergeRecord("merge-manifest-", LegacyMergeObserver.Manifest.class);
+        assertThat(manifest.baseline()).containsKeys(REPO_PATH, "settings.txt");
+        assertThat(manifest.synthesized()).containsEntry(STORE_PATH, HashingUtils.hashSha256(synthesized))
+                .containsEntry("settings.txt", HashingUtils.hashSha256("project setting")).doesNotContainKey(REPO_PATH);
+        assertThat(manifest.contributions()).containsOnlyKeys(deferred, current);
+        assertThat(manifest.contributions().get(deferred).deletions()).containsExactly(REPO_PATH);
+        var store = new FileContentStore(tempDir.resolve("meta/kernel-shadow/content"));
+        for (String cycle : List.of(deferred, current)) {
+            var id = manifest.contributions().get(cycle).writes().get(STORE_PATH).id();
+            try (var contents = store.retrieve(id)) {
+                assertThat(contents.readAllBytes()).isEqualTo(Files.readAllBytes(tempDir.resolve("mutations/" + cycle).resolve(STORE_PATH)));
+            }
+        }
+    }
+
+    private <T> T readMergeRecord(String prefix, Class<T> type) throws IOException {
+        try (var records = Files.list(tempDir.resolve("meta/kernel-shadow"))) {
+            var file = records.filter(p -> p.getFileName().toString().startsWith(prefix)).findFirst().orElseThrow();
+            return KernelPersistenceJson.createMapper().readValue(file.toFile(), type);
         }
     }
 

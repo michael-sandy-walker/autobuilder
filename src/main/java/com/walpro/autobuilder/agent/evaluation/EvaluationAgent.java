@@ -164,7 +164,7 @@ public class EvaluationAgent implements ExecutionAgent {
 
     private static final String AGENT_ID = "StaticEvaluationAgent";
 
-    @Value("${autobuilder.build.isolate-evaluation-probes:false}")
+    @Value("#{${autobuilder.build.isolate-evaluation-probes:false} or ${autobuilder.kernel.stage-merges:false}}")
     private boolean isolateEvaluationProbes;
 
     @Override

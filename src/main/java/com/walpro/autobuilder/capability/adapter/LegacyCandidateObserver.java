@@ -9,7 +9,7 @@ import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.persistence.FileContentStore;
 import com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -32,7 +32,7 @@ import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 /** Captures the initial candidate without making any execution or publication decision. */
 @Slf4j
 @Component
-@ConditionalOnProperty(name = "autobuilder.kernel.shadow-enabled", havingValue = "true")
+@ConditionalOnExpression("${autobuilder.kernel.shadow-enabled:false} or ${autobuilder.kernel.stage-merges:false}")
 public class LegacyCandidateObserver {
     private static final String STORAGE_PATH = "meta/kernel-shadow";
 

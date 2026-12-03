@@ -200,6 +200,10 @@ public class MergeAgent implements ExecutionAgent {
         String outputPath = context.outputPath();
         String mergeTree = workspace == null ? outputPath : workspace.directory().toString();
         String cycleId = context.cycleName();
+        var baselineInputs = workspace == null ? Map.<String, String>of()
+                : CompileProbeWorkspace.inputDigests(workspace.directory(), fileRoleClassifier);
+        Map<String, Map<String, String>> contributingVariants = new LinkedHashMap<>();
+        Map<String, Set<String>> contributingDeletions = new LinkedHashMap<>();
         Map<String, MergeResult> stagedResults = new LinkedHashMap<>();
         Map<String, String> stagedWrites = new LinkedHashMap<>();
         List<String> successfullyMergedPaths = new java.util.ArrayList<>();
@@ -311,6 +315,14 @@ public class MergeAgent implements ExecutionAgent {
             successfullyMergedPaths.add(path);
             if (result.contributingCycles() != null) {
                 contributingCyclesAccumulated.addAll(result.contributingCycles());
+                if (workspace != null) {
+                    for (var variant : variants) {
+                        if (result.contributingCycles().contains(variant.originCycleId())) {
+                            contributingVariants.computeIfAbsent(variant.originCycleId(), ignored -> new LinkedHashMap<>())
+                                    .put(path, variant.content());
+                        }
+                    }
+                }
             }
         }
 
@@ -320,7 +332,8 @@ public class MergeAgent implements ExecutionAgent {
         // the tree, and the loop then judged the tree for the defect the deletion had cleared.
         // The originals go into the rollback point like any overwritten file.
         Set<String> deletedInMerge = applyDeletions(context, contributingCyclesAccumulated,
-                mergeTree, originalContents, workspace != null);
+                mergeTree, originalContents, workspace != null, contributingDeletions);
+        if (workspace != null) contributingCyclesAccumulated.addAll(contributingDeletions.keySet());
 
         // T4-BA: if the guard rejected any fragmenting file this cycle, carry the conflicts
         // forward exactly one cycle (single-cycle TTL via ContextLineageTracker) so the next
@@ -371,16 +384,23 @@ public class MergeAgent implements ExecutionAgent {
         boolean rolledBackThisCycle = false;
         LegacyMergeObserver.Staged kernelStaged = null;
         LegacyMergeObserver.Repaired kernelRepaired = null;
+        boolean hasStagedEdits = !successfullyMergedPaths.isEmpty() || !deletedInMerge.isEmpty();
         if (kernelMergeObserver != null) {
             kernelStaged = kernelMergeObserver.staged(context.withOutputPath(mergeTree), originalContents, newlyAddedPaths,
-                    successfullyMergedPaths, deletedInMerge, contributingCyclesAccumulated).orElse(null);
+                    successfullyMergedPaths, deletedInMerge, contributingCyclesAccumulated, workspace != null).orElse(null);
         }
         BuildOutcome observedMergeBuild = null;
 
         // T4-AN-1: post-merge compile gate. Only invoke when something was actually written —
         // running the build on a SKIPPED merge would just re-validate the prior state.
-        if ((!successfullyMergedPaths.isEmpty() || !deletedInMerge.isEmpty())
-                && (workspace != null || buildExecutor.isEnabled())) {
+        if (hasStagedEdits && (workspace != null || buildExecutor.isEnabled())) {
+            Map<String, String> gateInputs = Map.of();
+            if (workspace != null) {
+                if (kernelStaged == null) throw new IOException("Could not record staged merge for " + cycleId);
+                workspace.clearBuildOutputs(fileRoleClassifier);
+                gateInputs = CompileProbeWorkspace.inputDigests(workspace.directory(), fileRoleClassifier);
+                kernelMergeObserver.recordManifest(kernelStaged, baselineInputs, gateInputs, contributingVariants, contributingDeletions);
+            }
             // T1-DW: capture previous outcome BEFORE overwriting — rollback condition needs it.
             BuildOutcome previousBuildOutcome = context.buildOutcome();
             BuildOutcome buildOutcome = workspace == null ? buildExecutor.execute(fileBasePath, cycleId)
@@ -390,6 +410,9 @@ public class MergeAgent implements ExecutionAgent {
             }
             log.info("MergeAgent T4-AN-1: post-merge build result={} ({} paths merged)",
                     buildOutcome.result(), successfullyMergedPaths.size());
+            if (workspace != null && buildOutcome.result() == BuildResult.COMPILE_OK) {
+                verifyInputs(workspace.directory(), gateInputs, "Candidate input changed during staged build");
+            }
 
             StructuralTreeRepair.StagedRepairs repairs = null;
             if (workspace != null && structuralTreeRepair != null && buildOutcome.result() == BuildResult.COMPILE_OK) {
@@ -398,17 +421,19 @@ public class MergeAgent implements ExecutionAgent {
                 if (!repairs.original().isEmpty()) {
                     includeRepairs(mergeTree, repairs, originalContents, newlyAddedPaths, stagedWrites, deletedInMerge);
                     rollbackPoint = mergeRollbackService.snapshot(cycleId, originalContents, newlyAddedPaths);
-                    if (kernelStaged != null) {
-                        kernelRepaired = kernelMergeObserver.repaired(context.withOutputPath(mergeTree), kernelStaged,
-                                repairs.original()).orElse(null);
-                    }
+                    kernelRepaired = kernelMergeObserver.repaired(context.withOutputPath(mergeTree), kernelStaged,
+                            repairs.original()).orElseThrow(() -> new IOException("Could not record staged repairs for " + cycleId));
                     workspace.clearBuildOutputs(fileRoleClassifier);
+                    gateInputs = CompileProbeWorkspace.inputDigests(workspace.directory(), fileRoleClassifier);
                     buildOutcome = buildExecutor.executeIn(mergeTree, cycleId + "-merge-repair", null);
                     if (Thread.currentThread().isInterrupted()) {
                         throw new InterruptedIOException("Merge interrupted during repair build");
                     }
                     log.info("MergeAgent: staged repair build result={} ({} paths repaired)",
                             buildOutcome.result(), repairs.original().size());
+                    if (buildOutcome.result() == BuildResult.COMPILE_OK) {
+                        verifyInputs(workspace.directory(), gateInputs, "Candidate input changed during staged repair build");
+                    }
                 }
             }
             observedMergeBuild = buildOutcome;
@@ -503,6 +528,9 @@ public class MergeAgent implements ExecutionAgent {
                 }
             } else if (buildOutcome.result() == BuildResult.COMPILE_OK) {
                 if (workspace != null) {
+                    verifyInputs(fileService.resolveSecurePath(outputPath), baselineInputs,
+                            "Published inputs changed while staging merge");
+                    kernelMergeObserver.recordVerifiedInputs(kernelStaged, gateInputs, buildOutcome);
                     publishStaged(rollbackPoint, outputPath, mergeTree, stagedWrites, deletedInMerge);
                     if (repairs != null) structuralTreeRepair.recordPublishedRelocations(repairs);
                     for (var entry : stagedResults.entrySet()) {
@@ -570,6 +598,16 @@ public class MergeAgent implements ExecutionAgent {
                 .markCyclesAsMerged(context)
                 .withLastAcceptedMutationFileCount(mergedFileCount)
                 .revokeWindow("merge");
+    }
+
+    private void verifyInputs(Path tree, Map<String, String> expected, String message) throws IOException {
+        var actual = CompileProbeWorkspace.inputDigests(tree, fileRoleClassifier);
+        if (!expected.equals(actual)) {
+            var paths = new java.util.TreeSet<>(expected.keySet());
+            paths.addAll(actual.keySet());
+            paths.removeIf(path -> java.util.Objects.equals(expected.get(path), actual.get(path)));
+            throw new IOException(message + " at " + paths.first());
+        }
     }
 
     private void includeRepairs(String mergeTree, StructuralTreeRepair.StagedRepairs repairs,
@@ -832,20 +870,21 @@ public class MergeAgent implements ExecutionAgent {
      * @return the paths removed from {@code output/}
      */
     private Set<String> applyDeletions(CycleContextData context, Set<String> contributingCycles,
-                                       String outputPath, Map<String, String> originalContents, boolean staged)
+                                       String outputPath, Map<String, String> originalContents, boolean staged,
+                                       Map<String, Set<String>> contributingDeletions)
             throws IOException {
-        Set<String> asked = new LinkedHashSet<>();
+        Map<String, Set<String>> asked = new LinkedHashMap<>();
         EvolutionOutcome own = context.evolutionOutcome();
         if (own != null && own.deletedFiles() != null
                 && (!staged || context.mutationState() == MutationAcceptanceState.ACCEPTED)) {
-            asked.addAll(own.deletedFiles());
+            addDeletionRequests(asked, own.deletedFiles(), context.cycleName());
         }
         for (String cycle : contributingCycles) {
             if (cycle == null || cycle.isBlank() || cycle.equals(context.cycleName())) continue;
             try {
                 CycleContextData meta = mutationSnapshotService.readMutationMeta("mutations/" + cycle + "/meta.json");
                 if (meta != null && meta.evolutionOutcome() != null && meta.evolutionOutcome().deletedFiles() != null) {
-                    asked.addAll(meta.evolutionOutcome().deletedFiles());
+                    addDeletionRequests(asked, meta.evolutionOutcome().deletedFiles(), cycle);
                 }
             } catch (IOException | RuntimeException e) {
                 if (staged) throw e;
@@ -853,7 +892,8 @@ public class MergeAgent implements ExecutionAgent {
             }
         }
         Set<String> deleted = new LinkedHashSet<>();
-        for (String path : asked) {
+        for (var entry : asked.entrySet()) {
+            String path = entry.getKey();
             if (path == null || path.isBlank()) continue;
             if (staged) {
                 CompileProbeWorkspace.validatePath(outputPath, path);
@@ -867,6 +907,11 @@ public class MergeAgent implements ExecutionAgent {
                 }
                 fileService.deleteFile(rel);
                 deleted.add(path);
+                if (staged) {
+                    for (var contributor : entry.getValue()) {
+                        contributingDeletions.computeIfAbsent(contributor, ignored -> new LinkedHashSet<>()).add(path);
+                    }
+                }
             } catch (IOException e) {
                 if (staged) throw e;
                 log.warn("merge: could not delete {}: {}", path, e.getMessage());
@@ -876,6 +921,10 @@ public class MergeAgent implements ExecutionAgent {
             log.info("merge: deleted {} path(s) the mutation asked to remove: {}", deleted.size(), deleted);
         }
         return deleted;
+    }
+
+    private void addDeletionRequests(Map<String, Set<String>> requests, List<String> paths, String cycle) {
+        for (var path : paths) requests.computeIfAbsent(path, ignored -> new LinkedHashSet<>()).add(cycle);
     }
 
     private static Set<String> collectBasenames(EvolutionOutcome evolutionOutcome) {

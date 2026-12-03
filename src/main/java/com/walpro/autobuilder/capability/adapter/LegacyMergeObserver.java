@@ -9,12 +9,14 @@ import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChangeSet;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
+import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 import com.walpro.autobuilder.kernel.persistence.FileContentStore;
 import com.walpro.autobuilder.util.HashingUtils;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -24,6 +26,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -31,7 +34,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Observes the combined merge result and its disposition at the legacy write boundary. */
 @Slf4j
 @Component
-@ConditionalOnProperty(name = "autobuilder.kernel.shadow-enabled", havingValue = "true")
+@ConditionalOnExpression("${autobuilder.kernel.shadow-enabled:false} or ${autobuilder.kernel.stage-merges:false}")
 public class LegacyMergeObserver {
     private final FileService files;
     private final LegacyCandidateObserver observations;
@@ -41,6 +44,43 @@ public class LegacyMergeObserver {
         this.observations = observations;
     }
 
+    /** Stores the exact variants consumed by synthesis and the digests of the two complete input trees. */
+    public void recordManifest(Staged staged, Map<String, String> baseline, Map<String, String> candidate,
+                               Map<String, Map<String, String>> variants, Map<String, Set<String>> deletions)
+            throws IOException {
+        var directory = observations.storageDirectory();
+        var store = new FileContentStore(directory.resolve("content"));
+        Map<String, Contribution> contributions = new TreeMap<>();
+        for (var cycle : staged.contributingCycles()) {
+            Map<String, ContentReference> writes = new TreeMap<>();
+            for (var file : variants.getOrDefault(cycle, Map.of()).entrySet()) {
+                try (var bytes = new ByteArrayInputStream(file.getValue().getBytes(UTF_8))) {
+                    writes.put(file.getKey(), store.store(bytes, "application/octet-stream"));
+                }
+            }
+            var deleted = deletions.getOrDefault(cycle, Set.of());
+            if (writes.isEmpty() && deleted.isEmpty()) throw new IOException("No captured inputs for contributing cycle " + cycle);
+            contributions.put(cycle, new Contribution(writes, deleted));
+        }
+        if (contributions.isEmpty()) throw new IOException("Staged merge has no contributing proposals");
+        var manifest = new Manifest(staged.id(), baseline, candidate, contributions);
+        observations.writeObservation(directory.resolve("merge-manifest-" + staged.id() + ".json"), manifest);
+    }
+
+    /** Records the gate and the exact input tree approved by it before publication begins. */
+    public void recordVerifiedInputs(Staged staged, Map<String, String> inputs, BuildOutcome build) throws IOException {
+        var directory = observations.storageDirectory();
+        var verified = new VerifiedInputs(staged.id(), inputs, build, Instant.now());
+        observations.writeObservation(directory.resolve("merge-verified-" + staged.id() + ".json"), verified);
+    }
+
+    public record Contribution(Map<String, ContentReference> writes, Set<String> deletions) {}
+
+    public record Manifest(UUID stagedId, Map<String, String> baseline, Map<String, String> synthesized,
+                           Map<String, Contribution> contributions) {}
+
+    public record VerifiedInputs(UUID stagedId, Map<String, String> inputs, BuildOutcome build, Instant verifiedAt) {}
+
     /**
      * Records the immediate pre-merge baseline and the bytes staged for the gate.
      * The baseline can already include writes staged by evaluation.
@@ -48,6 +88,13 @@ public class LegacyMergeObserver {
     public Optional<Staged> staged(
             CycleContextData context, Map<String, String> original, Set<String> newlyAdded,
             Collection<String> written, Set<String> deleted, Set<String> contributingCycles
+    ) {
+        return staged(context, original, newlyAdded, written, deleted, contributingCycles, false);
+    }
+
+    public Optional<Staged> staged(
+            CycleContextData context, Map<String, String> original, Set<String> newlyAdded,
+            Collection<String> written, Set<String> deleted, Set<String> contributingCycles, boolean isolated
     ) {
         if (written.isEmpty() && deleted.isEmpty()) {
             return Optional.empty();
@@ -68,7 +115,7 @@ public class LegacyMergeObserver {
                 }
             }
             var contributors = new HashSet<>(contributingCycles);
-            if (context.evolutionOutcome() != null && context.evolutionOutcome().deletedFiles() != null
+            if (!isolated && context.evolutionOutcome() != null && context.evolutionOutcome().deletedFiles() != null
                     && context.evolutionOutcome().deletedFiles().stream().anyMatch(deleted::contains)) {
                 contributors.add(context.cycleName());
             }

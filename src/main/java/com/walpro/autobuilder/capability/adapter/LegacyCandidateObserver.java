@@ -42,6 +42,9 @@ public class LegacyCandidateObserver {
     private final RunIdentityService identity;
     private final com.fasterxml.jackson.databind.ObjectMapper json = KernelPersistenceJson.createMapper();
 
+    @Autowired(required = false)
+    private LegacyJournalPublication journalPublication;
+
     @Autowired
     public LegacyCandidateObserver(FileService files, RunIdentityService identity) {
         this.files = files;
@@ -99,12 +102,17 @@ public class LegacyCandidateObserver {
             candidate.remove(deletion);
         }
 
+        var current = publishedRevisions(project);
         var baseRevisions = new HashMap<String, ArtifactRevision>();
         for (String path : paths) {
-            capture.artifactId(project, path); // Validate before reading either tree.
-            readFile(output, path).ifPresent(bytes -> baseRevisions.put(
-                    path, capture.captureBaseline(project, path, bytes, actor, createdAt)
-            ));
+            var idOfFile = capture.artifactId(project, path);
+            var contents = readFile(output, path);
+            if (contents.isPresent()) {
+                var captured = capture.captureBaseline(project, path, contents.get(), actor, createdAt);
+                baseRevisions.put(path, usePublishedRevision(current, captured, path));
+            } else if (current.containsKey(idOfFile)) {
+                throw new IOException("Published file is missing at " + path);
+            }
             if (candidate.containsKey(path)
                     && readFile(staging, path).filter(bytes -> Arrays.equals(bytes, candidate.get(path))).isEmpty()) {
                 throw new IOException("Staged content differs from the proposed write at " + path);
@@ -140,19 +148,21 @@ public class LegacyCandidateObserver {
         var project = original.project();
         var actor = evolutionObserver(project);
         var at = Instant.now();
+        var current = publishedRevisions(project);
         var base = new HashMap<String, ArtifactRevision>();
         var staged = new HashMap<String, byte[]>();
         for (String path : paths) {
             capture.artifactId(project, path);
             if (!rollback.newlyAddedPaths().contains(path)) {
                 byte[] originalBytes = rollback.originalContents().get(path).getBytes(UTF_8);
-                var revision = capture.captureBaseline(project, path, originalBytes, actor, at);
+                var captured = capture.captureBaseline(project, path, originalBytes, actor, at);
+                var revision = usePublishedRevision(current, captured, path);
                 var prior = original.baseRevisions().get(path);
                 if (prior != null && !prior.reference().equals(revision.reference())) {
                     return Optional.empty();
                 }
                 base.put(path, revision);
-            } else if (original.baseRevisions().containsKey(path)) {
+            } else if (original.baseRevisions().containsKey(path) || current.containsKey(capture.artifactId(project, path))) {
                 return Optional.empty();
             }
             var actual = readFile(output, path);
@@ -175,6 +185,22 @@ public class LegacyCandidateObserver {
                 at, base, changes.get(), original.id());
         writeObservation(directory.resolve(derived.id() + ".json"), derived);
         return Optional.of(derived);
+    }
+
+    private Map<com.walpro.autobuilder.kernel.domain.artifact.ArtifactId, ArtifactRevision> publishedRevisions(UUID project)
+            throws IOException {
+        return journalPublication == null ? Map.of() : journalPublication.currentRevisions(project);
+    }
+
+    private ArtifactRevision usePublishedRevision(
+            Map<com.walpro.autobuilder.kernel.domain.artifact.ArtifactId, ArtifactRevision> current,
+            ArtifactRevision captured, String path) throws IOException {
+        if (journalPublication == null) return captured;
+        var published = current.get(captured.reference().id());
+        if (published == null || !published.content().equals(captured.content())) {
+            throw new IOException("Published file differs from its journal revision at " + path);
+        }
+        return published;
     }
 
     private ActorId evolutionObserver(UUID project) {

@@ -42,6 +42,9 @@ public class LegacyMergeObserver {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private LegacyJournalContributors journalContributors;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private LegacyJournalPublication journalPublication;
+
     public LegacyMergeObserver(FileService files, LegacyCandidateObserver observations) {
         this.files = files;
         this.observations = observations;
@@ -83,6 +86,25 @@ public class LegacyMergeObserver {
         var directory = observations.storageDirectory();
         var verified = new VerifiedInputs(staged.id(), inputs, build, Instant.now());
         observations.writeObservation(directory.resolve("merge-verified-" + staged.id() + ".json"), verified);
+    }
+
+    /** Records the actual live bytes after the verified legacy publisher returns successfully. */
+    public void recordPublication(String outputPath, Staged staged, Repaired repaired,
+                                  Map<String, String> baseline, Map<String, String> verified) {
+        if (journalPublication == null) return;
+        try {
+            var matchFile = observations.storageDirectory().resolve("merge-kernel-contributors-" + staged.id() + ".json");
+            var matched = new HashMap<String, com.walpro.autobuilder.kernel.domain.mutation.MutationId>();
+            if (java.nio.file.Files.isRegularFile(matchFile)) {
+                var witness = com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson.createMapper()
+                        .readValue(matchFile.toFile(), LegacyJournalContributors.Witness.class);
+                witness.matched().forEach((cycle, contribution) -> matched.put(cycle, contribution.mutation()));
+            }
+            journalPublication.record(observations, outputPath, staged,
+                    repaired == null ? staged.paths() : repaired.paths(), baseline, verified, matched);
+        } catch (IOException | RuntimeException e) {
+            log.warn("Unable to record published revisions for merge {}: {}", staged.id(), e.toString());
+        }
     }
 
     public record Contribution(Map<String, ContentReference> writes, Set<String> deletions) {}

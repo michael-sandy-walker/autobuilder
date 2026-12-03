@@ -22,9 +22,13 @@ public class HashingUtils {
 
     public static String hashSha256(String content) {
         String nullsafeContent = content == null ? "" : content;
+        return hashBytesSha256(nullsafeContent.getBytes(StandardCharsets.UTF_8));
+    }
+
+    public static String hashBytesSha256(byte[] content) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] encodedHash = digest.digest(nullsafeContent.getBytes(StandardCharsets.UTF_8));
+            byte[] encodedHash = digest.digest(content);
             return bytesToHex(encodedHash);
         } catch (NoSuchAlgorithmException e) {
             throw new RuntimeException("Unable to hash content", e);

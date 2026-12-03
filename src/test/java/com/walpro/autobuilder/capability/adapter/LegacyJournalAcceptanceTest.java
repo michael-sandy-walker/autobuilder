@@ -140,6 +140,73 @@ class LegacyJournalAcceptanceTest {
         assertThat(fixture.kernel().open("root", "Objective").revision()).isEqualTo(state.revision());
     }
 
+    @Test
+    void acceptsSuccessiveEditsOfTheSamePublishedFileAcrossReopen() throws Exception {
+        var fixture = fixture("baseline", BuildResult.COMPILE_OK);
+        var first = fixture.candidate();
+        var firstDecision = new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot())
+                .record(first, fixture.report());
+        assertThat(firstDecision).isInstanceOf(SubmissionResult.Committed.class);
+        var files = fixture.files();
+        var observations = new LegacyCandidateObserver(files);
+        var publication = new LegacyJournalPublication(files, fixture.kernel());
+        var merges = new LegacyMergeObserver(files, observations);
+        org.springframework.test.util.ReflectionTestUtils.setField(merges, "journalPublication", publication);
+        org.springframework.test.util.ReflectionTestUtils.setField(merges, "journalContributors",
+                new LegacyJournalContributors(fixture.kernel()));
+        var baseline = Map.of("Ledger.txt", first.baseRevisions().get("Ledger.txt").content().digest().value());
+        var verified = Map.of("Ledger.txt", com.walpro.autobuilder.util.HashingUtils.hashSha256("candidate"));
+        var staged = staged(first, "cycle");
+        merges.recordManifest(staged, baseline, verified, Map.of("cycle", Map.of("Ledger.txt", "candidate")), Map.of());
+
+        merges.recordPublication("output", staged, null, baseline, verified);
+        var notPublished = fixture.kernel().open("root", "Objective");
+        assertThat(notPublished.mutations().get(new MutationId(first.id())).status()).isEqualTo(MutationStatus.ACCEPTED);
+        assertThat(notPublished.revision()).isEqualTo(((SubmissionResult.Committed) firstDecision).revision());
+
+        files.writeFile("output/Ledger.txt", "candidate");
+        merges.recordPublication("output", staged, null, baseline, verified);
+        var reopened = new LegacyProjectKernel(files);
+        var firstPublished = reopened.open("root", "Objective");
+        assertThat(firstPublished.mutations().get(new MutationId(first.id())).status()).isEqualTo(MutationStatus.APPLIED);
+        merges.recordPublication("output", staged, null, baseline, verified);
+        assertThat(reopened.open("root", "Objective").revision()).isEqualTo(firstPublished.revision());
+
+        var afterRestart = new LegacyCandidateObserver(files);
+        org.springframework.test.util.ReflectionTestUtils.setField(afterRestart, "journalPublication",
+                new LegacyJournalPublication(files, reopened));
+        // Returning to the original bytes still creates a new revision with the published predecessor.
+        files.writeFile("mutations/cycle-two/Ledger.txt", "baseline");
+        var context = com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+                .cycleName("cycle-two").currentGoalId("root").lastAttemptId("cycle-two").outputPath("output")
+                .evolutionOutcome(new com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome(
+                        List.of(new com.walpro.autobuilder.agent.evolution.model.FileMutation("Ledger.txt", "baseline")),
+                        List.of(), "", "")).build();
+        var second = afterRestart.inspect(context, UUID.randomUUID(), Instant.now()).orElseThrow();
+        var firstRevision = second.baseRevisions().get("Ledger.txt").reference();
+        assertThat(firstPublished.currentVersion(firstRevision.id())).contains(firstRevision.version());
+        assertThat(firstRevision).isNotEqualTo(first.baseRevisions().get("Ledger.txt").reference());
+        var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), second.id(), "cycle-two", Instant.now(),
+                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle-two"), null, List.of(),
+                MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
+                        "package", LegacyEvaluationObserver.GateStatus.PASSED, null));
+        var report = afterRestart.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");
+        afterRestart.writeObservation(report, evaluation);
+        assertThat(new LegacyJournalAcceptance(reopened, id -> activeRoot()).record(second, report))
+                .isInstanceOf(SubmissionResult.Committed.class);
+
+        var secondStage = new LegacyMergeObserver.Staged(UUID.randomUUID(), second.project(), ActorId.random(), "cycle-two",
+                java.util.Set.of("cycle-two"), java.util.Set.of("Ledger.txt"), second.baseRevisions(),
+                java.util.Optional.of(second.changes()), Instant.now());
+        merges.recordManifest(secondStage, verified, baseline, Map.of("cycle-two", Map.of("Ledger.txt", "baseline")), Map.of());
+        files.writeFile("output/Ledger.txt", "baseline");
+        merges.recordPublication("output", secondStage, null, verified, baseline);
+        var state = reopened.open("root", "Objective");
+        assertThat(state.mutations().get(new MutationId(second.id())).status()).isEqualTo(MutationStatus.APPLIED);
+        assertThat(state.currentVersion(firstRevision.id()).orElseThrow())
+                .isNotEqualTo(first.baseRevisions().get("Ledger.txt").reference().version());
+    }
+
     private static GoalEntity activeRoot() {
         return new GoalEntity("root", "Objective", "system", GoalType.GOAL, null);
     }

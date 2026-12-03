@@ -538,6 +538,7 @@ public class MergeAgent implements ExecutionAgent {
                             "Published inputs changed while staging merge");
                     kernelMergeObserver.recordVerifiedInputs(kernelStaged, gateInputs, buildOutcome);
                     publishStaged(rollbackPoint, outputPath, mergeTree, stagedWrites, deletedInMerge);
+                    kernelMergeObserver.recordPublication(outputPath, kernelStaged, kernelRepaired, baselineInputs, gateInputs);
                     if (repairs != null) structuralTreeRepair.recordPublishedRelocations(repairs);
                     for (var entry : stagedResults.entrySet()) {
                         mergeProcessor.recordMerge(entry.getKey(), cycleId, entry.getValue());

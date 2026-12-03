@@ -18,6 +18,9 @@ import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.authority.ActorRegistered;
 import com.walpro.autobuilder.kernel.event.authority.AuthorityGranted;
+import com.walpro.autobuilder.kernel.event.mutation.LegacyMergePublished;
+import com.walpro.autobuilder.kernel.invariant.artifact.ArtifactBaseVersions;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChangeSet;
 import com.walpro.autobuilder.kernel.event.mutation.MutationEvaluationObserved;
 import com.walpro.autobuilder.kernel.event.LegacyStateImported;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactType;
@@ -61,6 +64,22 @@ public final class KernelEventReducer {
             }
             case LegacyStateImported imported -> {
                 return importLegacyState(snapshot, event.sequence(), imported);
+            }
+            case LegacyMergePublished published -> {
+                if (!ArtifactBaseVersions.validate(published.changes().changes(), snapshot).isEmpty()
+                        || published.changes().changes().stream().anyMatch(change -> snapshot.isReserved(change.artifactId()))) {
+                    throw new IllegalStateException("Legacy publication has stale or reserved artifacts");
+                }
+                var matched = new HashMap<>(mutations);
+                for (var id : published.matchedMutations().values()) {
+                    var mutation = matched.get(id);
+                    if (mutation == null || mutation.status() != MutationStatus.ACCEPTED) {
+                        throw new IllegalStateException("Legacy publication has no matching accepted contributor");
+                    }
+                    matched.put(id, mutation.withStatus(MutationStatus.APPLIED));
+                }
+                return withState(snapshot, event.sequence(), goals, applyChanges(snapshot.artifacts(), published.changes()),
+                        matched, integrations, reservations);
             }
             case MutationEvaluationObserved observed -> {
                 return observeEvaluation(snapshot, event.sequence(), observed);
@@ -224,21 +243,11 @@ public final class KernelEventReducer {
             }
         }
 
-        Map<ArtifactId, Artifact> artifacts = snapshot.artifacts();
-        if (!restored) {
-            artifacts = new HashMap<>(artifacts);
-            for (var change : integration.proposal().changes().changes()) {
-                switch (change) {
-                    case ArtifactCreation creation -> artifacts.put(change.artifactId(),
-                            creation.artifact().withVersion(creation.candidate().reference().version()));
-                    case ArtifactModification modification -> artifacts.put(change.artifactId(),
-                            artifacts.get(change.artifactId()).withVersion(modification.candidate().reference().version()));
-                    case ArtifactDeletion deletion -> artifacts.remove(deletion.artifactId());
-                }
-            }
-        }
+        var artifacts = restored ? snapshot.artifacts()
+                : applyChanges(snapshot.artifacts(), integration.proposal().changes());
         var mutations = updateContributors(snapshot.mutations(), integration,
                 restored ? MutationStatus.ACCEPTED : MutationStatus.APPLIED);
+
         return withState(snapshot, revision, snapshot.goals(), artifacts, mutations, integrations, reservations);
     }
 
@@ -262,6 +271,20 @@ public final class KernelEventReducer {
             mutations.put(id, mutation.withStatus(status));
         }
         return mutations;
+    }
+
+    private Map<ArtifactId, Artifact> applyChanges(Map<ArtifactId, Artifact> current, ArtifactChangeSet changes) {
+        var artifacts = new HashMap<>(current);
+        for (var change : changes.changes()) {
+            switch (change) {
+                case ArtifactCreation creation -> artifacts.put(change.artifactId(),
+                        creation.artifact().withVersion(creation.candidate().reference().version()));
+                case ArtifactModification modification -> artifacts.put(change.artifactId(),
+                        artifacts.get(change.artifactId()).withVersion(modification.candidate().reference().version()));
+                case ArtifactDeletion deletion -> artifacts.remove(deletion.artifactId());
+            }
+        }
+        return artifacts;
     }
 
     private KernelSnapshot withState(

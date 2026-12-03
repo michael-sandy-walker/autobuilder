@@ -9,7 +9,7 @@ import java.nio.file.FileVisitResult;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 
-/** A disposable copy of the output tree used by an isolated compile probe. */
+/** A disposable copy of the output tree used for candidate builds. */
 public final class CompileProbeWorkspace implements AutoCloseable {
     private final Path directory;
 
@@ -59,7 +59,7 @@ public final class CompileProbeWorkspace implements AutoCloseable {
         return directory;
     }
 
-    static void validatePath(String tree, String path) throws IOException {
+    public static void validatePath(String tree, String path) throws IOException {
         var candidate = Path.of(path);
         if (candidate.isAbsolute() || candidate.normalize().startsWith("..")
                 || !candidate.equals(candidate.normalize()) || candidate.normalize().toString().isBlank()

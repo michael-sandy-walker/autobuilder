@@ -25,6 +25,12 @@ public class MergeProcessor {
     private final MergeGraphService mergeGraphService;
 
     public MergeResult process(String path, String baseContent, List<FileVariant> variants, boolean fileExistsInOutput, CycleContextData context) {
+        var result = synthesize(path, baseContent, variants, fileExistsInOutput, context);
+        recordMerge(path, context.cycleName(), result);
+        return result;
+    }
+
+    public MergeResult synthesize(String path, String baseContent, List<FileVariant> variants, boolean fileExistsInOutput, CycleContextData context) {
         if (variants.isEmpty()) {
             log.debug("No variants to merge for {}", path);
             return MergeResult.asSkipped();
@@ -34,15 +40,7 @@ public class MergeProcessor {
             FileVariant only = variants.get(0);
             log.info("Adopting single variant{}: {}", fileExistsInOutput ? " (overwriting existing)" : " (new file)", path);
 
-            Set<String> contributingCycles = Set.of(only.originCycleId());
-            String adoptedContent = only.content();
-            String hash = HashingUtils.hashSha256(adoptedContent);
-
-            MergeNode node = new MergeNode(path, context.cycleName(), contributingCycles, hash);
-            mergeGraphFacade.recordMerge(node);
-            mergeGraphService.save(node);
-
-            return MergeResult.asAdopted(baseContent, adoptedContent, contributingCycles);
+            return MergeResult.asAdopted(baseContent, only.content(), Set.of(only.originCycleId()));
         }
 
         log.debug("Merging {} — {} variant(s)", path, variants.size());
@@ -56,16 +54,18 @@ public class MergeProcessor {
 
             log.info("Merged file: {}", path);
 
-            // Lineage tracking
-            String hash = HashingUtils.hashSha256(outcome.mergedContent());
-            MergeNode node = new MergeNode(path, context.cycleName(), contributingCycles, hash);
-            mergeGraphFacade.recordMerge(node);
-            mergeGraphService.save(node);
-
             return MergeResult.asMerged(baseContent, outcome.mergedContent(), contributingCycles);
         }
 
         log.warn("Merge failed for {} — {}", path, outcome.reasoning());
         return MergeResult.asFailed(outcome.reasoning());
+    }
+
+    public void recordMerge(String path, String cycleId, MergeResult result) {
+        if (!result.wasSuccessful()) return;
+        var hash = HashingUtils.hashSha256(result.currentContent());
+        var node = new MergeNode(path, cycleId, result.contributingCycles(), hash);
+        mergeGraphFacade.recordMerge(node);
+        mergeGraphService.save(node);
     }
 }

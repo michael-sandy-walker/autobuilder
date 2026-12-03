@@ -4,6 +4,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.core.build.CompileProbeService;
+import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
+import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
+import com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer;
+import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
+import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
@@ -22,20 +28,31 @@ import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -181,5 +198,122 @@ class MergeAgentDeletionMergePathTest {
         assertThat(after.rolledBackThisCycle()).isTrue();
         assertThat(fileService.exists("output/" + REPO_PATH)).as("rolled back: the deleted file is restored").isTrue();
         assertThat(fileService.exists("output/" + STORE_PATH)).as("rolled back: the added file is removed").isFalse();
+    }
+
+    enum Gate { PASS, FAIL, TIMEOUT, INTERRUPTED, CHANGED_STAGE }
+
+    @ParameterizedTest
+    @EnumSource(Gate.class)
+    void stagesCombinedVariantsAndDeferredDeletionBeforeTheGate(Gate gate) throws Exception {
+        var mapper = new ObjectMapper().findAndRegisterModules();
+        var files = new FileService(tempDir.toString(), mapper);
+        files.ensureDefaultFolders();
+        var snapshots = new MutationSnapshotService(files, mapper);
+        var tracker = new CycleMergeTracker(files, snapshots);
+        var classifier = com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier();
+        var collector = new FileVariantCollector(files, snapshots, classifier);
+        var processor = mock(MergeProcessor.class);
+        var goals = mock(GoalPlannerService.class);
+        var errors = mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
+        when(errors.classify(anyString())).thenAnswer(call ->
+                com.walpro.autobuilder.core.build.BuildErrorClassifier.classify(call.getArgument(0)));
+        var build = mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
+        when(build.isEnabled()).thenReturn(true);
+        var rollback = new MergeRollbackService();
+        var fragmentation = new PackageFragmentationCheck(files);
+        var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation,
+                new TestDependencyEnsurer(files));
+        var registrar = mock(MergeActionRegistrar.class);
+        var agent = new MergeAgent(files, collector, processor, tracker, registrar, goals, build,
+                new BlockerSubgoalInjector(goals, errors, files, classifier), rollback, snapshots,
+                probe, errors, fragmentation, classifier);
+        ReflectionTestUtils.setField(agent, "stageMerges", true);
+        ReflectionTestUtils.setField(agent, "kernelMergeObserver",
+                new LegacyMergeObserver(files, new LegacyCandidateObserver(files)));
+
+        String oldStore = "class BookStore {}";
+        String oldRepo = "class BookRepository {}";
+        String synthesis = "class BookStore { int combined = 3; }";
+        files.writeFile("output/" + STORE_PATH, oldStore);
+        files.writeFile("output/" + REPO_PATH, oldRepo);
+        var deferred = writeAcceptedVariant(files, snapshots, "cycle-deferred", "class BookStore { int first; }", List.of(REPO_PATH));
+        var current = writeAcceptedVariant(files, snapshots, "cycle-current", "class BookStore { int second; }", List.of());
+
+        when(processor.synthesize(eq(STORE_PATH), eq(oldStore), anyList(), eq(true), any())).thenAnswer(call -> {
+            List<FileVariant> variants = call.getArgument(2);
+            assertThat(variants).extracting(FileVariant::originCycleId).containsExactlyInAnyOrder(deferred.cycleName(), current.cycleName());
+            return MergeResult.asMerged(oldStore, synthesis, Set.of(deferred.cycleName(), current.cycleName()));
+        });
+        when(build.executeIn(anyString(), eq("cycle-current-probe"), isNull())).thenAnswer(call -> {
+            assertThat(files.readFile("output/" + STORE_PATH)).isEqualTo(oldStore);
+            Path tree = Path.of(call.getArgument(0, String.class));
+            assertThat(tree.resolve(REPO_PATH)).doesNotExist();
+            return new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle-current-probe");
+        });
+        when(build.executeIn(anyString(), eq("cycle-current"), isNull())).thenAnswer(call -> {
+            Path tree = Path.of(call.getArgument(0, String.class));
+            assertThat(Files.readString(tree.resolve(STORE_PATH))).isEqualTo(synthesis);
+            assertThat(tree.resolve(REPO_PATH)).doesNotExist();
+            assertThat(files.readFile("output/" + STORE_PATH)).isEqualTo(oldStore);
+            assertThat(files.readFile("output/" + REPO_PATH)).isEqualTo(oldRepo);
+            try (var evidence = Files.list(tempDir.resolve("meta/kernel-shadow"))) {
+                assertThat(evidence.filter(p -> p.getFileName().toString().startsWith("merge-staged-")).count()).isEqualTo(1);
+            }
+            if (gate == Gate.INTERRUPTED) Thread.currentThread().interrupt();
+            if (gate == Gate.CHANGED_STAGE) Files.writeString(tree.resolve(STORE_PATH), oldStore);
+            return switch (gate) {
+                case FAIL -> new BuildOutcome(BuildResult.COMPILE_ERROR, "cannot find symbol BookRepository", 1, "compile", "cycle-current");
+                case TIMEOUT -> new BuildOutcome(BuildResult.TIMEOUT, "", 1, "compile", "cycle-current");
+                default -> new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle-current");
+            };
+        });
+        var context = current.withOutputPath(tempDir.resolve("output").toString())
+                .withMergeTrace(new MergeTrace(new ArrayList<>(), new HashMap<>(), new HashMap<>()));
+
+        switch (gate) {
+            case PASS -> assertThat(agent.mergeCompletedBranch(context).merged()).isTrue();
+            case FAIL -> assertThat(agent.mergeCompletedBranch(context).rolledBackThisCycle()).isTrue();
+            case TIMEOUT -> {
+                assertThat(agent.mergeCompletedBranch(context).merged()).isFalse();
+                assertThat(snapshots.readMutationMeta("mutations/cycle-deferred/meta.json").mutationState())
+                        .isEqualTo(MutationAcceptanceState.ACCEPTED);
+            }
+            case INTERRUPTED -> {
+                try {
+                    assertThatThrownBy(() -> agent.mergeCompletedBranch(context)).isInstanceOf(InterruptedIOException.class);
+                } finally {
+                    Thread.interrupted();
+                }
+            }
+            case CHANGED_STAGE -> assertThatThrownBy(() -> agent.mergeCompletedBranch(context))
+                    .isInstanceOf(IOException.class).hasMessageContaining("changed during staged build");
+        }
+
+        verify(build, never()).execute(any(), anyString());
+        verify(build).executeIn(anyString(), eq("cycle-current-probe"), isNull());
+        if (gate == Gate.PASS) {
+            assertThat(files.readFile("output/" + STORE_PATH)).isEqualTo(synthesis);
+            assertThat(tempDir.resolve("output/" + REPO_PATH)).doesNotExist();
+            verify(processor).recordMerge(eq(STORE_PATH), eq("cycle-current"), any());
+        } else {
+            assertThat(files.readFile("output/" + STORE_PATH)).isEqualTo(oldStore);
+            assertThat(files.readFile("output/" + REPO_PATH)).isEqualTo(oldRepo);
+            verify(processor, never()).recordMerge(any(), any(), any());
+        }
+        try (var paths = Files.list(tempDir)) {
+            assertThat(paths.noneMatch(p -> p.getFileName().toString().startsWith(".autobuilder-probe-"))).isTrue();
+        }
+    }
+
+    private CycleContextData writeAcceptedVariant(FileService files, MutationSnapshotService snapshots,
+                                                   String cycle, String source, List<String> deletions) throws IOException {
+        files.writeFile("mutations/" + cycle + "/" + STORE_PATH, source);
+        var context = CycleContextData.builder().cycleName(cycle).outputPath("output").currentSubGoalId("goal-1")
+                .currentSubGoalDescription("Unify the store")
+                .mutationState(MutationAcceptanceState.ACCEPTED)
+                .evolutionOutcome(new EvolutionOutcome(List.of(new FileMutation(STORE_PATH, source)), deletions, "proposal", ""))
+                .build();
+        snapshots.writeMutationMeta(context);
+        return context;
     }
 }

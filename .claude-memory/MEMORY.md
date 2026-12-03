@@ -21,6 +21,7 @@ Restamp a line the day you re-check it against its file.
 - `refactoring_notes.md` -- review findings per class, not a queue; BEFORE changing a class, read its entry and fold in what fits the ticket. (reviewed 2026-11-21)
 ## Project insights
 Direction and orientation:
+- `project_kernel_model_branch.md`: kernel work stays on branch `kernel-model`, nothing to main (2026-12-03); design + review in its docs/. (reviewed 2026-12-03)
 - `project_session_agenda.md`: 2026-08-23 REORDER section is live; S1-S6 reasoning only; never a queue. (reviewed 2026-09-08)
 - `project_resume_state.md`: latest session/run state; only the NEWEST block has the entry marker. Read before quoting run numbers. (reviewed 2026-11-27)
 - `project_wave2_structure.md`: wave 2 layers; widen what the loop SEES only after scoping what it CONSULTS. (reviewed 2026-07-26)

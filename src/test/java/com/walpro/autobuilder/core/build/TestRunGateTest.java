@@ -57,6 +57,34 @@ class TestRunGateTest {
         verify(buildExecutor).executeIn(candidate.toString(), "candidate", "mvn test");
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void directSuiteObservationNeedsARealReportAndUnchangedInputs(boolean mutatesInput,
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path candidate) throws Exception {
+        var test = candidate.resolve("src/test/java/ExampleTest.java");
+        java.nio.file.Files.createDirectories(test.getParent());
+        java.nio.file.Files.writeString(test, "test inputs");
+        when(buildExecutor.isEnabled()).thenReturn(true);
+        when(buildExecutor.executeIn(candidate.toString(), "candidate", "mvn test")).thenAnswer(call -> {
+            var reports = java.nio.file.Files.createDirectories(candidate.resolve("target/surefire-reports"));
+            var report = java.nio.file.Files.writeString(reports.resolve("TEST-ExampleTest.xml"), """
+                    <testsuite name="ExampleTest" tests="1" failures="0" errors="0" skipped="0">
+                      <testcase classname="ExampleTest" name="passes"/>
+                    </testsuite>
+                    """);
+            java.nio.file.Files.setLastModifiedTime(report, java.nio.file.attribute.FileTime.from(
+                    java.time.Instant.now().plusSeconds(2)));
+            if (mutatesInput) java.nio.file.Files.writeString(test, "changed by build");
+            return new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "mvn test", "candidate");
+        });
+
+        var observed = gate(true).runOnCandidate(candidate, "candidate", true, TestBuildToolRegistry.classifier());
+
+        assertThat(observed.measuredPass()).isTrue();
+        if (mutatesInput) assertThat(observed.verifiedInputs()).isEmpty();
+        else assertThat(observed.verifiedInputs()).containsOnlyKeys("src/test/java/ExampleTest.java");
+    }
+
     @Test
     void candidateWithRequiredButMissingTestsIsBlockedBeforeTheBuild(
             @org.junit.jupiter.api.io.TempDir java.nio.file.Path candidate) {

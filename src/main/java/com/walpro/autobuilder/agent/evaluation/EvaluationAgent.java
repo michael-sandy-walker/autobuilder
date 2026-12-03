@@ -12,6 +12,8 @@ import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
+import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.BootMeasurement;
+import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.GateStatus;
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.OriginatingGateObservation;
 import com.walpro.autobuilder.core.build.BlockerTypes;
@@ -72,6 +74,9 @@ public class EvaluationAgent implements ExecutionAgent {
 
     @Autowired(required = false)
     private LegacyEvaluationObserver kernelEvaluationObserver;
+
+    @Autowired(required = false)
+    private FileRoleClassifier gateFileRoles;
 
     private final EvaluationLLMAdapter evaluationAdapter;
     private final ScoringService scoringService;
@@ -882,14 +887,15 @@ public class EvaluationAgent implements ExecutionAgent {
         if (probe == null || probe.result() != BuildResult.COMPILE_OK) {
             return unchanged;
         }
-        boolean matched = workspace != null && candidate != null && BlockerTypes.GATE_PACKAGE.equals(gate)
+        boolean matched = workspace != null && candidate != null && kernelEvaluationObserver != null
                 && kernelEvaluationObserver.matchesStagedCandidate(candidate, inWorkspace(context, workspace));
         var run = runOriginatingGate(gate, context, workspace, matched);
         if (run == null) {
             return unchanged;
         }
         var gateFailure = run.failure();
-        var observation = new OriginatingGateObservation(gate, run.status(), gateFailure.orElse(null));
+        var observation = new OriginatingGateObservation(gate, run.status(), gateFailure.orElse(null),
+                run.inputs(), run.boot(), run.suite());
         if (gateFailure.isEmpty()) {
             log.info("T4-CC: originating {} passed on the staged candidate — decisive accept "
                             + "(LLM assessment kept as background: state={}, score={})",
@@ -1013,15 +1019,22 @@ public class EvaluationAgent implements ExecutionAgent {
                     // able to tell it apart from the 19/23 it had happily declared complete.
                     if (workspace != null) {
                         if (packageGate == null || !packageGate.isLive()) return null;
-                        var packaging = packageGate.verifyPackageableIn(workspace.directory(), cycleId);
-                        if (packaging.isPresent()) return GateRun.unverified(packaging);
-                        var observation = bootGate.observeBootsAndServesIn(workspace.directory(), cycleId,
-                                root != null ? goalPlannerService.specification() : "",
-                                goalPlannerService.specBoundBehaviouralCriteria());
-                        if (observation.refutation().isPresent()) {
-                            return GateRun.unverified(observation.refutation().map(refutation -> refutation.description()));
-                        }
-                        return observation.launchedAndServed() ? GateRun.unverified(Optional.empty()) : null;
+                        var inputs = originGateInputs(workspace, matched);
+                        var packaging = packageGate.observePackageableIn(workspace.directory(), cycleId);
+                        if (packaging.blocker().isPresent()) return GateRun.unverified(packaging.blocker());
+                        var criteria = goalPlannerService.specBoundBehaviouralCriteria();
+                        var launch = bootGate.observeBootsAndServesIn(workspace.directory(), cycleId,
+                                root != null ? goalPlannerService.specification() : "", criteria);
+                        var failure = launch.refutation().map(refutation -> refutation.description());
+                        if (failure.isEmpty() && !launch.launchedAndServed()) return null;
+
+                        var measurement = new BootMeasurement(packaging, launch, criteria);
+                        boolean witnessed = !inputs.isEmpty() && !packaging.repairedInput()
+                                && packaging.buildResult() == BuildResult.COMPILE_OK
+                                && inputs.equals(CompileProbeWorkspace.inputDigests(workspace.directory(), gateFileRoles));
+                        var status = !witnessed ? GateStatus.UNVERIFIED : failure.isPresent() ? GateStatus.FAILED
+                                : measurement.passed() ? GateStatus.PASSED : GateStatus.UNVERIFIED;
+                        return new GateRun(failure, status, witnessed ? inputs : Map.of(), measurement, null);
                     }
                     return GateRun.unverified(bootGate.verifyBootsAndServes(cycleId,
                             root != null ? goalPlannerService.specification() : "",
@@ -1033,9 +1046,14 @@ public class EvaluationAgent implements ExecutionAgent {
                     boolean testsRequired = root != null
                             && com.walpro.autobuilder.core.build.TestRunGate.specRequiresTests(goalPlannerService.specification());
                     if (workspace == null) return GateRun.unverified(testRunGate.verifyTestsPass(cycleId, testsRequired));
-                    var candidate = testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired);
-                    return candidate.build().result() == BuildResult.SKIPPED && candidate.blocker().isEmpty()
-                            ? null : GateRun.unverified(candidate.blocker());
+                    var inputs = originGateInputs(workspace, matched);
+                    var candidate = inputs.isEmpty() ? testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired)
+                            : testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired, gateFileRoles);
+                    if (candidate.build().result() == BuildResult.SKIPPED && candidate.blocker().isEmpty()) return null;
+                    boolean witnessed = !inputs.isEmpty() && inputs.equals(candidate.verifiedInputs());
+                    var status = !witnessed ? GateStatus.UNVERIFIED : candidate.measuredPass() ? GateStatus.PASSED
+                            : candidate.blocker().isPresent() ? GateStatus.FAILED : GateStatus.UNVERIFIED;
+                    return new GateRun(candidate.blocker(), status, witnessed ? inputs : Map.of(), null, candidate);
                 }
                 default -> {
                     log.warn("T4-CC: unknown originating gate stamp '{}' on subgoal — skipping decisive check", gate);
@@ -1049,7 +1067,18 @@ public class EvaluationAgent implements ExecutionAgent {
         }
     }
 
-    private record GateRun(Optional<String> failure, GateStatus status) {
+    private Map<String, String> originGateInputs(CompileProbeWorkspace workspace, boolean matched) throws IOException {
+        if (!matched || gateFileRoles == null) return Map.of();
+        workspace.clearBuildOutputs(gateFileRoles);
+        return CompileProbeWorkspace.inputDigests(workspace.directory(), gateFileRoles);
+    }
+
+    private record GateRun(Optional<String> failure, GateStatus status, Map<String, String> inputs,
+                           BootMeasurement boot, TestRunGate.CandidateSuite suite) {
+        private GateRun(Optional<String> failure, GateStatus status) {
+            this(failure, status, Map.of(), null, null);
+        }
+
         private static GateRun unverified(Optional<String> failure) {
             return new GateRun(failure, GateStatus.UNVERIFIED);
         }

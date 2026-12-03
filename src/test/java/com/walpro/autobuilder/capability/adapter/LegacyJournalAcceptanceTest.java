@@ -189,7 +189,7 @@ class LegacyJournalAcceptanceTest {
         var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), second.id(), "cycle-two", Instant.now(),
                 new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle-two"), null, List.of(),
                 MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
-                        "package", LegacyEvaluationObserver.GateStatus.PASSED, null));
+                        "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
         var report = afterRestart.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");
         afterRestart.writeObservation(report, evaluation);
         assertThat(new LegacyJournalAcceptance(reopened, id -> activeRoot()).record(second, report))
@@ -244,6 +244,38 @@ class LegacyJournalAcceptanceTest {
         assertThat(project.resolve("output/Ledger.txt")).hasContent("baseline");
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+            "boot-gate,true,true", "boot-gate,false,true", "test-gate,true,true", "test-gate,false,true",
+            "boot-gate,true,false", "test-gate,true,false"})
+    void replaysDirectGateMeasurementsBeforeAccepting(String gate, boolean passes, boolean matches) throws Exception {
+        var fixture = fixture("baseline", BuildResult.COMPILE_OK);
+        var original = com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson.createMapper()
+                .readValue(fixture.report().toFile(), LegacyEvaluationObserver.Observation.class);
+        var staged = Map.of("Ledger.txt",
+                com.walpro.autobuilder.util.HashingUtils.hashSha256(matches ? "candidate" : "another candidate"));
+        var boot = gate.equals("boot-gate") ? new LegacyEvaluationObserver.BootMeasurement(
+                new com.walpro.autobuilder.core.build.PackageGate.PackageObservation(
+                        BuildResult.COMPILE_OK, java.util.Optional.empty(), false),
+                new com.walpro.autobuilder.core.build.BootGate.BootObservation(
+                        true, passes ? List.of("ledger serves") : List.of(), List.of(), 1, java.util.Optional.empty()),
+                List.of("ledger serves")) : null;
+        var suite = gate.equals("test-gate") ? new com.walpro.autobuilder.core.build.TestRunGate.CandidateSuite(
+                original.build(), java.util.Optional.of(new com.walpro.autobuilder.core.build.TestRunReport(
+                        1, 0, 0, passes ? 0 : 1, List.of(), Map.of())), java.util.Optional.empty(), java.util.Set.of(),
+                staged) : null;
+        var gateObservation = new LegacyEvaluationObserver.OriginatingGateObservation(
+                gate, LegacyEvaluationObserver.GateStatus.PASSED, null, staged, boot, suite);
+        var evaluation = new LegacyEvaluationObserver.Observation(original.id(), original.candidateId(), original.cycle(),
+                original.observedAt(), original.build(), null, List.of(), MutationAcceptanceState.REJECTED, null,
+                gateObservation);
+        new LegacyCandidateObserver(fixture.files()).writeObservation(fixture.report(), evaluation);
+        var result = new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot())
+                .record(fixture.candidate(), fixture.report());
+        if (passes && matches) assertThat(result).isInstanceOf(SubmissionResult.Committed.class);
+        else assertDenied(result, RejectionCode.INSUFFICIENT_EVIDENCE);
+    }
+
     private static GoalEntity activeRoot() {
         return new GoalEntity("root", "Objective", "system", GoalType.GOAL, null);
     }
@@ -273,7 +305,7 @@ class LegacyJournalAcceptanceTest {
         var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), candidate.id(), "cycle", at,
                 new BuildOutcome(result, "", 1, "compile", "cycle"), null, List.of(),
                 MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
-                "package", LegacyEvaluationObserver.GateStatus.PASSED, null));
+                "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
         var report = directory.resolve("evaluation-" + evaluation.id() + ".json");
         observations.writeObservation(report, evaluation);
         return new Fixture(files, kernel, candidate, report);

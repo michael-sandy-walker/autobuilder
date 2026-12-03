@@ -98,7 +98,7 @@ public class LegacyShadowAcceptance {
                     new RegisteredPolicyEngine(List.of()),
                     List.of(new ProposeMutationHandler(), new AcceptMutationHandler(
                             (mutation, supporting, snapshot, context) ->
-                                    LegacyMutationEvidence.evaluate(evaluation, evidence.id(), supporting)))
+                                    LegacyMutationEvidence.evaluate(candidate, evaluation, evidence.id(), supporting)))
             );
             var authority = new AuthorityContext(actor, evaluation.observedAt(), "local-shadow-comparison");
             var result = kernel.submit(new ProposeMutationCommand(

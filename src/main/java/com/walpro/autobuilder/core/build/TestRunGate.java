@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -421,7 +422,7 @@ public class TestRunGate {
         try {
             boolean verified = stagedTests.verifyAndPublish(live, cycleId, "derived-test-restoration",
                     derivedTestAuthority::restoreInto, tree -> {
-                        var suite = runRestoredCandidate(tree, cycleId, testsRequired);
+                        var suite = runRestoredCandidate(tree, cycleId, testsRequired, null);
                         suite.blocker().ifPresent(stagedBlocker::set);
                         // A fresh test report proves compilation even when the restored test refutes the code.
                         return suite.build().result() == BuildResult.COMPILE_OK
@@ -441,6 +442,11 @@ public class TestRunGate {
      * Callers can compare the returned report with the current tree baseline.
      */
     public CandidateSuite runOnCandidate(Path tree, String cycleId, boolean testsRequired) {
+        return runOnCandidate(tree, cycleId, testsRequired, null);
+    }
+
+    /** Records the inputs actually visible to the test command, including any placed test sources. */
+    public CandidateSuite runOnCandidate(Path tree, String cycleId, boolean testsRequired, FileRoleClassifier roles) {
         if (!isLive()) {
             return CandidateSuite.abstained("test gate disabled");
         }
@@ -450,10 +456,11 @@ public class TestRunGate {
         } catch (UnsupportedOperationException | java.io.UncheckedIOException e) {
             return CandidateSuite.abstained(e.getMessage());
         }
-        return runRestoredCandidate(root, cycleId, testsRequired);
+        return runRestoredCandidate(root, cycleId, testsRequired, roles);
     }
 
-    private CandidateSuite runRestoredCandidate(Path root, String cycleId, boolean testsRequired) {
+    private CandidateSuite runRestoredCandidate(Path root, String cycleId, boolean testsRequired,
+                                                FileRoleClassifier roles) {
         if (testsRequired && !testSourcesPresent(root)) {
             return new CandidateSuite(BuildOutcome.skipped("required test sources absent"), Optional.empty(),
                     Optional.of("the goal requires automated tests but none were authored"), Set.of());
@@ -461,15 +468,32 @@ public class TestRunGate {
 
         long startedAt = System.currentTimeMillis();
         BuildOutcome outcome;
+        Map<String, String> verifiedInputs = Map.of();
         try (var services = serviceContainers == null ? com.walpro.autobuilder.core.services.ServiceContainers.Started.none()
                 : serviceContainers.startFresh(root)) {
             if (services.failed()) {
                 return CandidateSuite.abstained("required services unavailable");
             }
             try (ClaimTests.Placed placed = claimTests == null ? ClaimTests.Placed.none() : claimTests.place(root)) {
+                var inputs = candidateInputDigests(root, roles);
                 outcome = buildExecutor.executeIn(root.toString(), cycleId, testCommand);
+                if (inputs.equals(candidateInputDigests(root, roles))) verifiedInputs = inputs;
             }
         }
+        return interpretCandidateSuite(root, startedAt, outcome).withInputs(verifiedInputs);
+    }
+
+    private Map<String, String> candidateInputDigests(Path root, FileRoleClassifier roles) {
+        if (roles == null) return Map.of();
+        try {
+            return CompileProbeWorkspace.inputDigests(root, roles);
+        } catch (java.io.IOException e) {
+            log.warn("Could not verify candidate suite inputs: {}", e.toString());
+            return Map.of();
+        }
+    }
+
+    private CandidateSuite interpretCandidateSuite(Path root, long startedAt, BuildOutcome outcome) {
         if (outcome.result() == BuildResult.TIMEOUT) {
             return new CandidateSuite(outcome, Optional.empty(),
                     Optional.of(suiteDidNotFinish(root, startedAt, outcome.durationMs())), Set.of());
@@ -500,10 +524,26 @@ public class TestRunGate {
     }
 
     public record CandidateSuite(
-            BuildOutcome build, Optional<TestRunReport> report, Optional<String> blocker, Set<String> uncompiled
+            BuildOutcome build, Optional<TestRunReport> report, Optional<String> blocker, Set<String> uncompiled,
+            Map<String, String> verifiedInputs
     ) {
+        public CandidateSuite(BuildOutcome build, Optional<TestRunReport> report, Optional<String> blocker,
+                              Set<String> uncompiled) {
+            this(build, report, blocker, uncompiled, Map.of());
+        }
+
         public CandidateSuite {
             uncompiled = Set.copyOf(uncompiled);
+            verifiedInputs = verifiedInputs == null ? Map.of() : Map.copyOf(verifiedInputs);
+        }
+
+        private CandidateSuite withInputs(Map<String, String> inputs) {
+            return new CandidateSuite(build, report, blocker, uncompiled, inputs);
+        }
+
+        public boolean measuredPass() {
+            return build.result() == BuildResult.COMPILE_OK && blocker.isEmpty()
+                    && report.filter(value -> value.passes() && value.run() > value.skipped()).isPresent();
         }
 
         private static CandidateSuite abstained(String reason) {

@@ -44,6 +44,9 @@ public class LegacyEvaluationObserver {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private LegacyJournalAcceptance journalAcceptance;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.walpro.autobuilder.core.build.FileRoleClassifier gateFileRoles;
+
     public LegacyEvaluationObserver(
             FileService files, LegacyCandidateObserver candidates, LegacyShadowAcceptance comparison
     ) {
@@ -204,6 +207,14 @@ public class LegacyEvaluationObserver {
                 return Optional.empty();
             }
 
+            if (originatingGate != null && !originatingGate.inputs().isEmpty()
+                    && (gateFileRoles == null || !originatingGate.inputs().equals(
+                    com.walpro.autobuilder.core.build.CompileProbeWorkspace.inputDigests(
+                            files.resolveSecurePath(context.outputPath()), gateFileRoles)))) {
+                originatingGate = new OriginatingGateObservation(originatingGate.gate(), GateStatus.UNVERIFIED,
+                        originatingGate.blocker(), originatingGate.inputs(), originatingGate.boot(), originatingGate.suite());
+            }
+
             var observation = new Observation(UUID.randomUUID(), candidate.id(), context.cycleName(),
                     Instant.now(), probe.outcome(), modelOutcome, opinions, verdict, testDelta, originatingGate);
             var report = directory.resolve("evaluation-" + observation.id() + ".json");
@@ -228,7 +239,42 @@ public class LegacyEvaluationObserver {
     /** UNVERIFIED records the legacy check without supplying evidence for shadow replay. */
     public enum GateStatus { PASSED, FAILED, UNVERIFIED }
 
-    public record OriginatingGateObservation(String gate, GateStatus status, String blocker) {}
+    public record OriginatingGateObservation(String gate, GateStatus status, String blocker,
+                                             Map<String, String> inputs, BootMeasurement boot,
+                                             TestRunGate.CandidateSuite suite) {
+        public OriginatingGateObservation(String gate, GateStatus status, String blocker) {
+            this(gate, status, blocker, Map.of(), null, null);
+        }
+
+        public OriginatingGateObservation {
+            inputs = inputs == null ? Map.of() : Map.copyOf(inputs);
+        }
+
+        public boolean witnessedPass() {
+            if (status != GateStatus.PASSED || blocker != null) return false;
+            return switch (gate) {
+                case "boot-gate" -> !inputs.isEmpty() && boot != null && boot.passed();
+                case "test-gate" -> !inputs.isEmpty() && suite != null
+                        && inputs.equals(suite.verifiedInputs()) && suite.measuredPass();
+                case "package-gate" -> true;
+                default -> false;
+            };
+        }
+    }
+
+    public record BootMeasurement(com.walpro.autobuilder.core.build.PackageGate.PackageObservation packaging,
+                                  com.walpro.autobuilder.core.build.BootGate.BootObservation launch,
+                                  List<String> requiredCriteria) {
+        public BootMeasurement {
+            requiredCriteria = List.copyOf(requiredCriteria);
+        }
+
+        public boolean passed() {
+            return packaging.buildResult() == BuildResult.COMPILE_OK && packaging.blocker().isEmpty()
+                    && !packaging.repairedInput() && launch.servesCleanly()
+                    && launch.criteriaObservedPassing().containsAll(requiredCriteria);
+        }
+    }
 
     private boolean matchesInputs(
             LegacyCandidateObserver.Observation candidate, CycleContextData context, FileContentStore store

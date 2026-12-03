@@ -5,6 +5,8 @@ import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.kernel.decision.RejectionCode;
 import com.walpro.autobuilder.kernel.decision.Violation;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactReference;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactVersion;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChangeSet;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
@@ -56,7 +58,8 @@ final class LegacyMutationEvidence {
     }
 
     static List<Violation> evaluate(
-            LegacyEvaluationObserver.Observation evaluation, EvidenceId evidence, Set<EvidenceId> supporting
+            LegacyCandidateObserver.Observation candidate, LegacyEvaluationObserver.Observation evaluation,
+            EvidenceId evidence, Set<EvidenceId> supporting
     ) {
         if (!supporting.contains(evidence) || evaluation.build().result() != BuildResult.COMPILE_OK) {
             return List.of(new Violation(RejectionCode.INSUFFICIENT_EVIDENCE,
@@ -74,11 +77,27 @@ final class LegacyMutationEvidence {
         var replay = HeuristicNegotiator.mutationStateFromOpinions(modelState, evaluation.heuristicOpinions());
         var gate = evaluation.originatingGate();
         if (evaluation.testDelta() != null && evaluation.testDelta().better()
-                || gate != null && gate.status() == LegacyEvaluationObserver.GateStatus.PASSED
+                || gate != null && gate.witnessedPass() && measurementMatchesCandidate(gate, candidate)
                 || replay == MutationAcceptanceState.ACCEPTED) {
             return List.of();
         }
         return List.of(new Violation(RejectionCode.INSUFFICIENT_EVIDENCE,
                 "Recorded votes and gate evidence do not support acceptance", Map.of()));
     }
+
+    private static boolean measurementMatchesCandidate(LegacyEvaluationObserver.OriginatingGateObservation gate,
+                                                       LegacyCandidateObserver.Observation candidate) {
+        if (gate.inputs().isEmpty()) return true; // Older package-gate observations bind the exact changed files.
+        var paths = new HashMap<ArtifactReference, String>();
+        candidate.baseRevisions().forEach((path, revision) -> paths.put(revision.reference(), path));
+        return candidate.changes().changes().stream().allMatch(change -> switch (change) {
+            case ArtifactCreation creation -> creation.candidate().content().digest().value()
+                    .equals(gate.inputs().get(creation.artifact().name()));
+            case ArtifactModification modification -> paths.containsKey(modification.base())
+                    && modification.candidate().content().digest().value().equals(gate.inputs().get(paths.get(modification.base())));
+            case ArtifactDeletion deletion -> paths.containsKey(deletion.base())
+                    && !gate.inputs().containsKey(paths.get(deletion.base()));
+        });
+    }
+
 }

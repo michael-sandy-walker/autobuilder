@@ -177,7 +177,7 @@ final class LegacyJournalAcceptance {
                                 return List.of(new Violation(RejectionCode.EVIDENCE_VERSION_MISMATCH,
                                         "Evaluation does not match the recorded candidate", Map.of()));
                             }
-                            return LegacyMutationEvidence.evaluate(evaluation, evidence.id(), supporting);
+                            return LegacyMutationEvidence.evaluate(candidate, evaluation, evidence.id(), supporting);
                         })));
         var commandId = scopedId(evaluation.id(), "command", "accept-mutation");
         return kernel.submit(new AcceptMutationCommand(

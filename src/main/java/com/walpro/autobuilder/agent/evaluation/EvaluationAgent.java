@@ -857,10 +857,13 @@ public class EvaluationAgent implements ExecutionAgent {
         }
         var probe = context.lastProbeOutcome();
         if (probe == null || probe.result() != BuildResult.COMPILE_OK) return new TestProgress(outcome, null);
-        var report = testRunGate.freshReport();
+        var candidateSuite = context.candidateTestSuite();
+        var report = candidateSuite == null ? testRunGate.freshReport() : candidateSuite.report();
         // T6-T: tests that still do not compile are compared by the test files that do not -- a change the operator's
         // suite needs in several classes at once is then kept one class at a time (ladder-grind, field44).
-        var delta = report.isPresent() ? testRunGate.compareWithTree(report.get()) : testRunGate.compareUncompiledWithTree();
+        var delta = report.isPresent() ? testRunGate.compareWithTree(report.get())
+                : candidateSuite == null ? testRunGate.compareUncompiledWithTree()
+                : testRunGate.compareUncompiledWithTree(candidateSuite.uncompiled());
         if (report.isEmpty() && "UNKNOWN".equals(delta.verdict())) return new TestProgress(outcome, null);
         if (rewriteBrake != null && report.isPresent() && context.evolutionOutcome() != null) {
             // A rewrite that leaves fewer tests failing did something, though one newly failing keeps it from being

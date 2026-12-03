@@ -67,12 +67,16 @@ public class TestRegressionHeuristic implements EvaluationHeuristic {
         if (declared == null || !declared.isDeclared()) return HeuristicOpinion.none(NAME);
         BuildOutcome probe = input.lastProbeOutcome();
         if (probe == null || probe.result() != BuildResult.COMPILE_OK) return HeuristicOpinion.none(NAME);
-        Optional<TestRunReport> report = gate.freshReport();
+        var candidateSuite = input.candidateTestSuite();
+        Optional<TestRunReport> report = candidateSuite == null ? gate.freshReport() : candidateSuite.report();
         // T6-T: a change whose suite does not finish is worse than any tree -- nothing can be judged by it, and a
         // merged hang cost run 2026-10-06_11-50-45 its whole result (final tree 2/29, its preserved one 26/29).
-        if (report.isEmpty() && gate.lastRunTimedOut()) {
+        boolean timedOut = candidateSuite == null ? gate.lastRunTimedOut()
+                : candidateSuite.build().result() == BuildResult.TIMEOUT;
+        if (report.isEmpty() && timedOut) {
+            var blocker = candidateSuite == null ? gate.lastBlocker() : candidateSuite.blocker();
             String rationale = "With this change the project's own suite does not finish: "
-                    + gate.lastBlocker().orElse("the run was stopped at the timeout")
+                    + blocker.orElse("the run was stopped at the timeout")
                     + ". Find the loop that does not end before anything else.";
             log.info("{}: {}", NAME, rationale);
             return HeuristicOpinion.ofDefectWithScore(NAME, 0.9, MutationAcceptanceState.REJECTED,
@@ -80,7 +84,11 @@ public class TestRegressionHeuristic implements EvaluationHeuristic {
         }
         if (report.isEmpty()) {
             // T6-T: its tests did not compile -- which test files do not is what a merge hands the tree.
-            gate.candidateDidNotCompile();
+            if (candidateSuite == null) {
+                gate.candidateDidNotCompile();
+            } else {
+                gate.candidateDidNotCompile(candidateSuite.uncompiled());
+            }
             return HeuristicOpinion.none(NAME);
         }
         gate.candidateRan(report.get());

@@ -47,6 +47,20 @@ class EvaluationTestEvidenceTest {
     }
 
     @Test
+    void usesCandidateEvidenceWithoutRunningOrReadingTheLiveSuite() {
+        when(gate.isLive()).thenReturn(true);
+        when(declared.isDeclared()).thenReturn(true);
+        var candidate = new TestRunGate.CandidateSuite(
+                com.walpro.autobuilder.core.build.BuildOutcome.skipped("fixture"),
+                Optional.empty(), Optional.of("candidate tests do not compile"), java.util.Set.of());
+
+        assertThat(evidence.block(ctx.withCandidateTestSuite(candidate)))
+                .hasValueSatisfying(block -> assertThat(block).contains("candidate tests do not compile"));
+        verify(gate, never()).verifyTestsPass(anyString());
+        verify(gate, never()).freshReport();
+    }
+
+    @Test
     void withoutAReportOfThisTreeTheSuiteRunsOnce() {
         when(gate.isLive()).thenReturn(true);
         when(declared.isDeclared()).thenReturn(true);

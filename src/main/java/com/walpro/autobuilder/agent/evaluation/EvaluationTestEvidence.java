@@ -53,9 +53,10 @@ public class EvaluationTestEvidence {
         if (context == null || gate == null || !gate.isLive() || declared == null || !declared.isDeclared()) {
             return Optional.empty();
         }
-        Optional<TestRunReport> report = gate.freshReport();
-        Optional<String> blocker = Optional.empty();
-        if (report.isEmpty()) {
+        var candidate = context.candidateTestSuite();
+        Optional<TestRunReport> report = candidate == null ? gate.freshReport() : candidate.report();
+        Optional<String> blocker = candidate == null ? Optional.empty() : candidate.blocker();
+        if (report.isEmpty() && candidate == null) {
             blocker = gate.verifyTestsPass(context.cycleName() + "-eval-tests");
             report = gate.freshReport();
         }

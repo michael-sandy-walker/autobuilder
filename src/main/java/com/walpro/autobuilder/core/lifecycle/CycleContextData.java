@@ -17,6 +17,7 @@ import com.walpro.autobuilder.agent.merge.model.FileVariant;
 import com.walpro.autobuilder.analysis.coverage.SeedCoverageReadout;
 import com.walpro.autobuilder.analysis.problem.ProblemContext;
 import com.walpro.autobuilder.core.build.BuildOutcome;
+import com.walpro.autobuilder.core.build.TestRunGate;
 import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
 import com.walpro.autobuilder.core.deliberation.DeliberationResult;
 import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
@@ -103,6 +104,7 @@ public record CycleContextData(
         String lastAttemptId,
         // Same-cycle shadow telemetry is excluded from legacy snapshots and checkpoint fingerprints.
         @JsonIgnore UUID kernelCandidateObservationId,
+        @JsonIgnore TestRunGate.CandidateSuite candidateTestSuite,
         String parentAttemptId,
 
         // Merge

@@ -68,7 +68,9 @@ public class StagedTestFailureHeuristic implements EvaluationHeuristic {
         if (input == null || outcome == null) return HeuristicOpinion.none(NAME);
         // Only a candidate that is on disk and compiled this cycle can be run.
         BuildOutcome probe = input.lastProbeOutcome();
-        if (probe == null || probe.result() != BuildResult.COMPILE_OK || input.lastRollbackPoint() == null) {
+        var candidateSuite = input.candidateTestSuite();
+        if (probe == null || probe.result() != BuildResult.COMPILE_OK
+                || (input.lastRollbackPoint() == null && candidateSuite == null)) {
             return HeuristicOpinion.none(NAME);
         }
         List<String> stagedTests = stagedTestSources(input);
@@ -76,16 +78,21 @@ public class StagedTestFailureHeuristic implements EvaluationHeuristic {
         TestRunGate gate = testRunGate.getIfAvailable();
         if (gate == null || !gate.isLive() || !suiteIsDeclared()) return HeuristicOpinion.none(NAME);
 
-        if (gate.verifyTestsPass(input.cycleName() + "-staged-tests").isEmpty()) {
+        var blocker = candidateSuite == null
+                ? gate.verifyTestsPass(input.cycleName() + "-staged-tests") : candidateSuite.blocker();
+        if (blocker.isEmpty()) {
             return HeuristicOpinion.none(NAME);
         }
-        Optional<TestRunReport> report = gate.freshReport();
+        Optional<TestRunReport> report = candidateSuite == null ? gate.freshReport() : candidateSuite.report();
         if (report.isEmpty()) return HeuristicOpinion.none(NAME);   // no per-test evidence: abstain
 
         List<TestRunReport.Failure> own = ownFailures(report.get().failing(), stagedTests);
         if (own.isEmpty()) return HeuristicOpinion.none(NAME);
 
-        String rationale = rationale(own) + observed(own, input.cycleName());
+        String rationale = rationale(own);
+        if (candidateSuite == null) {
+            rationale += observed(own, input.cycleName());
+        }
         log.info("{}: {}", NAME, rationale);
         return HeuristicOpinion.ofDefectWithScore(NAME, 0.9, MutationAcceptanceState.REJECTED,
                 GoalProgressState.STAGNATING, rationale, Math.max(0.0, outcome.score() - 0.10));

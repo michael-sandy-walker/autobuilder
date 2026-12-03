@@ -688,8 +688,12 @@ public class TestRunGate {
 
     /** A candidate's run whose tests did not compile: the test files that do not are kept for the merge. */
     public void candidateDidNotCompile() {
+        candidateDidNotCompile(lastRunDidNotCompile ? lastUncompiled : null);
+    }
+
+    public void candidateDidNotCompile(Set<String> files) {
         candidateFailing = null;
-        candidateUncompiled = lastRunDidNotCompile ? lastUncompiled : null;
+        candidateUncompiled = files == null || files.isEmpty() ? null : Set.copyOf(files);
     }
 
     /**
@@ -717,8 +721,11 @@ public class TestRunGate {
      * class" into one error per missing member. A test file that compiles is.
      */
     public Delta compareUncompiledWithTree() {
+        return compareUncompiledWithTree(lastRunDidNotCompile ? lastUncompiled : null);
+    }
+
+    public Delta compareUncompiledWithTree(Set<String> now) {
         Set<String> tree = treeUncompiled;
-        Set<String> now = lastRunDidNotCompile ? lastUncompiled : null;
         if (!treeNotCompiling || tree == null || now == null || tree.isEmpty() || now.isEmpty()) {
             return new Delta("UNKNOWN", now == null ? 0 : now.size(), tree == null ? null : tree.size(), 0, 0, true);
         }

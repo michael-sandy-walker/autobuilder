@@ -66,6 +66,21 @@ class TestRegressionHeuristicTest {
     }
 
     @Test
+    void usesTheExplicitCandidateReportForRegressionAndMergeBookkeeping() {
+        var report = failing("NewTest.fails");
+        var candidate = new TestRunGate.CandidateSuite(
+                new BuildOutcome(BuildResult.COMPILE_ERROR, "", 10, "mvn test", "c"),
+                Optional.of(report), Optional.of("candidate failures"), Set.of());
+        when(gate.treeFailing()).thenReturn(Optional.of(Set.of()));
+
+        var opinion = heuristic.evaluate(compiled.withCandidateTestSuite(candidate), accepted);
+
+        assertThat(opinion.mutationState()).isEqualTo(MutationAcceptanceState.REJECTED);
+        verify(gate).candidateRan(report);
+        verify(gate, never()).freshReport();
+    }
+
+    @Test
     void aPartialFixOrATradeStillLands() {
         when(gate.treeFailing()).thenReturn(Optional.of(Set.of("NibTest.widens", "InkwellTest.pours")));
         when(gate.freshReport()).thenReturn(Optional.of(failing("NibTest.widens")));

@@ -232,6 +232,9 @@ public class DerivedTests implements DerivedTestAuthority {
     }
 
     /** True while the requirements' tests are being written: no closure may rest on a suite that lacks them. */
+    @Value("${autobuilder.kernel.stage-merges:false}")
+    private boolean stageRestoration;
+
     private volatile boolean pending;
 
     private final ExecutorService writer = Executors.newSingleThreadExecutor(r -> {
@@ -977,7 +980,8 @@ public class DerivedTests implements DerivedTestAuthority {
 
     @Override
     public void restore() {
-        restoreTests("output", null);
+        // The background writer records accepted tests. The test gate owns live publication in staged mode.
+        if (!stageRestoration) restoreTests("output", null);
     }
 
     @Override
@@ -1009,6 +1013,10 @@ public class DerivedTests implements DerivedTestAuthority {
                 files.writeFile(rel, e.content());
                 written++;
             } catch (Exception ex) {
+                if (candidateRoot != null) {
+                    throw new java.io.UncheckedIOException("Could not restore accepted test " + e.path(),
+                            new IOException(ex));
+                }
                 log.warn("T6-U: could not write {}: {}", rel, ex.getMessage());
             }
         }

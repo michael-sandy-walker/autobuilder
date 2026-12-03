@@ -168,6 +168,10 @@ public class TestRunGate {
     @Autowired(required = false)
     private DerivedTestAuthority derivedTestAuthority;
 
+    @Setter
+    @Autowired(required = false)
+    private StagedTestTree stagedTests;
+
     /** T4-DY: the failing sets of this run's test runs, judged by the one recurrence rule. */
     private final com.walpro.autobuilder.core.stuck.Recurrence failingSets =
             com.walpro.autobuilder.core.stuck.Recurrence.ofThisRun();
@@ -286,7 +290,21 @@ public class TestRunGate {
             return Optional.empty();
         }
         // T6-U: the tests written from the requirements are the framework's; the suite never runs without them.
-        if (derivedTestAuthority != null) derivedTestAuthority.restore();
+        if (derivedTestAuthority != null) {
+            if (stagedTests == null) derivedTestAuthority.restore();
+            else {
+                var repairFailure = verifyDerivedRestoration(cycleId, testsRequired);
+                if (repairFailure.isPresent()) {
+                    lastRunStartedAt = -1;
+                    lastRunTimedOut = false;
+                    lastRunDidNotCompile = false;
+                    lastUncompiled = null;
+                    claimTestsOfLastRun = ClaimTests.Placed.none();
+                    lastBlocker = repairFailure.get();
+                    return repairFailure;
+                }
+            }
+        }
         // T4-AN-2b: a test-required goal with no test sources must not pass on a vacuous build.
         if (testsRequired && !testSourcesPresent()) {
             log.info("T4-AN-2: goal requires automated tests but no test sources are present — blocking completion");
@@ -397,6 +415,27 @@ public class TestRunGate {
         return Optional.of(summary);
     }
 
+    private Optional<String> verifyDerivedRestoration(String cycleId, boolean testsRequired) {
+        var live = Path.of(buildExecutor.resolveWorkingDir(fileBasePath)).toAbsolutePath().normalize();
+        var stagedBlocker = new java.util.concurrent.atomic.AtomicReference<String>();
+        try {
+            boolean verified = stagedTests.verifyAndPublish(live, cycleId, "derived-test-restoration",
+                    derivedTestAuthority::restoreInto, tree -> {
+                        var suite = runRestoredCandidate(tree, cycleId, testsRequired);
+                        suite.blocker().ifPresent(stagedBlocker::set);
+                        // A fresh test report proves compilation even when the restored test refutes the code.
+                        return suite.build().result() == BuildResult.COMPILE_OK
+                                || suite.build().result() == BuildResult.COMPILE_ERROR && suite.report().isPresent()
+                                ? suite.build() : null;
+                    }, tree -> {});
+            if (verified) return Optional.ofNullable(stagedBlocker.get());
+        } catch (java.io.IOException | RuntimeException e) {
+            log.warn("Could not verify or publish derived-test restoration: {}", e.toString());
+        }
+        return Optional.ofNullable(stagedBlocker.get())
+                .or(() -> Optional.of("The required derived tests could not be restored and verified"));
+    }
+
     /**
      * Measures an isolated candidate without replacing the live suite's last observation.
      * Callers can compare the returned report with the current tree baseline.
@@ -408,9 +447,13 @@ public class TestRunGate {
         Path root = tree.toAbsolutePath().normalize();
         try {
             if (derivedTestAuthority != null) derivedTestAuthority.restoreInto(root);
-        } catch (UnsupportedOperationException e) {
+        } catch (UnsupportedOperationException | java.io.UncheckedIOException e) {
             return CandidateSuite.abstained(e.getMessage());
         }
+        return runRestoredCandidate(root, cycleId, testsRequired);
+    }
+
+    private CandidateSuite runRestoredCandidate(Path root, String cycleId, boolean testsRequired) {
         if (testsRequired && !testSourcesPresent(root)) {
             return new CandidateSuite(BuildOutcome.skipped("required test sources absent"), Optional.empty(),
                     Optional.of("the goal requires automated tests but none were authored"), Set.of());

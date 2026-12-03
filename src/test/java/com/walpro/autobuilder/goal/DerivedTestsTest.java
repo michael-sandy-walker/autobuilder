@@ -83,6 +83,24 @@ class DerivedTestsTest {
         });
     }
 
+    @Test
+    void stagedModeLeavesAcceptedTestsForTheVerifyingGate() throws Exception {
+        var derived = new DerivedTests(llm, files);
+        org.springframework.test.util.ReflectionTestUtils.setField(derived, "stageRestoration", true);
+        String test = TEST_DIR + "/KeptTest.java";
+        String accepted = "package org.ink; class KeptTest {}";
+        com.walpro.autobuilder.core.build.DerivedTestsFile.write(files, List.of(
+                new com.walpro.autobuilder.core.build.DerivedTestsFile.Entry(REQUIREMENT, "claim", test, accepted,
+                        com.walpro.autobuilder.core.build.DerivedTestsFile.Status.ACCEPTED, "verified")));
+        derived.restore();
+        assertThat(files.exists("output/" + test)).isFalse();
+
+        Path candidate = Files.createDirectory(base.resolve("candidate"));
+        derived.restoreInto(candidate);
+        assertThat(candidate.resolve(test)).hasContent(accepted);
+        assertThat(files.exists("output/" + test)).isFalse();
+    }
+
     private void obligations(String... derived) throws Exception {
         List<String> lines = new ArrayList<>(List.of("rule: Keep the project's naming."));
         for (String d : derived) lines.add(SeedRequirements.GATE_MARKER + " " + SeedRequirements.GATE_DERIVED + " " + d);

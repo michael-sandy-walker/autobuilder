@@ -88,6 +88,15 @@ public class LegacyMergeObserver {
         }
     }
 
+    public void rejectJournalContributors(Staged staged, Manifest manifest) {
+        if (journalContributors == null) return;
+        try {
+            journalContributors.reject(staged, manifest);
+        } catch (IOException | RuntimeException e) {
+            log.warn("Unable to record rejected journal contributors for merge {}: {}", staged.id(), e.toString());
+        }
+    }
+
     public record ManifestCapture(Manifest manifest, boolean fullyMatched) {}
 
     /** Records the gate and the exact input tree approved by it before publication begins. */

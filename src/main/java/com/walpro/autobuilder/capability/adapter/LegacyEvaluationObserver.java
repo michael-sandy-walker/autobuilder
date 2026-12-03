@@ -114,13 +114,14 @@ public class LegacyEvaluationObserver {
     }
 
     /** Records the comparison coverage of each completed evaluation, including missing evidence. */
-    public void recordDecision(
+    public boolean recordDecision(
             LegacyCandidateObserver.Observation candidate, CycleContextData context, ProbeResult probe,
             EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict,
             TestRunGate.Delta testDelta, OriginatingGateObservation originatingGate
     ) {
-        var evaluation = candidate == null ? Optional.<UUID>empty()
+        var recorded = candidate == null ? Optional.<RecordedEvaluation>empty()
                 : record(candidate, context, probe, modelOutcome, opinions, verdict, testDelta, originatingGate);
+        var evaluation = recorded.map(RecordedEvaluation::id);
         try {
             var directory = candidates.storageDirectory();
             var id = UUID.randomUUID();
@@ -133,6 +134,7 @@ public class LegacyEvaluationObserver {
         } catch (IOException | RuntimeException e) {
             log.warn("Unable to capture kernel comparison coverage for cycle {}: {}", context.cycleName(), e.toString());
         }
+        return recorded.map(RecordedEvaluation::journalAccepted).orElse(false);
     }
 
     private CoverageReason coverageReason(
@@ -171,10 +173,13 @@ public class LegacyEvaluationObserver {
             EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict,
             TestRunGate.Delta testDelta
     ) {
-        return record(candidate, context, probe, modelOutcome, opinions, verdict, testDelta, null);
+        return record(candidate, context, probe, modelOutcome, opinions, verdict, testDelta, null)
+                .map(RecordedEvaluation::id);
     }
 
-    private Optional<UUID> record(
+    private record RecordedEvaluation(UUID id, boolean journalAccepted) {}
+
+    private Optional<RecordedEvaluation> record(
             LegacyCandidateObserver.Observation candidate, CycleContextData context, ProbeResult probe,
             EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict,
             TestRunGate.Delta testDelta, OriginatingGateObservation originatingGate
@@ -204,14 +209,16 @@ public class LegacyEvaluationObserver {
             var report = directory.resolve("evaluation-" + observation.id() + ".json");
             candidates.writeObservation(report, observation);
             comparison.compare(candidate, observation, report);
+            boolean journalAccepted = false;
             if (journalAcceptance != null) {
                 try {
-                    journalAcceptance.record(candidate, report);
+                    journalAccepted = journalAcceptance.record(candidate, report)
+                            instanceof com.walpro.autobuilder.kernel.decision.SubmissionResult.Committed;
                 } catch (IOException | RuntimeException e) {
                     log.warn("Unable to record project journal decision for {}: {}", candidate.id(), e.toString());
                 }
             }
-            return Optional.of(observation.id());
+            return Optional.of(new RecordedEvaluation(observation.id(), journalAccepted));
         } catch (IOException | RuntimeException e) {
             log.warn("Unable to capture kernel evaluation for cycle {}: {}", context.cycleName(), e.toString());
             return Optional.empty();

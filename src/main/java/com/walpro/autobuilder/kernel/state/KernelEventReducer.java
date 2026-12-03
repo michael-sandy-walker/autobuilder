@@ -18,6 +18,7 @@ import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.authority.ActorRegistered;
 import com.walpro.autobuilder.kernel.event.authority.AuthorityGranted;
+import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeRejected;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyMergePublished;
 import com.walpro.autobuilder.kernel.invariant.artifact.ArtifactBaseVersions;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChangeSet;
@@ -64,6 +65,16 @@ public final class KernelEventReducer {
             }
             case LegacyStateImported imported -> {
                 return importLegacyState(snapshot, event.sequence(), imported);
+            }
+            case LegacyMergeRejected rejected -> {
+                mutations = new HashMap<>(mutations);
+                for (var id : rejected.contributors()) {
+                    var mutation = mutations.get(id);
+                    if (mutation == null || mutation.status() != MutationStatus.ACCEPTED) {
+                        throw new IllegalStateException("Rejected staged merge has no matching accepted contributor");
+                    }
+                    mutations.put(id, mutation.withStatus(MutationStatus.REJECTED));
+                }
             }
             case LegacyMergePublished published -> {
                 if (!ArtifactBaseVersions.validate(published.changes().changes(), snapshot).isEmpty()

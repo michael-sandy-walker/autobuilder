@@ -164,6 +164,9 @@ public class EvaluationAgent implements ExecutionAgent {
 
     private static final String AGENT_ID = "StaticEvaluationAgent";
 
+    @Value("${autobuilder.kernel.require-merge-verdicts:false}")
+    private boolean requireJournalVerdicts;
+
     @Value("#{${autobuilder.build.isolate-evaluation-probes:false} or ${autobuilder.kernel.stage-merges:false}}")
     private boolean isolateEvaluationProbes;
 
@@ -658,11 +661,10 @@ public class EvaluationAgent implements ExecutionAgent {
             }
         }
 
-        if (kernelEvaluationObserver != null) {
-            kernelEvaluationObserver.recordDecision(kernelCandidate, inWorkspace(context, workspace), probeResult,
-                    evaluatorWritten, negotiationResult.allOpinions(), result.mutationState(), testProgress.delta(),
-                    originatingGate.observation());
-        }
+        boolean journalAccepted = kernelEvaluationObserver != null
+                && kernelEvaluationObserver.recordDecision(kernelCandidate, inWorkspace(context, workspace), probeResult,
+                evaluatorWritten, negotiationResult.allOpinions(), result.mutationState(), testProgress.delta(),
+                originatingGate.observation());
 
         // T1-DC: emit ROLE_MERGE on ACCEPTED so the merge agent in the signal-driven loop
         // can run inline this cycle, before the planner can disturb the active subgoal pointer.
@@ -670,7 +672,7 @@ public class EvaluationAgent implements ExecutionAgent {
         // it is no longer the right "undo" target once the merge is about to commit. Without this
         // clear, the next REJECTED cycle's rollback path could fire against this stale snapshot
         // and undo files that were ACCEPTED in this cycle.
-        if (result.mutationState() == MutationAcceptanceState.ACCEPTED) {
+        if (requireJournalVerdicts ? journalAccepted : result.mutationState() == MutationAcceptanceState.ACCEPTED) {
             // T4-BZ-4: same-cycle merge window (decay-equivalent 1.0 → validity 1, dies at tick).
             context = context.grantWindow(
                             com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 1.0, 1.0, "evaluation-accepted"))

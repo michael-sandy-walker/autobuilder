@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.core.service.merge;
 
 import com.walpro.autobuilder.agent.merge.model.FileVariant;
+import com.walpro.autobuilder.capability.adapter.LegacyJournalContributors;
 import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.FileRole;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
@@ -33,6 +34,25 @@ public class FileVariantCollector {
 
     @Value("${autobuilder.kernel.stage-merges:false}")
     private boolean stageMerges;
+
+    @Value("${autobuilder.kernel.require-merge-verdicts:false}")
+    private boolean requireJournalVerdicts;
+
+    @Autowired(required = false)
+    private LegacyJournalContributors journalContributors;
+
+    public Map<String, LegacyJournalContributors.Pending> journalCandidates(CycleContextData context) {
+        if (!stageMerges || journalContributors == null) return Map.of();
+        try {
+            var output = fileService.resolveSecurePath(context.outputPath());
+            var root = fileService.getRootDir();
+            CompileProbeWorkspace.validatePath(root.toString(), root.relativize(output).toString());
+            return journalContributors.pending(output);
+        } catch (IOException | RuntimeException e) {
+            log.warn("Unable to read journal candidates: {}", e.toString());
+            return Map.of();
+        }
+    }
 
     @Autowired(required = false)
     private ProtectedPaths protectedPaths;
@@ -151,6 +171,7 @@ public class FileVariantCollector {
     }
 
     public boolean hasAnyVariant(CycleContextData context) throws IOException {
+        if (requireJournalVerdicts) return !journalCandidates(context).isEmpty();
         if (stageMerges && !acceptedDeletionOnly(context).isEmpty()) return true;
         Set<String> paths = getAllVariantPaths(context);
         if (paths == null || paths.isEmpty()) {

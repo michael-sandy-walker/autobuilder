@@ -21,6 +21,7 @@ import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceSubject;
 import com.walpro.autobuilder.kernel.event.authority.ActorRegistered;
 import com.walpro.autobuilder.kernel.event.authority.AuthorityGranted;
+import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeRejected;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyMergePublished;
 import com.walpro.autobuilder.kernel.event.mutation.MutationEvaluationObserved;
 import com.walpro.autobuilder.kernel.event.LegacyStateImported;
@@ -74,6 +75,7 @@ public final class KernelPersistenceJson {
     @JsonSubTypes({
             @JsonSubTypes.Type(value = ActorRegistered.class, name = "ActorRegistered"),
             @JsonSubTypes.Type(value = AuthorityGranted.class, name = "AuthorityGranted"),
+            @JsonSubTypes.Type(value = LegacyMergeRejected.class, name = "LegacyMergeRejected"),
             @JsonSubTypes.Type(value = LegacyMergePublished.class, name = "LegacyMergePublished"),
             @JsonSubTypes.Type(value = MutationEvaluationObserved.class, name = "MutationEvaluationObserved"),
             @JsonSubTypes.Type(value = LegacyStateImported.class, name = "LegacyStateImported"),

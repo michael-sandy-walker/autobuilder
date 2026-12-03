@@ -92,6 +92,10 @@ public class LegacyProjectKernel {
         return state.load();
     }
 
+    java.util.UUID projectId() {
+        return LegacyKernelIdentity.projectId(identity);
+    }
+
     FileEventJournal journal() throws IOException {
         var root = files.getRootDir().toRealPath();
         var path = root;

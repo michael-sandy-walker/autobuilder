@@ -207,6 +207,43 @@ class LegacyJournalAcceptanceTest {
                 .isNotEqualTo(first.baseRevisions().get("Ledger.txt").reference().version());
     }
 
+    @Test
+    void journalSelectionIgnoresMissingLegacyMetadataAndRetiresFailedSynthesis() throws Exception {
+        var fixture = fixture("baseline", BuildResult.COMPILE_OK);
+        new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
+        var reopened = new LegacyProjectKernel(fixture.files());
+        var projection = new LegacyJournalContributors(reopened);
+        var roles = new com.walpro.autobuilder.core.build.FileRoleClassifier(
+                new com.walpro.autobuilder.core.build.BuildToolProbeProperties());
+        var snapshots = new com.walpro.autobuilder.core.persistence.MutationSnapshotService(fixture.files(),
+                new ObjectMapper());
+        var collector = new com.walpro.autobuilder.core.service.merge.FileVariantCollector(fixture.files(), snapshots, roles);
+        org.springframework.test.util.ReflectionTestUtils.setField(collector, "requireJournalVerdicts", true);
+        org.springframework.test.util.ReflectionTestUtils.setField(collector, "stageMerges", true);
+        org.springframework.test.util.ReflectionTestUtils.setField(collector, "journalContributors", projection);
+        var context = com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+                .cycleName("later-cycle").outputPath("output").build();
+        assertThat(project.resolve("mutations/cycle/meta.json")).doesNotExist();
+        assertThat(collector.hasAnyVariant(context)).isTrue();
+        assertThat(collector.journalCandidates(context).get("cycle").writes()).containsEntry("Ledger.txt", "candidate");
+        fixture.files().writeFile("output/Ledger.txt", "unrecorded edit");
+        assertThat(collector.hasAnyVariant(context)).isFalse();
+        fixture.files().writeFile("output/Ledger.txt", "baseline");
+
+        var candidate = fixture.candidate();
+        var staged = staged(candidate, "later-cycle");
+        var baseline = Map.of("Ledger.txt", candidate.baseRevisions().get("Ledger.txt").content().digest().value());
+        var merges = new LegacyMergeObserver(fixture.files(), new LegacyCandidateObserver(fixture.files()));
+        org.springframework.test.util.ReflectionTestUtils.setField(merges, "journalContributors", projection);
+        var manifest = merges.recordManifest(staged, baseline, Map.of(),
+                Map.of("cycle", Map.of("Ledger.txt", "candidate")), Map.of());
+        merges.rejectJournalContributors(staged, manifest.manifest());
+        assertThat(collector.hasAnyVariant(context)).isFalse();
+        assertThat(reopened.open("root", "Objective").mutations().get(new MutationId(candidate.id())).status())
+                .isEqualTo(MutationStatus.REJECTED);
+        assertThat(project.resolve("output/Ledger.txt")).hasContent("baseline");
+    }
+
     private static GoalEntity activeRoot() {
         return new GoalEntity("root", "Objective", "system", GoalType.GOAL, null);
     }

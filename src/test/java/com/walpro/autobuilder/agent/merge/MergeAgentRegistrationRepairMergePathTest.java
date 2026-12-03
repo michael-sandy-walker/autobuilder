@@ -110,7 +110,7 @@ class MergeAgentRegistrationRepairMergePathTest {
     private static final String REPO_PATH =
             "src/main/java/com/example/library/domain/repository/BookRepository.java";
 
-    enum MergeMode { LEGACY, STAGED, STAGED_REPAIR_FAILS }
+    enum MergeMode { LEGACY, STAGED, STAGED_REPAIR_FAILS, JOURNAL_REQUIRED }
 
     @ParameterizedTest
     @EnumSource(MergeMode.class)
@@ -177,6 +177,9 @@ class MergeAgentRegistrationRepairMergePathTest {
             ReflectionTestUtils.setField(agent, "kernelMergeObserver",
                     new LegacyMergeObserver(fileService, new LegacyCandidateObserver(fileService)));
         }
+        if (mode == MergeMode.JOURNAL_REQUIRED) {
+            ReflectionTestUtils.setField(agent, "requireJournalVerdicts", true);
+        }
         // T4-DR: the repair now lives in its own home so the start-of-run pass can call it too.
         // Wired here with the REAL FileService, because what this test exists to prove is which
         // tree the repair reads -- mocking the read would mock the behaviour in question.
@@ -226,6 +229,14 @@ class MergeAgentRegistrationRepairMergePathTest {
                         "merge", 1.0, 0.0, "test"));
 
         var result = agent.mergeCompletedBranch(ctx);
+
+        if (mode == MergeMode.JOURNAL_REQUIRED) {
+            assertThat(result.merged()).isFalse();
+            assertThat(tempDir.resolve("output").resolve(REPO_PATH)).doesNotExist();
+            verify(buildExecutor, never()).executeIn(anyString(), eq(currentCycle), isNull());
+            verify(mergeProcessor, never()).recordMerge(any(), any(), any());
+            return;
+        }
 
         if (mode != MergeMode.LEGACY) {
             verify(buildExecutor).executeIn(anyString(), eq(currentCycle + "-merge-repair"), isNull());

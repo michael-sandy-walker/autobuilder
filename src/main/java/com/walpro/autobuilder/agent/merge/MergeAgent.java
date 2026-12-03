@@ -100,6 +100,9 @@ public class MergeAgent implements ExecutionAgent {
     @Value("${autobuilder.kernel.stage-merges:false}")
     private boolean stageMerges;
 
+    @Value("${autobuilder.kernel.require-merge-verdicts:false}")
+    private boolean requireJournalVerdicts;
+
     /** T5-H: optional behaviour trace logger. */
     @Setter
     @Autowired(required = false)
@@ -138,6 +141,10 @@ public class MergeAgent implements ExecutionAgent {
     }
 
     public CycleContextData mergeCompletedBranch(CycleContextData context) throws IOException {
+        if (requireJournalVerdicts && (!stageMerges || kernelMergeObserver == null)) {
+            log.warn("Journal verdicts require staged merge observation; skipping merge");
+            return context.withMerged(false).revokeWindow("merge");
+        }
         // T1-BP: defensive guard — eligibility explainer already blocks this path, but guard here
         // as a safety net in case MergeAgent is invoked directly (e.g. tests or future call sites).
         if (context.currentSubGoalId() == null || context.currentSubGoalId().isBlank()) {
@@ -401,11 +408,18 @@ public class MergeAgent implements ExecutionAgent {
         // running the build on a SKIPPED merge would just re-validate the prior state.
         if (hasStagedEdits && (workspace != null || buildExecutor.isEnabled())) {
             Map<String, String> gateInputs = Map.of();
+            LegacyMergeObserver.Manifest stagedManifest = null;
             if (workspace != null) {
                 if (kernelStaged == null) throw new IOException("Could not record staged merge for " + cycleId);
                 workspace.clearBuildOutputs(fileRoleClassifier);
                 gateInputs = CompileProbeWorkspace.inputDigests(workspace.directory(), fileRoleClassifier);
-                kernelMergeObserver.recordManifest(kernelStaged, baselineInputs, gateInputs, contributingVariants, contributingDeletions);
+                var recorded = kernelMergeObserver.recordManifest(kernelStaged, baselineInputs, gateInputs,
+                        contributingVariants, contributingDeletions);
+                if (requireJournalVerdicts && !recorded.fullyMatched()) {
+                    log.info("Leaving staged merge {} pending without matching journal verdicts", cycleId);
+                    return context.withMerged(false).revokeWindow("merge");
+                }
+                stagedManifest = recorded.manifest();
             }
             // T1-DW: capture previous outcome BEFORE overwriting — rollback condition needs it.
             BuildOutcome previousBuildOutcome = context.buildOutcome();
@@ -536,6 +550,10 @@ public class MergeAgent implements ExecutionAgent {
                 if (workspace != null) {
                     verifyInputs(fileService.resolveSecurePath(outputPath), baselineInputs,
                             "Published inputs changed while staging merge");
+                    if (requireJournalVerdicts && !kernelMergeObserver.recordJournalVerdicts(kernelStaged, stagedManifest)) {
+                        log.info("Leaving staged merge {} pending after journal verdicts changed", cycleId);
+                        return context.withMerged(false).revokeWindow("merge");
+                    }
                     kernelMergeObserver.recordVerifiedInputs(kernelStaged, gateInputs, buildOutcome);
                     publishStaged(rollbackPoint, outputPath, mergeTree, stagedWrites, deletedInMerge);
                     kernelMergeObserver.recordPublication(outputPath, kernelStaged, kernelRepaired, baselineInputs, gateInputs);

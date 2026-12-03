@@ -51,7 +51,7 @@ public class LegacyMergeObserver {
     }
 
     /** Stores the exact variants consumed by synthesis and the digests of the two complete input trees. */
-    public void recordManifest(Staged staged, Map<String, String> baseline, Map<String, String> candidate,
+    public ManifestCapture recordManifest(Staged staged, Map<String, String> baseline, Map<String, String> candidate,
                                Map<String, Map<String, String>> variants, Map<String, Set<String>> deletions)
             throws IOException {
         var directory = observations.storageDirectory();
@@ -71,15 +71,24 @@ public class LegacyMergeObserver {
         if (contributions.isEmpty()) throw new IOException("Staged merge has no contributing proposals");
         var manifest = new Manifest(staged.id(), baseline, candidate, contributions);
         observations.writeObservation(directory.resolve("merge-manifest-" + staged.id() + ".json"), manifest);
-        if (journalContributors != null) {
-            try {
-                observations.writeObservation(directory.resolve("merge-kernel-contributors-" + staged.id() + ".json"),
-                        journalContributors.match(staged, manifest));
-            } catch (IOException | RuntimeException e) {
-                log.warn("Unable to match staged merge {} to committed journal decisions: {}", staged.id(), e.toString());
-            }
+        return new ManifestCapture(manifest, recordJournalVerdicts(staged, manifest));
+    }
+
+    /** Rechecks contributor acceptance before publication and refreshes the recorded journal revision. */
+    public boolean recordJournalVerdicts(Staged staged, Manifest manifest) {
+        if (journalContributors == null) return false;
+        try {
+            var witness = journalContributors.match(staged, manifest);
+            observations.writeObservation(observations.storageDirectory()
+                    .resolve("merge-kernel-contributors-" + staged.id() + ".json"), witness);
+            return witness.unmatched().isEmpty() && witness.matched().keySet().equals(staged.contributingCycles());
+        } catch (IOException | RuntimeException e) {
+            log.warn("Unable to match staged merge {} to committed journal decisions: {}", staged.id(), e.toString());
+            return false;
         }
     }
+
+    public record ManifestCapture(Manifest manifest, boolean fullyMatched) {}
 
     /** Records the gate and the exact input tree approved by it before publication begins. */
     public void recordVerifiedInputs(Staged staged, Map<String, String> inputs, BuildOutcome build) throws IOException {

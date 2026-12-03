@@ -9657,7 +9657,7 @@ The phase labels below come from section 7 of the design discussion. The tickets
 | K2 | Establish exact artifact and candidate identity | `T4-KB` |
 | K3 | Capture legacy evaluation evidence | `T4-KB` |
 | K4 | Compare kernel and legacy acceptance in shadow mode | `T4-KB`, `T4-KF` |
-| K5 | Model and verify synthesized merges and recovery | `T4-KC`, `T4-KD`, `T4-KE`, `T4-KG` |
+| K5 | Model and verify synthesized merges and recovery | `T4-KC`, `T4-KD`, `T4-KE`, `T4-KM`, `T4-KG` |
 | K6 | Transfer mutation acceptance and publication authority | `T4-KH`, `T4-KI`, `T4-KJ` |
 | K7 | Transfer goal lifecycle authority | `T4-KK` |
 | K8 | Extract capabilities and orchestration strategies | `T4-KL` |
@@ -9685,7 +9685,7 @@ The phase labels below come from section 7 of the design discussion. The tickets
   - **Built on `kernel-model`:** `90578da6`, `1d581ca8`, `a0f052a9`, `cd88a2ec` and `7300a6b6`. The kernel reserves artifacts for an evaluated synthesis. The filesystem adapter checks ownership, token and expiry under the journal lock. Receipt checks read the reserved file bytes again. Uncertain writes retain their reservations until verified recovery.
   - **Verification:** Tests cover stale and expired writers, partial writes, altered receipts and files, restart and baseline recovery. The legacy merge path still owns live writes.
 
-- [x] **T4-KF: Establish shadow acceptance parity on representative runs**
+- [~] **T4-KF: Establish shadow acceptance parity on representative runs**
   - **Depends on:** T4-KB and T4-KC.
   - **Starting evidence:** Retrospective traces from 51 projects yielded 466 pairable decisions and 55 disagreements with the earlier build-and-model rule. This is diagnostic evidence from archived logs. The traces lack complete byte-level witnesses. Repaired candidates, suite progress, structural vetoes, weighted votes and originating-gate outcomes need explicit coverage.
   - **Built on `kernel-model`:** `2ac0e79a` records coverage for completed evaluations that reach the shadow hook. Run `python3 scripts/kernel_shadow_report.py <project>/meta/kernel-shadow` to count matched decisions, unmatched evaluations by reason and disagreements. `a3ad864f` adds the breakdown by verdict and the count of comparisons after repair. The full Maven suite with shadow mode and both isolation flags reported 4,909 tests, zero failures or errors, and 32 skipped.
@@ -9696,9 +9696,15 @@ The phase labels below come from section 7 of the design discussion. The tickets
   - **Policy:** Shadow replay treats a packaging pass as evidence when the staged candidate matches before and after the gate, the package command completed successfully, and the gate made no entry-point repair. A timeout, skip, repaired input or unverified boot/test gate can still yield a legacy outcome. Shadow replay requires independent evidence for acceptance in those cases. A deterministic defect finding still vetoes acceptance.
   - **Verification:** `cefb8603` adds packaging-gate evidence and tests for a completed pass, timeout and gate-applied repair. The two field and two controlled samples yielded eight matched decisions with zero disagreements, plus one unmatched evaluation when the final `#NoDiff` cycle ran without a fresh probe. The full Maven suite with shadow and both isolation flags reported 4,914 tests, zero failures or errors, and 32 skipped. The final focused suite ran 75 tests with zero failures, including the repair check added after the full run started.
   - **DoD:** Run representative projects with shadow comparisons and evaluation isolation enabled. Report coverage and unmatched evaluations as well as disagreements. Preserve byte-linked examples for accepted and rejected candidates, including repaired probes and gate overrides. Explain and regression-test recurring differences. Record which policy differences are intentional before using the kernel verdict to drive execution.
+  - **2026-12-03, reopened by review (Opus 5.5, `docs/kernel-model-review.md`):** the DoD's "Explain and regression-test recurring differences" and the design's K4 exit criterion ("Discrepancies understood and regression-tested") are not met. The closure rests on 8 matched decisions; the 55 archived disagreements were counted against the earlier build-and-model rule and were set aside, not explained. Still to do: re-count the archived decisions against the current comparison rule (heuristic votes, suite progress, packaging evidence) and explain or regression-test what remains; move the byte-linked examples from `/tmp/autobuilder-shadow-*` to a place that lasts; have the packaging-pass policy above reviewed by the user before the kernel verdict drives anything.
+
+- [ ] **T4-KM: Map who owns every write before moving any of them**
+  - **Filed 2026-12-03 by review (Opus 5.5, `docs/kernel-model-review.md`).** The design's section 10 names this as the next analysis: trace "every filesystem write, acceptance-state update, rollback, persistence operation and downstream consumer" (`docs/kernel-gap-analysis.md`). It was skipped; `T4-KE` was built without it and `T4-KJ` holds it only as "Audit legacy writers".
+  - **DoD:** A table in `docs/` of every place that writes `output/`, `meta/`, goal state or the graph during a cycle (merge, rollback, injectors, staging, derived tests, goal and mutation snapshots, graph registrars), each with its caller, the state it changes, who reads it next and in which cycle, and which kernel command or projection would own it. Found by reading the code paths, checked against one field run's file writes. Lists the writes `T4-KG` and `T4-KJ` must move and the ones that stay outside the kernel (experimental staging, per section 4.3).
 
 - [ ] **T4-KG: Stage and verify the full merge synthesis before live writes**
   - **Depends on:** T4-KC, T4-KD and T4-KE.
+  - **Depends on:** T4-KM for the list of writes to stage.
   - **DoD:** Collect exact contributing proposals and deletions, synthesize them in an isolated tree, and record the full resulting manifest. Capture build or structural repairs as distinct changes before evaluating the final bytes. Demonstrate that novel multi-mutation output, a deferred proposal, gate failure and interruption leave the published tree untouched until publication is authorized.
 
 - [ ] **T4-KH: Bootstrap a durable kernel journal for a live project**
@@ -9714,6 +9720,7 @@ The phase labels below come from section 7 of the design discussion. The tickets
   - **Depends on:** T4-KG for the staged synthesis and T4-KH for durable project state.
   - **Depends on:** T4-KI for same-cycle mutation acceptance.
   - **DoD:** In kernel mode, route live artifact writes, including merge repairs and recovery, through the reserved publisher. Audit legacy writers and remove bypasses in that mode. Confirm the published bytes and close verification with independent evidence. Exercise a crash after a partial write and show that restart holds reservations, resolves the write and prevents stale workers from publishing. Demonstrate same-cycle acceptance through verification on a representative run before enabling cutover.
+  - **2026-12-03, review note (Opus 5.5, `docs/kernel-model-review.md`):** also depends on `T4-KM`. Name the existing code that is deleted when publication moves to the kernel, and report the line count and the number of paths through `EvaluationAgent` and `MergeAgent` before and after; the design's aim is to refactor "around the kernel rather than merely adding the kernel alongside it".
 
 - [ ] **T4-KK: Transfer goal lifecycle authority**
   - **Depends on:** T4-KJ.

@@ -16,6 +16,9 @@ import com.walpro.autobuilder.kernel.domain.mutation.Mutation;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
+import com.walpro.autobuilder.kernel.event.authority.ActorRegistered;
+import com.walpro.autobuilder.kernel.event.authority.AuthorityGranted;
+import com.walpro.autobuilder.kernel.event.mutation.MutationEvaluationObserved;
 import com.walpro.autobuilder.kernel.event.LegacyStateImported;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactType;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
@@ -58,6 +61,24 @@ public final class KernelEventReducer {
             }
             case LegacyStateImported imported -> {
                 return importLegacyState(snapshot, event.sequence(), imported);
+            }
+            case MutationEvaluationObserved observed -> {
+                return observeEvaluation(snapshot, event.sequence(), observed);
+            }
+            case ActorRegistered registered -> {
+                var actors = new HashMap<>(snapshot.actors());
+                if (actors.putIfAbsent(registered.actor().id(), registered.actor()) != null) {
+                    throw new IllegalStateException("Actor already exists");
+                }
+                return withAuthority(snapshot, event.sequence(), actors, snapshot.authorityGrants());
+            }
+            case AuthorityGranted granted -> {
+                var grants = new HashMap<>(snapshot.authorityGrants());
+                if (!snapshot.actors().containsKey(granted.grant().actor())
+                        || grants.putIfAbsent(granted.grant().id(), granted.grant()) != null) {
+                    throw new IllegalStateException("Authority grant has no actor or already exists");
+                }
+                return withAuthority(snapshot, event.sequence(), snapshot.actors(), grants);
             }
             case GoalCreated created -> {
                 goals = new HashMap<>(goals);
@@ -125,6 +146,44 @@ public final class KernelEventReducer {
         }
 
         return withState(snapshot, event.sequence(), goals, snapshot.artifacts(), mutations, integrations, reservations);
+    }
+
+    private KernelSnapshot observeEvaluation(KernelSnapshot snapshot, long revision, MutationEvaluationObserved observed) {
+        var proposal = observed.proposal();
+        var attempt = observed.attempt();
+        if (!proposal.attemptId().equals(attempt.id()) || !proposal.goalId().equals(attempt.goalId())
+                || !proposal.proposer().equals(attempt.executor())) {
+            throw new IllegalStateException("Evaluation attempt does not match the observed proposal");
+        }
+        var attempts = new HashMap<>(snapshot.attempts());
+        var previousAttempt = attempts.putIfAbsent(attempt.id(), attempt);
+        if (previousAttempt != null && !previousAttempt.goalId().equals(attempt.goalId())) {
+            throw new IllegalStateException("Observed attempt belongs to another goal");
+        }
+        var mutations = new HashMap<>(snapshot.mutations());
+        var previous = mutations.putIfAbsent(proposal.id(), new Mutation(proposal, MutationStatus.PROPOSED, Optional.empty()));
+        if (previous != null && (!previous.proposal().changeSet().equals(proposal.changeSet())
+                || !previous.proposal().attemptId().equals(proposal.attemptId())
+                || !previous.goalId().equals(proposal.goalId()))) {
+            throw new IllegalStateException("Observed candidate identity has conflicting inputs");
+        }
+        var evidence = new HashMap<>(snapshot.evidence());
+        if (evidence.putIfAbsent(observed.evidence().id(), observed.evidence()) != null) {
+            throw new IllegalStateException("Evaluation evidence already exists");
+        }
+        return new KernelSnapshot(revision, snapshot.goals(), snapshot.goalRelationships(), snapshot.artifacts(),
+                mutations, evidence, snapshot.verifications(), snapshot.assessments(), snapshot.integrations(),
+                snapshot.reservations(), snapshot.capabilities(), attempts, snapshot.actors(),
+                snapshot.authorityGrants(), snapshot.activePolicies());
+    }
+
+    private KernelSnapshot withAuthority(KernelSnapshot snapshot, long revision,
+            Map<com.walpro.autobuilder.kernel.domain.authority.ActorId, com.walpro.autobuilder.kernel.domain.authority.Actor> actors,
+            Map<com.walpro.autobuilder.kernel.domain.authority.GrantId, com.walpro.autobuilder.kernel.domain.authority.AuthorityGrant> grants) {
+        return new KernelSnapshot(revision, snapshot.goals(), snapshot.goalRelationships(), snapshot.artifacts(),
+                snapshot.mutations(), snapshot.evidence(), snapshot.verifications(), snapshot.assessments(),
+                snapshot.integrations(), snapshot.reservations(), snapshot.capabilities(), snapshot.attempts(), actors,
+                grants, snapshot.activePolicies());
     }
 
     private KernelSnapshot importLegacyState(KernelSnapshot snapshot, long revision, LegacyStateImported imported) {

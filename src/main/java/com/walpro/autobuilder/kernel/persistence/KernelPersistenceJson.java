@@ -19,6 +19,9 @@ import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceSubject;
+import com.walpro.autobuilder.kernel.event.authority.ActorRegistered;
+import com.walpro.autobuilder.kernel.event.authority.AuthorityGranted;
+import com.walpro.autobuilder.kernel.event.mutation.MutationEvaluationObserved;
 import com.walpro.autobuilder.kernel.event.LegacyStateImported;
 import com.walpro.autobuilder.kernel.event.DomainEvent;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
@@ -68,6 +71,9 @@ public final class KernelPersistenceJson {
 
     @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "payloadType")
     @JsonSubTypes({
+            @JsonSubTypes.Type(value = ActorRegistered.class, name = "ActorRegistered"),
+            @JsonSubTypes.Type(value = AuthorityGranted.class, name = "AuthorityGranted"),
+            @JsonSubTypes.Type(value = MutationEvaluationObserved.class, name = "MutationEvaluationObserved"),
             @JsonSubTypes.Type(value = LegacyStateImported.class, name = "LegacyStateImported"),
             @JsonSubTypes.Type(value = ProjectBootstrapped.class, name = "ProjectBootstrapped"),
             @JsonSubTypes.Type(value = GoalCreated.class, name = "GoalCreated"),

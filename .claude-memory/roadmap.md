@@ -9731,10 +9731,12 @@ The phase labels below come from section 7 of the design discussion. The tickets
   - **Recovery:** An interrupted-publication fixture reopens the project journal with its pending integration and reservation. The fenced writer rejects an older token, restores the recorded baseline with the current token, and replay releases the reservation after recovery.
   - **Cutover:** T4-KI makes mutation verdicts available from the journal. Under T4-KJ, the live tree is the fenced materialization of committed artifact revisions, while mutation status and graph history become projections of kernel decisions. Neo4j goals and the GoalStack snapshot remain legacy-managed until T4-KK. The shadow comparisons remain observational.
 
-- [ ] **T4-KI: Make kernel mutation acceptance available within the same cycle**
+- [~] **T4-KI: Make kernel mutation acceptance available within the same cycle**
   - **Depends on:** T4-KF and T4-KH.
   - **Gate evidence:** Before taking authority over originating boot or test gate decisions, capture the measurements on the staged candidate and verify their replay. T4-KF established direct evidence for the packaging gate and measured suite progress.
   - **DoD:** Submit the proposal and its exact evidence to the project kernel and read the committed verdict synchronously. Show that merge eligibility uses that revision in the same adaptive cycle. Cover rejection, repeated evaluation, stale evidence, restart and a carried proposal. Exercise the path in a controlled run before enabling production authority alongside T4-KJ.
+  - **Journal decisions:** With project journaling and shadow evaluation both enabled, a matched evaluation records the proposal, attempt and exact evidence, then submits acceptance synchronously through the kernel. A restarted adapter deduplicates a repeated submission. Stale bases and failed probes retain their evidence without an acceptance event. This comparison still leaves merge eligibility with legacy metadata.
+  - **Next:** Bind a committed verdict to the complete staged contribution, cover carried proposals, and prove that the merge reads the binding in the same cycle. Project goals created after bootstrap and publication updates need to reach the journal before the acceptance path can govern successive live merges. Direct boot and test evidence replay remains open.
 
 - [ ] **T4-KN: Decide how staged merges handle what the in-place merge tolerated**
   - **Filed 2026-12-03 by review (Opus 5.5) of the `T4-KG` implementation at `b5de0525`.** `T4-KG` met its DoD and stays closed. These are behaviour changes that appear only with `autobuilder.kernel.stage-merges=true`; nothing enables that before `T4-KJ`.

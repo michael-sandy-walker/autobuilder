@@ -1,7 +1,5 @@
 package com.walpro.autobuilder.capability.adapter;
 
-import com.walpro.autobuilder.core.build.BuildResult;
-import com.walpro.autobuilder.analysis.heuristic.HeuristicNegotiator;
 import com.walpro.autobuilder.kernel.KernelSubmissionService;
 import com.walpro.autobuilder.kernel.authority.AccessRequirement;
 import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
@@ -13,9 +11,6 @@ import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.decision.Violation;
 import com.walpro.autobuilder.kernel.domain.artifact.Artifact;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
-import com.walpro.autobuilder.kernel.domain.artifact.ArtifactVersion;
-import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
-import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.authority.Actor;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.authority.ActorType;
@@ -29,9 +24,6 @@ import com.walpro.autobuilder.kernel.domain.capability.CapabilityId;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion;
 import com.walpro.autobuilder.kernel.domain.evidence.Evidence;
-import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
-import com.walpro.autobuilder.kernel.domain.evidence.EvidenceSubject;
-import com.walpro.autobuilder.kernel.domain.evidence.EvidenceType;
 import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttempt;
 import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
 import com.walpro.autobuilder.kernel.domain.execution.ExecutionStatus;
@@ -106,7 +98,7 @@ public class LegacyShadowAcceptance {
                     new RegisteredPolicyEngine(List.of()),
                     List.of(new ProposeMutationHandler(), new AcceptMutationHandler(
                             (mutation, supporting, snapshot, context) ->
-                                    evaluate(evaluation, evidence.id(), supporting)))
+                                    LegacyMutationEvidence.evaluate(evaluation, evidence.id(), supporting)))
             );
             var authority = new AuthorityContext(actor, evaluation.observedAt(), "local-shadow-comparison");
             var result = kernel.submit(new ProposeMutationCommand(
@@ -162,52 +154,10 @@ public class LegacyShadowAcceptance {
             LegacyCandidateObserver.Observation candidate, LegacyEvaluationObserver.Observation evaluation,
             Path report, Path directory
     ) throws IOException {
-        var artifactVersions = new HashMap<ArtifactId, ArtifactVersion>();
-        for (var change : candidate.changes().changes()) {
-            switch (change) {
-                case ArtifactCreation creation ->
-                        artifactVersions.put(creation.artifactId(), creation.candidate().reference().version());
-                case ArtifactModification modification ->
-                        artifactVersions.put(modification.artifactId(), modification.candidate().reference().version());
-                // A deleted artifact has no resulting version. The mutation subject carries the deletion.
-                default -> { }
-            }
-        }
         try (var bytes = Files.newInputStream(report)) {
             var payload = new FileContentStore(directory.resolve("content")).store(bytes, "application/json");
-            return new Evidence(new EvidenceId(evaluation.id()), new EvidenceType("autobuilder", "legacy-evaluation", 1),
-                    new EvidenceSubject.MutationSubject(new MutationId(candidate.id())), artifactVersions,
-                    new ActorId(scopedId(candidate.project(), "actor", "legacy-evaluation")), Optional.empty(),
-                    payload, evaluation.observedAt());
+            return LegacyMutationEvidence.capture(candidate, evaluation, payload);
         }
-    }
-
-    private List<Violation> evaluate(
-            LegacyEvaluationObserver.Observation evaluation, EvidenceId evidence, Set<EvidenceId> supporting
-    ) {
-        if (!supporting.contains(evidence) || evaluation.build().result() != BuildResult.COMPILE_OK) {
-            return List.of(new Violation(RejectionCode.INSUFFICIENT_EVIDENCE,
-                    "Shadow comparison requires a successful probe", Map.of()));
-        }
-        var defects = evaluation.heuristicOpinions().stream()
-                .filter(opinion -> opinion.defectFinding() && opinion.mutationState() == MutationAcceptanceState.REJECTED)
-                .map(opinion -> new Violation(RejectionCode.POLICY_VIOLATION, opinion.rationale(),
-                        Map.of("heuristic", opinion.name())))
-                .toList();
-        if (!defects.isEmpty()) {
-            return defects;
-        }
-        var modelState = evaluation.modelOutcome() == null
-                ? MutationAcceptanceState.NOT_EVALUATED : evaluation.modelOutcome().mutationState();
-        var replay = HeuristicNegotiator.mutationStateFromOpinions(modelState, evaluation.heuristicOpinions());
-        var gate = evaluation.originatingGate();
-        if (evaluation.testDelta() != null && evaluation.testDelta().better()
-                || gate != null && gate.status() == LegacyEvaluationObserver.GateStatus.PASSED
-                || replay == MutationAcceptanceState.ACCEPTED) {
-            return List.of();
-        }
-        return List.of(new Violation(RejectionCode.INSUFFICIENT_EVIDENCE,
-                "Recorded votes and gate evidence do not support acceptance", Map.of()));
     }
 
     private CommandMetadata metadata(LegacyEvaluationObserver.Observation evaluation, String operation, long revision) {

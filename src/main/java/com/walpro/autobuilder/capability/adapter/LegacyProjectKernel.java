@@ -54,15 +54,8 @@ public class LegacyProjectKernel {
             throws IOException {
         var root = files.getRootDir().toRealPath();
         var project = LegacyKernelIdentity.projectId(root);
-        var path = root;
-        for (String segment : JOURNAL_PATH.split("/")) {
-            path = path.resolve(segment);
-            if (Files.isSymbolicLink(path)) throw new IOException("Symbolic link in project journal path: " + path);
-        }
-        if (Files.isSymbolicLink(path.resolveSibling(path.getFileName() + ".lock"))) {
-            throw new IOException("Symbolic link in project journal lock path");
-        }
-        var journal = new FileEventJournal(path);
+        var journal = journal();
+        var path = root.resolve(JOURNAL_PATH);
         if (journal.readAfter(0, 1).isEmpty()) {
             var command = scopedId(project, "command", "bootstrap-project");
             var goalId = new GoalId(scopedId(project, "goal", legacyRootGoalId));
@@ -94,4 +87,24 @@ public class LegacyProjectKernel {
         }
         return state.load();
     }
+
+    FileEventJournal journal() throws IOException {
+        var root = files.getRootDir().toRealPath();
+        var path = root;
+        for (String segment : JOURNAL_PATH.split("/")) {
+            path = path.resolve(segment);
+            if (Files.isSymbolicLink(path)) throw new IOException("Symbolic link in project journal path: " + path);
+        }
+        if (Files.isSymbolicLink(path.resolveSibling(path.getFileName() + ".lock"))) {
+            throw new IOException("Symbolic link in project journal lock path");
+        }
+        return new FileEventJournal(path);
+    }
+
+    com.walpro.autobuilder.kernel.persistence.FileContentStore contentStore() throws IOException {
+        var location = files.getRootDir().toRealPath().resolve(JOURNAL_PATH).getParent().resolve("content");
+        if (Files.isSymbolicLink(location)) throw new IOException("Symbolic link in kernel content path");
+        return new com.walpro.autobuilder.kernel.persistence.FileContentStore(location);
+    }
+
 }

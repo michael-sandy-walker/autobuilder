@@ -41,6 +41,9 @@ public class LegacyEvaluationObserver {
     private final LegacyCandidateObserver candidates;
     private final LegacyShadowAcceptance comparison;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private LegacyJournalAcceptance journalAcceptance;
+
     public LegacyEvaluationObserver(
             FileService files, LegacyCandidateObserver candidates, LegacyShadowAcceptance comparison
     ) {
@@ -201,6 +204,13 @@ public class LegacyEvaluationObserver {
             var report = directory.resolve("evaluation-" + observation.id() + ".json");
             candidates.writeObservation(report, observation);
             comparison.compare(candidate, observation, report);
+            if (journalAcceptance != null) {
+                try {
+                    journalAcceptance.record(candidate, report);
+                } catch (IOException | RuntimeException e) {
+                    log.warn("Unable to record project journal decision for {}: {}", candidate.id(), e.toString());
+                }
+            }
             return Optional.of(observation.id());
         } catch (IOException | RuntimeException e) {
             log.warn("Unable to capture kernel evaluation for cycle {}: {}", context.cycleName(), e.toString());

@@ -4,9 +4,7 @@ import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.goal.GoalEntity;
-import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
-import com.walpro.autobuilder.kernel.domain.artifact.ArtifactVersion;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
@@ -38,7 +36,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -129,11 +126,7 @@ final class LegacyProjectImport {
                 var candidate = candidates.get(report.candidateId());
                 if (candidate == null) continue;
                 try (var bytes = Files.newInputStream(record)) {
-                    evidence.add(new Evidence(new EvidenceId(report.id()),
-                            new EvidenceType("autobuilder", "legacy-evaluation", 1),
-                            new EvidenceSubject.MutationSubject(new MutationId(candidate.id())), versions(candidate),
-                            new ActorId(scopedId(project, "actor", "legacy-evaluation")), Optional.empty(),
-                            store.store(bytes, "application/json"), report.observedAt()));
+                    evidence.add(LegacyMutationEvidence.capture(candidate, report, store.store(bytes, "application/json")));
                 }
             }
         }
@@ -213,24 +206,11 @@ final class LegacyProjectImport {
         if (!Files.isRegularFile(path) || Files.isSymbolicLink(path)) throw new IOException("Invalid legacy record: " + path);
     }
 
-    private static void copy(ContentReference reference, FileContentStore source, FileContentStore store) throws IOException {
+    static void copy(ContentReference reference, FileContentStore source, FileContentStore store) throws IOException {
         try (var input = source.retrieve(reference.id())) {
             var stored = store.store(input, reference.mediaType());
             if (!stored.equals(reference)) throw new IOException("Legacy content does not match " + reference.id());
         }
     }
 
-    private static Map<ArtifactId, ArtifactVersion> versions(LegacyCandidateObserver.Observation candidate) {
-        var versions = new HashMap<ArtifactId, ArtifactVersion>();
-        for (var change : candidate.changes().changes()) {
-            switch (change) {
-                case ArtifactCreation creation ->
-                        versions.put(change.artifactId(), creation.candidate().reference().version());
-                case ArtifactModification modification ->
-                        versions.put(change.artifactId(), modification.candidate().reference().version());
-                default -> {}
-            }
-        }
-        return versions;
-    }
 }

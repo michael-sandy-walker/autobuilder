@@ -1,0 +1,167 @@
+package com.walpro.autobuilder.capability.adapter;
+
+import com.walpro.autobuilder.kernel.KernelSubmissionService;
+import com.walpro.autobuilder.kernel.authority.AccessRequirement;
+import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
+import com.walpro.autobuilder.kernel.command.CommandMetadata;
+import com.walpro.autobuilder.kernel.command.mutation.AcceptMutationCommand;
+import com.walpro.autobuilder.kernel.decision.Rejected;
+import com.walpro.autobuilder.kernel.decision.RejectionCode;
+import com.walpro.autobuilder.kernel.decision.SubmissionResult;
+import com.walpro.autobuilder.kernel.decision.Violation;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
+import com.walpro.autobuilder.kernel.domain.authority.*;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityId;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion;
+import com.walpro.autobuilder.kernel.domain.evidence.EvidenceSubject;
+import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttempt;
+import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
+import com.walpro.autobuilder.kernel.domain.execution.ExecutionStatus;
+import com.walpro.autobuilder.kernel.domain.goal.GoalId;
+import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
+import com.walpro.autobuilder.kernel.domain.mutation.MutationProposal;
+import com.walpro.autobuilder.kernel.domain.policy.RegisteredPolicyEngine;
+import com.walpro.autobuilder.kernel.event.DomainEvent;
+import com.walpro.autobuilder.kernel.event.EventEnvelope;
+import com.walpro.autobuilder.kernel.event.EventId;
+import com.walpro.autobuilder.kernel.event.authority.ActorRegistered;
+import com.walpro.autobuilder.kernel.event.authority.AuthorityGranted;
+import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
+import com.walpro.autobuilder.kernel.event.mutation.MutationEvaluationObserved;
+import com.walpro.autobuilder.kernel.handler.mutation.AcceptMutationHandler;
+import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
+import com.walpro.autobuilder.kernel.invariant.mutation.AcceptMutationVersionInvariant;
+import com.walpro.autobuilder.kernel.persistence.CommitResult;
+import com.walpro.autobuilder.kernel.persistence.FileContentStore;
+import com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson;
+import com.walpro.autobuilder.kernel.persistence.ReplayingStateRepository;
+import com.walpro.autobuilder.kernel.state.KernelEventReducer;
+import com.walpro.autobuilder.kernel.state.KernelSnapshot;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.stereotype.Component;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import static com.walpro.autobuilder.capability.adapter.LegacyKernelIdentity.scopedId;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/** Records a synchronous decision in the project journal during the acceptance migration. */
+@Component
+@ConditionalOnExpression("${autobuilder.kernel.project-journal-enabled:false} and ${autobuilder.kernel.shadow-enabled:false}")
+final class LegacyJournalAcceptance {
+    private static final Permission ACCEPT = new Permission("autobuilder", "accept-observed-mutation");
+    private static final CapabilityReference EVOLUTION = new CapabilityReference(
+            new CapabilityId("autobuilder", "legacy-evolution"), new CapabilityVersion("1"));
+
+    private final LegacyProjectKernel project;
+
+    LegacyJournalAcceptance(LegacyProjectKernel project) {
+        this.project = project;
+    }
+
+    SubmissionResult record(LegacyCandidateObserver.Observation candidate, Path report) throws IOException {
+        var journal = project.journal();
+        var first = journal.readAfter(0, 1).stream().findFirst();
+        if (first.isEmpty() || !(first.get().payload() instanceof ProjectBootstrapped bootstrap)
+                || !bootstrap.projectId().equals(candidate.project())) {
+            throw new IOException("Evaluation has no initialized project journal");
+        }
+        var record = Files.readAllBytes(report);
+        var evaluation = KernelPersistenceJson.createMapper().readValue(record, LegacyEvaluationObserver.Observation.class);
+        if (!candidate.id().equals(evaluation.candidateId())) {
+            throw new IOException("Evaluation refers to a different candidate");
+        }
+        var store = project.contentStore();
+        var source = new FileContentStore(report.getParent().resolve("content"));
+        for (var base : candidate.baseRevisions().values()) LegacyProjectImport.copy(base.content(), source, store);
+        for (var change : candidate.changes().changes()) {
+            switch (change) {
+                case ArtifactCreation creation -> LegacyProjectImport.copy(creation.candidate().content(), source, store);
+                case ArtifactModification modification -> LegacyProjectImport.copy(modification.candidate().content(), source, store);
+                default -> {}
+            }
+        }
+        var evidence = LegacyMutationEvidence.capture(candidate, evaluation,
+                store.store(new ByteArrayInputStream(record), "application/json"));
+        var mutation = new MutationId(candidate.id());
+        var goal = new GoalId(scopedId(candidate.project(), "goal", candidate.legacyGoal()));
+        var attemptId = new ExecutionAttemptId(scopedId(candidate.project(), "attempt", candidate.legacyAttempt()));
+        var author = new ActorId(java.util.UUID.nameUUIDFromBytes((candidate.project() + ":legacy-evolution").getBytes(UTF_8)));
+        var attempt = new ExecutionAttempt(attemptId, Optional.empty(), goal, EVOLUTION, author,
+                ExecutionStatus.SUCCEEDED, candidate.capturedAt(), Optional.empty(), Optional.of(candidate.capturedAt()));
+        var proposal = new MutationProposal(mutation, goal, attemptId, author, candidate.changes(),
+                "Observed legacy proposal", candidate.capturedAt());
+        var evaluator = new ActorId(scopedId(candidate.project(), "actor", "journal-evaluator"));
+        var resource = new ResourceReference("project-mutation", candidate.project().toString());
+        var grantId = new GrantId(scopedId(candidate.project(), "grant", "accept-observed-mutation"));
+        var observeCommand = scopedId(evaluation.id(), "command", "observe-evaluation");
+        var reducer = new KernelEventReducer();
+        var state = new ReplayingStateRepository(KernelSnapshot.empty(), journal, reducer);
+
+        var snapshot = state.load();
+        if (journal.findCommand(observeCommand).isEmpty()) {
+            List<DomainEvent> payloads = new ArrayList<>();
+            if (!snapshot.actors().containsKey(evaluator)) {
+                payloads.add(new ActorRegistered(new Actor(evaluator, "Project mutation evaluator", ActorType.SERVICE,
+                        Set.of(), true)));
+                payloads.add(new AuthorityGranted(new AuthorityGrant(grantId, evaluator, first.get().actor(), ACCEPT,
+                        new ResourceScope(Set.of(resource)), Instant.EPOCH, Instant.MAX)));
+            }
+            payloads.add(new MutationEvaluationObserved(proposal, attempt, evidence, evaluation.cycle(), candidate.baseRevisions()));
+            List<EventEnvelope> events = new ArrayList<>();
+            var current = snapshot;
+            for (var payload : payloads) {
+                var event = new EventEnvelope(EventId.random(), observeCommand, candidate.project(), Optional.empty(),
+                        current.revision() + 1, 1, payload.getClass().getSimpleName(), first.get().actor(),
+                        evaluation.observedAt(), payload);
+                current = reducer.apply(current, event);
+                events.add(event);
+            }
+            if (journal.appendAtomically(observeCommand, snapshot.revision(), events) instanceof CommitResult.Conflict) {
+                return new SubmissionResult.Denied(Rejected.of(RejectionCode.CONCURRENT_MODIFICATION));
+            }
+        }
+
+        var observed = state.load();
+        if (observed.findEvidence(evidence.id()).filter(evidence::equals).isEmpty()
+                || observed.findMutation(mutation).filter(previous ->
+                        previous.proposal().changeSet().equals(proposal.changeSet())
+                                && previous.proposal().attemptId().equals(attemptId)
+                                && previous.goalId().equals(goal)).isEmpty()) {
+            return new SubmissionResult.Denied(Rejected.of(RejectionCode.EVIDENCE_VERSION_MISMATCH));
+        }
+
+        var kernel = new KernelSubmissionService(KernelSnapshot.empty(), journal,
+                new AuthorityVerifier((command, revision) -> command instanceof AcceptMutationCommand accept
+                        && accept.mutationId().equals(mutation)
+                        ? Optional.of(List.of(new AccessRequirement(ACCEPT, resource))) : Optional.empty()),
+                new InvariantEngine(List.of(new AcceptMutationVersionInvariant())),
+                new RegisteredPolicyEngine(List.of()), List.of(new AcceptMutationHandler(
+                        (pending, supporting, current, authority) -> {
+                            if (current.findEvidence(evidence.id()).filter(evidence::equals).isEmpty()
+                                    || !evidence.subject().equals(new EvidenceSubject.MutationSubject(pending.id()))
+                                    || !evidence.evaluatedVersions().equals(
+                                            LegacyMutationEvidence.versions(pending.proposal().changeSet()))) {
+                                return List.of(new Violation(RejectionCode.EVIDENCE_VERSION_MISMATCH,
+                                        "Evaluation does not match the recorded candidate", Map.of()));
+                            }
+                            return LegacyMutationEvidence.evaluate(evaluation, evidence.id(), supporting);
+                        })));
+        var commandId = scopedId(evaluation.id(), "command", "accept-mutation");
+        return kernel.submit(new AcceptMutationCommand(
+                new CommandMetadata(commandId, candidate.project(), null, kernel.snapshot().revision(),
+                        evaluation.observedAt()), mutation, Set.of(evidence.id()), "Replayed observed evaluation"),
+                new AuthorityContext(evaluator, evaluation.observedAt(), "project-journal-evaluation"));
+    }
+}

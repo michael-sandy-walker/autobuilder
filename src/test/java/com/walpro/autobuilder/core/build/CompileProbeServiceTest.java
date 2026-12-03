@@ -17,6 +17,8 @@ import com.walpro.autobuilder.core.service.FileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
@@ -542,6 +544,62 @@ class CompileProbeServiceTest {
 
         assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_ERROR);
         assertThat(fileService.readFile("output/pom.xml")).contains("spring-boot-starter-test");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void isolatedDependencyRepairLeavesTheWorkspaceOnlyAfterACompiledReprobe(boolean compiles) throws IOException {
+        String pom = """
+                <project>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.springframework.boot</groupId>
+                            <artifactId>spring-boot-starter-web</artifactId>
+                        </dependency>
+                    </dependencies>
+                </project>
+                """;
+        fileService.writeFile("output/pom.xml", pom);
+        var context = contextWithMutations(new FileMutation(STAGED_TEST, "class MemberControllerTest { Test t; }"))
+                .withEvolutionRanThisCycle(true);
+        var failure = new BuildOutcome(BuildResult.COMPILE_ERROR, "/x/output/" + STAGED_TEST + ":[5,1] cannot find symbol",
+                1L, "mvn test-compile", "p");
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        when(buildExecutor.executeIn(any(), any(), org.mockito.ArgumentMatchers.eq("mvn test-compile"))).thenAnswer(call -> {
+            var candidatePom = Files.readString(Path.of(call.getArgument(0, String.class)).resolve("pom.xml"));
+            assertThat(fileService.readFile("output/pom.xml")).isEqualTo(pom);
+            if (calls.getAndIncrement() == 0) {
+                assertThat(candidatePom).isEqualTo(pom);
+                return failure;
+            }
+            assertThat(candidatePom).contains("spring-boot-starter-test");
+            return compiles ? new BuildOutcome(BuildResult.COMPILE_OK, "", 1L, "mvn test-compile", "p") : failure;
+        });
+        when(injector.inject(any(), any())).thenReturn(Optional.empty());
+
+        try (var workspace = probe.openWorkspace(context)) {
+            var result = probe.probeInWorkspace(context, workspace, true);
+
+            assertThat(calls.get()).isEqualTo(2);
+            assertThat(fileService.readFile("output/pom.xml")).isEqualTo(pom);
+            assertThat(fileService.exists("mutations/cycle-current/pom.xml")).isFalse();
+            if (compiles) {
+                assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_OK);
+                assertThat(result.untrackedBuildChanges()).isFalse();
+                assertThat(result.rollbackPoint().originalContents()).containsEntry("pom.xml", pom);
+                assertThat(result.appliedFixes()).singleElement().satisfies(fix -> {
+                    assertThat(fix.record().rule()).isEqualTo("test-dependency-steering");
+                    assertThat(fix.mutations()).singleElement().satisfies(mutation -> assertThat(mutation.path()).isEqualTo("pom.xml"));
+                });
+                probe.stageAcceptedRepairs(context, workspace, result.appliedFixes());
+                assertThat(fileService.readFile("mutations/cycle-current/pom.xml"))
+                        .isEqualTo(Files.readString(workspace.directory().resolve("pom.xml")));
+            } else {
+                assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_ERROR);
+                assertThat(result.appliedFixes()).isEmpty();
+                assertThat(Files.readString(workspace.directory().resolve("pom.xml"))).isEqualTo(pom);
+            }
+        }
     }
 
     @Test

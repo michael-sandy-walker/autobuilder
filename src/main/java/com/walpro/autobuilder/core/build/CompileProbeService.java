@@ -4,6 +4,8 @@ import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
 import com.walpro.autobuilder.core.build.inject.FixProposal;
+import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
+import com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
@@ -59,7 +61,7 @@ public class CompileProbeService {
     private final BuildExecutor buildExecutor;
     private final CompileFixInjector compileFixInjector;
     private final PackageFragmentationCheck packageFragmentationCheck;
-    private final com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer testDependencyEnsurer;
+    private final TestDependencyEnsurer testDependencyEnsurer;
 
     @Setter
     @Value("${autobuilder.build.isolate-deferred-probes:false}")
@@ -350,14 +352,14 @@ public class CompileProbeService {
             // only ran on the steer branch, so a mutation whose OWN staged test broke (the gate
             // branch) never got the deterministic fix and had to rely on the LLM noticing and
             // fixing the missing dependency from prose alone (observed live 2026-07-07).
-            if (isolated) {
-                try {
-                    CompileProbeWorkspace.validatePath(outputPath, "pom.xml");
-                    untrackedBuildChanges = testDependencyEnsurer.ensureIn(outputPath);
-                } catch (IOException e) {
-                    log.debug("Skipping dependency steering in the probe workspace: {}", e.getMessage());
+            if (isolated && allowInjection) {
+                var repaired = tryStagedTestDependencyRepair(context, outcome, outputPath, cycleId, probeCommand,
+                        originalContents, newlyAddedPaths);
+                if (repaired != null) {
+                    observeResidual(context, repaired.outcome(), repaired.appliedFixes(), proposedFiles);
+                    return repaired;
                 }
-            } else {
+            } else if (!isolated) {
                 untrackedBuildChanges = testDependencyEnsurer.ensure();
             }
 
@@ -400,6 +402,48 @@ public class CompileProbeService {
         // COMPILE_OK (or TIMEOUT/SKIPPED): leave files on disk; caller decides what to do next.
         observeResidual(context, outcome, List.of(), proposedFiles);
         return new ProbeResult(outcome, rollbackPoint, List.of());
+    }
+
+    /** A dependency change can leave the probe only as a recorded repair that compiled. */
+    private ProbeResult tryStagedTestDependencyRepair(CycleContextData context, BuildOutcome failure, String tree,
+                                                      String cycleId, String command, Map<String, String> original,
+                                                      Set<String> newlyAdded) {
+        String path = "pom.xml";
+        String target = tree + "/" + path;
+        if (protectedPaths != null && protectedPaths.refuse("the test-dependency repair", path)) return null;
+        String before;
+        try {
+            CompileProbeWorkspace.validatePath(tree, path);
+            if (!fileService.exists(target)) return null;
+            before = fileService.readFile(target);
+        } catch (IOException e) {
+            log.debug("Skipping staged dependency repair: {}", e.getMessage());
+            return null;
+        }
+        var after = TestDependencyEnsurer.injectTestStarterIfNeeded(before);
+        if (after.isEmpty()) return null;
+
+        var kind = BuildErrorClassifier.classify(failure.stderrTail()).kind();
+        var record = new InjectorFixRecord("test-dependency-steering",
+                kind, "spring-boot-starter-test", List.of(path), "Add the test starter required by the staged tests");
+        var proposal = new FixProposal(List.of(new FileMutation(path, after.get())), record);
+        try {
+            fileService.writeFile(target, after.get());
+            var rebuilt = executeProbe(tree, cycleId, command, true);
+            emitBuildFixAttempt(context.cycleName(), "inner-loop", 1, proposal, rebuilt);
+            if (rebuilt.result() == BuildResult.COMPILE_OK) {
+                original.putIfAbsent(path, before);
+                return new ProbeResult(rebuilt, mergeRollbackService.snapshot(cycleId, original, newlyAdded), List.of(proposal));
+            }
+        } catch (IOException e) {
+            log.warn("Staged dependency repair could not be written: {}", e.toString());
+        }
+        try {
+            fileService.writeFile(target, before);
+            return null;
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException("Could not discard staged dependency repair", e);
+        }
     }
 
     private BuildOutcome executeProbe(String outputPath, String cycleId, String command, boolean isolated) {

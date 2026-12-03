@@ -163,10 +163,17 @@ paths. Each one has a writer above:
 | `meta/kernel-shadow/` | Shadow observers and the shadow journal |
 | `bootstrap/`, `console.log`, `goal-receipt.json`, `neo4j-health.log`, `shadow-report.json`, `start-state.json` | The preflight harness, not the application |
 
-No file in the run lacks a writer in this map. What this check cannot show: files written and removed within the
-run (claim tests, value probes, quarantine moves, rolled-back merges) leave no trace, and this run used copy mode,
-so the in-place probe writes in section 1 did not happen in it. Observing those needs a run with a file-system
-write trace (for example `inotifywait -r -m` on the project) in the default mode.
+Every file left by the run has a writer in the map. This inventory covers the final tree. Two controlled Cashbook
+runs on 2026-12-03 also traced writes to `Entry.java`, `Ledger.java`, `LedgerSpecTest.java` and `pom.xml` with
+evaluation and deferred-probe isolation off.
+
+| Case | Observed file operations | Writer confirmed |
+|---|---|---|
+| Entry accepted | Two writes to the live `Entry.java`, one before evaluation and a second after merge adopted the variant as an overwrite | `CompileProbeService` and `MergeAgent` |
+| Entry rejected | Created the live `Entry.java` at 16:09:23.172 and removed it at 16:09:43.227, immediately before the rollback log | `CompileProbeService` and `MergeRollbackService` |
+
+The traces used `strace -f` filtered to the four paths. Claim tests, value probes and quarantine moves remain
+covered by the code audit. The Cashbook fixture did not exercise them.
 
 ## What `T4-KG` and `T4-KJ` must move
 

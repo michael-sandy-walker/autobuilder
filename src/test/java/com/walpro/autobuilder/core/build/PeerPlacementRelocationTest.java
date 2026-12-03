@@ -1,13 +1,23 @@
 package com.walpro.autobuilder.core.build;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
+import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.goal.GoalPlannerService;
 
 /**
  * What the mover refuses, and what it has to repair when it does move.
@@ -53,6 +63,35 @@ class PeerPlacementRelocationTest {
 
     private java.util.List<PeerPlacementRelocation.Relocation> planFor(Map<String, String> sources) {
         return PeerPlacementRelocation.plan(sources, analyzer.peerPlacementFindings(sources));
+    }
+
+    @Test
+    void stagingARelocationDefersGoalReferenceUpdates(@TempDir Path project) throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        var goals = mock(GoalPlannerService.class);
+        var repair = new StructuralTreeRepair(files, goals);
+        repair.setWiringFactsAnalyzer(analyzer);
+        var sources = anomalous("com.example.domain", "com.example.domain");
+        for (var entry : sources.entrySet()) files.writeFile("output/" + entry.getKey(), entry.getValue());
+        var relocation = planFor(sources).getFirst();
+
+        try (var workspace = CompileProbeWorkspace.copy(project, project.resolve("output"))) {
+            var staged = repair.repairCandidate(workspace);
+
+            assertThat(staged.relocations()).containsExactly(relocation);
+            assertThat(staged.original()).containsEntry(relocation.fromPath(), Optional.of(sources.get(relocation.fromPath())))
+                    .containsEntry(relocation.toPath(), Optional.empty());
+            assertThat(workspace.directory().resolve(relocation.fromPath())).doesNotExist();
+            assertThat(Files.readString(workspace.directory().resolve(relocation.toPath())))
+                    .contains("package com.example.domain.model;");
+            assertThat(project.resolve("output").resolve(relocation.fromPath())).exists();
+            assertThat(project.resolve("output").resolve(relocation.toPath())).doesNotExist();
+            verifyNoInteractions(goals);
+
+            repair.recordPublishedRelocations(staged);
+
+            verify(goals).rewriteRelocatedFileReferences(relocation.fromPath(), relocation.toPath());
+        }
     }
 
     @Test

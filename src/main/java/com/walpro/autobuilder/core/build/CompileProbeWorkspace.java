@@ -59,6 +59,21 @@ public final class CompileProbeWorkspace implements AutoCloseable {
         return directory;
     }
 
+    /** A subsequent build must not resolve a deleted or relocated type from old class files. */
+    public void clearBuildOutputs(FileRoleClassifier roles) throws IOException {
+        for (var module : ProjectLayout.moduleRoots(directory)) {
+            if (!module.startsWith(directory)) throw new IOException("Build module outside candidate tree: " + module);
+            if (!module.equals(directory)) validatePath(directory.toString(), directory.relativize(module).toString());
+            try (var entries = Files.list(module)) {
+                for (var entry : entries.toList()) {
+                    if (roles.rolesOf(entry.getFileName().toString()).contains(FileRole.GENERATED_OUTPUT)) {
+                        FileSystemUtils.deleteRecursively(entry);
+                    }
+                }
+            }
+        }
+    }
+
     public static void validatePath(String tree, String path) throws IOException {
         var candidate = Path.of(path);
         if (candidate.isAbsolute() || candidate.normalize().startsWith("..")

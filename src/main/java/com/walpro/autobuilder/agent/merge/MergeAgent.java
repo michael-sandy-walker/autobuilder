@@ -12,6 +12,7 @@ import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.FileRole;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
+import com.walpro.autobuilder.core.build.StructuralTreeRepair;
 import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.merge.PackageFragmentationReport;
@@ -113,7 +114,7 @@ public class MergeAgent implements ExecutionAgent {
      */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.StructuralTreeRepair structuralTreeRepair;
+    private StructuralTreeRepair structuralTreeRepair;
 
     /** T6-T: the test gate, told when a candidate's run becomes the tree's; optional in unit tests. */
     @Setter
@@ -369,6 +370,7 @@ public class MergeAgent implements ExecutionAgent {
         // markCyclesAsMerged + clears state instead of reporting phantom progress.
         boolean rolledBackThisCycle = false;
         LegacyMergeObserver.Staged kernelStaged = null;
+        LegacyMergeObserver.Repaired kernelRepaired = null;
         if (kernelMergeObserver != null) {
             kernelStaged = kernelMergeObserver.staged(context.withOutputPath(mergeTree), originalContents, newlyAddedPaths,
                     successfullyMergedPaths, deletedInMerge, contributingCyclesAccumulated).orElse(null);
@@ -386,9 +388,30 @@ public class MergeAgent implements ExecutionAgent {
             if (workspace != null && Thread.currentThread().isInterrupted()) {
                 throw new InterruptedIOException("Merge interrupted during staged build");
             }
-            observedMergeBuild = buildOutcome;
             log.info("MergeAgent T4-AN-1: post-merge build result={} ({} paths merged)",
                     buildOutcome.result(), successfullyMergedPaths.size());
+
+            StructuralTreeRepair.StagedRepairs repairs = null;
+            if (workspace != null && structuralTreeRepair != null && buildOutcome.result() == BuildResult.COMPILE_OK) {
+                verifyStagedChanges(rollbackPoint, outputPath, mergeTree, stagedWrites, deletedInMerge);
+                repairs = structuralTreeRepair.repairCandidate(workspace);
+                if (!repairs.original().isEmpty()) {
+                    includeRepairs(mergeTree, repairs, originalContents, newlyAddedPaths, stagedWrites, deletedInMerge);
+                    rollbackPoint = mergeRollbackService.snapshot(cycleId, originalContents, newlyAddedPaths);
+                    if (kernelStaged != null) {
+                        kernelRepaired = kernelMergeObserver.repaired(context.withOutputPath(mergeTree), kernelStaged,
+                                repairs.original()).orElse(null);
+                    }
+                    workspace.clearBuildOutputs(fileRoleClassifier);
+                    buildOutcome = buildExecutor.executeIn(mergeTree, cycleId + "-merge-repair", null);
+                    if (Thread.currentThread().isInterrupted()) {
+                        throw new InterruptedIOException("Merge interrupted during repair build");
+                    }
+                    log.info("MergeAgent: staged repair build result={} ({} paths repaired)",
+                            buildOutcome.result(), repairs.original().size());
+                }
+            }
+            observedMergeBuild = buildOutcome;
             // T5-N: attempt-level build trace for the post-merge gate.
             if (behaviourLogger != null) {
                 String errorKind = null;
@@ -405,7 +428,7 @@ public class MergeAgent implements ExecutionAgent {
             if (workspace != null && buildOutcome.result() != BuildResult.COMPILE_OK
                     && buildOutcome.result() != BuildResult.COMPILE_ERROR) {
                 log.info("Leaving staged merge {} eligible for retry after build {}", cycleId, buildOutcome.result());
-                if (kernelStaged != null) kernelMergeObserver.completed(context, kernelStaged, buildOutcome, true);
+                if (kernelStaged != null) kernelMergeObserver.completed(context, kernelStaged, kernelRepaired, buildOutcome, true);
                 return context.withMerged(false).revokeWindow("merge");
             }
 
@@ -481,6 +504,7 @@ public class MergeAgent implements ExecutionAgent {
             } else if (buildOutcome.result() == BuildResult.COMPILE_OK) {
                 if (workspace != null) {
                     publishStaged(rollbackPoint, outputPath, mergeTree, stagedWrites, deletedInMerge);
+                    if (repairs != null) structuralTreeRepair.recordPublishedRelocations(repairs);
                     for (var entry : stagedResults.entrySet()) {
                         mergeProcessor.recordMerge(entry.getKey(), cycleId, entry.getValue());
                         context = cycleMergeTracker.track(context, entry.getKey(), entry.getValue());
@@ -502,7 +526,7 @@ public class MergeAgent implements ExecutionAgent {
                 // T4-DR: both repairs assert a property of the TREE, so they live in one home
                 // that the start-of-run pass calls too. A merge is the right trigger for a defect
                 // a merge introduces, and no trigger at all for one a run inherits.
-                if (structuralTreeRepair != null) structuralTreeRepair.repairTree(outputPath);
+                if (workspace == null && structuralTreeRepair != null) structuralTreeRepair.repairTree(outputPath);
 
                 // T2-EQ (revised 2026-07-27, user call): packaging is NOT verified here. A merge
                 // mid-run leaves a partial skeleton, and "the classes compile" is the right bar
@@ -516,7 +540,7 @@ public class MergeAgent implements ExecutionAgent {
         }
 
         if (kernelStaged != null) {
-            kernelMergeObserver.completed(context, kernelStaged, observedMergeBuild, rolledBackThisCycle);
+            kernelMergeObserver.completed(context, kernelStaged, kernelRepaired, observedMergeBuild, rolledBackThisCycle);
         }
 
         // T1-DX: on the rollback path, skip markCyclesAsMerged (the cycle did NOT merge)
@@ -537,7 +561,8 @@ public class MergeAgent implements ExecutionAgent {
         // satisfies this trivially (rolledBackThisCycle stays false). The SKIPPED-merge branch
         // (successfullyMergedPaths empty) does not commit because there is nothing to commit.
         if (!successfullyMergedPaths.isEmpty() || !deletedInMerge.isEmpty()) {
-            commitMergeState(context, successfullyMergedPaths, mergedFileCount);
+            var publishedPaths = workspace == null ? successfullyMergedPaths : List.copyOf(stagedWrites.keySet());
+            commitMergeState(context, publishedPaths, mergedFileCount);
         }
 
         // Consume merge role signal so it doesn't keep firing.
@@ -547,8 +572,28 @@ public class MergeAgent implements ExecutionAgent {
                 .revokeWindow("merge");
     }
 
-    private void publishStaged(MergeRollbackPoint baseline, String outputPath, String mergeTree,
-                               Map<String, String> writes, Set<String> deletions) throws IOException {
+    private void includeRepairs(String mergeTree, StructuralTreeRepair.StagedRepairs repairs,
+                                Map<String, String> original, Set<String> added,
+                                Map<String, String> writes, Set<String> deletions) throws IOException {
+        for (var entry : repairs.original().entrySet()) {
+            var path = entry.getKey();
+            if (!original.containsKey(path)) {
+                original.put(path, entry.getValue().orElse(""));
+                if (entry.getValue().isEmpty()) added.add(path);
+            }
+            var stagedPath = mergeTree + "/" + path;
+            if (fileService.exists(stagedPath)) {
+                writes.put(path, fileService.readFile(stagedPath));
+                deletions.remove(path);
+            } else {
+                writes.remove(path);
+                deletions.add(path);
+            }
+        }
+    }
+
+    private void verifyStagedChanges(MergeRollbackPoint baseline, String outputPath, String mergeTree,
+                                     Map<String, String> writes, Set<String> deletions) throws IOException {
         var root = fileService.getRootDir();
         var output = fileService.resolveSecurePath(outputPath);
         CompileProbeWorkspace.validatePath(root.toString(), root.relativize(output).toString());
@@ -566,6 +611,11 @@ public class MergeAgent implements ExecutionAgent {
                 throw new IOException("Merge inputs changed during staged build at " + path);
             }
         }
+    }
+
+    private void publishStaged(MergeRollbackPoint baseline, String outputPath, String mergeTree,
+                               Map<String, String> writes, Set<String> deletions) throws IOException {
+        verifyStagedChanges(baseline, outputPath, mergeTree, writes, deletions);
         if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedIOException("Merge interrupted before publication");
         }

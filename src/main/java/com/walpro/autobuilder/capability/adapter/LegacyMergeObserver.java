@@ -4,9 +4,13 @@ import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChangeSet;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.persistence.FileContentStore;
+import com.walpro.autobuilder.util.HashingUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -78,16 +82,75 @@ public class LegacyMergeObserver {
         }
     }
 
+    /** Captures the repair relative to synthesis and the final candidate relative to the live baseline. */
+    public Optional<Repaired> repaired(CycleContextData context, Staged staged, Map<String, Optional<String>> before) {
+        try {
+            var directory = observations.storageDirectory();
+            var capture = capture(directory);
+            var at = Instant.now();
+            var base = new HashMap<>(staged.baseRevisions());
+            var synthesized = new HashMap<ArtifactId, ArtifactRevision>();
+            staged.synthesizedChanges().ifPresent(set -> {
+                for (var change : set.changes()) {
+                    switch (change) {
+                        case ArtifactCreation creation -> synthesized.put(creation.artifactId(), creation.candidate());
+                        case ArtifactModification modification -> synthesized.put(modification.artifactId(), modification.candidate());
+                        default -> { }
+                    }
+                }
+            });
+            var repairBase = new HashMap<String, ArtifactRevision>();
+            for (var entry : before.entrySet()) {
+                if (entry.getValue().isEmpty()) continue;
+                var path = entry.getKey();
+                var content = entry.getValue().get();
+                if (!staged.paths().contains(path)) {
+                    base.put(path, capture.captureBaseline(staged.project(), path, content.getBytes(UTF_8), staged.observer(), at));
+                }
+                var revision = synthesized.getOrDefault(capture.artifactId(staged.project(), path), base.get(path));
+                if (revision == null || !revision.content().digest().value().equals(HashingUtils.hashSha256(content))) {
+                    throw new IOException("Repair input differs from staged synthesis at " + path);
+                }
+                repairBase.put(path, revision);
+            }
+            var paths = new HashSet<>(staged.paths());
+            paths.addAll(before.keySet());
+            var repair = new Repaired(staged.id(), paths, base,
+                    changes(context, staged.project(), staged.observer(), before.keySet(), repairBase, capture, at),
+                    changes(context, staged.project(), staged.observer(), paths, base, capture, at), at);
+            observations.writeObservation(directory.resolve("merge-repaired-" + staged.id() + ".json"), repair);
+            return Optional.of(repair);
+        } catch (IOException | RuntimeException e) {
+            log.warn("Unable to capture repaired merge for cycle {}: {}", context.cycleName(), e.toString());
+            return Optional.empty();
+        }
+    }
+
     public void completed(CycleContextData context, Staged staged, BuildOutcome build, boolean rolledBack) {
+        completed(context, staged, null, build, rolledBack);
+    }
+
+    public void completed(CycleContextData context, Staged staged, Repaired repaired, BuildOutcome build, boolean rolledBack) {
         try {
             var directory = observations.storageDirectory();
             var at = Instant.now();
-            var remaining = changes(context, staged.project(), staged.observer(), staged.paths(),
-                    staged.baseRevisions(), capture(directory), at);
+            var paths = repaired == null ? staged.paths() : repaired.paths();
+            var base = repaired == null ? staged.baseRevisions() : repaired.baseRevisions();
+            var remaining = changes(context, staged.project(), staged.observer(), paths, base, capture(directory), at);
             var outcome = new Outcome(staged.id(), build, rolledBack, remaining, at);
             observations.writeObservation(directory.resolve("merge-outcome-" + staged.id() + ".json"), outcome);
         } catch (IOException | RuntimeException e) {
             log.warn("Unable to capture merge outcome for cycle {}: {}", context.cycleName(), e.toString());
+        }
+    }
+
+    public record Repaired(
+            UUID stagedId, Set<String> paths, Map<String, ArtifactRevision> baseRevisions,
+            Optional<ArtifactChangeSet> repairs, Optional<ArtifactChangeSet> finalChanges, Instant stagedAt
+    ) {
+        public Repaired {
+            paths = Set.copyOf(paths);
+            baseRevisions = Map.copyOf(baseRevisions);
         }
     }
 

@@ -3,9 +3,16 @@ package com.walpro.autobuilder.agent.merge;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.merge.model.FileVariant;
 import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
+import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
+import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.core.build.BuildErrorClassifier;
+import com.walpro.autobuilder.core.build.CompileProbeService;
+import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
+import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
+import com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
@@ -16,11 +23,17 @@ import com.walpro.autobuilder.core.service.merge.MergeProcessor;
 import com.walpro.autobuilder.core.service.merge.MergeResult;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.graph.merge.MergeActionRegistrar;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
+import com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.model.MergeTrace;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -97,8 +110,11 @@ class MergeAgentRegistrationRepairMergePathTest {
     private static final String REPO_PATH =
             "src/main/java/com/example/library/domain/repository/BookRepository.java";
 
-    @Test
-    void theTypeThisMergeIntroducesIsRegisteredBeforeTheMergeReturns() throws Exception {
+    enum MergeMode { LEGACY, STAGED, STAGED_REPAIR_FAILS }
+
+    @ParameterizedTest
+    @EnumSource(MergeMode.class)
+    void theTypeThisMergeIntroducesIsRegisteredBeforeTheMergeReturns(MergeMode mode) throws Exception {
         ObjectMapper om = new ObjectMapper().findAndRegisterModules();
         FileService fileService = new FileService(tempDir.toString(), om);
         fileService.ensureDefaultFolders();
@@ -114,6 +130,7 @@ class MergeAgentRegistrationRepairMergePathTest {
         GoalPlannerService goalPlannerService = mock(GoalPlannerService.class);
         com.walpro.autobuilder.core.build.BuildErrorClassifierAgent classifierAgent =
                 mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
+        when(classifierAgent.classify(anyString())).thenAnswer(call -> BuildErrorClassifier.classify(call.getArgument(0)));
 
         // The post-merge gate must report COMPILE_OK: that is the branch the repair hangs off,
         // and it is the honest state here — an unregistered injected type compiles perfectly.
@@ -122,17 +139,44 @@ class MergeAgentRegistrationRepairMergePathTest {
         when(buildExecutor.isEnabled()).thenReturn(true);
         when(buildExecutor.execute(any(), anyString())).thenReturn(
                 new BuildOutcome(BuildResult.COMPILE_OK, "", 10L, "compile", "cycle-merge"));
+        String currentCycle = mode == MergeMode.LEGACY ? "cycle-merge" : "cycle-a";
+        when(buildExecutor.executeIn(anyString(), eq(currentCycle), isNull())).thenAnswer(call -> {
+            var tree = Path.of(call.getArgument(0, String.class));
+            assertThat(tempDir.resolve("output").resolve(REPO_PATH)).doesNotExist();
+            assertThat(Files.readString(tree.resolve(REPO_PATH))).isEqualTo(PLAIN_BOOK_REPOSITORY);
+            Files.createDirectories(tree.resolve("target/classes"));
+            Files.writeString(tree.resolve("target/classes/stale.class"), "previous build");
+            return new BuildOutcome(BuildResult.COMPILE_OK, "", 10L, "compile", currentCycle);
+        });
+        when(buildExecutor.executeIn(anyString(), eq(currentCycle + "-merge-repair"), isNull())).thenAnswer(call -> {
+            var tree = Path.of(call.getArgument(0, String.class));
+            assertThat(tempDir.resolve("output").resolve(REPO_PATH)).doesNotExist();
+            assertThat(tree.resolve("target/classes/stale.class")).doesNotExist();
+            assertThat(Files.readString(tree.resolve(REPO_PATH))).contains("@Repository\npublic class BookRepository");
+            assertRecordedRepair();
+            return mode == MergeMode.STAGED
+                    ? new BuildOutcome(BuildResult.COMPILE_OK, "", 10L, "compile", currentCycle + "-merge-repair")
+                    : new BuildOutcome(BuildResult.COMPILE_ERROR, "cannot find symbol Repository", 10L,
+                            "compile", currentCycle + "-merge-repair");
+        });
 
         BlockerSubgoalInjector injector = new BlockerSubgoalInjector(
                 goalPlannerService, classifierAgent, fileService,
                 com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
 
+        var rollback = new MergeRollbackService();
+        var fragmentation = new PackageFragmentationCheck(fileService);
+        var probe = new CompileProbeService(fileService, rollback, buildExecutor, mock(CompileFixInjector.class),
+                fragmentation, new TestDependencyEnsurer(fileService));
         MergeAgent agent = new MergeAgent(
                 fileService, collector, mergeProcessor, tracker, registrar, goalPlannerService,
-                buildExecutor, injector, new MergeRollbackService(), snapshotService,
-                mock(com.walpro.autobuilder.core.build.CompileProbeService.class), classifierAgent,
-                new com.walpro.autobuilder.core.build.PackageFragmentationCheck(fileService),
+                buildExecutor, injector, rollback, snapshotService, probe, classifierAgent, fragmentation,
                 com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+        if (mode != MergeMode.LEGACY) {
+            ReflectionTestUtils.setField(agent, "stageMerges", true);
+            ReflectionTestUtils.setField(agent, "kernelMergeObserver",
+                    new LegacyMergeObserver(fileService, new LegacyCandidateObserver(fileService)));
+        }
         // T4-DR: the repair now lives in its own home so the start-of-run pass can call it too.
         // Wired here with the REAL FileService, because what this test exists to prove is which
         // tree the repair reads -- mocking the read would mock the behaviour in question.
@@ -158,6 +202,12 @@ class MergeAgentRegistrationRepairMergePathTest {
                     FileVariant v = variants.get(0);
                     return MergeResult.asMerged("", v.content(), java.util.Set.of(v.originCycleId()));
                 });
+        when(mergeProcessor.synthesize(anyString(), anyString(), anyList(), anyBoolean(), any()))
+                .thenAnswer(inv -> {
+                    List<FileVariant> variants = inv.getArgument(2);
+                    FileVariant variant = variants.getFirst();
+                    return MergeResult.asMerged("", variant.content(), java.util.Set.of(variant.originCycleId()));
+                });
 
         // outputPath as production builds it: the ABSOLUTE resolved path, not "output".
         String absoluteOutput = fileService.resolveSecurePath("output").toString();
@@ -166,7 +216,7 @@ class MergeAgentRegistrationRepairMergePathTest {
         // hook still detected on previousOutput it would find nothing and the assertion below
         // would fail, which is precisely the pre-fix behaviour.
         CycleContextData ctx = CycleContextData.builder()
-                .cycleName("cycle-merge")
+                .cycleName(currentCycle)
                 .outputPath(absoluteOutput)
                 .currentSubGoalId("goal-1")
                 .previousOutput(Map.of())
@@ -175,7 +225,17 @@ class MergeAgentRegistrationRepairMergePathTest {
                 .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of(
                         "merge", 1.0, 0.0, "test"));
 
-        agent.mergeCompletedBranch(ctx);
+        var result = agent.mergeCompletedBranch(ctx);
+
+        if (mode != MergeMode.LEGACY) {
+            verify(buildExecutor).executeIn(anyString(), eq(currentCycle + "-merge-repair"), isNull());
+        }
+        if (mode == MergeMode.STAGED_REPAIR_FAILS) {
+            assertThat(result.rolledBackThisCycle()).isTrue();
+            assertThat(tempDir.resolve("output").resolve(REPO_PATH)).doesNotExist();
+            verify(mergeProcessor, never()).recordMerge(any(), any(), any());
+            return;
+        }
 
         Path repoFile = fileService.resolveSecurePath("output/" + REPO_PATH);
         String merged = fileService.readStringResolved(repoFile);
@@ -187,6 +247,28 @@ class MergeAgentRegistrationRepairMergePathTest {
         assertThat(merged.indexOf("@Repository\npublic class BookRepository"))
                 .as("annotation sits on the declaration, not adrift above a blank line")
                 .isGreaterThan(0);
+    }
+
+    private void assertRecordedRepair() throws Exception {
+        var directory = tempDir.resolve("meta/kernel-shadow");
+        var mapper = KernelPersistenceJson.createMapper();
+        LegacyMergeObserver.Repaired repaired;
+        try (var files = Files.list(directory)) {
+            var path = files.filter(p -> p.getFileName().toString().startsWith("merge-repaired-"))
+                    .findFirst().orElseThrow();
+            repaired = mapper.readValue(path.toFile(), LegacyMergeObserver.Repaired.class);
+        }
+        var staged = mapper.readValue(directory.resolve("merge-staged-" + repaired.stagedId() + ".json").toFile(),
+                LegacyMergeObserver.Staged.class);
+        var creation = staged.synthesizedChanges().orElseThrow().changes().stream()
+                .map(ArtifactCreation.class::cast).filter(change -> change.artifact().name().equals(REPO_PATH))
+                .findFirst().orElseThrow();
+        assertThat(repaired.repairs().orElseThrow().changes()).singleElement().isInstanceOfSatisfying(
+                ArtifactModification.class, edit -> assertThat(edit.base()).isEqualTo(creation.candidate().reference()));
+        var finalCreation = repaired.finalChanges().orElseThrow().changes().stream()
+                .map(ArtifactCreation.class::cast).filter(change -> change.artifact().name().equals(REPO_PATH))
+                .findFirst().orElseThrow();
+        assertThat(finalCreation.candidate().content()).isNotEqualTo(creation.candidate().content());
     }
 
     private static void writeMutation(FileService fileService, MutationSnapshotService snapshotService,

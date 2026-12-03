@@ -1,8 +1,10 @@
 package com.walpro.autobuilder.core.service.merge;
 
 import com.walpro.autobuilder.agent.merge.model.FileVariant;
+import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.FileRole;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
+import com.walpro.autobuilder.core.build.ProtectedPaths;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.model.FileInfo;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
@@ -11,9 +13,12 @@ import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.core.service.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 
@@ -25,6 +30,12 @@ public class FileVariantCollector {
     private final FileService fileService;
     private final MutationSnapshotService mutationSnapshotService;
     private final FileRoleClassifier fileRoleClassifier;
+
+    @Value("${autobuilder.kernel.stage-merges:false}")
+    private boolean stageMerges;
+
+    @Autowired(required = false)
+    private ProtectedPaths protectedPaths;
 
     private boolean isBuildConfigFile(String path) {
         return fileRoleClassifier.rolesOf(path).contains(FileRole.BUILD_DESCRIPTOR);
@@ -140,6 +151,7 @@ public class FileVariantCollector {
     }
 
     public boolean hasAnyVariant(CycleContextData context) throws IOException {
+        if (stageMerges && !acceptedDeletionOnly(context).isEmpty()) return true;
         Set<String> paths = getAllVariantPaths(context);
         if (paths == null || paths.isEmpty()) {
             return false;
@@ -158,5 +170,32 @@ public class FileVariantCollector {
         }
 
         return false;
+    }
+
+    /** Accepted delete-only proposals have metadata and no file variants for the normal scan. */
+    public Set<String> acceptedDeletionOnly(CycleContextData context) throws IOException {
+        Set<String> result = new LinkedHashSet<>();
+        var merged = context.mergeTrace() == null ? List.<String>of() : context.mergeTrace().mergedCycles();
+        for (var folder : fileService.listSubfolders("mutations")) {
+            var cycle = folder.getFileName().toString();
+            if (merged.contains(cycle)) continue;
+            var path = folder.resolve("meta.json");
+            if (!fileService.existsResolved(path)) continue;
+            var meta = mutationSnapshotService.readMutationMetaResolved(path);
+            if (meta == null || meta.merged() || meta.mutationState() != MutationAcceptanceState.ACCEPTED) continue;
+            var proposal = meta.evolutionOutcome();
+            if (proposal == null || proposal.deletedFiles() == null || proposal.deletedFiles().isEmpty()
+                    || proposal.addedOrChangedFiles() != null && !proposal.addedOrChangedFiles().isEmpty()) continue;
+            for (var deletion : proposal.deletedFiles()) {
+                if (deletion == null || deletion.isBlank() || protectedPaths != null && protectedPaths.isProtected(deletion)) continue;
+                var output = fileService.resolveSecurePath(context.outputPath());
+                CompileProbeWorkspace.validatePath(output.toString(), deletion);
+                if (Files.isRegularFile(output.resolve(deletion))) {
+                    result.add(cycle);
+                    break;
+                }
+            }
+        }
+        return result;
     }
 }

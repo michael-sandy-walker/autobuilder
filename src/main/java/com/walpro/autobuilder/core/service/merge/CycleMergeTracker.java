@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Collection;
 import java.util.List;
 
 @Slf4j
@@ -52,8 +53,11 @@ public class CycleMergeTracker {
 
     public CycleContextData markCyclesAsMerged(CycleContextData context) {
         if (context.mergeTrace() == null) return context;
+        return markCyclesAsMerged(context, context.mergeTrace().mergedCycles());
+    }
 
-        for (String cycleId : context.mergeTrace().mergedCycles()) {
+    public CycleContextData markCyclesAsMerged(CycleContextData context, Collection<String> publishedCycles) {
+        for (String cycleId : publishedCycles) {
             try {
                 Path mutationMetaPath = fileService.resolveSecurePath("mutations/" + cycleId + "/meta.json");
                 CycleContextData ctx = mutationSnapshotService.readMutationMetaResolved(mutationMetaPath);

@@ -351,4 +351,58 @@ class MergeAgentDeletionMergePathTest {
         snapshots.writeMutationMeta(context);
         return context;
     }
+
+    @Test
+    void stagesAndRecordsADeferredProposalWithOnlyADeletion() throws Exception {
+        var mapper = new ObjectMapper().findAndRegisterModules();
+        var files = new FileService(tempDir.toString(), mapper);
+        files.ensureDefaultFolders();
+        files.writeFile("output/" + REPO_PATH, "class BookRepository {}");
+        var snapshots = new MutationSnapshotService(files, mapper);
+        String origin = "cycle-delete";
+        snapshots.writeMutationMeta(CycleContextData.builder().cycleName(origin).outputPath("output")
+                .currentSubGoalId("goal-1").currentSubGoalDescription("Remove the unused repository")
+                .mutationState(MutationAcceptanceState.ACCEPTED)
+                .evolutionOutcome(new EvolutionOutcome(List.of(), List.of(REPO_PATH), "delete", ""))
+                .build());
+        var classifier = com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier();
+        var collector = new FileVariantCollector(files, snapshots, classifier);
+        ReflectionTestUtils.setField(collector, "stageMerges", true);
+        var build = mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
+        when(build.isEnabled()).thenReturn(true);
+        when(build.executeIn(anyString(), anyString(), isNull())).thenAnswer(call -> {
+            var tree = Path.of(call.getArgument(0, String.class));
+            assertThat(tree.resolve(REPO_PATH)).doesNotExist();
+            assertThat(tempDir.resolve("output").resolve(REPO_PATH)).exists();
+            return new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", call.getArgument(1));
+        });
+        var rollback = new MergeRollbackService();
+        var fragmentation = new PackageFragmentationCheck(files);
+        var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation,
+                new TestDependencyEnsurer(files));
+        var processor = mock(MergeProcessor.class);
+        var goals = mock(GoalPlannerService.class);
+        var errors = mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
+        var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(files, snapshots),
+                mock(MergeActionRegistrar.class), goals, build,
+                new BlockerSubgoalInjector(goals, errors, files, classifier), rollback, snapshots,
+                probe, errors, fragmentation, classifier);
+        ReflectionTestUtils.setField(agent, "stageMerges", true);
+        ReflectionTestUtils.setField(agent, "kernelMergeObserver", new LegacyMergeObserver(files, new LegacyCandidateObserver(files)));
+        var context = CycleContextData.builder().cycleName("cycle-publish").outputPath("output").currentSubGoalId("goal-1").build();
+
+        assertThat(collector.hasAnyVariant(context)).isTrue();
+        assertThat(agent.mergeCompletedBranch(context).merged()).isTrue();
+
+        verify(build).executeIn(anyString(), eq("cycle-publish-probe"), isNull());
+        verify(build).executeIn(anyString(), eq("cycle-publish"), isNull());
+        verify(processor, never()).synthesize(any(), any(), anyList(), anyBoolean(), any());
+        assertThat(tempDir.resolve("output").resolve(REPO_PATH)).doesNotExist();
+        assertThat(snapshots.readMutationMeta("mutations/" + origin + "/meta.json").merged()).isTrue();
+        assertThat(collector.hasAnyVariant(context)).isFalse();
+        var manifest = readMergeRecord("merge-manifest-", LegacyMergeObserver.Manifest.class);
+        assertThat(manifest.contributions()).containsOnlyKeys(origin);
+        assertThat(manifest.contributions().get(origin).writes()).isEmpty();
+        assertThat(manifest.contributions().get(origin).deletions()).containsExactly(REPO_PATH);
+    }
 }

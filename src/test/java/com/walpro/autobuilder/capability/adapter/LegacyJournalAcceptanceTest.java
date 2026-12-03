@@ -158,7 +158,7 @@ class LegacyJournalAcceptanceTest {
         var observations = new LegacyCandidateObserver(files);
         var directory = observations.storageDirectory();
         var capture = new CandidateManifestCapture(new FileContentStore(directory.resolve("content")));
-        var projectId = LegacyKernelIdentity.projectId(project.toRealPath());
+        var projectId = LegacyKernelIdentity.projectId(LegacyKernelIdentity.identityOf(new FileService(project.toString(), new ObjectMapper())));
         var at = Instant.now();
         var baselines = Map.of("Ledger.txt", capture.captureBaseline(projectId, "Ledger.txt",
                 base.getBytes(StandardCharsets.UTF_8), ActorId.random(), at));

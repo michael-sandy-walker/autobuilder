@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.capability.adapter;
 
+import com.walpro.autobuilder.core.init.RunIdentityService;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.goal.GoalEntity;
@@ -34,16 +35,19 @@ import static com.walpro.autobuilder.capability.adapter.LegacyKernelIdentity.sco
 public class LegacyProjectKernel {
     static final String JOURNAL_PATH = "meta/kernel/project-events.json";
     private final FileService files;
+    private final RunIdentityService identity;
     private final LegacyProjectImport importer;
 
     @Autowired
-    public LegacyProjectKernel(FileService files, FileRoleClassifier roles) {
+    public LegacyProjectKernel(FileService files, FileRoleClassifier roles, RunIdentityService identity) {
         this.files = files;
+        this.identity = identity;
         this.importer = new LegacyProjectImport(files, roles);
     }
 
     LegacyProjectKernel(FileService files) {
-        this(files, new FileRoleClassifier(new com.walpro.autobuilder.core.build.BuildToolProbeProperties()));
+        this(files, new FileRoleClassifier(new com.walpro.autobuilder.core.build.BuildToolProbeProperties()),
+                LegacyKernelIdentity.identityOf(files));
     }
 
     public KernelSnapshot open(String legacyRootGoalId, String specification) throws IOException {
@@ -53,7 +57,7 @@ public class LegacyProjectKernel {
     public KernelSnapshot open(String legacyRootGoalId, String specification, List<GoalEntity> legacyGoals)
             throws IOException {
         var root = files.getRootDir().toRealPath();
-        var project = LegacyKernelIdentity.projectId(root);
+        var project = LegacyKernelIdentity.projectId(identity);
         var journal = journal();
         var path = root.resolve(JOURNAL_PATH);
         if (journal.readAfter(0, 1).isEmpty()) {

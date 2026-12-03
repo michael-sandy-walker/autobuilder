@@ -52,7 +52,7 @@ class LegacyProjectKernelTest {
     void reopensTheOriginalProjectAndReplaysLaterEvents() throws Exception {
         var path = project.resolve(LegacyProjectKernel.JOURNAL_PATH);
         var firstRun = newKernel().open("legacy-root", "Keep a balanced ledger");
-        var projectId = LegacyKernelIdentity.projectId(project.toRealPath());
+        var projectId = LegacyKernelIdentity.projectId(LegacyKernelIdentity.identityOf(new FileService(project.toString(), new ObjectMapper())));
         var rootId = new GoalId(LegacyKernelIdentity.scopedId(projectId, "goal", "legacy-root"));
         assertThat(firstRun.revision()).isEqualTo(1);
         assertThat(firstRun.findGoal(rootId).orElseThrow().specification().objective())
@@ -122,7 +122,7 @@ class LegacyProjectKernelTest {
         var capture = new CandidateManifestCapture(legacyStore);
         var actor = ActorId.random();
         var at = Instant.EPOCH.plusSeconds(5);
-        var projectId = LegacyKernelIdentity.projectId(project.toRealPath());
+        var projectId = LegacyKernelIdentity.projectId(LegacyKernelIdentity.identityOf(new FileService(project.toString(), new ObjectMapper())));
         var baseline = capture.captureBaseline(projectId, "Ledger.txt", Files.readAllBytes(liveFile), actor, at);
         var changes = capture.capture(projectId, Map.of("Ledger.txt", baseline),
                 Map.of("Ledger.txt", "candidate".getBytes(java.nio.charset.StandardCharsets.UTF_8)), actor, at).orElseThrow();
@@ -208,7 +208,29 @@ class LegacyProjectKernelTest {
                 Optional.empty(), sequence, 1, event.getClass().getSimpleName(), actor, at, event)));
     }
 
-    private LegacyProjectKernel newKernel() {
-        return new LegacyProjectKernel(new FileService(project.toString(), new ObjectMapper()));
+    @Test
+    void aMovedProjectKeepsItsJournalAndAResetStartsANewOne(@TempDir Path elsewhere) throws Exception {
+        newKernel().open("legacy-root", "Keep a balanced ledger");
+        var moved = elsewhere.resolve("moved");
+        org.springframework.util.FileSystemUtils.copyRecursively(project, moved);
+
+        var reopened = new LegacyProjectKernel(new FileService(moved.toString(), new ObjectMapper()))
+                .open("legacy-root", "Keep a balanced ledger");
+        assertThat(reopened.revision()).isEqualTo(1);
+
+        Files.delete(moved.resolve("meta/run-identity.json"));
+        assertThatThrownBy(() -> new LegacyProjectKernel(new FileService(moved.toString(), new ObjectMapper()))
+                .open("legacy-root", "Keep a balanced ledger"))
+                .hasMessageContaining("does not belong to this project");
+    }
+
+    private com.walpro.autobuilder.core.init.RunIdentityService identity;
+
+    /** Kernels opened in one application share its single lineage service, as the Spring bean does. */
+    private synchronized LegacyProjectKernel newKernel() {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        if (identity == null) identity = LegacyKernelIdentity.identityOf(files);
+        return new LegacyProjectKernel(files, new com.walpro.autobuilder.core.build.FileRoleClassifier(
+                new com.walpro.autobuilder.core.build.BuildToolProbeProperties()), identity);
     }
 }

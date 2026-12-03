@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.capability.adapter;
 
+import com.walpro.autobuilder.core.init.RunIdentityService;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.core.service.FileService;
@@ -9,6 +10,7 @@ import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.persistence.FileContentStore;
 import com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
@@ -37,10 +39,22 @@ public class LegacyCandidateObserver {
     private static final String STORAGE_PATH = "meta/kernel-shadow";
 
     private final FileService files;
+    private final RunIdentityService identity;
     private final com.fasterxml.jackson.databind.ObjectMapper json = KernelPersistenceJson.createMapper();
 
-    public LegacyCandidateObserver(FileService files) {
+    @Autowired
+    public LegacyCandidateObserver(FileService files, RunIdentityService identity) {
         this.files = files;
+        this.identity = identity;
+    }
+
+    public LegacyCandidateObserver(FileService files) {
+        this(files, LegacyKernelIdentity.identityOf(files));
+    }
+
+    /** The project identity every shadow and journal record of this project carries. */
+    UUID projectId() {
+        return LegacyKernelIdentity.projectId(identity);
     }
 
     public Optional<UUID> observe(CycleContextData context) {
@@ -71,7 +85,7 @@ public class LegacyCandidateObserver {
             throw new IOException("Candidate trees must be inside the project");
         }
         var directory = storageDirectory();
-        var project = LegacyKernelIdentity.projectId(root);
+        var project = projectId();
         var actor = evolutionObserver(project);
         var capture = new CandidateManifestCapture(new FileContentStore(directory.resolve("content")));
 

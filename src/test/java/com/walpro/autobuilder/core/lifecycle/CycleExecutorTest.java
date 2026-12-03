@@ -317,6 +317,29 @@ class CycleExecutorTest {
     }
 
     @Test
+    void runCycleSchedulesACarriedJournalProposalWithoutALegacyVerdictOrWindow() {
+        stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
+        stubIdentityPipeline();
+        var collector = mock(com.walpro.autobuilder.core.service.merge.FileVariantCollector.class);
+        var carried = new com.walpro.autobuilder.capability.adapter.LegacyJournalContributors.Pending(
+                com.walpro.autobuilder.kernel.domain.mutation.MutationId.random(), null,
+                java.util.Map.of("Ledger.txt", "journal content"), java.util.Set.of());
+        when(collector.journalCandidates(any())).thenReturn(java.util.Map.of("previous-cycle", carried));
+        org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "requireJournalVerdicts", true);
+        org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "journalVariants", collector);
+        when(adaptiveExecutionEngine.tryExecuteRole(eq("merge"), any()))
+                .thenAnswer(inv -> inv.getArgument(1, CycleContextData.class));
+
+        cycleExecutor.runCycle(baseContext("reopened-cycle"));
+
+        var delegation = ArgumentCaptor.forClass(CycleContextData.class);
+        verify(adaptiveExecutionEngine).tryExecuteRole(eq("merge"), delegation.capture());
+        assertThat(delegation.getValue().hasWindow("merge")).isTrue();
+        assertThat(delegation.getValue().mutationState()).isNull();
+        assertThat(delegation.getValue().lastEvaluatedEvolutionFingerprint()).isNull();
+    }
+
+    @Test
     void runCycle_whenAcceptedAndMergeAlreadyRequested_executesMerge_evenWithoutEvolutionOccurred() {
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
         stubIdentityPipeline();

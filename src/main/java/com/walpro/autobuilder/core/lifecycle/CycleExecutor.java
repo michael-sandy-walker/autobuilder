@@ -150,6 +150,12 @@ public class CycleExecutor implements CheckpointableState {
     @Autowired(required = false)
     private com.walpro.autobuilder.capability.adapter.LegacyProjectKernel projectKernel;
 
+    @org.springframework.beans.factory.annotation.Value("${autobuilder.kernel.require-merge-verdicts:false}")
+    private boolean requireJournalVerdicts;
+
+    @Autowired(required = false)
+    private com.walpro.autobuilder.core.service.merge.FileVariantCollector journalVariants;
+
     public CycleContextData runCycle(CycleContextData context) {
 
         goalPlannerService.setCurrentCycleContext(context);
@@ -752,30 +758,10 @@ public class CycleExecutor implements CheckpointableState {
             return ctx;
         }
 
-        boolean mergeRequestedAlready = ctx.hasWindow("merge");
-        // T5-AZ: use the explicit per-cycle flag instead of the EVOLUTION_OCCURRED signal, which
-        // decays slowly and bleeds into subsequent cycles causing false-positive merge invocations.
-        boolean changedThisCycle = ctx.evolutionRanThisCycle();
-        // Also fire when the accepted evolution fingerprint survived across a cycle boundary but
-        // merge never ran (e.g. scope guard blocked it). EVOLUTION_OCCURRED decays away, but the
-        // fingerprint equality tells us the accepted evaluation is still for the latest evolution.
-        // T1-CD: FileVariantCollector.collect() now filters to ACCEPTED-only variants, so
-        // hasAnyVariant() in the eligibility explainer acts as the safety net — we don't need
-        // mutationState == ACCEPTED on the current cycle to allow ROLE_MERGE injection here.
-        boolean acceptedEvolutionPending = ctx.lastEvolutionFingerprint() != null
-                && Objects.equals(ctx.lastEvolutionFingerprint(), ctx.lastEvaluatedEvolutionFingerprint());
-
-        // Only merge when: evaluation accepted this cycle, OR an accepted evolution from a prior
-        // cycle is pending merge (cross-cycle recovery), OR merge was already explicitly requested.
-        if (ctx.mutationState() != MutationAcceptanceState.ACCEPTED
-                && !acceptedEvolutionPending
-                && !mergeRequestedAlready) {
-            return ctx;
-        }
-
-        if (!changedThisCycle && !acceptedEvolutionPending && !mergeRequestedAlready) {
-            return ctx;
-        }
+        boolean requested = requireJournalVerdicts
+                ? journalVariants != null && !journalVariants.journalCandidates(ctx).isEmpty()
+                : legacyMergeRequested(ctx);
+        if (!requested) return ctx;
 
         // T4-BZ-4: same-cycle window — decay-equivalent 1.0 gives validity 1, so the grant
         // dies at the window tick and never bleeds into the next cycle (the old full-decay 1:1).
@@ -784,6 +770,13 @@ public class CycleExecutor implements CheckpointableState {
                 : ctx.grantWindow(ParticipationWindow.of("merge", 1.0, 1.0, "accepted-mutation"));
 
         return adaptiveExecutionEngine.tryExecuteRole("merge", withMerge);
+    }
+
+    private boolean legacyMergeRequested(CycleContextData ctx) {
+        boolean carried = ctx.lastEvolutionFingerprint() != null
+                && Objects.equals(ctx.lastEvolutionFingerprint(), ctx.lastEvaluatedEvolutionFingerprint());
+        return ctx.hasWindow("merge") || carried
+                || ctx.evolutionRanThisCycle() && ctx.mutationState() == MutationAcceptanceState.ACCEPTED;
     }
 
     private CycleContextData syncContextFromGoals(CycleContextData ctx) {

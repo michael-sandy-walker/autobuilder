@@ -9644,6 +9644,85 @@ And  - **⚠ THE RE-ENTRY CONDITION NAMES A PROXY THAT STOPPED TRACKING THE REQU
   - **2026-11-25 (Opus 5.5, session 47): CLOSED on its DoD (field).** Carry-through attempt 2026-11-25_13-14-48 (run 2026-11-25_13-15-52, T1-GX): 'T6-S: using the 4 obligations written in bootstrap/seed.obligations.txt (state=PRISTINE)'; the evaluator was shown the project's test run (EvaluationTestEvidence); TestRegressionHeuristic refused two changes ('1 test(s) fail with it, 0 without it', 13:20 and later) that the run before would have accepted. The run still missed T1-GX, for T1-GX's own reason.
   - **2026-11-25, reviewed: the review by operator, accepting Opus 5.5, session 48's recommendation agreed with decision `T4-FM#1`.** Right: a real missing capability, filed on the review's facts; the session built it (cc05eb3c, 8f43b49c) and the field run confirmed the test veto refuses failing changes.
 
+### Kernel migration
+
+The `T4-K*` tickets track the kernel migration within the product roadmap. They keep the existing Tier 4 classification and record dependencies within the migration. Branch inventory as of 2026-12-03 is based on `kernel-model` at `6ed3f872`. Here, a built ticket means its stated slice is verified on that branch. Live acceptance, publication and goal authority are separate tickets. The design sequence comes from the [architectural gap analysis](https://chatgpt.com/share/6b108424-8a48-83eb-b06c-6e28630366cd).
+
+The phase labels below come from section 7 of the design discussion. The tickets carry the scope, dependencies, and status.
+
+| Phase | Meaning | Roadmap tickets |
+|---|---|---|
+| K0 | Reconcile the kernel prototype | `T4-KA` |
+| K1 | Implement command execution, journaling, and replay | `T4-KA` |
+| K2 | Establish exact artifact and candidate identity | `T4-KB` |
+| K3 | Capture legacy evaluation evidence | `T4-KB` |
+| K4 | Compare kernel and legacy acceptance in shadow mode | `T4-KB`, `T4-KF` |
+| K5 | Model and verify synthesized merges and recovery | `T4-KC`, `T4-KD`, `T4-KE`, `T4-KG` |
+| K6 | Transfer mutation acceptance and publication authority | `T4-KH`, `T4-KI`, `T4-KJ` |
+| K7 | Transfer goal lifecycle authority | `T4-KK` |
+| K8 | Extract capabilities and orchestration strategies | `T4-KL` |
+| K9 | Enable governed capability self-evolution | `T4-KL` |
+
+- [x] **T4-KA: Reconcile the model and make the kernel executable**
+  - **Scope:** K0–K1 from the gap analysis. Typed artifact changes and versions, command dispatch, authority and policy checks, event journaling, revision conflicts, retries and replay.
+  - **Built on `kernel-model`:** `91229127` and `37d4ae80`. Goal creation and mutation proposal and acceptance can run against a trusted seed and replay after reopening the journal.
+  - **Verification:** Kernel tests cover all three artifact change kinds, rejected commands, duplicate submissions, competing commits and journal reopen.
+
+- [x] **T4-KB: Capture exact candidates and compare acceptance in shadow mode**
+  - **Scope:** K2–K4 implementation. Capture initial and injector-repaired manifests, build witnesses, model reports, heuristic votes and measured suite progress. Compare kernel and legacy verdicts in the opt-in app path.
+  - **Built on `kernel-model`:** `ad86bd3f`, `f797021d`, `3a3a64bb`, `95ba08de`, `56f9befa`, `a45fefef` and `6ed3f872`. Observations and comparison reports are written under `meta/kernel-shadow` with `autobuilder.kernel.shadow-enabled=true`. Coverage of the live workload belongs to T4-KF.
+  - **Verification:** Tests cover exact proposal bytes, evidence drift, failed first builds, repaired candidates, suite progress and replay of weighted heuristic votes.
+
+- [x] **T4-KC: Isolate compile and evaluation checks from live output**
+  - **Built on `kernel-model`:** `bd7f64d2`, `ed4dfa22`, `a5d3f940`, `aa200842` and `af17b681`. Primary evaluation, deferred compile probes, and package, boot and test checks can use a disposable candidate tree. Accepted repairs enter the mutation staging area for same-cycle merge.
+  - **Verification:** Tests cover success, failure, injector repairs and the same-cycle merge window with live output unchanged. At `6ed3f872`, the full Maven suite passed with shadow mode, `autobuilder.build.isolate-deferred-probes=true` and `autobuilder.build.isolate-evaluation-probes=true`. Maven reported 4,909 tests, zero failures or errors, and 32 skipped.
+
+- [x] **T4-KD: Observe synthesized legacy merges and rollback outcomes**
+  - **Built on `kernel-model`:** `2d23770f`. Shadow records identify contributing legacy cycles, exact synthesized changes, the build outcome and changes left after the gate or rollback. The observed pre-merge tree can already include evaluation staging when isolation is off.
+  - **Verification:** Tests distinguish complete rollback, residual writes and a staged record with no final outcome. Moving synthesis ahead of live writes belongs to T4-KG.
+
+- [x] **T4-KE: Implement fenced publication and verified recovery**
+  - **Built on `kernel-model`:** `90578da6`, `1d581ca8`, `a0f052a9`, `cd88a2ec` and `7300a6b6`. The kernel reserves artifacts for an evaluated synthesis. The filesystem adapter checks ownership, token and expiry under the journal lock. Receipt checks read the reserved file bytes again. Uncertain writes retain their reservations until verified recovery.
+  - **Verification:** Tests cover stale and expired writers, partial writes, altered receipts and files, restart and baseline recovery. The legacy merge path still owns live writes.
+
+- [x] **T4-KF: Establish shadow acceptance parity on representative runs**
+  - **Depends on:** T4-KB and T4-KC.
+  - **Starting evidence:** Retrospective traces from 51 projects yielded 466 pairable decisions and 55 disagreements with the earlier build-and-model rule. This is diagnostic evidence from archived logs. The traces lack complete byte-level witnesses. Repaired candidates, suite progress, structural vetoes, weighted votes and originating-gate outcomes need explicit coverage.
+  - **Built on `kernel-model`:** `2ac0e79a` records coverage for completed evaluations that reach the shadow hook. Run `python3 scripts/kernel_shadow_report.py <project>/meta/kernel-shadow` to count matched decisions, unmatched evaluations by reason and disagreements. `a3ad864f` adds the breakdown by verdict and the count of comparisons after repair. The full Maven suite with shadow mode and both isolation flags reported 4,909 tests, zero failures or errors, and 32 skipped.
+  - **Field run 2026-12-03, `clitarget`:** With local Qwen and both isolation flags enabled, all three completed evaluations paired and agreed on acceptance. The first compile failed with a missing POM. The injector added it, the re-probe compiled, and evaluation `879fc910-f5d7-4ea7-841e-af9a09e16362` referenced repaired candidate `a99eee8d-13ea-4d25-abbc-d9e2a2baac6d`, linked to its original proposal. Run evidence is at `/tmp/autobuilder-shadow-clitarget-IsgAHq/meta/kernel-shadow` on the test host.
+  - **Field run 2026-12-03, `cashbook`:** The same settings paired both completed evaluations and agreed on acceptance. Evaluation `d08e7066-06f8-4200-b6a9-cb05b2672fa9` recorded a `BETTER` suite delta for candidate `02345ca0-edb0-405b-8057-cf63fd2bbb74`. Its tests compiled and passed where the prior tree's tests could not compile. The model also accepted it. The published project's ten specification tests passed and the root goal completed. Evidence is at `/tmp/autobuilder-shadow-cashbook-AAffk8/meta/kernel-shadow` on the test host.
+  - **Controlled run 2026-12-03, `cashbook`:** The application compiled a Qwen-proposed Entry candidate in the isolated tree and received a scripted evaluator rejection. Legacy and kernel both rejected it. Evaluation `bd0ede31-571e-42f8-b694-633904d45ee3` references candidate `7822cc7c-6af2-4e72-ac4a-6ab1a937d784`. The stored source matched its SHA-256 digest and had not been written to `output/` when the rejection was recorded. Evidence is at `/tmp/autobuilder-shadow-gate-XVtxEi/meta/kernel-shadow` on the test host.
+  - **Controlled packaging override 2026-12-03, `cashbook`:** The legacy packaging gate raised a blocker for the missing Ledger class. A scripted model verdict rejected the fix. The real packaging command passed in the candidate workspace, and both legacy and kernel accepted candidate `79e8ff0b-ba83-4cdf-8f99-6dddc221d5e8` under evaluation `85a6bba8-829f-4058-ace7-65c84579d19f`. Suite-progress acceptance was disabled for this run and the recorded heuristic votes gave no acceptance. The published file matched the stored bytes, and all ten specification tests passed when run independently on a copy of the published tree. Evidence is at `/tmp/autobuilder-shadow-package-tQJreX/meta/kernel-shadow` on the test host.
+  - **Policy:** Shadow replay treats a packaging pass as evidence when the staged candidate matches before and after the gate, the package command completed successfully, and the gate made no entry-point repair. A timeout, skip, repaired input or unverified boot/test gate can still yield a legacy outcome. Shadow replay requires independent evidence for acceptance in those cases. A deterministic defect finding still vetoes acceptance.
+  - **Verification:** `cefb8603` adds packaging-gate evidence and tests for a completed pass, timeout and gate-applied repair. The two field and two controlled samples yielded eight matched decisions with zero disagreements, plus one unmatched evaluation when the final `#NoDiff` cycle ran without a fresh probe. The full Maven suite with shadow and both isolation flags reported 4,914 tests, zero failures or errors, and 32 skipped. The final focused suite ran 75 tests with zero failures, including the repair check added after the full run started.
+  - **DoD:** Run representative projects with shadow comparisons and evaluation isolation enabled. Report coverage and unmatched evaluations as well as disagreements. Preserve byte-linked examples for accepted and rejected candidates, including repaired probes and gate overrides. Explain and regression-test recurring differences. Record which policy differences are intentional before using the kernel verdict to drive execution.
+
+- [ ] **T4-KG: Stage and verify the full merge synthesis before live writes**
+  - **Depends on:** T4-KC, T4-KD and T4-KE.
+  - **DoD:** Collect exact contributing proposals and deletions, synthesize them in an isolated tree, and record the full resulting manifest. Capture build or structural repairs as distinct changes before evaluating the final bytes. Demonstrate that novel multi-mutation output, a deferred proposal, gate failure and interruption leave the published tree untouched until publication is authorized.
+
+- [ ] **T4-KH: Bootstrap a durable kernel journal for a live project**
+  - **Depends on:** T4-KA, T4-KB and T4-KE.
+  - **DoD:** Replace per-comparison shadow seeds on the cutover path with one stable project journal and explicit bootstrap data. Map legacy goals, attempts, proposals, evidence and artifact revisions to stable identities. Reopen after interruption and recover the same revision, pending integrations and reservations. Keep legacy state readable during migration and define which stores become projections at cutover.
+
+- [ ] **T4-KI: Make kernel mutation acceptance available within the same cycle**
+  - **Depends on:** T4-KF and T4-KH.
+  - **Gate evidence:** Before taking authority over originating boot or test gate decisions, capture the measurements on the staged candidate and verify their replay. T4-KF established direct evidence for the packaging gate and measured suite progress.
+  - **DoD:** Submit the proposal and its exact evidence to the project kernel and read the committed verdict synchronously. Show that merge eligibility uses that revision in the same adaptive cycle. Cover rejection, repeated evaluation, stale evidence, restart and a carried proposal. Exercise the path in a controlled run before enabling production authority alongside T4-KJ.
+
+- [ ] **T4-KJ: Route live publication through the kernel and fenced publisher**
+  - **Depends on:** T4-KG for the staged synthesis and T4-KH for durable project state.
+  - **Depends on:** T4-KI for same-cycle mutation acceptance.
+  - **DoD:** In kernel mode, route live artifact writes, including merge repairs and recovery, through the reserved publisher. Audit legacy writers and remove bypasses in that mode. Confirm the published bytes and close verification with independent evidence. Exercise a crash after a partial write and show that restart holds reservations, resolves the write and prevents stale workers from publishing. Demonstrate same-cycle acceptance through verification on a representative run before enabling cutover.
+
+- [ ] **T4-KK: Transfer goal lifecycle authority**
+  - **Depends on:** T4-KJ.
+  - **DoD:** Represent goal relationships, criteria applicability and supersession, re-grounding after resume, and distinct fulfillment, delegation, graduation, subsumption and abandonment transitions. Keep selection and promotion order in orchestration. Demonstrate correct subgoal and root closure, including blocking closure on unverified integration or superseded evidence. Legacy goal views and graph persistence follow the committed state.
+
+- [ ] **T4-KL: Route capability execution and promotion through versioned contracts**
+  - **Depends on:** T4-KK.
+  - **DoD:** Adapt existing agents to versioned capability contracts, preserve strategy-owned selection and demonstrate interchangeable implementations. Exercise independent certification, promotion and revocation without changing kernel handlers. A newly registered capability can produce a candidate only through its granted scope and becomes eligible for live selection after promotion.
+
 ## Tier 5 — Quality / observability
 
 - [>] **T5-BZ: every agent's prompt is a list of components, each one appended by one loop -- first the evolution adapter's appended blocks, then the contracts' own blocks, for all contracts** (`agent/evolution/EvolutionLLMAdapter.evolve`, `protocol/*/*ProtocolContract.getUserPrompt`, the `*PromptBlock` classes, `protocol/PromptTokenBudget`) -- **filed 2026-11-19 (Opus 5.5) at the user's word: "I think it would be best to have all of those prompt components and then call them iteratively with append prompt block", two steps agreed, "if we touch the structure of the contract, it's probably best to also do it with the other contracts so that we can write a general mechanism for that, too."**

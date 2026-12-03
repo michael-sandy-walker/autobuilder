@@ -32,7 +32,7 @@ class LegacyJournalAcceptanceTest {
     @Test
     void commitsAcceptanceSynchronouslyAndDeduplicatesOnReopen() throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
-        var result = new LegacyJournalAcceptance(fixture.kernel()).record(fixture.candidate(), fixture.report());
+        var result = new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
         assertThat(result).isInstanceOf(SubmissionResult.Committed.class);
         long revision = ((SubmissionResult.Committed) result).revision();
         var reopened = new LegacyProjectKernel(fixture.files());
@@ -40,7 +40,7 @@ class LegacyJournalAcceptanceTest {
         assertThat(state.revision()).isEqualTo(revision);
         assertThat(state.mutations().get(new MutationId(fixture.candidate().id())).status())
                 .isEqualTo(MutationStatus.ACCEPTED);
-        assertThat(new LegacyJournalAcceptance(reopened).record(fixture.candidate(), fixture.report()))
+        assertThat(new LegacyJournalAcceptance(reopened, id -> activeRoot()).record(fixture.candidate(), fixture.report()))
                 .isInstanceOfSatisfying(SubmissionResult.Committed.class, retry -> {
                     assertThat(retry.duplicate()).isTrue();
                     assertThat(retry.revision()).isEqualTo(revision);
@@ -52,7 +52,7 @@ class LegacyJournalAcceptanceTest {
     @Test
     void staleBaseHasDurableEvidenceButNoAcceptance() throws Exception {
         var fixture = fixture("obsolete", BuildResult.COMPILE_OK);
-        var result = new LegacyJournalAcceptance(fixture.kernel()).record(fixture.candidate(), fixture.report());
+        var result = new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
         assertDenied(result, RejectionCode.STALE_ARTIFACT_VERSION);
         assertThat(fixture.kernel().open("root", "Objective").mutations()
                 .get(new MutationId(fixture.candidate().id())).status()).isEqualTo(MutationStatus.PROPOSED);
@@ -62,7 +62,7 @@ class LegacyJournalAcceptanceTest {
     @Test
     void failedProbeDoesNotGetAcceptedEvenWithAPassingPackageObservation() throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_ERROR);
-        var acceptance = new LegacyJournalAcceptance(fixture.kernel());
+        var acceptance = new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot());
         assertDenied(acceptance.record(fixture.candidate(), fixture.report()), RejectionCode.INSUFFICIENT_EVIDENCE);
         var before = fixture.kernel().open("root", "Objective").revision();
         assertDenied(acceptance.record(fixture.candidate(), fixture.report()), RejectionCode.INSUFFICIENT_EVIDENCE);
@@ -72,7 +72,7 @@ class LegacyJournalAcceptanceTest {
     @Test
     void matchesOnlyTheCompleteAcceptedContributionInTheSameOrALaterCycle() throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
-        var decision = (SubmissionResult.Committed) new LegacyJournalAcceptance(fixture.kernel())
+        var decision = (SubmissionResult.Committed) new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot())
                 .record(fixture.candidate(), fixture.report());
         var candidate = fixture.candidate();
         var observations = new LegacyCandidateObserver(fixture.files());
@@ -116,6 +116,32 @@ class LegacyJournalAcceptanceTest {
         var evidence = observations.storageDirectory().resolve("merge-kernel-contributors-" + staged.id() + ".json");
         return com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson.createMapper()
                 .readValue(evidence.toFile(), LegacyJournalContributors.Witness.class);
+    }
+
+    @Test
+    void importsGoalsPlannedSinceBootstrapAndRefusesAClosedLegacyGoal() throws Exception {
+        var fixture = fixture("baseline", BuildResult.COMPILE_OK);
+        var original = fixture.candidate();
+        var candidate = new LegacyCandidateObserver.Observation(original.id(), original.project(), "child",
+                original.legacyAttempt(), original.capturedAt(), original.baseRevisions(), original.changes(), null);
+        var child = new GoalEntity("child", "New subgoal", "planner", GoalType.SUBGOAL, "root");
+        var middle = new GoalEntity("middle", "Intermediate scope", "planner", GoalType.SUBGOAL, "root");
+        child.setParentId("middle");
+        var adapter = new LegacyJournalAcceptance(fixture.kernel(), Map.of("child", child, "middle", middle)::get);
+
+        assertThat(adapter.record(candidate, fixture.report())).isInstanceOf(SubmissionResult.Committed.class);
+        var state = fixture.kernel().open("root", "Objective");
+        var stored = state.mutations().get(new MutationId(candidate.id()));
+        assertThat(state.findGoal(stored.goalId()).orElseThrow().specification().objective())
+                .isEqualTo("New subgoal");
+        assertThat(state.goals()).hasSize(3);
+        child.markCompleted();
+        assertDenied(adapter.record(candidate, fixture.report()), RejectionCode.GOAL_NOT_ACTIVE);
+        assertThat(fixture.kernel().open("root", "Objective").revision()).isEqualTo(state.revision());
+    }
+
+    private static GoalEntity activeRoot() {
+        return new GoalEntity("root", "Objective", "system", GoalType.GOAL, null);
     }
 
     private static void assertDenied(SubmissionResult result, RejectionCode code) {

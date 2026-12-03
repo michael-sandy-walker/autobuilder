@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.capability.adapter;
 
+import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.kernel.KernelSubmissionService;
 import com.walpro.autobuilder.kernel.authority.AccessRequirement;
 import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
@@ -29,6 +31,7 @@ import com.walpro.autobuilder.kernel.event.EventId;
 import com.walpro.autobuilder.kernel.event.authority.ActorRegistered;
 import com.walpro.autobuilder.kernel.event.authority.AuthorityGranted;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
+import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
 import com.walpro.autobuilder.kernel.event.mutation.MutationEvaluationObserved;
 import com.walpro.autobuilder.kernel.handler.mutation.AcceptMutationHandler;
 import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
@@ -40,6 +43,8 @@ import com.walpro.autobuilder.kernel.persistence.ReplayingStateRepository;
 import com.walpro.autobuilder.kernel.state.KernelEventReducer;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
@@ -48,6 +53,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.function.Function;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -65,9 +72,16 @@ final class LegacyJournalAcceptance {
             new CapabilityId("autobuilder", "legacy-evolution"), new CapabilityVersion("1"));
 
     private final LegacyProjectKernel project;
+    private final Function<String, GoalEntity> liveGoals;
 
-    LegacyJournalAcceptance(LegacyProjectKernel project) {
+    @Autowired
+    LegacyJournalAcceptance(LegacyProjectKernel project, ObjectProvider<GoalPlannerService> goals) {
+        this(project, id -> goals.getObject().getGoalById(id));
+    }
+
+    LegacyJournalAcceptance(LegacyProjectKernel project, Function<String, GoalEntity> liveGoals) {
         this.project = project;
+        this.liveGoals = liveGoals;
     }
 
     SubmissionResult record(LegacyCandidateObserver.Observation candidate, Path report) throws IOException {
@@ -110,8 +124,11 @@ final class LegacyJournalAcceptance {
         var state = new ReplayingStateRepository(KernelSnapshot.empty(), journal, reducer);
 
         var snapshot = state.load();
+        if (!legacyGoalActive(candidate.legacyGoal())) {
+            return new SubmissionResult.Denied(Rejected.of(RejectionCode.GOAL_NOT_ACTIVE));
+        }
         if (journal.findCommand(observeCommand).isEmpty()) {
-            List<DomainEvent> payloads = new ArrayList<>();
+            List<DomainEvent> payloads = new ArrayList<>(newGoalScope(candidate, snapshot));
             if (!snapshot.actors().containsKey(evaluator)) {
                 payloads.add(new ActorRegistered(new Actor(evaluator, "Project mutation evaluator", ActorType.SERVICE,
                         Set.of(), true)));
@@ -149,6 +166,10 @@ final class LegacyJournalAcceptance {
                 new InvariantEngine(List.of(new AcceptMutationVersionInvariant())),
                 new RegisteredPolicyEngine(List.of()), List.of(new AcceptMutationHandler(
                         (pending, supporting, current, authority) -> {
+                            if (!legacyGoalActive(candidate.legacyGoal())) {
+                                return List.of(new Violation(RejectionCode.GOAL_NOT_ACTIVE,
+                                        "Legacy goal is no longer active", Map.of()));
+                            }
                             if (current.findEvidence(evidence.id()).filter(evidence::equals).isEmpty()
                                     || !evidence.subject().equals(new EvidenceSubject.MutationSubject(pending.id()))
                                     || !evidence.evaluatedVersions().equals(
@@ -164,4 +185,27 @@ final class LegacyJournalAcceptance {
                         evaluation.observedAt()), mutation, Set.of(evidence.id()), "Replayed observed evaluation"),
                 new AuthorityContext(evaluator, evaluation.observedAt(), "project-journal-evaluation"));
     }
+
+    private boolean legacyGoalActive(String id) {
+        var current = liveGoals.apply(id);
+        return current != null && current.getStatus() == com.walpro.autobuilder.goal.GoalStatus.ACTIVE;
+    }
+
+    /** Records parent descriptions first when planning created a goal after project bootstrap. */
+    private List<GoalCreated> newGoalScope(LegacyCandidateObserver.Observation candidate, KernelSnapshot snapshot)
+            throws IOException {
+        var ancestry = new ArrayList<GoalCreated>();
+        var visited = new HashSet<String>();
+        String id = candidate.legacyGoal();
+        while (id != null && !snapshot.containsGoal(new GoalId(scopedId(candidate.project(), "goal", id)))) {
+            var legacy = liveGoals.apply(id);
+            if (!visited.add(id) || legacy == null || !id.equals(legacy.getId())) {
+                throw new IOException("Cannot resolve legacy goal scope for " + candidate.legacyGoal());
+            }
+            ancestry.add(new GoalCreated(LegacyProjectImport.goal(candidate.project(), legacy)));
+            id = legacy.getParentId();
+        }
+        return ancestry.reversed();
+    }
+
 }

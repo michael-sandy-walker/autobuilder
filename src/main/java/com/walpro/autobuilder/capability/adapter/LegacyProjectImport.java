@@ -66,15 +66,8 @@ final class LegacyProjectImport {
         var authority = new ActorId(scopedId(project, "actor", "legacy-project-bootstrap"));
         var goals = new LinkedHashMap<GoalId, Goal>();
         for (var entry : legacyGoals) {
-            var id = goalId(project, entry.getId());
-            var parent = Optional.ofNullable(entry.getParentId()).map(value -> goalId(project, value));
-            var status = switch (entry.getStatus()) {
-                case ACTIVE -> GoalStatus.ACTIVE;
-                case COMPLETED -> GoalStatus.FULFILLED;
-                case GIVEN_UP -> GoalStatus.FAILED;
-                case SUBSUMED -> GoalStatus.CANCELLED;
-            };
-            goals.put(id, new Goal(id, parent, specification(entry.getDescription()), List.of(), List.of(), status));
+            var goal = goal(project, entry);
+            goals.put(goal.id(), goal);
         }
         var relationships = goals.values().stream().filter(goal -> goal.parentGoalId().isPresent())
                 .map(goal -> new GoalRelationship(goal.parentGoalId().orElseThrow(), goal.id(),
@@ -191,6 +184,18 @@ final class LegacyProjectImport {
                         payload, recordedAt));
             }
         }
+    }
+
+    static Goal goal(UUID project, GoalEntity entry) {
+        var id = goalId(project, entry.getId());
+        var parent = Optional.ofNullable(entry.getParentId()).map(value -> goalId(project, value));
+        var status = switch (entry.getStatus()) {
+            case ACTIVE -> GoalStatus.ACTIVE;
+            case COMPLETED -> GoalStatus.FULFILLED;
+            case GIVEN_UP -> GoalStatus.FAILED;
+            case SUBSUMED -> GoalStatus.CANCELLED;
+        };
+        return new Goal(id, parent, specification(entry.getDescription()), List.of(), List.of(), status);
     }
 
     private static GoalId goalId(UUID project, String legacyId) {

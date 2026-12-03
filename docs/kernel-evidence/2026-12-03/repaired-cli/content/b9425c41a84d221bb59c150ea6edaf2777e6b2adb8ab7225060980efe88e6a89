@@ -1,0 +1,101 @@
+package com.example;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class CsvFieldParser {
+
+    private final List<String> fields = new ArrayList<>();
+    private final StringBuilder current = new StringBuilder();
+    private boolean inQuotes = false;
+    private boolean fieldStarted = false;
+
+    public List<String> parseLine(String line) {
+        fields.clear();
+        current.setLength(0);
+        inQuotes = false;
+        fieldStarted = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (inQuotes) {
+                if (c == '"') {
+                    if (i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                        current.append('"');
+                        i++;
+                    } else {
+                        inQuotes = false;
+                    }
+                } else {
+                    current.append(c);
+                }
+            } else {
+                if (c == '"') {
+                    inQuotes = true;
+                    fieldStarted = true;
+                } else if (c == ',') {
+                    fields.add(current.toString());
+                    current.setLength(0);
+                    fieldStarted = false;
+                } else {
+                    current.append(c);
+                    fieldStarted = true;
+                }
+            }
+        }
+        fields.add(current.toString());
+        return fields;
+    }
+
+    public boolean isInQuotes() {
+        return inQuotes;
+    }
+
+    public void reset() {
+        fields.clear();
+        current.setLength(0);
+        inQuotes = false;
+        fieldStarted = false;
+    }
+
+    public void appendLine(String line) {
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (inQuotes) {
+                if (c == '"') {
+                    if (i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                        current.append('"');
+                        i++;
+                    } else {
+                        inQuotes = false;
+                    }
+                } else {
+                    current.append(c);
+                }
+            } else {
+                if (c == '"') {
+                    inQuotes = true;
+                    fieldStarted = true;
+                } else if (c == ',') {
+                    fields.add(current.toString());
+                    current.setLength(0);
+                    fieldStarted = false;
+                } else {
+                    current.append(c);
+                    fieldStarted = true;
+                }
+            }
+        }
+    }
+
+    public List<String> finishRow() {
+        fields.add(current.toString());
+        current.setLength(0);
+        inQuotes = false;
+        fieldStarted = false;
+        return new ArrayList<>(fields);
+    }
+
+    public void clearFields() {
+        fields.clear();
+    }
+}

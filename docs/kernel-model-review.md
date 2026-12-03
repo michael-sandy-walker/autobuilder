@@ -107,7 +107,7 @@ Filed or updated in `.claude-memory/roadmap.md`, "Kernel migration":
   package-check policy reviewed.
 - **`T4-KM` filed:** the write-ownership map the design asked for next. Every filesystem write,
   acceptance-state update, rollback, persistence operation and downstream reader, with its owner. Needed before
-  `T4-KG` and `T4-KJ`.
+  `T4-KG` and `T4-KJ`. Map written 2026-12-03: [kernel-write-ownership.md](kernel-write-ownership.md).
 - **`T4-KJ` note:** name the existing code that is deleted when publication moves to the kernel, and measure
   the line count and the number of paths through `EvaluationAgent` and `MergeAgent` before and after.
 

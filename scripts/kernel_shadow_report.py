@@ -9,6 +9,7 @@ from pathlib import Path
 
 def summarize(directory):
     counts = Counter()
+    compared_verdicts = Counter()
     unmatched = Counter()
     disagreements = []
     for path in sorted(directory.glob("coverage-*.json")):
@@ -32,6 +33,9 @@ def summarize(directory):
             unmatched["COMPARISON_MISMATCH"] += 1
             continue
         counts["compared"] += 1
+        compared_verdicts[row["legacyVerdict"]] += 1
+        if row.get("originalCandidateId") and row["originalCandidateId"] != row["candidateId"]:
+            counts["comparedAfterRepair"] += 1
         if decision["kernelAccepted"] == (decision["legacyVerdict"] == "ACCEPTED"):
             counts["agreements"] += 1
         else:
@@ -45,6 +49,8 @@ def summarize(directory):
             })
     return {
         **{key: counts[key] for key in ("evaluations", "evidenceRecorded", "compared", "agreements")},
+        "comparedByLegacyVerdict": dict(sorted(compared_verdicts.items())),
+        "comparedAfterRepair": counts["comparedAfterRepair"],
         "unmatched": dict(sorted(unmatched.items())),
         "disagreements": disagreements,
     }

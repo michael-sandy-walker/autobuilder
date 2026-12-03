@@ -20,14 +20,17 @@ class KernelShadowReportTest(unittest.TestCase):
             ]:
                 (directory / f"coverage-{id}.json").write_text(json.dumps({
                     **base, "evaluationId": evaluation, "reason": reason,
+                    "originalCandidateId": "before-repair" if evaluation == "agreeing" else "proposal",
+                    "legacyVerdict": "REJECTED" if evaluation == "agreeing" else "ACCEPTED",
                 }), encoding="utf-8")
             for id, candidate, accepted in [
                 ("different", "other", False),
                 ("matched", "proposal", False),
-                ("agreeing", "proposal", True),
+                ("agreeing", "proposal", False),
             ]:
                 (directory / f"comparison-{id}.json").write_text(json.dumps({
                     **base, "evaluationId": id, "candidateId": candidate,
+                    "legacyVerdict": "REJECTED" if id == "agreeing" else "ACCEPTED",
                     "kernelAccepted": accepted, "violations": [],
                 }), encoding="utf-8")
             report = summarize(directory)
@@ -36,6 +39,8 @@ class KernelShadowReportTest(unittest.TestCase):
         self.assertEqual(report["evidenceRecorded"], 4)
         self.assertEqual(report["compared"], 2)
         self.assertEqual(report["agreements"], 1)
+        self.assertEqual(report["comparedByLegacyVerdict"], {"ACCEPTED": 1, "REJECTED": 1})
+        self.assertEqual(report["comparedAfterRepair"], 1)
         self.assertEqual(report["unmatched"], {
             "CANDIDATE_UNMATCHED": 1, "COMPARISON_MISSING": 1, "COMPARISON_MISMATCH": 1,
         })

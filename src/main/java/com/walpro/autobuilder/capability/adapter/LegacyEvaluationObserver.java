@@ -86,13 +86,30 @@ public class LegacyEvaluationObserver {
         return null;
     }
 
+    public Optional<LegacyCandidateObserver.Observation> afterReprobe(
+            LegacyCandidateObserver.Observation original, CycleContextData context, ProbeResult probe
+    ) {
+        if (probe.untrackedBuildChanges() || probe.outcome().result() != BuildResult.COMPILE_OK) {
+            return Optional.empty();
+        }
+        try {
+            return candidates.observeReprobe(original, context, probe.rollbackPoint());
+        } catch (IOException | RuntimeException e) {
+            log.warn("Unable to capture repaired kernel candidate for cycle {}: {}", context.cycleName(), e.toString());
+            return Optional.empty();
+        }
+    }
+
     public Optional<UUID> record(
             LegacyCandidateObserver.Observation candidate, CycleContextData context, ProbeResult probe,
             EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict,
             TestRunGate.Delta testDelta
     ) {
-        if (probe == null || !probe.appliedFixes().isEmpty() || probe.outcome() == null
-                || !candidate.id().equals(context.kernelCandidateObservationId())) {
+        if (probe == null || probe.untrackedBuildChanges() || probe.outcome() == null) {
+            return Optional.empty();
+        }
+        UUID expectedOrigin = probe.appliedFixes().isEmpty() ? candidate.id() : candidate.priorCandidateId();
+        if (expectedOrigin == null || !expectedOrigin.equals(context.kernelCandidateObservationId())) {
             return Optional.empty();
         }
         var result = probe.outcome().result();

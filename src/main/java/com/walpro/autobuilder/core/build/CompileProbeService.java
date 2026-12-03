@@ -100,7 +100,13 @@ public class CompileProbeService {
      * extended snapshot covering both LLM and injector files when the second build cleared.
      */
     public record ProbeResult(BuildOutcome outcome, MergeRollbackPoint rollbackPoint, List<FixProposal> appliedFixes,
-                              PackageFragmentationCheck.Conflict fragmentationConflict, UUID kernelBuildCandidateId) {
+                              PackageFragmentationCheck.Conflict fragmentationConflict, UUID kernelBuildCandidateId,
+                              boolean untrackedBuildChanges) {
+        public ProbeResult(BuildOutcome outcome, MergeRollbackPoint rollbackPoint, List<FixProposal> appliedFixes,
+                           PackageFragmentationCheck.Conflict fragmentationConflict, UUID kernelBuildCandidateId) {
+            this(outcome, rollbackPoint, appliedFixes, fragmentationConflict, kernelBuildCandidateId, false);
+        }
+
         public ProbeResult(BuildOutcome outcome, MergeRollbackPoint rollbackPoint, List<FixProposal> appliedFixes,
                            PackageFragmentationCheck.Conflict fragmentationConflict) {
             this(outcome, rollbackPoint, appliedFixes, fragmentationConflict, null);
@@ -161,7 +167,7 @@ public class CompileProbeService {
                 fileService.getRootDir(), fileService.resolveSecurePath(context.outputPath()))) {
             var result = probe(context.withOutputPath(workspace.directory().toString()), allowInjection, true);
             return new ProbeResult(result.outcome(), null, result.appliedFixes(),
-                    result.fragmentationConflict(), result.kernelBuildCandidateId());
+                    result.fragmentationConflict(), result.kernelBuildCandidateId(), result.untrackedBuildChanges());
         } catch (IOException | RuntimeException e) {
             log.warn("Isolated compile probe could not run for {}: {}", context.cycleName(), e.toString());
             return new ProbeResult(BuildOutcome.skipped("isolated workspace could not be probed"), null);
@@ -293,6 +299,7 @@ public class CompileProbeService {
         // STEER, not GATE. Keep the mutation on disk (like COMPILE_OK) so main evolution proceeds and
         // tests can iterate; the outcome still carries the test stderr, which BuildResultPromptBlock
         // surfaces next cycle. The completion-edge gates are the backstop that tests really pass.
+        boolean untrackedBuildChanges = false;
         if (outcome.result() == BuildResult.COMPILE_ERROR
                 && TestOnlyCompileFailure.isTestOnly(outcome)) {
             // T4-BN-3 deterministic slice: the dominant test-only break is missing test deps
@@ -306,12 +313,12 @@ public class CompileProbeService {
             if (isolated) {
                 try {
                     CompileProbeWorkspace.validatePath(outputPath, "pom.xml");
-                    testDependencyEnsurer.ensureIn(outputPath);
+                    untrackedBuildChanges = testDependencyEnsurer.ensureIn(outputPath);
                 } catch (IOException e) {
                     log.debug("Skipping dependency steering in the probe workspace: {}", e.getMessage());
                 }
             } else {
-                testDependencyEnsurer.ensure();
+                untrackedBuildChanges = testDependencyEnsurer.ensure();
             }
 
             // T4-BN-3: a mutation consisting ONLY of test sources that themselves fail to compile
@@ -324,7 +331,7 @@ public class CompileProbeService {
             if (!stagedTestSourceBroken) {
                 log.info("T4-BN-2: probe failure is TEST-ONLY (main compiles) — keeping mutation, surfacing as steering");
                 observeResidual(context, outcome, List.of(), proposedFiles);
-                return new ProbeResult(outcome, rollbackPoint, List.of());
+                return new ProbeResult(outcome, rollbackPoint, List.of(), null, null, untrackedBuildChanges);
             }
             log.info("T4-BN-3: test-only mutation breaks its own staged test sources — gating instead of steering");
         }
@@ -339,14 +346,15 @@ public class CompileProbeService {
                 // residual — a solved-but-recurring fix the inner loop handles does not count as
                 // the dominant defect, and a green re-probe records its fixes as standing knowledge.
                 observeResidual(context, injected.outcome(), injected.appliedFixes(), proposedFiles);
-                return injected;
+                return new ProbeResult(injected.outcome(), injected.rollbackPoint(), injected.appliedFixes(),
+                        injected.fragmentationConflict(), injected.kernelBuildCandidateId(), untrackedBuildChanges);
             }
             // No fix or fix-write failed — restore so the working tree is clean for the next attempt.
             if (!isolated) {
                 mergeRollbackService.rollback(rollbackPoint, outputPath, fileService);
             }
             observeResidual(context, outcome, List.of(), proposedFiles);
-            return new ProbeResult(outcome, null, List.of(), null, kernelBuildCandidateId);
+            return new ProbeResult(outcome, null, List.of(), null, kernelBuildCandidateId, untrackedBuildChanges);
         }
 
         // COMPILE_OK (or TIMEOUT/SKIPPED): leave files on disk; caller decides what to do next.

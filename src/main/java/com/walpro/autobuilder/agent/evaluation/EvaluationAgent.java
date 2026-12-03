@@ -346,6 +346,10 @@ public class EvaluationAgent implements ExecutionAgent {
             // vs. the deterministic resolver chain.
             if (!probeResult.appliedFixes().isEmpty()) {
                 context = foldInjectorFixes(context, probeResult);
+                if (kernelCandidate != null) {
+                    kernelCandidate = kernelEvaluationObserver.afterReprobe(kernelCandidate, context, probeResult)
+                            .orElse(null);
+                }
             }
         }
 

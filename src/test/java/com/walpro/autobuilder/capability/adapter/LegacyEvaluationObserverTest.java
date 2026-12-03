@@ -5,6 +5,9 @@ import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
 import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
+import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
+import com.walpro.autobuilder.core.build.inject.FixProposal;
+import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
 import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeService.ProbeResult;
@@ -166,6 +169,43 @@ class LegacyEvaluationObserverTest {
         );
         assertThat(comparison.kernelAccepted()).isTrue();
         assertThat(comparison.disagrees()).isTrue();
+    }
+
+    @Test
+    void successfulReprobeGetsItsOwnManifestLinkedToTheOriginalCandidate() throws Exception {
+        var original = observer.beforeProbe(context).orElseThrow();
+        Files.writeString(project.resolve("output/file.txt"), "repaired");
+        Files.writeString(project.resolve("output/helper.txt"), "new helper");
+        var revised = context.withProjectDiff(new ProjectDiffResult(
+                null, Map.of("file.txt", "repaired", "helper.txt", "new helper"), Set.of()));
+        var rollback = new MergeRollbackPoint("cycle-1-probe",
+                Map.of("file.txt", "before", "helper.txt", ""), Set.of("helper.txt"));
+        var fixes = List.of(new FixProposal(
+                List.of(new FileMutation("file.txt", "repaired"), new FileMutation("helper.txt", "new helper")),
+                new InjectorFixRecord("test-repair", Kind.CANNOT_FIND_SYMBOL, "Helper",
+                        List.of("file.txt", "helper.txt"), "test fix")
+        ));
+        var probe = new ProbeResult(build, rollback, fixes);
+        var derived = observer.afterReprobe(original, revised, probe).orElseThrow();
+
+        assertThat(derived.id()).isNotEqualTo(original.id());
+        assertThat(derived.priorCandidateId()).isEqualTo(original.id());
+        assertThat(derived.changes().changes()).hasSize(2);
+        assertThat(observer.record(original, revised, probe, model, List.of(),
+                MutationAcceptanceState.ACCEPTED, null)).isEmpty();
+        var evaluationId = observer.record(derived, revised, probe, model, List.of(),
+                MutationAcceptanceState.ACCEPTED, null).orElseThrow();
+        var report = KernelPersistenceJson.createMapper().readValue(
+                project.resolve("meta/kernel-shadow/evaluation-" + evaluationId + ".json").toFile(),
+                LegacyEvaluationObserver.Observation.class);
+        assertThat(report.candidateId()).isEqualTo(derived.id());
+
+        var untracked = new ProbeResult(build, rollback, fixes, null, null, true);
+        assertThat(observer.afterReprobe(original, revised, untracked)).isEmpty();
+        Files.writeString(project.resolve("output/helper.txt"), "changed after build");
+        assertThat(observer.afterReprobe(original, revised, probe)).isEmpty();
+        assertThat(observer.record(derived, revised, probe, model, List.of(),
+                MutationAcceptanceState.ACCEPTED, null)).isEmpty();
     }
 
     private ProbeResult stagedProbe() {

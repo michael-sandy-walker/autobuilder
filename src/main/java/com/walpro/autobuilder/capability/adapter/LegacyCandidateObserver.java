@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChangeSet;
@@ -71,7 +72,7 @@ public class LegacyCandidateObserver {
         }
         var directory = storageDirectory();
         var project = UUID.nameUUIDFromBytes(root.toString().getBytes(UTF_8));
-        var actor = new ActorId(UUID.nameUUIDFromBytes((project + ":legacy-evolution").getBytes(UTF_8)));
+        var actor = evolutionObserver(project);
         var capture = new CandidateManifestCapture(new FileContentStore(directory.resolve("content")));
 
         var candidate = new LinkedHashMap<String, byte[]>();
@@ -98,8 +99,72 @@ public class LegacyCandidateObserver {
 
         return capture.capture(project, baseRevisions, candidate, actor, createdAt)
                 .map(changes -> new Observation(
-                        id, project, goal, context.lastAttemptId(), createdAt, baseRevisions, changes
+                        id, project, goal, context.lastAttemptId(), createdAt, baseRevisions, changes, null
                 ));
+    }
+
+    Optional<Observation> observeReprobe(
+            Observation original, CycleContextData context, MergeRollbackPoint rollback
+    ) throws IOException {
+        var diff = context.projectDiff();
+        if (diff == null || diff.changedFiles() == null || diff.deletedPaths() == null || rollback == null) {
+            return Optional.empty();
+        }
+        var paths = new TreeSet<>(diff.changedFiles().keySet());
+        paths.addAll(diff.deletedPaths());
+        if (!paths.equals(rollback.originalContents().keySet())) {
+            return Optional.empty();
+        }
+        var output = files.resolveSecurePath(context.outputPath()).toRealPath();
+        if (!output.startsWith(files.getRootDir().toRealPath())) {
+            return Optional.empty();
+        }
+
+        var directory = storageDirectory();
+        var store = new FileContentStore(directory.resolve("content"));
+        var capture = new CandidateManifestCapture(store);
+        var project = original.project();
+        var actor = evolutionObserver(project);
+        var at = Instant.now();
+        var base = new HashMap<String, ArtifactRevision>();
+        var staged = new HashMap<String, byte[]>();
+        for (String path : paths) {
+            capture.artifactId(project, path);
+            if (!rollback.newlyAddedPaths().contains(path)) {
+                byte[] originalBytes = rollback.originalContents().get(path).getBytes(UTF_8);
+                var revision = capture.captureBaseline(project, path, originalBytes, actor, at);
+                var prior = original.baseRevisions().get(path);
+                if (prior != null && !prior.reference().equals(revision.reference())) {
+                    return Optional.empty();
+                }
+                base.put(path, revision);
+            } else if (original.baseRevisions().containsKey(path)) {
+                return Optional.empty();
+            }
+            var actual = readFile(output, path);
+            if (diff.deletedPaths().contains(path)) {
+                if (actual.isPresent() || diff.changedFiles().containsKey(path)) {
+                    return Optional.empty();
+                }
+                continue;
+            }
+            if (actual.isEmpty() || !Arrays.equals(actual.get(), diff.changedFiles().get(path).getBytes(UTF_8))) {
+                return Optional.empty();
+            }
+            staged.put(path, actual.get());
+        }
+        var changes = capture.capture(project, base, staged, actor, at);
+        if (changes.isEmpty()) {
+            return Optional.empty();
+        }
+        var derived = new Observation(UUID.randomUUID(), project, original.legacyGoal(), original.legacyAttempt(),
+                at, base, changes.get(), original.id());
+        writeObservation(directory.resolve(derived.id() + ".json"), derived);
+        return Optional.of(derived);
+    }
+
+    private ActorId evolutionObserver(UUID project) {
+        return new ActorId(UUID.nameUUIDFromBytes((project + ":legacy-evolution").getBytes(UTF_8)));
     }
 
     public Optional<Observation> load(UUID id) throws IOException {
@@ -151,7 +216,7 @@ public class LegacyCandidateObserver {
 
     public record Observation(
             UUID id, UUID project, String legacyGoal, String legacyAttempt, Instant capturedAt,
-            Map<String, ArtifactRevision> baseRevisions, ArtifactChangeSet changes
+            Map<String, ArtifactRevision> baseRevisions, ArtifactChangeSet changes, UUID priorCandidateId
     ) {
         public Observation {
             baseRevisions = Map.copyOf(baseRevisions);

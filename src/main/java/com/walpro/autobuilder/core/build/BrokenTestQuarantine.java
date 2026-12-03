@@ -66,6 +66,18 @@ public class BrokenTestQuarantine implements CheckpointableState {
     @Setter
     private String fileBasePath;
 
+    @Setter
+    @Autowired(required = false)
+    private StagedTestTree stagedTests;
+
+    @Setter
+    @Autowired(required = false)
+    private PackageGate packageGate;
+
+    @Setter
+    @Autowired(required = false)
+    private ProtectedPaths protectedPaths;
+
     /** Consecutive closure visits blocked by test-confined compile errors, per root goal. */
     // T4-DQ: the per-root blocked-visit tally, which decides when a failing test stops
     // blocking merges. A rewind that kept a later tally would release the quarantine on visits
@@ -116,6 +128,7 @@ public class BrokenTestQuarantine implements CheckpointableState {
             return List.of();
         }
         Path workingDir = Path.of(buildExecutor.resolveWorkingDir(fileBasePath)).toAbsolutePath().normalize();
+        if (stagedTests != null) return quarantineVerified(workingDir, failureText, cycleId);
         List<String> moved = new ArrayList<>();
         for (String candidate : testSourcePathsIn(failureText)) {
             Path source = resolveInsideWorkingDir(workingDir, candidate);
@@ -139,6 +152,50 @@ public class BrokenTestQuarantine implements CheckpointableState {
                     moved.size(), visits, moved);
         }
         return moved;
+    }
+
+    private List<String> quarantineVerified(Path live, String failureText, String cycleId) {
+        if (packageGate == null) return List.of();
+        String cycle = cycleId == null ? "closure" : cycleId;
+        if (!Path.of(cycle).getFileName().toString().equals(cycle) || cycle.equals(".") || cycle.equals("..")) {
+            return List.of();
+        }
+        try {
+            Set<String> candidates = new LinkedHashSet<>();
+            for (String candidate : testSourcePathsIn(failureText)) {
+                Path source = resolveInsideWorkingDir(live, candidate);
+                if (source == null || !Files.isRegularFile(source)) continue;
+                String path = live.relativize(source).toString();
+                CompileProbeWorkspace.validatePath(live.toString(), path);
+                if (protectedPaths != null && protectedPaths.refuse("test quarantine", path)) continue;
+                candidates.add(path);
+            }
+            if (candidates.isEmpty()) return List.of();
+            var root = Path.of(fileBasePath).toAbsolutePath().normalize();
+            boolean verified = stagedTests.verifyAndPublish(live, cycle, "broken-test-quarantine",
+                    tree -> {
+                        for (var path : candidates) Files.delete(tree.resolve(path));
+                    },
+                    tree -> packageGate.verifyQuarantineIn(tree, cycle),
+                    tree -> {
+                        for (var path : candidates) {
+                            String relative = "quarantine/" + cycle + "/" + path;
+                            CompileProbeWorkspace.validatePath(root.toString(), relative);
+                            var target = root.resolve(relative);
+                            Files.createDirectories(target.getParent());
+                            var source = tree.resolve(path);
+                            if (Files.exists(target) && Files.mismatch(source, target) == -1) continue;
+                            Files.copy(source, target);
+                        }
+                    });
+            if (verified) {
+                log.info("Quarantined {} test source(s) after verifying packaging", candidates.size());
+                return List.copyOf(candidates);
+            }
+        } catch (IOException | RuntimeException e) {
+            log.warn("Could not verify or publish test quarantine: {}", e.toString());
+        }
+        return List.of();
     }
 
     /** Clears the visit count — call when a closure visit passes the gate. */

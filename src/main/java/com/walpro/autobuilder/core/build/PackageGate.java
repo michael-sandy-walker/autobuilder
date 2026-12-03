@@ -206,6 +206,17 @@ public class PackageGate {
         return packaged.buildResult() == BuildResult.COMPILE_OK && packaged.blocker().isEmpty();
     }
 
+    BuildOutcome verifyQuarantineIn(Path tree, String cycleId) {
+        if (!isLive()) return null;
+        var build = buildExecutor.executeIn(tree.toString(), cycleId, packageCommand);
+        return build.result() == BuildResult.COMPILE_OK && packageArtifactBlocker(tree.toString()).isEmpty()
+                ? build : null;
+    }
+
+    private Optional<String> packageArtifactBlocker(String tree) {
+        return verifyDeclaredEntryPointExists(tree).or(() -> verifyArchiveLaunchable(tree));
+    }
+
     /** Proposes and tests the closure dependency repair with the package command before replacing the POM. */
     public boolean repairTestDependency(String cycleId) {
         if (stagedPomRepair == null || !isLive()) return false;
@@ -296,13 +307,9 @@ public class PackageGate {
             if (outcome.result() != BuildResult.COMPILE_OK) {
                 return new PackageObservation(outcome.result(), Optional.empty(), repairedInput);
             }
-            Optional<String> declaredEntryPointFailure = verifyDeclaredEntryPointExists(tree);
-            if (declaredEntryPointFailure.isPresent()) {
-                return new PackageObservation(outcome.result(), declaredEntryPointFailure, repairedInput);
-            }
-            Optional<String> archiveFailure = verifyArchiveLaunchable(tree);
-            if (archiveFailure.isPresent()) {
-                return new PackageObservation(outcome.result(), archiveFailure, repairedInput);
+            var artifactFailure = packageArtifactBlocker(tree);
+            if (artifactFailure.isPresent()) {
+                return new PackageObservation(outcome.result(), artifactFailure, repairedInput);
             }
             // T4-BW's injection-wiring check is deliberately NOT part of this verdict — see
             // predictedStartupWiringFailure(). Everything above is a fact about the archive that

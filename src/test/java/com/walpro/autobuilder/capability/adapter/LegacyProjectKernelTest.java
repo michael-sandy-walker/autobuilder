@@ -11,12 +11,30 @@ import com.walpro.autobuilder.kernel.event.EventId;
 import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
+import com.walpro.autobuilder.core.build.BuildOutcome;
+import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.goal.GoalType;
+import com.walpro.autobuilder.kernel.domain.authority.ActorId;
+import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
+import com.walpro.autobuilder.kernel.domain.integration.*;
+import com.walpro.autobuilder.kernel.domain.mutation.*;
+import com.walpro.autobuilder.kernel.event.DomainEvent;
+import com.walpro.autobuilder.kernel.event.integration.IntegrationFailed;
+import com.walpro.autobuilder.kernel.event.integration.IntegrationStarted;
+import com.walpro.autobuilder.kernel.event.mutation.MutationAccepted;
+import com.walpro.autobuilder.kernel.persistence.FileContentStore;
+import com.walpro.autobuilder.kernel.state.KernelSnapshot;
+import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.Clock;
+import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -89,6 +107,105 @@ class LegacyProjectKernelTest {
         var otherKernel = new LegacyProjectKernel(new FileService(other.toString(), new ObjectMapper()));
         assertThatThrownBy(() -> otherKernel.open("root", "Objective"))
                 .isInstanceOf(java.io.IOException.class).hasMessageContaining("does not belong");
+    }
+
+    @Test
+    void importsObservedStateAndRecoversAReservedWriteFromTheProjectJournal() throws Exception {
+        var root = new GoalEntity("root", "Keep a balanced ledger", "planner", GoalType.GOAL, null);
+        var child = new GoalEntity("child", "Record an entry", "planner", GoalType.SUBGOAL, "root");
+        var output = Files.createDirectory(project.resolve("output"));
+        var liveFile = Files.writeString(output.resolve("Ledger.txt"), "baseline");
+        var files = new FileService(project.toString(), new ObjectMapper());
+        var observations = new LegacyCandidateObserver(files);
+        var observationPath = observations.storageDirectory();
+        var legacyStore = new FileContentStore(observationPath.resolve("content"));
+        var capture = new CandidateManifestCapture(legacyStore);
+        var actor = ActorId.random();
+        var at = Instant.EPOCH.plusSeconds(5);
+        var projectId = LegacyKernelIdentity.projectId(project.toRealPath());
+        var baseline = capture.captureBaseline(projectId, "Ledger.txt", Files.readAllBytes(liveFile), actor, at);
+        var changes = capture.capture(projectId, Map.of("Ledger.txt", baseline),
+                Map.of("Ledger.txt", "candidate".getBytes(java.nio.charset.StandardCharsets.UTF_8)), actor, at).orElseThrow();
+        var candidate = new LegacyCandidateObserver.Observation(UUID.randomUUID(), projectId, "child", "cycle-1",
+                at, Map.of("Ledger.txt", baseline), changes, null);
+        observations.writeObservation(observationPath.resolve(candidate.id() + ".json"), candidate);
+        var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), candidate.id(), "cycle-1", at,
+                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle-1"), null, List.of(),
+                MutationAcceptanceState.ACCEPTED, null, null);
+        observations.writeObservation(observationPath.resolve("evaluation-" + evaluation.id() + ".json"), evaluation);
+
+        files.writeFile("mutations/cycle-unwitnessed/meta.json", """
+                {"currentSubGoalId":"child","lastAttemptId":"unwitnessed","mutationState":"ACCEPTED"}
+                """);
+        var imported = newKernel().open("root", root.getDescription(), List.of(root, child));
+        var mutationId = new MutationId(candidate.id());
+        var evidenceId = new EvidenceId(evaluation.id());
+        var artifact = baseline.reference().id();
+        var rootId = new GoalId(LegacyKernelIdentity.scopedId(projectId, "goal", "root"));
+        var childId = new GoalId(LegacyKernelIdentity.scopedId(projectId, "goal", "child"));
+        assertThat(imported.revision()).isEqualTo(2);
+        assertThat(imported.hasIncompleteRequiredSubGoals(rootId)).isTrue();
+        assertThat(imported.mutations().get(mutationId).status()).isEqualTo(MutationStatus.PROPOSED);
+        var proposal = imported.mutations().get(mutationId).proposal();
+        assertThat(proposal.goalId()).isEqualTo(childId);
+        assertThat(imported.attempts()).containsKey(proposal.attemptId());
+        assertThat(imported.evidence()).containsKeys(evidenceId,
+                new EvidenceId(LegacyKernelIdentity.scopedId(projectId, "mutation-snapshot", "cycle-unwitnessed")));
+        assertThat(imported.attempts()).containsKey(new com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId(
+                LegacyKernelIdentity.scopedId(projectId, "attempt", "unwitnessed")));
+        assertThat(imported.mutations()).containsOnlyKeys(mutationId);
+        assertThat(imported.currentVersion(artifact)).contains(baseline.reference().version());
+
+        var path = project.resolve(LegacyProjectKernel.JOURNAL_PATH);
+        var journal = new FileEventJournal(path);
+        var integrationId = IntegrationId.random();
+        var reservation = new ArtifactReservation(artifact, integrationId, Optional.of(baseline.reference().version()),
+                actor, 4, at.plusSeconds(120));
+        var integration = new Integration(new IntegrationProposal(integrationId, Set.of(mutationId), changes, Set.of(evidenceId)),
+                IntegrationStatus.IN_PROGRESS, List.of(reservation), Map.of(), Optional.empty(), Optional.empty());
+        append(journal, 3, actor, at, new MutationAccepted(mutationId,
+                new MutationAcceptance(actor, Set.of(evidenceId), Set.of(), "Fixture acceptance", at)));
+        append(journal, 4, actor, at, new IntegrationStarted(integration));
+
+        var pending = newKernel().open("root", root.getDescription(), List.of(root, child));
+        assertThat(pending.revision()).isEqualTo(4);
+        assertThat(pending.hasPendingIntegrations(childId)).isTrue();
+        assertThat(pending.reservations()).containsEntry(artifact, reservation);
+
+        // Simulate interruption after the worker wrote the candidate but before it recorded completion.
+        Files.writeString(liveFile, "candidate");
+        append(journal, 5, actor, at, new IntegrationFailed(new IntegrationFailure(integrationId,
+                "interrupted", "Worker stopped during publication", Set.of(artifact), Optional.empty(), true, at)));
+        var restarted = newKernel().open("root", root.getDescription(), List.of(root, child));
+        assertThat(restarted.integrations().get(integrationId).status()).isEqualTo(IntegrationStatus.RECOVERY_REQUIRED);
+        assertThat(restarted.reservations()).containsEntry(artifact, reservation);
+        var importedEvent = (com.walpro.autobuilder.kernel.event.LegacyStateImported)
+                new FileEventJournal(path).readAfter(1, 1).getFirst().payload();
+        var persistedBaseline = Map.of(artifact, importedEvent.baseline().get("Ledger.txt"));
+        var content = new FileContentStore(path.getParent().resolve("content"));
+        var publisher = new FencedTreePublisher(output, new FileEventJournal(path), KernelSnapshot.empty(), content,
+                Clock.fixed(at.plusSeconds(1), ZoneOffset.UTC));
+        var stale = new FencedTreePublisher.WriteRequest(integrationId, actor, Map.of(artifact, 3L), persistedBaseline);
+        assertThatThrownBy(() -> publisher.restoreBaseline(stale)).isInstanceOf(java.io.IOException.class);
+        assertThat(liveFile).hasContent("candidate");
+        var request = new FencedTreePublisher.WriteRequest(integrationId, actor, Map.of(artifact, 4L), persistedBaseline);
+        var receipt = publisher.restoreBaseline(request);
+        publisher.corroborate(request, receipt, true);
+        assertThat(liveFile).hasContent("baseline");
+        var proof = new VerifiedExecutionReceipt(receipt, ActorId.random(), imported.attempts().get(proposal.attemptId()).capability(), at.plusSeconds(2));
+        append(journal, 6, actor, at, new com.walpro.autobuilder.kernel.event.integration.IntegrationRecovered(proof));
+        var recovered = newKernel().open("root", root.getDescription(), List.of(root, child));
+        assertThat(recovered.revision()).isEqualTo(6);
+        assertThat(recovered.integrations().get(integrationId).status()).isEqualTo(IntegrationStatus.ABORTED);
+        assertThat(recovered.reservations()).isEmpty();
+        assertThat(recovered.currentVersion(artifact)).contains(baseline.reference().version());
+        assertThatThrownBy(() -> publisher.restoreBaseline(request)).isInstanceOf(java.io.IOException.class);
+    }
+
+    private static void append(FileEventJournal journal, long sequence, ActorId actor, Instant at, DomainEvent event) {
+        var command = UUID.randomUUID();
+        journal.appendAtomically(command, sequence - 1, List.of(new EventEnvelope(EventId.random(), command, command,
+                Optional.empty(), sequence, 1, event.getClass().getSimpleName(), actor, at, event)));
     }
 
     private LegacyProjectKernel newKernel() {

@@ -796,7 +796,7 @@ public class CycleExecutor implements CheckpointableState {
         if (projectKernel != null && root != null && root.getStatus() == GoalStatus.ACTIVE
                 && rootDesc != null && !rootDesc.isBlank()) {
             try {
-                projectKernel.open(rootId, rootDesc);
+                projectKernel.open(rootId, rootDesc, goalPlannerService.getAllGoals());
             } catch (java.io.IOException | RuntimeException e) {
                 log.warn("Could not open the project kernel journal: {}", e.toString());
             }

@@ -16,6 +16,8 @@ import com.walpro.autobuilder.kernel.domain.mutation.Mutation;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
+import com.walpro.autobuilder.kernel.event.LegacyStateImported;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactType;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationStarted;
@@ -27,6 +29,7 @@ import com.walpro.autobuilder.kernel.event.mutation.MutationAccepted;
 import com.walpro.autobuilder.kernel.event.mutation.MutationProposed;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 
@@ -52,6 +55,9 @@ public final class KernelEventReducer {
                 }
                 var root = bootstrapped.rootGoal();
                 goals = Map.of(root.id(), root);
+            }
+            case LegacyStateImported imported -> {
+                return importLegacyState(snapshot, event.sequence(), imported);
             }
             case GoalCreated created -> {
                 goals = new HashMap<>(goals);
@@ -119,6 +125,29 @@ public final class KernelEventReducer {
         }
 
         return withState(snapshot, event.sequence(), goals, snapshot.artifacts(), mutations, integrations, reservations);
+    }
+
+    private KernelSnapshot importLegacyState(KernelSnapshot snapshot, long revision, LegacyStateImported imported) {
+        var goals = new HashMap<>(snapshot.goals());
+        imported.goals().forEach(goal -> goals.putIfAbsent(goal.id(), goal));
+        var relationships = new HashSet<>(snapshot.goalRelationships());
+        relationships.addAll(imported.relationships());
+        var artifacts = new HashMap<>(snapshot.artifacts());
+        var fileType = new ArtifactType("autobuilder", "project-file", 1);
+        imported.baseline().forEach((path, baseline) -> {
+            var ref = baseline.reference();
+            artifacts.putIfAbsent(ref.id(), new Artifact(ref.id(), fileType, path, Optional.of(ref.version()), Map.of()));
+        });
+        var attempts = new HashMap<>(snapshot.attempts());
+        imported.attempts().forEach(attempt -> attempts.putIfAbsent(attempt.id(), attempt));
+        var mutations = new HashMap<>(snapshot.mutations());
+        imported.proposals().forEach(proposal -> mutations.putIfAbsent(proposal.id(),
+                new Mutation(proposal, MutationStatus.PROPOSED, Optional.empty())));
+        var evidence = new HashMap<>(snapshot.evidence());
+        imported.evidence().forEach(observation -> evidence.putIfAbsent(observation.id(), observation));
+        return new KernelSnapshot(revision, goals, relationships, artifacts, mutations, evidence,
+                snapshot.verifications(), snapshot.assessments(), snapshot.integrations(), snapshot.reservations(),
+                snapshot.capabilities(), attempts, snapshot.actors(), snapshot.authorityGrants(), snapshot.activePolicies());
     }
 
     private KernelSnapshot resolveIntegration(

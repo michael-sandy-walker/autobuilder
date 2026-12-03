@@ -1,6 +1,8 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.core.build.FileRoleClassifier;
+import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.goal.Goal;
 import com.walpro.autobuilder.kernel.domain.goal.GoalId;
@@ -13,7 +15,7 @@ import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
 import com.walpro.autobuilder.kernel.persistence.ReplayingStateRepository;
 import com.walpro.autobuilder.kernel.state.KernelEventReducer;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -28,13 +30,28 @@ import static com.walpro.autobuilder.capability.adapter.LegacyKernelIdentity.sco
 
 /** Opens the journal used by a live legacy project during kernel migration. */
 @Component
-@RequiredArgsConstructor
 @ConditionalOnProperty(name = "autobuilder.kernel.project-journal-enabled", havingValue = "true")
 public class LegacyProjectKernel {
     static final String JOURNAL_PATH = "meta/kernel/project-events.json";
     private final FileService files;
+    private final LegacyProjectImport importer;
+
+    @Autowired
+    public LegacyProjectKernel(FileService files, FileRoleClassifier roles) {
+        this.files = files;
+        this.importer = new LegacyProjectImport(files, roles);
+    }
+
+    LegacyProjectKernel(FileService files) {
+        this(files, new FileRoleClassifier(new com.walpro.autobuilder.core.build.BuildToolProbeProperties()));
+    }
 
     public KernelSnapshot open(String legacyRootGoalId, String specification) throws IOException {
+        return open(legacyRootGoalId, specification, null);
+    }
+
+    public KernelSnapshot open(String legacyRootGoalId, String specification, List<GoalEntity> legacyGoals)
+            throws IOException {
         var root = files.getRootDir().toRealPath();
         var project = LegacyKernelIdentity.projectId(root);
         var path = root;
@@ -62,6 +79,19 @@ public class LegacyProjectKernel {
         if (!(first.payload() instanceof ProjectBootstrapped bootstrap) || !project.equals(bootstrap.projectId())) {
             throw new IOException("Kernel journal does not belong to this project");
         }
-        return new ReplayingStateRepository(KernelSnapshot.empty(), journal, new KernelEventReducer()).load();
+        var state = new ReplayingStateRepository(KernelSnapshot.empty(), journal, new KernelEventReducer());
+        var command = scopedId(project, "command", "import-legacy-state");
+        if (legacyGoals != null && journal.findCommand(command).isEmpty()) {
+            var revision = state.load().revision();
+            var at = Instant.now();
+            var imported = importer.capture(project, path.getParent(), legacyGoals, at);
+            journal.appendAtomically(command, revision, List.of(new EventEnvelope(
+                    new EventId(scopedId(project, "event", "legacy-state-imported")), command, project,
+                    Optional.empty(), revision + 1, 1, "LegacyStateImported", first.actor(), at, imported)));
+            if (journal.findCommand(command).isEmpty()) {
+                throw new IOException("Project journal changed while importing legacy state");
+            }
+        }
+        return state.load();
     }
 }

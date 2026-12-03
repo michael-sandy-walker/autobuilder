@@ -18,6 +18,8 @@ import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChange;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
+import com.walpro.autobuilder.kernel.domain.evidence.EvidenceSubject;
+import com.walpro.autobuilder.kernel.event.LegacyStateImported;
 import com.walpro.autobuilder.kernel.event.DomainEvent;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
@@ -42,6 +44,7 @@ public final class KernelPersistenceJson {
                 .addModule(new JavaTimeModule())
                 .addModule(artifactKeys())
                 .addMixIn(DomainEvent.class, StoredEvent.class)
+                .addMixIn(EvidenceSubject.class, StoredEvidenceSubject.class)
                 .addMixIn(ArtifactChange.class, StoredArtifactChange.class)
                 .build();
     }
@@ -65,6 +68,7 @@ public final class KernelPersistenceJson {
 
     @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "payloadType")
     @JsonSubTypes({
+            @JsonSubTypes.Type(value = LegacyStateImported.class, name = "LegacyStateImported"),
             @JsonSubTypes.Type(value = ProjectBootstrapped.class, name = "ProjectBootstrapped"),
             @JsonSubTypes.Type(value = GoalCreated.class, name = "GoalCreated"),
             @JsonSubTypes.Type(value = IntegrationStarted.class, name = "IntegrationStarted"),
@@ -76,6 +80,15 @@ public final class KernelPersistenceJson {
             @JsonSubTypes.Type(value = MutationAccepted.class, name = "MutationAccepted")
     })
     private interface StoredEvent {}
+
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "subjectType")
+    @JsonSubTypes({
+            @JsonSubTypes.Type(value = EvidenceSubject.ArtifactSubject.class, name = "artifact"),
+            @JsonSubTypes.Type(value = EvidenceSubject.MutationSubject.class, name = "mutation"),
+            @JsonSubTypes.Type(value = EvidenceSubject.GoalSubject.class, name = "goal"),
+            @JsonSubTypes.Type(value = EvidenceSubject.CapabilitySubject.class, name = "capability")
+    })
+    private interface StoredEvidenceSubject {}
 
     @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "changeType")
     @JsonSubTypes({

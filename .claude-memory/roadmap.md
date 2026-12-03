@@ -9723,11 +9723,13 @@ The phase labels below come from section 7 of the design discussion. The tickets
   - **Derived-test restoration:** The test gate restores accepted tests in a disposable copy and measures them there before publication. A compile failure leaves the live tree untouched. A fresh report allows publication of the accepted tests even when an assertion fails, and that assertion still blocks closure.
   - **Migration boundary:** T4-KH carries the recorded contributor identities into the durable kernel journal. T4-KJ moves publication to the kernel-authorized writer.
 
-- [~] **T4-KH: Bootstrap a durable kernel journal for a live project**
+- [x] **T4-KH: Bootstrap a durable kernel journal for a live project**
   - **Depends on:** T4-KA, T4-KB and T4-KE.
   - **DoD:** Replace per-comparison shadow seeds on the cutover path with one stable project journal and explicit bootstrap data. Map legacy goals, attempts, proposals, evidence and artifact revisions to stable identities. Reopen after interruption and recover the same revision, pending integrations and reservations. Keep legacy state readable during migration and define which stores become projections at cutover.
   - **Project bootstrap:** With `autobuilder.kernel.project-journal-enabled=true`, the first cycle with an active root goal records the initial goal and stable project identity in `meta/kernel/project-events.json`. Every reopen replays the same journal from an empty seed. Concurrent opens commit one bootstrap. The project identity uses the canonical project path, consistent with the existing candidate and merge records.
-  - **Remaining:** Import the goal tree, attempts, proposals, evidence and artifact revisions, then test recovery of pending integrations and reservations with the project journal. Legacy authority and the shadow comparison continue on their existing paths during this slice.
+  - **Legacy import:** An idempotent journal event imports the goal tree, published file revisions, archived candidate proposals, execution attempts and byte-linked evaluations. Older mutation snapshots retain their original bytes and attempt links as observations. A historical verdict without a captured revision cannot confer kernel acceptance. Archived Cashbook data imported 3 goals, 2 relationships, 5 revisions, 2 attempts, 2 proposals and 4 evidence records.
+  - **Recovery:** An interrupted-publication fixture reopens the project journal with its pending integration and reservation. The fenced writer rejects an older token, restores the recorded baseline with the current token, and replay releases the reservation after recovery.
+  - **Cutover:** T4-KI makes mutation verdicts available from the journal. Under T4-KJ, the live tree is the fenced materialization of committed artifact revisions, while mutation status and graph history become projections of kernel decisions. Neo4j goals and the GoalStack snapshot remain legacy-managed until T4-KK. The shadow comparisons remain observational.
 
 - [ ] **T4-KI: Make kernel mutation acceptance available within the same cycle**
   - **Depends on:** T4-KF and T4-KH.

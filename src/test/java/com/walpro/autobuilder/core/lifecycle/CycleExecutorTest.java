@@ -132,7 +132,9 @@ class CycleExecutorTest {
         stubIdentityPipeline();
         var files = new com.walpro.autobuilder.core.service.FileService(project.toString(),
                 new com.fasterxml.jackson.databind.ObjectMapper());
-        var kernel = new com.walpro.autobuilder.capability.adapter.LegacyProjectKernel(files);
+        var kernel = new com.walpro.autobuilder.capability.adapter.LegacyProjectKernel(files,
+                new com.walpro.autobuilder.core.build.FileRoleClassifier(
+                        new com.walpro.autobuilder.core.build.BuildToolProbeProperties()));
         cycleExecutor.setProjectKernel(kernel);
 
         cycleExecutor.runCycle(baseContext("cycle-1"));
@@ -140,7 +142,10 @@ class CycleExecutorTest {
 
         var journal = new com.walpro.autobuilder.kernel.persistence.FileEventJournal(
                 project.resolve("meta/kernel/project-events.json"));
-        assertThat(journal.readAfter(0, 10)).singleElement().satisfies(event ->
+        var entries = journal.readAfter(0, 10);
+        assertThat(entries).hasSize(2);
+        assertThat(entries.get(1).payload()).isInstanceOf(com.walpro.autobuilder.kernel.event.LegacyStateImported.class);
+        assertThat(entries.getFirst()).satisfies(event ->
                 assertThat(event.payload()).isInstanceOfSatisfying(
                         com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped.class, bootstrap -> {
                             assertThat(bootstrap.legacyRootGoalId()).isEqualTo("goal-root");

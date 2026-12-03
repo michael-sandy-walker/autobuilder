@@ -552,7 +552,7 @@
 - [~] `T4-KF` -- Establish shadow acceptance parity on representative runs (reopened 2026-12-03: archived disagreements unexplained)
 - [x] `T4-KM` -- Map who owns every write before moving any of them
 - [x] `T4-KG` -- Stage and verify the full merge synthesis before live writes
-- [~] `T4-KH` -- Bootstrap a durable kernel journal for a live project
+- [x] `T4-KH` -- Bootstrap a durable kernel journal for a live project
 - [ ] `T4-KN` -- Decide how staged merges handle what the in-place merge tolerated
 - [ ] `T4-KI` -- Make kernel mutation acceptance available within the same cycle
 - [ ] `T4-KJ` -- Route live publication through the kernel and fenced publisher

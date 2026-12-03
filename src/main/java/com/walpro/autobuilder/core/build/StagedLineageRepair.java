@@ -1,0 +1,64 @@
+package com.walpro.autobuilder.core.build;
+
+import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
+import com.walpro.autobuilder.core.merge.MergeRollbackService;
+import com.walpro.autobuilder.core.service.FileService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+
+/** Checks inherited-tree repairs before exposing them to the first cycle. */
+@Component
+@RequiredArgsConstructor
+@ConditionalOnProperty(name = "autobuilder.kernel.stage-merges", havingValue = "true")
+public class StagedLineageRepair {
+    private final FileService files;
+    private final FileRoleClassifier roles;
+    private final BuildExecutor builds;
+    private final StructuralTreeRepair structuralRepair;
+    private final MergeRollbackService publisher;
+    private final LegacyMergeObserver observer;
+
+    public void repair() throws IOException {
+        if (!builds.isEnabled()) return;
+        var root = files.getRootDir();
+        var live = files.resolveSecurePath("output");
+        CompileProbeWorkspace.validatePath(root.toString(), "output");
+        var baseline = CompileProbeWorkspace.inputDigests(live, roles);
+        try (var workspace = CompileProbeWorkspace.copy(root, live)) {
+            var tree = workspace.directory();
+            if (!baseline.equals(CompileProbeWorkspace.inputDigests(tree, roles))) return;
+            var repairs = structuralRepair.repairCandidate(workspace);
+            if (repairs.original().isEmpty()) return;
+            workspace.clearBuildOutputs(roles);
+            var inputs = CompileProbeWorkspace.inputDigests(tree, roles);
+            Map<String, String> originals = new LinkedHashMap<>();
+            Map<String, String> writes = new LinkedHashMap<>();
+            var newPaths = new LinkedHashSet<String>();
+            var deletions = new LinkedHashSet<String>();
+            for (var entry : repairs.original().entrySet()) {
+                var path = entry.getKey();
+                CompileProbeWorkspace.validatePath(tree.toString(), path);
+                originals.put(path, entry.getValue().orElse(""));
+                if (entry.getValue().isEmpty()) newPaths.add(path);
+                if (inputs.containsKey(path)) writes.put(path, Files.readString(tree.resolve(path)));
+                else deletions.add(path);
+            }
+            var build = builds.executeIn(tree.toString(), "lineage-resume-repair", null);
+            if (build.result() != BuildResult.COMPILE_OK || Thread.currentThread().isInterrupted()) return;
+            if (!inputs.equals(CompileProbeWorkspace.inputDigests(tree, roles))) return;
+            observer.recordVerifiedTreeRepair("lineage-resume", baseline, inputs, writes, deletions, build);
+            if (!baseline.equals(CompileProbeWorkspace.inputDigests(live, roles))) return;
+            for (var path : originals.keySet()) CompileProbeWorkspace.validatePath(live.toString(), path);
+            publisher.publishVerified(publisher.snapshot("lineage-resume-repair", originals, newPaths),
+                    live.toString(), files, writes, deletions);
+            structuralRepair.recordPublishedRelocations(repairs);
+        }
+    }
+}

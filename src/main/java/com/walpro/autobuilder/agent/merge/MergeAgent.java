@@ -666,26 +666,7 @@ public class MergeAgent implements ExecutionAgent {
     private void publishStaged(MergeRollbackPoint baseline, String outputPath, String mergeTree,
                                Map<String, String> writes, Set<String> deletions) throws IOException {
         verifyStagedChanges(baseline, outputPath, mergeTree, writes, deletions);
-        if (Thread.currentThread().isInterrupted()) {
-            throw new InterruptedIOException("Merge interrupted before publication");
-        }
-
-        Map<String, String> attempted = new LinkedHashMap<>();
-        try {
-            for (var entry : baseline.originalContents().entrySet()) {
-                var path = entry.getKey();
-                attempted.put(path, entry.getValue());
-                if (deletions.contains(path)) {
-                    fileService.deleteFile(outputPath + "/" + path);
-                } else {
-                    fileService.writeFile(outputPath + "/" + path, writes.get(path));
-                }
-            }
-        } catch (IOException e) {
-            var rollback = mergeRollbackService.snapshot(baseline.cycleId(), attempted, baseline.newlyAddedPaths());
-            mergeRollbackService.rollback(rollback, outputPath, fileService);
-            throw e;
-        }
+        mergeRollbackService.publishVerified(baseline, outputPath, fileService, writes, deletions);
     }
 
     /**

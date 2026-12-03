@@ -23,6 +23,31 @@ public class MergeRollbackService {
         return new MergeRollbackPoint(cycleId, new LinkedHashMap<>(capturedOriginals), new LinkedHashSet<>(newlyAddedPaths));
     }
 
+    /** Applies a verified change set and restores attempted paths if a write fails. */
+    public void publishVerified(MergeRollbackPoint baseline, String outputPath, FileService fileService,
+                                Map<String, String> writes, Set<String> deletions) throws IOException {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new java.io.InterruptedIOException("Merge interrupted before publication");
+        }
+
+        Map<String, String> attempted = new LinkedHashMap<>();
+        try {
+            for (var entry : baseline.originalContents().entrySet()) {
+                var path = entry.getKey();
+                attempted.put(path, entry.getValue());
+                if (deletions.contains(path)) {
+                    fileService.deleteFile(outputPath + "/" + path);
+                } else {
+                    fileService.writeFile(outputPath + "/" + path, writes.get(path));
+                }
+            }
+        } catch (IOException e) {
+            var rollback = snapshot(baseline.cycleId(), attempted, baseline.newlyAddedPaths());
+            rollback(rollback, outputPath, fileService);
+            throw e;
+        }
+    }
+
     public void rollback(MergeRollbackPoint point, String outputBasePath, FileService fileService) {
         rollback(point, outputBasePath, fileService, Set.of());
     }

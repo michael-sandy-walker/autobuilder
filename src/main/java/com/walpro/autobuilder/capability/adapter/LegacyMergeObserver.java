@@ -81,6 +81,24 @@ public class LegacyMergeObserver {
 
     public record VerifiedInputs(UUID stagedId, Map<String, String> inputs, BuildOutcome build, Instant verifiedAt) {}
 
+    public void recordVerifiedTreeRepair(String rule, Map<String, String> baseline, Map<String, String> inputs,
+                                         Map<String, String> writes, Set<String> deletions, BuildOutcome build)
+            throws IOException {
+        var directory = observations.storageDirectory();
+        var store = new FileContentStore(directory.resolve("content"));
+        Map<String, ContentReference> contents = new TreeMap<>();
+        for (var entry : writes.entrySet()) {
+            contents.put(entry.getKey(), store.store(new ByteArrayInputStream(entry.getValue().getBytes(UTF_8)),
+                    "application/octet-stream"));
+        }
+        observations.writeObservation(directory.resolve("tree-repair-verified-" + UUID.randomUUID() + ".json"),
+                new VerifiedTreeRepair(rule, baseline, inputs, contents, deletions, build, Instant.now()));
+    }
+
+    public record VerifiedTreeRepair(String rule, Map<String, String> baseline, Map<String, String> inputs,
+                                     Map<String, ContentReference> writes, Set<String> deletions, BuildOutcome build,
+                                     Instant verifiedAt) {}
+
     /** Records a standalone repair and the inputs that passed its package gate before the POM is replaced. */
     public void recordVerifiedBuildRepair(String cycle, String rule, String path, String before, String after,
                                           Map<String, String> baseline, Map<String, String> inputs, String command)

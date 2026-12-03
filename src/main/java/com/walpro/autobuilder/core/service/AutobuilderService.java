@@ -134,6 +134,10 @@ public class AutobuilderService implements CheckpointableState {
     @Autowired(required = false)
     @lombok.Setter
     private com.walpro.autobuilder.core.build.StructuralTreeRepair structuralTreeRepair;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.walpro.autobuilder.core.build.StagedLineageRepair stagedLineageRepair;
+
     /** T2-ES: the one home for injecting work items. Optional, as in every other caller. */
     @Setter
     @Autowired(required = false)
@@ -767,7 +771,8 @@ public class AutobuilderService implements CheckpointableState {
             String outputPath = fileService.resolveSecurePath("output").toString();
             log.info("T4-DR: continuing a lineage — checking the tree as found for structural "
                     + "findings the loop can already repair, before the first cycle.");
-            structuralTreeRepair.repairTree(outputPath);
+            if (stagedLineageRepair != null) stagedLineageRepair.repair();
+            else structuralTreeRepair.repairTree(outputPath);
         } catch (Exception e) {
             // Best-effort, exactly as on the merge path: a repair that cannot run must never stop
             // a run from starting.

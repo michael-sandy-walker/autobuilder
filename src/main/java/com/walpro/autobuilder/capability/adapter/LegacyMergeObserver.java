@@ -110,6 +110,7 @@ public class LegacyMergeObserver {
     public void recordPublication(String outputPath, Staged staged, Repaired repaired,
                                   Map<String, String> baseline, Map<String, String> verified) {
         if (journalPublication == null) return;
+        var paths = repaired == null ? staged.paths() : repaired.paths();
         try {
             var matchFile = observations.storageDirectory().resolve("merge-kernel-contributors-" + staged.id() + ".json");
             var matched = new HashMap<String, com.walpro.autobuilder.kernel.domain.mutation.MutationId>();
@@ -118,10 +119,16 @@ public class LegacyMergeObserver {
                         .readValue(matchFile.toFile(), LegacyJournalContributors.Witness.class);
                 witness.matched().forEach((cycle, contribution) -> matched.put(cycle, contribution.mutation()));
             }
-            journalPublication.record(observations, outputPath, staged,
-                    repaired == null ? staged.paths() : repaired.paths(), baseline, verified, matched);
+            journalPublication.record(observations, outputPath, staged, paths, baseline, verified, matched);
         } catch (IOException | RuntimeException e) {
             log.warn("Unable to record published revisions for merge {}: {}", staged.id(), e.toString());
+            try {
+                // The live write happened: let the journal follow it, leaving the contributors accepted on a stale base.
+                journalPublication.reconcile(observations, staged.project(), files.resolveSecurePath(outputPath).toRealPath(),
+                        paths, observations.legacyWriter(staged.project()));
+            } catch (IOException | RuntimeException again) {
+                log.warn("Unable to observe published files of merge {}: {}", staged.id(), again.toString());
+            }
         }
     }
 

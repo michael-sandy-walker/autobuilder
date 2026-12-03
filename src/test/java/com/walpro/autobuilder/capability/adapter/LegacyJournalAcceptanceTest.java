@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.service.FileService;
@@ -205,6 +206,68 @@ class LegacyJournalAcceptanceTest {
         assertThat(state.mutations().get(new MutationId(second.id())).status()).isEqualTo(MutationStatus.APPLIED);
         assertThat(state.currentVersion(firstRevision.id()).orElseThrow())
                 .isNotEqualTo(first.baseRevisions().get("Ledger.txt").reference().version());
+    }
+
+    @Test
+    void followsLiveWritesMadeOutsideTheJournalSoTheFileCanBeProposedAgain() throws Exception {
+        var fixture = fixture("baseline", BuildResult.COMPILE_OK);
+        var files = fixture.files();
+        var observer = new LegacyCandidateObserver(files);
+        org.springframework.test.util.ReflectionTestUtils.setField(observer, "journalPublication",
+                new LegacyJournalPublication(files, fixture.kernel()));
+        // A quarantine or restoration rewrites one file and removes another without telling the journal.
+        files.writeFile("output/Notes.txt", "kept");
+        files.writeFile("mutations/setup/Notes.txt", "edited");
+        var setup = observer.inspect(context("setup", List.of(new FileMutation("Notes.txt", "edited")), List.of()),
+                UUID.randomUUID(), Instant.now()).orElseThrow();
+        var notes = setup.baseRevisions().get("Notes.txt").reference();
+        assertThat(fixture.kernel().open("root", "Objective").currentVersion(notes.id())).contains(notes.version());
+        files.writeFile("output/Ledger.txt", "quarantined");
+        Files.delete(project.resolve("output/Notes.txt"));
+
+        files.writeFile("mutations/after/Ledger.txt", "repaired");
+        files.writeFile("mutations/after/Notes.txt", "again");
+        var candidate = observer.inspect(context("after", List.of(new FileMutation("Ledger.txt", "repaired"),
+                new FileMutation("Notes.txt", "again")), List.of()), UUID.randomUUID(), Instant.now()).orElseThrow();
+        var state = fixture.kernel().open("root", "Objective");
+        var ledger = candidate.baseRevisions().get("Ledger.txt").reference();
+        assertThat(state.currentVersion(ledger.id())).contains(ledger.version());
+        assertThat(candidate.baseRevisions()).doesNotContainKey("Notes.txt");
+        var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), candidate.id(), "after", Instant.now(),
+                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "after"), null, List.of(),
+                MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
+                "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
+        var report = observer.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");
+        observer.writeObservation(report, evaluation);
+        assertThat(new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot()).record(candidate, report))
+                .isInstanceOf(SubmissionResult.Committed.class);
+
+        long revision = fixture.kernel().open("root", "Objective").revision();
+        observer.inspect(context("after", List.of(new FileMutation("Ledger.txt", "repaired")), List.of()),
+                UUID.randomUUID(), Instant.now()).orElseThrow();
+        assertThat(fixture.kernel().open("root", "Objective").revision()).isEqualTo(revision);
+
+        // A publication whose record fails still leaves the journal following the live bytes.
+        var merges = new LegacyMergeObserver(files, observer);
+        org.springframework.test.util.ReflectionTestUtils.setField(merges, "journalPublication",
+                new LegacyJournalPublication(files, fixture.kernel()));
+        files.writeFile("output/Ledger.txt", "written by a repair the merge did not verify");
+        var staged = new LegacyMergeObserver.Staged(UUID.randomUUID(), candidate.project(), ActorId.random(), "after",
+                java.util.Set.of("after"), java.util.Set.of("Ledger.txt"), candidate.baseRevisions(),
+                java.util.Optional.of(candidate.changes()), Instant.now());
+        merges.recordPublication("output", staged, null, Map.of(),
+                Map.of("Ledger.txt", com.walpro.autobuilder.util.HashingUtils.hashSha256("repaired")));
+        var followed = fixture.kernel().open("root", "Objective");
+        assertThat(followed.currentVersion(ledger.id())).isPresent().get().isNotEqualTo(ledger.version());
+        assertThat(followed.mutations().get(new MutationId(candidate.id())).status()).isEqualTo(MutationStatus.ACCEPTED);
+    }
+
+    private static com.walpro.autobuilder.core.lifecycle.CycleContextData context(
+            String cycle, List<FileMutation> writes, List<String> deletions) {
+        return com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+                .cycleName(cycle).currentGoalId("root").lastAttemptId(cycle).outputPath("output")
+                .evolutionOutcome(new com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome(
+                        writes, deletions, "", "")).build();
     }
 
     @Test

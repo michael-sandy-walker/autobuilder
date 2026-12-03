@@ -19,6 +19,7 @@ import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.authority.ActorRegistered;
 import com.walpro.autobuilder.kernel.event.authority.AuthorityGranted;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeRejected;
+import com.walpro.autobuilder.kernel.event.mutation.LegacyLiveChangeObserved;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyMergePublished;
 import com.walpro.autobuilder.kernel.invariant.artifact.ArtifactBaseVersions;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChangeSet;
@@ -76,11 +77,13 @@ public final class KernelEventReducer {
                     mutations.put(id, mutation.withStatus(MutationStatus.REJECTED));
                 }
             }
+            case LegacyLiveChangeObserved observed -> {
+                requireCurrentAndUnreserved(observed.changes(), snapshot);
+                return withState(snapshot, event.sequence(), goals, applyChanges(snapshot.artifacts(), observed.changes()),
+                        mutations, integrations, reservations);
+            }
             case LegacyMergePublished published -> {
-                if (!ArtifactBaseVersions.validate(published.changes().changes(), snapshot).isEmpty()
-                        || published.changes().changes().stream().anyMatch(change -> snapshot.isReserved(change.artifactId()))) {
-                    throw new IllegalStateException("Legacy publication has stale or reserved artifacts");
-                }
+                requireCurrentAndUnreserved(published.changes(), snapshot);
                 var matched = new HashMap<>(mutations);
                 for (var id : published.matchedMutations().values()) {
                     var mutation = matched.get(id);
@@ -282,6 +285,13 @@ public final class KernelEventReducer {
             mutations.put(id, mutation.withStatus(status));
         }
         return mutations;
+    }
+
+    private static void requireCurrentAndUnreserved(ArtifactChangeSet changes, KernelSnapshot snapshot) {
+        if (!ArtifactBaseVersions.validate(changes.changes(), snapshot).isEmpty()
+                || changes.changes().stream().anyMatch(change -> snapshot.isReserved(change.artifactId()))) {
+            throw new IllegalStateException("Legacy live change has stale or reserved artifacts");
+        }
     }
 
     private Map<ArtifactId, Artifact> applyChanges(Map<ArtifactId, Artifact> current, ArtifactChangeSet changes) {

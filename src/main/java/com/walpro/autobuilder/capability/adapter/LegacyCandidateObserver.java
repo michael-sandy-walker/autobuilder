@@ -4,6 +4,7 @@ import com.walpro.autobuilder.core.init.RunIdentityService;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChangeSet;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
@@ -102,6 +103,9 @@ public class LegacyCandidateObserver {
             candidate.remove(deletion);
         }
 
+        if (journalPublication != null) {
+            journalPublication.reconcile(this, project, output, paths, legacyWriter(project));
+        }
         var current = publishedRevisions(project);
         var baseRevisions = new HashMap<String, ArtifactRevision>();
         for (String path : paths) {
@@ -187,13 +191,13 @@ public class LegacyCandidateObserver {
         return Optional.of(derived);
     }
 
-    private Map<com.walpro.autobuilder.kernel.domain.artifact.ArtifactId, ArtifactRevision> publishedRevisions(UUID project)
+    private Map<ArtifactId, ArtifactRevision> publishedRevisions(UUID project)
             throws IOException {
         return journalPublication == null ? Map.of() : journalPublication.currentRevisions(project);
     }
 
     private ArtifactRevision usePublishedRevision(
-            Map<com.walpro.autobuilder.kernel.domain.artifact.ArtifactId, ArtifactRevision> current,
+            Map<ArtifactId, ArtifactRevision> current,
             ArtifactRevision captured, String path) throws IOException {
         if (journalPublication == null) return captured;
         var published = current.get(captured.reference().id());
@@ -201,6 +205,11 @@ public class LegacyCandidateObserver {
             throw new IOException("Published file differs from its journal revision at " + path);
         }
         return published;
+    }
+
+    /** The actor recorded for live changes made by legacy writers outside a staged merge. */
+    ActorId legacyWriter(UUID project) {
+        return new ActorId(UUID.nameUUIDFromBytes((project + ":legacy-writer").getBytes(UTF_8)));
     }
 
     private ActorId evolutionObserver(UUID project) {

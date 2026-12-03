@@ -39,6 +39,9 @@ public class LegacyMergeObserver {
     private final FileService files;
     private final LegacyCandidateObserver observations;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private LegacyJournalContributors journalContributors;
+
     public LegacyMergeObserver(FileService files, LegacyCandidateObserver observations) {
         this.files = files;
         this.observations = observations;
@@ -65,6 +68,14 @@ public class LegacyMergeObserver {
         if (contributions.isEmpty()) throw new IOException("Staged merge has no contributing proposals");
         var manifest = new Manifest(staged.id(), baseline, candidate, contributions);
         observations.writeObservation(directory.resolve("merge-manifest-" + staged.id() + ".json"), manifest);
+        if (journalContributors != null) {
+            try {
+                observations.writeObservation(directory.resolve("merge-kernel-contributors-" + staged.id() + ".json"),
+                        journalContributors.match(staged, manifest));
+            } catch (IOException | RuntimeException e) {
+                log.warn("Unable to match staged merge {} to committed journal decisions: {}", staged.id(), e.toString());
+            }
+        }
     }
 
     /** Records the gate and the exact input tree approved by it before publication begins. */

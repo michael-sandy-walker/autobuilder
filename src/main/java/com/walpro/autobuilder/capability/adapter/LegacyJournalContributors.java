@@ -1,0 +1,117 @@
+package com.walpro.autobuilder.capability.adapter;
+
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactReference;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
+import com.walpro.autobuilder.kernel.domain.content.ContentReference;
+import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
+import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
+import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
+import com.walpro.autobuilder.kernel.event.mutation.MutationAccepted;
+import com.walpro.autobuilder.kernel.event.mutation.MutationEvaluationObserved;
+import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
+import com.walpro.autobuilder.kernel.invariant.artifact.ArtifactBaseVersions;
+import com.walpro.autobuilder.kernel.state.KernelEventReducer;
+import com.walpro.autobuilder.kernel.state.KernelSnapshot;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+@Component
+@ConditionalOnExpression("${autobuilder.kernel.project-journal-enabled:false} and ${autobuilder.kernel.shadow-enabled:false}")
+final class LegacyJournalContributors {
+    private final LegacyProjectKernel project;
+
+    LegacyJournalContributors(LegacyProjectKernel project) {
+        this.project = project;
+    }
+
+    /** Resolves complete contributions at a single journal revision, independent of legacy verdict flags. */
+    Witness match(LegacyMergeObserver.Staged staged, LegacyMergeObserver.Manifest manifest) throws IOException {
+        var reducer = new KernelEventReducer();
+        var state = KernelSnapshot.empty();
+        var observations = new HashMap<EvidenceId, MutationEvaluationObserved>();
+        var decisions = new HashMap<MutationId, Long>();
+        for (var event : project.journal().readAfter(0, Integer.MAX_VALUE)) {
+            if (event.payload() instanceof ProjectBootstrapped bootstrap
+                    && !staged.project().equals(bootstrap.projectId())) {
+                throw new IOException("Staged merge belongs to a different project");
+            }
+            state = reducer.apply(state, event);
+            if (event.payload() instanceof MutationEvaluationObserved observed) {
+                observations.put(observed.evidence().id(), observed);
+            }
+            if (event.payload() instanceof MutationAccepted accepted) {
+                decisions.put(accepted.mutationId(), event.sequence());
+            }
+        }
+        var matched = new HashMap<String, AcceptedContribution>();
+        var ambiguous = new HashSet<String>();
+        for (var mutation : state.mutations().values()) {
+            if (mutation.status() != MutationStatus.ACCEPTED || !decisions.containsKey(mutation.id())
+                    || !ArtifactBaseVersions.validate(mutation.changes(), state).isEmpty()) continue;
+            for (var evidenceId : mutation.acceptance().orElseThrow().supportingEvidence()) {
+                var observed = observations.get(evidenceId);
+                if (observed == null || !mutation.id().equals(observed.proposal().id())) continue;
+                var cycle = observed.legacyCycle();
+                var contribution = manifest.contributions().get(cycle);
+                if (contribution == null || !matches(staged, manifest, observed, contribution)) continue;
+                var accepted = new AcceptedContribution(mutation.id(), evidenceId, decisions.get(mutation.id()));
+                var prior = matched.putIfAbsent(cycle, accepted);
+                if (prior != null && !prior.equals(accepted)) ambiguous.add(cycle);
+            }
+        }
+        ambiguous.forEach(matched::remove);
+        var unmatched = new HashSet<>(manifest.contributions().keySet());
+        unmatched.removeAll(matched.keySet());
+        return new Witness(state.revision(), Map.copyOf(matched), Set.copyOf(unmatched));
+    }
+
+    private boolean matches(LegacyMergeObserver.Staged staged, LegacyMergeObserver.Manifest manifest,
+                            MutationEvaluationObserved observed, LegacyMergeObserver.Contribution actual) {
+        var paths = new HashMap<ArtifactId, String>();
+        actual.writes().keySet().forEach(path -> paths.put(artifact(staged, path), path));
+        actual.deletions().forEach(path -> paths.put(artifact(staged, path), path));
+        if (paths.size() != observed.proposal().changeSet().changes().size()) return false;
+        for (var change : observed.proposal().changeSet().changes()) {
+            var path = paths.get(change.artifactId());
+            if (path == null) return false;
+            boolean matches = switch (change) {
+                case ArtifactCreation creation -> !manifest.baseline().containsKey(path)
+                        && sameContent(actual.writes().get(path), creation.candidate().content());
+                case ArtifactModification modification -> baseMatches(manifest, observed, path, modification.base())
+                        && sameContent(actual.writes().get(path), modification.candidate().content());
+                case ArtifactDeletion deletion -> actual.deletions().contains(path)
+                        && baseMatches(manifest, observed, path, deletion.base());
+            };
+            if (!matches) return false;
+        }
+        return true;
+    }
+
+    private static ArtifactId artifact(
+            LegacyMergeObserver.Staged staged, String path) {
+        return CandidateManifestCapture.artifactIdentity(staged.project(), path);
+    }
+
+    private static boolean baseMatches(LegacyMergeObserver.Manifest manifest, MutationEvaluationObserved observed,
+                                       String path, ArtifactReference expected) {
+        var base = observed.baseline().get(path);
+        return base != null && expected.equals(base.reference())
+                && base.content().digest().value().equals(manifest.baseline().get(path));
+    }
+
+    private static boolean sameContent(ContentReference actual, ContentReference expected) {
+        return actual != null && actual.id().equals(expected.id()) && actual.sizeBytes() == expected.sizeBytes();
+    }
+
+    record AcceptedContribution(MutationId mutation, EvidenceId evidence, long acceptanceRevision) {}
+    record Witness(long journalRevision, Map<String, AcceptedContribution> matched, Set<String> unmatched) {}
+}

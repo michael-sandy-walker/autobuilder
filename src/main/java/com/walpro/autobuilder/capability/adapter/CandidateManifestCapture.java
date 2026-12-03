@@ -45,6 +45,10 @@ public final class CandidateManifestCapture {
     }
 
     public ArtifactId artifactId(UUID projectId, String relativePath) {
+        return artifactIdentity(projectId, relativePath);
+    }
+
+    static ArtifactId artifactIdentity(UUID projectId, String relativePath) {
         requireCanonicalPath(relativePath);
         var name = Objects.requireNonNull(projectId) + "\n" + relativePath;
         return new ArtifactId(UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)));
@@ -120,7 +124,7 @@ public final class CandidateManifestCapture {
         }
     }
 
-    private void requireCanonicalPath(String relativePath) {
+    private static void requireCanonicalPath(String relativePath) {
         var path = Path.of(relativePath);
         if (relativePath.isBlank() || relativePath.indexOf('\\') >= 0 || path.isAbsolute()
                 || path.startsWith("..") || relativePath.equals(".")

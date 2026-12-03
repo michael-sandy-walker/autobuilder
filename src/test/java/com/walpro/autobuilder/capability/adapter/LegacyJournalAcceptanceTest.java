@@ -69,6 +69,55 @@ class LegacyJournalAcceptanceTest {
         assertThat(fixture.kernel().open("root", "Objective").revision()).isEqualTo(before);
     }
 
+    @Test
+    void matchesOnlyTheCompleteAcceptedContributionInTheSameOrALaterCycle() throws Exception {
+        var fixture = fixture("baseline", BuildResult.COMPILE_OK);
+        var decision = (SubmissionResult.Committed) new LegacyJournalAcceptance(fixture.kernel())
+                .record(fixture.candidate(), fixture.report());
+        var candidate = fixture.candidate();
+        var observations = new LegacyCandidateObserver(fixture.files());
+        var merges = new LegacyMergeObserver(fixture.files(), observations);
+        org.springframework.test.util.ReflectionTestUtils.setField(merges, "journalContributors",
+                new LegacyJournalContributors(fixture.kernel()));
+        var baseline = Map.of("Ledger.txt", candidate.baseRevisions().get("Ledger.txt").content().digest().value());
+        var writes = Map.of("cycle", Map.of("Ledger.txt", "candidate"));
+        var sameCycle = staged(candidate, "cycle");
+        merges.recordManifest(sameCycle, baseline, Map.of(), writes, Map.of());
+        var same = readWitness(observations, sameCycle);
+        assertThat(same.unmatched()).isEmpty();
+        assertThat(same.matched().get("cycle").acceptanceRevision()).isEqualTo(decision.revision());
+
+        var reopened = new LegacyProjectKernel(fixture.files());
+        org.springframework.test.util.ReflectionTestUtils.setField(merges, "journalContributors",
+                new LegacyJournalContributors(reopened));
+        var later = staged(candidate, "later-cycle");
+        merges.recordManifest(later, baseline, Map.of(), writes, Map.of());
+        assertThat(readWitness(observations, later)).isEqualTo(same);
+
+        var changed = staged(candidate, "changed-cycle");
+        merges.recordManifest(changed, baseline, Map.of(), Map.of("cycle", Map.of("Ledger.txt", "altered")), Map.of());
+        assertThat(readWitness(observations, changed).unmatched()).containsExactly("cycle");
+        var stale = staged(candidate, "stale-cycle");
+        merges.recordManifest(stale, Map.of("Ledger.txt", "obsolete"), Map.of(), writes, Map.of());
+        assertThat(readWitness(observations, stale).unmatched()).containsExactly("cycle");
+        var extra = staged(candidate, "extra-cycle");
+        merges.recordManifest(extra, baseline, Map.of(), writes, Map.of("cycle", java.util.Set.of("Other.txt")));
+        assertThat(readWitness(observations, extra).unmatched()).containsExactly("cycle");
+    }
+
+    private static LegacyMergeObserver.Staged staged(LegacyCandidateObserver.Observation candidate, String mergeCycle) {
+        return new LegacyMergeObserver.Staged(UUID.randomUUID(), candidate.project(), ActorId.random(), mergeCycle,
+                java.util.Set.of("cycle"), java.util.Set.of("Ledger.txt"), candidate.baseRevisions(),
+                java.util.Optional.of(candidate.changes()), Instant.now());
+    }
+
+    private static LegacyJournalContributors.Witness readWitness(
+            LegacyCandidateObserver observations, LegacyMergeObserver.Staged staged) throws Exception {
+        var evidence = observations.storageDirectory().resolve("merge-kernel-contributors-" + staged.id() + ".json");
+        return com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson.createMapper()
+                .readValue(evidence.toFile(), LegacyJournalContributors.Witness.class);
+    }
+
     private static void assertDenied(SubmissionResult result, RejectionCode code) {
         assertThat(result).isInstanceOfSatisfying(SubmissionResult.Denied.class, denied ->
                 assertThat(denied.rejection().violations()).anyMatch(violation -> violation.code() == code));

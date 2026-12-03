@@ -20,6 +20,8 @@ import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -228,7 +230,7 @@ class LegacyEvaluationObserverTest {
     @Test
     void retainsCoverageForAnEvaluationWithoutAMatchingCandidate() throws Exception {
         observer.recordDecision(null, context, stagedProbe(), model, List.of(),
-                MutationAcceptanceState.REJECTED, null);
+                MutationAcceptanceState.REJECTED, null, null);
 
         try (var files = Files.list(project.resolve("meta/kernel-shadow"))) {
             var coverage = files.filter(path -> path.getFileName().toString().startsWith("coverage-"))
@@ -239,6 +241,33 @@ class LegacyEvaluationObserverTest {
             assertThat(row.originalCandidateId()).isEqualTo(context.kernelCandidateObservationId());
             assertThat(row.evaluationId()).isNull();
             assertThat(row.reason()).isEqualTo(LegacyEvaluationObserver.CoverageReason.CANDIDATE_UNMATCHED);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(LegacyEvaluationObserver.GateStatus.class)
+    void onlyAWitnessedGatePassSupportsAcceptance(LegacyEvaluationObserver.GateStatus status) throws Exception {
+        var candidate = observer.beforeProbe(context).orElseThrow();
+        assertThat(observer.matchesStagedCandidate(candidate, context)).isFalse();
+        Files.writeString(project.resolve("output/file.txt"), "after");
+        assertThat(observer.matchesStagedCandidate(candidate, context)).isTrue();
+        var rejected = new EvaluationOutcome(0.35, MutationAcceptanceState.REJECTED,
+                GoalProgressState.NOT_EVALUATED, "model opinion", null);
+        var gate = new LegacyEvaluationObserver.OriginatingGateObservation("package-gate", status, null);
+        boolean passed = status == LegacyEvaluationObserver.GateStatus.PASSED;
+        observer.recordDecision(candidate, context, stagedProbe(), rejected, List.of(),
+                passed ? MutationAcceptanceState.ACCEPTED : MutationAcceptanceState.REJECTED, null, gate);
+
+        try (var files = Files.list(project.resolve("meta/kernel-shadow"))) {
+            var report = files.filter(path -> path.getFileName().toString().startsWith("evaluation-"))
+                    .findFirst().orElseThrow();
+            var mapper = KernelPersistenceJson.createMapper();
+            var evidence = mapper.readValue(report.toFile(), LegacyEvaluationObserver.Observation.class);
+            var comparison = mapper.readValue(report.resolveSibling("comparison-" + evidence.id() + ".json").toFile(),
+                    LegacyShadowAcceptance.Comparison.class);
+            assertThat(evidence.originatingGate()).isEqualTo(gate);
+            assertThat(comparison.kernelAccepted()).isEqualTo(passed);
+            assertThat(comparison.disagrees()).isFalse();
         }
     }
 

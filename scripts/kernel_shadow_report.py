@@ -10,6 +10,7 @@ from pathlib import Path
 def summarize(directory):
     counts = Counter()
     compared_verdicts = Counter()
+    originating_gates = Counter()
     unmatched = Counter()
     disagreements = []
     for path in sorted(directory.glob("coverage-*.json")):
@@ -36,6 +37,9 @@ def summarize(directory):
         compared_verdicts[row["legacyVerdict"]] += 1
         if row.get("originalCandidateId") and row["originalCandidateId"] != row["candidateId"]:
             counts["comparedAfterRepair"] += 1
+        gate = originating_gate(directory, evaluation, row["candidateId"])
+        if gate:
+            originating_gates[f'{gate["gate"]}:{gate["status"]}'] += 1
         if decision["kernelAccepted"] == (decision["legacyVerdict"] == "ACCEPTED"):
             counts["agreements"] += 1
         else:
@@ -45,15 +49,26 @@ def summarize(directory):
                 "evaluationId": evaluation,
                 "legacyVerdict": decision["legacyVerdict"],
                 "kernelAccepted": decision["kernelAccepted"],
+                "originatingGate": gate,
                 "violations": decision["violations"],
             })
     return {
         **{key: counts[key] for key in ("evaluations", "evidenceRecorded", "compared", "agreements")},
         "comparedByLegacyVerdict": dict(sorted(compared_verdicts.items())),
         "comparedAfterRepair": counts["comparedAfterRepair"],
+        "comparedByOriginatingGate": dict(sorted(originating_gates.items())),
         "unmatched": dict(sorted(unmatched.items())),
         "disagreements": disagreements,
     }
+
+
+def originating_gate(directory, evaluation, candidate):
+    report = directory / f"evaluation-{evaluation}.json"
+    if report.is_file():
+        evidence = json.loads(report.read_text(encoding="utf-8"))
+        if evidence["id"] == evaluation and evidence["candidateId"] == candidate:
+            return evidence.get("originatingGate")
+    return None
 
 
 def main():

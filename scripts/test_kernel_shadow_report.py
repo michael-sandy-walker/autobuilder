@@ -33,6 +33,14 @@ class KernelShadowReportTest(unittest.TestCase):
                     "legacyVerdict": "REJECTED" if id == "agreeing" else "ACCEPTED",
                     "kernelAccepted": accepted, "violations": [],
                 }), encoding="utf-8")
+            (directory / "evaluation-matched.json").write_text(json.dumps({
+                "id": "matched", "candidateId": "proposal",
+                "originatingGate": {"gate": "package-gate", "status": "UNVERIFIED"},
+            }), encoding="utf-8")
+            (directory / "evaluation-agreeing.json").write_text(json.dumps({
+                "id": "agreeing", "candidateId": "other-proposal",
+                "originatingGate": {"gate": "package-gate", "status": "FAILED"},
+            }), encoding="utf-8")
             report = summarize(directory)
 
         self.assertEqual(report["evaluations"], 5)
@@ -41,10 +49,12 @@ class KernelShadowReportTest(unittest.TestCase):
         self.assertEqual(report["agreements"], 1)
         self.assertEqual(report["comparedByLegacyVerdict"], {"ACCEPTED": 1, "REJECTED": 1})
         self.assertEqual(report["comparedAfterRepair"], 1)
+        self.assertEqual(report["comparedByOriginatingGate"], {"package-gate:UNVERIFIED": 1})
         self.assertEqual(report["unmatched"], {
             "CANDIDATE_UNMATCHED": 1, "COMPARISON_MISSING": 1, "COMPARISON_MISMATCH": 1,
         })
         self.assertEqual([row["evaluationId"] for row in report["disagreements"]], ["matched"])
+        self.assertEqual(report["disagreements"][0]["originatingGate"]["status"], "UNVERIFIED")
 
 
 if __name__ == "__main__":

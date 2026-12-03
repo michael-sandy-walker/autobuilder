@@ -200,12 +200,14 @@ public class LegacyShadowAcceptance {
         var modelState = evaluation.modelOutcome() == null
                 ? MutationAcceptanceState.NOT_EVALUATED : evaluation.modelOutcome().mutationState();
         var replay = HeuristicNegotiator.mutationStateFromOpinions(modelState, evaluation.heuristicOpinions());
+        var gate = evaluation.originatingGate();
         if (evaluation.testDelta() != null && evaluation.testDelta().better()
+                || gate != null && gate.status() == LegacyEvaluationObserver.GateStatus.PASSED
                 || replay == MutationAcceptanceState.ACCEPTED) {
             return List.of();
         }
         return List.of(new Violation(RejectionCode.INSUFFICIENT_EVIDENCE,
-                "Recorded votes and suite evidence do not support acceptance", Map.of()));
+                "Recorded votes and gate evidence do not support acceptance", Map.of()));
     }
 
     private CommandMetadata metadata(LegacyEvaluationObserver.Observation evaluation, String operation, long revision) {

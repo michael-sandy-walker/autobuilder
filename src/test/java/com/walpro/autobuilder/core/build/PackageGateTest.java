@@ -80,6 +80,20 @@ class PackageGateTest {
         assertThat(gate(true).verifyPackageable("c")).isEmpty();
     }
 
+    @Test
+    void candidateObservationDistinguishesARealPassFromATimeout() {
+        when(buildExecutor.isEnabled()).thenReturn(true);
+        when(buildExecutor.executeIn(tempDir.toString(), "candidate", "mvn package -DskipTests"))
+                .thenReturn(new BuildOutcome(BuildResult.TIMEOUT, "", 900L, "", "candidate"),
+                        new BuildOutcome(BuildResult.COMPILE_OK, "", 900L, "", "candidate"));
+        var gate = gate(true);
+
+        assertThat(gate.observePackageableIn(tempDir, "candidate"))
+                .isEqualTo(new PackageGate.PackageObservation(BuildResult.TIMEOUT, Optional.empty(), false));
+        assertThat(gate.observePackageableIn(tempDir, "candidate"))
+                .isEqualTo(new PackageGate.PackageObservation(BuildResult.COMPILE_OK, Optional.empty(), false));
+    }
+
     @org.junit.jupiter.api.io.TempDir
     java.nio.file.Path tempDir;
 
@@ -103,6 +117,20 @@ class PackageGateTest {
                 "package com.demo;\npublic class Main { public static void main(String[] a) {} }\n");
         java.nio.file.Files.writeString(tempDir.resolve("pom.xml"), "<project></project>");
         writeJar("app.jar", null);
+    }
+
+    @Test
+    void candidateObservationReportsWhenPackagingRepairedItsInput() throws Exception {
+        writeUnrunnableArtifact();
+        when(buildExecutor.isEnabled()).thenReturn(true);
+        when(buildExecutor.executeIn(tempDir.toString(), "candidate", "mvn package -DskipTests"))
+                .thenReturn(new BuildOutcome(BuildResult.COMPILE_OK, "", 900L, "", "candidate"));
+
+        var observation = gate(true).observePackageableIn(tempDir, "candidate");
+
+        assertThat(observation.buildResult()).isEqualTo(BuildResult.COMPILE_OK);
+        assertThat(observation.repairedInput()).isTrue();
+        assertThat(Files.readString(tempDir.resolve("pom.xml"))).contains("com.demo.Main");
     }
 
     @Test

@@ -100,14 +100,24 @@ public class LegacyEvaluationObserver {
         }
     }
 
+    /** Matches the candidate immediately before an originating gate can run or repair it. */
+    public boolean matchesStagedCandidate(LegacyCandidateObserver.Observation candidate, CycleContextData context) {
+        try {
+            return matchesInputs(candidate, context, new FileContentStore(candidates.storageDirectory().resolve("content")));
+        } catch (IOException | RuntimeException e) {
+            log.warn("Unable to match gate input for cycle {}: {}", context.cycleName(), e.toString());
+            return false;
+        }
+    }
+
     /** Records the comparison coverage of each completed evaluation, including missing evidence. */
     public void recordDecision(
             LegacyCandidateObserver.Observation candidate, CycleContextData context, ProbeResult probe,
             EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict,
-            TestRunGate.Delta testDelta
+            TestRunGate.Delta testDelta, OriginatingGateObservation originatingGate
     ) {
         var evaluation = candidate == null ? Optional.<UUID>empty()
-                : record(candidate, context, probe, modelOutcome, opinions, verdict, testDelta);
+                : record(candidate, context, probe, modelOutcome, opinions, verdict, testDelta, originatingGate);
         try {
             var directory = candidates.storageDirectory();
             var id = UUID.randomUUID();
@@ -127,7 +137,9 @@ public class LegacyEvaluationObserver {
             ProbeResult probe, Optional<UUID> evaluation
     ) {
         if (evaluation.isPresent()) return CoverageReason.EVIDENCE_RECORDED;
-        if (probe == null || probe.outcome() == null) return CoverageReason.NO_FRESH_PROBE;
+        if (probe == null || probe.outcome() == null || probe.outcome().result() == BuildResult.SKIPPED) {
+            return CoverageReason.NO_FRESH_PROBE;
+        }
         if (probe.untrackedBuildChanges()) return CoverageReason.UNTRACKED_BUILD_CHANGES;
         if (candidate == null) {
             if (context.kernelCandidateObservationId() == null) return CoverageReason.NO_CAPTURED_CANDIDATE;
@@ -151,10 +163,18 @@ public class LegacyEvaluationObserver {
             MutationAcceptanceState legacyVerdict, BuildResult probe, CoverageReason reason, Instant observedAt
     ) {}
 
-    public Optional<UUID> record(
+    Optional<UUID> record(
             LegacyCandidateObserver.Observation candidate, CycleContextData context, ProbeResult probe,
             EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict,
             TestRunGate.Delta testDelta
+    ) {
+        return record(candidate, context, probe, modelOutcome, opinions, verdict, testDelta, null);
+    }
+
+    private Optional<UUID> record(
+            LegacyCandidateObserver.Observation candidate, CycleContextData context, ProbeResult probe,
+            EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict,
+            TestRunGate.Delta testDelta, OriginatingGateObservation originatingGate
     ) {
         if (probe == null || probe.untrackedBuildChanges() || probe.outcome() == null) {
             return Optional.empty();
@@ -177,7 +197,7 @@ public class LegacyEvaluationObserver {
             }
 
             var observation = new Observation(UUID.randomUUID(), candidate.id(), context.cycleName(),
-                    Instant.now(), probe.outcome(), modelOutcome, opinions, verdict, testDelta);
+                    Instant.now(), probe.outcome(), modelOutcome, opinions, verdict, testDelta, originatingGate);
             var report = directory.resolve("evaluation-" + observation.id() + ".json");
             candidates.writeObservation(report, observation);
             comparison.compare(candidate, observation, report);
@@ -187,6 +207,11 @@ public class LegacyEvaluationObserver {
             return Optional.empty();
         }
     }
+
+    /** UNVERIFIED records the legacy check without supplying evidence for shadow replay. */
+    public enum GateStatus { PASSED, FAILED, UNVERIFIED }
+
+    public record OriginatingGateObservation(String gate, GateStatus status, String blocker) {}
 
     private boolean matchesInputs(
             LegacyCandidateObserver.Observation candidate, CycleContextData context, FileContentStore store
@@ -238,7 +263,7 @@ public class LegacyEvaluationObserver {
     public record Observation(
             UUID id, UUID candidateId, String cycle, Instant observedAt, BuildOutcome build,
             EvaluationOutcome modelOutcome, List<HeuristicOpinion> heuristicOpinions, MutationAcceptanceState verdict,
-            TestRunGate.Delta testDelta
+            TestRunGate.Delta testDelta, OriginatingGateObservation originatingGate
     ) {
         public Observation {
             heuristicOpinions = List.copyOf(heuristicOpinions);

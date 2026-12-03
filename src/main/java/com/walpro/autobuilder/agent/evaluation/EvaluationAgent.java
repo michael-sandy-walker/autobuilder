@@ -12,6 +12,8 @@ import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
+import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.GateStatus;
+import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.OriginatingGateObservation;
 import com.walpro.autobuilder.core.build.BlockerTypes;
 import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeService;
@@ -55,6 +57,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 @Slf4j
@@ -497,7 +500,8 @@ public class EvaluationAgent implements ExecutionAgent {
         // packaging fix on 2026-07-16, 90 s before an honest halt). Deterministic defect
         // findings keep their decision; only the model's assessment is superseded.
         EvaluationOutcome preGateOutcome = finalOutcome;
-        finalOutcome = applyOriginatingGateCheck(context, negotiationResult, finalOutcome, workspace);
+        var originatingGate = applyOriginatingGateCheck(context, negotiationResult, finalOutcome, workspace, kernelCandidate);
+        finalOutcome = originatingGate.outcome();
         boolean gateAccepted = finalOutcome != preGateOutcome
                 && finalOutcome.mutationState() == MutationAcceptanceState.ACCEPTED;
         if (gateAccepted) {
@@ -656,7 +660,8 @@ public class EvaluationAgent implements ExecutionAgent {
 
         if (kernelEvaluationObserver != null) {
             kernelEvaluationObserver.recordDecision(kernelCandidate, inWorkspace(context, workspace), probeResult,
-                    evaluatorWritten, negotiationResult.allOpinions(), result.mutationState(), testProgress.delta());
+                    evaluatorWritten, negotiationResult.allOpinions(), result.mutationState(), testProgress.delta(),
+                    originatingGate.observation());
         }
 
         // T1-DC: emit ROLE_MERGE on ACCEPTED so the merge agent in the signal-driven loop
@@ -850,33 +855,39 @@ public class EvaluationAgent implements ExecutionAgent {
     EvaluationOutcome applyOriginatingGateCheck(CycleContextData context,
                                                 NegotiationResult negotiationResult,
                                                 EvaluationOutcome outcome) {
-        return applyOriginatingGateCheck(context, negotiationResult, outcome, null);
+        return applyOriginatingGateCheck(context, negotiationResult, outcome, null, null).outcome();
     }
 
-    private EvaluationOutcome applyOriginatingGateCheck(CycleContextData context,
-            NegotiationResult negotiationResult, EvaluationOutcome outcome, CompileProbeWorkspace workspace) {
+    private OriginatingGateCheck applyOriginatingGateCheck(CycleContextData context,
+            NegotiationResult negotiationResult, EvaluationOutcome outcome, CompileProbeWorkspace workspace,
+            LegacyCandidateObserver.Observation candidate) {
+        var unchanged = new OriginatingGateCheck(outcome, null);
         if (outcome == null || outcome.mutationState() != MutationAcceptanceState.REJECTED) {
-            return outcome;
+            return unchanged;
         }
         if (negotiationResult.criticalOpinions() != null && !negotiationResult.criticalOpinions().isEmpty()) {
-            return outcome;
+            return unchanged;
         }
         String subGoalId = context.currentSubGoalId();
         if (subGoalId == null) {
-            return outcome;
+            return unchanged;
         }
         String gate = goalPlannerService.getGoalMetadataString(subGoalId, BlockerTypes.ORIGINATING_GATE_KEY);
         if (gate == null) {
-            return outcome;
+            return unchanged;
         }
         var probe = context.lastProbeOutcome();
         if (probe == null || probe.result() != BuildResult.COMPILE_OK) {
-            return outcome;
+            return unchanged;
         }
-        java.util.Optional<String> gateFailure = runOriginatingGate(gate, context, workspace);
-        if (gateFailure == null) {
-            return outcome; // gate bean unavailable — nothing decisive to say
+        boolean matched = workspace != null && candidate != null && BlockerTypes.GATE_PACKAGE.equals(gate)
+                && kernelEvaluationObserver.matchesStagedCandidate(candidate, inWorkspace(context, workspace));
+        var run = runOriginatingGate(gate, context, workspace, matched);
+        if (run == null) {
+            return unchanged;
         }
+        var gateFailure = run.failure();
+        var observation = new OriginatingGateObservation(gate, run.status(), gateFailure.orElse(null));
         if (gateFailure.isEmpty()) {
             log.info("T4-CC: originating {} passed on the staged candidate — decisive accept "
                             + "(LLM assessment kept as background: state={}, score={})",
@@ -886,21 +897,23 @@ public class EvaluationAgent implements ExecutionAgent {
             // criterion was the gate's own claim, the model marked it unmet 17 times while the gate passed, and for
             // twenty minutes every candidate that packaged was merged under an item already met (8 merges, the
             // project's suite SAME on each) until the item was given up.
-            return new EvaluationOutcome(outcome.score(), MutationAcceptanceState.ACCEPTED,
+            return new OriginatingGateCheck(new EvaluationOutcome(outcome.score(), MutationAcceptanceState.ACCEPTED,
                     GoalProgressState.FULFILLED,
                     "Originating " + gate + " passed on the staged candidate — decisive acceptance (T4-CC), the work"
                             + " item it raised is done. "
                             + "The LLM assessment (recorded, not applied) was REJECTED: "
                             + truncate(outcome.feedbackMessage(), 220),
-                    outcome.recommendation());
+                    outcome.recommendation()), observation);
         }
         log.info("T4-CC: originating {} still failing on the staged candidate — reject stands, "
                 + "gate output replaces the LLM reason", gate);
-        return new EvaluationOutcome(outcome.score(), MutationAcceptanceState.REJECTED,
+        return new OriginatingGateCheck(new EvaluationOutcome(outcome.score(), MutationAcceptanceState.REJECTED,
                 outcome.goalProgress(),
                 "Originating " + gate + " still failing — " + truncate(gateFailure.get(), 400),
-                outcome.recommendation());
+                outcome.recommendation()), observation);
     }
+
+    private record OriginatingGateCheck(EvaluationOutcome outcome, OriginatingGateObservation observation) {}
 
     /**
      * T6-T: decisive acceptance of a change that makes the operator's suite BETTER than the project as it is --
@@ -968,16 +981,22 @@ public class EvaluationAgent implements ExecutionAgent {
     private record TestProgress(EvaluationOutcome outcome, TestRunGate.Delta delta) {}
 
     /** Runs the stamped gate against the staged candidate; null when the gate bean is absent. */
-    private java.util.Optional<String> runOriginatingGate(
-            String gate, CycleContextData context, CompileProbeWorkspace workspace
+    private GateRun runOriginatingGate(
+            String gate, CycleContextData context, CompileProbeWorkspace workspace, boolean matched
     ) {
         String cycleId = context.cycleName();
         try {
             switch (gate) {
                 case BlockerTypes.GATE_PACKAGE -> {
                     if (packageGate == null) return null;
-                    return workspace == null ? packageGate.verifyPackageable(cycleId)
-                            : packageGate.verifyPackageableIn(workspace.directory(), cycleId);
+                    if (workspace == null) return GateRun.unverified(packageGate.verifyPackageable(cycleId));
+                    var packaging = packageGate.observePackageableIn(workspace.directory(), cycleId);
+                    boolean witnessed = matched && !packaging.repairedInput()
+                            && (packaging.buildResult() == BuildResult.COMPILE_OK
+                            || packaging.buildResult() == BuildResult.COMPILE_ERROR);
+                    var status = !witnessed ? GateStatus.UNVERIFIED
+                            : packaging.blocker().isEmpty() ? GateStatus.PASSED : GateStatus.FAILED;
+                    return new GateRun(packaging.blocker(), status);
                 }
                 case BlockerTypes.GATE_BOOT -> {
                     if (bootGate == null) return null;
@@ -993,28 +1012,28 @@ public class EvaluationAgent implements ExecutionAgent {
                     if (workspace != null) {
                         if (packageGate == null || !packageGate.isLive()) return null;
                         var packaging = packageGate.verifyPackageableIn(workspace.directory(), cycleId);
-                        if (packaging.isPresent()) return packaging;
+                        if (packaging.isPresent()) return GateRun.unverified(packaging);
                         var observation = bootGate.observeBootsAndServesIn(workspace.directory(), cycleId,
                                 root != null ? goalPlannerService.specification() : "",
                                 goalPlannerService.specBoundBehaviouralCriteria());
                         if (observation.refutation().isPresent()) {
-                            return observation.refutation().map(refutation -> refutation.description());
+                            return GateRun.unverified(observation.refutation().map(refutation -> refutation.description()));
                         }
-                        return observation.launchedAndServed() ? java.util.Optional.empty() : null;
+                        return observation.launchedAndServed() ? GateRun.unverified(Optional.empty()) : null;
                     }
-                    return bootGate.verifyBootsAndServes(cycleId,
+                    return GateRun.unverified(bootGate.verifyBootsAndServes(cycleId,
                             root != null ? goalPlannerService.specification() : "",
-                            goalPlannerService.specBoundBehaviouralCriteria());
+                            goalPlannerService.specBoundBehaviouralCriteria()));
                 }
                 case BlockerTypes.GATE_TEST -> {
                     if (testRunGate == null) return null;
                     GoalEntity root = goalPlannerService.getRootGoal();
                     boolean testsRequired = root != null
                             && com.walpro.autobuilder.core.build.TestRunGate.specRequiresTests(goalPlannerService.specification());
-                    if (workspace == null) return testRunGate.verifyTestsPass(cycleId, testsRequired);
+                    if (workspace == null) return GateRun.unverified(testRunGate.verifyTestsPass(cycleId, testsRequired));
                     var candidate = testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired);
                     return candidate.build().result() == BuildResult.SKIPPED && candidate.blocker().isEmpty()
-                            ? null : candidate.blocker();
+                            ? null : GateRun.unverified(candidate.blocker());
                 }
                 default -> {
                     log.warn("T4-CC: unknown originating gate stamp '{}' on subgoal — skipping decisive check", gate);
@@ -1025,6 +1044,12 @@ public class EvaluationAgent implements ExecutionAgent {
             log.warn("T4-CC: originating gate {} threw — falling back to the negotiated outcome: {}",
                     gate, e.getMessage());
             return null;
+        }
+    }
+
+    private record GateRun(Optional<String> failure, GateStatus status) {
+        private static GateRun unverified(Optional<String> failure) {
+            return new GateRun(failure, GateStatus.UNVERIFIED);
         }
     }
 

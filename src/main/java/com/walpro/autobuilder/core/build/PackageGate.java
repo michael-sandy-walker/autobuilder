@@ -114,15 +114,22 @@ public class PackageGate {
     private BuildCostTracker buildCostTracker;
 
     public Optional<String> verifyPackageable(String cycleId) {
-        return verifyPackageable(cycleId, null);
+        return observePackaging(cycleId, null).blocker();
     }
 
     /** Runs the packaging build and all archive checks on an explicit candidate tree. */
     public Optional<String> verifyPackageableIn(java.nio.file.Path tree, String cycleId) {
-        return verifyPackageable(cycleId, tree.toAbsolutePath().normalize().toString());
+        return observePackageableIn(tree, cycleId).blocker();
     }
 
-    private Optional<String> verifyPackageable(String cycleId, String candidateTree) {
+    /** Reports whether the packaging command ran and whether the gate repaired its input. */
+    public PackageObservation observePackageableIn(java.nio.file.Path tree, String cycleId) {
+        return observePackaging(cycleId, tree.toAbsolutePath().normalize().toString());
+    }
+
+    public record PackageObservation(BuildResult buildResult, Optional<String> blocker, boolean repairedInput) {}
+
+    private PackageObservation observePackaging(String cycleId, String candidateTree) {
         long t0 = System.nanoTime();
         try {
             return verifyPackageableTimed(cycleId, candidateTree);
@@ -184,9 +191,9 @@ public class PackageGate {
         return projectRoot != null && RunnableJarGuarantee.entryPointDeclared(java.nio.file.Path.of(projectRoot));
     }
 
-    private Optional<String> verifyPackageableTimed(String cycleId, String candidateTree) {
+    private PackageObservation verifyPackageableTimed(String cycleId, String candidateTree) {
         if (!enabled || !buildExecutor.isEnabled()) {
-            return Optional.empty();
+            return new PackageObservation(BuildResult.SKIPPED, Optional.empty(), false);
         }
         // T4-DO (routing, 2026-09-21): the deterministic packaging repair is applied HERE, in the
         // one place that builds, so the repaired pom is consumed by the build that follows on the
@@ -213,7 +220,8 @@ public class PackageGate {
         // manifest written unverified, ClassNotFoundException at launch). A repair that built its
         // own artifact would certify itself and step around exactly that check.
         String tree = candidateTree == null ? buildExecutor.resolveWorkingDir(fileBasePath) : candidateTree;
-        if (declareEntryPointIfArchiveCannotRun(tree)) {
+        boolean repairedInput = declareEntryPointIfArchiveCannotRun(tree);
+        if (repairedInput) {
             log.debug("T4-DO: the repair above was applied immediately before this build, "
                     + "so this build consumes it");
         }
@@ -240,23 +248,23 @@ public class PackageGate {
             // with ClassNotFoundException (false completion #2). Verify the declaration against
             // the build output before accepting the packaging as proof of a runnable artifact.
             if (outcome.result() != BuildResult.COMPILE_OK) {
-                return Optional.empty();
+                return new PackageObservation(outcome.result(), Optional.empty(), repairedInput);
             }
             Optional<String> declaredEntryPointFailure = verifyDeclaredEntryPointExists(tree);
             if (declaredEntryPointFailure.isPresent()) {
-                return declaredEntryPointFailure;
+                return new PackageObservation(outcome.result(), declaredEntryPointFailure, repairedInput);
             }
             Optional<String> archiveFailure = verifyArchiveLaunchable(tree);
             if (archiveFailure.isPresent()) {
-                return archiveFailure;
+                return new PackageObservation(outcome.result(), archiveFailure, repairedInput);
             }
             // T4-BW's injection-wiring check is deliberately NOT part of this verdict — see
             // predictedStartupWiringFailure(). Everything above is a fact about the archive that
             // was just produced; that check is a PREDICTION about starting it, and the boot gate
             // measures the same thing by starting it for real.
-            return Optional.empty();
+            return new PackageObservation(outcome.result(), Optional.empty(), repairedInput);
         }
-        return Optional.of(summarise(outcome.stderrTail()));
+        return new PackageObservation(outcome.result(), Optional.of(summarise(outcome.stderrTail())), repairedInput);
     }
 
     /** Entry-point declaration in the build config (build-tool generalisation is T2-CW's scope). */

@@ -9740,6 +9740,7 @@ The phase labels below come from section 7 of the design discussion. The tickets
   - **Endless retry:** a merge build that times out or is skipped (build executor disabled: `executeIn` returns SKIPPED) leaves the proposals eligible with no limit, so staged merges never publish with builds off.
   - **Cost:** with derived-test restoration staged, a passing suite runs twice (copy, then live).
   - **Flaky test:** `StagedTestRepairsTest.restorationPublishesCompiledTestsAndSurfacesAssertionFailure` failed in the full default suite (4,940 tests, 1 failure, 32 skipped) and passes alone. `SurefireReports` skips a report whose file time is below the run's `System.currentTimeMillis()` start; a report the test writes within milliseconds can carry an earlier, coarser file time.
+  - **Test fixture fixed:** The synthetic Surefire report now gets an explicit fresh modification time, so coarse filesystem timestamps cannot make the test depend on scheduling. The focused staged-test suite passed.
   - **DoD:** For each item, either change staged mode or record that the difference is intended, with a test for the chosen behaviour; the flaky test passes reliably. Every failure path in a staged merge ends the merge without ending the cycle, and none retries without a limit.
 
 - [ ] **T4-KJ: Route live publication through the kernel and fenced publisher**

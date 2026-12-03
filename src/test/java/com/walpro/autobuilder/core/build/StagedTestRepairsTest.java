@@ -86,11 +86,14 @@ class StagedTestRepairsTest {
             assertThat(live.resolve(TEST)).hasContent("old");
             if (testRan) {
                 var reports = Files.createDirectories(tree.resolve("target/surefire-reports"));
-                Files.writeString(reports.resolve("TEST-AcceptedTest.xml"), """
+                var report = Files.writeString(reports.resolve("TEST-AcceptedTest.xml"), """
                         <testsuite name="AcceptedTest" tests="1" failures="1" errors="0" skipped="0">
                           <testcase classname="AcceptedTest" name="checksValue"><failure>Wrong value</failure></testcase>
                         </testsuite>
                         """);
+                // The gate requires a fresh report even on a filesystem with coarse timestamps.
+                Files.setLastModifiedTime(report, java.nio.file.attribute.FileTime.from(
+                        java.time.Instant.now().plusSeconds(2)));
             }
             return outcome(false, "test", testRan ? "Tests run: 1, Failures: 1" : TEST + ":[1,1] cannot find symbol");
         });

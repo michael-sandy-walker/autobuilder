@@ -10,7 +10,7 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 
 /** A disposable copy of the output tree used by an isolated compile probe. */
-final class CompileProbeWorkspace implements AutoCloseable {
+public final class CompileProbeWorkspace implements AutoCloseable {
     private final Path directory;
 
     private CompileProbeWorkspace(Path directory) {
@@ -55,7 +55,7 @@ final class CompileProbeWorkspace implements AutoCloseable {
         }
     }
 
-    Path directory() {
+    public Path directory() {
         return directory;
     }
 

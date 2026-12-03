@@ -15,6 +15,7 @@ import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
 import com.walpro.autobuilder.core.build.BlockerTypes;
 import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeService;
+import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.TestRunGate;
 import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
 import com.walpro.autobuilder.core.build.inject.FixProposal;
@@ -46,8 +47,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -158,8 +161,38 @@ public class EvaluationAgent implements ExecutionAgent {
 
     private static final String AGENT_ID = "StaticEvaluationAgent";
 
+    @Value("${autobuilder.build.isolate-evaluation-probes:false}")
+    private boolean isolateEvaluationProbes;
+
     @Override
     public CycleContextData execute(CycleContextData context) {
+        if (!isolateEvaluationProbes || context.projectDiff() == null) {
+            return evaluate(context, null);
+        }
+
+        CompileProbeWorkspace workspace;
+        try {
+            workspace = compileProbeService.openWorkspace(context);
+        } catch (IOException | RuntimeException e) {
+            log.warn("Cannot open isolated evaluation workspace for {}: {}", context.cycleName(), e.toString());
+            return context;
+        }
+        try {
+            var emptySuite = new TestRunGate.CandidateSuite(
+                    com.walpro.autobuilder.core.build.BuildOutcome.skipped("no candidate test observation"),
+                    java.util.Optional.empty(), java.util.Optional.empty(), Set.of());
+            return evaluate(context.withLastRollbackPoint(null).withCandidateTestSuite(emptySuite), workspace)
+                    .withCandidateTestSuite(null);
+        } finally {
+            try {
+                workspace.close();
+            } catch (IOException e) {
+                log.warn("Could not clean isolated evaluation workspace for {}: {}", context.cycleName(), e.toString());
+            }
+        }
+    }
+
+    private CycleContextData evaluate(CycleContextData context, CompileProbeWorkspace workspace) {
         ProjectDiffResult diff = context.projectDiff();
         if (diff == null) {
             log.warn("EvaluationExecutionAgent projectDiff is null.");
@@ -309,7 +342,8 @@ public class EvaluationAgent implements ExecutionAgent {
             if (kernelEvaluationObserver != null) {
                 kernelCandidate = kernelEvaluationObserver.beforeProbe(context).orElse(null);
             }
-            probeResult = compileProbeService.probe(context);
+            probeResult = workspace == null ? compileProbeService.probe(context)
+                    : compileProbeService.probeInWorkspace(context, workspace, true);
             // T4-BD: thread the probe outcome onto context so downstream consumers
             // (BuildResultPromptBlock fallback, CompileDiagnosticPromptBlock,
             // MissingMemberPromptBlock) read structured data instead of string-matching a
@@ -330,7 +364,9 @@ public class EvaluationAgent implements ExecutionAgent {
                 // rolled back — unmerged, unrecorded, invisible (run 21, 2026-07-07: fired 6×,
                 // the broken tests accumulated until the final package failure).
                 log.info("EvaluationAgent T1-FI: probe steered a test-only failure (files kept on disk) — proceeding to LLM evaluation");
-                context = context.withLastRollbackPoint(probeResult.rollbackPoint());
+                if (workspace == null) {
+                    context = context.withLastRollbackPoint(probeResult.rollbackPoint());
+                }
             } else if (probeResult.outcome().result() == BuildResult.FRAGMENTATION_REJECTED) {
                 // T4-BH: the probe-time package-fragmentation gate refused the write set before
                 // any file landed on disk. No LLM call, no merge.
@@ -338,7 +374,9 @@ public class EvaluationAgent implements ExecutionAgent {
             } else if (probeResult.filesOnDisk()) {
                 // COMPILE_OK with files staged on disk — remember the rollback point so we
                 // can restore if the LLM rejects.
-                context = context.withLastRollbackPoint(probeResult.rollbackPoint());
+                if (workspace == null) {
+                    context = context.withLastRollbackPoint(probeResult.rollbackPoint());
+                }
             }
             // CompileFixInjector ran inside probe(): fold any applied fixes back into context so
             // the evaluator/planner prompts see the injector-added files in the diff, meta.json
@@ -347,12 +385,16 @@ public class EvaluationAgent implements ExecutionAgent {
             if (!probeResult.appliedFixes().isEmpty()) {
                 context = foldInjectorFixes(context, probeResult);
                 if (kernelCandidate != null) {
-                    kernelCandidate = kernelEvaluationObserver.afterReprobe(kernelCandidate, context, probeResult)
+                    kernelCandidate = kernelEvaluationObserver.afterReprobe(
+                                    kernelCandidate, inWorkspace(context, workspace), probeResult)
                             .orElse(null);
                 }
             }
         }
 
+        var originalCriteria = context.cumulativeCriteriaStatus();
+        var originalPassCount = context.lastCriteriaPassCount();
+        var originalFailStreak = context.criteriaConsecutiveFailCount();
         EvaluationOutcome rawOutcome;
         // T6-T: the outcome the evaluator itself wrote, as opposed to a short-circuit's stand-in --
         // its diagnosis is relayed even when a heuristic overrules the verdict.
@@ -393,6 +435,11 @@ public class EvaluationAgent implements ExecutionAgent {
             // deliberately skips (default-package target, ambiguous double-write, restage path).
             context = recordFragmentationObservation(context, probeResult);
         } else {
+            if (workspace != null && testRunGate != null && declaredTestSuite != null
+                    && declaredTestSuite.isDeclared() && probeResult != null && probeResult.filesOnDisk()) {
+                context = context.withCandidateTestSuite(testRunGate.runOnCandidate(
+                        workspace.directory(), context.cycleName() + "-eval-tests", false));
+            }
             ParsedEvaluation parsed = evaluationAdapter.evaluate(context);
             rawOutcome = parsed.outcome();
             evaluatorWritten = rawOutcome;
@@ -450,7 +497,7 @@ public class EvaluationAgent implements ExecutionAgent {
         // packaging fix on 2026-07-16, 90 s before an honest halt). Deterministic defect
         // findings keep their decision; only the model's assessment is superseded.
         EvaluationOutcome preGateOutcome = finalOutcome;
-        finalOutcome = applyOriginatingGateCheck(context, negotiationResult, finalOutcome);
+        finalOutcome = applyOriginatingGateCheck(context, negotiationResult, finalOutcome, workspace);
         boolean gateAccepted = finalOutcome != preGateOutcome
                 && finalOutcome.mutationState() == MutationAcceptanceState.ACCEPTED;
         if (gateAccepted) {
@@ -462,6 +509,24 @@ public class EvaluationAgent implements ExecutionAgent {
         var testProgress = measureTestProgress(context, negotiationResult, finalOutcome);
         finalOutcome = testProgress.outcome();
         boolean progressAccepted = finalOutcome != preProgressOutcome;
+
+        if (workspace != null && probeResult != null
+                && finalOutcome.mutationState() == MutationAcceptanceState.ACCEPTED) {
+            try {
+                if (probeResult.untrackedBuildChanges()) {
+                    throw new IOException("the candidate build made repairs outside the recorded proposal");
+                }
+                compileProbeService.stageAcceptedRepairs(context, workspace, probeResult.appliedFixes());
+            } catch (IOException e) {
+                finalOutcome = new EvaluationOutcome(finalOutcome.score(), MutationAcceptanceState.REJECTED,
+                        GoalProgressState.NOT_EVALUATED, "Isolated candidate could not be staged for merge: " + e.getMessage(),
+                        finalOutcome.recommendation());
+                context = context.withCriteriaAssessments(List.of())
+                        .withCumulativeCriteriaStatus(originalCriteria)
+                        .withLastCriteriaPassCount(originalPassCount)
+                        .withCriteriaConsecutiveFailCount(originalFailStreak);
+            }
+        }
 
         if (behaviourLogger != null) {
             List<String> overrides = negotiationResult.criticalOpinions() != null
@@ -590,7 +655,7 @@ public class EvaluationAgent implements ExecutionAgent {
         }
 
         if (kernelCandidate != null) {
-            kernelEvaluationObserver.record(kernelCandidate, context, probeResult,
+            kernelEvaluationObserver.record(kernelCandidate, inWorkspace(context, workspace), probeResult,
                     evaluatorWritten, negotiationResult.allOpinions(), result.mutationState(), testProgress.delta());
         }
 
@@ -622,7 +687,7 @@ public class EvaluationAgent implements ExecutionAgent {
         // On a gate-path COMPILE_ERROR the probe has already rolled back internally and returns
         // null. Firing this branch without the filesOnDisk gate would either be a no-op or, if
         // context.lastRollbackPoint() leaked from a prior cycle, would undo files ACCEPTED earlier.
-        if (result.mutationState() != MutationAcceptanceState.ACCEPTED
+        if (workspace == null && result.mutationState() != MutationAcceptanceState.ACCEPTED
                 && probeResult != null
                 && probeResult.filesOnDisk()
                 && context.lastRollbackPoint() != null) {
@@ -662,6 +727,10 @@ public class EvaluationAgent implements ExecutionAgent {
         evaluationActionRegistrar.registerEvaluation(AGENT_ID, context, negotiationResult);
 
         return context;
+    }
+
+    private CycleContextData inWorkspace(CycleContextData context, CompileProbeWorkspace workspace) {
+        return workspace == null ? context : context.withOutputPath(workspace.directory().toString());
     }
 
     private void persistMutationStateToMeta(CycleContextData ctx) {
@@ -781,6 +850,11 @@ public class EvaluationAgent implements ExecutionAgent {
     EvaluationOutcome applyOriginatingGateCheck(CycleContextData context,
                                                 NegotiationResult negotiationResult,
                                                 EvaluationOutcome outcome) {
+        return applyOriginatingGateCheck(context, negotiationResult, outcome, null);
+    }
+
+    private EvaluationOutcome applyOriginatingGateCheck(CycleContextData context,
+            NegotiationResult negotiationResult, EvaluationOutcome outcome, CompileProbeWorkspace workspace) {
         if (outcome == null || outcome.mutationState() != MutationAcceptanceState.REJECTED) {
             return outcome;
         }
@@ -799,7 +873,7 @@ public class EvaluationAgent implements ExecutionAgent {
         if (probe == null || probe.result() != BuildResult.COMPILE_OK) {
             return outcome;
         }
-        java.util.Optional<String> gateFailure = runOriginatingGate(gate, context);
+        java.util.Optional<String> gateFailure = runOriginatingGate(gate, context, workspace);
         if (gateFailure == null) {
             return outcome; // gate bean unavailable — nothing decisive to say
         }
@@ -894,12 +968,16 @@ public class EvaluationAgent implements ExecutionAgent {
     private record TestProgress(EvaluationOutcome outcome, TestRunGate.Delta delta) {}
 
     /** Runs the stamped gate against the staged candidate; null when the gate bean is absent. */
-    private java.util.Optional<String> runOriginatingGate(String gate, CycleContextData context) {
+    private java.util.Optional<String> runOriginatingGate(
+            String gate, CycleContextData context, CompileProbeWorkspace workspace
+    ) {
         String cycleId = context.cycleName();
         try {
             switch (gate) {
                 case BlockerTypes.GATE_PACKAGE -> {
-                    return packageGate != null ? packageGate.verifyPackageable(cycleId) : null;
+                    if (packageGate == null) return null;
+                    return workspace == null ? packageGate.verifyPackageable(cycleId)
+                            : packageGate.verifyPackageableIn(workspace.directory(), cycleId);
                 }
                 case BlockerTypes.GATE_BOOT -> {
                     if (bootGate == null) return null;
@@ -912,6 +990,18 @@ public class EvaluationAgent implements ExecutionAgent {
                     // skipped on every one of them: nine runs, criterion_probe_runs=0 throughout,
                     // including the run that ended at a verified 23/23 without the loop ever being
                     // able to tell it apart from the 19/23 it had happily declared complete.
+                    if (workspace != null) {
+                        if (packageGate == null || !packageGate.isLive()) return null;
+                        var packaging = packageGate.verifyPackageableIn(workspace.directory(), cycleId);
+                        if (packaging.isPresent()) return packaging;
+                        var observation = bootGate.observeBootsAndServesIn(workspace.directory(), cycleId,
+                                root != null ? goalPlannerService.specification() : "",
+                                goalPlannerService.specBoundBehaviouralCriteria());
+                        if (observation.refutation().isPresent()) {
+                            return observation.refutation().map(refutation -> refutation.description());
+                        }
+                        return observation.launchedAndServed() ? java.util.Optional.empty() : null;
+                    }
                     return bootGate.verifyBootsAndServes(cycleId,
                             root != null ? goalPlannerService.specification() : "",
                             goalPlannerService.specBoundBehaviouralCriteria());
@@ -921,7 +1011,10 @@ public class EvaluationAgent implements ExecutionAgent {
                     GoalEntity root = goalPlannerService.getRootGoal();
                     boolean testsRequired = root != null
                             && com.walpro.autobuilder.core.build.TestRunGate.specRequiresTests(goalPlannerService.specification());
-                    return testRunGate.verifyTestsPass(cycleId, testsRequired);
+                    if (workspace == null) return testRunGate.verifyTestsPass(cycleId, testsRequired);
+                    var candidate = testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired);
+                    return candidate.build().result() == BuildResult.SKIPPED && candidate.blocker().isEmpty()
+                            ? null : candidate.blocker();
                 }
                 default -> {
                     log.warn("T4-CC: unknown originating gate stamp '{}' on subgoal — skipping decisive check", gate);

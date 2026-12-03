@@ -482,6 +482,74 @@ class EvaluationAgentTest {
     }
 
     @Test
+    void isolatedEvaluationKeepsLiveOutputAndMakesAcceptedRepairsAvailableForSameCycleMerge(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path project
+    ) throws Exception {
+        var agent = newAgent(List.of());
+        org.springframework.test.util.ReflectionTestUtils.setField(agent, "isolateEvaluationProbes", true);
+        var files = new com.walpro.autobuilder.core.service.FileService(
+                project.toString(), new com.fasterxml.jackson.databind.ObjectMapper());
+        var build = mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
+        var injector = mock(com.walpro.autobuilder.core.build.inject.CompileFixInjector.class);
+        var realProbe = new CompileProbeService(files, new com.walpro.autobuilder.core.merge.MergeRollbackService(),
+                build, injector, new com.walpro.autobuilder.core.build.PackageFragmentationCheck(files),
+                new com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer(files));
+        files.writeFile("output/src/Main.java", "class Main {}");
+        files.writeFile("mutations/cycle-1/src/Main.java", "class Main { Missing field; }");
+        var context = baseContext().withOutputPath("output").withEvolutionRanThisCycle(true)
+                .withEvolutionOutcome(new EvolutionOutcome(
+                        List.of(new FileMutation("src/Main.java", "class Main { Missing field; }")),
+                        List.of(), "candidate", ""));
+        when(compileProbeService.openWorkspace(any())).thenAnswer(call -> realProbe.openWorkspace(call.getArgument(0)));
+        when(compileProbeService.probeInWorkspace(any(), any(), eq(true)))
+                .thenAnswer(call -> realProbe.probeInWorkspace(call.getArgument(0), call.getArgument(1), true));
+        doAnswer(call -> {
+            realProbe.stageAcceptedRepairs(call.getArgument(0), call.getArgument(1), call.getArgument(2));
+            return null;
+        }).when(compileProbeService).stageAcceptedRepairs(any(), any(), anyList());
+        when(build.isEnabled()).thenReturn(true);
+        var workspace = new java.util.concurrent.atomic.AtomicReference<java.nio.file.Path>();
+        var buildCount = new java.util.concurrent.atomic.AtomicInteger();
+        when(build.executeIn(anyString(), anyString(), isNull())).thenAnswer(call -> {
+            var tree = java.nio.file.Path.of(call.getArgument(0, String.class));
+            workspace.set(tree);
+            assertThat(files.readFile("output/src/Main.java")).isEqualTo("class Main {}");
+            boolean initial = buildCount.incrementAndGet() == 1;
+            return new BuildOutcome(initial ? BuildResult.COMPILE_ERROR : BuildResult.COMPILE_OK,
+                    initial ? "symbol: class Missing" : "", 1, "mvn compile", "cycle-1-probe");
+        });
+        String repaired = "class Main { String field; }";
+        var kind = com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL;
+        when(injector.inject(anyString(), any())).thenReturn(java.util.Optional.of(
+                new com.walpro.autobuilder.core.build.inject.FixProposal(List.of(new FileMutation("src/Main.java", repaired)),
+                        new com.walpro.autobuilder.core.build.inject.InjectorFixRecord(
+                                "test", kind, "Missing", List.of("src/Main.java"), "repair"))));
+
+        var accepted = new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED,
+                GoalProgressState.PROGRESSING, "accepted", null);
+        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(accepted, List.of()));
+        when(problemDetector.detectAndUpdate(any(), eq(accepted), any())).thenReturn(ProblemContext.empty());
+        when(heuristicNegotiator.negotiate(any(), eq(accepted), anyList()))
+                .thenReturn(new NegotiationResult(accepted, List.of(), List.of()));
+        var interpretation = mock(InterpretationResult.class);
+        when(interpretation.success()).thenReturn(true);
+        when(interpretation.mutationState()).thenReturn(MutationAcceptanceState.ACCEPTED);
+        when(interpretation.goalProgress()).thenReturn(GoalProgressState.PROGRESSING);
+        when(evaluationInterpreter.interpret(eq(accepted), anyDouble(), anyBoolean())).thenReturn(interpretation);
+
+        var result = agent.execute(context);
+
+        assertThat(buildCount.get()).isEqualTo(2);
+        assertThat(result.hasWindow("merge")).isTrue();
+        assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
+        assertThat(result.outputPath()).isEqualTo("output");
+        assertThat(result.candidateTestSuite()).isNull();
+        assertThat(files.readFile("output/src/Main.java")).isEqualTo("class Main {}");
+        assertThat(files.readFile("mutations/cycle-1/src/Main.java")).isEqualTo(repaired);
+        assertThat(workspace.get()).doesNotExist();
+    }
+
+    @Test
     void execute_writesRejectedMutationState_andDoesNotEmitRoleMerge() {
         EvaluationAgent agent = newAgent(List.of());
 

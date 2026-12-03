@@ -163,15 +163,55 @@ public class CompileProbeService {
         if (!buildExecutor.isEnabled()) {
             return new ProbeResult(BuildOutcome.skipped("build executor disabled"), null);
         }
-        try (var workspace = CompileProbeWorkspace.copy(
-                fileService.getRootDir(), fileService.resolveSecurePath(context.outputPath()))) {
-            var result = probe(context.withOutputPath(workspace.directory().toString()), allowInjection, true);
+        try (var workspace = openWorkspace(context)) {
+            var result = probeInWorkspace(context, workspace, allowInjection);
             return new ProbeResult(result.outcome(), null, result.appliedFixes(),
                     result.fragmentationConflict(), result.kernelBuildCandidateId(), result.untrackedBuildChanges());
         } catch (IOException | RuntimeException e) {
             log.warn("Isolated compile probe could not run for {}: {}", context.cycleName(), e.toString());
             return new ProbeResult(BuildOutcome.skipped("isolated workspace could not be probed"), null);
         }
+    }
+
+    public CompileProbeWorkspace openWorkspace(CycleContextData context) throws IOException {
+        return CompileProbeWorkspace.copy(fileService.getRootDir(), fileService.resolveSecurePath(context.outputPath()));
+    }
+
+    /** The caller owns the workspace through the evaluation gates and afterwards disposes it. */
+    public ProbeResult probeInWorkspace(
+            CycleContextData context, CompileProbeWorkspace workspace, boolean allowInjection
+    ) {
+        return probe(context.withOutputPath(workspace.directory().toString()), allowInjection, true);
+    }
+
+    /** Mirrors accepted repairs to the mutation staging area for the same-cycle merge. */
+    public void stageAcceptedRepairs(
+            CycleContextData context, CompileProbeWorkspace workspace, List<FixProposal> fixes
+    ) throws IOException {
+        if (fixes.isEmpty()) return;
+        var stage = resolveMutationDirectory(context);
+        var project = fileService.getRootDir();
+        var directory = fileService.resolveSecurePath(stage);
+        CompileProbeWorkspace.validatePath(project.toString(), project.relativize(directory).toString());
+        var stagePath = directory.toString();
+        var repaired = new LinkedHashSet<String>();
+        for (var fix : fixes) {
+            for (var mutation : fix.mutations()) {
+                if (mutation != null && mutation.path() != null && mutation.content() != null) {
+                    repaired.add(mutation.path());
+                }
+            }
+        }
+        for (String path : repaired) {
+            CompileProbeWorkspace.validatePath(stagePath, path);
+            CompileProbeWorkspace.validatePath(workspace.directory().toString(), path);
+            fileService.writeFile(stage + "/" + path, fileService.readFileResolved(workspace.directory().resolve(path)));
+        }
+    }
+
+    private String resolveMutationDirectory(CycleContextData context) {
+        return context.evolutionRanThisCycle() || context.mutationPath() == null || context.mutationPath().isBlank()
+                ? "mutations/" + context.cycleName() : context.mutationPath();
     }
 
     private ProbeResult probe(CycleContextData context, boolean allowInjection, boolean isolated) {
@@ -451,10 +491,7 @@ public class CompileProbeService {
         // still points at the PREVIOUS cycle — trusting it unconditionally mirrors the fix into
         // the wrong dir, and MergeAgent then re-reads the LLM's pre-injector variant from disk
         // and clobbers the injector edit (observed 2026-05-21: symbol-import fix lost on merge).
-        String mutationDir = context.evolutionRanThisCycle()
-                || context.mutationPath() == null || context.mutationPath().isBlank()
-                ? "mutations/" + context.cycleName()
-                : context.mutationPath();
+        String mutationDir = resolveMutationDirectory(context);
 
         List<FixProposal> applied = new ArrayList<>();
         // (proposal, the outcome of the re-probe right after it) — recorded post-rollback on the

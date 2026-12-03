@@ -9658,7 +9658,7 @@ The phase labels below come from section 7 of the design discussion. The tickets
 | K3 | Capture legacy evaluation evidence | `T4-KB` |
 | K4 | Compare kernel and legacy acceptance in shadow mode | `T4-KB`, `T4-KF` |
 | K5 | Model and verify synthesized merges and recovery | `T4-KC`, `T4-KD`, `T4-KE`, `T4-KM`, `T4-KG` |
-| K6 | Transfer mutation acceptance and publication authority | `T4-KH`, `T4-KI`, `T4-KJ` |
+| K6 | Transfer mutation acceptance and publication authority | `T4-KH`, `T4-KI`, `T4-KN`, `T4-KJ` |
 | K7 | Transfer goal lifecycle authority | `T4-KK` |
 | K8 | Extract capabilities and orchestration strategies | `T4-KL` |
 | K9 | Enable governed capability self-evolution | `T4-KL` |
@@ -9732,11 +9732,22 @@ The phase labels below come from section 7 of the design discussion. The tickets
   - **Gate evidence:** Before taking authority over originating boot or test gate decisions, capture the measurements on the staged candidate and verify their replay. T4-KF established direct evidence for the packaging gate and measured suite progress.
   - **DoD:** Submit the proposal and its exact evidence to the project kernel and read the committed verdict synchronously. Show that merge eligibility uses that revision in the same adaptive cycle. Cover rejection, repeated evaluation, stale evidence, restart and a carried proposal. Exercise the path in a controlled run before enabling production authority alongside T4-KJ.
 
+- [ ] **T4-KN: Decide how staged merges handle what the in-place merge tolerated**
+  - **Filed 2026-12-03 by review (Opus 5.5) of the `T4-KG` implementation at `b5de0525`.** `T4-KG` met its DoD and stays closed. These are behaviour changes that appear only with `autobuilder.kernel.stage-merges=true`; nothing enables that before `T4-KJ`.
+  - **Already-broken tree and build-config merges:** in place, a merge that fails to compile is kept when the tree was already broken or the merge touches build configuration, and a build-fix subgoal is injected (T1-DW, T1-DM, T1-DQ). Staged, every compile failure discards the merge and marks all contributing proposals REJECTED (`MergeAgent.java:474`), so a broken tree can only be fixed by one merge that fixes all of it.
+  - **A repair failure rejects the proposals:** the structural repair runs in the copy after the merge compiles; if the repaired tree fails, the whole merge is discarded and the proposals rejected (asserted in `MergeAgentRegistrationRepairMergePathTest.java:234`). In place the merge stays and the repair applies after. Dropping the repair and publishing the merge alone would keep repairs the distinct changes `T4-KG` asks for.
+  - **Failures end the cycle instead of skipping a file:** in staged mode `MergeAgent` throws where the in-place merge logged and continued, and nothing in the engine catches it, so the cycle stops before its snapshot, checkpoint and goal bookkeeping, and the still-accepted proposal fails the same way next cycle. Triggers: an unsuccessful model merge of two variants of one file, a non-regular file (symlink) in `output/` (`CompileProbeWorkspace.copy`), a build that changes its own inputs, a contribution no longer accepted.
+  - **Endless retry:** a merge build that times out or is skipped (build executor disabled: `executeIn` returns SKIPPED) leaves the proposals eligible with no limit, so staged merges never publish with builds off.
+  - **Cost:** with derived-test restoration staged, a passing suite runs twice (copy, then live).
+  - **Flaky test:** `StagedTestRepairsTest.restorationPublishesCompiledTestsAndSurfacesAssertionFailure` failed in the full default suite (4,940 tests, 1 failure, 32 skipped) and passes alone. `SurefireReports` skips a report whose file time is below the run's `System.currentTimeMillis()` start; a report the test writes within milliseconds can carry an earlier, coarser file time.
+  - **DoD:** For each item, either change staged mode or record that the difference is intended, with a test for the chosen behaviour; the flaky test passes reliably. Every failure path in a staged merge ends the merge without ending the cycle, and none retries without a limit.
+
 - [ ] **T4-KJ: Route live publication through the kernel and fenced publisher**
   - **Depends on:** T4-KG for the staged synthesis and T4-KH for durable project state.
   - **Depends on:** T4-KI for same-cycle mutation acceptance.
   - **DoD:** In kernel mode, route live artifact writes, including merge repairs and recovery, through the reserved publisher. Audit legacy writers and remove bypasses in that mode. Confirm the published bytes and close verification with independent evidence. Exercise a crash after a partial write and show that restart holds reservations, resolves the write and prevents stale workers from publishing. Demonstrate same-cycle acceptance through verification on a representative run before enabling cutover.
   - **2026-12-03, review note (Opus 5.5, `docs/kernel-model-review.md`):** also depends on `T4-KM`. Name the existing code that is deleted when publication moves to the kernel, and report the line count and the number of paths through `EvaluationAgent` and `MergeAgent` before and after; the design's aim is to refactor "around the kernel rather than merely adding the kernel alongside it".
+  - **2026-12-03 (Opus 5.5):** also depends on `T4-KN`; staged merges are not the live path until its behaviour changes are resolved.
 
 - [ ] **T4-KK: Transfer goal lifecycle authority**
   - **Depends on:** T4-KJ.

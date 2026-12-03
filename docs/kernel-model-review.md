@@ -113,7 +113,8 @@ Filed or updated in `.claude-memory/roadmap.md`, "Kernel migration":
 
 Not filed, worth deciding:
 
-- Whether the copy-based checks (`bd7f64d2`, `ed4dfa22`, `a5d3f940`, `aa200842`, `af17b681`) go to `main` on
-  their own, replacing the in-place path instead of sitting beside it. They are useful without the kernel.
+- Whether the copy-based checks (`bd7f64d2`, `ed4dfa22`, `a5d3f940`, `aa200842`, `af17b681`) should replace
+  the in-place path instead of sitting beside it behind two flags. (2026-12-03, the user: work stays on
+  `kernel-model`; nothing goes to `main` from this branch for now.)
 - What `EvaluationAgent` should do when the copy cannot be created (fall back to the in-place path, or record
   the skipped evaluation).

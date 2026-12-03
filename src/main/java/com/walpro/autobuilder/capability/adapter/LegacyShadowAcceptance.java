@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.analysis.heuristic.HeuristicNegotiator;
 import com.walpro.autobuilder.kernel.KernelSubmissionService;
 import com.walpro.autobuilder.kernel.authority.AccessRequirement;
 import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
@@ -196,13 +197,15 @@ public class LegacyShadowAcceptance {
         if (!defects.isEmpty()) {
             return defects;
         }
+        var modelState = evaluation.modelOutcome() == null
+                ? MutationAcceptanceState.NOT_EVALUATED : evaluation.modelOutcome().mutationState();
+        var replay = HeuristicNegotiator.mutationStateFromOpinions(modelState, evaluation.heuristicOpinions());
         if (evaluation.testDelta() != null && evaluation.testDelta().better()
-                || evaluation.modelOutcome() != null
-                && evaluation.modelOutcome().mutationState() == MutationAcceptanceState.ACCEPTED) {
+                || replay == MutationAcceptanceState.ACCEPTED) {
             return List.of();
         }
         return List.of(new Violation(RejectionCode.INSUFFICIENT_EVIDENCE,
-                "Shadow comparison requires a positive model opinion or measured suite progress", Map.of()));
+                "Recorded votes and suite evidence do not support acceptance", Map.of()));
     }
 
     private CommandMetadata metadata(LegacyEvaluationObserver.Observation evaluation, String operation, long revision) {

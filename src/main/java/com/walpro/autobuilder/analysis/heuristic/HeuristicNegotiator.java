@@ -113,9 +113,7 @@ public class HeuristicNegotiator {
         // and outranking StoreCoherence's correct defect rejection (0.9) twice; both mutations
         // merged runtime-fatal. Plain criticals keep the max-confidence rule, preserving the
         // designed procedural accepts (BuildFixAcceptance's defer-to-post-merge-gate at 1.0).
-        Optional<HeuristicOpinion> critical = criticalOpinions.stream()
-                .max(Comparator.comparing(HeuristicOpinion::defectFinding)
-                        .thenComparingDouble(HeuristicOpinion::confidence));
+        Optional<HeuristicOpinion> critical = criticalOverride(criticalOpinions);
 
         if (vetoGrind != null) {
             Optional<HeuristicOpinion> veto = critical.filter(o -> o.mutationState() == MutationAcceptanceState.REJECTED);
@@ -143,45 +141,26 @@ public class HeuristicNegotiator {
         }
 
         // 2. Two or more HIGHs with consistent override (but never "erase" states)
-        List<HeuristicOpinion> high = opinions.stream()
-                .filter(o -> o.level() == ConfidenceLevel.HIGH)
-                .toList();
+        var high = highOverride(opinions);
+        if (high.isPresent()) {
+            HeuristicOpinion top = high.get();
 
-        if (high.size() >= 2) {
-            boolean agree = high.stream()
-                    .map(HeuristicOpinion::mutationState)
-                    .filter(ms -> !isAbstain(ms))
-                    .distinct().count() == 1;
+            MutationAcceptanceState ms = coalesceState(top.mutationState(), original.mutationState());
+            GoalProgressState gp = coalesceState(top.goalProgress(), original.goalProgress());
 
-            if (agree) {
-                HeuristicOpinion top = high.stream()
-                        .max(Comparator.comparingDouble(HeuristicOpinion::confidence))
-                        .get();
-
-                MutationAcceptanceState ms = coalesceState(top.mutationState(), original.mutationState());
-                GoalProgressState gp = coalesceState(top.goalProgress(), original.goalProgress());
-
-                return new NegotiationResult(
-                        new EvaluationOutcome(
-                                adjustedScore,
-                                ms,
-                                gp,
-                                "Combined HIGH opinions triggered override by '%s': %s".formatted(top.name(), top.rationale()),
-                                original.recommendation()
-                        ),
-                        criticalOpinions,
-                        opinions
-                );
-            }
+            return new NegotiationResult(
+                    new EvaluationOutcome(
+                            adjustedScore, ms, gp,
+                            "Combined HIGH opinions triggered override by '%s': %s".formatted(top.name(), top.rationale()),
+                            original.recommendation()
+                    ),
+                    criticalOpinions,
+                    opinions
+            );
         }
 
         // 3. Default: weighted votes, where NOT_EVALUATED/null = abstain (so we preserve LLM states)
-        MutationAcceptanceState votedMutationState = weightedMajorityVote(
-                opinions.stream()
-                        .map(o -> Map.entry(o.mutationState(), o.confidence()))
-                        .toList(),
-                original.mutationState()
-        );
+        MutationAcceptanceState votedMutationState = voteMutationState(opinions, original.mutationState());
 
         GoalProgressState votedGoalProgress = weightedMajorityVote(
                 opinions.stream()
@@ -206,6 +185,39 @@ public class HeuristicNegotiator {
         );
     }
 
+    /** Replays the mutation vote over the recorded opinions after any grind abstentions. */
+    public static MutationAcceptanceState mutationStateFromOpinions(
+            MutationAcceptanceState original, List<HeuristicOpinion> opinions
+    ) {
+        var override = criticalOverride(opinions.stream().filter(o -> o.level() == ConfidenceLevel.CRITICAL).toList())
+                .or(() -> highOverride(opinions));
+        return override.isPresent() ? coalesceState(override.get().mutationState(), original)
+                : coalesceState(voteMutationState(opinions, original), original);
+    }
+
+    private static Optional<HeuristicOpinion> criticalOverride(List<HeuristicOpinion> critical) {
+        return critical.stream().max(Comparator.comparing(HeuristicOpinion::defectFinding)
+                .thenComparingDouble(HeuristicOpinion::confidence));
+    }
+
+    private static Optional<HeuristicOpinion> highOverride(List<HeuristicOpinion> opinions) {
+        var high = opinions.stream().filter(o -> o.level() == ConfidenceLevel.HIGH).toList();
+        if (high.size() < 2 || high.stream().map(HeuristicOpinion::mutationState)
+                .filter(state -> !isAbstain(state)).distinct().count() != 1) {
+            return Optional.empty();
+        }
+        return high.stream().max(Comparator.comparingDouble(HeuristicOpinion::confidence));
+    }
+
+    private static MutationAcceptanceState voteMutationState(
+            List<HeuristicOpinion> opinions, MutationAcceptanceState fallback
+    ) {
+        return weightedMajorityVote(opinions.stream()
+                .filter(opinion -> !isAbstain(opinion.mutationState()))
+                .map(opinion -> Map.entry(opinion.mutationState(), opinion.confidence()))
+                .toList(), fallback);
+    }
+
     private static boolean isAbstain(Object state) {
         if (state == null) return true;
         if (state instanceof MutationAcceptanceState ms) return ms == MutationAcceptanceState.NOT_EVALUATED;
@@ -221,7 +233,7 @@ public class HeuristicNegotiator {
         return (candidate == null || candidate == GoalProgressState.NOT_EVALUATED) ? fallback : candidate;
     }
 
-    private <T> T weightedMajorityVote(List<Map.Entry<T, Double>> entries, T fallback) {
+    private static <T> T weightedMajorityVote(List<Map.Entry<T, Double>> entries, T fallback) {
         if (entries == null || entries.isEmpty()) return fallback;
 
         // Filter abstentions (null / NOT_EVALUATED) so they cannot override the original LLM state.

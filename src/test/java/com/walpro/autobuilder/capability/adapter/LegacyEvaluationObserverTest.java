@@ -208,6 +208,23 @@ class LegacyEvaluationObserverTest {
                 MutationAcceptanceState.ACCEPTED, null)).isEmpty();
     }
 
+    @Test
+    void replaysAWeightedRejectionEvenWhenTheRecordedLegacyVerdictWasAccepted() throws Exception {
+        var candidate = observer.beforeProbe(context).orElseThrow();
+        Files.writeString(project.resolve("output/file.txt"), "after");
+        var opinion = com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion.of(
+                "weighted-veto", 0.8, MutationAcceptanceState.REJECTED, GoalProgressState.NOT_EVALUATED, "veto");
+        var id = observer.record(candidate, context, stagedProbe(), model, List.of(opinion),
+                MutationAcceptanceState.ACCEPTED, null).orElseThrow();
+
+        var comparison = KernelPersistenceJson.createMapper().readValue(
+                project.resolve("meta/kernel-shadow/comparison-" + id + ".json").toFile(),
+                LegacyShadowAcceptance.Comparison.class
+        );
+        assertThat(comparison.kernelAccepted()).isFalse();
+        assertThat(comparison.disagrees()).isTrue();
+    }
+
     private ProbeResult stagedProbe() {
         return new ProbeResult(build, new MergeRollbackPoint("cycle-1-probe", Map.of("file.txt", "before"), Set.of()));
     }

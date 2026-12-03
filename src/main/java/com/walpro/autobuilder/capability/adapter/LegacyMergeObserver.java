@@ -138,7 +138,7 @@ public class LegacyMergeObserver {
         try {
             var directory = observations.storageDirectory();
             var root = files.getRootDir().toRealPath();
-            var project = UUID.nameUUIDFromBytes(root.toString().getBytes(UTF_8));
+            var project = LegacyKernelIdentity.projectId(root);
             var actor = new ActorId(UUID.nameUUIDFromBytes((project + ":legacy-merge").getBytes(UTF_8)));
             var capture = capture(directory);
             var at = Instant.now();

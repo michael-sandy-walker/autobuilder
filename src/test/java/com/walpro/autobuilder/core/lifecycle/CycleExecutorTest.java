@@ -125,6 +125,30 @@ class CycleExecutorTest {
     }
 
     @Test
+    void runCycleBootstrapsTheOptInJournalFromTheLiveRoot(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path project) throws Exception {
+        stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
+        when(goalPlannerService.getRootGoal().getStatus()).thenReturn(GoalStatus.ACTIVE);
+        stubIdentityPipeline();
+        var files = new com.walpro.autobuilder.core.service.FileService(project.toString(),
+                new com.fasterxml.jackson.databind.ObjectMapper());
+        var kernel = new com.walpro.autobuilder.capability.adapter.LegacyProjectKernel(files);
+        cycleExecutor.setProjectKernel(kernel);
+
+        cycleExecutor.runCycle(baseContext("cycle-1"));
+        cycleExecutor.runCycle(baseContext("cycle-2"));
+
+        var journal = new com.walpro.autobuilder.kernel.persistence.FileEventJournal(
+                project.resolve("meta/kernel/project-events.json"));
+        assertThat(journal.readAfter(0, 10)).singleElement().satisfies(event ->
+                assertThat(event.payload()).isInstanceOfSatisfying(
+                        com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped.class, bootstrap -> {
+                            assertThat(bootstrap.legacyRootGoalId()).isEqualTo("goal-root");
+                            assertThat(bootstrap.rootGoal().specification().objective()).isEqualTo("Root goal");
+                        }));
+    }
+
+    @Test
     void runCycle_whenSystemPaused_shortCircuits_andOnlyTicksSignals() {
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
         // NOTE: no identity pipeline stubs here — they must remain unused.

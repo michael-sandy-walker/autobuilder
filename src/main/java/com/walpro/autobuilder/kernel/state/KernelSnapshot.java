@@ -69,6 +69,11 @@ public record KernelSnapshot(
         activePolicies = Set.copyOf(activePolicies);
     }
 
+    public static KernelSnapshot empty() {
+        return new KernelSnapshot(0, Map.of(), Set.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(),
+                Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Set.of());
+    }
+
     public Optional<Goal> findGoal(GoalId id) {
         return Optional.ofNullable(goals.get(id));
     }

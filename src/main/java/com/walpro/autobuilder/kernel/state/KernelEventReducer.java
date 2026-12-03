@@ -16,6 +16,7 @@ import com.walpro.autobuilder.kernel.domain.mutation.Mutation;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
+import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationStarted;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationCompleted;
@@ -45,6 +46,13 @@ public final class KernelEventReducer {
         Map<IntegrationId, Integration> integrations = snapshot.integrations();
         Map<ArtifactId, ArtifactReservation> reservations = snapshot.reservations();
         switch (event.payload()) {
+            case ProjectBootstrapped bootstrapped -> {
+                if (snapshot.revision() != 0 || !goals.isEmpty()) {
+                    throw new IllegalStateException("Project bootstrap must be the first event of an empty journal");
+                }
+                var root = bootstrapped.rootGoal();
+                goals = Map.of(root.id(), root);
+            }
             case GoalCreated created -> {
                 goals = new HashMap<>(goals);
                 if (goals.putIfAbsent(created.goal().id(), created.goal()) != null) {

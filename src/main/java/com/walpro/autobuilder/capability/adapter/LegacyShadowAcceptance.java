@@ -64,7 +64,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
+import static com.walpro.autobuilder.capability.adapter.LegacyKernelIdentity.scopedId;
 
 /** Compares a conservative kernel decision against the legacy verdict in an isolated journal. */
 @Slf4j
@@ -213,10 +213,6 @@ public class LegacyShadowAcceptance {
     private CommandMetadata metadata(LegacyEvaluationObserver.Observation evaluation, String operation, long revision) {
         return new CommandMetadata(scopedId(evaluation.id(), "command", operation), evaluation.id(),
                 null, revision, evaluation.observedAt());
-    }
-
-    private UUID scopedId(UUID namespace, String kind, String identity) {
-        return UUID.nameUUIDFromBytes((namespace + "\n" + kind + "\n" + identity).getBytes(UTF_8));
     }
 
     record Comparison(

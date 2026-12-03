@@ -1,0 +1,67 @@
+package com.walpro.autobuilder.capability.adapter;
+
+import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.kernel.domain.authority.ActorId;
+import com.walpro.autobuilder.kernel.domain.goal.Goal;
+import com.walpro.autobuilder.kernel.domain.goal.GoalId;
+import com.walpro.autobuilder.kernel.domain.goal.GoalSpecification;
+import com.walpro.autobuilder.kernel.domain.goal.GoalStatus;
+import com.walpro.autobuilder.kernel.event.EventEnvelope;
+import com.walpro.autobuilder.kernel.event.EventId;
+import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
+import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
+import com.walpro.autobuilder.kernel.persistence.ReplayingStateRepository;
+import com.walpro.autobuilder.kernel.state.KernelEventReducer;
+import com.walpro.autobuilder.kernel.state.KernelSnapshot;
+import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import static com.walpro.autobuilder.capability.adapter.LegacyKernelIdentity.scopedId;
+
+/** Opens the journal used by a live legacy project during kernel migration. */
+@Component
+@RequiredArgsConstructor
+@ConditionalOnProperty(name = "autobuilder.kernel.project-journal-enabled", havingValue = "true")
+public class LegacyProjectKernel {
+    static final String JOURNAL_PATH = "meta/kernel/project-events.json";
+    private final FileService files;
+
+    public KernelSnapshot open(String legacyRootGoalId, String specification) throws IOException {
+        var root = files.getRootDir().toRealPath();
+        var project = LegacyKernelIdentity.projectId(root);
+        var path = root;
+        for (String segment : JOURNAL_PATH.split("/")) {
+            path = path.resolve(segment);
+            if (Files.isSymbolicLink(path)) throw new IOException("Symbolic link in project journal path: " + path);
+        }
+        if (Files.isSymbolicLink(path.resolveSibling(path.getFileName() + ".lock"))) {
+            throw new IOException("Symbolic link in project journal lock path");
+        }
+        var journal = new FileEventJournal(path);
+        if (journal.readAfter(0, 1).isEmpty()) {
+            var command = scopedId(project, "command", "bootstrap-project");
+            var goalId = new GoalId(scopedId(project, "goal", legacyRootGoalId));
+            var goal = new Goal(goalId, Optional.empty(),
+                    new GoalSpecification("Root goal", specification, Set.of(), List.of()),
+                    List.of(), List.of(), GoalStatus.ACTIVE);
+            var payload = new ProjectBootstrapped(project, legacyRootGoalId, goal);
+            journal.appendAtomically(command, 0, List.of(new EventEnvelope(
+                    new EventId(scopedId(project, "event", "project-bootstrapped")), command, project,
+                    Optional.empty(), 1, 1, "ProjectBootstrapped",
+                    new ActorId(scopedId(project, "actor", "legacy-project-bootstrap")), Instant.now(), payload)));
+        }
+        var first = journal.readAfter(0, 1).getFirst();
+        if (!(first.payload() instanceof ProjectBootstrapped bootstrap) || !project.equals(bootstrap.projectId())) {
+            throw new IOException("Kernel journal does not belong to this project");
+        }
+        return new ReplayingStateRepository(KernelSnapshot.empty(), journal, new KernelEventReducer()).load();
+    }
+}

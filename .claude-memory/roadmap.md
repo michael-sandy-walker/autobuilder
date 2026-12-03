@@ -9723,9 +9723,11 @@ The phase labels below come from section 7 of the design discussion. The tickets
   - **Derived-test restoration:** The test gate restores accepted tests in a disposable copy and measures them there before publication. A compile failure leaves the live tree untouched. A fresh report allows publication of the accepted tests even when an assertion fails, and that assertion still blocks closure.
   - **Migration boundary:** T4-KH carries the recorded contributor identities into the durable kernel journal. T4-KJ moves publication to the kernel-authorized writer.
 
-- [ ] **T4-KH: Bootstrap a durable kernel journal for a live project**
+- [~] **T4-KH: Bootstrap a durable kernel journal for a live project**
   - **Depends on:** T4-KA, T4-KB and T4-KE.
   - **DoD:** Replace per-comparison shadow seeds on the cutover path with one stable project journal and explicit bootstrap data. Map legacy goals, attempts, proposals, evidence and artifact revisions to stable identities. Reopen after interruption and recover the same revision, pending integrations and reservations. Keep legacy state readable during migration and define which stores become projections at cutover.
+  - **Project bootstrap:** With `autobuilder.kernel.project-journal-enabled=true`, the first cycle with an active root goal records the initial goal and stable project identity in `meta/kernel/project-events.json`. Every reopen replays the same journal from an empty seed. Concurrent opens commit one bootstrap. The project identity uses the canonical project path, consistent with the existing candidate and merge records.
+  - **Remaining:** Import the goal tree, attempts, proposals, evidence and artifact revisions, then test recovery of pending integrations and reservations with the project journal. Legacy authority and the shadow comparison continue on their existing paths during this slice.
 
 - [ ] **T4-KI: Make kernel mutation acceptance available within the same cycle**
   - **Depends on:** T4-KF and T4-KH.

@@ -146,6 +146,10 @@ public class CycleExecutor implements CheckpointableState {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.walpro.autobuilder.core.stuck.StuckLayer stuckLayer;
 
+    @Setter
+    @Autowired(required = false)
+    private com.walpro.autobuilder.capability.adapter.LegacyProjectKernel projectKernel;
+
     public CycleContextData runCycle(CycleContextData context) {
 
         goalPlannerService.setCurrentCycleContext(context);
@@ -788,6 +792,15 @@ public class CycleExecutor implements CheckpointableState {
 
         String rootId = root != null ? root.getId() : ctx.currentGoalId();
         String rootDesc = root != null ? goalPlannerService.specification() : ctx.currentGoalDescription();
+
+        if (projectKernel != null && root != null && root.getStatus() == GoalStatus.ACTIVE
+                && rootDesc != null && !rootDesc.isBlank()) {
+            try {
+                projectKernel.open(rootId, rootDesc);
+            } catch (java.io.IOException | RuntimeException e) {
+                log.warn("Could not open the project kernel journal: {}", e.toString());
+            }
+        }
 
         String subId = current != null ? current.getId() : null;
         String subDesc = current != null ? current.getDescription() : null;

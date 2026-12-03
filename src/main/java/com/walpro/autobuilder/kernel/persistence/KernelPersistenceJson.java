@@ -19,6 +19,7 @@ import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.event.DomainEvent;
+import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationStarted;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationCompleted;
@@ -64,6 +65,7 @@ public final class KernelPersistenceJson {
 
     @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "payloadType")
     @JsonSubTypes({
+            @JsonSubTypes.Type(value = ProjectBootstrapped.class, name = "ProjectBootstrapped"),
             @JsonSubTypes.Type(value = GoalCreated.class, name = "GoalCreated"),
             @JsonSubTypes.Type(value = IntegrationStarted.class, name = "IntegrationStarted"),
             @JsonSubTypes.Type(value = IntegrationCompleted.class, name = "IntegrationCompleted"),

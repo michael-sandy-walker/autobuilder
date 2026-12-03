@@ -71,7 +71,7 @@ public class LegacyCandidateObserver {
             throw new IOException("Candidate trees must be inside the project");
         }
         var directory = storageDirectory();
-        var project = UUID.nameUUIDFromBytes(root.toString().getBytes(UTF_8));
+        var project = LegacyKernelIdentity.projectId(root);
         var actor = evolutionObserver(project);
         var capture = new CandidateManifestCapture(new FileContentStore(directory.resolve("content")));
 

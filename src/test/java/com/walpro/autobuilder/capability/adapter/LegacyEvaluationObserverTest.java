@@ -225,6 +225,23 @@ class LegacyEvaluationObserverTest {
         assertThat(comparison.disagrees()).isTrue();
     }
 
+    @Test
+    void retainsCoverageForAnEvaluationWithoutAMatchingCandidate() throws Exception {
+        observer.recordDecision(null, context, stagedProbe(), model, List.of(),
+                MutationAcceptanceState.REJECTED, null);
+
+        try (var files = Files.list(project.resolve("meta/kernel-shadow"))) {
+            var coverage = files.filter(path -> path.getFileName().toString().startsWith("coverage-"))
+                    .findFirst().orElseThrow();
+            var row = KernelPersistenceJson.createMapper().readValue(
+                    coverage.toFile(), LegacyEvaluationObserver.Coverage.class);
+            assertThat(row.cycle()).isEqualTo(context.cycleName());
+            assertThat(row.originalCandidateId()).isEqualTo(context.kernelCandidateObservationId());
+            assertThat(row.evaluationId()).isNull();
+            assertThat(row.reason()).isEqualTo(LegacyEvaluationObserver.CoverageReason.CANDIDATE_UNMATCHED);
+        }
+    }
+
     private ProbeResult stagedProbe() {
         return new ProbeResult(build, new MergeRollbackPoint("cycle-1-probe", Map.of("file.txt", "before"), Set.of()));
     }

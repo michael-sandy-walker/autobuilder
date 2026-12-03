@@ -100,6 +100,57 @@ public class LegacyEvaluationObserver {
         }
     }
 
+    /** Records the comparison coverage of each completed evaluation, including missing evidence. */
+    public void recordDecision(
+            LegacyCandidateObserver.Observation candidate, CycleContextData context, ProbeResult probe,
+            EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict,
+            TestRunGate.Delta testDelta
+    ) {
+        var evaluation = candidate == null ? Optional.<UUID>empty()
+                : record(candidate, context, probe, modelOutcome, opinions, verdict, testDelta);
+        try {
+            var directory = candidates.storageDirectory();
+            var id = UUID.randomUUID();
+            var reason = coverageReason(candidate, context, probe, evaluation);
+            var coverage = new Coverage(id, context.cycleName(), context.lastAttemptId(),
+                    context.kernelCandidateObservationId(), candidate == null ? null : candidate.id(),
+                    evaluation.orElse(null), verdict, probe == null || probe.outcome() == null
+                            ? null : probe.outcome().result(), reason, Instant.now());
+            candidates.writeObservation(directory.resolve("coverage-" + id + ".json"), coverage);
+        } catch (IOException | RuntimeException e) {
+            log.warn("Unable to capture kernel comparison coverage for cycle {}: {}", context.cycleName(), e.toString());
+        }
+    }
+
+    private CoverageReason coverageReason(
+            LegacyCandidateObserver.Observation candidate, CycleContextData context,
+            ProbeResult probe, Optional<UUID> evaluation
+    ) {
+        if (evaluation.isPresent()) return CoverageReason.EVIDENCE_RECORDED;
+        if (probe == null || probe.outcome() == null) return CoverageReason.NO_FRESH_PROBE;
+        if (probe.untrackedBuildChanges()) return CoverageReason.UNTRACKED_BUILD_CHANGES;
+        if (candidate == null) {
+            if (context.kernelCandidateObservationId() == null) return CoverageReason.NO_CAPTURED_CANDIDATE;
+            return probe.appliedFixes().isEmpty() ? CoverageReason.CANDIDATE_UNMATCHED : CoverageReason.REPROBE_UNMATCHED;
+        }
+        return CoverageReason.EVIDENCE_UNMATCHED;
+    }
+
+    public enum CoverageReason {
+        EVIDENCE_RECORDED,
+        NO_FRESH_PROBE,
+        UNTRACKED_BUILD_CHANGES,
+        NO_CAPTURED_CANDIDATE,
+        CANDIDATE_UNMATCHED,
+        REPROBE_UNMATCHED,
+        EVIDENCE_UNMATCHED
+    }
+
+    public record Coverage(
+            UUID id, String cycle, String attempt, UUID originalCandidateId, UUID candidateId, UUID evaluationId,
+            MutationAcceptanceState legacyVerdict, BuildResult probe, CoverageReason reason, Instant observedAt
+    ) {}
+
     public Optional<UUID> record(
             LegacyCandidateObserver.Observation candidate, CycleContextData context, ProbeResult probe,
             EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict,

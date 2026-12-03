@@ -654,8 +654,8 @@ public class EvaluationAgent implements ExecutionAgent {
             }
         }
 
-        if (kernelCandidate != null) {
-            kernelEvaluationObserver.record(kernelCandidate, inWorkspace(context, workspace), probeResult,
+        if (kernelEvaluationObserver != null) {
+            kernelEvaluationObserver.recordDecision(kernelCandidate, inWorkspace(context, workspace), probeResult,
                     evaluatorWritten, negotiationResult.allOpinions(), result.mutationState(), testProgress.delta());
         }
 

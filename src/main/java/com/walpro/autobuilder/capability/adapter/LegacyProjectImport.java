@@ -4,6 +4,7 @@ import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
@@ -65,14 +66,15 @@ final class LegacyProjectImport {
         var capture = new CandidateManifestCapture(store);
         var authority = new ActorId(scopedId(project, "actor", "legacy-project-bootstrap"));
         var goals = new LinkedHashMap<GoalId, Goal>();
+        var goalSources = new LinkedHashMap<String, GoalId>();
+        var relationships = new ArrayList<GoalRelationship>();
         for (var entry : legacyGoals) {
             var goal = goal(project, entry);
             goals.put(goal.id(), goal);
+            goalSources.put(entry.getId(), goal.id());
+            goal.parentGoalId().ifPresent(parent -> relationships.add(
+                    new GoalRelationship(parent, goal.id(), relationshipType(entry))));
         }
-        var relationships = goals.values().stream().filter(goal -> goal.parentGoalId().isPresent())
-                .map(goal -> new GoalRelationship(goal.parentGoalId().orElseThrow(), goal.id(),
-                        goal.status() == GoalStatus.CANCELLED ? GoalRelationshipType.OPTIONAL_SUBGOAL
-                                : GoalRelationshipType.REQUIRED_SUBGOAL)).toList();
 
         var dir = new LegacyCandidateObserver(files).storageDirectory();
         var legacyStore = new FileContentStore(dir.resolve("content"));
@@ -142,8 +144,8 @@ final class LegacyProjectImport {
                 throw new IOException("Published inputs changed during journal bootstrap");
             }
         }
-        return new LegacyStateImported(List.copyOf(goals.values()), relationships, baseline,
-                List.copyOf(attempts.values()), List.copyOf(proposals), List.copyOf(evidence));
+        return new LegacyStateImported(List.copyOf(goals.values()), List.copyOf(relationships), baseline,
+                List.copyOf(attempts.values()), List.copyOf(proposals), List.copyOf(evidence), goalSources);
     }
 
     /** Retains legacy records even when their evaluated file versions were never observed. */
@@ -193,9 +195,15 @@ final class LegacyProjectImport {
             case ACTIVE -> GoalStatus.ACTIVE;
             case COMPLETED -> GoalStatus.FULFILLED;
             case GIVEN_UP -> GoalStatus.FAILED;
-            case SUBSUMED -> GoalStatus.CANCELLED;
+            case SUBSUMED -> GoalStatus.SUBSUMED;
         };
         return new Goal(id, parent, specification(entry.getDescription()), List.of(), List.of(), status);
+    }
+
+    static GoalRelationshipType relationshipType(GoalEntity entry) {
+        return entry.getMetadata() != null && GoalPlannerService.SUBGOAL_ORIGIN_EXTRA.equals(
+                entry.getMetadata().get(GoalPlannerService.SUBGOAL_ORIGIN_KEY))
+                ? GoalRelationshipType.OPTIONAL_SUBGOAL : GoalRelationshipType.REQUIRED_SUBGOAL;
     }
 
     private static GoalId goalId(UUID project, String legacyId) {

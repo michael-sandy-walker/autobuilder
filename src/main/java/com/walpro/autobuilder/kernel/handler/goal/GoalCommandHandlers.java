@@ -16,6 +16,8 @@ import com.walpro.autobuilder.kernel.domain.goal.CompletionCriterion;
 import com.walpro.autobuilder.kernel.domain.goal.CriterionAssessment;
 import com.walpro.autobuilder.kernel.domain.goal.GoalFulfillment;
 import com.walpro.autobuilder.kernel.domain.goal.GoalId;
+import com.walpro.autobuilder.kernel.domain.goal.GoalRelationship;
+import com.walpro.autobuilder.kernel.domain.goal.GoalRelationshipType;
 import com.walpro.autobuilder.kernel.domain.goal.GoalStatus;
 import com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus;
 import com.walpro.autobuilder.kernel.event.evidence.EvidenceRecorded;
@@ -24,10 +26,12 @@ import com.walpro.autobuilder.kernel.event.goal.CriterionAssessmentSuperseded;
 import com.walpro.autobuilder.kernel.event.goal.GoalDefinitionChanged;
 import com.walpro.autobuilder.kernel.event.goal.GoalDispositionRecorded;
 import com.walpro.autobuilder.kernel.event.goal.GoalFulfilled;
+import com.walpro.autobuilder.kernel.event.DomainEvent;
 import com.walpro.autobuilder.kernel.handler.CommandHandler;
 import com.walpro.autobuilder.kernel.lifecycle.GoalCompletionEvaluator;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -62,7 +66,26 @@ public final class GoalCommandHandlers {
         }
         var previous = snapshot.goals().get(requested.id());
         var definition = requested.withStatus(previous == null ? GoalStatus.ACTIVE : previous.status());
-        return Accepted.of(new GoalDefinitionChanged(definition, command.relationships(), command.sourceReference()));
+        var changed = new GoalDefinitionChanged(definition, command.relationships(), command.sourceReference());
+        if (previous == null || previous.status() != GoalStatus.FULFILLED || previous.requiredCriteria().isEmpty()
+                || previous.specification().equals(definition.specification())
+                && new HashSet<>(previous.requiredCriteria()).equals(new HashSet<>(definition.requiredCriteria()))) {
+            return Accepted.of(changed);
+        }
+        var events = new ArrayList<DomainEvent>();
+        events.add(changed);
+        var staleClosure = previous;
+        // A fulfilled parent relied on the fulfilled status of each required child.
+        while (staleClosure != null && staleClosure.status() == GoalStatus.FULFILLED) {
+            events.add(new GoalDispositionRecorded(staleClosure.id(), GoalDispositionRecorded.Kind.REOPENED,
+                    Set.of(), "A required goal definition changed"));
+            var child = staleClosure.id();
+            staleClosure = staleClosure.parentGoalId()
+                    .filter(id -> snapshot.goalRelationships().contains(
+                            new GoalRelationship(id, child, GoalRelationshipType.REQUIRED_SUBGOAL)))
+                    .map(snapshot.goals()::get).orElse(null);
+        }
+        return new Accepted(events);
     }
 
     private static KernelDecision assess(AssessGoalCriterion command, KernelSnapshot snapshot, DecisionContext context) {

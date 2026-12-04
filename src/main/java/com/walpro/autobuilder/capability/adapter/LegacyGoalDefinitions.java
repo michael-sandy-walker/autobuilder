@@ -1,7 +1,6 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.walpro.autobuilder.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.kernel.KernelSubmissionService;
 import com.walpro.autobuilder.kernel.authority.AccessRequirement;
 import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
@@ -67,7 +66,6 @@ public final class LegacyGoalDefinitions {
             var store = project.contentStore();
             var remaining = new ArrayList<>(goals);
             var current = runtime.snapshot();
-            var definitions = new HashMap<>(current.goals());
             var done = new HashSet<String>();
             var ids = goals.stream().map(GoalEntity::getId).collect(Collectors.toUnmodifiableSet());
             while (!remaining.isEmpty()) {
@@ -77,7 +75,7 @@ public final class LegacyGoalDefinitions {
                     if (legacy.getParentId() != null && ids.contains(legacy.getParentId())
                             && !done.contains(legacy.getParentId())) continue;
                     var goal = LegacyProjectImport.goal(id, legacy);
-                    var previous = definitions.get(goal.id());
+                    var previous = current.goals().get(goal.id());
                     var criteria = new ArrayList<CompletionCriterion>();
                     Object declared = legacy.getMetadata() == null ? null : legacy.getMetadata().get("acceptanceCriteria");
                     if (declared instanceof Collection<?> values) {
@@ -96,9 +94,10 @@ public final class LegacyGoalDefinitions {
                     }
                     var definition = new Goal(goal.id(), goal.parentGoalId(), goal.specification(), goal.constraints(), criteria,
                             previous == null ? GoalStatus.ACTIVE : previous.status());
-                    var kind = legacy.getMetadata() != null && GoalPlannerService.SUBGOAL_ORIGIN_EXTRA.equals(
-                            legacy.getMetadata().get(GoalPlannerService.SUBGOAL_ORIGIN_KEY))
-                            ? GoalRelationshipType.OPTIONAL_SUBGOAL : GoalRelationshipType.REQUIRED_SUBGOAL;
+                    // Early fenced imports encoded a legacy subsumption as CANCELLED and OPTIONAL.
+                    var kind = previous != null && previous.status() == GoalStatus.CANCELLED
+                            && goal.status() == GoalStatus.SUBSUMED ? GoalRelationshipType.OPTIONAL_SUBGOAL
+                            : LegacyProjectImport.relationshipType(legacy);
                     var relations = goal.parentGoalId().map(parent -> Set.of(new GoalRelationship(parent, goal.id(), kind)))
                             .orElseGet(Set::of);
                     if (!definition.equals(previous) || !current.goalRelationships().stream()
@@ -111,7 +110,6 @@ public final class LegacyGoalDefinitions {
                                 new AuthorityContext(worker, now, "legacy-planning-definition")) instanceof SubmissionResult.Committed)) {
                             throw new IOException("Kernel refused the definition of goal " + legacy.getId());
                         }
-                        definitions.put(goal.id(), definition);
                         current = runtime.snapshot();
                     }
                     done.add(legacy.getId());

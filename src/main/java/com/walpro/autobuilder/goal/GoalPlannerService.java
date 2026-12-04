@@ -3516,9 +3516,12 @@ public class GoalPlannerService {
         var goals = journalGoals.publishedGoals(goalMap.values());
         if (goals.isEmpty()) return;
 
+        boolean restoredActiveWork = false;
         for (var published : goals) {
             if (published.root()) rootGoalId = published.source();
             GoalEntity goal = goalMap.get(published.source());
+            if (published.status() == GoalStatus.ACTIVE && !published.root()
+                    && (goal == null || goal.getStatus() != GoalStatus.ACTIVE)) restoredActiveWork = true;
             if (goal == null) {
                 var type = published.root() ? GoalType.GOAL : GoalType.SUBGOAL;
                 goal = new GoalEntity(published.source(), published.description(), "planner", type, published.parent());
@@ -3536,9 +3539,9 @@ public class GoalPlannerService {
             String parent = goalMap.get(id).getParentId();
             if (parent != null) goalGraphService.setParent(id, parent);
         }
-        if (currentSubGoalId != null && (goalMap.get(currentSubGoalId) == null
+        if (currentSubGoalId == null ? restoredActiveWork : (goalMap.get(currentSubGoalId) == null
                 || goalMap.get(currentSubGoalId).getStatus() != GoalStatus.ACTIVE)) {
-            currentSubGoalId = resolveNextActiveLeaf(rootGoalId);
+            currentSubGoalId = getRootGoal().getStatus() == GoalStatus.ACTIVE ? resolveNextActiveLeaf(rootGoalId) : null;
             if (currentSubGoalId != null) ensureAttemptIdsFor(currentSubGoalId);
             persistPointersToGraph();
             changed = true;
@@ -3553,7 +3556,8 @@ public class GoalPlannerService {
         var terminalAt = published.decidedAt() != null ? published.decidedAt() : Instant.now();
         var completed = status == GoalStatus.COMPLETED ? terminalAt : null;
         var givenUp = status == GoalStatus.SUBSUMED || status == GoalStatus.GIVEN_UP ? terminalAt : null;
-        var rationale = published.decidedAt() != null ? published.rationale() : goal.getResolution();
+        var rationale = status == GoalStatus.ACTIVE ? null
+                : published.decidedAt() != null ? published.rationale() : goal.getResolution();
         if (goal.getStatus() == status && Objects.equals(goal.getCompleted(), completed)
                 && Objects.equals(goal.getGivenUp(), givenUp) && Objects.equals(goal.getResolution(), rationale)) return false;
         if (goal.getStatus() != status && status == GoalStatus.ACTIVE && goal.getMetadata() != null) {

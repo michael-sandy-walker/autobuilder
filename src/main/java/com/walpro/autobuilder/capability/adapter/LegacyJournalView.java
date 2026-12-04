@@ -84,6 +84,7 @@ record LegacyJournalView(
                 case LegacyStateImported initial -> {
                     imported = true;
                     initial.baseline().values().forEach(revision -> revisions.put(revision.reference().id(), revision));
+                    initial.goalSources().forEach((source, id) -> goalSources.put(id, source));
                 }
                 case LegacyMergePublished published -> apply(revisions, published.changes());
                 case LegacyLiveChangeObserved observed -> apply(revisions, observed.changes());

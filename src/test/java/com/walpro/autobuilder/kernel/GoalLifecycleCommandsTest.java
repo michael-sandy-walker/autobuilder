@@ -73,6 +73,29 @@ class GoalLifecycleCommandsTest {
         assertThat(fulfill(reopened, root, fresh)).isInstanceOf(SubmissionResult.Denied.class);
     }
 
+    @Test
+    void changingARequiredChildReopensItsClosureAndTheFulfilledRootOnReplay() {
+        var kernel = kernel();
+        var root = GoalId.random();
+        var child = GoalId.random();
+        var rootCriterion = criterion(CriterionId.random(), "root requirement");
+        var childCriterion = criterion(CriterionId.random(), "original child requirement");
+        define(kernel, root, null, rootCriterion);
+        define(kernel, child, root, childCriterion);
+        assertThat(fulfill(kernel, child, assess(kernel, child, childCriterion, AssessmentOutcome.SATISFIED)))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        var priorRootEvidence = assess(kernel, root, rootCriterion, AssessmentOutcome.SATISFIED);
+        assertThat(fulfill(kernel, root, priorRootEvidence)).isInstanceOf(SubmissionResult.Committed.class);
+
+        define(kernel, child, root, criterion(childCriterion.id(), "revised child requirement"));
+
+        var resumed = kernel();
+        assertThat(resumed.snapshot().goals().get(root).status()).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(resumed.snapshot().goals().get(child).status()).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(resumed.snapshot().assessments()).isEmpty();
+        assertThat(fulfill(resumed, root, priorRootEvidence)).isInstanceOf(SubmissionResult.Denied.class);
+    }
+
     private KernelSubmissionService kernel() {
         var permission = new Permission("test", "manage-goal");
         var resource = new ResourceReference("test-project", project.toString());

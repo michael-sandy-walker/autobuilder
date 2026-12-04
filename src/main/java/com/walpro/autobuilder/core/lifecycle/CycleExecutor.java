@@ -806,12 +806,16 @@ public class CycleExecutor implements CheckpointableState {
         String rootId = root != null ? root.getId() : ctx.currentGoalId();
         String rootDesc = root != null ? goalPlannerService.specification() : ctx.currentGoalDescription();
 
-        if (projectKernel != null && root != null && root.getStatus() == GoalStatus.ACTIVE
+        if (projectKernel != null && root != null && (root.getStatus() == GoalStatus.ACTIVE || journalGoalDefinitions != null)
                 && rootDesc != null && !rootDesc.isBlank()) {
             try {
                 var legacyGoals = goalPlannerService.getAllGoals();
                 projectKernel.open(rootId, rootDesc, legacyGoals);
-                if (journalGoalDefinitions != null) journalGoalDefinitions.synchronize(legacyGoals);
+                if (journalGoalDefinitions != null) {
+                    journalGoalDefinitions.synchronize(legacyGoals);
+                    goalPlannerService.recoverJournalGoals();
+                    current = goalPlannerService.getCurrentSubGoal();
+                }
             } catch (java.io.IOException | RuntimeException e) {
                 if (kernelPublisher != null) throw new IllegalStateException("Cannot initialize the publication journal", e);
                 log.warn("Could not open the project kernel journal: {}", e.toString());

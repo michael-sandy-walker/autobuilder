@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
 
 @Component
 @Slf4j
-@ConditionalOnExpression("${autobuilder.kernel.project-journal-enabled:false} and ${autobuilder.kernel.shadow-enabled:false}")
+@ConditionalOnExpression("(${autobuilder.kernel.project-journal-enabled:false} and ${autobuilder.kernel.shadow-enabled:false}) or ${autobuilder.kernel.fenced-publication-enabled:false}")
 public final class LegacyJournalContributors {
     private final LegacyProjectKernel project;
 

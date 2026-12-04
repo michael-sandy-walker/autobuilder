@@ -202,7 +202,7 @@ public class GoalPlannerService {
     @Autowired(required = false)
     private com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer testDependencyEnsurer;
 
-    @org.springframework.beans.factory.annotation.Value("${autobuilder.kernel.stage-merges:false}")
+    @org.springframework.beans.factory.annotation.Value("#{${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
     private boolean stageMerges;
 
     @Setter

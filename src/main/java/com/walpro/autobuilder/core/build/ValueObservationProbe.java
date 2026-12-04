@@ -20,6 +20,7 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
 import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -64,6 +65,9 @@ public class ValueObservationProbe {
     @Setter
     private String fileBasePath;
 
+    @Value("${autobuilder.kernel.fenced-publication-enabled:false}")
+    private boolean isolateProbe;
+
     @Setter
     @Autowired(required = false)
     private ObservedBehaviour observedBehaviour;
@@ -85,9 +89,29 @@ public class ValueObservationProbe {
      */
     public List<Observation> observe(Map<String, EntryPointAssertions.Finding> unasserted,
                                      Map<String, String> files, String cycleId) {
-        List<Observation> out = new ArrayList<>();
-        if (unasserted == null || unasserted.isEmpty() || files == null || !buildExecutor.isEnabled()) return out;
+        if (unasserted == null || unasserted.isEmpty() || files == null || !buildExecutor.isEnabled()) return List.of();
         Path project = Path.of(fileBasePath, "output");
+        List<Observation> out;
+        if (isolateProbe) {
+            try (var workspace = CompileProbeWorkspace.copy(Path.of(fileBasePath), project)) {
+                out = observeIn(unasserted, files, cycleId, workspace.directory());
+            } catch (IOException e) {
+                log.info("Could not isolate value observation: {}", e.getMessage());
+                return List.of();
+            }
+        } else {
+            out = observeIn(unasserted, files, cycleId, project);
+        }
+        if (observedBehaviour != null && !out.isEmpty()) {
+            String digest = ObservedBehaviour.mainDigestOnDisk(project);
+            for (Observation o : out) observedBehaviour.observeValue(o.test(), o.entryPoint() + " returned " + o.value(), digest);
+        }
+        return out;
+    }
+
+    private List<Observation> observeIn(Map<String, EntryPointAssertions.Finding> unasserted,
+                                        Map<String, String> files, String cycleId, Path project) {
+        List<Observation> out = new ArrayList<>();
         Map<String, Boolean> done = new LinkedHashMap<>();
         for (EntryPointAssertions.Finding f : unasserted.values()) {
             String key = f.type() + "." + f.method();
@@ -102,10 +126,6 @@ public class ValueObservationProbe {
                 }
                 if (!out.isEmpty() && out.get(out.size() - 1).entryPoint().startsWith(key)) break;
             }
-        }
-        if (observedBehaviour != null && !out.isEmpty()) {
-            String digest = ObservedBehaviour.mainDigestOnDisk(project);
-            for (Observation o : out) observedBehaviour.observeValue(o.test(), o.entryPoint() + " returned " + o.value(), digest);
         }
         return out;
     }
@@ -175,9 +195,10 @@ public class ValueObservationProbe {
         Path reportDir = ProjectLayout.moduleOf(project, probeFile).resolve("target/surefire-reports");   // T4-EC: its module's
         try {
             Files.writeString(probeFile, probeSource.get());
-            buildExecutor.execute(fileBasePath, cycleId + "-observe",
-                    "mvn -q test -Dtest=" + fqcn + "#" + method
-                            + " -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false");
+            String command = "mvn -q test -Dtest=" + fqcn + "#" + method
+                    + " -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false";
+            if (isolateProbe) buildExecutor.executeIn(project.toString(), cycleId + "-observe", command);
+            else buildExecutor.execute(fileBasePath, cycleId + "-observe", command);
             Optional<String> value = sentinelMismatch(reportDir.resolve("TEST-" + fqcn + ".xml"));
             value.ifPresent(v -> log.info("T4-CQ: observed {}.{} in {} -> {}", f.type(), f.method(), test, v));
             return value.map(v -> new Observation(f.type() + "." + f.method() + "(...)", test, v));

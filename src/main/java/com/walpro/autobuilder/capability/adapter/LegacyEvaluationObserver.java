@@ -22,7 +22,7 @@ import com.walpro.autobuilder.kernel.persistence.FileContentStore;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -41,7 +41,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Records a legacy evaluation only when its input can be tied to the captured candidate. */
 @Slf4j
 @Component
-@ConditionalOnProperty(name = "autobuilder.kernel.shadow-enabled", havingValue = "true")
+@ConditionalOnExpression("${autobuilder.kernel.shadow-enabled:false} or ${autobuilder.kernel.fenced-publication-enabled:false}")
 public class LegacyEvaluationObserver {
     private final FileService files;
     private final LegacyCandidateObserver candidates;
@@ -54,7 +54,7 @@ public class LegacyEvaluationObserver {
     private FileRoleClassifier gateFileRoles;
 
     public LegacyEvaluationObserver(
-            FileService files, LegacyCandidateObserver candidates, LegacyShadowAcceptance comparison
+            FileService files, LegacyCandidateObserver candidates, @org.springframework.lang.Nullable LegacyShadowAcceptance comparison
     ) {
         this.files = files;
         this.candidates = candidates;
@@ -225,7 +225,7 @@ public class LegacyEvaluationObserver {
                     Instant.now(), probe.outcome(), modelOutcome, opinions, verdict, testDelta, originatingGate);
             var report = directory.resolve("evaluation-" + observation.id() + ".json");
             candidates.writeObservation(report, observation);
-            comparison.compare(candidate, observation, report);
+            if (comparison != null) comparison.compare(candidate, observation, report);
             boolean journalAccepted = false;
             if (journalAcceptance != null) {
                 try {

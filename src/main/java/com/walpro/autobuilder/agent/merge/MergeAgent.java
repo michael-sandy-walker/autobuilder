@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.agent.merge;
 
+import com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher;
 import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.agent.merge.model.FileVariant;
@@ -111,10 +112,10 @@ public class MergeAgent implements ExecutionAgent {
     @Value("${file.base-path:}")
     private String fileBasePath;
 
-    @Value("${autobuilder.kernel.stage-merges:false}")
+    @Value("#{${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
     private boolean stageMerges;
 
-    @Value("${autobuilder.kernel.require-merge-verdicts:false}")
+    @Value("#{${autobuilder.kernel.require-merge-verdicts:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
     private boolean requireJournalVerdicts;
 
     /** T5-H: optional behaviour trace logger. */
@@ -140,6 +141,9 @@ public class MergeAgent implements ExecutionAgent {
 
     @Autowired(required = false)
     private LegacyMergeObserver kernelMergeObserver;
+
+    @Autowired(required = false)
+    private KernelArtifactPublisher kernelPublisher;
 
     private static final String AGENT_ID = "StaticMergeAgent";
 
@@ -622,16 +626,21 @@ public class MergeAgent implements ExecutionAgent {
                 if (workspace != null) {
                     verifyInputs(fileService.resolveSecurePath(outputPath), baselineInputs,
                             "Published inputs changed while staging merge");
-                    if (requireJournalVerdicts && !kernelMergeObserver.recordJournalVerdicts(kernelStaged, stagedManifest)) {
+                    if (requireJournalVerdicts && kernelPublisher == null
+                            && !kernelMergeObserver.recordJournalVerdicts(kernelStaged, stagedManifest)) {
                         log.info("Leaving staged merge {} pending after journal verdicts changed", cycleId);
                         return context.withMerged(false).revokeWindow("merge");
                     }
                     verifyInputs(Path.of(mergeTree), gateInputs, "Candidate inputs changed before publication");
                     verifyStagedChanges(rollbackPoint, outputPath, mergeTree, stagedWrites, deletedInMerge);
                     kernelMergeObserver.recordVerifiedInputs(kernelStaged, gateInputs, buildOutcome);
-                    publishStaged(staged, outputPath, rollbackPoint, stagedWrites, deletedInMerge, baselineInputs);
+                    var verifiedTree = new KernelArtifactPublisher.VerifiedTree("merge", buildOutcome, baselineInputs,
+                            gateInputs, stagedWrites, deletedInMerge);
+                    publishStaged(staged, outputPath, rollbackPoint, verifiedTree, kernelStaged, stagedManifest);
                     staged.publishedCycles = Set.copyOf(contributingCyclesAccumulated);
-                    kernelMergeObserver.recordPublication(outputPath, kernelStaged, kernelRepaired, baselineInputs, gateInputs);
+                    if (kernelPublisher == null) {
+                        kernelMergeObserver.recordPublication(outputPath, kernelStaged, kernelRepaired, baselineInputs, gateInputs);
+                    }
                     if (repairs != null) structuralTreeRepair.recordPublishedRelocations(repairs);
                     for (var entry : stagedResults.entrySet()) {
                         mergeProcessor.recordMerge(entry.getKey(), cycleId, entry.getValue());
@@ -767,13 +776,18 @@ public class MergeAgent implements ExecutionAgent {
     }
 
     private void publishStaged(StagedMergeAttempt staged, String outputPath, MergeRollbackPoint rollbackPoint,
-                               Map<String, String> writes, Set<String> deletions, Map<String, String> baseline) throws IOException {
+                               KernelArtifactPublisher.VerifiedTree tree, LegacyMergeObserver.Staged observation,
+                               LegacyMergeObserver.Manifest manifest) throws IOException {
         staged.publicationStarted = true;
         try {
-            mergeRollbackService.publishVerified(rollbackPoint, outputPath, fileService, writes, deletions);
+            if (kernelPublisher == null) {
+                mergeRollbackService.publishVerified(rollbackPoint, outputPath, fileService, tree.writes(), tree.deletions());
+            } else {
+                kernelPublisher.publishMerge(fileService.resolveSecurePath(outputPath), tree, observation, manifest);
+            }
         } catch (IOException | RuntimeException failure) {
             try {
-                verifyInputs(fileService.resolveSecurePath(outputPath), baseline, "Live inputs differ after failed publication");
+                verifyInputs(fileService.resolveSecurePath(outputPath), tree.baseline(), "Live inputs differ after failed publication");
                 staged.publicationStarted = false;
             } catch (IOException | RuntimeException verificationFailure) {
                 failure.addSuppressed(verificationFailure);

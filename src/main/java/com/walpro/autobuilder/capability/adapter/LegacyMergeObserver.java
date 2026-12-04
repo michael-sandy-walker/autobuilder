@@ -38,7 +38,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Observes the combined merge result and its disposition at the legacy write boundary. */
 @Slf4j
 @Component
-@ConditionalOnExpression("${autobuilder.kernel.shadow-enabled:false} or ${autobuilder.kernel.stage-merges:false}")
+@ConditionalOnExpression("${autobuilder.kernel.shadow-enabled:false} or ${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}")
 public class LegacyMergeObserver {
     private final FileService files;
     private final LegacyCandidateObserver observations;

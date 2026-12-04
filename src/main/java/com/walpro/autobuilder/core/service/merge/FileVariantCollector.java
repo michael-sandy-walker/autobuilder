@@ -32,10 +32,10 @@ public class FileVariantCollector {
     private final MutationSnapshotService mutationSnapshotService;
     private final FileRoleClassifier fileRoleClassifier;
 
-    @Value("${autobuilder.kernel.stage-merges:false}")
+    @Value("#{${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
     private boolean stageMerges;
 
-    @Value("${autobuilder.kernel.require-merge-verdicts:false}")
+    @Value("#{${autobuilder.kernel.require-merge-verdicts:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
     private boolean requireJournalVerdicts;
 
     @Autowired(required = false)

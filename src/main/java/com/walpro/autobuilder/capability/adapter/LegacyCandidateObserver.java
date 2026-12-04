@@ -35,7 +35,7 @@ import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 /** Captures the initial candidate without making any execution or publication decision. */
 @Slf4j
 @Component
-@ConditionalOnExpression("${autobuilder.kernel.shadow-enabled:false} or ${autobuilder.kernel.stage-merges:false}")
+@ConditionalOnExpression("${autobuilder.kernel.shadow-enabled:false} or ${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}")
 public class LegacyCandidateObserver {
     private static final String STORAGE_PATH = "meta/kernel-shadow";
 
@@ -45,6 +45,9 @@ public class LegacyCandidateObserver {
 
     @Autowired(required = false)
     private LegacyJournalPublication journalPublication;
+
+    @Autowired(required = false)
+    private LegacyProjectKernel projectKernel;
 
     @Autowired
     public LegacyCandidateObserver(FileService files, RunIdentityService identity) {
@@ -193,13 +196,14 @@ public class LegacyCandidateObserver {
 
     private Map<ArtifactId, ArtifactRevision> publishedRevisions(UUID project)
             throws IOException {
+        if (projectKernel != null) return projectKernel.view().of(project).publishedRevisions();
         return journalPublication == null ? Map.of() : journalPublication.currentRevisions(project);
     }
 
     private ArtifactRevision usePublishedRevision(
             Map<ArtifactId, ArtifactRevision> current,
             ArtifactRevision captured, String path) throws IOException {
-        if (journalPublication == null) return captured;
+        if (projectKernel == null && journalPublication == null) return captured;
         var published = current.get(captured.reference().id());
         if (published == null || !published.content().equals(captured.content())) {
             throw new IOException("Published file differs from its journal revision at " + path);

@@ -67,7 +67,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** Records a synchronous decision in the project journal during the acceptance migration. */
 @Component
-@ConditionalOnExpression("${autobuilder.kernel.project-journal-enabled:false} and ${autobuilder.kernel.shadow-enabled:false}")
+@ConditionalOnExpression("(${autobuilder.kernel.project-journal-enabled:false} and ${autobuilder.kernel.shadow-enabled:false}) or ${autobuilder.kernel.fenced-publication-enabled:false}")
 final class LegacyJournalAcceptance {
     private static final Permission ACCEPT = new Permission("autobuilder", "accept-observed-mutation");
     private static final CapabilityReference EVOLUTION = new CapabilityReference(

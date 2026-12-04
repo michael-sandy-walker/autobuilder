@@ -138,6 +138,9 @@ public class AutobuilderService implements CheckpointableState {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.walpro.autobuilder.core.build.StagedLineageRepair stagedLineageRepair;
 
+    @Autowired(required = false)
+    private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher kernelPublisher;
+
     /** T2-ES: the one home for injecting work items. Optional, as in every other caller. */
     @Setter
     @Autowired(required = false)
@@ -906,7 +909,8 @@ public class AutobuilderService implements CheckpointableState {
         // exactly as it was left (continueProject).
         boolean treeCleared = false;
         if (mode == StartMode.CONTINUE_LINEAGE) {
-            continueProject();
+            if (kernelPublisher != null && kernelPublisher.hasJournal()) kernelPublisher.recover();
+            else continueProject();
         } else if (mode.discardsTheTree() && autobuilderConfig.isResetOnStart()) {
             log.warn("Autobuilder system reset triggered via config (AutobuilderService)");
             systemResetConfig.resetSystem();
@@ -930,7 +934,13 @@ public class AutobuilderService implements CheckpointableState {
 
         // T3-BT: seed build system skeleton into output/ before cycle 1 so that mvn compile
         // succeeds on the first invocation and BUILD_FIX is not injected at session start.
-        buildSystemBootstrap.seedBuildSystemIfNecessary();
+        if (kernelPublisher == null || !kernelPublisher.hasJournal()) {
+            buildSystemBootstrap.seedBuildSystemIfNecessary();
+        }
+        if (kernelPublisher != null) {
+            kernelPublisher.initialize(goalPlannerService.getRootGoal(), goalPlannerService.specification(),
+                    goalPlannerService.getAllGoals());
+        }
     }
 
     /**

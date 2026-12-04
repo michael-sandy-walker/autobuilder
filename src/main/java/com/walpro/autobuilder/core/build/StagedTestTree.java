@@ -1,10 +1,12 @@
 package com.walpro.autobuilder.core.build;
 
+import com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher;
 import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.service.FileService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -17,12 +19,15 @@ import java.util.Set;
 
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "autobuilder.kernel.stage-merges", havingValue = "true")
+@ConditionalOnExpression("${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}")
 class StagedTestTree {
     private final FileService files;
     private final FileRoleClassifier roles;
     private final LegacyMergeObserver observer;
     private final MergeRollbackService publisher;
+
+    @Autowired(required = false)
+    private KernelArtifactPublisher kernelPublisher;
 
     FileRoleClassifier roles() {
         return roles;
@@ -78,8 +83,12 @@ class StagedTestTree {
                     || Thread.currentThread().isInterrupted()) return false;
             archive.apply(live);
             if (!baseline.equals(CompileProbeWorkspace.inputDigests(live, roles))) return false;
-            publisher.publishVerified(publisher.snapshot(cycle, originals, additions), live.toString(), files,
-                    writes, deletions);
+            if (kernelPublisher == null) {
+                publisher.publishVerified(publisher.snapshot(cycle, originals, additions), live.toString(), files, writes, deletions);
+            } else {
+                kernelPublisher.publishRepair(live,
+                        new KernelArtifactPublisher.VerifiedTree(rule, outcome, baseline, inputs, writes, deletions));
+            }
             return true;
         }
     }

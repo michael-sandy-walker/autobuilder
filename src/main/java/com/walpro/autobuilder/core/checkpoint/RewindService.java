@@ -72,6 +72,9 @@ public class RewindService {
     @Autowired(required = false)
     private com.walpro.autobuilder.core.build.OperatorSuiteMeasure suiteMeasure;
 
+    @Autowired(required = false)
+    private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher kernelPublisher;
+
     /**
      * Return the loop to the state captured at {@code toCycleId}.
      *
@@ -81,6 +84,13 @@ public class RewindService {
      * @param atCycleId the cycle the rewind is being performed in, for the trace
      */
     public Result rewindTo(String toCycleId, CacheMode mode, String trigger, String atCycleId) {
+        if (kernelPublisher != null) {
+            try {
+                if (kernelPublisher.hasJournal()) return Result.refused(toCycleId, "the live artifact tree is owned by the kernel journal");
+            } catch (IOException e) {
+                return Result.refused(toCycleId, "could not check publication ownership: " + e.getMessage());
+            }
+        }
         List<String> failures = new ArrayList<>();
         Optional<CheckpointRecord> found = checkpointService.readAnyRun(toCycleId);
         if (found.isEmpty()) {

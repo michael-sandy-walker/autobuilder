@@ -169,10 +169,10 @@ public class EvaluationAgent implements ExecutionAgent {
 
     private static final String AGENT_ID = "StaticEvaluationAgent";
 
-    @Value("${autobuilder.kernel.require-merge-verdicts:false}")
+    @Value("#{${autobuilder.kernel.require-merge-verdicts:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
     private boolean requireJournalVerdicts;
 
-    @Value("#{${autobuilder.build.isolate-evaluation-probes:false} or ${autobuilder.kernel.stage-merges:false}}")
+    @Value("#{${autobuilder.build.isolate-evaluation-probes:false} or ${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
     private boolean isolateEvaluationProbes;
 
     @Override

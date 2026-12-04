@@ -1,16 +1,19 @@
 package com.walpro.autobuilder.core.build;
 
+import com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher;
 import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.core.service.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
@@ -21,12 +24,15 @@ import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "autobuilder.kernel.stage-merges", havingValue = "true")
+@ConditionalOnExpression("${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}")
 class StagedPomRepair {
     private final FileService files;
     private final FileRoleClassifier roles;
     private final ProtectedPaths protectedPaths;
     private final LegacyMergeObserver observer;
+
+    @Autowired(required = false)
+    private KernelArtifactPublisher kernelPublisher;
 
     record Proposal(Path path, String before, String after) {}
 
@@ -53,6 +59,12 @@ class StagedPomRepair {
             observer.recordVerifiedBuildRepair(cycle, rule, path, repair.before(), repair.after(), baseline,
                     inputs, packageCommand);
             if (!baseline.equals(CompileProbeWorkspace.inputDigests(tree, roles))) return false;
+            if (kernelPublisher != null) {
+                var build = new BuildOutcome(BuildResult.COMPILE_OK, "", 0, packageCommand, cycle);
+                kernelPublisher.publishRepair(tree, new KernelArtifactPublisher.VerifiedTree(rule, build, baseline, inputs,
+                        Map.of(path, repair.after()), Set.of()));
+                return true;
+            }
             return replacePom(repair);
         } catch (IOException | RuntimeException e) {
             log.warn("Staged build repair {} could not be published: {}", rule, e.toString());

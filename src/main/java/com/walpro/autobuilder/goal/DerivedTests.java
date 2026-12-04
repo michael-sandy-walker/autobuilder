@@ -232,7 +232,7 @@ public class DerivedTests implements DerivedTestAuthority {
     }
 
     /** True while the requirements' tests are being written: no closure may rest on a suite that lacks them. */
-    @Value("${autobuilder.kernel.stage-merges:false}")
+    @Value("#{${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
     private boolean stageRestoration;
 
     private volatile boolean pending;

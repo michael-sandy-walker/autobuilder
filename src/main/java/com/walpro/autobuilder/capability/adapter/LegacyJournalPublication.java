@@ -16,7 +16,7 @@ import com.walpro.autobuilder.kernel.state.KernelEventReducer;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.util.HashingUtils;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -36,7 +36,7 @@ import static com.walpro.autobuilder.capability.adapter.LegacyKernelIdentity.sco
 /** Records what the verified legacy merge published until the kernel owns the write. */
 @Slf4j
 @Component
-@ConditionalOnProperty(name = "autobuilder.kernel.project-journal-enabled", havingValue = "true")
+@ConditionalOnExpression("${autobuilder.kernel.project-journal-enabled:false} and !${autobuilder.kernel.fenced-publication-enabled:false}")
 final class LegacyJournalPublication {
     private final FileService files;
     private final LegacyProjectKernel project;

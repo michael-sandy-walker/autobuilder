@@ -5,6 +5,7 @@ import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.kernel.KernelSubmissionService;
 import com.walpro.autobuilder.kernel.authority.AccessRequirement;
 import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
@@ -147,6 +148,16 @@ public final class KernelArtifactPublisher {
             new Transaction(journal, output).publish(IntegrationId.random(), tree, Set.of());
             return null;
         });
+    }
+
+    public boolean hasJournal() throws IOException {
+        return !project.journal().readAfter(0, 1).isEmpty();
+    }
+
+    public void initialize(GoalEntity root, String specification, List<GoalEntity> goals) throws IOException {
+        if (root != null && specification != null && !specification.isBlank()) {
+            project.open(root.getId(), specification, goals);
+        }
     }
 
     /** A publisher holds this lock from reservation through verification. Reopening it fences an abandoned write. */

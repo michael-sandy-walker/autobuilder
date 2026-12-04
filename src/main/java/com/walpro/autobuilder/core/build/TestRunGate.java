@@ -77,6 +77,7 @@ public class TestRunGate {
     /** The detail lines the compiler prints under an error: the symbol it could not find and where. */
     private static final Pattern COMPILER_DETAIL = Pattern.compile("^\\s*(?:\\[[A-Z]+\\]\\s*)?((?:symbol|location|required|found|reason):.*)$");
     private static final int MAX_COMPILE_ERRORS = 6;
+    private static final String TESTS_DID_NOT_COMPILE = "the tests do not compile, so none ran";
 
     /** T6-T: the blocker of the last run, for a reader that finds no per-test report (the tests never ran). */
     private volatile String lastBlocker;
@@ -172,6 +173,9 @@ public class TestRunGate {
     @Setter
     @Autowired(required = false)
     private StagedTestTree stagedTests;
+
+    @Value("${autobuilder.kernel.fenced-publication-enabled:false}")
+    private boolean isolateLiveSuite;
 
     /** T4-DY: the failing sets of this run's test runs, judged by the one recurrence rule. */
     private final com.walpro.autobuilder.core.stuck.Recurrence failingSets =
@@ -319,9 +323,10 @@ public class TestRunGate {
                     return repairFailure;
                 }
                 var restored = restoredSuite;
-                if (restored != null) return recordRestoredSuite(cycleId, restored);
+                if (restored != null) return recordIsolatedSuite(cycleId, restored);
             }
         }
+        if (isolateLiveSuite) return verifyPublishedSuiteInCopy(cycleId, testsRequired);
         // T4-AN-2b: a test-required goal with no test sources must not pass on a vacuous build.
         if (testsRequired && !testSourcesPresent()) {
             log.info("T4-AN-2: goal requires automated tests but no test sources are present — blocking completion");
@@ -442,24 +447,44 @@ public class TestRunGate {
         }
     }
 
-    private Optional<String> recordRestoredSuite(String cycleId, RestoredSuite restored) {
+    private Optional<String> recordIsolatedSuite(String cycleId, RestoredSuite restored) {
         var run = restored.run();
         var suite = run.suite();
         lastRunStartedAt = -1;
-        lastRunTimedOut = false;
-        lastRunDidNotCompile = false;
-        lastUncompiled = null;
+        lastRunTimedOut = suite.build().result() == BuildResult.TIMEOUT;
+        lastRunDidNotCompile = suite.blocker().filter(blocker -> blocker.startsWith(TESTS_DID_NOT_COMPILE)).isPresent();
+        lastUncompiled = lastRunDidNotCompile ? suite.uncompiled() : null;
         claimTestsOfLastRun = run.claims();
         logTestRun(cycleId, suite.build());
         if (suite.blocker().isEmpty()) {
             lastBlocker = null;
-            recordPassingSuite(cycleId);
+            if (suite.build().result() == BuildResult.COMPILE_OK) recordPassingSuite(cycleId);
             return Optional.empty();
         }
         observeFailingSuite(restored.live());
         String summary = suite.blocker().orElseThrow() + failingClaimTests();
         lastBlocker = summary;
         return Optional.of(summary);
+    }
+
+    private Optional<String> verifyPublishedSuiteInCopy(String cycleId, boolean testsRequired) {
+        var live = Path.of(buildExecutor.resolveWorkingDir(fileBasePath)).toAbsolutePath().normalize();
+        try (var workspace = CompileProbeWorkspace.copy(Path.of(fileBasePath), live)) {
+            workspace.clearBuildOutputs(stagedTests.roles());
+            var run = runRestoredCandidate(workspace.directory(), cycleId, testsRequired, stagedTests.roles());
+            if (run.suite().build().result() != BuildResult.SKIPPED && !matchesRestoredInputs(live, run.suite())) {
+                lastRunStartedAt = -1;
+                lastBlocker = "The test run could not be tied to the published inputs";
+                return Optional.of(lastBlocker);
+            }
+            var measured = new RestoredSuite(live, run);
+            restoredSuite = measured;
+            return recordIsolatedSuite(cycleId, measured);
+        } catch (java.io.IOException e) {
+            lastRunStartedAt = -1;
+            lastBlocker = "The published suite could not be isolated: " + e.getMessage();
+            return Optional.of(lastBlocker);
+        }
     }
 
     private Optional<String> verifyDerivedRestoration(String cycleId, boolean testsRequired) {
@@ -960,7 +985,7 @@ public class TestRunGate {
             if (!errors.contains(e.toString())) errors.add(e.toString());
         }
         if (errors.isEmpty()) return null;
-        return "the tests do not compile, so none ran -- " + String.join(" | ", errors);
+        return TESTS_DID_NOT_COMPILE + " -- " + String.join(" | ", errors);
     }
 
     /**

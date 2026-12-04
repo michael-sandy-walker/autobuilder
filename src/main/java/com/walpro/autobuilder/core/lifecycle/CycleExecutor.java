@@ -150,7 +150,10 @@ public class CycleExecutor implements CheckpointableState {
     @Autowired(required = false)
     private com.walpro.autobuilder.capability.adapter.LegacyProjectKernel projectKernel;
 
-    @org.springframework.beans.factory.annotation.Value("${autobuilder.kernel.require-merge-verdicts:false}")
+    @Autowired(required = false)
+    private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher kernelPublisher;
+
+    @org.springframework.beans.factory.annotation.Value("#{${autobuilder.kernel.require-merge-verdicts:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
     private boolean requireJournalVerdicts;
 
     @Autowired(required = false)
@@ -158,6 +161,13 @@ public class CycleExecutor implements CheckpointableState {
 
     public CycleContextData runCycle(CycleContextData context) {
 
+        if (kernelPublisher != null) {
+            try {
+                kernelPublisher.recover();
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException("The project must recover its publication before cycling", e);
+            }
+        }
         goalPlannerService.setCurrentCycleContext(context);
 
         context = syncContextFromGoals(context);
@@ -791,6 +801,7 @@ public class CycleExecutor implements CheckpointableState {
             try {
                 projectKernel.open(rootId, rootDesc, goalPlannerService.getAllGoals());
             } catch (java.io.IOException | RuntimeException e) {
+                if (kernelPublisher != null) throw new IllegalStateException("Cannot initialize the publication journal", e);
                 log.warn("Could not open the project kernel journal: {}", e.toString());
             }
         }

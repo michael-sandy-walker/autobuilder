@@ -111,6 +111,26 @@ class JournalSelectedMergeTest {
         assertThat(fixture.collector().hasAnyVariant(context("merge-after"))).isFalse();
     }
 
+    @Test
+    void fencedMergeVerifiesTheAcceptedMutationInTheSameCycle() throws Exception {
+        var fixture = fixture(BuildResult.COMPILE_OK);
+        ReflectionTestUtils.setField(fixture.agent(), "kernelPublisher", new KernelArtifactPublisher(
+                fixture.kernel(), fixture.files(), TestBuildToolRegistry.classifier(), new LegacyJournalContributors(fixture.kernel())));
+
+        assertThat(fixture.agent().mergeCompletedBranch(context("merge-1")).merged()).isTrue();
+
+        var view = fixture.kernel().view();
+        assertThat(view.state().mutations().get(fixture.mutation()).status()).isEqualTo(MutationStatus.VERIFIED);
+        assertThat(view.state().integrations().values()).singleElement().satisfies(integration -> {
+            assertThat(integration.proposal().contributors()).containsExactly(fixture.mutation());
+            assertThat(integration.status()).isEqualTo(com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus.VERIFIED);
+        });
+        assertThat(fixture.kernel().journal().readAfter(0, 100)).extracting(event -> event.eventType())
+                .containsSubsequence("MutationAccepted", "IntegrationStarted", "IntegrationCompleted", "IntegrationVerified")
+                .doesNotContain("LegacyMergePublished");
+        assertThat(project.resolve("output/Ledger.txt")).hasContent("candidate");
+    }
+
     @ParameterizedTest
     @CsvSource({"Ledger.txt, COMPILE_ERROR, 0", "pom.xml, COMPILE_OK, 1"})
     void aFailedBuildRequestsRepairWithoutPublishing(String path, BuildResult before, int buildFixAttempts) throws Exception {

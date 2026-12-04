@@ -29,6 +29,7 @@ import com.walpro.autobuilder.kernel.event.LegacyStateImported;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactType;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
+import com.walpro.autobuilder.kernel.event.evidence.EvidenceRecorded;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationStarted;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationCompleted;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationFailed;
@@ -106,6 +107,16 @@ public final class KernelEventReducer {
             }
             case MutationEvaluationObserved observed -> {
                 return observeEvaluation(snapshot, event.sequence(), observed);
+            }
+            case EvidenceRecorded recorded -> {
+                var evidence = new HashMap<>(snapshot.evidence());
+                if (evidence.putIfAbsent(recorded.evidence().id(), recorded.evidence()) != null) {
+                    throw new IllegalStateException("Evidence already exists");
+                }
+                return new KernelSnapshot(event.sequence(), goals, snapshot.goalRelationships(), snapshot.artifacts(),
+                        mutations, evidence, snapshot.verifications(), snapshot.assessments(), integrations, reservations,
+                        snapshot.capabilities(), snapshot.attempts(), snapshot.actors(), snapshot.authorityGrants(),
+                        snapshot.activePolicies());
             }
             case ActorRegistered registered -> {
                 var actors = new HashMap<>(snapshot.actors());

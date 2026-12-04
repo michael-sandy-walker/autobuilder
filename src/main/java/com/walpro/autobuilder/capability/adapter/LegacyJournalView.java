@@ -11,6 +11,7 @@ import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.LegacyStateImported;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
+import com.walpro.autobuilder.kernel.event.integration.IntegrationCompleted;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyLiveChangeObserved;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeDeferred;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyMergePublished;
@@ -69,6 +70,8 @@ record LegacyJournalView(
                 }
                 case LegacyMergePublished published -> apply(revisions, published.changes());
                 case LegacyLiveChangeObserved observed -> apply(revisions, observed.changes());
+                case IntegrationCompleted completed -> apply(revisions, state.integrations()
+                        .get(completed.proof().receipt().integrationId()).proposal().changes());
                 default -> { }
             }
         }

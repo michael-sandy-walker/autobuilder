@@ -12,15 +12,21 @@ public record IntegrationProposal(
         IntegrationId id,
         Set<MutationId> contributors,
         ArtifactChangeSet changes,
-        Set<EvidenceId> supportingEvidence
+        Set<EvidenceId> supportingEvidence,
+        boolean standaloneRepair
 ) {
+    public IntegrationProposal(IntegrationId id, Set<MutationId> contributors, ArtifactChangeSet changes,
+                               Set<EvidenceId> supportingEvidence) {
+        this(id, contributors, changes, supportingEvidence, false);
+    }
+
     public IntegrationProposal {
         Objects.requireNonNull(id);
         Objects.requireNonNull(changes);
         contributors = Set.copyOf(contributors);
         supportingEvidence = Set.copyOf(supportingEvidence);
-        if (contributors.isEmpty() || supportingEvidence.isEmpty()) {
-            throw new IllegalArgumentException("An integration requires contributors and synthesis evidence");
+        if (supportingEvidence.isEmpty() || contributors.isEmpty() != standaloneRepair) {
+            throw new IllegalArgumentException("An integration requires synthesis evidence and either contributors or a standalone repair");
         }
     }
 }

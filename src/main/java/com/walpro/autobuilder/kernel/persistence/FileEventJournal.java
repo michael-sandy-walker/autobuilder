@@ -28,6 +28,7 @@ import static java.nio.file.StandardOpenOption.WRITE;
  */
 public final class FileEventJournal implements EventJournal {
     private static final Object WRITER_LOCK = new Object();
+    private static final ThreadLocal<Path> HELD_JOURNAL = new ThreadLocal<>();
     private static final TypeReference<List<EventEnvelope>> EVENTS = new TypeReference<>() {};
 
     private final Path file;
@@ -64,15 +65,23 @@ public final class FileEventJournal implements EventJournal {
     }
 
     /**
-     * Serializes a filesystem integration effect with all appends to this journal.
-     * The operation may read the journal but must release the lock before submitting a command.
+     * Serializes filesystem integration effects and their decisions with all appends to this journal.
+     * A command or publisher called inside the operation reuses the lock for the same journal.
      */
     public <T> T withWriteLock(WriteOperation<T> operation) throws IOException {
         synchronized (WRITER_LOCK) {
+            var held = HELD_JOURNAL.get();
+            if (lockFile.equals(held)) return operation.run();
+            if (held != null) throw new IOException("Cannot lock another project journal during publication");
             Files.createDirectories(file.getParent());
             try (var lockChannel = FileChannel.open(lockFile, CREATE, WRITE);
                  var ignored = lockChannel.lock()) {
-                return operation.run();
+                HELD_JOURNAL.set(lockFile);
+                try {
+                    return operation.run();
+                } finally {
+                    HELD_JOURNAL.remove();
+                }
             }
         }
     }

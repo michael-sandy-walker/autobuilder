@@ -4,6 +4,7 @@ import com.walpro.autobuilder.kernel.domain.artifact.ArtifactReference;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.goal.GoalId;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
+import com.walpro.autobuilder.kernel.domain.integration.IntegrationId;
 
 public sealed interface EvidenceSubject {
 
@@ -14,6 +15,8 @@ public sealed interface EvidenceSubject {
     record MutationSubject(
             MutationId mutationId
     ) implements EvidenceSubject {}
+
+    record IntegrationSubject(IntegrationId integrationId) implements EvidenceSubject {}
 
     record GoalSubject(
             GoalId goalId

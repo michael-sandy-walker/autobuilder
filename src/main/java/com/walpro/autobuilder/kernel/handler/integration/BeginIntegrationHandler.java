@@ -6,6 +6,7 @@ import com.walpro.autobuilder.kernel.decision.DecisionContext;
 import com.walpro.autobuilder.kernel.decision.KernelDecision;
 import com.walpro.autobuilder.kernel.decision.Rejected;
 import com.walpro.autobuilder.kernel.decision.RejectionCode;
+import com.walpro.autobuilder.kernel.domain.evidence.EvidenceSubject;
 import com.walpro.autobuilder.kernel.domain.integration.ArtifactReservation;
 import com.walpro.autobuilder.kernel.domain.integration.Integration;
 import com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus;
@@ -53,6 +54,10 @@ public final class BeginIntegrationHandler implements CommandHandler<BeginIntegr
         }
         if (!proposal.supportingEvidence().stream().allMatch(snapshot::containsEvidence)) {
             return Rejected.of(RejectionCode.INSUFFICIENT_EVIDENCE);
+        }
+        if (proposal.standaloneRepair() && proposal.supportingEvidence().stream().map(snapshot.evidence()::get)
+                .noneMatch(evidence -> evidence.subject().equals(new EvidenceSubject.IntegrationSubject(proposal.id())))) {
+            return Rejected.of(RejectionCode.INSUFFICIENT_EVIDENCE, "A repair requires its own integration evidence");
         }
 
         var changes = proposal.changes().changes();

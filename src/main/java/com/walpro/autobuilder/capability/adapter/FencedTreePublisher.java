@@ -259,7 +259,8 @@ public final class FencedTreePublisher {
         byte[] bytes = readContent(desired.content());
         checkDeadline(reservation, restoring);
         Files.createDirectories(path.getParent());
-        var temp = Files.createTempFile(path.getParent(), ".kernel-write-", ".tmp");
+        // A process killed before rename may leave the temporary file. Keep it outside the artifact tree.
+        var temp = Files.createTempFile(root.getParent(), ".kernel-write-", ".tmp");
         try {
             Files.write(temp, bytes);
             try (var channel = FileChannel.open(temp, WRITE)) {

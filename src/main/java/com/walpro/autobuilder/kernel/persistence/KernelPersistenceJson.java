@@ -30,6 +30,7 @@ import com.walpro.autobuilder.kernel.event.LegacyStateImported;
 import com.walpro.autobuilder.kernel.event.DomainEvent;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
+import com.walpro.autobuilder.kernel.event.evidence.EvidenceRecorded;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationStarted;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationCompleted;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationFailed;
@@ -85,6 +86,7 @@ public final class KernelPersistenceJson {
             @JsonSubTypes.Type(value = LegacyStateImported.class, name = "LegacyStateImported"),
             @JsonSubTypes.Type(value = ProjectBootstrapped.class, name = "ProjectBootstrapped"),
             @JsonSubTypes.Type(value = GoalCreated.class, name = "GoalCreated"),
+            @JsonSubTypes.Type(value = EvidenceRecorded.class, name = "EvidenceRecorded"),
             @JsonSubTypes.Type(value = IntegrationStarted.class, name = "IntegrationStarted"),
             @JsonSubTypes.Type(value = IntegrationCompleted.class, name = "IntegrationCompleted"),
             @JsonSubTypes.Type(value = IntegrationFailed.class, name = "IntegrationFailed"),
@@ -99,6 +101,7 @@ public final class KernelPersistenceJson {
     @JsonSubTypes({
             @JsonSubTypes.Type(value = EvidenceSubject.ArtifactSubject.class, name = "artifact"),
             @JsonSubTypes.Type(value = EvidenceSubject.MutationSubject.class, name = "mutation"),
+            @JsonSubTypes.Type(value = EvidenceSubject.IntegrationSubject.class, name = "integration"),
             @JsonSubTypes.Type(value = EvidenceSubject.GoalSubject.class, name = "goal"),
             @JsonSubTypes.Type(value = EvidenceSubject.CapabilitySubject.class, name = "capability")
     })

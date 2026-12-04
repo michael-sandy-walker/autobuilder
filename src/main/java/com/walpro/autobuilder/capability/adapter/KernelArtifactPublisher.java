@@ -1,0 +1,441 @@
+package com.walpro.autobuilder.capability.adapter;
+
+import com.walpro.autobuilder.core.build.BuildOutcome;
+import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
+import com.walpro.autobuilder.core.build.FileRoleClassifier;
+import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.kernel.KernelSubmissionService;
+import com.walpro.autobuilder.kernel.authority.AccessRequirement;
+import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
+import com.walpro.autobuilder.kernel.command.CommandMetadata;
+import com.walpro.autobuilder.kernel.command.KernelCommand;
+import com.walpro.autobuilder.kernel.command.integration.BeginIntegrationCommand;
+import com.walpro.autobuilder.kernel.command.integration.ReportIntegrationFailureCommand;
+import com.walpro.autobuilder.kernel.command.integration.ResolveIntegrationCommand;
+import com.walpro.autobuilder.kernel.command.integration.ResolveIntegrationCommand.Resolution;
+import com.walpro.autobuilder.kernel.command.integration.VerifyIntegrationCommand;
+import com.walpro.autobuilder.kernel.decision.RejectionCode;
+import com.walpro.autobuilder.kernel.decision.SubmissionResult;
+import com.walpro.autobuilder.kernel.decision.Violation;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactVersion;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChangeSet;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
+import com.walpro.autobuilder.kernel.domain.authority.Actor;
+import com.walpro.autobuilder.kernel.domain.authority.ActorId;
+import com.walpro.autobuilder.kernel.domain.authority.ActorType;
+import com.walpro.autobuilder.kernel.domain.authority.AuthorityContext;
+import com.walpro.autobuilder.kernel.domain.authority.AuthorityGrant;
+import com.walpro.autobuilder.kernel.domain.authority.GrantId;
+import com.walpro.autobuilder.kernel.domain.authority.Permission;
+import com.walpro.autobuilder.kernel.domain.authority.ResourceReference;
+import com.walpro.autobuilder.kernel.domain.authority.ResourceScope;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityId;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion;
+import com.walpro.autobuilder.kernel.domain.evidence.Evidence;
+import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
+import com.walpro.autobuilder.kernel.domain.evidence.EvidenceSubject;
+import com.walpro.autobuilder.kernel.domain.evidence.EvidenceType;
+import com.walpro.autobuilder.kernel.domain.integration.Integration;
+import com.walpro.autobuilder.kernel.domain.integration.IntegrationId;
+import com.walpro.autobuilder.kernel.domain.integration.IntegrationProposal;
+import com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus;
+import com.walpro.autobuilder.kernel.domain.integration.IntegrationVerification;
+import com.walpro.autobuilder.kernel.domain.integration.VerifiedExecutionReceipt;
+import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
+import com.walpro.autobuilder.kernel.domain.policy.RegisteredPolicyEngine;
+import com.walpro.autobuilder.kernel.event.DomainEvent;
+import com.walpro.autobuilder.kernel.event.EventEnvelope;
+import com.walpro.autobuilder.kernel.event.EventId;
+import com.walpro.autobuilder.kernel.event.authority.ActorRegistered;
+import com.walpro.autobuilder.kernel.event.authority.AuthorityGranted;
+import com.walpro.autobuilder.kernel.event.evidence.EvidenceRecorded;
+import com.walpro.autobuilder.kernel.handler.integration.BeginIntegrationHandler;
+import com.walpro.autobuilder.kernel.handler.integration.ReportIntegrationFailureHandler;
+import com.walpro.autobuilder.kernel.handler.integration.ResolveIntegrationHandler;
+import com.walpro.autobuilder.kernel.handler.integration.VerifyIntegrationHandler;
+import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
+import com.walpro.autobuilder.kernel.persistence.CommitResult;
+import com.walpro.autobuilder.kernel.persistence.FileContentStore;
+import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
+import com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson;
+import com.walpro.autobuilder.kernel.state.KernelSnapshot;
+import com.walpro.autobuilder.util.HashingUtils;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import static com.walpro.autobuilder.capability.adapter.LegacyKernelIdentity.scopedId;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/** Publishes a tree that passed its staged gate and recovers abandoned reservations on reopen. */
+@Component
+@ConditionalOnProperty(name = "autobuilder.kernel.fenced-publication-enabled", havingValue = "true")
+public final class KernelArtifactPublisher {
+    private static final Permission EXECUTE = new Permission("autobuilder", "execute-publication");
+    private static final Permission VERIFY = new Permission("autobuilder", "verify-publication");
+    private static final EvidenceType STAGED = new EvidenceType("autobuilder", "staged-tree-build", 1);
+    private static final EvidenceType READBACK = new EvidenceType("autobuilder", "published-tree-readback", 1);
+    private static final CapabilityReference VERIFIER = new CapabilityReference(
+            new CapabilityId("autobuilder", "artifact-publication-verifier"), new CapabilityVersion("1"));
+
+    private final LegacyProjectKernel project;
+    private final FileService files;
+    private final FileRoleClassifier roles;
+    private final LegacyJournalContributors contributors;
+    private final Clock clock = Clock.systemUTC();
+    private final com.fasterxml.jackson.databind.ObjectMapper json = KernelPersistenceJson.createMapper();
+
+    public KernelArtifactPublisher(LegacyProjectKernel project, FileService files, FileRoleClassifier roles,
+                                   LegacyJournalContributors contributors) {
+        this.project = project;
+        this.files = files;
+        this.roles = roles;
+        this.contributors = contributors;
+    }
+
+    public record VerifiedTree(String gate, BuildOutcome build, Map<String, String> baseline, Map<String, String> inputs,
+                               Map<String, String> writes, Set<String> deletions) {
+        public VerifiedTree {
+            baseline = Map.copyOf(baseline);
+            inputs = Map.copyOf(inputs);
+            writes = Map.copyOf(writes);
+            deletions = Set.copyOf(deletions);
+        }
+    }
+
+    public void publishMerge(Path output, VerifiedTree tree, LegacyMergeObserver.Staged staged,
+                             LegacyMergeObserver.Manifest manifest) throws IOException {
+        var journal = project.journal();
+        journal.withWriteLock(() -> {
+            var transaction = new Transaction(journal, output);
+            var witness = contributors.match(staged, manifest);
+            if (!witness.unmatched().isEmpty() || !witness.matched().keySet().equals(staged.contributingCycles())
+                    || witness.matched().isEmpty() || !manifest.baseline().equals(tree.baseline())) {
+                throw new IOException("Staged merge lacks a complete accepted contributor witness");
+            }
+            var accepted = witness.matched().values().stream().map(LegacyJournalContributors.AcceptedContribution::mutation)
+                    .collect(Collectors.toUnmodifiableSet());
+            transaction.publish(new IntegrationId(staged.id()), tree, accepted);
+            return null;
+        });
+    }
+
+    public void publishRepair(Path output, VerifiedTree tree) throws IOException {
+        var journal = project.journal();
+        journal.withWriteLock(() -> {
+            new Transaction(journal, output).publish(IntegrationId.random(), tree, Set.of());
+            return null;
+        });
+    }
+
+    /** A publisher holds this lock from reservation through verification. Reopening it fences an abandoned write. */
+    public void recover() throws IOException {
+        var journal = project.journal();
+        journal.withWriteLock(() -> {
+            if (journal.readAfter(0, 1).isEmpty()) return null;
+            var transaction = new Transaction(journal, files.resolveSecurePath("output"));
+            for (var pending : transaction.kernel.snapshot().integrations().values()) {
+                switch (pending.status()) {
+                    case IN_PROGRESS, RECOVERY_REQUIRED -> transaction.restore(pending.id(), "Interrupted publication");
+                    case APPLIED -> transaction.verifyPublished(pending.id());
+                    default -> { }
+                }
+            }
+            return null;
+        });
+    }
+
+    private record StagedBuild(String gate, BuildOutcome build, Map<String, String> baseline, Map<String, String> inputs,
+                               ArtifactChangeSet changes) {}
+
+    private record Readback(Map<String, String> inputs) {}
+
+    private final class Transaction {
+        private final FileEventJournal journal;
+        private final Path output;
+        private final UUID projectId;
+        private final ActorId writer;
+        private final ActorId verifier;
+        private final ResourceReference resource;
+        private final FileContentStore content;
+        private final FencedTreePublisher publisher;
+        private final KernelSubmissionService kernel;
+
+        private Transaction(FileEventJournal journal, Path output) throws IOException {
+            this.journal = journal;
+            this.output = output.toAbsolutePath().normalize();
+            if (!this.output.equals(files.resolveSecurePath("output"))) {
+                throw new IOException("Publication must target this project's output directory");
+            }
+            CompileProbeWorkspace.validatePath(files.getRootDir().toString(), "output");
+            projectId = project.view().projectId();
+            writer = new ActorId(scopedId(projectId, "actor", EXECUTE.operation()));
+            verifier = new ActorId(scopedId(projectId, "actor", VERIFY.operation()));
+            resource = new ResourceReference("project-artifacts", projectId.toString());
+            content = project.contentStore();
+            publisher = new FencedTreePublisher(this.output, journal, KernelSnapshot.empty(), content, clock);
+            kernel = new KernelSubmissionService(KernelSnapshot.empty(), journal, new AuthorityVerifier((command, revision) ->
+                    Optional.of(List.of(new AccessRequirement(
+                            command instanceof BeginIntegrationCommand || command instanceof ReportIntegrationFailureCommand
+                                    ? EXECUTE : VERIFY, resource)))),
+                    new InvariantEngine(List.of()), new RegisteredPolicyEngine(List.of()), List.of(
+                    new BeginIntegrationHandler((proposal, snapshot, context) -> check(RejectionCode.INSUFFICIENT_EVIDENCE,
+                            () -> stagedProof(proposal, snapshot))),
+                    new ReportIntegrationFailureHandler(),
+                    new ResolveIntegrationHandler((command, integration, context) -> check(RejectionCode.UNVERIFIED_EXECUTION, () -> {
+                        boolean restoring = command.resolution() == Resolution.RESTORE_BASELINE;
+                        publisher.corroborate(request(integration), command.proof().receipt(), restoring);
+                        var build = stagedProof(integration.proposal(), kernelState());
+                        requireInputs(restoring ? build.baseline() : build.inputs());
+                    })),
+                    new VerifyIntegrationHandler((verification, integration, snapshot) -> check(RejectionCode.INSUFFICIENT_EVIDENCE, () -> {
+                        var readback = readEvidence(integration.id(), verification.supportingEvidence(), snapshot,
+                                READBACK, integration.proposal().changes(), Readback.class);
+                        var build = stagedProof(integration.proposal(), snapshot);
+                        if (!readback.inputs().equals(build.inputs())) throw new IOException("Readback differs from the verified stage");
+                        requireInputs(readback.inputs());
+                    }))));
+        }
+
+        private KernelSnapshot kernelState() throws IOException {
+            return project.view().state();
+        }
+
+        private void publish(IntegrationId id, VerifiedTree tree, Set<MutationId> accepted) throws IOException {
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Interrupted before publication");
+            var view = project.view();
+            if (view.state().integrations().values().stream().anyMatch(i -> switch (i.status()) {
+                case IN_PROGRESS, RECOVERY_REQUIRED, APPLIED -> true;
+                default -> false;
+            })) throw new IOException("A previous publication requires recovery");
+            var build = capture(tree, view);
+            var evidence = evidence(id, STAGED, build.changes(), build);
+            appendEvidence(evidence);
+            var proposal = new IntegrationProposal(id, accepted, build.changes(), Set.of(evidence.id()), accepted.isEmpty());
+            submit(writer, new BeginIntegrationCommand(metadata(id, "begin"), proposal, clock.instant().plusSeconds(120)));
+            try {
+                resolve(id, false);
+                verifyPublished(id);
+            } catch (IOException | RuntimeException failure) {
+                if (!Thread.currentThread().isInterrupted()) {
+                    try {
+                        var status = kernel.snapshot().integrations().get(id).status();
+                        if (status == IntegrationStatus.IN_PROGRESS || status == IntegrationStatus.RECOVERY_REQUIRED) {
+                            restore(id, failure.toString());
+                        }
+                    } catch (IOException | RuntimeException recoveryFailure) {
+                        failure.addSuppressed(recoveryFailure);
+                    }
+                }
+                throw failure;
+            }
+        }
+
+        private StagedBuild capture(VerifiedTree tree, LegacyJournalView view) throws IOException {
+            requireInputs(tree.baseline());
+            var revisions = view.publishedRevisions();
+            var known = new HashMap<String, String>();
+            view.state().artifacts().forEach((id, artifact) ->
+                    known.put(artifact.name(), revisions.get(id).content().digest().value()));
+            if (!known.equals(tree.baseline())) throw new IOException("Live baseline differs from the project journal");
+            var paths = new HashSet<>(tree.baseline().keySet());
+            paths.addAll(tree.inputs().keySet());
+            paths.removeIf(path -> java.util.Objects.equals(tree.baseline().get(path), tree.inputs().get(path)));
+            var edits = new HashSet<>(tree.writes().keySet());
+            if (!java.util.Collections.disjoint(edits, tree.deletions())) throw new IOException("Publication writes and deletes a path");
+            edits.addAll(tree.deletions());
+            // Synthesis can also carry a byte-identical write. It has no artifact change.
+            if (!edits.containsAll(paths)) throw new IOException("Verified tree includes an unaccounted change");
+            var capture = new CandidateManifestCapture(content);
+            var before = new HashMap<String, ArtifactRevision>();
+            var after = new HashMap<String, byte[]>();
+            for (var path : edits) {
+                var previous = revisions.get(capture.artifactId(projectId, path));
+                if (previous != null) before.put(path, previous);
+                if (tree.writes().containsKey(path)) {
+                    var bytes = tree.writes().get(path).getBytes(UTF_8);
+                    if (!HashingUtils.hashBytesSha256(bytes).equals(tree.inputs().get(path))) {
+                        throw new IOException("Staged content differs from verified inputs at " + path);
+                    }
+                    after.put(path, bytes);
+                } else if (tree.inputs().containsKey(path)) {
+                    throw new IOException("Staged deletion was present during verification at " + path);
+                }
+            }
+            var changes = capture.capture(projectId, before, after, writer, clock.instant())
+                    .orElseThrow(() -> new IOException("Verified publication has no artifact changes"));
+            return new StagedBuild(tree.gate(), tree.build(), tree.baseline(), tree.inputs(), changes);
+        }
+
+        private void restore(IntegrationId id, String reason) throws IOException {
+            if (kernel.snapshot().integrations().get(id).status() == IntegrationStatus.IN_PROGRESS) {
+                submit(writer, new ReportIntegrationFailureCommand(metadata(id, "report"), id, reason));
+            }
+            resolve(id, true);
+        }
+
+        private void resolve(IntegrationId id, boolean restoring) throws IOException {
+            var request = request(kernel.snapshot().integrations().get(id));
+            var receipt = restoring ? publisher.restoreBaseline(request) : publisher.publish(request);
+            var proof = new VerifiedExecutionReceipt(receipt, verifier, VERIFIER, clock.instant());
+            submit(verifier, new ResolveIntegrationCommand(metadata(id, restoring ? "restore" : "resolve"), proof,
+                    restoring ? Resolution.RESTORE_BASELINE : Resolution.PUBLISH_SYNTHESIS));
+        }
+
+        private void verifyPublished(IntegrationId id) throws IOException {
+            var snapshot = kernel.snapshot();
+            var integration = snapshot.integrations().get(id);
+            var build = stagedProof(integration.proposal(), snapshot);
+            var readback = CompileProbeWorkspace.inputDigests(output, roles);
+            if (!build.inputs().equals(readback)) throw new IOException("Published inputs differ from the verified stage");
+            var evidence = evidence(id, READBACK, build.changes(), new Readback(readback));
+            appendEvidence(evidence);
+            var proof = new IntegrationVerification(id, verifier, VERIFIER, Set.copyOf(integration.resultingArtifacts().values()),
+                    Set.of(evidence.id()), clock.instant());
+            submit(verifier, new VerifyIntegrationCommand(metadata(id, "verify"), proof));
+        }
+
+        private FencedTreePublisher.WriteRequest request(Integration integration) throws IOException {
+            var revisions = project.view().publishedRevisions();
+            var baselines = new HashMap<ArtifactId, ArtifactRevision>();
+            var tokens = new HashMap<ArtifactId, Long>();
+            for (var reservation : integration.reservations()) {
+                var id = reservation.artifactId();
+                tokens.put(id, reservation.fencingToken());
+                if (reservation.expectedBaseVersion().isPresent()) {
+                    var prior = revisions.get(id);
+                    if (prior == null) throw new IOException("Reserved baseline was not recorded");
+                    baselines.put(id, prior);
+                }
+            }
+            return new FencedTreePublisher.WriteRequest(integration.id(), writer, tokens, baselines);
+        }
+
+        private StagedBuild stagedProof(IntegrationProposal proposal, KernelSnapshot snapshot) throws IOException {
+            var build = readEvidence(proposal.id(), proposal.supportingEvidence(), snapshot, STAGED, proposal.changes(), StagedBuild.class);
+            if (!build.changes().equals(proposal.changes()) || !(build.build().result() == BuildResult.COMPILE_OK
+                    || proposal.standaloneRepair() && build.gate().equals("derived-test-restoration")
+                    && build.build().result() == BuildResult.COMPILE_ERROR)) {
+                throw new IOException("The staged gate did not approve these changes");
+            }
+            return build;
+        }
+
+        private <T> T readEvidence(IntegrationId id, Set<EvidenceId> ids, KernelSnapshot snapshot, EvidenceType type,
+                                   ArtifactChangeSet changes, Class<T> target) throws IOException {
+            var evidence = snapshot.evidence().get(evidenceId(id, type));
+            if (evidence == null || !ids.contains(evidence.id()) || !type.equals(evidence.type())
+                    || !verifier.equals(evidence.producer()) || !new EvidenceSubject.IntegrationSubject(id).equals(evidence.subject())
+                    || !versions(changes).equals(evidence.evaluatedVersions())) {
+                throw new IOException("Integration evidence does not cover the reserved versions");
+            }
+            try (var record = content.retrieve(evidence.payload().id())) {
+                var bytes = record.readAllBytes();
+                if (!HashingUtils.hashBytesSha256(bytes).equals(evidence.payload().digest().value())) {
+                    throw new IOException("Integration evidence differs from its stored digest");
+                }
+                return json.readValue(bytes, target);
+            }
+        }
+
+        private Evidence evidence(IntegrationId id, EvidenceType type, ArtifactChangeSet changes, Object proof) throws IOException {
+            return new Evidence(evidenceId(id, type), type, new EvidenceSubject.IntegrationSubject(id), versions(changes), verifier,
+                    Optional.empty(), content.store(new ByteArrayInputStream(json.writeValueAsBytes(proof)), "application/json"),
+                    clock.instant());
+        }
+
+        private void appendEvidence(Evidence evidence) throws IOException {
+            var state = kernel.snapshot();
+            if (state.containsEvidence(evidence.id())) return;
+            ActorId bootstrap = journal.readAfter(0, 1).getFirst().actor();
+            List<DomainEvent> payloads = new ArrayList<>();
+            for (var entry : Map.of(writer, EXECUTE, verifier, VERIFY).entrySet()) {
+                var actor = entry.getKey();
+                var permission = entry.getValue();
+                if (state.actors().containsKey(actor)) continue;
+                payloads.add(new ActorRegistered(new Actor(actor, permission.operation(), ActorType.SERVICE, Set.of(), true)));
+                payloads.add(new AuthorityGranted(new AuthorityGrant(new GrantId(scopedId(projectId, "grant", permission.operation())),
+                        actor, bootstrap, permission, new ResourceScope(Set.of(resource)), Instant.EPOCH, Instant.MAX)));
+            }
+            payloads.add(new EvidenceRecorded(evidence));
+            var command = scopedId(evidence.id().value(), "command", "record-publication-evidence");
+            var events = new ArrayList<EventEnvelope>();
+            long revision = state.revision();
+            for (var event : payloads) {
+                events.add(new EventEnvelope(EventId.random(), command, projectId, Optional.empty(), ++revision, 1,
+                        event.getClass().getSimpleName(), bootstrap, clock.instant(), event));
+            }
+            if (journal.appendAtomically(command, state.revision(), events) instanceof CommitResult.Conflict) {
+                throw new IOException("Project journal advanced while recording publication evidence");
+            }
+        }
+
+        private CommandMetadata metadata(IntegrationId id, String action) {
+            return new CommandMetadata(scopedId(id.value(), "command", action), projectId, null, kernel.snapshot().revision(), clock.instant());
+        }
+
+        private void submit(ActorId actor, KernelCommand command) throws IOException {
+            if (kernel.submit(command, new AuthorityContext(actor, clock.instant(), "artifact-publication"))
+                    instanceof SubmissionResult.Denied denied) {
+                throw new IOException("Kernel refused " + command.getClass().getSimpleName() + ": " + denied.rejection().violations());
+            }
+        }
+
+        private void requireInputs(Map<String, String> expected) throws IOException {
+            if (!expected.equals(CompileProbeWorkspace.inputDigests(output, roles))) {
+                throw new IOException("The live artifact tree differs from the verified input manifest");
+            }
+        }
+    }
+
+    private static Map<ArtifactId, ArtifactVersion> versions(ArtifactChangeSet changes) {
+        var versions = new HashMap<ArtifactId, ArtifactVersion>();
+        for (var change : changes.changes()) {
+            versions.put(change.artifactId(), switch (change) {
+                case ArtifactCreation creation -> creation.candidate().reference().version();
+                case ArtifactModification modification -> modification.candidate().reference().version();
+                case ArtifactDeletion deletion -> deletion.base().version();
+            });
+        }
+        return versions;
+    }
+
+    private static EvidenceId evidenceId(IntegrationId integration, EvidenceType type) {
+        return new EvidenceId(scopedId(integration.value(), "evidence", type.name()));
+    }
+
+    @FunctionalInterface
+    private interface Check {
+        void verify() throws IOException;
+    }
+
+    private static List<Violation> check(RejectionCode code, Check check) {
+        try {
+            check.verify();
+            return List.of();
+        } catch (IOException | RuntimeException e) {
+            return List.of(new Violation(code, e.toString(), Map.of()));
+        }
+    }
+}

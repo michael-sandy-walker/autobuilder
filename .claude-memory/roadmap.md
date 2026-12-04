@@ -9802,6 +9802,7 @@ The phase labels below come from section 7 of the design discussion. The tickets
   - **2026-12-03 (Opus 5.5):** also depends on `T4-KN`; staged merges are not the live path until its behaviour changes are resolved.
   - **2026-12-04 (Opus 5.5):** advancing the journal's file versions moved to `T4-KI` (the "Next" note there assigned it here, while this ticket depends on `T4-KI`). This ticket keeps moving the write itself to the fenced publisher; once it does, `ResolveIntegration` advances the versions and the legacy merge record from `T4-KI` is removed.
   - **2026-12-04 (Opus 5.5):** `T4-KI` is closed. Delete these here once the fenced publisher owns the write: the `require-merge-verdicts` branches in `EvaluationAgent`, `MergeAgent`, `FileVariantCollector` and `CycleExecutor`, the `LegacyMergePublished` and `LegacyLiveChangeObserved` records, and the reconciliation in `LegacyCandidateObserver`. The journal is one JSON file rewritten in full on every append.
+  - **Publication adapter:** The project journal now persists staged build evidence, reservations, the executor's receipt and a separate readback of the live inputs. The adapter can recover an interrupted reservation and resume verification of an already committed publication. The 35 focused tests include creation, modification, deletion, rejection on drift and reopening a journal whose write stopped partway. The live call sites still need to switch to this adapter.
 
 - [ ] **T4-KK: Transfer goal lifecycle authority**
   - **Depends on:** T4-KJ.

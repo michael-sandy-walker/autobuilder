@@ -13,17 +13,18 @@ public record RegisteredCapability(
         ContentDigest implementationDigest,
         ContentDigest descriptorDigest,
         ActorId registeredBy,
+        ActorId executor,
         CapabilityStatus status,
         Optional<CapabilityCertification> certification
 ) {
     public RegisteredCapability certified(CapabilityCertification certificate) {
         return new RegisteredCapability(descriptor, implementation, implementationDigest, descriptorDigest,
-                registeredBy, CapabilityStatus.CERTIFIED, Optional.of(certificate));
+                registeredBy, executor, CapabilityStatus.CERTIFIED, Optional.of(certificate));
     }
 
     public RegisteredCapability withStatus(CapabilityStatus next) {
         return new RegisteredCapability(descriptor, implementation, implementationDigest, descriptorDigest,
-                registeredBy, next, certification);
+                registeredBy, executor, next, certification);
     }
 
     public boolean eligibleAt(Instant at) {

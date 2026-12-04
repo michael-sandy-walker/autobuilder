@@ -45,6 +45,11 @@ import com.walpro.autobuilder.kernel.event.capability.CapabilityRegistered;
 import com.walpro.autobuilder.kernel.event.capability.CapabilityCertified;
 import com.walpro.autobuilder.kernel.event.capability.CapabilityPromoted;
 import com.walpro.autobuilder.kernel.event.capability.CapabilityRevoked;
+import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttempt;
+import com.walpro.autobuilder.kernel.domain.execution.ExecutionStatus;
+import com.walpro.autobuilder.kernel.event.execution.ExecutionRequested;
+import com.walpro.autobuilder.kernel.event.execution.ExecutionStarted;
+import com.walpro.autobuilder.kernel.event.execution.ExecutionCompleted;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationStarted;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationCompleted;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationFailed;
@@ -91,6 +96,21 @@ public final class KernelEventReducer {
             case CapabilityRevoked revoked -> {
                 var previous = snapshot.capabilities().get(revoked.capability());
                 return withCapability(snapshot, event.sequence(), previous.withStatus(CapabilityStatus.REVOKED));
+            }
+            case ExecutionRequested requested -> {
+                return withAttempt(snapshot, event.sequence(), requested.attempt());
+            }
+            case ExecutionStarted started -> {
+                var previous = snapshot.attempts().get(started.attemptId());
+                return withAttempt(snapshot, event.sequence(), new ExecutionAttempt(previous.id(), previous.parentAttemptId(),
+                        previous.goalId(), previous.capability(), previous.executor(), ExecutionStatus.RUNNING,
+                        previous.requestedAt(), Optional.of(event.occurredAt()), Optional.empty()));
+            }
+            case ExecutionCompleted completed -> {
+                var previous = snapshot.attempts().get(completed.attemptId());
+                return withAttempt(snapshot, event.sequence(), new ExecutionAttempt(previous.id(), previous.parentAttemptId(),
+                        previous.goalId(), previous.capability(), previous.executor(), completed.resultingStatus(),
+                        previous.requestedAt(), previous.startedAt(), Optional.of(event.occurredAt())));
             }
             case ProjectBootstrapped bootstrapped -> {
                 if (snapshot.revision() != 0 || !goals.isEmpty()) {
@@ -267,6 +287,15 @@ public final class KernelEventReducer {
         }
 
         return withState(snapshot, event.sequence(), goals, snapshot.artifacts(), mutations, integrations, reservations);
+    }
+
+    private KernelSnapshot withAttempt(KernelSnapshot snapshot, long revision, ExecutionAttempt attempt) {
+        var attempts = new HashMap<>(snapshot.attempts());
+        attempts.put(attempt.id(), attempt);
+        return new KernelSnapshot(revision, snapshot.goals(), snapshot.goalRelationships(), snapshot.artifacts(),
+                snapshot.mutations(), snapshot.evidence(), snapshot.verifications(), snapshot.assessments(), snapshot.integrations(),
+                snapshot.reservations(), snapshot.capabilities(), attempts, snapshot.actors(),
+                snapshot.authorityGrants(), snapshot.activePolicies());
     }
 
     private KernelSnapshot withCapability(KernelSnapshot snapshot, long revision, RegisteredCapability capability) {

@@ -9,12 +9,15 @@ import com.walpro.autobuilder.kernel.decision.KernelDecision;
 import com.walpro.autobuilder.kernel.decision.Rejected;
 import com.walpro.autobuilder.kernel.decision.RejectionCode;
 import com.walpro.autobuilder.kernel.domain.authority.ActorType;
+import com.walpro.autobuilder.kernel.domain.authority.Actor;
+import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.authority.Permission;
 import com.walpro.autobuilder.kernel.domain.authority.ResourceReference;
 import com.walpro.autobuilder.kernel.domain.capability.*;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceSubject;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceType;
 import com.walpro.autobuilder.kernel.event.capability.*;
+import com.walpro.autobuilder.kernel.event.authority.ActorRegistered;
 import com.walpro.autobuilder.kernel.event.evidence.EvidenceRecorded;
 import com.walpro.autobuilder.kernel.handler.CommandHandler;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
@@ -72,8 +75,11 @@ public final class CapabilityCommandHandlers {
             return Rejected.of(RejectionCode.INVALID_COMMAND, "Capability requires an implementation and versioned contracts");
         }
         var registered = new RegisteredCapability(descriptor, command.implementation(), command.implementationDigest(),
-                CapabilityDescriptorDigest.of(descriptor), context.actor(), CapabilityStatus.REGISTERED, Optional.empty());
-        return Accepted.of(new CapabilityRegistered(registered));
+                CapabilityDescriptorDigest.of(descriptor), context.actor(), new ActorId(command.metadata().commandId()),
+                CapabilityStatus.REGISTERED, Optional.empty());
+        if (snapshot.actors().containsKey(registered.executor())) return Rejected.of(RejectionCode.INVALID_COMMAND);
+        return Accepted.of(new ActorRegistered(new Actor(registered.executor(), descriptor.description(), ActorType.CAPABILITY,
+                Set.of(), true)), new CapabilityRegistered(registered));
     }
 
     private static KernelDecision certify(Certify command, KernelSnapshot snapshot, DecisionContext context) {

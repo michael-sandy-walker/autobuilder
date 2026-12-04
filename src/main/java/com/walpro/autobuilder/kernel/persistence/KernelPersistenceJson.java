@@ -36,6 +36,9 @@ import com.walpro.autobuilder.kernel.event.capability.CapabilityRegistered;
 import com.walpro.autobuilder.kernel.event.capability.CapabilityCertified;
 import com.walpro.autobuilder.kernel.event.capability.CapabilityPromoted;
 import com.walpro.autobuilder.kernel.event.capability.CapabilityRevoked;
+import com.walpro.autobuilder.kernel.event.execution.ExecutionRequested;
+import com.walpro.autobuilder.kernel.event.execution.ExecutionStarted;
+import com.walpro.autobuilder.kernel.event.execution.ExecutionCompleted;
 import com.walpro.autobuilder.kernel.event.goal.GoalFulfilled;
 import com.walpro.autobuilder.kernel.event.goal.CriterionAssessed;
 import com.walpro.autobuilder.kernel.event.goal.CriterionAssessmentSuperseded;
@@ -105,6 +108,9 @@ public final class KernelPersistenceJson {
             @JsonSubTypes.Type(value = CapabilityCertified.class, name = "CapabilityCertified"),
             @JsonSubTypes.Type(value = CapabilityPromoted.class, name = "CapabilityPromoted"),
             @JsonSubTypes.Type(value = CapabilityRevoked.class, name = "CapabilityRevoked"),
+            @JsonSubTypes.Type(value = ExecutionRequested.class, name = "ExecutionRequested"),
+            @JsonSubTypes.Type(value = ExecutionStarted.class, name = "ExecutionStarted"),
+            @JsonSubTypes.Type(value = ExecutionCompleted.class, name = "ExecutionCompleted"),
             @JsonSubTypes.Type(value = IntegrationStarted.class, name = "IntegrationStarted"),
             @JsonSubTypes.Type(value = IntegrationCompleted.class, name = "IntegrationCompleted"),
             @JsonSubTypes.Type(value = IntegrationFailed.class, name = "IntegrationFailed"),

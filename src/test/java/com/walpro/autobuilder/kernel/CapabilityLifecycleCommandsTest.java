@@ -4,17 +4,26 @@ import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
 import com.walpro.autobuilder.kernel.command.CommandMetadata;
 import com.walpro.autobuilder.kernel.command.KernelCommand;
 import com.walpro.autobuilder.kernel.command.capability.CapabilityCommands.*;
+import com.walpro.autobuilder.kernel.command.capability.CapabilityExecutionCommands.Start;
+import com.walpro.autobuilder.kernel.command.capability.CapabilityExecutionCommands.Finish;
+import com.walpro.autobuilder.kernel.command.mutation.ProposeMutationCommand;
 import com.walpro.autobuilder.kernel.decision.SubmissionResult;
-import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
-import com.walpro.autobuilder.kernel.domain.artifact.ArtifactReference;
-import com.walpro.autobuilder.kernel.domain.artifact.ArtifactVersion;
+import com.walpro.autobuilder.kernel.domain.artifact.*;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChangeSet;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.authority.*;
 import com.walpro.autobuilder.kernel.domain.capability.*;
 import com.walpro.autobuilder.kernel.domain.content.ContentDigest;
 import com.walpro.autobuilder.kernel.domain.contract.*;
 import com.walpro.autobuilder.kernel.domain.evidence.*;
+import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
+import com.walpro.autobuilder.kernel.domain.execution.ExecutionStatus;
+import com.walpro.autobuilder.kernel.domain.goal.*;
+import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.policy.RegisteredPolicyEngine;
 import com.walpro.autobuilder.kernel.handler.capability.CapabilityCommandHandlers;
+import com.walpro.autobuilder.kernel.handler.capability.CapabilityExecutionHandlers;
+import com.walpro.autobuilder.kernel.handler.mutation.ProposeMutationHandler;
 import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
 import com.walpro.autobuilder.kernel.persistence.FileContentStore;
 import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
@@ -27,6 +36,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -43,13 +53,16 @@ class CapabilityLifecycleCommandsTest {
     private final ActorId developer = ActorId.random();
     private final ActorId certifier = ActorId.random();
     private final ActorId operator = ActorId.random();
+    private final ActorId strategy = ActorId.random();
+    private final GoalId goalId = GoalId.random();
     private final CapabilityReference reference = new CapabilityReference(
             new CapabilityId("test", "writer"), new CapabilityVersion("1"));
     private final ArtifactReference implementation = new ArtifactReference(ArtifactId.random(), new ArtifactVersion("1"));
     private final ContentDigest digest = new ContentDigest("sha256", "a".repeat(64));
     private final ContractReference contract = new ContractReference(ContractId.random(), new ContractVersion("1"));
     private final CapabilityDescriptor descriptor = new CapabilityDescriptor(reference, "Write entries",
-            Set.of(new CapabilityType("test", "write", 1)), Set.of(), Set.of(new CapabilityContract(contract, contract)), Set.of());
+            Set.of(new CapabilityType("test", "write", 1)), Set.of(), Set.of(new CapabilityContract(contract, contract)),
+            Set.of(CapabilityExecutionHandlers.ARTIFACT_WRITE));
 
     @Test
     void promotionRequiresIndependentChecksAndReplaysExpirationAndRevocation() {
@@ -82,6 +95,56 @@ class CapabilityLifecycleCommandsTest {
         assertThat(certify(replayed, certifier, digest)).isInstanceOf(SubmissionResult.Denied.class);
     }
 
+    @Test
+    void promotedExecutorCanOnlyProposeWithinItsLiveGoalAndArtifactGrant() {
+        var kernel = kernel();
+        var attempt = ExecutionAttemptId.random();
+        var allowed = ArtifactId.random();
+        var blocked = ArtifactId.random();
+        var deadline = now.plusSeconds(60);
+        Function<CommandMetadata, KernelCommand> start = metadata -> new Start(metadata, attempt, goalId, reference, Set.of(allowed), deadline);
+        assertThat(submit(kernel, developer, metadata -> new Register(metadata, descriptor, implementation, digest)))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(submit(kernel, strategy, start)).isInstanceOf(SubmissionResult.Denied.class);
+        assertThat(certify(kernel, certifier, digest)).isInstanceOf(SubmissionResult.Committed.class);
+        var registered = kernel.snapshot().capabilities().get(reference);
+        var certificate = registered.certification().orElseThrow().certificationId();
+        assertThat(submit(kernel, operator, metadata -> new Promote(metadata, reference, certificate, "approved")))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(submit(kernel, operator, start)).isInstanceOf(SubmissionResult.Denied.class);
+        assertThat(submit(kernel, strategy, start)).isInstanceOf(SubmissionResult.Committed.class);
+        var executor = registered.executor();
+        assertThat(propose(kernel, executor, attempt, blocked)).isInstanceOf(SubmissionResult.Denied.class);
+        assertThat(propose(kernel, operator, attempt, allowed)).isInstanceOf(SubmissionResult.Denied.class);
+        assertThat(propose(kernel, executor, attempt, allowed)).isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(propose(kernel, executor, attempt, allowed)).isInstanceOf(SubmissionResult.Denied.class);
+        assertThat(submit(kernel, strategy, metadata -> new Finish(metadata, attempt, ExecutionStatus.SUCCEEDED, "candidate")))
+                .isInstanceOf(SubmissionResult.Committed.class);
+
+        var replayed = kernel();
+        assertThat(replayed.snapshot().attempts().get(attempt).status()).isEqualTo(ExecutionStatus.SUCCEEDED);
+        assertThat(replayed.snapshot().mutations().values()).singleElement().satisfies(mutation -> {
+            assertThat(mutation.goalId()).isEqualTo(goalId);
+            assertThat(mutation.proposal().proposer()).isEqualTo(executor);
+        });
+        var another = ExecutionAttemptId.random();
+        assertThat(submit(replayed, strategy, metadata -> new Start(metadata, another, goalId, reference, Set.of(allowed), deadline)))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(submit(replayed, operator, metadata -> new Revoke(metadata, reference, "Withdraw writer")))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(propose(replayed, executor, another, allowed)).isInstanceOf(SubmissionResult.Denied.class);
+    }
+
+    private SubmissionResult propose(KernelSubmissionService kernel, ActorId actor, ExecutionAttemptId attempt, ArtifactId artifact) {
+        var content = new FileContentStore(directory.resolve("content")).store(
+                new ByteArrayInputStream("contents".getBytes(StandardCharsets.UTF_8)), "text/plain");
+        var candidate = new ArtifactRevision(new ArtifactReference(artifact, new ArtifactVersion("new")), content, Set.of(), actor, now);
+        var creation = new ArtifactCreation(new Artifact(artifact, new ArtifactType("test", "source", 1),
+                "source", Optional.empty(), Map.of()), candidate);
+        return submit(kernel, actor, metadata -> new ProposeMutationCommand(metadata, MutationId.random(), goalId,
+                attempt, new ArtifactChangeSet(List.of(creation)), "candidate"));
+    }
+
     private SubmissionResult certify(KernelSubmissionService kernel, ActorId actor, ContentDigest checked) {
         var content = new FileContentStore(directory.resolve("content")).store(
                 new ByteArrayInputStream("independent test report".getBytes(StandardCharsets.UTF_8)), "text/plain");
@@ -102,12 +165,22 @@ class CapabilityLifecycleCommandsTest {
                 grants.put(id, new AuthorityGrant(id, actor, operator, permission, scope, Instant.EPOCH, Instant.MAX));
             }
         }
-        var actors = Map.of(developer, actor(developer), certifier, actor(certifier), operator, actor(operator));
-        var state = new KernelSnapshot(0, Map.of(), Set.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(),
+        var executionGrant = new GrantId(strategy.value());
+        grants.put(executionGrant, new AuthorityGrant(executionGrant, strategy, operator, CapabilityExecutionHandlers.MANAGE_EXECUTION,
+                new ResourceScope(Set.of(CapabilityExecutionHandlers.goalResource(goalId))), Instant.EPOCH, Instant.MAX));
+        var actors = Map.of(developer, actor(developer), certifier, actor(certifier), operator, actor(operator),
+                strategy, new Actor(strategy, "adaptive strategy", ActorType.ORCHESTRATOR, Set.of(), true));
+        var goal = new Goal(goalId, Optional.empty(), new GoalSpecification("goal", "write", Set.of(), List.of()),
+                List.of(), List.of(), GoalStatus.ACTIVE);
+        var state = new KernelSnapshot(0, Map.of(goalId, goal), Set.of(), Map.of(), Map.of(), Map.of(), List.of(), List.of(),
                 Map.of(), Map.of(), Map.of(), Map.of(), actors, grants, Set.of());
+        var handlers = new ArrayList<>(CapabilityCommandHandlers.all());
+        handlers.addAll(CapabilityExecutionHandlers.all());
+        handlers.add(new ProposeMutationHandler());
         return new KernelSubmissionService(state, new FileEventJournal(directory.resolve("journal.json")),
-                new AuthorityVerifier((command, unused) -> CapabilityCommandHandlers.access(command)),
-                new InvariantEngine(List.of()), new RegisteredPolicyEngine(List.of()), CapabilityCommandHandlers.all());
+                new AuthorityVerifier((command, snapshot) -> CapabilityCommandHandlers.access(command)
+                        .or(() -> CapabilityExecutionHandlers.access(command, snapshot))),
+                new InvariantEngine(List.of()), new RegisteredPolicyEngine(List.of()), handlers);
     }
 
     private Actor actor(ActorId id) {

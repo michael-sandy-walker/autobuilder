@@ -17,6 +17,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
+import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -88,12 +89,23 @@ public class LegacyMergeObserver {
         }
     }
 
-    public void rejectJournalContributors(Staged staged, Manifest manifest) {
-        if (journalContributors == null) return;
+    /** Retires journal-selected candidates whose staged merge failed its build. */
+    public void rejectJournalCandidates(String cycle, Set<MutationId> candidates) {
+        if (journalContributors == null || candidates.isEmpty()) return;
         try {
-            journalContributors.reject(staged, manifest);
+            journalContributors.reject(cycle, candidates, observations.legacyWriter(observations.projectId()));
         } catch (IOException | RuntimeException e) {
-            log.warn("Unable to record rejected journal contributors for merge {}: {}", staged.id(), e.toString());
+            log.warn("Unable to record rejected journal candidates of merge {}: {}", cycle, e.toString());
+        }
+    }
+
+    /** Counts a merge attempt for every journal-selected candidate it left accepted and unpublished. */
+    public void deferJournalCandidates(String cycle, Set<MutationId> candidates, String reason) {
+        if (journalContributors == null || candidates.isEmpty()) return;
+        try {
+            journalContributors.defer(cycle, candidates, reason, observations.legacyWriter(observations.projectId()));
+        } catch (IOException | RuntimeException e) {
+            log.warn("Unable to record deferred journal candidates of merge {}: {}", cycle, e.toString());
         }
     }
 
@@ -113,7 +125,7 @@ public class LegacyMergeObserver {
         var paths = repaired == null ? staged.paths() : repaired.paths();
         try {
             var matchFile = observations.storageDirectory().resolve("merge-kernel-contributors-" + staged.id() + ".json");
-            var matched = new HashMap<String, com.walpro.autobuilder.kernel.domain.mutation.MutationId>();
+            var matched = new HashMap<String, MutationId>();
             if (java.nio.file.Files.isRegularFile(matchFile)) {
                 var witness = com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson.createMapper()
                         .readValue(matchFile.toFile(), LegacyJournalContributors.Witness.class);

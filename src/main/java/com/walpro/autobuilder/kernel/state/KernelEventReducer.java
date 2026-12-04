@@ -18,6 +18,7 @@ import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.authority.ActorRegistered;
 import com.walpro.autobuilder.kernel.event.authority.AuthorityGranted;
+import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeDeferred;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeRejected;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyLiveChangeObserved;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyMergePublished;
@@ -66,6 +67,14 @@ public final class KernelEventReducer {
             }
             case LegacyStateImported imported -> {
                 return importLegacyState(snapshot, event.sequence(), imported);
+            }
+            case LegacyMergeDeferred deferred -> {
+                for (var id : deferred.candidates()) {
+                    var mutation = mutations.get(id);
+                    if (mutation == null || mutation.status() != MutationStatus.ACCEPTED) {
+                        throw new IllegalStateException("Deferred merge names a candidate that is not accepted");
+                    }
+                }
             }
             case LegacyMergeRejected rejected -> {
                 mutations = new HashMap<>(mutations);

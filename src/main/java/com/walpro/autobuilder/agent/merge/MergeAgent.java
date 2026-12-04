@@ -194,9 +194,18 @@ public class MergeAgent implements ExecutionAgent {
         }
 
         var workspace = stageMerges ? compileProbeService.openWorkspace(context) : null;
+        String unpublished = "merge ended without publishing it";
         try {
             return merge(context, alreadyMergedCycles, allPaths, deletionOnly, workspace, journalSelection);
+        } catch (IOException | RuntimeException e) {
+            unpublished = e instanceof InterruptedIOException ? null : e.toString();
+            throw e;
         } finally {
+            // Bounds retries: a candidate this merge left accepted counts an attempt; published or rejected ones do not.
+            if (journalSelection != null && unpublished != null) {
+                kernelMergeObserver.deferJournalCandidates(cycleId, selectedMutations(journalSelection.keySet(), journalSelection),
+                        unpublished);
+            }
             if (workspace != null) {
                 try {
                     workspace.close();
@@ -510,7 +519,8 @@ public class MergeAgent implements ExecutionAgent {
                     // re-picks it next cycle — producing the same merge → build-fail → rollback
                     // loop indefinitely.
                     if (journalSelection != null) {
-                        kernelMergeObserver.rejectJournalContributors(kernelStaged, stagedManifest);
+                        kernelMergeObserver.rejectJournalCandidates(cycleId,
+                                selectedMutations(contributingCyclesAccumulated, journalSelection));
                     } else {
                         for (String contributing : contributingCyclesAccumulated) {
                             mutationSnapshotService.markMutationRejected(contributing);
@@ -645,6 +655,12 @@ public class MergeAgent implements ExecutionAgent {
         return merged
                 .withLastAcceptedMutationFileCount(mergedFileCount)
                 .revokeWindow("merge");
+    }
+
+    private static Set<com.walpro.autobuilder.kernel.domain.mutation.MutationId> selectedMutations(
+            Set<String> cycles, Map<String, LegacyJournalContributors.Pending> selection) {
+        return cycles.stream().map(selection::get).filter(java.util.Objects::nonNull)
+                .map(LegacyJournalContributors.Pending::mutation).collect(java.util.stream.Collectors.toSet());
     }
 
     private void verifyInputs(Path tree, Map<String, String> expected, String message) throws IOException {

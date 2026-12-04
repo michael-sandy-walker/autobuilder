@@ -298,13 +298,36 @@ class LegacyJournalAcceptanceTest {
         var baseline = Map.of("Ledger.txt", candidate.baseRevisions().get("Ledger.txt").content().digest().value());
         var merges = new LegacyMergeObserver(fixture.files(), new LegacyCandidateObserver(fixture.files()));
         org.springframework.test.util.ReflectionTestUtils.setField(merges, "journalContributors", projection);
-        var manifest = merges.recordManifest(staged, baseline, Map.of(),
-                Map.of("cycle", Map.of("Ledger.txt", "candidate")), Map.of());
-        merges.rejectJournalContributors(staged, manifest.manifest());
+        merges.recordManifest(staged, baseline, Map.of(), Map.of("cycle", Map.of("Ledger.txt", "candidate")), Map.of());
+        merges.rejectJournalCandidates("later-cycle", java.util.Set.of(new MutationId(candidate.id())));
         assertThat(collector.hasAnyVariant(context)).isFalse();
         assertThat(reopened.open("root", "Objective").mutations().get(new MutationId(candidate.id())).status())
                 .isEqualTo(MutationStatus.REJECTED);
         assertThat(project.resolve("output/Ledger.txt")).hasContent("baseline");
+    }
+
+    @Test
+    void retiresAJournalCandidateAfterItsLastUnpublishedMergeAttempt() throws Exception {
+        var fixture = fixture("baseline", BuildResult.COMPILE_OK);
+        new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
+        var id = new MutationId(fixture.candidate().id());
+        var projection = new LegacyJournalContributors(new LegacyProjectKernel(fixture.files()));
+        var merges = new LegacyMergeObserver(fixture.files(), new LegacyCandidateObserver(fixture.files()));
+        org.springframework.test.util.ReflectionTestUtils.setField(merges, "journalContributors", projection);
+        var output = project.resolve("output");
+
+        for (int attempt = 1; attempt < LegacyJournalContributors.MERGE_ATTEMPTS; attempt++) {
+            merges.deferJournalCandidates("merge-" + attempt, java.util.Set.of(id), "build SKIPPED");
+            assertThat(projection.pending(output)).containsKey("cycle");
+        }
+        merges.deferJournalCandidates("merge-last", java.util.Set.of(id), "build TIMEOUT");
+        assertThat(projection.pending(output)).isEmpty();
+        var state = new LegacyProjectKernel(fixture.files()).open("root", "Objective");
+        assertThat(state.mutations().get(id).status()).isEqualTo(MutationStatus.REJECTED);
+
+        long revision = state.revision();
+        merges.deferJournalCandidates("merge-after", java.util.Set.of(id), "nothing left to count");
+        assertThat(new LegacyProjectKernel(fixture.files()).open("root", "Objective").revision()).isEqualTo(revision);
     }
 
     @org.junit.jupiter.params.ParameterizedTest

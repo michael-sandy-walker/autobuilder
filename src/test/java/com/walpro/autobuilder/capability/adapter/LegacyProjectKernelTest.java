@@ -225,6 +225,34 @@ class LegacyProjectKernelTest {
     }
 
     @Test
+    void liveGoalFulfillmentRequiresAnAffirmativeCheckOfThePublishedInputs() throws Exception {
+        var root = new GoalEntity("root", "Keep a balanced ledger", "system", GoalType.GOAL, null);
+        root.setMetadata(new java.util.HashMap<>(Map.of("acceptanceCriteria", List.of("Checks the balance"))));
+        var output = Files.createDirectories(project.resolve("output"));
+        var liveFile = Files.writeString(output.resolve("Ledger.txt"), "published");
+        var kernel = newKernel();
+        kernel.open(root.getId(), root.getDescription(), List.of(root));
+        var journal = new LegacyGoalDefinitions(kernel);
+        journal.synchronize(List.of(root));
+        assertThat(journal.fulfill("root", "abstained", criteria -> false)).isPresent();
+        assertThatThrownBy(() -> journal.fulfill("root", "drift", criteria -> {
+            try {
+                Files.writeString(liveFile, "drifted");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            return true;
+        })).hasMessageContaining("does not match");
+        Files.writeString(liveFile, "published");
+        assertThat(journal.fulfill("root", "observed", criteria -> {
+            assertThat(criteria).containsExactly("Checks the balance");
+            return true;
+        })).isEmpty();
+        assertThat(newKernel().view().state().goals().values()).singleElement().satisfies(goal ->
+                assertThat(goal.status()).isEqualTo(com.walpro.autobuilder.kernel.domain.goal.GoalStatus.FULFILLED));
+    }
+
+    @Test
     void planningDefinitionsAreJournaledInParentOrderAndKeepCurrentVersionsOnRepeat() throws Exception {
         var root = new GoalEntity("root", "Keep a balanced ledger", "system", GoalType.GOAL, null);
         var child = new GoalEntity("checks", "Add tests", "planner", GoalType.SUBGOAL, "root");

@@ -97,6 +97,9 @@ public class GoalPlannerService {
     @Autowired(required = false)
     private com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService criteriaVerificationService;
 
+    @Autowired(required = false)
+    private com.walpro.autobuilder.capability.adapter.LegacyGoalDefinitions journalGoals;
+
     /** T6-T: the objective met by the project's own tests, with the criteria still open no longer moving. */
     @Setter
     @Autowired(required = false)
@@ -1951,6 +1954,9 @@ public class GoalPlannerService {
                 injectClaimRefutationRepair(refuted.goalId(), refuted.refutation());
                 return false;
             }
+            case MarkCompletedResult.RefusedByKernel refused -> {
+                return false;
+            }
             case MarkCompletedResult.Completed completed -> { /* standard promotion continues below */ }
             case MarkCompletedResult.UnknownGoal unknown -> { /* nothing happened; fall through */ }
         }
@@ -3024,7 +3030,7 @@ public class GoalPlannerService {
                 if (refuted.isPresent()) {
                     yield refuseClosure(goalId, refuted.get());
                 }
-                bankAllCriteriaTrueIfDefined(goalId);
+                if (journalGoals == null) bankAllCriteriaTrueIfDefined(goalId);
                 yield applyGoalProgress(goalId, GoalProgressState.FULFILLED, resolution);
             }
             case GIVEN_UP -> applyGoalProgress(goalId, GoalProgressState.GIVEN_UP, resolution);
@@ -3431,6 +3437,14 @@ public class GoalPlannerService {
             return new MarkCompletedResult.RefusedClaimRefuted(id, refuted.get());
         }
 
+        if (journalGoals != null) {
+            var refusal = completeJournalGoal(g, resolution);
+            if (refusal.isPresent()) {
+                log.info("Goal {} awaits kernel fulfillment: {}", id, refusal.get());
+                return new MarkCompletedResult.RefusedByKernel(id, refusal.get());
+            }
+            bankAllCriteriaTrueIfDefined(id);
+        }
         markGoalStatus(id, gx -> {
             gx.setResolutionIfAbsent(resolution);
             gx.markCompleted();
@@ -3442,6 +3456,24 @@ public class GoalPlannerService {
             goalGraphService.markCompleted(id);
         }
         return new MarkCompletedResult.Completed(id);
+    }
+
+    private Optional<String> completeJournalGoal(GoalEntity goal, String resolution) {
+        if (criteriaVerificationService == null) return Optional.of("Published-tree criteria verifier is unavailable");
+        try {
+            journalGoals.synchronize(goalMap.values());
+            return journalGoals.fulfill(goal.getId(), resolution, criteria -> {
+                try {
+                    var files = fileService.readFolderContentsResolved(fileService.resolveSecurePath("output"));
+                    var result = criteriaVerificationService.verifySecondOpinion(goal.getDescription(), criteria, files);
+                    return result.answered() && result.unconfirmed().isEmpty() && result.outsideTree().isEmpty();
+                } catch (IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            });
+        } catch (IOException | RuntimeException e) {
+            return Optional.of(e.toString());
+        }
     }
 
     /**
@@ -5130,16 +5162,18 @@ public class GoalPlannerService {
                     }
                     String reason = ObjectiveMetClosure.outsideTreeReason(completionVerification.outsideTree());
                     if (!completeRootUnlessUnanswerable(root)) return;
-                    markGoalCompleted(root.getId(), "root goal satisfied: " + reason);
-                    log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), reason);
+                    if (markGoalCompleted(root.getId(), "root goal satisfied: " + reason) instanceof MarkCompletedResult.Completed) {
+                        log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), reason);
+                    }
                     return;
                 }
                 if (unconfirmed.isPresent() && objectiveMetClosure != null && objectiveMetClosure.objectiveMet()
                         && objectiveMetClosure.allStalled(completionVerification.unconfirmedCriteria())) {
                     String reason = ObjectiveMetClosure.reason(completionVerification.unconfirmedCriteria());
                     if (!completeRootUnlessUnanswerable(root)) return;
-                    markGoalCompleted(root.getId(), "root goal satisfied: " + reason);
-                    log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), reason);
+                    if (markGoalCompleted(root.getId(), "root goal satisfied: " + reason) instanceof MarkCompletedResult.Completed) {
+                        log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), reason);
+                    }
                     return;
                 }
                 if (unconfirmed.isPresent()) {
@@ -5191,8 +5225,9 @@ public class GoalPlannerService {
                         + String.join("; ", objectiveMetClosure.stalledCriteria());
             }
             if (!completeRootUnlessUnanswerable(root)) return;
-            markGoalCompleted(root.getId(), "root goal satisfied: " + rationale);
-            log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), rationale);
+            if (markGoalCompleted(root.getId(), "root goal satisfied: " + rationale) instanceof MarkCompletedResult.Completed) {
+                log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), rationale);
+            }
         } else {
             // Run 18 (2026-07-06): a COMPLETED blocker whose banked criteria disagree with its
             // own completion claim is a CONTRADICTION, not exhausted work — the #NoDiff
@@ -6022,13 +6057,13 @@ public class GoalPlannerService {
                 // means "criteria are met", so the ledger must reflect that. Centralising the
                 // bank here covers every FULFILLED entry point (transitionGoal, the T2-CC
                 // #NoDiff close, the T3-BL early-exit, etc.) so no caller can drift apart.
-                bankAllCriteriaTrueIfDefined(goalId);
+                if (journalGoals == null) bankAllCriteriaTrueIfDefined(goalId);
                 if (goalId.equals(currentSubGoalId)) {
                     log.info("applyGoalProgress: FULFILLED for currentSubGoalId={} -> promoting branch.", goalId);
 
                     // promoteCurrentSubGoal() already marks current as completed and advances currentSubGoalId
-                    promoteCurrentSubGoal();
-                    promoted = true;
+                    boolean advanced = promoteCurrentSubGoal();
+                    promoted = journalGoals == null || advanced;
 
                     if (goalPlannerConfig.isSyncFromGraph()) {
                         refreshFromGraph(true);
@@ -6048,6 +6083,7 @@ public class GoalPlannerService {
                         case MarkCompletedResult.RefusedClaimRefuted refuted ->
                                 log.warn("T4-CU: skipped — applyGoalProgress non-current FULFILLED for goalId={} kept ACTIVE; the running artifact contradicts its criteria: {}",
                                         goalId, refuted.contradiction());
+                        case MarkCompletedResult.RefusedByKernel refused -> { /* retain the active goal */ }
                         case MarkCompletedResult.Completed completed -> { /* standard flow */ }
                         case MarkCompletedResult.UnknownGoal unknown -> { /* nothing happened */ }
                     }

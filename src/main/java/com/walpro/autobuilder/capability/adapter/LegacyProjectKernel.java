@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.walpro.autobuilder.core.build.BuildToolProbeProperties;
+import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.init.RunIdentityService;
 import com.walpro.autobuilder.core.service.FileService;
@@ -29,6 +30,8 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -43,11 +46,13 @@ public class LegacyProjectKernel {
     private final FileService files;
     private final RunIdentityService identity;
     private final LegacyProjectImport importer;
+    private final FileRoleClassifier roles;
 
     @Autowired
     public LegacyProjectKernel(FileService files, FileRoleClassifier roles, RunIdentityService identity) {
         this.files = files;
         this.identity = identity;
+        this.roles = roles;
         this.importer = new LegacyProjectImport(files, roles);
     }
 
@@ -123,6 +128,20 @@ public class LegacyProjectKernel {
 
     UUID projectId() {
         return LegacyKernelIdentity.projectId(identity);
+    }
+
+    Map<String, String> checkPublishedInputs(LegacyJournalView view) throws IOException {
+        var known = new HashMap<String, String>();
+        var revisions = view.publishedRevisions();
+        for (var artifact : view.state().artifacts().values()) {
+            var revision = revisions.get(artifact.id());
+            if (revision == null) throw new IOException("Missing published revision for " + artifact.name());
+            known.put(artifact.name(), revision.content().digest().value());
+        }
+        CompileProbeWorkspace.validatePath(files.getRootDir().toString(), "output");
+        var actual = CompileProbeWorkspace.inputDigests(files.resolveSecurePath("output"), roles);
+        if (!known.equals(actual)) throw new IOException("Published goal evidence does not match the journal's live tree");
+        return actual;
     }
 
     FileEventJournal journal() throws IOException {

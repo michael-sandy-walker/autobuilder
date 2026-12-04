@@ -21,6 +21,8 @@ public sealed interface MarkCompletedResult {
     /** Flip succeeded; standard post-completion flow runs. */
     record Completed(String goalId) implements MarkCompletedResult {}
 
+    record RefusedByKernel(String goalId, String reason) implements MarkCompletedResult {}
+
     /**
      * T1-DD refused; {@code repointedCurrentSubGoalId} carries the leaf the guard re-pointed to
      * (may be null if no active leaf was reachable). Callers must NOT continue the "treat goal

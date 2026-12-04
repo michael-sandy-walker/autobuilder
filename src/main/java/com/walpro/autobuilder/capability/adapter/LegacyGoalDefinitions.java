@@ -7,6 +7,16 @@ import com.walpro.autobuilder.kernel.authority.AccessRequirement;
 import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
 import com.walpro.autobuilder.kernel.command.CommandMetadata;
 import com.walpro.autobuilder.kernel.command.goal.UpdateGoalDefinition;
+import com.walpro.autobuilder.kernel.command.goal.AssessGoalCriterion;
+import com.walpro.autobuilder.kernel.command.goal.FulfillGoal;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactVersion;
+import com.walpro.autobuilder.kernel.domain.capability.*;
+import com.walpro.autobuilder.kernel.domain.evidence.Evidence;
+import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
+import com.walpro.autobuilder.kernel.domain.evidence.EvidenceSubject;
+import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
+import java.util.function.Predicate;
 import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.domain.authority.*;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceType;
@@ -47,27 +57,11 @@ public final class LegacyGoalDefinitions {
     public void synchronize(Collection<GoalEntity> goals) throws IOException {
         var journal = project.journal();
         journal.withWriteLock(() -> {
-            var initial = journal.readAfter(0, 1);
-            if (initial.isEmpty() || goals.isEmpty()) return null;
-            var view = project.view();
-            var id = view.projectId();
-            var worker = new ActorId(scopedId(id, "actor", DEFINE.operation()));
-            var resource = new ResourceReference("project-goals", id.toString());
-            if (!view.state().actors().containsKey(worker)) {
-                var bootstrap = initial.getFirst().actor();
-                var command = scopedId(id, "command", "enable-goal-definition");
-                var now = Instant.now();
-                long revision = view.state().revision();
-                var actor = new ActorRegistered(new Actor(worker, "Goal definition adapter", ActorType.SERVICE, Set.of(), true));
-                var grant = new AuthorityGranted(new AuthorityGrant(new GrantId(scopedId(id, "grant", DEFINE.operation())),
-                        worker, bootstrap, DEFINE, new ResourceScope(Set.of(resource)), Instant.EPOCH, Instant.MAX));
-                journal.appendAtomically(command, revision, List.of(
-                        new EventEnvelope(EventId.random(), command, id, Optional.empty(), revision + 1, 1, "ActorRegistered", bootstrap, now, actor),
-                        new EventEnvelope(EventId.random(), command, id, Optional.empty(), revision + 2, 1, "AuthorityGranted", bootstrap, now, grant)));
-            }
-            var runtime = new KernelSubmissionService(KernelSnapshot.empty(), journal,
-                    new AuthorityVerifier((command, revision) -> Optional.of(List.of(new AccessRequirement(DEFINE, resource)))),
-                    new InvariantEngine(List.of()), new RegisteredPolicyEngine(List.of()), GoalCommandHandlers.all());
+            if (journal.readAfter(0, 1).isEmpty() || goals.isEmpty()) return null;
+            var session = session(journal);
+            var id = session.projectId();
+            var runtime = session.runtime();
+            var worker = session.worker();
             var store = project.contentStore();
             var remaining = new ArrayList<>(goals);
             var current = runtime.snapshot();
@@ -92,6 +86,11 @@ public final class LegacyGoalDefinitions {
                                         new CriterionType("autobuilder", "acceptance", 1), text,
                                         store.store(new ByteArrayInputStream(text.getBytes(UTF_8)), "text/plain"),
                                         new EvidenceRequirement(Set.of(LIVE_CHECK), 1, false), CriterionImportance.REQUIRED))));
+                    }
+                    if (criteria.isEmpty()) {
+                        var text = goal.specification().objective();
+                        criteria.add(previous == null ? criterion(goal.id(), text) : previous.completionCriteria().stream()
+                                .filter(c -> c.description().equals(text)).findFirst().orElseGet(() -> criterion(goal.id(), text)));
                     }
                     var definition = new Goal(goal.id(), goal.parentGoalId(), goal.specification(), goal.constraints(), criteria,
                             previous == null ? GoalStatus.ACTIVE : previous.status());
@@ -121,4 +120,97 @@ public final class LegacyGoalDefinitions {
             return null;
         });
     }
+    private CompletionCriterion criterion(GoalId id, String text) {
+        try {
+            return new CompletionCriterion(new CriterionId(scopedId(id.value(), "criterion", text)),
+                    new CriterionType("autobuilder", "acceptance", 1), text,
+                    project.contentStore().store(new ByteArrayInputStream(text.getBytes(UTF_8)), "text/plain"),
+                    new EvidenceRequirement(Set.of(LIVE_CHECK), 1, false), CriterionImportance.REQUIRED);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /** Confirms the goal against a fixed published tree and projects only a committed decision. */
+    public Optional<String> fulfill(String legacyId, String rationale, Predicate<List<String>> check) throws IOException {
+        var before = project.view();
+        var id = new GoalId(scopedId(before.projectId(), "goal", legacyId));
+        var goal = before.state().goals().get(id);
+        if (goal == null) return Optional.of("Goal is missing from the journal");
+        if (goal.status() == GoalStatus.FULFILLED) return Optional.empty();
+        var criteria = goal.requiredCriteria();
+        if (criteria.isEmpty()) return Optional.of("Goal has no completion criteria");
+        var inputs = project.checkPublishedInputs(before);
+        if (!check.test(criteria.stream().map(CompletionCriterion::description).toList())) {
+            return Optional.of("The published-tree check did not confirm every required criterion");
+        }
+
+        var journal = project.journal();
+        return journal.withWriteLock(() -> {
+            var current = project.view();
+            if (!goal.equals(current.state().goals().get(id)) || !before.state().artifacts().equals(current.state().artifacts())
+                    || !inputs.equals(project.checkPublishedInputs(current))) {
+                return Optional.of("The goal or published inputs changed during verification");
+            }
+            var session = session(journal);
+            var versions = new HashMap<ArtifactId, ArtifactVersion>();
+            current.state().artifacts().forEach((artifact, revision) ->
+                    revision.currentVersion().ifPresent(version -> versions.put(artifact, version)));
+            var evidenceIds = new HashSet<EvidenceId>();
+            var capability = new CapabilityReference(new CapabilityId("autobuilder", "published-goal-check"),
+                    new CapabilityVersion("1"));
+            for (var criterion : criteria) {
+                var now = Instant.now();
+                var evidenceId = EvidenceId.random();
+                var payload = project.contentStore().store(new ByteArrayInputStream(
+                        ("Confirmed against published inputs: " + criterion.description()).getBytes(UTF_8)), "text/plain");
+                var evidence = new Evidence(evidenceId, LIVE_CHECK, new EvidenceSubject.GoalSubject(id), versions,
+                        session.worker(), Optional.empty(), payload, now);
+                var assessment = new CriterionAssessment(UUID.randomUUID(), id, criterion.id(), criterion.specification().digest().value(),
+                        AssessmentOutcome.SATISFIED, versions, Set.of(evidenceId), capability, session.worker(),
+                        "Published-tree criteria verification", now);
+                var assessed = session.runtime().submit(new AssessGoalCriterion(metadata(session, now), assessment, evidence),
+                        new AuthorityContext(session.worker(), now, "published-goal-verification"));
+                if (assessed instanceof SubmissionResult.Denied denied) return Optional.of(denied.rejection().violations().toString());
+                evidenceIds.add(evidenceId);
+            }
+            var now = Instant.now();
+            var decided = session.runtime().submit(new FulfillGoal(metadata(session, now), id, evidenceIds, rationale),
+                    new AuthorityContext(session.worker(), now, "goal-completion"));
+            return decided instanceof SubmissionResult.Denied denied
+                    ? Optional.of(denied.rejection().violations().toString()) : Optional.empty();
+        });
+    }
+
+    private CommandMetadata metadata(Session session, Instant at) {
+        return new CommandMetadata(UUID.randomUUID(), session.projectId(), null, session.runtime().snapshot().revision(), at);
+    }
+
+    private record Session(UUID projectId, ActorId worker, KernelSubmissionService runtime) {}
+
+    private Session session(FileEventJournal journal) throws IOException {
+        var initial = journal.readAfter(0, 1);
+        if (initial.isEmpty()) throw new IOException("Goal journal is not initialized");
+        var view = project.view();
+        var id = view.projectId();
+        var worker = new ActorId(scopedId(id, "actor", DEFINE.operation()));
+        var resource = new ResourceReference("project-goals", id.toString());
+        if (!view.state().actors().containsKey(worker)) {
+            var bootstrap = initial.getFirst().actor();
+            var command = scopedId(id, "command", "enable-goal-definition");
+            var now = Instant.now();
+            long revision = view.state().revision();
+            var actor = new ActorRegistered(new Actor(worker, "Goal definition adapter", ActorType.SERVICE, Set.of(), true));
+            var grant = new AuthorityGranted(new AuthorityGrant(new GrantId(scopedId(id, "grant", DEFINE.operation())),
+                    worker, bootstrap, DEFINE, new ResourceScope(Set.of(resource)), Instant.EPOCH, Instant.MAX));
+            journal.appendAtomically(command, revision, List.of(
+                    new EventEnvelope(EventId.random(), command, id, Optional.empty(), revision + 1, 1, "ActorRegistered", bootstrap, now, actor),
+                    new EventEnvelope(EventId.random(), command, id, Optional.empty(), revision + 2, 1, "AuthorityGranted", bootstrap, now, grant)));
+        }
+        var runtime = new KernelSubmissionService(KernelSnapshot.empty(), journal,
+                new AuthorityVerifier((command, revision) -> Optional.of(List.of(new AccessRequirement(DEFINE, resource)))),
+                new InvariantEngine(List.of()), new RegisteredPolicyEngine(List.of()), GoalCommandHandlers.all());
+        return new Session(id, worker, runtime);
+    }
+
 }

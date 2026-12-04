@@ -2,12 +2,17 @@ package com.walpro.autobuilder.capability.adapter;
 
 import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
 import com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion;
+import com.walpro.autobuilder.core.build.BootGate;
 import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeService.ProbeResult;
+import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
+import com.walpro.autobuilder.core.build.FileRoleClassifier;
+import com.walpro.autobuilder.core.build.PackageGate;
 import com.walpro.autobuilder.core.build.TestRunGate;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactReference;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
@@ -16,6 +21,7 @@ import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 import com.walpro.autobuilder.kernel.persistence.FileContentStore;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -41,11 +47,11 @@ public class LegacyEvaluationObserver {
     private final LegacyCandidateObserver candidates;
     private final LegacyShadowAcceptance comparison;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @Autowired(required = false)
     private LegacyJournalAcceptance journalAcceptance;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.build.FileRoleClassifier gateFileRoles;
+    @Autowired(required = false)
+    private FileRoleClassifier gateFileRoles;
 
     public LegacyEvaluationObserver(
             FileService files, LegacyCandidateObserver candidates, LegacyShadowAcceptance comparison
@@ -209,7 +215,7 @@ public class LegacyEvaluationObserver {
 
             if (originatingGate != null && !originatingGate.inputs().isEmpty()
                     && (gateFileRoles == null || !originatingGate.inputs().equals(
-                    com.walpro.autobuilder.core.build.CompileProbeWorkspace.inputDigests(
+                    CompileProbeWorkspace.inputDigests(
                             files.resolveSecurePath(context.outputPath()), gateFileRoles)))) {
                 originatingGate = new OriginatingGateObservation(originatingGate.gate(), GateStatus.UNVERIFIED,
                         originatingGate.blocker(), originatingGate.inputs(), originatingGate.boot(), originatingGate.suite());
@@ -224,7 +230,7 @@ public class LegacyEvaluationObserver {
             if (journalAcceptance != null) {
                 try {
                     journalAccepted = journalAcceptance.record(candidate, report)
-                            instanceof com.walpro.autobuilder.kernel.decision.SubmissionResult.Committed;
+                            instanceof SubmissionResult.Committed;
                 } catch (IOException | RuntimeException e) {
                     log.warn("Unable to record project journal decision for {}: {}", candidate.id(), e.toString());
                 }
@@ -262,8 +268,8 @@ public class LegacyEvaluationObserver {
         }
     }
 
-    public record BootMeasurement(com.walpro.autobuilder.core.build.PackageGate.PackageObservation packaging,
-                                  com.walpro.autobuilder.core.build.BootGate.BootObservation launch,
+    public record BootMeasurement(PackageGate.PackageObservation packaging,
+                                  BootGate.BootObservation launch,
                                   List<String> requiredCriteria) {
         public BootMeasurement {
             requiredCriteria = List.copyOf(requiredCriteria);

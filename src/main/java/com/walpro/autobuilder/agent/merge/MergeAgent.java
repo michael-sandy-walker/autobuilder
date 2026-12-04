@@ -7,39 +7,47 @@ import com.walpro.autobuilder.capability.adapter.LegacyJournalContributors;
 import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
+import com.walpro.autobuilder.core.build.BuildErrorClassifierAgent;
 import com.walpro.autobuilder.core.build.BuildExecutor;
+import com.walpro.autobuilder.core.build.BuildOutcome;
+import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.core.build.BuildStderrLines;
 import com.walpro.autobuilder.core.build.CompileProbeService;
 import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.FileRole;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
+import com.walpro.autobuilder.core.build.ProtectedPaths;
 import com.walpro.autobuilder.core.build.StructuralTreeRepair;
-import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
-import com.walpro.autobuilder.core.merge.MergeRollbackService;
-import com.walpro.autobuilder.core.merge.PackageFragmentationReport;
-import com.walpro.autobuilder.core.merge.RolledBackReport;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
-import com.walpro.autobuilder.model.FileInfo;
-import com.walpro.autobuilder.model.MutationAcceptanceState;
+import com.walpro.autobuilder.core.build.TestRunGate;
+import com.walpro.autobuilder.core.build.UnrequestedTestSourcePolicy;
 import com.walpro.autobuilder.core.engine.ExecutionAgent;
 import com.walpro.autobuilder.core.lifecycle.BasicSignals;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.CycleResultState;
 import com.walpro.autobuilder.core.lifecycle.SignalType;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
+import com.walpro.autobuilder.core.merge.MergeRollbackService;
+import com.walpro.autobuilder.core.merge.PackageFragmentationReport;
+import com.walpro.autobuilder.core.merge.RolledBackReport;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
+import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.core.service.merge.MergeProcessor;
 import com.walpro.autobuilder.core.service.merge.MergeResult;
+import com.walpro.autobuilder.core.stuck.StuckLayer;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.graph.merge.MergeActionRegistrar;
+import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
+import com.walpro.autobuilder.model.FileInfo;
+import com.walpro.autobuilder.model.MutationAcceptanceState;
 import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -47,12 +55,17 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -65,7 +78,7 @@ public class MergeAgent implements ExecutionAgent {
      * build gates, so it cannot be injected directly.
      */
     @Autowired(required = false)
-    private org.springframework.beans.factory.ObjectProvider<com.walpro.autobuilder.core.stuck.StuckLayer> stuckLayer;
+    private ObjectProvider<StuckLayer> stuckLayer;
 
     private void reportBuildSucceeded(String cycleId) {
         if (stuckLayer == null) return;
@@ -79,8 +92,8 @@ public class MergeAgent implements ExecutionAgent {
     private final MergeProcessor mergeProcessor;
 
     /** T4-CQ: operator-declared paths no writer may touch; optional in narrow tests. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.build.ProtectedPaths protectedPaths;
+    @Autowired(required = false)
+    private ProtectedPaths protectedPaths;
     private final CycleMergeTracker cycleMergeTracker;
     private final MergeActionRegistrar mergeActionRegistrar;
     private final GoalPlannerService goalPlannerService;
@@ -90,7 +103,7 @@ public class MergeAgent implements ExecutionAgent {
     private final MergeRollbackService mergeRollbackService;
     private final MutationSnapshotService mutationSnapshotService;
     private final CompileProbeService compileProbeService;
-    private final com.walpro.autobuilder.core.build.BuildErrorClassifierAgent buildErrorClassifierAgent;
+    private final BuildErrorClassifierAgent buildErrorClassifierAgent;
     private final PackageFragmentationCheck packageFragmentationCheck;
     private final FileRoleClassifier fileRoleClassifier;
 
@@ -123,7 +136,7 @@ public class MergeAgent implements ExecutionAgent {
     /** T6-T: the test gate, told when a candidate's run becomes the tree's; optional in unit tests. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.TestRunGate testRunGate;
+    private TestRunGate testRunGate;
 
     @Autowired(required = false)
     private LegacyMergeObserver kernelMergeObserver;
@@ -184,7 +197,7 @@ public class MergeAgent implements ExecutionAgent {
                 if (stageMerges) deletionOnly = fileVariantCollector.acceptedDeletionOnly(context);
             }
         } else {
-            allPaths = new java.util.TreeSet<>();
+            allPaths = new TreeSet<>();
             deletionOnly = new LinkedHashSet<>();
             for (var entry : journalSelection.entrySet()) {
                 var proposal = entry.getValue();
@@ -228,7 +241,7 @@ public class MergeAgent implements ExecutionAgent {
         Map<String, Set<String>> contributingDeletions = new LinkedHashMap<>();
         Map<String, MergeResult> stagedResults = new LinkedHashMap<>();
         Map<String, String> stagedWrites = new LinkedHashMap<>();
-        List<String> successfullyMergedPaths = new java.util.ArrayList<>();
+        List<String> successfullyMergedPaths = new ArrayList<>();
         // T1-DW: pre-merge originals for rollback; populated as each file is about to be written.
         Map<String, String> originalContents = new LinkedHashMap<>();
         Set<String> newlyAddedPaths = new LinkedHashSet<>();
@@ -238,7 +251,7 @@ public class MergeAgent implements ExecutionAgent {
         Set<String> contributingCyclesAccumulated = new LinkedHashSet<>();
         // T4-BA: package-fragmentation conflicts found by the interim guard this cycle. Threaded
         // into PackageFragmentationReport after the loop so the next evolution prompt sees them.
-        List<PackageFragmentationReport.Conflict> fragmentationConflicts = new java.util.ArrayList<>();
+        List<PackageFragmentationReport.Conflict> fragmentationConflicts = new ArrayList<>();
 
         for (String path : allPaths) {
             if (protectedPaths != null && protectedPaths.refuse("the merge", path)) {
@@ -536,7 +549,7 @@ public class MergeAgent implements ExecutionAgent {
                     // shared single-line picker when the pattern fallback didn't populate it.
                     String stderrSummary = classification.summaryLine() != null
                             ? classification.summaryLine()
-                            : com.walpro.autobuilder.core.build.BuildStderrLines.pickBestSingleLine(buildOutcome.stderrTail());
+                            : BuildStderrLines.pickBestSingleLine(buildOutcome.stderrTail());
                     RolledBackReport observation = new RolledBackReport(
                             cycleId,
                             List.copyOf(workspace == null ? successfullyMergedPaths : originalContents.keySet()),
@@ -657,18 +670,18 @@ public class MergeAgent implements ExecutionAgent {
                 .revokeWindow("merge");
     }
 
-    private static Set<com.walpro.autobuilder.kernel.domain.mutation.MutationId> selectedMutations(
+    private static Set<MutationId> selectedMutations(
             Set<String> cycles, Map<String, LegacyJournalContributors.Pending> selection) {
-        return cycles.stream().map(selection::get).filter(java.util.Objects::nonNull)
-                .map(LegacyJournalContributors.Pending::mutation).collect(java.util.stream.Collectors.toSet());
+        return cycles.stream().map(selection::get).filter(Objects::nonNull)
+                .map(LegacyJournalContributors.Pending::mutation).collect(Collectors.toSet());
     }
 
     private void verifyInputs(Path tree, Map<String, String> expected, String message) throws IOException {
         var actual = CompileProbeWorkspace.inputDigests(tree, fileRoleClassifier);
         if (!expected.equals(actual)) {
-            var paths = new java.util.TreeSet<>(expected.keySet());
+            var paths = new TreeSet<>(expected.keySet());
             paths.addAll(actual.keySet());
-            paths.removeIf(path -> java.util.Objects.equals(expected.get(path), actual.get(path)));
+            paths.removeIf(path -> Objects.equals(expected.get(path), actual.get(path)));
             throw new IOException(message + " at " + paths.first());
         }
     }
@@ -757,7 +770,7 @@ public class MergeAgent implements ExecutionAgent {
         if (spec == null || spec.isBlank()) {
             spec = goalPlannerService.specification();
         }
-        return com.walpro.autobuilder.core.build.UnrequestedTestSourcePolicy.isUnrequested(path, spec);
+        return UnrequestedTestSourcePolicy.isUnrequested(path, spec);
         }
 
     private boolean reprobeDeferredMutations(CycleContextData context, Set<String> allPaths, List<String> alreadyMergedCycles,
@@ -820,7 +833,7 @@ public class MergeAgent implements ExecutionAgent {
     private EvolutionOutcome buildProbeOutcome(String cycleId) {
         try {
             List<FileInfo> files = fileService.listFiles("mutations/" + cycleId);
-            List<FileMutation> mutations = new java.util.ArrayList<>();
+            List<FileMutation> mutations = new ArrayList<>();
             for (FileInfo info : files) {
                 String relPath = info.getName().replace('\\', '/');
                 if ("meta.json".equals(relPath)) continue;
@@ -983,7 +996,7 @@ public class MergeAgent implements ExecutionAgent {
     }
 
     private static Set<String> collectBasenames(EvolutionOutcome evolutionOutcome) {
-        Set<String> out = new java.util.HashSet<>();
+        Set<String> out = new HashSet<>();
         List<FileMutation> added = evolutionOutcome.addedOrChangedFiles();
         if (added != null) {
             for (FileMutation fm : added) {

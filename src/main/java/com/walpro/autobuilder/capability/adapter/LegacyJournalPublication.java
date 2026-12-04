@@ -5,6 +5,7 @@ import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
+import com.walpro.autobuilder.kernel.event.DomainEvent;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.EventId;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyLiveChangeObserved;
@@ -72,7 +73,7 @@ final class LegacyJournalPublication {
             if (revision != null) before.put(path, revision);
             var bytes = observations.readFile(live, path);
             String digest = bytes.isPresent() ? HashingUtils.hashBytesSha256(bytes.get()) : null;
-            if (!java.util.Objects.equals(digest, verified.get(path))) {
+            if (!Objects.equals(digest, verified.get(path))) {
                 throw new IOException("Published input differs from verified merge at " + path);
             }
             bytes.ifPresent(value -> after.put(path, value));
@@ -115,7 +116,7 @@ final class LegacyJournalPublication {
     }
 
     private void append(FileEventJournal journal, UUID command, UUID projectId, KernelSnapshot state, ActorId actor,
-                        com.walpro.autobuilder.kernel.event.DomainEvent payload) throws IOException {
+                        DomainEvent payload) throws IOException {
         var event = new EventEnvelope(EventId.random(), command, projectId, Optional.empty(),
                 state.revision() + 1, 1, payload.getClass().getSimpleName(), actor, Instant.now(), payload);
         new KernelEventReducer().apply(state, event);

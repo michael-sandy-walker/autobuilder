@@ -3,22 +3,25 @@ package com.walpro.autobuilder.capability.adapter;
 import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.service.FileService;
-import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
-import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactChangeSet;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.content.ContentReference;
+import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.persistence.FileContentStore;
+import com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.util.HashingUtils;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
-import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Collection;
@@ -40,10 +43,10 @@ public class LegacyMergeObserver {
     private final FileService files;
     private final LegacyCandidateObserver observations;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @Autowired(required = false)
     private LegacyJournalContributors journalContributors;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @Autowired(required = false)
     private LegacyJournalPublication journalPublication;
 
     public LegacyMergeObserver(FileService files, LegacyCandidateObserver observations) {
@@ -126,8 +129,8 @@ public class LegacyMergeObserver {
         try {
             var matchFile = observations.storageDirectory().resolve("merge-kernel-contributors-" + staged.id() + ".json");
             var matched = new HashMap<String, MutationId>();
-            if (java.nio.file.Files.isRegularFile(matchFile)) {
-                var witness = com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson.createMapper()
+            if (Files.isRegularFile(matchFile)) {
+                var witness = KernelPersistenceJson.createMapper()
                         .readValue(matchFile.toFile(), LegacyJournalContributors.Witness.class);
                 witness.matched().forEach((cycle, contribution) -> matched.put(cycle, contribution.mutation()));
             }

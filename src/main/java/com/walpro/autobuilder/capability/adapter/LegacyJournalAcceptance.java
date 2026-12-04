@@ -2,6 +2,7 @@ package com.walpro.autobuilder.capability.adapter;
 
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalStatus;
 import com.walpro.autobuilder.kernel.KernelSubmissionService;
 import com.walpro.autobuilder.kernel.authority.AccessRequirement;
 import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
@@ -30,8 +31,8 @@ import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.EventId;
 import com.walpro.autobuilder.kernel.event.authority.ActorRegistered;
 import com.walpro.autobuilder.kernel.event.authority.AuthorityGranted;
-import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
+import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.kernel.event.mutation.MutationEvaluationObserved;
 import com.walpro.autobuilder.kernel.handler.mutation.AcceptMutationHandler;
 import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
@@ -42,9 +43,9 @@ import com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.kernel.persistence.ReplayingStateRepository;
 import com.walpro.autobuilder.kernel.state.KernelEventReducer;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
@@ -54,11 +55,12 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.function.Function;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
 
 import static com.walpro.autobuilder.capability.adapter.LegacyKernelIdentity.scopedId;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -111,7 +113,7 @@ final class LegacyJournalAcceptance {
         var mutation = new MutationId(candidate.id());
         var goal = new GoalId(scopedId(candidate.project(), "goal", candidate.legacyGoal()));
         var attemptId = new ExecutionAttemptId(scopedId(candidate.project(), "attempt", candidate.legacyAttempt()));
-        var author = new ActorId(java.util.UUID.nameUUIDFromBytes((candidate.project() + ":legacy-evolution").getBytes(UTF_8)));
+        var author = new ActorId(UUID.nameUUIDFromBytes((candidate.project() + ":legacy-evolution").getBytes(UTF_8)));
         var attempt = new ExecutionAttempt(attemptId, Optional.empty(), goal, EVOLUTION, author,
                 ExecutionStatus.SUCCEEDED, candidate.capturedAt(), Optional.empty(), Optional.of(candidate.capturedAt()));
         var proposal = new MutationProposal(mutation, goal, attemptId, author, candidate.changes(),
@@ -188,7 +190,7 @@ final class LegacyJournalAcceptance {
 
     private boolean legacyGoalActive(String id) {
         var current = liveGoals.apply(id);
-        return current != null && current.getStatus() == com.walpro.autobuilder.goal.GoalStatus.ACTIVE;
+        return current != null && current.getStatus() == GoalStatus.ACTIVE;
     }
 
     /** Records parent descriptions first when planning created a goal after project bootstrap. */

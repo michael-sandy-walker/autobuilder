@@ -1,8 +1,9 @@
 package com.walpro.autobuilder.capability.adapter;
 
+import com.walpro.autobuilder.core.build.BuildToolProbeProperties;
+import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.init.RunIdentityService;
 import com.walpro.autobuilder.core.service.FileService;
-import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.goal.Goal;
@@ -12,6 +13,7 @@ import com.walpro.autobuilder.kernel.domain.goal.GoalStatus;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.EventId;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
+import com.walpro.autobuilder.kernel.persistence.FileContentStore;
 import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
 import com.walpro.autobuilder.kernel.persistence.ReplayingStateRepository;
 import com.walpro.autobuilder.kernel.state.KernelEventReducer;
@@ -22,10 +24,14 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import static com.walpro.autobuilder.capability.adapter.LegacyKernelIdentity.scopedId;
 
@@ -46,7 +52,7 @@ public class LegacyProjectKernel {
     }
 
     LegacyProjectKernel(FileService files) {
-        this(files, new FileRoleClassifier(new com.walpro.autobuilder.core.build.BuildToolProbeProperties()),
+        this(files, new FileRoleClassifier(new BuildToolProbeProperties()),
                 LegacyKernelIdentity.identityOf(files));
     }
 
@@ -104,18 +110,18 @@ public class LegacyProjectKernel {
         var bytes = journal.readBytes();
         byte[] digest;
         try {
-            digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
-        } catch (java.security.NoSuchAlgorithmException e) {
+            digest = MessageDigest.getInstance("SHA-256").digest(bytes);
+        } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("JVM does not support SHA-256", e);
         }
-        if (view == null || !java.util.Arrays.equals(digest, viewDigest)) {
+        if (view == null || !Arrays.equals(digest, viewDigest)) {
             view = LegacyJournalView.replay(journal.parse(bytes));
             viewDigest = digest;
         }
         return view.of(projectId());
     }
 
-    java.util.UUID projectId() {
+    UUID projectId() {
         return LegacyKernelIdentity.projectId(identity);
     }
 
@@ -132,10 +138,10 @@ public class LegacyProjectKernel {
         return new FileEventJournal(path);
     }
 
-    com.walpro.autobuilder.kernel.persistence.FileContentStore contentStore() throws IOException {
+    FileContentStore contentStore() throws IOException {
         var location = files.getRootDir().toRealPath().resolve(JOURNAL_PATH).getParent().resolve("content");
         if (Files.isSymbolicLink(location)) throw new IOException("Symbolic link in kernel content path");
-        return new com.walpro.autobuilder.kernel.persistence.FileContentStore(location);
+        return new FileContentStore(location);
     }
 
 }

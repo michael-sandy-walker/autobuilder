@@ -1,6 +1,6 @@
 # Autobuilder Roadmap — Full Ticket Index
 
-**Snapshot:** 2026-09-16 — Complete one-line-per-ticket index over `roadmap.md`, grouped by tier. Rebuilt from an append-only narrative log back to a thin index (M-A); reconciled line-by-line against `roadmap.md` on 2026-08-02, 2026-08-28 and 2026-09-16 — the drift accrues over any stretch of ticket work, so re-run the diff whenever this file is touched.
+**Snapshot:** 2026-12-04 (markers; earlier snapshot 2026-09-16) — Complete one-line-per-ticket index over `roadmap.md`, grouped by tier. Rebuilt from an append-only narrative log back to a thin index (M-A); reconciled line-by-line against `roadmap.md` on 2026-08-02, 2026-08-28 and 2026-09-16 — the drift accrues over any stretch of ticket work, so re-run the diff whenever this file is touched.
 
 **Contract:** this file is a THIN INDEX — one status line per ticket (id + short title), pointing to the full body in `roadmap.md`. It is NOT a narrative log and holds no run history, plan, or reasoning.
 - **Recent-state narrative** (run history, current state, what's next / the active plan) lives in [[project-resume-state]], NOT here.
@@ -8,13 +8,15 @@
 - **Status is read from the roadmap.md checkbox, not from prose.** Each line carries that checkbox verbatim (e.g. `[x]` = closed); `roadmap.md` is authoritative for what a marker means. Prior narrative versions of this file are in git history.
 - **Ordering authority:** the roadmap is the queue ([[feedback-roadmap-is-the-queue]]); direction/process notes are rationale, never a parallel queue. Development-process (YOU+ME) items are the `M-` axis in `meta_process.md`.
 
+**Census now (2026-12-04, 615 lines, markers reconciled against `roadmap.md`):** 12 open `[ ]` -- 3 in-progress `[~]` -- 22 deferred `[>]` -- 578 closed: 513 built `[x]`, 34 subsumed `[s]`, 11 declined `[n]`, 12 obsoleted `[o]`, 8 retracted `[r]`. The 2026-09-16 census below is kept as history.
+
 **Census (496 checkbox tickets, 2026-09-16):** 31 open `[ ]` — 8 in-progress `[~]` — 32 deferred `[>]` — 425 closed, of which **396 built `[x]` — 13 subsumed `[s]` — 10 declined `[n]` — 4 obsoleted `[o]` — 2 retracted `[r]`**. So **93% of closed tickets delivered a capability; 16 closed with none** (`[n]`/`[o]`/`[r]`). Regenerate with `python3 scripts/next_work.py` — it reads these markers from the roadmap, which is authoritative. **Two reconciling facts, both verified 2026-09-16 against the parser's own header regex.** (1) Four closures (`T1-DV`, `T1-EZ`, `T1-FA`, `T1-FB`) are written in `roadmap.md` as struck-through headers with no checkbox, so the parser does not see them and they are absent from every census above; they are indexed here as `[x]`. That makes **500 lines below**. (2) `next_work.py` reports 500 ticket HEADERS against 496 distinct ids, because `T2-CU`, `T2-DD`, `T2-DV` and `T3-BT` are each headed twice (both times `[x]`); this index carries one line per id, so its built count reads 396 where the parser's reads 400. **T2-FH closed `[n]` 2026-09-16.** **Reconciled against `roadmap.md` on 2026-09-16: 3 markers were stale (`T4-CK` and `T5-BD`, both reopened by the 2026-09-07 QUEUE-02 audit; `T4-DT`, closed the day it was filed on a line never updated past filing) and 8 tickets filed since the previous snapshot were absent (`T1-FY`, `T1-FZ`, `T2-FI`, `T2-FJ`, `T4-DU`, `T5-BM`, `T5-BN`, `T5-BO` — the last two OPEN, so the index was under-reporting the live queue). The drift accrued over 19 days.**
 
 **Closure kinds (2026-07-25):** `[x]` means **built**, not merely "closed". `[n]` declined on measured measurements · `[o]` obsoleted (premise dissolved) · `[s]` subsumed (capability owned by another ticket) · `[r]` retracted (diagnosis was wrong). Marker meanings are defined in `roadmap.md`'s "Status markers" section, which is authoritative; every line here is generated from those markers, never hand-maintained. **RETROFIT COMPLETE:** all 360 closed tickets audited 2026-07-25 (15 hand-verified + 345 via delegated batch audit, every non-`built` call re-checked against the ticket body, and weak-measurements `built` calls confirmed by codebase presence). Within each tier, live tickets (`[ ]`/`[~]`/`[>]`) sort before closed.
 
 ---
 
-## Tier 1 — Correctness (157)
+## Tier 1 — Correctness (180)
 - [r] `T1-HG` -- ScoreRegressionHeuristic fires a CRITICAL 0.95 "Severe score drop" veto on a 0.00 score (=-0.76) even though the T1-EU NOT_EVALUATED short-circuit is present in the code -- the guard is bypassed because the LLM's own verdict is REJECTED (not NOT_EVALUATED), so the heuristic computes  against the prior accepted baseline and overrides.; filed 2026-11-24 by Autobuilder, not yet reviewed
 - [x] `T1-HD` -- A fulfilled run's saved stuck-ledger still says a build failure is pending (merged-code builds never reach it; a return to watching is not saved)
 - [x] `T1-HE` -- Java 21 source (a pattern switch) did not parse, so the evolution prompt never showed the file to change; javaparser 3.26.4, one language level
@@ -36,7 +38,7 @@
 - [x] `T1-GC` — A cycle that cannot START retries as fast as the scheduler allows: when Neo4j became unreachable under host memory pressure, `prepareRuntimeContext` began failing in ~8ms and the `fast` profile's 1ms delay became the only thing between iterations — **29,500 aborted cycles in 230s (128/sec), 231 MB of log**. Mechanism established not assumed: both the error and the abort line appear exactly 29,500 times, so it is one abort per SCHEDULER TICK. Invariant: a cycle that fails must not retry faster than one that succeeds. FIXED 2026-09-19 with a doubling backoff, floor 1s (the `@Scheduled` default) and cap 60s (the documented cadence), skipping before the lock so the offending code is not re-entered and its stack does not re-log. `LlmCircuitBreaker` was this protection for the model; the graph had none. 5 tests on a scripted clock, known-negative checked (2 of 5 fail without the guard) **CORRECTION same day: I first attributed this to the Docker daemon crashing and taking the container with it — `docker inspect` says `RestartCount: 0`, `OOMKilled: false`, so that mechanism was never evidenced. Only the unreachability is established; the defect and fix are untouched by the cause** **NOT field-verified:** three clean runs (09-19_23-56, 09-20_01-02, 09-20_09-55) each `backoff-fired 0` — no outage, so no opportunity. Rests on its 5 unit tests. Watch marker `T1-GC: aborting cycle`
 - [x] `T1-GG` -- Derived tests standing in for withheld tests: closed 2026-11-02 for now -- refusal halt seen live; dropped tests checked on the project's own code (receiver-questions 16/16); weaker-form tests and wrong frozen tests recorded as limits (one root: a single same-model spike is the only check)
 - [x] `T1-GH` -- The capability manifest told planner and analysis on every call that the system cannot compile, test, run or observe anything; now derived from the gates actually on. CLOSED 2026-11-02; replay of 17 planner prompts: wording moved, no directional change
-- [ ] `T1-GI` -- Resuming a lineage after a kept import restores the preserved tree from before it: the import's files leave while the ledger still counts them; filed 2026-11-03 (found building T4-ED's imports; not yet seen in a run)
+- [s] `T1-GI` -- Resuming a lineage after a kept import restores the preserved tree from before it: the import's files leave while the ledger still counts them; filed 2026-11-03 (found building T4-ED's imports; not yet seen in a run); subsumed by T4-EG
 - [x] `T1-GN` -- A library-style claim naming a type with no public method of its own does not compile; structdiff kept 5 of 60 claims; filed 2026-11-13; CLOSED 2026-11-16 (a claim whose test does not compile is `does-not-compile`, not `not-held`; shown on a real Maven build)
 - [x] `T1-GO` -- A run with the scheduler off cannot be stopped or left from the home screen once its goal is complete (stop waits for a cycle that never comes, return refuses a RUNNING run); filed 2026-11-16 at the user's word; CLOSED same day (stop halts at once when the scheduler is off)
 - [x] `T1-GP` -- An operator escalation (T4-EU's pause) is undone by the rewind before halting; the run backs up and meets the same requirement again (`data/gradient`, 3 of 4 pauses); filed 2026-11-16 from pre-planning; CLOSED same day (an allow-list of the eight path halts)
@@ -196,7 +198,7 @@
 - [x] `T1-GA` — The rejection-feedback relay renders on NO semantic rejection, and the run records cannot say why
 - [x] `T1-GB` — A `#Delete` directive is parsed and then dropped at every later stage (diff, heuristics' view, probe tree, merge); a mutation that removes one of two parallel stores is rejected for the store it removed. Fixed 2026-09-14, one invariant in four homes; found by the T2-ES rewind
 
-## Tier 2 — Steering quality (135)
+## Tier 2 — Steering quality (138)
 
 - [r] `T2-FO` -- Loop ignores explicit 'in-memory' requirement, creating unresolvable Spring Bean dependencies; filed 2026-11-22 by Autobuilder, not yet reviewed
 - [x] `T2-FJ` — The model emits 29 distinct scores and the system treats them as a continuous scale — two decimals of fictional precision over what is really a four-band ordinal judgement; filed 2026-09-11 from the user's observation. CLOSED 2026-09-11 ON A NEGATIVE RESULT, the way `T6-R` closed: the premise holds, the HARM does not, and the redesign this ticket proposed is not warranted on the evidence
@@ -386,7 +388,7 @@
 - [x] `T3-CB` — A requirement whose stated input is a PATTERN is read, reported, then never exercised — the reference must RESOLVE and nothing creates what it resolves to; filed 2026-09-09 carrying `T1-FW`'s one unmet clause. 37 criteria abstain (of 58 naming an input beyond the path). **10 of the 37 MUST NOT be grounded** — they assert a 404 the seed never states and probing them accuses a correct artifact (that trap already withdrew one attempt; they are T4-DA's). Missing: query/path-variable vocabulary, a route from the declaration read into `ground()`, and a setup for the collection-read shape. **Unify the two handler-declaration walks here — this is the third consumer T1-FV named** **2026-09-26: seed-status rule built by the loop, ported and wired; replay 57/57 confirmed, 0 contradicted; CLOSED 2026-09-26 (walk-unification clause dropped: its third consumer never arrived).**
 - [x] `T3-CC` — The loop may elaborate beyond the spec and that elaboration was graded as an OBLIGATION: `isAuthoredCriterion` was consulted at 4 closure-side sites and **0 verification-side sites**, so an authored criterion could not block closure but WAS still probed and could record a contradiction against correct code. **CLOSED 2026-09-10 on slices 1+2, DoD met and field-proven** (run 2026-09-09_23-39-58: partition fired on 3 goals, twice saving a package+boot, GOAL_FULFILLED 23/23, `criteria=33 of which 21 elaboration`). The run also found a criteria-gate ORDERING bug that had demoted two verbatim seed requirements — slice 1 had amplified it from unblockable to unverified. **Offer window / two-bar / comparative-usability work lifted to `T4-DS`**; the necessary-for-running axis was dropped deliberately — the boot gate already owns runnability
 
-## Tier 4 — New systems (166)
+## Tier 4 — New systems (168)
 - [x] `T4-FM` -- A change that adds or rewrites tests is accepted without those tests ever being run on the merged tree -- the suite runs only at closure (GoalPlannerService:4957) and at project-input (ProjectInputService:821), so a test-only change whose own tests fail is merged, and the same test file can be rewritten without end.; filed 2026-11-25 by Autobuilder, filed on a review
 - [x] `T4-FL` -- The #NoDiff "already implemented" promotion is allowed to proceed when criteria verification abstains (empty pass map) and the behavioural closure verifier cannot execute any criterion -- so a subgoal is marked FULFILLED with zero evidence.; filed 2026-11-23 by Autobuilder, not yet reviewed
 - [x] `T4-FK` -- The planner injects subgoals under a goal it has already marked COMPLETED -- addSubGoal has no terminal-parent guard, so the T1-DD invariant is violated at the write site and the non-blocking assertGoalTreeIntegrity then fires repeatedly.; filed 2026-11-23 by Autobuilder, not yet reviewed
@@ -549,17 +551,17 @@
 - [x] `T4-KC` -- Isolate compile and evaluation checks from live output
 - [x] `T4-KD` -- Observe synthesized legacy merges and rollback outcomes
 - [x] `T4-KE` -- Implement fenced publication and verified recovery
-- [~] `T4-KF` -- Establish shadow acceptance parity on representative runs (reopened 2026-12-03: archived disagreements unexplained)
+- [x] `T4-KF` -- Establish shadow acceptance parity on representative runs
 - [x] `T4-KM` -- Map who owns every write before moving any of them
 - [x] `T4-KG` -- Stage and verify the full merge synthesis before live writes
 - [x] `T4-KH` -- Bootstrap a durable kernel journal for a live project
-- [ ] `T4-KN` -- Decide how staged merges handle what the in-place merge tolerated
+- [x] `T4-KN` -- Decide how staged merges handle what the in-place merge tolerated
 - [x] `T4-KI` -- Make kernel mutation acceptance available within the same cycle
-- [ ] `T4-KJ` -- Route live publication through the kernel and fenced publisher
-- [ ] `T4-KK` -- Transfer goal lifecycle authority
-- [ ] `T4-KL` -- Route capability execution and promotion through versioned contracts
+- [x] `T4-KJ` -- Route live publication through the kernel and fenced publisher
+- [x] `T4-KK` -- Transfer goal lifecycle authority
+- [x] `T4-KL` -- Route capability execution and promotion through versioned contracts
 
-## Tier 5 — Quality / observability (49)
+## Tier 5 — Quality / observability (58)
 
 - [ ] `T5-CA` -- a review note names the decision it reviews by id only; it should say when that decision was taken and what it did, so notes landing after later events read right
 - [>] `T5-BZ` -- Every agent's prompt as an ordered list of components appended by one composer loop that owns the budget; step 1 the evolution adapter's ten appended blocks, step 2 the blocks inside all seven contracts; done = byte-identical replay per step; filed 2026-11-19 at the user's word; DEFERRED 2026-11-21 (no measured benefit; re-enter when prompt assembly needs the composer or these mechanisms are measured to cost something)
@@ -620,7 +622,7 @@
 - [x] `T5-BN` — `AnnotationVocabularies` is the one home for annotation names and five files bypass it — one of them while importing it (`DefaultSemanticDiffAnalyzer`, `StoreCoherenceHeuristic`, `SymbolGroundingService`, `DiagramGenerator`, `WiringFactsAnalyzer:146`); filed 2026-09-12 from the user's review of `0ebdd4ee`. DoD: no annotation simple-name literal outside `AnnotationVocabularies`, proven by a test that greps the source tree — the convention has now been restated twice and drifted twice, so the guard belongs in the suite. NOT the same ticket as making the vocabulary discovered (that is `T4-BM`'s sighting-gated remainder) (closed 2026-09-23: build-checked)
 - [x] `T5-BO` — The run is narrated and drawn, but neither says what the loop is doing RIGHT NOW: no current file, no criteria on the goal graph, and rewinds happen silently; filed 2026-09-12 from the user's review — six observations kept in ONE ticket because they are one complaint, that the surfaces report state rather than activity. DoD: an operator watching a run can tell, without reading the log, which file is being edited, which criteria the current goal carries, and that a rewind happened, with a path narrated say-ably by ear. The voice is often not active and the cause is not yet established, so that half needs a reproduction before a fix -- CLOSED 2026-11-08 after five listening runs with the user (rewind voice not heard; amended, stated)
 
-## Tier 6 — Harness & yardsticks (21)
+## Tier 6 — Harness & yardsticks (25)
 - [x] `T6-X` -- a review confirmed in the Observatory is followed by Autobuilder only at its next run or by a session's hand; the confirm should start the follow-up itself
 - [x] `T6-Y` -- a review that agrees with a draft writes nothing: its ticket notes and the checker's agreement never reach the roadmap
 - [x] `T6-W` -- Preflight lets an adopted run wait 15 minutes for a goal nobody posts

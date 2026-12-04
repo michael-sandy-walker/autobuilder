@@ -43,7 +43,9 @@ public class MergeProtocolContract {
 
         for (var variant : variants) {
             sb.append("--- VARIANT ---\n");
-            sb.append("Subgoals: ").append(variant.subgoals()).append("\n");
+            // Descriptions only: a subgoal id is an internal key the prompt never defines.
+            sb.append("Subgoals: ").append(variant.subgoals().stream().map(subgoal -> subgoal.description())
+                    .filter(description -> description != null && !description.isBlank()).sorted().toList()).append("\n");
             sb.append("Origin Cycle: ").append(variant.originCycleId()).append("\n");
             if (variant.evaluationScore() != null) {
                 sb.append("Evaluation Score: ").append(String.format("%.3f", variant.evaluationScore())).append("\n");

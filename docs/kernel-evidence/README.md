@@ -21,3 +21,21 @@ These are three scripted Cashbook runs with `stage-merges`, `project-journal-ena
 | [Restart with a carried candidate](2026-12-04/restart-carried-candidate/) | The first JVM was killed with SIGKILL as soon as the journal held Entry's acceptance (`journal-at-stop.json`). A second JVM continued the lineage and rejected every new evaluation. | The second JVM's first merge published the mutation accepted before the stop, in a later cycle than the one that proposed it. |
 
 See T4-KI in the roadmap for the scenario details.
+
+## T4-KJ fenced publication, December 4, 2026
+
+[Cashbook run at `b00e814a`](2026-12-04/fenced-publication/) used only
+`autobuilder.kernel.fenced-publication-enabled=true`. The scripted goals first
+created `Entry.java` and then added `memoLength()` to it. Each candidate passed
+a staged Maven compile in its own cycle. The second edit used the first
+publication as its base.
+
+| Edit | Accepted | Reserved | Published | Verified |
+|---|---:|---:|---:|---:|
+| Create `Entry.java` | 7 | 13 | 14 | 16 |
+| Add `memoLength()` | 19 | 21 | 22 | 24 |
+
+The archive keeps both changed sources, the staged build records, the executor
+receipts, and the independent live readbacks. All eight content digests match
+their filenames. The verifier's readback matches the full staged input manifest
+in both cycles. The final live source matched the last recorded digest.

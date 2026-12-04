@@ -93,7 +93,7 @@ public class LegacyCandidateObserver {
         }
         var directory = storageDirectory();
         var project = projectId();
-        var actor = evolutionObserver(project);
+        var actor = scopedProposalAuthor(id).orElseGet(() -> evolutionObserver(project));
         var capture = new CandidateManifestCapture(new FileContentStore(directory.resolve("content")));
 
         var candidate = new LinkedHashMap<String, byte[]>();
@@ -135,6 +135,8 @@ public class LegacyCandidateObserver {
     Optional<Observation> observeReprobe(
             Observation original, CycleContextData context, MergeRollbackPoint rollback
     ) throws IOException {
+        // A compiler rewrite has no grant from the scoped author. It needs a new, admitted proposal.
+        if (scopedProposalAuthor(original.id()).isPresent()) return Optional.empty();
         var diff = context.projectDiff();
         if (diff == null || diff.changedFiles() == null || diff.deletedPaths() == null || rollback == null) {
             return Optional.empty();
@@ -192,6 +194,16 @@ public class LegacyCandidateObserver {
                 at, base, changes.get(), original.id());
         writeObservation(directory.resolve(derived.id() + ".json"), derived);
         return Optional.of(derived);
+    }
+
+    private Optional<ActorId> scopedProposalAuthor(UUID id) throws IOException {
+        if (projectKernel == null || projectKernel.journal().readAfter(0, 1).isEmpty()) return Optional.empty();
+        var state = projectKernel.view().state();
+        var mutation = state.mutations().get(new com.walpro.autobuilder.kernel.domain.mutation.MutationId(id));
+        if (mutation == null) return Optional.empty();
+        var attempt = state.attempts().get(mutation.proposal().attemptId());
+        return attempt != null && state.capabilities().containsKey(attempt.capability())
+                ? Optional.of(attempt.executor()) : Optional.empty();
     }
 
     private Map<ArtifactId, ArtifactRevision> publishedRevisions(UUID project)

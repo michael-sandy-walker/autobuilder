@@ -112,20 +112,26 @@ final class LegacyJournalAcceptance {
                 store.store(new ByteArrayInputStream(record), "application/json"));
         var mutation = new MutationId(candidate.id());
         var goal = new GoalId(scopedId(candidate.project(), "goal", candidate.legacyGoal()));
-        var attemptId = new ExecutionAttemptId(scopedId(candidate.project(), "attempt", candidate.legacyAttempt()));
+        var state = new ReplayingStateRepository(KernelSnapshot.empty(), journal, new KernelEventReducer());
+        var snapshot = state.load();
+        var known = snapshot.findMutation(mutation).map(value -> value.proposal()).orElse(null);
+        var knownAttempt = known == null ? null : snapshot.attempts().get(known.attemptId());
+        boolean scoped = knownAttempt != null && snapshot.capabilities().containsKey(knownAttempt.capability());
+        if (scoped && (knownAttempt.status() != ExecutionStatus.SUCCEEDED || !known.goalId().equals(goal)
+                || !known.changeSet().equals(candidate.changes()))) {
+            return new SubmissionResult.Denied(Rejected.of(RejectionCode.ATTEMPT_SCOPE_MISMATCH));
+        }
+        var attemptId = scoped ? knownAttempt.id() : new ExecutionAttemptId(scopedId(candidate.project(), "attempt", candidate.legacyAttempt()));
         var author = new ActorId(UUID.nameUUIDFromBytes((candidate.project() + ":legacy-evolution").getBytes(UTF_8)));
-        var attempt = new ExecutionAttempt(attemptId, Optional.empty(), goal, EVOLUTION, author,
+        var attempt = scoped ? knownAttempt : new ExecutionAttempt(attemptId, Optional.empty(), goal, EVOLUTION, author,
                 ExecutionStatus.SUCCEEDED, candidate.capturedAt(), Optional.empty(), Optional.of(candidate.capturedAt()));
-        var proposal = new MutationProposal(mutation, goal, attemptId, author, candidate.changes(),
+        var proposal = scoped ? known : new MutationProposal(mutation, goal, attemptId, author, candidate.changes(),
                 "Observed legacy proposal", candidate.capturedAt());
         var evaluator = new ActorId(scopedId(candidate.project(), "actor", "journal-evaluator"));
         var resource = new ResourceReference("project-mutation", candidate.project().toString());
         var grantId = new GrantId(scopedId(candidate.project(), "grant", "accept-observed-mutation"));
         var observeCommand = scopedId(evaluation.id(), "command", "observe-evaluation");
         var reducer = new KernelEventReducer();
-        var state = new ReplayingStateRepository(KernelSnapshot.empty(), journal, reducer);
-
-        var snapshot = state.load();
         if (!legacyGoalActive(candidate.legacyGoal())) {
             return new SubmissionResult.Denied(Rejected.of(RejectionCode.GOAL_NOT_ACTIVE));
         }

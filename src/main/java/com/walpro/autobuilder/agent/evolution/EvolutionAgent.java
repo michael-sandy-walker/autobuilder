@@ -66,6 +66,9 @@ public class EvolutionAgent implements ExecutionAgent {
     @Autowired(required = false)
     private LegacyCandidateObserver kernelCandidateObserver;
 
+    @Autowired(required = false)
+    private com.walpro.autobuilder.capability.adapter.JournalCandidateCapabilities candidateCapabilities;
+
     @Override
     public CycleContextData execute(CycleContextData context) {
         log.info("Executing agent (role={})", role());
@@ -123,9 +126,13 @@ public class EvolutionAgent implements ExecutionAgent {
         CompileDiagnosticPromptBlock.RenderResult steering =
                 CompileDiagnosticPromptBlock.evaluate(context, promptTokenBudget.promptHeadroomTokens());
 
-        context = divergent
-                ? evolutionAdapter.evolveDivergent(context)
-                : evolutionAdapter.evolve(context);
+        var proposed = candidateCapabilities == null
+                ? java.util.Optional.<CycleContextData>empty() : candidateCapabilities.propose(context, divergent);
+        if (proposed.isPresent()) {
+            context = proposed.orElseThrow();
+        } else {
+            context = divergent ? evolutionAdapter.evolveDivergent(context) : evolutionAdapter.evolve(context);
+        }
 
         context = applyCompileDiagnosticSteering(context, steering);
 
@@ -218,7 +225,7 @@ public class EvolutionAgent implements ExecutionAgent {
             context = context.withProjectDiff(diff);
 
             recordEvolutionAttempt(context, divergent);
-            if (changed && kernelCandidateObserver != null) {
+            if (changed && kernelCandidateObserver != null && context.kernelCandidateObservationId() == null) {
                 var observation = kernelCandidateObserver.observe(context);
                 context = context.withKernelCandidateObservationId(observation.orElse(null));
             }

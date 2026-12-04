@@ -44,6 +44,8 @@ Packages, by responsibility:
 | Package | Responsibility |
 |---|---|
 | `core.service`, `core.lifecycle`, `core.engine`, `core.deliberation` | the cycle: scheduling, the context it carries, which agent runs, convergence |
+| `kernel` | goal, mutation, integration and capability decisions committed to the project journal |
+| `capability.api`, `capability.adapter` | execution contracts and adapters between the Spring application and kernel decisions |
 | `agent.*` | the agents (planner, analysis, evolution, evaluation, merge, interpretation) and their model adapters |
 | `protocol.*` | what each agent is asked (prompt contracts and prompt blocks) and how its answer is read (parsers) |
 | `goal` | the goal tree, the specification's obligations, coverage, closure |
@@ -89,6 +91,22 @@ how long.
 4. **Execution** -- eligible agents run in that order until the cycle merges or none is left. An agent that a
    previous agent made eligible gets a second pass in the same cycle. `ExecutionEligibilityExplainer` logs why
    each role ran or was skipped.
+
+### Fenced kernel execution
+
+With `autobuilder.kernel.fenced-publication-enabled` enabled, `meta/kernel/project-events.json` owns the
+published artifact versions and goal lifecycle. `GoalPlannerService` still decides which goals to work on.
+Neo4j and GoalStack receive the committed goal status and are repaired from the journal on resume.
+
+The adaptive engine invokes the agents through `AgentCapability`. When the strategy selects evolution,
+`JournalCandidateCapabilities` can invoke an installed `CandidateCapability` instead of the legacy language
+model provider. A compatible version must be registered, independently certified and separately promoted.
+The host sets `autobuilder.kernel.capability-execution.writable-paths` by `namespace:name@version` and provisions
+the actors specified under `autobuilder.kernel.capability-execution.governance`. A trusted host adapter submits
+governance commands with the authenticated actor. Certification binds the descriptor and installed class bytes
+to the stored report. A candidate carries the executor, goal and attempt recorded by the journal, and follows
+the usual staging, evaluation and fenced publication path. The current provider contract runs installed Java
+code in-process. The kernel checks the candidate's write scope and deadline when it admits the proposal.
 
 ### What replaced "signals"
 

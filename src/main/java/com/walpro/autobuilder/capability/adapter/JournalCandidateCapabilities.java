@@ -1,0 +1,355 @@
+package com.walpro.autobuilder.capability.adapter;
+
+import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
+import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.capability.api.CandidateCapability;
+import com.walpro.autobuilder.capability.api.ExecutionContext;
+import com.walpro.autobuilder.capability.api.ResourceBudget;
+import com.walpro.autobuilder.config.CapabilityExecutionProperties;
+import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.kernel.KernelSubmissionService;
+import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
+import com.walpro.autobuilder.kernel.command.CommandMetadata;
+import com.walpro.autobuilder.kernel.command.KernelCommand;
+import com.walpro.autobuilder.kernel.command.capability.CapabilityCommands.Certify;
+import com.walpro.autobuilder.kernel.command.capability.CapabilityExecutionCommands.Start;
+import com.walpro.autobuilder.kernel.command.capability.CapabilityExecutionCommands.Finish;
+import com.walpro.autobuilder.kernel.command.mutation.ProposeMutationCommand;
+import com.walpro.autobuilder.kernel.decision.SubmissionResult;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactReference;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactVersion;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
+import com.walpro.autobuilder.kernel.domain.authority.*;
+import com.walpro.autobuilder.kernel.domain.capability.*;
+import com.walpro.autobuilder.kernel.domain.content.ContentDigest;
+import com.walpro.autobuilder.kernel.domain.content.ContentReference;
+import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
+import com.walpro.autobuilder.kernel.domain.execution.ExecutionStatus;
+import com.walpro.autobuilder.kernel.domain.execution.InvocationId;
+import com.walpro.autobuilder.kernel.domain.goal.GoalId;
+import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
+import com.walpro.autobuilder.kernel.domain.policy.RegisteredPolicyEngine;
+import com.walpro.autobuilder.kernel.event.DomainEvent;
+import com.walpro.autobuilder.kernel.event.EventEnvelope;
+import com.walpro.autobuilder.kernel.event.EventId;
+import com.walpro.autobuilder.kernel.event.authority.ActorRegistered;
+import com.walpro.autobuilder.kernel.event.authority.AuthorityGranted;
+import com.walpro.autobuilder.kernel.handler.capability.CapabilityCommandHandlers;
+import com.walpro.autobuilder.kernel.handler.capability.CapabilityExecutionHandlers;
+import com.walpro.autobuilder.kernel.handler.mutation.ProposeMutationHandler;
+import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
+import com.walpro.autobuilder.kernel.persistence.FileContentStore;
+import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
+import com.walpro.autobuilder.kernel.state.KernelSnapshot;
+import com.walpro.autobuilder.util.HashingUtils;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.io.ByteArrayInputStream;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
+import java.util.stream.Collectors;
+
+import static com.walpro.autobuilder.capability.adapter.LegacyKernelIdentity.scopedId;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/** Binds installed candidate providers to journal admission and the existing evaluation path. */
+@Slf4j
+@Component
+@ConditionalOnProperty(name = "autobuilder.kernel.fenced-publication-enabled", havingValue = "true")
+public final class JournalCandidateCapabilities {
+    private static final Duration MAX_INVOCATION = Duration.ofMinutes(2);
+    private final LegacyProjectKernel project;
+    private final LegacyCandidateObserver observations;
+    private final CapabilityExecutionProperties config;
+    private final List<CandidateCapability> providers;
+
+    public JournalCandidateCapabilities(LegacyProjectKernel project, LegacyCandidateObserver observations,
+                                        CapabilityExecutionProperties config, List<CandidateCapability> providers) {
+        this.project = project;
+        this.observations = observations;
+        this.config = config;
+        this.providers = providers.stream().sorted(Comparator.comparing(provider -> key(provider.descriptor().reference())))
+                .toList();
+        if (this.providers.stream().map(provider -> provider.descriptor().reference()).distinct().count() != this.providers.size()) {
+            throw new IllegalArgumentException("Duplicate installed candidate capability version");
+        }
+    }
+
+    /** Accepts governance requests from a trusted host adapter using provisioned kernel actors and grants. */
+    public SubmissionResult govern(KernelCommand command, AuthorityContext authority) throws IOException {
+        if (CapabilityCommandHandlers.access(command).isEmpty()) throw new IllegalArgumentException("Expected a capability governance command");
+        if (!project.projectId().equals(command.metadata().correlationId())) {
+            throw new IllegalArgumentException("Capability governance concerns another project");
+        }
+        if (command instanceof Certify certify) {
+            var report = certify.report().payload();
+            try (var bytes = project.contentStore().retrieve(report.id())) {
+                if (!HashingUtils.hashBytesSha256(bytes.readAllBytes()).equals(report.digest().value())) {
+                    throw new IOException("Certification report does not match its stored content");
+                }
+            }
+        }
+        return runtime(project.journal()).submit(command, authority);
+    }
+
+    public ContentReference storeCertificationReport(byte[] report) throws IOException {
+        return project.contentStore().store(new ByteArrayInputStream(report), "text/plain");
+    }
+
+    /** Provisions only the authority configured by the host for the supplied capability version. */
+    public void provisionConfiguredAuthorities(CapabilityReference reference) throws IOException {
+        var journal = project.journal();
+        journal.withWriteLock(() -> {
+            var snapshot = project.view().state();
+            var scope = new ResourceScope(Set.of(CapabilityCommandHandlers.resource(reference)));
+            var grants = config.getGovernance().getOrDefault(key(reference), List.of());
+            var knownActors = new HashSet<>(snapshot.actors().keySet());
+            var knownGrants = new HashSet<>(snapshot.authorityGrants().keySet());
+            var bootstrap = journal.readAfter(0, 1).getFirst().actor();
+            var events = new ArrayList<DomainEvent>();
+            for (var configured : grants) {
+                var actor = new ActorId(configured.actor());
+                if (knownActors.add(actor)) {
+                    events.add(new ActorRegistered(new Actor(actor, "Capability governance", ActorType.HUMAN, Set.of(), true)));
+                }
+                for (var operation : configured.operations()) {
+                    var permission = switch (operation) {
+                        case REGISTER -> CapabilityCommandHandlers.REGISTER;
+                        case CERTIFY -> CapabilityCommandHandlers.CERTIFY;
+                        case PROMOTE -> CapabilityCommandHandlers.PROMOTE;
+                        case REVOKE -> CapabilityCommandHandlers.REVOKE;
+                    };
+                    var id = new GrantId(scopedId(configured.actor(), "capability-governance-grant", key(reference) + ":" + operation));
+                    if (knownGrants.add(id)) {
+                        events.add(new AuthorityGranted(new AuthorityGrant(id, actor, bootstrap, permission, scope, Instant.EPOCH, Instant.MAX)));
+                    }
+                }
+            }
+            appendBootstrapEvents(journal, snapshot.revision(), UUID.randomUUID(), events);
+            return null;
+        });
+    }
+
+    /** Identity of the installed class that is admitted by registration and independent testing. */
+    public record Implementation(ArtifactReference artifact, ContentDigest digest) {}
+
+    public Implementation implementation(CandidateCapability provider) throws IOException {
+        var type = provider.getClass();
+        var classResource = "/" + type.getName().replace('.', '/') + ".class";
+        try (var bytes = type.getResourceAsStream(classResource)) {
+            if (bytes == null) throw new IOException("Cannot read implementation " + classResource);
+            var digest = new ContentDigest("sha256", HashingUtils.hashBytesSha256(bytes.readAllBytes()));
+            var id = new ArtifactId(scopedId(project.projectId(), "capability-implementation", key(provider.descriptor().reference())));
+            return new Implementation(new ArtifactReference(id, new ArtifactVersion(digest.value())), digest);
+        }
+    }
+
+    /** Empty leaves the strategy's legacy evolution provider eligible. */
+    public Optional<CycleContextData> propose(CycleContextData input, boolean divergent) throws IOException {
+        if (providers.isEmpty() || input.cycleName() == null || input.lastAttemptId() == null) return Optional.empty();
+        var legacyGoal = input.currentSubGoalId() == null ? input.currentGoalId() : input.currentSubGoalId();
+        if (legacyGoal == null) return Optional.empty();
+        var before = project.view();
+        var goal = new GoalId(scopedId(before.projectId(), "goal", legacyGoal));
+        if (!before.state().isGoalActive(goal)) return Optional.empty();
+        var selection = select(before.state());
+        if (selection.isEmpty()) return Optional.empty();
+
+        var selected = selection.orElseThrow();
+        var publishedInputs = project.checkPublishedInputs(before);
+        var files = project.publishedFileContents(before);
+        var journal = project.journal();
+        var attempt = journal.withWriteLock(() -> start(journal, before.projectId(), goal, selected));
+        if (attempt.isEmpty()) return Optional.empty();
+
+        var invocation = attempt.orElseThrow();
+        var now = Instant.now();
+        var timeBudget = Duration.between(now, invocation.deadline());
+        var budget = new ResourceBudget(timeBudget.isNegative() ? Duration.ZERO : timeBudget, Long.MAX_VALUE, Long.MAX_VALUE);
+        var scope = new ExecutionContext(InvocationId.random(), invocation.id(), goal,
+                selected.registered().executor(), invocation.deadline(), budget);
+        var definition = before.state().goals().get(goal);
+        var request = new CandidateCapability.Request(definition.specification().objective(),
+                definition.requiredCriteria().stream().map(criterion -> criterion.description()).toList(), files,
+                selected.paths(), divergent);
+        boolean succeeded = false;
+        try {
+            var output = selected.provider().execute(request, scope);
+            if (output instanceof CapabilityResult.Failure<CandidateCapability.Changes> failure) {
+                log.info("Capability {} declined work: {}", selected.reference(), failure.errorCode());
+                return Optional.empty();
+            }
+            var proposed = ((CapabilityResult.Success<CandidateCapability.Changes>) output).output();
+            var result = journal.withWriteLock(() -> propose(journal, before, publishedInputs, input,
+                    legacyGoal, invocation, selected, proposed));
+            succeeded = result.isPresent();
+            return result;
+        } finally {
+            var status = succeeded ? ExecutionStatus.SUCCEEDED : ExecutionStatus.FAILED;
+            journal.withWriteLock(() -> {
+                var kernel = runtime(journal);
+                var at = Instant.now();
+                requireCommit(kernel.submit(new Finish(metadata(kernel, before.projectId(), at), invocation.id(),
+                        status, status.name()), new AuthorityContext(invocation.orchestrator(), at, "adaptive-execution")));
+                return null;
+            });
+        }
+    }
+
+    private Optional<Selection> select(KernelSnapshot snapshot) throws IOException {
+        var now = Instant.now();
+        for (var provider : providers) {
+            var descriptor = provider.descriptor();
+            var reference = descriptor.reference();
+            var registered = snapshot.capabilities().get(reference);
+            var paths = Set.copyOf(config.getWritablePaths().getOrDefault(key(reference), List.of()));
+            if (registered == null || !registered.eligibleAt(now) || paths.isEmpty()
+                    || !descriptor.provides().contains(AgentCapability.role("evolution"))
+                    || !descriptor.contracts().contains(CandidateCapability.CONTRACT)
+                    || !descriptor.requires().isEmpty()
+                    || !descriptor.permissions().equals(Set.of(CapabilityExecutionHandlers.ARTIFACT_WRITE))
+                    || !registered.descriptorDigest().equals(CapabilityDescriptorDigest.of(descriptor))) continue;
+            var installed = implementation(provider);
+            if (installed.artifact().equals(registered.implementation()) && installed.digest().equals(registered.implementationDigest())) {
+                return Optional.of(new Selection(provider, reference, registered, paths));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Optional<Invocation> start(FileEventJournal journal, UUID projectId, GoalId goal, Selection selected) throws IOException {
+        var kernel = runtime(journal);
+        var snapshot = kernel.snapshot();
+        var current = snapshot.capabilities().get(selected.reference());
+        if (!selected.registered().equals(current) || !snapshot.isGoalActive(goal)) return Optional.empty();
+        var orchestrator = new ActorId(scopedId(projectId, "actor", "adaptive-capability-strategy"));
+        ensureOrchestratorGrant(journal, snapshot, orchestrator, goal);
+        var id = ExecutionAttemptId.random();
+        var now = Instant.now();
+        var expires = current.certification().orElseThrow().validUntil();
+        var deadline = now.plus(MAX_INVOCATION).isBefore(expires) ? now.plus(MAX_INVOCATION) : expires;
+        var scope = selected.paths().stream().map(path -> CandidateManifestCapture.artifactIdentity(projectId, path))
+                .collect(Collectors.toUnmodifiableSet());
+        var started = kernel.submit(new Start(metadata(kernel, projectId, now), id, goal, selected.reference(), scope, deadline),
+                new AuthorityContext(orchestrator, now, "adaptive-execution"));
+        return started instanceof SubmissionResult.Committed ? Optional.of(new Invocation(id, orchestrator, deadline)) : Optional.empty();
+    }
+
+    private void ensureOrchestratorGrant(FileEventJournal journal, KernelSnapshot snapshot, ActorId orchestrator, GoalId goal) {
+        var grantId = new GrantId(scopedId(goal.value(), "grant", "adaptive-capability-strategy"));
+        if (snapshot.authorityGrants().containsKey(grantId)) return;
+        var actor = journal.readAfter(0, 1).getFirst().actor();
+        var resource = CapabilityExecutionHandlers.goalResource(goal);
+        var effects = new ArrayList<DomainEvent>();
+        if (!snapshot.actors().containsKey(orchestrator)) {
+            effects.add(new ActorRegistered(new Actor(orchestrator, "Adaptive capability execution", ActorType.ORCHESTRATOR, Set.of(), true)));
+        }
+        effects.add(new AuthorityGranted(new AuthorityGrant(grantId, orchestrator, actor, CapabilityExecutionHandlers.MANAGE_EXECUTION,
+                new ResourceScope(Set.of(resource)), Instant.EPOCH, Instant.MAX)));
+        var command = scopedId(goal.value(), "command", "enable-adaptive-capability-execution");
+        appendBootstrapEvents(journal, snapshot.revision(), command, effects);
+    }
+
+    private void appendBootstrapEvents(FileEventJournal journal, long revision, UUID command, List<DomainEvent> effects) {
+        if (effects.isEmpty()) return;
+        var bootstrap = journal.readAfter(0, 1).getFirst();
+        var events = new ArrayList<EventEnvelope>();
+        long sequence = revision;
+        var at = Instant.now();
+        for (var effect : effects) {
+            events.add(new EventEnvelope(EventId.random(), command, bootstrap.correlationId(), Optional.empty(),
+                    ++sequence, 1, effect.getClass().getSimpleName(), bootstrap.actor(), at, effect));
+        }
+        journal.appendAtomically(command, revision, events);
+    }
+
+    private Optional<CycleContextData> propose(FileEventJournal journal, LegacyJournalView before,
+                                               Map<String, String> publishedInputs, CycleContextData input, String legacyGoal,
+                                               Invocation invocation, Selection selected, CandidateCapability.Changes proposed) throws IOException {
+        var paths = new TreeSet<>(proposed.writes().keySet());
+        if (!Collections.disjoint(paths, proposed.deletes())) return Optional.empty();
+        paths.addAll(proposed.deletes());
+        if (paths.isEmpty() || !selected.paths().containsAll(paths)) {
+            log.info("Capability {} returned no candidate within its permitted paths", selected.reference());
+            return Optional.empty();
+        }
+        var current = project.view();
+        var goal = new GoalId(scopedId(before.projectId(), "goal", legacyGoal));
+        if (!Objects.equals(before.state().goals().get(goal), current.state().goals().get(goal))
+                || !before.state().artifacts().equals(current.state().artifacts())
+                || !publishedInputs.equals(project.checkPublishedInputs(current))) return Optional.empty();
+
+        var store = project.contentStore();
+        var capture = new CandidateManifestCapture(store);
+        var bases = new HashMap<String, ArtifactRevision>();
+        for (var path : paths) {
+            var revision = current.publishedRevisions().get(capture.artifactId(current.projectId(), path));
+            if (revision != null) bases.put(path, revision);
+        }
+        if (!bases.keySet().containsAll(proposed.deletes())) return Optional.empty();
+        var writes = new TreeMap<String, byte[]>();
+        proposed.writes().forEach((path, content) -> writes.put(path, content.getBytes(UTF_8)));
+        var author = selected.registered().executor();
+        var at = Instant.now();
+        var changes = capture.capture(current.projectId(), bases, writes, author, at);
+        if (changes.isEmpty()) return Optional.empty();
+
+        var kernel = runtime(journal);
+        var id = MutationId.random();
+        var rationale = proposed.rationale() == null ? "Capability candidate" : proposed.rationale();
+        var submitted = kernel.submit(new ProposeMutationCommand(metadata(kernel, current.projectId(), at), id,
+                        goal, invocation.id(), changes.orElseThrow(), rationale),
+                new AuthorityContext(author, at, "scoped-capability-execution"));
+        if (!(submitted instanceof SubmissionResult.Committed)) return Optional.empty();
+
+        var directory = observations.storageDirectory();
+        var shadow = new FileContentStore(directory.resolve("content"));
+        for (var base : bases.values()) LegacyProjectImport.copy(base.content(), store, shadow);
+        for (var change : changes.orElseThrow().changes()) {
+            switch (change) {
+                case ArtifactCreation creation -> LegacyProjectImport.copy(creation.candidate().content(), store, shadow);
+                case ArtifactModification modification -> LegacyProjectImport.copy(modification.candidate().content(), store, shadow);
+                default -> { }
+            }
+        }
+        observations.writeObservation(directory.resolve(id.value() + ".json"),
+                new LegacyCandidateObserver.Observation(id.value(), current.projectId(), legacyGoal, input.lastAttemptId(),
+                        at, bases, changes.orElseThrow(), null));
+        var outcome = new EvolutionOutcome(proposed.writes().entrySet().stream().sorted(Map.Entry.comparingByKey())
+                .map(entry -> new FileMutation(entry.getKey(), entry.getValue())).toList(),
+                proposed.deletes().stream().sorted().toList(), rationale, "");
+        return Optional.of(input.withEvolutionOutcome(outcome).withKernelCandidateObservationId(id.value()));
+    }
+
+    private KernelSubmissionService runtime(FileEventJournal journal) {
+        var handlers = new ArrayList<>(CapabilityCommandHandlers.all());
+        handlers.addAll(CapabilityExecutionHandlers.all());
+        handlers.add(new ProposeMutationHandler());
+        return new KernelSubmissionService(KernelSnapshot.empty(), journal,
+                new AuthorityVerifier((command, snapshot) -> CapabilityCommandHandlers.access(command)
+                        .or(() -> CapabilityExecutionHandlers.access(command, snapshot))),
+                new InvariantEngine(List.of()), new RegisteredPolicyEngine(List.of()), handlers);
+    }
+
+    private static CommandMetadata metadata(KernelSubmissionService kernel, UUID project, Instant now) {
+        return new CommandMetadata(UUID.randomUUID(), project, null, kernel.snapshot().revision(), now);
+    }
+
+    private static String key(CapabilityReference reference) {
+        return reference.id().value() + "@" + reference.version().value();
+    }
+
+    private static void requireCommit(SubmissionResult result) throws IOException {
+        if (result instanceof SubmissionResult.Denied denied) throw new IOException("Capability command refused: " + denied.rejection());
+    }
+
+    private record Selection(CandidateCapability provider, CapabilityReference reference, RegisteredCapability registered, Set<String> paths) {}
+    private record Invocation(ExecutionAttemptId id, ActorId orchestrator, Instant deadline) {}
+}

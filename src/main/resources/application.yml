@@ -1,4 +1,6 @@
 autobuilder:
+  kernel:
+    fenced-publication-enabled: true
   run:
     # T2-FH: the wall-clock budget the harness gives this run, in minutes. The convergence brake
     # reads it to tell "stop this waste" from "stop this run with 63 of its 90 minutes unspent".

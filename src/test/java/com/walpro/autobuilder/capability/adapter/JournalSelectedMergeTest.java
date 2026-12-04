@@ -35,6 +35,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -43,12 +44,14 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -58,7 +61,18 @@ class JournalSelectedMergeTest {
 
     @Test
     void aMergeWhoseBuildNeverFinishesRetiresItsCandidateOnTheLastAttempt() throws Exception {
-        var fixture = fixture(BuildResult.TIMEOUT);
+        assertRetiredAfterFailedAttempts(fixture(BuildResult.TIMEOUT));
+    }
+
+    @Test
+    void aWorkspaceThatCannotBeOpenedDoesNotAbortTheCycleOrRetryForever() throws Exception {
+        var fixture = fixture(BuildResult.COMPILE_OK);
+        Files.createSymbolicLink(project.resolve("output/unsupported-link"), Path.of("missing"));
+
+        assertRetiredAfterFailedAttempts(fixture);
+    }
+
+    private void assertRetiredAfterFailedAttempts(Fixture fixture) throws Exception {
         for (int attempt = 1; attempt <= LegacyJournalContributors.MERGE_ATTEMPTS; attempt++) {
             assertThat(fixture.collector().hasAnyVariant(context("merge-" + attempt))).isTrue();
             assertThat(fixture.agent().mergeCompletedBranch(context("merge-" + attempt)).merged()).isFalse();
@@ -83,6 +97,21 @@ class JournalSelectedMergeTest {
         assertThat(view.deferrals()).isEmpty();
         assertThat(project.resolve("output/Ledger.txt")).hasContent("candidate");
         assertThat(fixture.collector().hasAnyVariant(context("merge-after"))).isFalse();
+    }
+
+    @Test
+    void failureRecordingAnAlreadyPublishedMergeStillSurfaces() throws Exception {
+        var fixture = fixture(BuildResult.COMPILE_OK);
+        doThrow(new IllegalStateException("merge history unavailable")).when(fixture.processor())
+                .recordMerge(eq("Ledger.txt"), eq("merge-1"), any());
+
+        assertThatThrownBy(() -> fixture.agent().mergeCompletedBranch(context("merge-1")))
+                .isInstanceOf(IllegalStateException.class).hasMessage("merge history unavailable");
+
+        assertThat(project.resolve("output/Ledger.txt")).hasContent("candidate");
+        var view = fixture.kernel().view();
+        assertThat(view.state().mutations().get(fixture.mutation()).status()).isEqualTo(MutationStatus.APPLIED);
+        assertThat(view.deferrals()).isEmpty();
     }
 
     private static CycleContextData context(String cycle) {
@@ -149,9 +178,9 @@ class JournalSelectedMergeTest {
         ReflectionTestUtils.setField(agent, "stageMerges", true);
         ReflectionTestUtils.setField(agent, "requireJournalVerdicts", true);
         ReflectionTestUtils.setField(agent, "kernelMergeObserver", merges);
-        return new Fixture(kernel, collector, agent, new MutationId(candidate.id()));
+        return new Fixture(kernel, collector, agent, processor, new MutationId(candidate.id()));
     }
 
-    private record Fixture(LegacyProjectKernel kernel, FileVariantCollector collector, MergeAgent agent,
+    private record Fixture(LegacyProjectKernel kernel, FileVariantCollector collector, MergeAgent agent, MergeProcessor processor,
                            MutationId mutation) {}
 }

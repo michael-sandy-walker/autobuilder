@@ -289,10 +289,8 @@ class MergeAgentDeletionMergePathTest {
                     Thread.interrupted();
                 }
             }
-            case CHANGED_STAGE, CHANGED_BUILD_INPUT -> assertThatThrownBy(() -> agent.mergeCompletedBranch(context))
-                    .isInstanceOf(IOException.class).hasMessageContaining("changed during staged build");
-            case CHANGED_LIVE_BASELINE -> assertThatThrownBy(() -> agent.mergeCompletedBranch(context))
-                    .isInstanceOf(IOException.class).hasMessageContaining("Published inputs changed while staging merge at settings.txt");
+            case CHANGED_STAGE, CHANGED_BUILD_INPUT, CHANGED_LIVE_BASELINE ->
+                    assertThat(agent.mergeCompletedBranch(context).merged()).isFalse();
         }
 
         verify(build, never()).execute(any(), anyString());

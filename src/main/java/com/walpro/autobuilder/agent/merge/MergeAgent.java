@@ -221,12 +221,9 @@ public class MergeAgent implements ExecutionAgent {
             log.warn("Discarding staged merge {} before publication", cycleId, e);
             return context.withMerged(false).revokeWindow("merge");
         } finally {
-            if (staged != null && staged.workspace != null) {
-                try {
-                    staged.workspace.close();
-                } catch (IOException e) {
-                    log.warn("Could not clean merge workspace for {}: {}", cycleId, e.toString());
-                }
+            if (staged != null) {
+                closeWorkspace(staged.repairWorkspace, cycleId);
+                closeWorkspace(staged.workspace, cycleId);
             }
             // Bounds retries: a candidate this merge left accepted counts an attempt; published or rejected ones do not.
             if (journalSelection != null && unpublished != null && !Thread.currentThread().isInterrupted()) {
@@ -238,7 +235,17 @@ public class MergeAgent implements ExecutionAgent {
 
     private static final class StagedMergeAttempt {
         private CompileProbeWorkspace workspace;
+        private CompileProbeWorkspace repairWorkspace;
         private boolean publicationStarted;
+    }
+
+    private void closeWorkspace(CompileProbeWorkspace workspace, String cycleId) {
+        if (workspace == null) return;
+        try {
+            workspace.close();
+        } catch (IOException e) {
+            log.warn("Could not clean merge workspace for {}: {}", cycleId, e.toString());
+        }
     }
 
     private CycleContextData merge(CycleContextData context, List<String> alreadyMergedCycles, Set<String> allPaths,
@@ -481,23 +488,15 @@ public class MergeAgent implements ExecutionAgent {
             StructuralTreeRepair.StagedRepairs repairs = null;
             if (workspace != null && structuralTreeRepair != null && buildOutcome.result() == BuildResult.COMPILE_OK) {
                 verifyStagedChanges(rollbackPoint, outputPath, mergeTree, stagedWrites, deletedInMerge);
-                repairs = structuralTreeRepair.repairCandidate(workspace);
-                if (!repairs.original().isEmpty()) {
+                var verifiedRepair = verifyRepair(staged, context.withOutputPath(mergeTree), kernelStaged, gateInputs);
+                if (verifiedRepair != null) {
+                    repairs = verifiedRepair.repairs();
+                    mergeTree = staged.repairWorkspace.directory().toString();
                     includeRepairs(mergeTree, repairs, originalContents, newlyAddedPaths, stagedWrites, deletedInMerge);
                     rollbackPoint = mergeRollbackService.snapshot(cycleId, originalContents, newlyAddedPaths);
-                    kernelRepaired = kernelMergeObserver.repaired(context.withOutputPath(mergeTree), kernelStaged,
-                            repairs.original()).orElseThrow(() -> new IOException("Could not record staged repairs for " + cycleId));
-                    workspace.clearBuildOutputs(fileRoleClassifier);
-                    gateInputs = CompileProbeWorkspace.inputDigests(workspace.directory(), fileRoleClassifier);
-                    buildOutcome = buildExecutor.executeIn(mergeTree, cycleId + "-merge-repair", null);
-                    if (Thread.currentThread().isInterrupted()) {
-                        throw new InterruptedIOException("Merge interrupted during repair build");
-                    }
-                    log.info("MergeAgent: staged repair build result={} ({} paths repaired)",
-                            buildOutcome.result(), repairs.original().size());
-                    if (buildOutcome.result() == BuildResult.COMPILE_OK) {
-                        verifyInputs(workspace.directory(), gateInputs, "Candidate input changed during staged repair build");
-                    }
+                    kernelRepaired = verifiedRepair.recorded();
+                    gateInputs = verifiedRepair.inputs();
+                    buildOutcome = verifiedRepair.build();
                 }
             }
             observedMergeBuild = buildOutcome;
@@ -603,6 +602,7 @@ public class MergeAgent implements ExecutionAgent {
                         log.info("Leaving staged merge {} pending after journal verdicts changed", cycleId);
                         return context.withMerged(false).revokeWindow("merge");
                     }
+                    verifyInputs(Path.of(mergeTree), gateInputs, "Candidate inputs changed before publication");
                     verifyStagedChanges(rollbackPoint, outputPath, mergeTree, stagedWrites, deletedInMerge);
                     kernelMergeObserver.recordVerifiedInputs(kernelStaged, gateInputs, buildOutcome);
                     staged.publicationStarted = true;
@@ -689,6 +689,47 @@ public class MergeAgent implements ExecutionAgent {
             Set<String> cycles, Map<String, LegacyJournalContributors.Pending> selection) {
         return cycles.stream().map(selection::get).filter(Objects::nonNull)
                 .map(LegacyJournalContributors.Pending::mutation).collect(Collectors.toSet());
+    }
+
+    private record VerifiedRepair(StructuralTreeRepair.StagedRepairs repairs, LegacyMergeObserver.Repaired recorded,
+                                  Map<String, String> inputs, BuildOutcome build) {}
+
+    private VerifiedRepair verifyRepair(StagedMergeAttempt staged, CycleContextData synthesis,
+                                        LegacyMergeObserver.Staged observation, Map<String, String> synthesisInputs)
+            throws IOException {
+        String cycleId = synthesis.cycleName();
+        try {
+            // A failed repair or repair build can damage its copy without invalidating the verified synthesis.
+            var workspace = compileProbeService.openWorkspace(synthesis);
+            staged.repairWorkspace = workspace;
+            verifyInputs(workspace.directory(), synthesisInputs, "Repair copy differs from synthesis");
+            var repairs = structuralTreeRepair.repairCandidate(workspace);
+            if (repairs.original().isEmpty()) return null;
+
+            workspace.clearBuildOutputs(fileRoleClassifier);
+            var inputs = CompileProbeWorkspace.inputDigests(workspace.directory(), fileRoleClassifier);
+            var changedPaths = new TreeSet<>(synthesisInputs.keySet());
+            changedPaths.addAll(inputs.keySet());
+            changedPaths.removeIf(path -> Objects.equals(synthesisInputs.get(path), inputs.get(path)));
+            if (!repairs.original().keySet().containsAll(changedPaths)) {
+                throw new IOException("Repair changed inputs outside its recorded paths");
+            }
+            var build = buildExecutor.executeIn(workspace.directory().toString(), cycleId + "-merge-repair", null);
+            if (Thread.currentThread().isInterrupted()) {
+                throw new InterruptedIOException("Merge interrupted during repair build");
+            }
+            log.info("MergeAgent: staged repair build result={} ({} paths repaired)", build.result(), repairs.original().size());
+            if (build.result() != BuildResult.COMPILE_OK) return null;
+
+            verifyInputs(workspace.directory(), inputs, "Candidate input changed during staged repair build");
+            var recorded = kernelMergeObserver.repaired(synthesis.withOutputPath(workspace.directory().toString()),
+                    observation, repairs.original());
+            return recorded.map(record -> new VerifiedRepair(repairs, record, inputs, build)).orElse(null);
+        } catch (IOException | RuntimeException e) {
+            if (e instanceof InterruptedIOException || Thread.currentThread().isInterrupted()) throw e;
+            log.warn("Discarding optional structural repair for staged merge {}: {}", cycleId, e.toString());
+            return null;
+        }
     }
 
     private void verifyInputs(Path tree, Map<String, String> expected, String message) throws IOException {

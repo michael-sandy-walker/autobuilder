@@ -110,7 +110,7 @@ class MergeAgentRegistrationRepairMergePathTest {
     private static final String REPO_PATH =
             "src/main/java/com/example/library/domain/repository/BookRepository.java";
 
-    enum MergeMode { LEGACY, STAGED, STAGED_REPAIR_FAILS, JOURNAL_REQUIRED }
+    enum MergeMode { LEGACY, STAGED, STAGED_REPAIR_FAILS, STAGED_REPAIR_CHANGES_BUILD_INPUT, JOURNAL_REQUIRED }
 
     @ParameterizedTest
     @EnumSource(MergeMode.class)
@@ -153,11 +153,13 @@ class MergeAgentRegistrationRepairMergePathTest {
             assertThat(tempDir.resolve("output").resolve(REPO_PATH)).doesNotExist();
             assertThat(tree.resolve("target/classes/stale.class")).doesNotExist();
             assertThat(Files.readString(tree.resolve(REPO_PATH))).contains("@Repository\npublic class BookRepository");
-            assertRecordedRepair();
-            return mode == MergeMode.STAGED
-                    ? new BuildOutcome(BuildResult.COMPILE_OK, "", 10L, "compile", currentCycle + "-merge-repair")
-                    : new BuildOutcome(BuildResult.COMPILE_ERROR, "cannot find symbol Repository", 10L,
-                            "compile", currentCycle + "-merge-repair");
+            if (mode == MergeMode.STAGED_REPAIR_CHANGES_BUILD_INPUT) {
+                Files.writeString(tree.resolve("unexpected-input.txt"), "generated outside target");
+            }
+            return mode == MergeMode.STAGED_REPAIR_FAILS
+                    ? new BuildOutcome(BuildResult.COMPILE_ERROR, "cannot find symbol Repository", 10L,
+                            "compile", currentCycle + "-merge-repair")
+                    : new BuildOutcome(BuildResult.COMPILE_OK, "", 10L, "compile", currentCycle + "-merge-repair");
         });
 
         BlockerSubgoalInjector injector = new BlockerSubgoalInjector(
@@ -241,12 +243,25 @@ class MergeAgentRegistrationRepairMergePathTest {
         if (mode != MergeMode.LEGACY) {
             verify(buildExecutor).executeIn(anyString(), eq(currentCycle + "-merge-repair"), isNull());
         }
-        if (mode == MergeMode.STAGED_REPAIR_FAILS) {
-            assertThat(result.rolledBackThisCycle()).isTrue();
-            assertThat(tempDir.resolve("output").resolve(REPO_PATH)).doesNotExist();
-            verify(mergeProcessor, never()).recordMerge(any(), any(), any());
+        if (mode == MergeMode.STAGED_REPAIR_FAILS || mode == MergeMode.STAGED_REPAIR_CHANGES_BUILD_INPUT) {
+            assertThat(result.merged()).isTrue();
+            assertThat(result.rolledBackThisCycle()).isFalse();
+            assertThat(tempDir.resolve("output").resolve(REPO_PATH)).hasContent(PLAIN_BOOK_REPOSITORY);
+            assertThat(tempDir.resolve("output/unexpected-input.txt")).doesNotExist();
+            verify(mergeProcessor).recordMerge(eq(REPO_PATH), eq(currentCycle), any());
+            try (var evidence = Files.list(tempDir.resolve("meta/kernel-shadow"))) {
+                var records = evidence.toList();
+                assertThat(records).noneMatch(p -> p.getFileName().toString().startsWith("merge-repaired-"));
+                var verified = records.stream().filter(p -> p.getFileName().toString().startsWith("merge-verified-"))
+                        .findFirst().orElseThrow();
+                var proof = KernelPersistenceJson.createMapper().readValue(verified.toFile(), LegacyMergeObserver.VerifiedInputs.class);
+                assertThat(proof.build().cycleId()).isEqualTo(currentCycle);
+                assertThat(proof.inputs()).containsEntry(REPO_PATH,
+                        com.walpro.autobuilder.util.HashingUtils.hashSha256(PLAIN_BOOK_REPOSITORY));
+            }
             return;
         }
+        if (mode == MergeMode.STAGED) assertRecordedRepair();
 
         Path repoFile = fileService.resolveSecurePath("output/" + REPO_PATH);
         String merged = fileService.readStringResolved(repoFile);

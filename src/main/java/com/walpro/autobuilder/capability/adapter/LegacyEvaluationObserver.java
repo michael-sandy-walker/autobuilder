@@ -261,7 +261,8 @@ public class LegacyEvaluationObserver {
             return switch (gate) {
                 case "boot-gate" -> !inputs.isEmpty() && boot != null && boot.passed();
                 case "test-gate" -> !inputs.isEmpty() && suite != null
-                        && inputs.equals(suite.verifiedInputs()) && suite.measuredPass();
+                        && inputs.equals(suite.verifiedInputs()) && suite.measuredPass()
+                        && java.util.Collections.disjoint(inputs.keySet(), suite.placedInputs().keySet());
                 case "package-gate" -> true;
                 default -> false;
             };

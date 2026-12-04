@@ -85,8 +85,9 @@ class TestRunGateTest {
         else assertThat(observed.verifiedInputs()).containsOnlyKeys("src/test/java/ExampleTest.java");
     }
 
-    @Test
-    void suiteInputsKeepRestoredTestsAndLeaveOutTheClaimTestsPlacedForTheRun(
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void suiteWitnessRecordsPlacedTestsSeparatelyAndDetectsTheirMutation(boolean mutatesClaim,
             @org.junit.jupiter.api.io.TempDir java.nio.file.Path project) throws Exception {
         var candidate = java.nio.file.Files.createDirectories(project.resolve("candidate"));
         var own = candidate.resolve("src/test/java/ExampleTest.java");
@@ -94,12 +95,16 @@ class TestRunGateTest {
         java.nio.file.Files.writeString(own, "test inputs");
         var claims = new ClaimTests(project.toString());
         claims.write("org/x/EarnedK1Test.java", "class EarnedK1Test {}");
+        claims.write("ExampleTest.java", "test inputs");
         var authority = mock(DerivedTestAuthority.class);
         org.mockito.Mockito.doAnswer(call -> java.nio.file.Files.writeString(
                 candidate.resolve("src/test/java/RestoredTest.java"), "restored")).when(authority).restoreInto(candidate);
         when(buildExecutor.isEnabled()).thenReturn(true);
         when(buildExecutor.executeIn(candidate.toString(), "candidate", "mvn test")).thenAnswer(call -> {
             assertThat(candidate.resolve("src/test/java/org/x/EarnedK1Test.java")).exists();
+            if (mutatesClaim) java.nio.file.Files.writeString(
+                    candidate.resolve("src/test/java/org/x/EarnedK1Test.java"), "changed");
+
             var reports = java.nio.file.Files.createDirectories(candidate.resolve("target/surefire-reports"));
             var report = java.nio.file.Files.writeString(reports.resolve("TEST-ExampleTest.xml"), """
                     <testsuite name="ExampleTest" tests="1" failures="0" errors="0" skipped="0">
@@ -118,6 +123,17 @@ class TestRunGateTest {
         var observed = gate.runOnCandidate(candidate, "candidate", true, TestBuildToolRegistry.classifier());
 
         assertThat(observed.measuredPass()).isTrue();
+        assertThat(own).hasContent("test inputs");
+        assertThat(candidate.resolve("src/test/java/org/x/EarnedK1Test.java")).doesNotExist();
+        if (mutatesClaim) {
+            assertThat(observed.verifiedInputs()).isEmpty();
+            assertThat(observed.placedInputs()).isEmpty();
+            assertThat(observed.ranOn(before)).isFalse();
+            return;
+        }
+        assertThat(observed.placedInputs()).containsOnly(
+                org.assertj.core.api.Assertions.entry("src/test/java/org/x/EarnedK1Test.java",
+                        com.walpro.autobuilder.util.HashingUtils.hashSha256("class EarnedK1Test {}")));
         assertThat(observed.verifiedInputs()).containsOnlyKeys(
                 "src/test/java/ExampleTest.java", "src/test/java/RestoredTest.java");
         assertThat(CompileProbeWorkspace.inputDigests(candidate, TestBuildToolRegistry.classifier()))

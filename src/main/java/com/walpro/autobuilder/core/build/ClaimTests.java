@@ -66,13 +66,22 @@ public class ClaimTests {
      * the same text at the same path, so it is taken as placed and removed with the rest.
      */
     public Placed place(Path tree) {
+        return place(tree, true);
+    }
+
+    /** A disposable candidate can already own a test with the same bytes as a kept claim. */
+    Placed placeBesideCandidate(Path tree) {
+        return place(tree, false);
+    }
+
+    private Placed place(Path tree, boolean clearExistingCopies) {
         Map<String, String> tests = all();
         List<Path> files = new ArrayList<>(), made = new ArrayList<>();
         Map<String, String> byClass = new LinkedHashMap<>();
         for (Map.Entry<String, String> t : tests.entrySet()) {
             Path target = tree.resolve(TEST_SOURCES).resolve(t.getKey());
             try {
-                if (Files.exists(target) && !Files.readString(target).equals(t.getValue())) {
+                if (Files.exists(target) && (!clearExistingCopies || !Files.readString(target).equals(t.getValue()))) {
                     log.warn("T4-EK: {} is the project's own file -- the claim test of that path is not run", target);
                     continue;
                 }

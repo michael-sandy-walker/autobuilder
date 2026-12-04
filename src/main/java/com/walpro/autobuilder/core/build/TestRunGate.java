@@ -469,28 +469,35 @@ public class TestRunGate {
         long startedAt = System.currentTimeMillis();
         BuildOutcome outcome;
         Map<String, String> verifiedInputs = Map.of();
+        Map<String, String> placedInputs = Map.of();
         try (var services = serviceContainers == null ? com.walpro.autobuilder.core.services.ServiceContainers.Started.none()
                 : serviceContainers.startFresh(root)) {
             if (services.failed()) {
                 return CandidateSuite.abstained("required services unavailable");
             }
-            try (ClaimTests.Placed placed = claimTests == null ? ClaimTests.Placed.none() : claimTests.place(root)) {
-                // Claim tests are placed for this run only, so the recorded tree is the one left after it.
-                var placedPaths = placed.relativePaths(root);
-                var inputs = candidateInputDigests(root, roles, placedPaths);
+            try (ClaimTests.Placed placed = claimTests == null ? ClaimTests.Placed.none()
+                    : claimTests.placeBesideCandidate(root)) {
+                var inputs = candidateInputDigests(root, roles);
                 outcome = buildExecutor.executeIn(root.toString(), cycleId, testCommand);
-                if (inputs.equals(candidateInputDigests(root, roles, placedPaths))) verifiedInputs = inputs;
+                if (!inputs.isEmpty() && inputs.equals(candidateInputDigests(root, roles))) {
+                    var persistent = new java.util.TreeMap<>(inputs);
+                    var temporary = new java.util.TreeMap<String, String>();
+                    for (String path : placed.relativePaths(root)) {
+                        var digest = persistent.remove(path);
+                        if (digest != null) temporary.put(path, digest);
+                    }
+                    verifiedInputs = persistent;
+                    placedInputs = temporary;
+                }
             }
         }
-        return interpretCandidateSuite(root, startedAt, outcome).withInputs(verifiedInputs);
+        return interpretCandidateSuite(root, startedAt, outcome).withInputs(verifiedInputs, placedInputs);
     }
 
-    private Map<String, String> candidateInputDigests(Path root, FileRoleClassifier roles, Set<String> placed) {
+    private Map<String, String> candidateInputDigests(Path root, FileRoleClassifier roles) {
         if (roles == null) return Map.of();
         try {
-            var digests = new java.util.TreeMap<>(CompileProbeWorkspace.inputDigests(root, roles));
-            digests.keySet().removeAll(placed);
-            return digests;
+            return CompileProbeWorkspace.inputDigests(root, roles);
         } catch (java.io.IOException e) {
             log.warn("Could not verify candidate suite inputs: {}", e.toString());
             return Map.of();
@@ -529,8 +536,13 @@ public class TestRunGate {
 
     public record CandidateSuite(
             BuildOutcome build, Optional<TestRunReport> report, Optional<String> blocker, Set<String> uncompiled,
-            Map<String, String> verifiedInputs
+            Map<String, String> verifiedInputs, Map<String, String> placedInputs
     ) {
+        public CandidateSuite(BuildOutcome build, Optional<TestRunReport> report, Optional<String> blocker,
+                              Set<String> uncompiled, Map<String, String> verifiedInputs) {
+            this(build, report, blocker, uncompiled, verifiedInputs, Map.of());
+        }
+
         public CandidateSuite(BuildOutcome build, Optional<TestRunReport> report, Optional<String> blocker,
                               Set<String> uncompiled) {
             this(build, report, blocker, uncompiled, Map.of());
@@ -539,10 +551,11 @@ public class TestRunGate {
         public CandidateSuite {
             uncompiled = Set.copyOf(uncompiled);
             verifiedInputs = verifiedInputs == null ? Map.of() : Map.copyOf(verifiedInputs);
+            placedInputs = placedInputs == null ? Map.of() : Map.copyOf(placedInputs);
         }
 
-        private CandidateSuite withInputs(Map<String, String> inputs) {
-            return new CandidateSuite(build, report, blocker, uncompiled, inputs);
+        private CandidateSuite withInputs(Map<String, String> inputs, Map<String, String> placed) {
+            return new CandidateSuite(build, report, blocker, uncompiled, inputs, placed);
         }
 
         /**

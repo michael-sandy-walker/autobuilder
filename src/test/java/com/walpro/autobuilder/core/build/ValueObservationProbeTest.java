@@ -5,8 +5,14 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
 
 /**
  * T4-CQ: the probe instruments a test to reveal what an entry point returns, and reads the value back
@@ -50,6 +56,30 @@ class ValueObservationProbeTest {
 
         assertThat(ValueObservationProbe.instrument(inline, "GadgetTest", "describeReturnsNonEmptyString",
                 "Gadget", "describe")).isEmpty();
+    }
+
+    @Test
+    void kernelModeNeverPlacesTheProbeBesidePublishedSources(@TempDir Path project) throws Exception {
+        var live = Files.createDirectories(project.resolve("output/src/test/java/shop"));
+        Files.writeString(live.resolve("GadgetTest.java"), TEST);
+        var build = mock(BuildExecutor.class);
+        when(build.isEnabled()).thenReturn(true);
+        when(build.executeIn(anyString(), eq("cycle-observe"), contains("GadgetTestValueObservation"))).thenAnswer(call -> {
+            var tree = Path.of(call.getArgument(0, String.class));
+            assertThat(tree.resolve("src/test/java/shop/GadgetTestValueObservation.java")).exists();
+            assertThat(live.resolve("GadgetTestValueObservation.java")).doesNotExist();
+            return BuildOutcome.skipped("fixture");
+        });
+        var probe = new ValueObservationProbe(build);
+        probe.setFileBasePath(project.toString());
+        org.springframework.test.util.ReflectionTestUtils.setField(probe, "isolateProbe", true);
+        var finding = new EntryPointAssertions.Finding("Gadget", "describe",
+                List.of("GadgetTest.describeReturnsNonEmptyString"), java.util.Set.of());
+
+        probe.observe(Map.of("Gadget.describe", finding), Map.of("src/test/java/shop/GadgetTest.java", TEST), "cycle");
+
+        verify(build).executeIn(anyString(), eq("cycle-observe"), anyString());
+        verify(build, never()).execute(anyString(), anyString(), anyString());
     }
 
     @Test

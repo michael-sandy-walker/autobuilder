@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.walpro.autobuilder.controller.FileController;
 import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
@@ -8,11 +9,15 @@ import com.walpro.autobuilder.core.build.TestBuildToolRegistry;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalType;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
+import com.walpro.autobuilder.kernel.domain.content.ContentId;
+import com.walpro.autobuilder.kernel.domain.content.ContentReference;
+import com.walpro.autobuilder.kernel.domain.integration.Integration;
 import com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus;
-import com.walpro.autobuilder.kernel.event.integration.IntegrationStarted;
 import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
 import com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson;
+import com.walpro.autobuilder.kernel.port.ContentStore;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.util.HashingUtils;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,12 +25,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -83,33 +90,56 @@ class KernelArtifactPublisherTest {
     }
 
     @Test
+    void directFileEndpointsCannotChangeThePublishedTree() throws Exception {
+        var controller = new FileController(files);
+        org.springframework.test.util.ReflectionTestUtils.setField(controller, "kernelPublisher", publisher(kernel));
+        Files.createSymbolicLink(project.resolve("alias"), live);
+
+        assertThatThrownBy(() -> controller.write("output/a.txt", "unverified"))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("409");
+        assertThatThrownBy(() -> controller.delete("alias/a.txt"))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("409");
+        assertThatThrownBy(() -> controller.uploadFile(new org.springframework.mock.web.MockMultipartFile(
+                "file", "a.txt", "text/plain", new byte[]{1}), "alias/subdirectory/new.txt"))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("409");
+        controller.write("meta/operator-note.txt", "allowed");
+
+        assertThat(live.resolve("a.txt")).hasContent("original");
+        assertThat(live.resolve("subdirectory")).doesNotExist();
+        assertThat(project.resolve("meta/operator-note.txt")).hasContent("allowed");
+    }
+
+    @Test
     void reopensAnInterruptedReservationAndRestoresOnlyItsRecordedBaseline() throws Exception {
         var proof = proof();
         var oldRevisions = kernel.view().publishedRevisions();
         publisher(kernel).publishRepair(live, proof);
-        // Recreate the durable journal cut and filesystem image of a worker killed after its first write.
-        var journal = kernel.journal();
-        var events = journal.parse(journal.readBytes());
-        var start = events.stream().filter(event -> event.payload() instanceof IntegrationStarted).findFirst().orElseThrow();
-        Files.write(project.resolve(LegacyProjectKernel.JOURNAL_PATH), KernelPersistenceJson.createMapper()
-                .writeValueAsBytes(events.subList(0, Math.toIntExact(start.sequence()))));
+        keepJournalThrough("IntegrationStarted");
+        Files.writeString(live.resolve("a.txt"), "original");
         Files.delete(live.resolve("b.txt"));
         Files.writeString(live.resolve("z.txt"), "remove");
 
-        var reopened = new LegacyProjectKernel(files, roles, LegacyKernelIdentity.identityOf(files));
+        // The worker writes the first reserved artifact and exits without unwinding the publisher.
+        var executable = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        var classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        var worker = new ProcessBuilder(executable, "-cp", classpath, InterruptedWriter.class.getName(), project.toString())
+                .redirectErrorStream(true).redirectOutput(project.resolve("worker.log").toFile()).start();
+        try {
+            assertThat(worker.waitFor(20, TimeUnit.SECONDS)).isTrue();
+            assertThat(worker.exitValue()).withFailMessage("Worker output: %s", Files.readString(project.resolve("worker.log")))
+                    .isEqualTo(86);
+        } finally {
+            if (worker.isAlive()) worker.destroyForcibly();
+        }
+        assertThat(live.resolve("a.txt")).hasContent("edited");
+        assertThat(live.resolve("b.txt")).doesNotExist();
+        assertThat(live.resolve("z.txt")).hasContent("remove");
+
+        var reopened = reopen();
         var reserved = reopened.view().state().integrations().values().iterator().next();
         assertThat(reserved.status()).isEqualTo(IntegrationStatus.IN_PROGRESS);
         assertThat(reopened.view().state().reservations()).hasSize(3);
-        var base = new HashMap<com.walpro.autobuilder.kernel.domain.artifact.ArtifactId, ArtifactRevision>();
-        var tokens = new HashMap<com.walpro.autobuilder.kernel.domain.artifact.ArtifactId, Long>();
-        for (var reservation : reserved.reservations()) {
-            tokens.put(reservation.artifactId(), reservation.fencingToken());
-            if (reservation.expectedBaseVersion().isPresent()) {
-                base.put(reservation.artifactId(), oldRevisions.get(reservation.artifactId()));
-            }
-        }
-        var oldRequest = new FencedTreePublisher.WriteRequest(reserved.id(),
-                reserved.reservations().getFirst().reservedFor(), tokens, base);
+        var oldRequest = request(reserved, oldRevisions);
         publisher(reopened).recover();
 
         assertThat(CompileProbeWorkspace.inputDigests(live, roles)).isEqualTo(proof.baseline());
@@ -118,6 +148,74 @@ class KernelArtifactPublisherTest {
         assertThatThrownBy(() -> new FencedTreePublisher(live, new FileEventJournal(project.resolve(LegacyProjectKernel.JOURNAL_PATH)),
                 KernelSnapshot.empty(), reopened.contentStore(), Clock.systemUTC()).publish(oldRequest))
                 .isInstanceOf(IOException.class).hasMessageContaining("does not permit");
+    }
+
+    @Test
+    void restartVerifiesACommittedWriteWithoutRevertingIt() throws Exception {
+        var proof = proof();
+        publisher(kernel).publishRepair(live, proof);
+        keepJournalThrough("IntegrationCompleted");
+
+        var reopened = reopen();
+        assertThat(reopened.view().state().integrations().values()).extracting(Integration::status)
+                .containsExactly(IntegrationStatus.APPLIED);
+        publisher(reopened).recover();
+        assertThat(reopened.view().state().integrations().values()).extracting(Integration::status)
+                .containsExactly(IntegrationStatus.VERIFIED);
+        assertThat(CompileProbeWorkspace.inputDigests(live, roles)).isEqualTo(proof.inputs());
+    }
+
+    private LegacyProjectKernel reopen() {
+        return new LegacyProjectKernel(files, roles, LegacyKernelIdentity.identityOf(files));
+    }
+
+    private void keepJournalThrough(String eventType) throws IOException {
+        var journal = kernel.journal();
+        var events = journal.parse(journal.readBytes());
+        var last = events.stream().filter(event -> event.eventType().equals(eventType)).findFirst().orElseThrow();
+        Files.write(project.resolve(LegacyProjectKernel.JOURNAL_PATH), KernelPersistenceJson.createMapper()
+                .writeValueAsBytes(events.subList(0, Math.toIntExact(last.sequence()))));
+    }
+
+    private static FencedTreePublisher.WriteRequest request(Integration integration, Map<ArtifactId, ArtifactRevision> revisions) {
+        var baselines = new HashMap<ArtifactId, ArtifactRevision>();
+        var tokens = new HashMap<ArtifactId, Long>();
+        for (var reservation : integration.reservations()) {
+            tokens.put(reservation.artifactId(), reservation.fencingToken());
+            if (reservation.expectedBaseVersion().isPresent()) {
+                baselines.put(reservation.artifactId(), revisions.get(reservation.artifactId()));
+            }
+        }
+        return new FencedTreePublisher.WriteRequest(integration.id(),
+                integration.reservations().getFirst().reservedFor(), tokens, baselines);
+    }
+
+    public static final class InterruptedWriter {
+        public static void main(String[] args) throws Exception {
+            var root = Path.of(args[0]);
+            var files = new FileService(root.toString(), new ObjectMapper());
+            var project = new LegacyProjectKernel(files);
+            var view = project.view();
+            var integration = view.state().integrations().values().iterator().next();
+            var store = project.contentStore();
+            ContentStore stopAtSecondWrite = new ContentStore() {
+                public ContentReference store(InputStream content, String mediaType) {
+                    return store.store(content, mediaType);
+                }
+
+                public InputStream retrieve(ContentId id) {
+                    if (id.value().value().equals(HashingUtils.hashSha256("added"))) Runtime.getRuntime().halt(86);
+                    return store.retrieve(id);
+                }
+
+                public boolean exists(ContentId id) {
+                    return store.exists(id);
+                }
+            };
+            new FencedTreePublisher(root.resolve("output"), project.journal(),
+                    KernelSnapshot.empty(), stopAtSecondWrite, Clock.systemUTC())
+                    .publish(request(integration, view.publishedRevisions()));
+        }
     }
 
     private KernelArtifactPublisher publisher(LegacyProjectKernel projectKernel) {

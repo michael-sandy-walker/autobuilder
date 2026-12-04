@@ -115,9 +115,6 @@ public class MergeAgent implements ExecutionAgent {
     @Value("#{${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
     private boolean stageMerges;
 
-    @Value("#{${autobuilder.kernel.require-merge-verdicts:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
-    private boolean requireJournalVerdicts;
-
     /** T5-H: optional behaviour trace logger. */
     @Setter
     @Autowired(required = false)
@@ -159,10 +156,6 @@ public class MergeAgent implements ExecutionAgent {
     }
 
     public CycleContextData mergeCompletedBranch(CycleContextData context) throws IOException {
-        if (requireJournalVerdicts && (!stageMerges || kernelMergeObserver == null)) {
-            log.warn("Journal verdicts require staged merge observation; skipping merge");
-            return context.withMerged(false).revokeWindow("merge");
-        }
         // T1-BP: defensive guard — eligibility explainer already blocks this path, but guard here
         // as a safety net in case MergeAgent is invoked directly (e.g. tests or future call sites).
         if (context.currentSubGoalId() == null || context.currentSubGoalId().isBlank()) {
@@ -183,13 +176,18 @@ public class MergeAgent implements ExecutionAgent {
         }
 
         String cycleId = context.cycleName();
-
-        if (!requireJournalVerdicts && cycleMergeTracker.isAlreadyMerged(cycleId)) {
+        boolean journalDriven = stageMerges && fileVariantCollector.selectsJournalCandidates();
+        if (!journalDriven && cycleMergeTracker.isAlreadyMerged(cycleId)) {
             log.debug("Skipping merge — cycle {} already marked as merged", cycleId);
             return context;
         }
+        if (journalDriven && kernelMergeObserver == null
+                || !stageMerges && fileVariantCollector.selectsJournalCandidates()) {
+            log.warn("Journal verdicts require staged merge observation; skipping merge");
+            return context.withMerged(false).revokeWindow("merge");
+        }
 
-        var journalSelection = requireJournalVerdicts ? fileVariantCollector.journalCandidates(context) : null;
+        var journalSelection = journalDriven ? fileVariantCollector.journalCandidates(context) : null;
         var staged = stageMerges ? new StagedMergeAttempt() : null;
         Set<String> legacySelection = Set.of();
         String evaluatedMutation = context.evolutionRanThisCycle() ? "mutations/" + cycleId : context.mutationPath();
@@ -489,7 +487,7 @@ public class MergeAgent implements ExecutionAgent {
                 gateInputs = CompileProbeWorkspace.inputDigests(workspace.directory(), fileRoleClassifier);
                 var recorded = kernelMergeObserver.recordManifest(kernelStaged, baselineInputs, gateInputs,
                         contributingVariants, contributingDeletions);
-                if (requireJournalVerdicts && !recorded.fullyMatched()) {
+                if (journalSelection != null && !recorded.fullyMatched()) {
                     log.info("Leaving staged merge {} pending without matching journal verdicts", cycleId);
                     return context.withMerged(false).revokeWindow("merge");
                 }
@@ -626,7 +624,7 @@ public class MergeAgent implements ExecutionAgent {
                 if (workspace != null) {
                     verifyInputs(fileService.resolveSecurePath(outputPath), baselineInputs,
                             "Published inputs changed while staging merge");
-                    if (requireJournalVerdicts && kernelPublisher == null
+                    if (journalSelection != null && kernelPublisher == null
                             && !kernelMergeObserver.recordJournalVerdicts(kernelStaged, stagedManifest)) {
                         log.info("Leaving staged merge {} pending after journal verdicts changed", cycleId);
                         return context.withMerged(false).revokeWindow("merge");

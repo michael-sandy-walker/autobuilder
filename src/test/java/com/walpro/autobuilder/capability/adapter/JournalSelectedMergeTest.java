@@ -114,8 +114,9 @@ class JournalSelectedMergeTest {
     @Test
     void fencedMergeVerifiesTheAcceptedMutationInTheSameCycle() throws Exception {
         var fixture = fixture(BuildResult.COMPILE_OK);
-        ReflectionTestUtils.setField(fixture.agent(), "kernelPublisher", new KernelArtifactPublisher(
-                fixture.kernel(), fixture.files(), TestBuildToolRegistry.classifier(), new LegacyJournalContributors(fixture.kernel())));
+        var publisher = new KernelArtifactPublisher(fixture.kernel(), fixture.files(), TestBuildToolRegistry.classifier(),
+                new LegacyJournalContributors(fixture.kernel()));
+        ReflectionTestUtils.setField(fixture.agent(), "kernelPublisher", publisher);
 
         assertThat(fixture.agent().mergeCompletedBranch(context("merge-1")).merged()).isTrue();
 
@@ -129,6 +130,17 @@ class JournalSelectedMergeTest {
                 .containsSubsequence("MutationAccepted", "IntegrationStarted", "IntegrationCompleted", "IntegrationVerified")
                 .doesNotContain("LegacyMergePublished");
         assertThat(project.resolve("output/Ledger.txt")).hasContent("candidate");
+
+        // Simulate a restart after verification committed but before the legacy metadata was updated.
+        var snapshots = new MutationSnapshotService(fixture.files(), new ObjectMapper().findAndRegisterModules());
+        snapshots.writeMutationMeta(context("cycle").withMutationState(MutationAcceptanceState.REJECTED));
+        var projections = mock(org.springframework.beans.factory.ObjectProvider.class);
+        when(projections.getIfAvailable()).thenReturn(snapshots);
+        ReflectionTestUtils.setField(publisher, "mutationSnapshots", projections);
+        publisher.recover();
+        var projection = snapshots.readMutationMeta("mutations/cycle/meta.json");
+        assertThat(projection.merged()).isTrue();
+        assertThat(projection.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
     }
 
     @ParameterizedTest
@@ -258,7 +270,6 @@ class JournalSelectedMergeTest {
                 new BlockerSubgoalInjector(goals, errors, files, classifier), rollback, snapshots,
                 probe, errors, fragmentation, classifier);
         ReflectionTestUtils.setField(agent, "stageMerges", true);
-        ReflectionTestUtils.setField(agent, "requireJournalVerdicts", true);
         ReflectionTestUtils.setField(agent, "kernelMergeObserver", merges);
         return new Fixture(kernel, collector, agent, processor, goals, files, new MutationId(candidate.id()));
     }

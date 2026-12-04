@@ -169,8 +169,8 @@ public class EvaluationAgent implements ExecutionAgent {
 
     private static final String AGENT_ID = "StaticEvaluationAgent";
 
-    @Value("#{${autobuilder.kernel.require-merge-verdicts:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
-    private boolean requireJournalVerdicts;
+    @Autowired(required = false)
+    private com.walpro.autobuilder.core.service.merge.FileVariantCollector mergeCandidates;
 
     @Value("#{${autobuilder.build.isolate-evaluation-probes:false} or ${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
     private boolean isolateEvaluationProbes;
@@ -670,6 +670,14 @@ public class EvaluationAgent implements ExecutionAgent {
                 && kernelEvaluationObserver.recordDecision(kernelCandidate, inWorkspace(context, workspace), probeResult,
                 evaluatorWritten, negotiationResult.allOpinions(), result.mutationState(), testProgress.delta(),
                 originatingGate.observation());
+        boolean journalDriven = mergeCandidates != null && mergeCandidates.selectsJournalCandidates();
+        if (journalDriven && mergeCandidates.usesFencedPublication()) {
+            var state = journalAccepted ? MutationAcceptanceState.ACCEPTED : MutationAcceptanceState.REJECTED;
+            finalOutcome = new EvaluationOutcome(finalOutcome.score(), state, finalOutcome.goalProgress(),
+                    finalOutcome.feedbackMessage(), finalOutcome.recommendation());
+            negotiationResult = new NegotiationResult(finalOutcome, negotiationResult.criticalOpinions(), negotiationResult.allOpinions());
+            context = context.withMutationState(state).withEvaluationOutcome(finalOutcome).withLastEvaluationOutcome(finalOutcome);
+        }
 
         // T1-DC: emit ROLE_MERGE on ACCEPTED so the merge agent in the signal-driven loop
         // can run inline this cycle, before the planner can disturb the active subgoal pointer.
@@ -677,7 +685,7 @@ public class EvaluationAgent implements ExecutionAgent {
         // it is no longer the right "undo" target once the merge is about to commit. Without this
         // clear, the next REJECTED cycle's rollback path could fire against this stale snapshot
         // and undo files that were ACCEPTED in this cycle.
-        if (requireJournalVerdicts ? journalAccepted : result.mutationState() == MutationAcceptanceState.ACCEPTED) {
+        if (journalDriven ? journalAccepted : result.mutationState() == MutationAcceptanceState.ACCEPTED) {
             // T4-BZ-4: same-cycle merge window (decay-equivalent 1.0 → validity 1, dies at tick).
             context = context.grantWindow(
                             com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 1.0, 1.0, "evaluation-accepted"))

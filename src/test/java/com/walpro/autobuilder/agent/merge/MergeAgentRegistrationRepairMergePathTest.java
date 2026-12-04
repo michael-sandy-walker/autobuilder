@@ -180,7 +180,7 @@ class MergeAgentRegistrationRepairMergePathTest {
                     new LegacyMergeObserver(fileService, new LegacyCandidateObserver(fileService)));
         }
         if (mode == MergeMode.JOURNAL_REQUIRED) {
-            ReflectionTestUtils.setField(agent, "requireJournalVerdicts", true);
+            ReflectionTestUtils.setField(collector, "requireJournalVerdicts", true);
         }
         // T4-DR: the repair now lives in its own home so the start-of-run pass can call it too.
         // Wired here with the REAL FileService, because what this test exists to prove is which

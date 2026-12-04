@@ -4,6 +4,7 @@ import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
+import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.kernel.KernelSubmissionService;
@@ -49,6 +50,7 @@ import com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus;
 import com.walpro.autobuilder.kernel.domain.integration.IntegrationVerification;
 import com.walpro.autobuilder.kernel.domain.integration.VerifiedExecutionReceipt;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
+import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
 import com.walpro.autobuilder.kernel.domain.policy.RegisteredPolicyEngine;
 import com.walpro.autobuilder.kernel.event.DomainEvent;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
@@ -67,12 +69,16 @@ import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
 import com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.util.HashingUtils;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -91,6 +97,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** Publishes a tree that passed its staged gate and recovers abandoned reservations on reopen. */
 @Component
+@Slf4j
 @ConditionalOnProperty(name = "autobuilder.kernel.fenced-publication-enabled", havingValue = "true")
 public final class KernelArtifactPublisher {
     private static final Permission EXECUTE = new Permission("autobuilder", "execute-publication");
@@ -106,6 +113,10 @@ public final class KernelArtifactPublisher {
     private final LegacyJournalContributors contributors;
     private final Clock clock = Clock.systemUTC();
     private final com.fasterxml.jackson.databind.ObjectMapper json = KernelPersistenceJson.createMapper();
+    private final Set<String> projectedCycles = new HashSet<>();
+
+    @Autowired(required = false)
+    private ObjectProvider<MutationSnapshotService> mutationSnapshots;
 
     public KernelArtifactPublisher(LegacyProjectKernel project, FileService files, FileRoleClassifier roles,
                                    LegacyJournalContributors contributors) {
@@ -154,6 +165,22 @@ public final class KernelArtifactPublisher {
         return !project.journal().readAfter(0, 1).isEmpty();
     }
 
+    public boolean hasUnverifiedPublication() throws IOException {
+        return hasJournal() && project.view().state().integrations().values().stream().anyMatch(KernelArtifactPublisher::pending);
+    }
+
+    public boolean ownsPublishedPath(String path) throws IOException {
+        if (path == null || !hasJournal()) return false;
+        var target = files.resolveSecurePath(path);
+        var output = files.resolveSecurePath("output");
+        if (target.startsWith(output)) return true;
+        // An existing parent can be an alias into output even when the file is new.
+        for (var ancestor = target; ancestor != null; ancestor = ancestor.getParent()) {
+            if (Files.exists(ancestor)) return ancestor.toRealPath().startsWith(output);
+        }
+        return false;
+    }
+
     public void initialize(GoalEntity root, String specification, List<GoalEntity> goals) throws IOException {
         if (root != null && specification != null && !specification.isBlank()) {
             project.open(root.getId(), specification, goals);
@@ -173,8 +200,26 @@ public final class KernelArtifactPublisher {
                     default -> { }
                 }
             }
+            projectVerifiedMutations(project.view());
             return null;
         });
+    }
+
+    private void projectVerifiedMutations(LegacyJournalView view) {
+        if (mutationSnapshots == null) return;
+        var snapshots = mutationSnapshots.getIfAvailable();
+        if (snapshots == null) return;
+        for (var observation : view.observations().values()) {
+            var mutation = view.state().mutations().get(observation.proposal().id());
+            String cycle = observation.legacyCycle();
+            if (mutation.status() != MutationStatus.VERIFIED || projectedCycles.contains(cycle)) continue;
+            try {
+                snapshots.projectVerifiedMutation(cycle);
+                projectedCycles.add(cycle);
+            } catch (IOException e) {
+                log.warn("Could not project verified mutation {}: {}", cycle, e.toString());
+            }
+        }
     }
 
     private record StagedBuild(String gate, BuildOutcome build, Map<String, String> baseline, Map<String, String> inputs,
@@ -236,10 +281,9 @@ public final class KernelArtifactPublisher {
         private void publish(IntegrationId id, VerifiedTree tree, Set<MutationId> accepted) throws IOException {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Interrupted before publication");
             var view = project.view();
-            if (view.state().integrations().values().stream().anyMatch(i -> switch (i.status()) {
-                case IN_PROGRESS, RECOVERY_REQUIRED, APPLIED -> true;
-                default -> false;
-            })) throw new IOException("A previous publication requires recovery");
+            if (view.state().integrations().values().stream().anyMatch(KernelArtifactPublisher::pending)) {
+                throw new IOException("A previous publication requires recovery");
+            }
             var build = capture(tree, view);
             var evidence = evidence(id, STAGED, build.changes(), build);
             appendEvidence(evidence);
@@ -434,6 +478,13 @@ public final class KernelArtifactPublisher {
 
     private static EvidenceId evidenceId(IntegrationId integration, EvidenceType type) {
         return new EvidenceId(scopedId(integration.value(), "evidence", type.name()));
+    }
+
+    private static boolean pending(Integration integration) {
+        return switch (integration.status()) {
+            case IN_PROGRESS, RECOVERY_REQUIRED, APPLIED -> true;
+            default -> false;
+        };
     }
 
     @FunctionalInterface

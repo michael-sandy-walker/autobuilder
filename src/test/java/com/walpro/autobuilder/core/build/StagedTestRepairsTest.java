@@ -161,6 +161,28 @@ class StagedTestRepairsTest {
         verify(builds, never()).execute(anyString(), anyString(), anyString());
     }
 
+    @Test
+    void kernelModePlacesClaimTestsInACopyEvenWhenThereIsNothingToRestore() throws Exception {
+        var gate = new TestRunGate(true, "test", builds);
+        gate.setFileBasePath(project.toString());
+        gate.setStagedTests(staged);
+        org.springframework.test.util.ReflectionTestUtils.setField(gate, "isolateLiveSuite", true);
+        var claims = new ClaimTests(project.toString());
+        claims.write("ClaimTest.java", "kept test");
+        gate.setClaimTests(claims);
+        when(builds.executeIn(anyString(), eq("cycle"), eq("test"))).thenAnswer(call -> {
+            var tree = Path.of(call.getArgument(0, String.class));
+            assertThat(tree.resolve("src/test/java/ClaimTest.java")).hasContent("kept test");
+            assertThat(live.resolve("src/test/java/ClaimTest.java")).doesNotExist();
+            return outcome(true, "test", "");
+        });
+
+        assertThat(gate.verifyTestsPass("cycle", true)).isEmpty();
+        verify(builds).executeIn(anyString(), eq("cycle"), eq("test"));
+        verify(builds, never()).execute(anyString(), anyString(), anyString());
+        assertThat(live.resolve("src/test/java/ClaimTest.java")).doesNotExist();
+    }
+
     private TestRunGate restoringGate() {
         var gate = new TestRunGate(true, "test", builds);
         gate.setFileBasePath(project.toString());

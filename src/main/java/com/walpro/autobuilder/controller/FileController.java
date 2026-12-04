@@ -5,6 +5,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -14,7 +16,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
+import com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher;
 import com.walpro.autobuilder.model.FileInfo;
 import com.walpro.autobuilder.core.service.FileService;
 
@@ -27,6 +31,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 public class FileController {
 
     private final FileService fileService;
+
+    @Autowired(required = false)
+    private KernelArtifactPublisher kernelPublisher;
 
     public FileController(FileService fileService) {
         this.fileService = fileService;
@@ -64,6 +71,7 @@ public class FileController {
     })
     @PostMapping("/write")
     public void write(@RequestParam String path, @RequestBody String content) throws IOException {
+        requireDirectWriteAllowed(path);
         fileService.writeFile(path, content);
     }
 
@@ -90,6 +98,7 @@ public class FileController {
     })
     @DeleteMapping("/{path:.+}")
     public ResponseEntity<String> delete(@PathVariable String path) throws IOException {
+        requireDirectWriteAllowed(path);
         fileService.deleteFile(path);
         return ResponseEntity.ok("Deleted: " + path);
     }
@@ -127,7 +136,14 @@ public class FileController {
     	        @RequestParam("file") MultipartFile file,
     	        @RequestParam(value = "path", required = false) String relativePath
     	) throws IOException {
+            requireDirectWriteAllowed(relativePath != null ? relativePath : file.getOriginalFilename());
     	    String savedPath = fileService.saveUploadedFile(file, relativePath);
     	    return ResponseEntity.ok("File uploaded to: " + savedPath);
     	}
+
+    private void requireDirectWriteAllowed(String path) throws IOException {
+        if (kernelPublisher != null && kernelPublisher.ownsPublishedPath(path)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Changes to published artifacts require a kernel integration");
+        }
+    }
 }

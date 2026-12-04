@@ -170,6 +170,16 @@ public class MutationSnapshotService {
         }
     }
 
+    /** Recreates the legacy view of a mutation already verified by the project journal. */
+    public void projectVerifiedMutation(String cycle) throws IOException {
+        var path = fileService.resolveSecurePath("mutations/" + cycle + "/meta.json");
+        if (!fileService.existsResolved(path)) return;
+        var meta = readMutationMetaResolved(path);
+        if (meta != null && (!meta.merged() || meta.mutationState() != MutationAcceptanceState.ACCEPTED)) {
+            writeMutationMeta(meta.withMerged(true).withMutationState(MutationAcceptanceState.ACCEPTED));
+        }
+    }
+
     public CycleContextData writeSnapshot(CycleContextData context) throws IOException {
         String targetDir = "snapshots/" + context.cycleName();
         fileService.copyFolder(context.outputPath().toString(), targetDir);

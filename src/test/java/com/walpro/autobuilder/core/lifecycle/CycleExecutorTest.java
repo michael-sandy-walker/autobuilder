@@ -325,7 +325,7 @@ class CycleExecutorTest {
                 com.walpro.autobuilder.kernel.domain.mutation.MutationId.random(), null,
                 java.util.Map.of("Ledger.txt", "journal content"), java.util.Set.of());
         when(collector.journalCandidates(any())).thenReturn(java.util.Map.of("previous-cycle", carried));
-        org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "requireJournalVerdicts", true);
+        when(collector.selectsJournalCandidates()).thenReturn(true);
         org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "journalVariants", collector);
         when(adaptiveExecutionEngine.tryExecuteRole(eq("merge"), any()))
                 .thenAnswer(inv -> inv.getArgument(1, CycleContextData.class));

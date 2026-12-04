@@ -203,3 +203,32 @@ snapshots, checkpoints, logs, caches, the stuck ledger and the operator's files.
   them yet.
 - The acceptance state is persisted in two places at once (`meta.json` for the merge, the graph for history);
   neither is the kernel's.
+
+## Fenced mode after T4-KJ
+
+Set `autobuilder.kernel.fenced-publication-enabled=true` to select the project journal for mutation verdicts
+and artifact writes. The first open imports the published baseline. Each staged write submits its exact
+change set and gate evidence to `BeginIntegration`. The journal lock stays held through the reserved write,
+receipt check, and `VerifyIntegration`. The verifier reads the published tree independently and binds that
+readback to the committed revision.
+
+| Live path | Behavior with fenced publication enabled |
+|---|---|
+| Merge synthesis, deletions and optional structural repair | One fenced integration owns the final verified changes. |
+| Standalone POM repair, inherited-tree repair, broken-test quarantine and derived-test restoration | The respective staged gate supplies evidence for a standalone repair integration. |
+| Evaluation probes, claim tests and value probes | The probe writes into a disposable copy. |
+| Interrupted publication | On reopen, an in-progress writer is fenced before baseline recovery. An applied publication resumes readback verification. |
+| Checkpoint rewind, file-changing project imports and direct file API writes to `output/` | The legacy operation is refused once the project has a journal. |
+
+New-project bootstrap still establishes the initial tree. Maven output, checkpoints, logs and other operational
+files stay outside the artifact change set. Normal graph history records the committed decision, and recovery
+recreates legacy mutation metadata for verified contributions.
+
+The per-agent `require-merge-verdicts` checks moved into the shared candidate selector. The fenced path skips
+`LegacyMergePublished` and live reconciliation through `LegacyLiveChangeObserved`. The historical event codecs
+and the legacy journal mode remain available for existing archives and comparisons.
+
+Compared with `36ab25d0`, `EvaluationAgent` went from 1,687 to 1,695 lines and retains two probe routes,
+in-place and disposable. `MergeAgent` went from 1,138 to 1,150 lines and has three publication routes across
+configurations, up from two. The two compatibility routes are the in-place and staged legacy publishers.
+Fenced mode selects a single publisher for the verified staged merge.

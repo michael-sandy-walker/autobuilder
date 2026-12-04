@@ -117,6 +117,9 @@ public class ProjectInputService {
     private final ObjectProvider<SeedObligationsGenerator> generator;
     private final InputComparison comparison;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher kernelPublisher;
+
     public ProjectInputService(GoalPlannerService goals, FileService files, AdoptionManifest manifest, TestRunGate testRunGate,
                                CriteriaVerificationService verifier, ObjectProvider<SeedObligationsGenerator> generator,
                                InputComparison comparison) {
@@ -130,6 +133,7 @@ public class ProjectInputService {
     }
 
     public synchronized Report bring(Request r) throws IOException {
+        requireLegacyArtifactWrites();
         if (r.intent() == null || r.intent().isBlank()) throw new IllegalArgumentException("an input needs an intent");
         if (goals.getRootGoal() == null) throw new IllegalStateException("there is no project to bring this into yet");
         try {
@@ -399,6 +403,7 @@ public class ProjectInputService {
         }
         InputEvent open = goals.purpose().event(id);
         if (open == null || !open.open()) throw new IllegalArgumentException("no open conflict: " + id);
+        if (open.heldPath() != null && !InputEvent.FOR_RECEIVING.equals(decision)) requireLegacyArtifactWrites();
         boolean difference = open.heldLine() == null && open.heldPath() == null;
         if (InputEvent.FOR_OWN.equals(decision)) {
             // a base belongs to an own merge of a file both projects have; anywhere else there is nothing to start from
@@ -765,6 +770,7 @@ public class ProjectInputService {
      * import, the project is rewound.
      */
     public synchronized InputEvent cancel(String inputId, String by) throws IOException {
+        requireLegacyArtifactWrites();
         InputEntry input = goals.purpose().ledger().entries().stream().filter(e -> e.id().equals(inputId)).findFirst().orElse(null);
         if (input == null) throw new IllegalArgumentException("no such input: " + inputId);
         if (goals.purpose().ledger().withdrawn(inputId)) throw new IllegalArgumentException("already cancelled: " + inputId);
@@ -806,6 +812,12 @@ public class ProjectInputService {
         InputEvent event = goals.purpose().recordWithdrawal(inputId, by, goals.withdrawGoals(inputId));
         log.warn("T4-EG: pending import {} cancelled by {} -- {} file(s) out, {} restored", inputId, by, placed.size(), restored);
         return event;
+    }
+
+    private void requireLegacyArtifactWrites() throws IOException {
+        if (kernelPublisher != null && kernelPublisher.hasJournal()) {
+            throw new IllegalStateException("File-changing project imports require a kernel integration");
+        }
     }
 
     /** T4-EI: the project's own files an import rewrote, one path a line; their text before it under {@link #RESTORE_DIR}. */

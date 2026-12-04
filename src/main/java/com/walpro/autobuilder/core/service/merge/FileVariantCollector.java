@@ -35,11 +35,22 @@ public class FileVariantCollector {
     @Value("#{${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
     private boolean stageMerges;
 
-    @Value("#{${autobuilder.kernel.require-merge-verdicts:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
+    @Value("${autobuilder.kernel.require-merge-verdicts:false}")
     private boolean requireJournalVerdicts;
+
+    @Value("${autobuilder.kernel.fenced-publication-enabled:false}")
+    private boolean fencedPublication;
 
     @Autowired(required = false)
     private LegacyJournalContributors journalContributors;
+
+    public boolean selectsJournalCandidates() {
+        return requireJournalVerdicts || fencedPublication;
+    }
+
+    public boolean usesFencedPublication() {
+        return fencedPublication;
+    }
 
     public Map<String, LegacyJournalContributors.Pending> journalCandidates(CycleContextData context) {
         if (!stageMerges || journalContributors == null) return Map.of();
@@ -171,7 +182,7 @@ public class FileVariantCollector {
     }
 
     public boolean hasAnyVariant(CycleContextData context) throws IOException {
-        if (requireJournalVerdicts) return !journalCandidates(context).isEmpty();
+        if (selectsJournalCandidates()) return !journalCandidates(context).isEmpty();
         if (stageMerges && !acceptedDeletionOnly(context).isEmpty()) return true;
         Set<String> paths = getAllVariantPaths(context);
         if (paths == null || paths.isEmpty()) {

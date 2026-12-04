@@ -210,13 +210,26 @@ public class TestRunGate {
 
     /** T4-CQ: when the last test run started; its reports are the ones written after this. */
     private volatile long lastRunStartedAt = -1L;
+    private volatile RestoredSuite restoredSuite;
+
+    private record RestoredSuite(Path live, CandidateRun run) {}
+
+    private record CandidateRun(CandidateSuite suite, ClaimTests.Placed claims) {
+        private CandidateRun(CandidateSuite suite) {
+            this(suite, ClaimTests.Placed.none());
+        }
+    }
 
     /**
-     * T4-CQ: the last run's per-test report, while it still describes the tree -- empty once any
-     * source under {@code src} has changed since that run started, or when no run has left a
-     * report. A reader given a stale report would be told the outcome of code that no longer exists.
+     * The last run's per-test report while it still describes the tree. Live runs use source
+     * timestamps. A report from staged restoration is valid while its verified input digests match.
      */
     public Optional<TestRunReport> freshReport() {
+        var restored = restoredSuite;
+        if (restored != null) {
+            var suite = restored.run().suite();
+            return matchesRestoredInputs(restored.live(), suite) ? suite.report() : Optional.empty();
+        }
         if (lastRunTimedOut) return Optional.empty(); // T6-T: the classes that finished are not the suite
         long since = lastRunStartedAt;
         if (since < 0) return Optional.empty();
@@ -290,6 +303,7 @@ public class TestRunGate {
         if (!enabled || !buildExecutor.isEnabled()) {
             return Optional.empty();
         }
+        restoredSuite = null;
         // T6-U: the tests written from the requirements are the framework's; the suite never runs without them.
         if (derivedTestAuthority != null) {
             if (stagedTests == null) derivedTestAuthority.restore();
@@ -304,6 +318,8 @@ public class TestRunGate {
                     lastBlocker = repairFailure.get();
                     return repairFailure;
                 }
+                var restored = restoredSuite;
+                if (restored != null) return recordRestoredSuite(cycleId, restored);
             }
         }
         // T4-AN-2b: a test-required goal with no test sources must not pass on a vacuous build.
@@ -332,11 +348,7 @@ public class TestRunGate {
             }
         }
         lastRunStartedAt = startedAt;
-        log.info("T4-AN-2: test gate result={} (durationMs={})", outcome.result(), outcome.durationMs());
-        if (behaviourLogger != null) {
-            behaviourLogger.buildFixAttempt(cycleId, "test-gate", 0, null, null,
-                    null, List.of(), outcome.result().name(), outcome.durationMs());
-        }
+        logTestRun(cycleId, outcome);
         // T6-T: a suite that did not finish is not a passing one. Ladder-rows run 2026-10-06_11-50-45: a change made
         // one test class loop forever; the run was cut at the timeout, read as "not failing", and the one class that
         // had finished (3 run, 0 failed) was taken for the suite -- the change was merged as better, the closure
@@ -355,13 +367,7 @@ public class TestRunGate {
             lastRunDidNotCompile = false;
             // T4-DY: the suite passes -- an answer to tests that kept failing has done its work and ends. Only a run
             // that passed says so; a skipped one observed nothing.
-            if (outcome.result() == BuildResult.COMPILE_OK && stuckLayer != null) {
-                var layer = stuckLayer.getIfAvailable();
-                if (layer != null) {
-                    layer.buildSucceeded(cycleId);   // T1-HD: the tests ran, so the merged code built
-                    layer.testsPassed(cycleId);
-                }
-            }
+            if (outcome.result() == BuildResult.COMPILE_OK) recordPassingSuite(cycleId);
             return Optional.empty();
         }
         String plain = BuildErrorClassifier.ANSI_ESCAPE.matcher(
@@ -385,6 +391,38 @@ public class TestRunGate {
             return Optional.of(uncompiled);
         }
         String summary = summarise(plain);
+        observeFailingSuite(Path.of(fileBasePath, "output"));
+        // The stderr tail carries names + tally but rarely the failure's root cause (run 6,
+        // 2026-07-03: 'Errors: 4' reached the work item while 'No qualifying bean of type
+        // BookRepository' — the repairable fact — sat only in the per-test reports; the model
+        // churned blind to a T2-CB halt). Surface the deepest recorded cause per failing test.
+        List<String> causes = rootCausesFromReports();
+        if (!causes.isEmpty()) {
+            summary += "; root cause(s): " + String.join(" | ", causes);
+        }
+        summary += failingClaimTests();
+        lastBlocker = summary;
+        return Optional.of(summary);
+    }
+
+    private void logTestRun(String cycleId, BuildOutcome outcome) {
+        log.info("T4-AN-2: test gate result={} (durationMs={})", outcome.result(), outcome.durationMs());
+        if (behaviourLogger != null) {
+            behaviourLogger.buildFixAttempt(cycleId, "test-gate", 0, null, null,
+                    null, List.of(), outcome.result().name(), outcome.durationMs());
+        }
+    }
+
+    private void recordPassingSuite(String cycleId) {
+        if (stuckLayer == null) return;
+        var layer = stuckLayer.getIfAvailable();
+        if (layer != null) {
+            layer.buildSucceeded(cycleId);   // T1-HD: the tests ran, so the merged code built
+            layer.testsPassed(cycleId);
+        }
+    }
+
+    private void observeFailingSuite(Path live) {
         // T4-DY: the same failing tests, run after run, are a stuck case of their own -- judged by
         // ratios over this run, never by a fixed count.
         if (stuckLayer != null) {
@@ -400,41 +438,64 @@ public class TestRunGate {
             }
         }
         if (observedBehaviour != null) {
-            freshReport().ifPresent(r -> observedBehaviour.observe(r.failing(),
-                    ObservedBehaviour.mainDigestOnDisk(Path.of(fileBasePath, "output"))));
+            freshReport().ifPresent(r -> observedBehaviour.observe(r.failing(), ObservedBehaviour.mainDigestOnDisk(live)));
         }
-        // The stderr tail carries names + tally but rarely the failure's root cause (run 6,
-        // 2026-07-03: 'Errors: 4' reached the work item while 'No qualifying bean of type
-        // BookRepository' — the repairable fact — sat only in the per-test reports; the model
-        // churned blind to a T2-CB halt). Surface the deepest recorded cause per failing test.
-        List<String> causes = rootCausesFromReports();
-        if (!causes.isEmpty()) {
-            summary += "; root cause(s): " + String.join(" | ", causes);
+    }
+
+    private Optional<String> recordRestoredSuite(String cycleId, RestoredSuite restored) {
+        var run = restored.run();
+        var suite = run.suite();
+        lastRunStartedAt = -1;
+        lastRunTimedOut = false;
+        lastRunDidNotCompile = false;
+        lastUncompiled = null;
+        claimTestsOfLastRun = run.claims();
+        logTestRun(cycleId, suite.build());
+        if (suite.blocker().isEmpty()) {
+            lastBlocker = null;
+            recordPassingSuite(cycleId);
+            return Optional.empty();
         }
-        summary += failingClaimTests();
+        observeFailingSuite(restored.live());
+        String summary = suite.blocker().orElseThrow() + failingClaimTests();
         lastBlocker = summary;
         return Optional.of(summary);
     }
 
     private Optional<String> verifyDerivedRestoration(String cycleId, boolean testsRequired) {
         var live = Path.of(buildExecutor.resolveWorkingDir(fileBasePath)).toAbsolutePath().normalize();
-        var stagedBlocker = new java.util.concurrent.atomic.AtomicReference<String>();
+        var stagedRun = new java.util.concurrent.atomic.AtomicReference<CandidateRun>();
         try {
             boolean verified = stagedTests.verifyAndPublish(live, cycleId, "derived-test-restoration",
                     derivedTestAuthority::restoreInto, tree -> {
-                        var suite = runRestoredCandidate(tree, cycleId, testsRequired, null);
-                        suite.blocker().ifPresent(stagedBlocker::set);
+                        var run = runRestoredCandidate(tree, cycleId, testsRequired, stagedTests.roles());
+                        stagedRun.set(run);
+                        var suite = run.suite();
+                        if (suite.verifiedInputs().isEmpty()) return null;
                         // A fresh test report proves compilation even when the restored test refutes the code.
                         return suite.build().result() == BuildResult.COMPILE_OK
                                 || suite.build().result() == BuildResult.COMPILE_ERROR && suite.report().isPresent()
                                 ? suite.build() : null;
                     }, tree -> {});
-            if (verified) return Optional.ofNullable(stagedBlocker.get());
+            if (verified) {
+                var run = stagedRun.get();
+                if (run == null) return Optional.empty(); // there was nothing to restore
+                if (!matchesRestoredInputs(live, run.suite())) {
+                    return Optional.of("The published test inputs changed after derived-test restoration");
+                }
+                restoredSuite = new RestoredSuite(live, run);
+                return Optional.empty();
+            }
         } catch (java.io.IOException | RuntimeException e) {
             log.warn("Could not verify or publish derived-test restoration: {}", e.toString());
         }
-        return Optional.ofNullable(stagedBlocker.get())
+        return Optional.ofNullable(stagedRun.get()).flatMap(run -> run.suite().blocker())
                 .or(() -> Optional.of("The required derived tests could not be restored and verified"));
+    }
+
+    private boolean matchesRestoredInputs(Path live, CandidateSuite suite) {
+        return !suite.verifiedInputs().isEmpty()
+                && suite.verifiedInputs().equals(candidateInputDigests(live, stagedTests.roles()));
     }
 
     /**
@@ -456,29 +517,31 @@ public class TestRunGate {
         } catch (UnsupportedOperationException | java.io.UncheckedIOException e) {
             return CandidateSuite.abstained(e.getMessage());
         }
-        return runRestoredCandidate(root, cycleId, testsRequired, roles);
+        return runRestoredCandidate(root, cycleId, testsRequired, roles).suite();
     }
 
-    private CandidateSuite runRestoredCandidate(Path root, String cycleId, boolean testsRequired,
-                                                FileRoleClassifier roles) {
+    private CandidateRun runRestoredCandidate(Path root, String cycleId, boolean testsRequired,
+                                               FileRoleClassifier roles) {
         if (testsRequired && !testSourcesPresent(root)) {
-            return new CandidateSuite(BuildOutcome.skipped("required test sources absent"), Optional.empty(),
-                    Optional.of("the goal requires automated tests but none were authored"), Set.of());
+            return new CandidateRun(new CandidateSuite(BuildOutcome.skipped("required test sources absent"), Optional.empty(),
+                    Optional.of("the goal requires automated tests but none were authored"), Set.of()));
         }
 
         long startedAt = System.currentTimeMillis();
         BuildOutcome outcome;
+        ClaimTests.Placed claims;
         Map<String, String> verifiedInputs = Map.of();
         Map<String, String> placedInputs = Map.of();
         try (var services = serviceContainers == null ? com.walpro.autobuilder.core.services.ServiceContainers.Started.none()
                 : serviceContainers.startFresh(root)) {
             if (services.failed()) {
-                return CandidateSuite.abstained("required services unavailable");
+                return new CandidateRun(CandidateSuite.abstained("required services unavailable"));
             }
             try (ClaimTests.Placed placed = claimTests == null ? ClaimTests.Placed.none()
                     : claimTests.placeBesideCandidate(root)) {
                 var inputs = candidateInputDigests(root, roles);
                 outcome = buildExecutor.executeIn(root.toString(), cycleId, testCommand);
+                claims = placed;
                 if (!inputs.isEmpty() && inputs.equals(candidateInputDigests(root, roles))) {
                     var persistent = new java.util.TreeMap<>(inputs);
                     var temporary = new java.util.TreeMap<String, String>();
@@ -491,7 +554,8 @@ public class TestRunGate {
                 }
             }
         }
-        return interpretCandidateSuite(root, startedAt, outcome).withInputs(verifiedInputs, placedInputs);
+        var suite = interpretCandidateSuite(root, startedAt, outcome).withInputs(verifiedInputs, placedInputs);
+        return new CandidateRun(suite, claims);
     }
 
     private Map<String, String> candidateInputDigests(Path root, FileRoleClassifier roles) {

@@ -24,6 +24,10 @@ class StagedTestTree {
     private final LegacyMergeObserver observer;
     private final MergeRollbackService publisher;
 
+    FileRoleClassifier roles() {
+        return roles;
+    }
+
     @FunctionalInterface
     interface Edit {
         void apply(Path tree) throws IOException;

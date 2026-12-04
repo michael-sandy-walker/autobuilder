@@ -6,6 +6,7 @@ import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.service.FileService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -97,10 +98,80 @@ class StagedTestRepairsTest {
             }
             return outcome(false, "test", testRan ? "Tests run: 1, Failures: 1" : TEST + ":[1,1] cannot find symbol");
         });
-        assertThat(gate.verifyTestsPass("cycle", true)).isPresent();
+        assertThat(gate.runOnTree("cycle", true)).isPresent();
         assertThat(live.resolve(TEST)).hasContent(testRan ? "restored" : "old");
+        assertThat(gate.freshReport().isPresent()).isEqualTo(testRan);
+        if (testRan) assertThat(gate.treeTests()).isEqualTo(TestRunGate.TreeTests.RAN);
         verify(authority, never()).restore();
         verify(builds, never()).execute(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void passingRestorationUsesItsStagedReportUntilAPublishedInputChanges() throws Exception {
+        var gate = restoringGate();
+        var buildInput = Files.writeString(live.resolve("settings.txt"), "baseline input");
+        when(builds.executeIn(anyString(), eq("cycle"), eq("test"))).thenAnswer(call -> {
+            var tree = Path.of(call.getArgument(0, String.class));
+            assertThat(tree.resolve(TEST)).hasContent("restored");
+            assertThat(live.resolve(TEST)).hasContent("old");
+            var reports = Files.createDirectories(tree.resolve("target/surefire-reports"));
+            var report = Files.writeString(reports.resolve("TEST-AcceptedTest.xml"), """
+                    <testsuite name="AcceptedTest" tests="1" failures="0" errors="0" skipped="0">
+                      <testcase classname="AcceptedTest" name="checksValue"/>
+                    </testsuite>
+                    """);
+            Files.setLastModifiedTime(report, java.nio.file.attribute.FileTime.from(java.time.Instant.now().plusSeconds(2)));
+            return outcome(true, "test", "");
+        });
+
+        assertThat(gate.runOnTree("cycle", true)).isEmpty();
+        assertThat(live.resolve(TEST)).hasContent("restored");
+        assertThat(gate.freshReport()).hasValueSatisfying(report -> assertThat(report.run()).isEqualTo(1));
+        assertThat(gate.treeTests()).isEqualTo(TestRunGate.TreeTests.RAN);
+        verify(builds).executeIn(anyString(), eq("cycle"), eq("test"));
+        verify(builds, never()).execute(anyString(), anyString(), anyString());
+
+        Files.writeString(buildInput, "a different input");
+        assertThat(gate.freshReport()).isEmpty();
+
+        when(builds.execute(project.toString(), "next", "test")).thenReturn(outcome(true, "test", ""));
+        assertThat(gate.verifyTestsPass("next", true)).isEmpty();
+        verify(builds).execute(project.toString(), "next", "test");
+        verify(builds, never()).executeIn(anyString(), eq("next"), anyString());
+    }
+
+    @Test
+    void aChangedClaimTestInvalidatesRestorationEvidenceEvenAfterItsCleanup() throws Exception {
+        var gate = restoringGate();
+        var claims = new ClaimTests(project.toString());
+        claims.write("ClaimTest.java", "kept test");
+        gate.setClaimTests(claims);
+        when(builds.executeIn(anyString(), eq("cycle"), eq("test"))).thenAnswer(call -> {
+            var tree = Path.of(call.getArgument(0, String.class));
+            var claim = tree.resolve("src/test/java/ClaimTest.java");
+            assertThat(claim).hasContent("kept test");
+            Files.writeString(claim, "changed during the run");
+            return outcome(true, "test", "");
+        });
+
+        assertThat(gate.verifyTestsPass("cycle", true)).isPresent();
+        assertThat(live.resolve(TEST)).hasContent("old");
+        assertThat(live.resolve("src/test/java/ClaimTest.java")).doesNotExist();
+        assertThat(gate.freshReport()).isEmpty();
+        verify(builds, never()).execute(anyString(), anyString(), anyString());
+    }
+
+    private TestRunGate restoringGate() {
+        var gate = new TestRunGate(true, "test", builds);
+        gate.setFileBasePath(project.toString());
+        gate.setStagedTests(staged);
+        var authority = mock(DerivedTestAuthority.class);
+        doAnswer(call -> {
+            Files.writeString(call.getArgument(0, Path.class).resolve(TEST), "restored");
+            return null;
+        }).when(authority).restoreInto(any());
+        gate.setDerivedTestAuthority(authority);
+        return gate;
     }
 
     private static BuildOutcome outcome(boolean succeeds, String command, String stderr) {

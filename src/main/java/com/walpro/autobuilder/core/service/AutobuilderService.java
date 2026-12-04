@@ -909,8 +909,13 @@ public class AutobuilderService implements CheckpointableState {
         // exactly as it was left (continueProject).
         boolean treeCleared = false;
         if (mode == StartMode.CONTINUE_LINEAGE) {
-            if (kernelPublisher != null && kernelPublisher.hasJournal()) kernelPublisher.recover();
-            else continueProject();
+            if (kernelPublisher != null && kernelPublisher.hasJournal()) {
+                kernelPublisher.recover();
+                goalPlannerService.recoverJournalGoals();
+                goalPlannerService.regroundActiveSubgoalsForResume("Resumed kernel lineage");
+            } else {
+                continueProject();
+            }
         } else if (mode.discardsTheTree() && autobuilderConfig.isResetOnStart()) {
             log.warn("Autobuilder system reset triggered via config (AutobuilderService)");
             systemResetConfig.resetSystem();

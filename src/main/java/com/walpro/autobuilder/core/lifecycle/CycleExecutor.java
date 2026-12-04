@@ -163,9 +163,12 @@ public class CycleExecutor implements CheckpointableState {
 
         if (kernelPublisher != null) {
             try {
-                kernelPublisher.recover();
+                if (kernelPublisher.hasJournal()) {
+                    kernelPublisher.recover();
+                    goalPlannerService.recoverJournalGoals();
+                }
             } catch (java.io.IOException e) {
-                throw new java.io.UncheckedIOException("The project must recover its publication before cycling", e);
+                throw new java.io.UncheckedIOException("The project must recover its journal projections before cycling", e);
             }
         }
         goalPlannerService.setCurrentCycleContext(context);
@@ -716,25 +719,22 @@ public class CycleExecutor implements CheckpointableState {
             }
         }
 
-        // T3-BK: graduation — inject one micro-subgoal per structurally-stuck unmet criterion before
-        // marking the parent FULFILLED so progress is banked and the system moves forward.
+        GoalProgressApplicationResult applied = null;
+        // Graduation carries structurally stuck criteria into separate work items.
         if (decision.graduated()) {
             log.info("T3-BK: graduation triggered for subGoalId={}. Injecting {} micro-subgoal(s) for unmet criteria: {}",
                     subGoalId, decision.unmetCriteriaIndices().size(), decision.unmetCriteriaIndices());
-            goalPlannerService.injectGraduationMicroSubgoals(subGoalId, decision.unmetCriteriaIndices(),
-                    ctx.currentSubGoalCriteria());
+            applied = goalPlannerService.graduateSubgoal(subGoalId, decision.unmetCriteriaIndices(),
+                    ctx.currentSubGoalCriteria()).orElse(null);
         }
 
-        log.info(
-                "Subgoal fulfilled (confidence={}, rationale={}). Marking FULFILLED. subGoalId={}",
-                decision.confidence(),
-                decision.rationale(),
-                subGoalId
-        );
-        // TODO: trigger merge here?
-        String fulfillmentResolution = String.format(java.util.Locale.ROOT,
-                "fulfilled (score=%.2f): %s", decision.confidence(), decision.rationale());
-        GoalProgressApplicationResult applied = goalPlannerService.applyGoalProgress(subGoalId, GoalProgressState.FULFILLED, fulfillmentResolution);
+        if (applied == null) {
+            log.info("Requesting subgoal fulfillment (confidence={}, rationale={}, subGoalId={})",
+                    decision.confidence(), decision.rationale(), subGoalId);
+            String fulfillmentResolution = String.format(java.util.Locale.ROOT,
+                    "fulfilled (score=%.2f): %s", decision.confidence(), decision.rationale());
+            applied = goalPlannerService.applyGoalProgress(subGoalId, GoalProgressState.FULFILLED, fulfillmentResolution);
+        }
 
         boolean promoted = applied != null && applied.promoted();
 

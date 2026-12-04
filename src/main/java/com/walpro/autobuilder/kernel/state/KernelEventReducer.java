@@ -256,8 +256,11 @@ public final class KernelEventReducer {
         switch (disposition.kind()) {
             case SUBSUMED -> goals.put(goal.id(), goal.withStatus(GoalStatus.SUBSUMED));
             case ABANDONED -> goals.put(goal.id(), goal.withStatus(GoalStatus.FAILED));
-            case DELEGATED, GRADUATED -> disposition.followUp().forEach(id ->
-                    relationships.add(new GoalRelationship(goal.id(), id, GoalRelationshipType.REFINES)));
+            case DELEGATED, GRADUATED -> {
+                goals.put(goal.id(), goal.withStatus(GoalStatus.SUBSUMED));
+                disposition.followUp().forEach(id ->
+                        relationships.add(new GoalRelationship(goal.id(), id, GoalRelationshipType.REFINES)));
+            }
             case REOPENED, REGROUNDED -> {
                 goals.put(goal.id(), goal.withStatus(GoalStatus.ACTIVE));
                 assessments = assessments.stream().filter(a -> !a.goalId().equals(goal.id())).toList();

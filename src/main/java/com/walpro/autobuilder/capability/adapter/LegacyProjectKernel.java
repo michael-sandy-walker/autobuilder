@@ -144,6 +144,23 @@ public class LegacyProjectKernel {
         return actual;
     }
 
+    Map<String, String> publishedFileContents(LegacyJournalView view) throws IOException {
+        var files = new HashMap<String, String>();
+        var store = contentStore();
+        for (var revision : view.publishedRevisions().values()) {
+            var content = revision.content();
+            try (var input = store.retrieve(content.id())) {
+                var bytes = input.readAllBytes();
+                if (!com.walpro.autobuilder.util.HashingUtils.hashBytesSha256(bytes).equals(content.digest().value())) {
+                    throw new IOException("Corrupt published content for " + revision.reference().id());
+                }
+                var artifact = view.state().artifacts().get(revision.reference().id());
+                files.put(artifact.name(), new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
+            }
+        }
+        return Map.copyOf(files);
+    }
+
     FileEventJournal journal() throws IOException {
         var root = files.getRootDir().toRealPath();
         var path = root;

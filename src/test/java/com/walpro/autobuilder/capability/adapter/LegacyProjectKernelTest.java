@@ -1,7 +1,11 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
+import com.walpro.autobuilder.config.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import com.walpro.autobuilder.kernel.domain.goal.Goal;
 import com.walpro.autobuilder.kernel.domain.goal.GoalId;
 import com.walpro.autobuilder.kernel.domain.goal.GoalSpecification;
@@ -9,6 +13,7 @@ import com.walpro.autobuilder.kernel.domain.goal.GoalStatus;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.EventId;
 import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
+import com.walpro.autobuilder.kernel.event.goal.GoalDispositionRecorded;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
 import com.walpro.autobuilder.core.build.BuildOutcome;
@@ -26,8 +31,10 @@ import com.walpro.autobuilder.kernel.event.mutation.MutationAccepted;
 import com.walpro.autobuilder.kernel.persistence.FileContentStore;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
+import com.walpro.autobuilder.model.GoalProgressState;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,6 +51,11 @@ import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class LegacyProjectKernelTest {
     @TempDir Path project;
@@ -171,10 +183,15 @@ class LegacyProjectKernelTest {
         assertThat(pending.revision()).isEqualTo(4);
         assertThat(pending.hasPendingIntegrations(childId)).isTrue();
         assertThat(pending.reservations()).containsEntry(artifact, reservation);
+        var goalDefinitions = new LegacyGoalDefinitions(newKernel());
+        goalDefinitions.synchronize(List.of(root, child));
+        assertThat(goalDefinitions.fulfill("child", "ready", (criteria, input) -> true))
+                .hasValueSatisfying(reason -> assertThat(reason).contains("PENDING_INTEGRATIONS"));
+        long afterGoalRefusal = newKernel().view().state().revision();
 
         // Simulate interruption after the worker wrote the candidate but before it recorded completion.
         Files.writeString(liveFile, "candidate");
-        append(journal, 5, actor, at, new IntegrationFailed(new IntegrationFailure(integrationId,
+        append(journal, afterGoalRefusal + 1, actor, at, new IntegrationFailed(new IntegrationFailure(integrationId,
                 "interrupted", "Worker stopped during publication", Set.of(artifact), Optional.empty(), true, at)));
         var restarted = newKernel().open("root", root.getDescription(), List.of(root, child));
         assertThat(restarted.integrations().get(integrationId).status()).isEqualTo(IntegrationStatus.RECOVERY_REQUIRED);
@@ -193,13 +210,14 @@ class LegacyProjectKernelTest {
         publisher.corroborate(request, receipt, true);
         assertThat(liveFile).hasContent("baseline");
         var proof = new VerifiedExecutionReceipt(receipt, ActorId.random(), imported.attempts().get(proposal.attemptId()).capability(), at.plusSeconds(2));
-        append(journal, 6, actor, at, new com.walpro.autobuilder.kernel.event.integration.IntegrationRecovered(proof));
+        append(journal, afterGoalRefusal + 2, actor, at, new com.walpro.autobuilder.kernel.event.integration.IntegrationRecovered(proof));
         var recovered = newKernel().open("root", root.getDescription(), List.of(root, child));
-        assertThat(recovered.revision()).isEqualTo(6);
+        assertThat(recovered.revision()).isEqualTo(afterGoalRefusal + 2);
         assertThat(recovered.integrations().get(integrationId).status()).isEqualTo(IntegrationStatus.ABORTED);
         assertThat(recovered.reservations()).isEmpty();
         assertThat(recovered.currentVersion(artifact)).contains(baseline.reference().version());
         assertThatThrownBy(() -> publisher.restoreBaseline(request)).isInstanceOf(java.io.IOException.class);
+        assertThat(goalDefinitions.fulfill("child", "ready after recovery", (criteria, input) -> true)).isEmpty();
     }
 
     private static void append(FileEventJournal journal, long sequence, ActorId actor, Instant at, DomainEvent event) {
@@ -234,8 +252,8 @@ class LegacyProjectKernelTest {
         kernel.open(root.getId(), root.getDescription(), List.of(root));
         var journal = new LegacyGoalDefinitions(kernel);
         journal.synchronize(List.of(root));
-        assertThat(journal.fulfill("root", "abstained", criteria -> false)).isPresent();
-        assertThatThrownBy(() -> journal.fulfill("root", "drift", criteria -> {
+        assertThat(journal.fulfill("root", "abstained", (criteria, input) -> false)).isPresent();
+        assertThatThrownBy(() -> journal.fulfill("root", "drift", (criteria, input) -> {
             try {
                 Files.writeString(liveFile, "drifted");
             } catch (java.io.IOException e) {
@@ -244,8 +262,9 @@ class LegacyProjectKernelTest {
             return true;
         })).hasMessageContaining("does not match");
         Files.writeString(liveFile, "published");
-        assertThat(journal.fulfill("root", "observed", criteria -> {
+        assertThat(journal.fulfill("root", "observed", (criteria, input) -> {
             assertThat(criteria).containsExactly("Checks the balance");
+            assertThat(input).containsExactlyEntriesOf(Map.of("Ledger.txt", "published"));
             return true;
         })).isEmpty();
         assertThat(newKernel().view().state().goals().values()).singleElement().satisfies(goal ->
@@ -271,6 +290,61 @@ class LegacyProjectKernelTest {
                 && relationship.type() == com.walpro.autobuilder.kernel.domain.goal.GoalRelationshipType.REQUIRED_SUBGOAL);
         definitions.synchronize(List.of(root, child));
         assertThat(kernel.view().state().revision()).isEqualTo(snapshot.revision());
+    }
+
+    @Test
+    void plannerGraduatesReopensAndFulfillsGoalsThroughTheJournalAndRecoversItsViews() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var definitions = new LegacyGoalDefinitions(kernel);
+        var planner = planner(files, definitions);
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        planner.addSubGoal("child", "Record all ledger entries", false, "root");
+        planner.setAcceptanceCriteria("child", List.of("Records a debit", "Records a credit"));
+        kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
+
+        assertThat(planner.graduateSubgoal("child", List.of(2), List.of("Records a debit", "Records a credit"))).isPresent();
+        var followUp = planner.getAllGoals().stream().filter(goal -> goal.getId().startsWith("micro-"))
+                .findFirst().orElseThrow().getId();
+        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED);
+        planner.applyGoalProgress("root", GoalProgressState.FULFILLED, "too early");
+        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+
+        planner.applyGoalProgress(followUp, GoalProgressState.FULFILLED, "credit observed");
+        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(planner.getRootGoal().getResolution()).contains("closure ledger clear");
+
+        // Simulate a missing GoalStack and a new process with no legacy view.
+        Files.delete(project.resolve("meta/GoalStack.json"));
+        var replayed = planner(files, new LegacyGoalDefinitions(newKernel()));
+        replayed.recoverJournalGoals();
+        assertThat(replayed.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED);
+        assertThat(replayed.getGoalById(followUp).getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(replayed.getRootGoal().getResolution()).isEqualTo(planner.getRootGoal().getResolution());
+        assertThat(project.resolve("meta/GoalStack.json")).exists();
+
+        assertThat(replayed.reactivateGoal(followUp)).containsExactly(followUp, "root");
+        replayed.regroundActiveSubgoalsForResume("resumed");
+        var transitions = kernel.journal().readAfter(0, 1000).stream().map(EventEnvelope::payload)
+                .filter(GoalDispositionRecorded.class::isInstance).map(GoalDispositionRecorded.class::cast).toList();
+        assertThat(transitions).extracting(GoalDispositionRecorded::kind).containsExactly(
+                GoalDispositionRecorded.Kind.GRADUATED, GoalDispositionRecorded.Kind.REOPENED,
+                GoalDispositionRecorded.Kind.REOPENED, GoalDispositionRecorded.Kind.REGROUNDED);
+        assertThat(kernel.view().state().assessments()).isEmpty();
+    }
+
+    private GoalPlannerService planner(FileService files, LegacyGoalDefinitions definitions) throws Exception {
+        var planner = new GoalPlannerService(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
+        var verifier = mock(CriteriaVerificationService.class);
+        when(verifier.verifyCompletion(anyString(), anyList(), anyMap()))
+                .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
+        when(verifier.verifySecondOpinion(anyString(), anyList(), anyMap()))
+                .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
+        planner.setCriteriaVerificationService(verifier);
+        ReflectionTestUtils.setField(planner, "journalGoals", definitions);
+        planner.init();
+        return planner;
     }
 
     private com.walpro.autobuilder.core.init.RunIdentityService identity;

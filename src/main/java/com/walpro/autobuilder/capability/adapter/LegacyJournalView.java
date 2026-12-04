@@ -7,10 +7,14 @@ import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
+import com.walpro.autobuilder.kernel.domain.goal.GoalId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.LegacyStateImported;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
+import com.walpro.autobuilder.kernel.event.goal.GoalDefinitionChanged;
+import com.walpro.autobuilder.kernel.event.goal.GoalDispositionRecorded;
+import com.walpro.autobuilder.kernel.event.goal.GoalFulfilled;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationCompleted;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyLiveChangeObserved;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeDeferred;
@@ -21,7 +25,10 @@ import com.walpro.autobuilder.kernel.state.KernelEventReducer;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -33,11 +40,14 @@ import java.util.UUID;
  */
 record LegacyJournalView(
         UUID projectId,
+        GoalId rootGoalId,
         KernelSnapshot state,
         Map<EvidenceId, MutationEvaluationObserved> observations,
         Map<MutationId, Long> decisions,
         Map<MutationId, Integer> deferrals,
         Map<ArtifactId, ArtifactRevision> revisions,
+        Map<GoalId, String> goalSources,
+        Map<GoalId, GoalTransition> goalTransitions,
         boolean imported
 ) {
     LegacyJournalView {
@@ -45,7 +55,11 @@ record LegacyJournalView(
         decisions = Map.copyOf(decisions);
         deferrals = Map.copyOf(deferrals);
         revisions = Map.copyOf(revisions);
+        goalSources = Collections.unmodifiableMap(new LinkedHashMap<>(goalSources));
+        goalTransitions = Map.copyOf(goalTransitions);
     }
+
+    record GoalTransition(Instant at, String rationale) {}
 
     static LegacyJournalView replay(List<EventEnvelope> events) throws IOException {
         if (events.isEmpty() || !(events.getFirst().payload() instanceof ProjectBootstrapped bootstrap)) {
@@ -57,6 +71,9 @@ record LegacyJournalView(
         var decisions = new HashMap<MutationId, Long>();
         var deferrals = new HashMap<MutationId, Integer>();
         var revisions = new HashMap<ArtifactId, ArtifactRevision>();
+        var goalSources = new LinkedHashMap<GoalId, String>();
+        var goalTransitions = new HashMap<GoalId, GoalTransition>();
+        goalSources.put(bootstrap.rootGoal().id(), bootstrap.legacyRootGoalId());
         boolean imported = false;
         for (var event : events) {
             state = reducer.apply(state, event);
@@ -72,10 +89,16 @@ record LegacyJournalView(
                 case LegacyLiveChangeObserved observed -> apply(revisions, observed.changes());
                 case IntegrationCompleted completed -> apply(revisions, state.integrations()
                         .get(completed.proof().receipt().integrationId()).proposal().changes());
+                case GoalDefinitionChanged definition -> goalSources.put(definition.goal().id(), definition.sourceReference());
+                case GoalDispositionRecorded disposition -> goalTransitions.put(disposition.goalId(),
+                        new GoalTransition(event.occurredAt(), disposition.rationale()));
+                case GoalFulfilled fulfilled -> goalTransitions.put(fulfilled.fulfillment().goalId(),
+                        new GoalTransition(fulfilled.fulfillment().fulfilledAt(), fulfilled.fulfillment().summary()));
                 default -> { }
             }
         }
-        return new LegacyJournalView(bootstrap.projectId(), state, observations, decisions, deferrals, revisions, imported);
+        return new LegacyJournalView(bootstrap.projectId(), bootstrap.rootGoal().id(), state, observations, decisions, deferrals, revisions,
+                goalSources, goalTransitions, imported);
     }
 
     /** Fails unless the journal belongs to {@code project}. */

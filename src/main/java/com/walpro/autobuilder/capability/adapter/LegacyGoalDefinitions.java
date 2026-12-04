@@ -9,6 +9,7 @@ import com.walpro.autobuilder.kernel.command.CommandMetadata;
 import com.walpro.autobuilder.kernel.command.goal.UpdateGoalDefinition;
 import com.walpro.autobuilder.kernel.command.goal.AssessGoalCriterion;
 import com.walpro.autobuilder.kernel.command.goal.FulfillGoal;
+import com.walpro.autobuilder.kernel.command.goal.RecordGoalDisposition;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactVersion;
 import com.walpro.autobuilder.kernel.domain.capability.*;
@@ -16,7 +17,6 @@ import com.walpro.autobuilder.kernel.domain.evidence.Evidence;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceSubject;
 import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
-import java.util.function.Predicate;
 import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.domain.authority.*;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceType;
@@ -26,6 +26,7 @@ import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.EventId;
 import com.walpro.autobuilder.kernel.event.authority.ActorRegistered;
 import com.walpro.autobuilder.kernel.event.authority.AuthorityGranted;
+import com.walpro.autobuilder.kernel.event.goal.GoalDispositionRecorded;
 import com.walpro.autobuilder.kernel.handler.goal.GoalCommandHandlers;
 import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
@@ -36,6 +37,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.*;
+import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 
 import static com.walpro.autobuilder.capability.adapter.LegacyKernelIdentity.scopedId;
@@ -132,7 +134,8 @@ public final class LegacyGoalDefinitions {
     }
 
     /** Confirms the goal against a fixed published tree and projects only a committed decision. */
-    public Optional<String> fulfill(String legacyId, String rationale, Predicate<List<String>> check) throws IOException {
+    public Optional<String> fulfill(String legacyId, String rationale,
+                                    BiPredicate<List<String>, Map<String, String>> check) throws IOException {
         var before = project.view();
         var id = new GoalId(scopedId(before.projectId(), "goal", legacyId));
         var goal = before.state().goals().get(id);
@@ -141,7 +144,8 @@ public final class LegacyGoalDefinitions {
         var criteria = goal.requiredCriteria();
         if (criteria.isEmpty()) return Optional.of("Goal has no completion criteria");
         var inputs = project.checkPublishedInputs(before);
-        if (!check.test(criteria.stream().map(CompletionCriterion::description).toList())) {
+        if (!check.test(criteria.stream().map(CompletionCriterion::description).toList(),
+                project.publishedFileContents(before))) {
             return Optional.of("The published-tree check did not confirm every required criterion");
         }
 
@@ -180,6 +184,71 @@ public final class LegacyGoalDefinitions {
             return decided instanceof SubmissionResult.Denied denied
                     ? Optional.of(denied.rejection().violations().toString()) : Optional.empty();
         });
+    }
+
+    public void recordDisposition(String legacyId, GoalDispositionRecorded.Kind kind,
+                                  Collection<String> followUp, String rationale) throws IOException {
+        var journal = project.journal();
+        journal.withWriteLock(() -> {
+            var session = session(journal);
+            var id = new GoalId(scopedId(session.projectId(), "goal", legacyId));
+            var targets = followUp.stream().map(source -> new GoalId(scopedId(session.projectId(), "goal", source)))
+                    .collect(Collectors.toUnmodifiableSet());
+            var snapshot = session.runtime().snapshot();
+            var current = snapshot.goals().get(id);
+            if (current != null && switch (kind) {
+                case ABANDONED -> current.status() == GoalStatus.FAILED;
+                case SUBSUMED -> current.status() == GoalStatus.SUBSUMED;
+                case REOPENED -> current.status() == GoalStatus.ACTIVE;
+                case DELEGATED, GRADUATED -> current.status() == GoalStatus.SUBSUMED && !targets.isEmpty()
+                        && targets.stream().allMatch(target -> snapshot.goalRelationships()
+                        .contains(new GoalRelationship(id, target, GoalRelationshipType.REFINES)));
+                case REGROUNDED -> false;
+            }) return null;
+            var now = Instant.now();
+            var disposition = new GoalDispositionRecorded(id, kind, targets, rationale);
+            var outcome = session.runtime().submit(new RecordGoalDisposition(metadata(session, now), disposition),
+                    new AuthorityContext(session.worker(), now, "legacy-planning-disposition"));
+            if (outcome instanceof SubmissionResult.Denied denied) {
+                throw new IOException("Kernel refused " + kind + " for goal " + legacyId + ": " + denied.rejection());
+            }
+            return null;
+        });
+    }
+
+    public record PublishedGoal(String source, String parent, boolean root, String description, List<String> criteria,
+                                boolean optional, com.walpro.autobuilder.goal.GoalStatus status,
+                                Instant decidedAt, String rationale) {}
+
+    /** Replays committed goals, retaining the source keys used by the legacy tree and its graph. */
+    public List<PublishedGoal> publishedGoals(Collection<GoalEntity> loadedGoals) throws IOException {
+        if (project.journal().readAfter(0, 1).isEmpty()) return List.of();
+        var view = project.view();
+        var sources = new LinkedHashMap<>(view.goalSources());
+        // Pre-cutover imports only stored the scoped IDs. Recover the keys from any views still available.
+        for (var loaded : loadedGoals) {
+            var id = new GoalId(scopedId(view.projectId(), "goal", loaded.getId()));
+            if (view.state().containsGoal(id)) sources.putIfAbsent(id, loaded.getId());
+        }
+        var result = new ArrayList<PublishedGoal>();
+        sources.forEach((id, source) -> {
+            var goal = view.state().goals().get(id);
+            if (!id.equals(view.rootGoalId()) && goal.parentGoalId().filter(sources::containsKey).isEmpty()) return;
+            var transition = view.goalTransitions().get(id);
+            var status = switch (goal.status()) {
+                case ACTIVE, CREATED, SUSPENDED -> com.walpro.autobuilder.goal.GoalStatus.ACTIVE;
+                case FULFILLED -> com.walpro.autobuilder.goal.GoalStatus.COMPLETED;
+                case FAILED -> com.walpro.autobuilder.goal.GoalStatus.GIVEN_UP;
+                case SUBSUMED, CANCELLED -> com.walpro.autobuilder.goal.GoalStatus.SUBSUMED;
+            };
+            boolean optional = view.state().goalRelationships().stream().anyMatch(relationship ->
+                    relationship.target().equals(id) && relationship.type() == GoalRelationshipType.OPTIONAL_SUBGOAL);
+            result.add(new PublishedGoal(source, goal.parentGoalId().map(sources::get).orElse(null), id.equals(view.rootGoalId()),
+                    goal.specification().objective(), goal.completionCriteria().stream().map(CompletionCriterion::description).toList(),
+                    optional, status, transition == null ? null : transition.at(),
+                    transition == null ? null : transition.rationale()));
+        });
+        return List.copyOf(result);
     }
 
     private CommandMetadata metadata(Session session, Instant at) {

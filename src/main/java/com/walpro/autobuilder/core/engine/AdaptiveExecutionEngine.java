@@ -59,6 +59,7 @@ public class AdaptiveExecutionEngine {
             List.of("planner", "analysis", "evolution", "evaluation", "merge");
 
     private final List<ExecutionAgent> executionAgents;
+    private final AgentCapabilityExecutor capabilityExecutor = new AgentCapabilityExecutor();
 
     private final DeliberationService deliberationService;
     private final DeliberationExecutionGate deliberationGate;
@@ -185,7 +186,7 @@ public class AdaptiveExecutionEngine {
             // T5-R: tag every LLM call this agent (and its sub-services) makes with the role + cycle,
             // so token usage is attributed. Scope closes even if execute throws.
             try (var ignored = com.walpro.autobuilder.client.LlmCallContext.scope(role, context.cycleName())) {
-                context = agent.execute(context);
+                context = capabilityExecutor.execute(agent, context);
             }
 
             if (role.equals("analysis") && analysisUnlockedExecutableWork(before, context)) {
@@ -229,7 +230,7 @@ public class AdaptiveExecutionEngine {
             // Same attribution as the first pass: without it every call this pass made was logged
             // as "unknown" (the last 2 of 78 in run 2026-09-23_23-41-31, both evaluations).
             try (var ignored = com.walpro.autobuilder.client.LlmCallContext.scope(role, context.cycleName())) {
-                context = agent.execute(context);
+                context = capabilityExecutor.execute(agent, context);
             }
             context = hasProgressed(before, context)
                     ? regrantWindow(context, role)
@@ -377,7 +378,7 @@ public class AdaptiveExecutionEngine {
 
         // respect “one execution per role per cycle” only inside runCycle;
         // this helper is intentionally “imperative”.
-        return agent.execute(context);
+        return capabilityExecutor.execute(agent, context);
     }
 
     /**

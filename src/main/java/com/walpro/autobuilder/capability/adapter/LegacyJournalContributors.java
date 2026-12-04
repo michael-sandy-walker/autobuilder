@@ -1,48 +1,45 @@
 package com.walpro.autobuilder.capability.adapter;
 
+import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactReference;
-import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
-import com.walpro.autobuilder.model.SubgoalMetadata;
-import com.walpro.autobuilder.util.HashingUtils;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
+import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
+import com.walpro.autobuilder.kernel.event.DomainEvent;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.EventId;
+import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeDeferred;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeRejected;
-import com.walpro.autobuilder.kernel.persistence.CommitResult;
-import com.walpro.autobuilder.kernel.event.mutation.MutationAccepted;
 import com.walpro.autobuilder.kernel.event.mutation.MutationEvaluationObserved;
-import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.kernel.invariant.artifact.ArtifactBaseVersions;
+import com.walpro.autobuilder.kernel.persistence.CommitResult;
 import com.walpro.autobuilder.kernel.state.KernelEventReducer;
-import com.walpro.autobuilder.kernel.state.KernelSnapshot;
+import com.walpro.autobuilder.model.SubgoalMetadata;
+import com.walpro.autobuilder.util.HashingUtils;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
-import com.walpro.autobuilder.kernel.domain.authority.ActorId;
-import com.walpro.autobuilder.kernel.event.DomainEvent;
-import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeDeferred;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.stream.Collectors;
 import java.io.IOException;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Component
 @ConditionalOnExpression("${autobuilder.kernel.project-journal-enabled:false} and ${autobuilder.kernel.shadow-enabled:false}")
@@ -55,7 +52,7 @@ public final class LegacyJournalContributors {
 
     /** Resolves complete contributions at a single journal revision, independent of legacy verdict flags. */
     Witness match(LegacyMergeObserver.Staged staged, LegacyMergeObserver.Manifest manifest) throws IOException {
-        var view = read(staged.project());
+        var view = project.view().of(staged.project());
         var state = view.state();
         var observations = view.observations();
         var decisions = view.decisions();
@@ -84,7 +81,7 @@ public final class LegacyJournalContributors {
 
     /** Reads the accepted candidate bytes from the journal content store for a single merge selection. */
     public Map<String, Pending> pending(Path output) throws IOException {
-        var view = read(project.projectId());
+        var view = project.view();
         var state = view.state();
         var store = project.contentStore();
         var pending = new LinkedHashMap<String, Pending>();
@@ -149,7 +146,7 @@ public final class LegacyJournalContributors {
 
     /** Retires candidates whose staged merge failed its build, as the legacy merge rejects its contributors. */
     void reject(String cycle, Set<MutationId> candidates, ActorId actor) throws IOException {
-        var view = read(project.projectId());
+        var view = project.view();
         var accepted = stillAccepted(view, candidates);
         if (accepted.isEmpty()) return;
         append(view, actor, List.of(new LegacyMergeRejected(mergeId(cycle), accepted)));
@@ -161,7 +158,7 @@ public final class LegacyJournalContributors {
      * Candidates already applied or rejected are left alone, so it can follow every journal-selected merge.
      */
     void defer(String cycle, Set<MutationId> candidates, String reason, ActorId actor) throws IOException {
-        var view = read(project.projectId());
+        var view = project.view();
         var accepted = stillAccepted(view, candidates);
         if (accepted.isEmpty()) return;
         var retired = accepted.stream().filter(id -> view.deferrals().getOrDefault(id, 0) + 1 >= MERGE_ATTEMPTS)
@@ -174,7 +171,7 @@ public final class LegacyJournalContributors {
         append(view, actor, events);
     }
 
-    private static Set<MutationId> stillAccepted(View view, Set<MutationId> candidates) {
+    private static Set<MutationId> stillAccepted(LegacyJournalView view, Set<MutationId> candidates) {
         return candidates.stream().filter(id -> {
             var mutation = view.state().mutations().get(id);
             return mutation != null && mutation.status() == MutationStatus.ACCEPTED;
@@ -185,7 +182,7 @@ public final class LegacyJournalContributors {
         return UUID.nameUUIDFromBytes(("legacy-merge:" + cycle).getBytes(StandardCharsets.UTF_8));
     }
 
-    private void append(View view, ActorId actor, List<DomainEvent> payloads) throws IOException {
+    private void append(LegacyJournalView view, ActorId actor, List<DomainEvent> payloads) throws IOException {
         var journal = project.journal();
         var command = LegacyKernelIdentity.scopedId(UUID.randomUUID(), "command", "legacy-merge-outcome");
         var revision = view.state().revision();
@@ -203,35 +200,7 @@ public final class LegacyJournalContributors {
         }
     }
 
-    private View read(java.util.UUID projectId) throws IOException {
-        var reducer = new KernelEventReducer();
-        var state = KernelSnapshot.empty();
-        var observations = new HashMap<EvidenceId, MutationEvaluationObserved>();
-        var decisions = new HashMap<MutationId, Long>();
-        var deferrals = new HashMap<MutationId, Integer>();
-        for (var event : project.journal().readAfter(0, Integer.MAX_VALUE)) {
-            if (event.payload() instanceof ProjectBootstrapped bootstrap
-                    && !projectId.equals(bootstrap.projectId())) {
-                throw new IOException("Staged merge belongs to a different project");
-            }
-            state = reducer.apply(state, event);
-            if (event.payload() instanceof MutationEvaluationObserved observed) {
-                observations.put(observed.evidence().id(), observed);
-            }
-            if (event.payload() instanceof MutationAccepted accepted) {
-                decisions.put(accepted.mutationId(), event.sequence());
-            }
-            if (event.payload() instanceof LegacyMergeDeferred deferred) {
-                deferred.candidates().forEach(id -> deferrals.merge(id, 1, Integer::sum));
-            }
-        }
-        return new View(state, observations, decisions, deferrals);
-    }
-
     public record Pending(MutationId mutation, SubgoalMetadata goal, Map<String, String> writes, Set<String> deletions) {}
-
-    private record View(KernelSnapshot state, Map<EvidenceId, MutationEvaluationObserved> observations,
-                        Map<MutationId, Long> decisions, Map<MutationId, Integer> deferrals) {}
 
     private boolean matches(LegacyMergeObserver.Staged staged, LegacyMergeObserver.Manifest manifest,
                             MutationEvaluationObserved observed, LegacyMergeObserver.Contribution actual) {

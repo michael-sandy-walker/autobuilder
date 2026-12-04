@@ -233,4 +233,25 @@ class LegacyProjectKernelTest {
         return new LegacyProjectKernel(files, new com.walpro.autobuilder.core.build.FileRoleClassifier(
                 new com.walpro.autobuilder.core.build.BuildToolProbeProperties()), identity);
     }
+
+    @Test
+    void sharesOneReplayUntilTheJournalChanges(@TempDir Path root) throws Exception {
+        var files = new FileService(root.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "baseline");
+        var kernel = new LegacyProjectKernel(files);
+        kernel.open("root", "Objective", java.util.List.of(new GoalEntity("root", "Objective", "system", GoalType.GOAL, null)));
+
+        var first = kernel.view();
+        assertThat(kernel.view()).isSameAs(first);
+        assertThat(first.publishedRevisions()).hasSize(1);
+        assertThatThrownBy(() -> first.of(java.util.UUID.randomUUID())).hasMessageContaining("another lineage");
+
+        var publication = new LegacyJournalPublication(files, kernel);
+        files.writeFile("output/Ledger.txt", "rewritten outside the journal");
+        publication.reconcile(new LegacyCandidateObserver(files), first.projectId(),
+                files.resolveSecurePath("output").toRealPath(), java.util.List.of("Ledger.txt"), ActorId.random());
+        var after = kernel.view();
+        assertThat(after).isNotSameAs(first);
+        assertThat(after.state().revision()).isEqualTo(first.state().revision() + 1);
+    }
 }

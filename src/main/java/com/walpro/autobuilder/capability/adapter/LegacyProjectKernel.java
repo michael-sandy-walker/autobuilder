@@ -92,6 +92,29 @@ public class LegacyProjectKernel {
         return state.load();
     }
 
+    private byte[] viewDigest;
+    private LegacyJournalView view;
+
+    /**
+     * The journal replayed once for the adapters. The replay is kept while the journal's bytes stay the same, so a
+     * cycle's several readers parse and reduce it once; any append changes the bytes and the next read replays.
+     */
+    synchronized LegacyJournalView view() throws IOException {
+        var journal = journal();
+        var bytes = journal.readBytes();
+        byte[] digest;
+        try {
+            digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("JVM does not support SHA-256", e);
+        }
+        if (view == null || !java.util.Arrays.equals(digest, viewDigest)) {
+            view = LegacyJournalView.replay(journal.parse(bytes));
+            viewDigest = digest;
+        }
+        return view.of(projectId());
+    }
+
     java.util.UUID projectId() {
         return LegacyKernelIdentity.projectId(identity);
     }

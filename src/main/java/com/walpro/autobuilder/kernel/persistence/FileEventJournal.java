@@ -107,12 +107,24 @@ public final class FileEventJournal implements EventJournal {
 
     private List<EventEnvelope> load() {
         try {
-            return json.readValue(Files.readAllBytes(file), EVENTS);
-        } catch (NoSuchFileException ignored) {
-            return List.of();
+            return parse(readBytes());
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read kernel journal " + file, e);
         }
+    }
+
+    /** The journal as stored; empty before the first append. */
+    public byte[] readBytes() throws IOException {
+        try {
+            return Files.readAllBytes(file);
+        } catch (NoSuchFileException ignored) {
+            return new byte[0];
+        }
+    }
+
+    /** The events of bytes read by {@link #readBytes}, so a caller can key work on exactly what it parsed. */
+    public List<EventEnvelope> parse(byte[] bytes) throws IOException {
+        return bytes.length == 0 ? List.of() : json.readValue(bytes, EVENTS);
     }
 
     private Optional<CommitResult.Duplicate> findCommand(List<EventEnvelope> events, UUID commandId) {

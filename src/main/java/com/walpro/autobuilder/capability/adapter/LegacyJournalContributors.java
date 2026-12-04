@@ -9,6 +9,7 @@ import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
+import com.walpro.autobuilder.kernel.domain.mutation.Mutation;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
 import com.walpro.autobuilder.kernel.event.DomainEvent;
@@ -19,13 +20,17 @@ import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeRejected;
 import com.walpro.autobuilder.kernel.event.mutation.MutationEvaluationObserved;
 import com.walpro.autobuilder.kernel.invariant.artifact.ArtifactBaseVersions;
 import com.walpro.autobuilder.kernel.persistence.CommitResult;
+import com.walpro.autobuilder.kernel.persistence.FileContentStore;
 import com.walpro.autobuilder.kernel.state.KernelEventReducer;
+import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.model.SubgoalMetadata;
 import com.walpro.autobuilder.util.HashingUtils;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -42,6 +47,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Component
+@Slf4j
 @ConditionalOnExpression("${autobuilder.kernel.project-journal-enabled:false} and ${autobuilder.kernel.shadow-enabled:false}")
 public final class LegacyJournalContributors {
     private final LegacyProjectKernel project;
@@ -95,50 +101,59 @@ public final class LegacyJournalContributors {
             for (var evidenceId : mutation.acceptance().orElseThrow().supportingEvidence()) {
                 var observed = view.observations().get(evidenceId);
                 if (observed == null || !mutation.id().equals(observed.proposal().id())) continue;
-                var writes = new LinkedHashMap<String, String>();
-                var deletes = new java.util.LinkedHashSet<String>();
-                boolean matches = true;
-                for (var change : mutation.changes()) {
-                    String path = change instanceof ArtifactCreation creation
-                            ? creation.artifact().name() : state.artifacts().get(change.artifactId()).name();
-                    CompileProbeWorkspace.validatePath(output.toString(), path);
-                    var live = output.resolve(path);
-                    var base = observed.baseline().get(path);
-                    if (base == null ? Files.exists(live)
-                            : !Files.isRegularFile(live) || !base.content().digest().value().equals(HashingUtils.hashFileSha256(live))) {
-                        matches = false;
-                        break;
-                    }
-                    var revision = switch (change) {
-                        case ArtifactCreation creation -> creation.candidate();
-                        case ArtifactModification modification -> modification.candidate();
-                        case ArtifactDeletion ignored -> null;
-                    };
-                    if (revision == null) {
-                        deletes.add(path);
-                    } else {
-                        try (var stream = store.retrieve(revision.content().id())) {
-                            var bytes = stream.readAllBytes();
-                            if (!revision.content().digest().value().equals(HashingUtils.hashBytesSha256(bytes))) {
-                                throw new IOException("Journal content digest mismatch at " + path);
-                            }
-                            var content = new String(bytes, StandardCharsets.UTF_8);
-                            if (!java.util.Arrays.equals(bytes, content.getBytes(StandardCharsets.UTF_8))) {
-                                throw new IOException("Cannot synthesize a journal candidate with non-UTF-8 content at " + path);
-                            }
-                            writes.put(path, content);
-                        }
-                    }
+                Pending entry;
+                try {
+                    var scope = SubgoalMetadata.of(mutation.goalId().value().toString(), goal.get().specification().objective());
+                    entry = loadPending(output, state, store, mutation, observed, scope);
+                } catch (IOException | UncheckedIOException | IllegalArgumentException e) {
+                    log.warn("Skipping unreadable journal proposal {}: {}", mutation.id(), e.toString());
+                    continue;
                 }
-                if (!matches) continue;
-                var scope = SubgoalMetadata.of(mutation.goalId().value().toString(), goal.get().specification().objective());
-                var entry = new Pending(mutation.id(), scope, Map.copyOf(writes), Set.copyOf(deletes));
+                if (entry == null) continue;
                 var previous = pending.putIfAbsent(observed.legacyCycle(), entry);
                 if (previous != null && !previous.equals(entry)) ambiguous.add(observed.legacyCycle());
             }
         }
         ambiguous.forEach(pending::remove);
         return Map.copyOf(pending);
+    }
+
+    private Pending loadPending(Path output, KernelSnapshot state, FileContentStore store, Mutation mutation,
+                                MutationEvaluationObserved observed, SubgoalMetadata scope) throws IOException {
+        var writes = new LinkedHashMap<String, String>();
+        var deletes = new java.util.LinkedHashSet<String>();
+        for (var change : mutation.changes()) {
+            String path = change instanceof ArtifactCreation creation
+                    ? creation.artifact().name() : state.artifacts().get(change.artifactId()).name();
+            CompileProbeWorkspace.validatePath(output.toString(), path);
+            var live = output.resolve(path);
+            var base = observed.baseline().get(path);
+            if (base == null ? Files.exists(live)
+                    : !Files.isRegularFile(live) || !base.content().digest().value().equals(HashingUtils.hashFileSha256(live))) {
+                return null;
+            }
+            var revision = switch (change) {
+                case ArtifactCreation creation -> creation.candidate();
+                case ArtifactModification modification -> modification.candidate();
+                case ArtifactDeletion ignored -> null;
+            };
+            if (revision == null) {
+                deletes.add(path);
+            } else {
+                try (var stream = store.retrieve(revision.content().id())) {
+                    var bytes = stream.readAllBytes();
+                    if (!revision.content().digest().value().equals(HashingUtils.hashBytesSha256(bytes))) {
+                        throw new IOException("Journal content digest mismatch at " + path);
+                    }
+                    var content = new String(bytes, StandardCharsets.UTF_8);
+                    if (!java.util.Arrays.equals(bytes, content.getBytes(StandardCharsets.UTF_8))) {
+                        throw new IOException("Cannot synthesize a journal candidate with non-UTF-8 content at " + path);
+                    }
+                    writes.put(path, content);
+                }
+            }
+        }
+        return new Pending(mutation.id(), scope, Map.copyOf(writes), Set.copyOf(deletes));
     }
 
     /** A journal candidate is retired after this many merge attempts that left it unpublished. */

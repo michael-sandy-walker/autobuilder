@@ -14,6 +14,7 @@ import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
 import com.walpro.autobuilder.kernel.persistence.FileContentStore;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
+import com.walpro.autobuilder.util.HashingUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -304,6 +305,37 @@ class LegacyJournalAcceptanceTest {
         assertThat(reopened.open("root", "Objective").mutations().get(new MutationId(candidate.id())).status())
                 .isEqualTo(MutationStatus.REJECTED);
         assertThat(project.resolve("output/Ledger.txt")).hasContent("baseline");
+    }
+
+    @Test
+    void selectsReadableCandidatesWhenAnotherAcceptedBlobIsCorruptOrMissing() throws Exception {
+        var fixture = fixture("baseline", BuildResult.COMPILE_OK);
+        var acceptance = new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot());
+        assertThat(acceptance.record(fixture.candidate(), fixture.report())).isInstanceOf(SubmissionResult.Committed.class);
+
+        var observations = new LegacyCandidateObserver(fixture.files());
+        fixture.files().writeFile("mutations/separate/Entry.txt", "independent candidate");
+        var separate = observations.inspect(context("separate", List.of(new FileMutation("Entry.txt", "independent candidate")),
+                List.of()), UUID.randomUUID(), Instant.now()).orElseThrow();
+        var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), separate.id(), "separate", Instant.now(),
+                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "separate"), null, List.of(),
+                MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
+                "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
+        var report = observations.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");
+        observations.writeObservation(report, evaluation);
+        assertThat(acceptance.record(separate, report)).isInstanceOf(SubmissionResult.Committed.class);
+
+        var projection = new LegacyJournalContributors(fixture.kernel());
+        var output = project.resolve("output");
+        var blob = project.resolve("meta/kernel/content").resolve(HashingUtils.hashSha256("candidate"));
+        assertThat(projection.pending(output)).containsOnlyKeys("cycle", "separate");
+
+        Files.writeString(blob, "corrupt");
+        assertThat(projection.pending(output)).containsOnlyKeys("separate");
+        Files.delete(blob);
+        var remaining = projection.pending(output);
+        assertThat(remaining).containsOnlyKeys("separate");
+        assertThat(remaining.get("separate").writes()).containsEntry("Entry.txt", "independent candidate");
     }
 
     @Test

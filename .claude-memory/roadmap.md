@@ -9772,6 +9772,7 @@ The phase labels below come from section 7 of the design discussion. The tickets
     - Gate evidence captured on the staged candidate and replayed: the test gate in a run; the boot gate only by `replaysDirectGateMeasurementsBeforeAccepting`, because Cashbook is a library with nothing to boot.
     - Left for `T4-KJ`: the write itself, the `require-merge-verdicts` branches in four classes, and the journal file rewritten in full on every append.
   - **Follow-up review:** The originating suite now records the digests of temporary claim tests as well as persistent inputs, and checks both sets across execution. A claim test cannot take ownership of an identical file already in the candidate. The affected suites passed 62 tests.
+  - **Journal selection with unreadable content:** A corrupt or missing candidate blob excludes the affected proposal from selection while independent accepted proposals remain eligible. The affected suites passed 60 tests, including lineage moves, restart, journal selection and test-gate replay.
 
 - [ ] **T4-KN: Decide how staged merges handle what the in-place merge tolerated**
   - **Filed 2026-12-03 by review (Opus 5.5) of the `T4-KG` implementation at `b5de0525`.** `T4-KG` met its DoD and stays closed. These are behaviour changes that appear only with `autobuilder.kernel.stage-merges=true`; nothing enables that before `T4-KJ`.

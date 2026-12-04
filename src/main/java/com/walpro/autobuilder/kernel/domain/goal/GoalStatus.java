@@ -7,5 +7,6 @@ public enum GoalStatus {
     SUSPENDED,
     FULFILLED,
     FAILED,
-    CANCELLED
+    CANCELLED,
+    SUBSUMED
 }

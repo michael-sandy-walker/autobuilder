@@ -31,7 +31,7 @@ public final class GoalLifecycle {
                     to == GoalStatus.ACTIVE
                             || to == GoalStatus.CANCELLED;
 
-            case FULFILLED, FAILED, CANCELLED ->
+            case FULFILLED, FAILED, CANCELLED, SUBSUMED ->
                     false;
         };
     }

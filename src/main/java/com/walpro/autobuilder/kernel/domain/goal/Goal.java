@@ -40,7 +40,7 @@ public record Goal(
 
     public boolean isTerminal() {
         return switch (status) {
-            case FULFILLED, FAILED, CANCELLED -> true;
+            case FULFILLED, FAILED, CANCELLED, SUBSUMED -> true;
             default -> false;
         };
     }

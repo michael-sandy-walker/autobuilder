@@ -29,6 +29,15 @@ import com.walpro.autobuilder.kernel.event.LegacyStateImported;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactType;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
+import com.walpro.autobuilder.kernel.event.goal.GoalDefinitionChanged;
+import com.walpro.autobuilder.kernel.event.goal.GoalDispositionRecorded;
+import com.walpro.autobuilder.kernel.event.goal.GoalFulfilled;
+import com.walpro.autobuilder.kernel.event.goal.CriterionAssessed;
+import com.walpro.autobuilder.kernel.event.goal.CriterionAssessmentSuperseded;
+import com.walpro.autobuilder.kernel.domain.goal.CriterionAssessment;
+import com.walpro.autobuilder.kernel.domain.goal.GoalRelationship;
+import com.walpro.autobuilder.kernel.domain.goal.GoalRelationshipType;
+import com.walpro.autobuilder.kernel.domain.goal.GoalStatus;
 import com.walpro.autobuilder.kernel.event.evidence.EvidenceRecorded;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationStarted;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationCompleted;
@@ -38,10 +47,13 @@ import com.walpro.autobuilder.kernel.event.integration.IntegrationVerified;
 import com.walpro.autobuilder.kernel.event.mutation.MutationAccepted;
 import com.walpro.autobuilder.kernel.event.mutation.MutationProposed;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.List;
+import java.util.Set;
 
 /** Projects the events emitted by the executable kernel handlers. */
 public final class KernelEventReducer {
@@ -139,6 +151,41 @@ public final class KernelEventReducer {
                     throw new IllegalStateException("Goal already exists");
                 }
             }
+            case GoalDefinitionChanged defined -> {
+                var goal = defined.goal();
+                var definitions = new HashMap<>(goals);
+                var previous = definitions.put(goal.id(), goal);
+                var relations = new HashSet<>(snapshot.goalRelationships());
+                relations.removeIf(r -> r.target().equals(goal.id()) && (r.type() == GoalRelationshipType.REQUIRED_SUBGOAL
+                        || r.type() == GoalRelationshipType.OPTIONAL_SUBGOAL));
+                relations.addAll(defined.relationships());
+                var assessments = snapshot.assessments().stream().filter(a -> !a.goalId().equals(goal.id())
+                        || previous != null && previous.specification().equals(goal.specification())
+                        && goal.completionCriteria().stream().anyMatch(c -> c.id().equals(a.criterionId())
+                        && c.specification().digest().value().equals(a.criterionSpecificationDigest()))).toList();
+                return withGoals(snapshot, event.sequence(), definitions, relations, assessments);
+            }
+            case CriterionAssessed assessed -> {
+                var assessments = new ArrayList<>(snapshot.assessments());
+                assessments.add(assessed.assessment());
+                return withGoals(snapshot, event.sequence(), goals, snapshot.goalRelationships(), assessments);
+            }
+            case CriterionAssessmentSuperseded superseded -> {
+                var assessments = new ArrayList<>(snapshot.assessments());
+                if (!assessments.removeIf(a -> a.assessmentId().equals(superseded.previousAssessmentId()))) {
+                    throw new IllegalStateException("Superseded assessment is not current");
+                }
+                assessments.add(superseded.replacement());
+                return withGoals(snapshot, event.sequence(), goals, snapshot.goalRelationships(), assessments);
+            }
+            case GoalFulfilled fulfilled -> {
+                goals = new HashMap<>(goals);
+                var id = fulfilled.fulfillment().goalId();
+                goals.compute(id, (ignored, goal) -> goal.withStatus(GoalStatus.FULFILLED));
+            }
+            case GoalDispositionRecorded disposition -> {
+                return disposeGoal(snapshot, event.sequence(), disposition);
+            }
             case MutationProposed proposed -> {
                 mutations = new HashMap<>(mutations);
                 var proposal = proposed.proposal();
@@ -199,6 +246,31 @@ public final class KernelEventReducer {
         }
 
         return withState(snapshot, event.sequence(), goals, snapshot.artifacts(), mutations, integrations, reservations);
+    }
+
+    private KernelSnapshot disposeGoal(KernelSnapshot snapshot, long revision, GoalDispositionRecorded disposition) {
+        var goals = new HashMap<>(snapshot.goals());
+        var goal = goals.get(disposition.goalId());
+        var relationships = new HashSet<>(snapshot.goalRelationships());
+        var assessments = snapshot.assessments();
+        switch (disposition.kind()) {
+            case SUBSUMED -> goals.put(goal.id(), goal.withStatus(GoalStatus.SUBSUMED));
+            case ABANDONED -> goals.put(goal.id(), goal.withStatus(GoalStatus.FAILED));
+            case DELEGATED, GRADUATED -> disposition.followUp().forEach(id ->
+                    relationships.add(new GoalRelationship(goal.id(), id, GoalRelationshipType.REFINES)));
+            case REOPENED, REGROUNDED -> {
+                goals.put(goal.id(), goal.withStatus(GoalStatus.ACTIVE));
+                assessments = assessments.stream().filter(a -> !a.goalId().equals(goal.id())).toList();
+            }
+        }
+        return withGoals(snapshot, revision, goals, relationships, assessments);
+    }
+
+    private KernelSnapshot withGoals(KernelSnapshot snapshot, long revision, Map<GoalId, Goal> goals,
+                                     Set<GoalRelationship> relationships, List<CriterionAssessment> assessments) {
+        return new KernelSnapshot(revision, goals, relationships, snapshot.artifacts(), snapshot.mutations(),
+                snapshot.evidence(), snapshot.verifications(), assessments, snapshot.integrations(), snapshot.reservations(),
+                snapshot.capabilities(), snapshot.attempts(), snapshot.actors(), snapshot.authorityGrants(), snapshot.activePolicies());
     }
 
     private KernelSnapshot observeEvaluation(KernelSnapshot snapshot, long revision, MutationEvaluationObserved observed) {

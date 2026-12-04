@@ -30,6 +30,11 @@ import com.walpro.autobuilder.kernel.event.LegacyStateImported;
 import com.walpro.autobuilder.kernel.event.DomainEvent;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
+import com.walpro.autobuilder.kernel.event.goal.GoalDefinitionChanged;
+import com.walpro.autobuilder.kernel.event.goal.GoalDispositionRecorded;
+import com.walpro.autobuilder.kernel.event.goal.GoalFulfilled;
+import com.walpro.autobuilder.kernel.event.goal.CriterionAssessed;
+import com.walpro.autobuilder.kernel.event.goal.CriterionAssessmentSuperseded;
 import com.walpro.autobuilder.kernel.event.evidence.EvidenceRecorded;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationStarted;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationCompleted;
@@ -86,6 +91,11 @@ public final class KernelPersistenceJson {
             @JsonSubTypes.Type(value = LegacyStateImported.class, name = "LegacyStateImported"),
             @JsonSubTypes.Type(value = ProjectBootstrapped.class, name = "ProjectBootstrapped"),
             @JsonSubTypes.Type(value = GoalCreated.class, name = "GoalCreated"),
+            @JsonSubTypes.Type(value = GoalDefinitionChanged.class, name = "GoalDefinitionChanged"),
+            @JsonSubTypes.Type(value = GoalDispositionRecorded.class, name = "GoalDispositionRecorded"),
+            @JsonSubTypes.Type(value = GoalFulfilled.class, name = "GoalFulfilled"),
+            @JsonSubTypes.Type(value = CriterionAssessed.class, name = "CriterionAssessed"),
+            @JsonSubTypes.Type(value = CriterionAssessmentSuperseded.class, name = "CriterionAssessmentSuperseded"),
             @JsonSubTypes.Type(value = EvidenceRecorded.class, name = "EvidenceRecorded"),
             @JsonSubTypes.Type(value = IntegrationStarted.class, name = "IntegrationStarted"),
             @JsonSubTypes.Type(value = IntegrationCompleted.class, name = "IntegrationCompleted"),

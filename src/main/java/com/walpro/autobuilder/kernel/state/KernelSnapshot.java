@@ -161,7 +161,7 @@ public record KernelSnapshot(
                 .anyMatch(r ->
                         findGoal(r.target())
                                 .map(g ->
-                                        g.status() != GoalStatus.FULFILLED
+                                        g.status() != GoalStatus.FULFILLED && g.status() != GoalStatus.SUBSUMED
                                 )
                                 .orElse(true)
                 );

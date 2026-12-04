@@ -187,12 +187,17 @@ public class MergeAgent implements ExecutionAgent {
 
         var journalSelection = requireJournalVerdicts ? fileVariantCollector.journalCandidates(context) : null;
         var staged = stageMerges ? new StagedMergeAttempt() : null;
+        Set<String> legacySelection = Set.of();
+        String evaluatedMutation = context.evolutionRanThisCycle() ? "mutations/" + cycleId : context.mutationPath();
+        boolean evaluatedMutationRetired = false;
+        CycleContextData result;
         String unpublished = "merge ended without publishing it";
         try {
             List<String> alreadyMergedCycles = journalSelection == null ? cycleMergeTracker.getMergedCycles(context) : List.of();
             Set<String> allPaths;
             Set<String> deletionOnly;
             if (journalSelection == null) {
+                if (staged != null) legacySelection = fileVariantCollector.acceptedCyclesForStaging(alreadyMergedCycles);
                 allPaths = fileVariantCollector.getAllVariantPaths(context);
                 deletionOnly = stageMerges ? fileVariantCollector.acceptedDeletionOnly(context) : Set.of();
                 if (reprobeDeferredMutations(context, allPaths, alreadyMergedCycles, deletionOnly)) {
@@ -210,7 +215,7 @@ public class MergeAgent implements ExecutionAgent {
             }
 
             if (staged != null) staged.workspace = compileProbeService.openWorkspace(context);
-            return merge(context, alreadyMergedCycles, allPaths, deletionOnly, staged, journalSelection);
+            result = merge(context, alreadyMergedCycles, allPaths, deletionOnly, staged, journalSelection);
         } catch (IOException | RuntimeException e) {
             if (e instanceof InterruptedIOException || Thread.currentThread().isInterrupted()) {
                 unpublished = null;
@@ -219,24 +224,38 @@ public class MergeAgent implements ExecutionAgent {
             unpublished = e.toString();
             if (staged == null || staged.publicationStarted) throw e;
             log.warn("Discarding staged merge {} before publication", cycleId, e);
-            return context.withMerged(false).revokeWindow("merge");
+            result = context.withMerged(false).revokeWindow("merge");
         } finally {
             if (staged != null) {
                 closeWorkspace(staged.repairWorkspace, cycleId);
                 closeWorkspace(staged.workspace, cycleId);
             }
             // Bounds retries: a candidate this merge left accepted counts an attempt; published or rejected ones do not.
-            if (journalSelection != null && unpublished != null && !Thread.currentThread().isInterrupted()) {
-                kernelMergeObserver.deferJournalCandidates(cycleId, selectedMutations(journalSelection.keySet(), journalSelection),
-                        unpublished);
+            if (staged != null && unpublished != null && !Thread.currentThread().isInterrupted()) {
+                if (journalSelection != null) {
+                    kernelMergeObserver.deferJournalCandidates(cycleId,
+                            selectedMutations(journalSelection.keySet(), journalSelection), unpublished);
+                } else {
+                    for (String selected : legacySelection) {
+                        if (!staged.publishedCycles.contains(selected) && mutationSnapshotService.deferStagedMerge(selected)
+                                && ("mutations/" + selected).equals(evaluatedMutation)) {
+                            evaluatedMutationRetired = true;
+                        }
+                    }
+                }
             }
         }
+        if (evaluatedMutationRetired && result.mutationState() == MutationAcceptanceState.ACCEPTED) {
+            return result.withMutationState(MutationAcceptanceState.REJECTED);
+        }
+        return result;
     }
 
     private static final class StagedMergeAttempt {
         private CompileProbeWorkspace workspace;
         private CompileProbeWorkspace repairWorkspace;
         private boolean publicationStarted;
+        private Set<String> publishedCycles = Set.of();
     }
 
     private void closeWorkspace(CompileProbeWorkspace workspace, String cycleId) {
@@ -517,7 +536,7 @@ public class MergeAgent implements ExecutionAgent {
                     && buildOutcome.result() != BuildResult.COMPILE_ERROR) {
                 log.info("Leaving staged merge {} eligible for retry after build {}", cycleId, buildOutcome.result());
                 if (kernelStaged != null) kernelMergeObserver.completed(context, kernelStaged, kernelRepaired, buildOutcome, true);
-                return context.withMerged(false).revokeWindow("merge");
+                return context.withBuildOutcome(previousBuildOutcome).withMerged(false).revokeWindow("merge");
             }
 
             if (buildOutcome.result() == BuildResult.COMPILE_ERROR) {
@@ -612,6 +631,7 @@ public class MergeAgent implements ExecutionAgent {
                     kernelMergeObserver.recordVerifiedInputs(kernelStaged, gateInputs, buildOutcome);
                     staged.publicationStarted = true;
                     mergeRollbackService.publishVerified(rollbackPoint, outputPath, fileService, stagedWrites, deletedInMerge);
+                    staged.publishedCycles = Set.copyOf(contributingCyclesAccumulated);
                     kernelMergeObserver.recordPublication(outputPath, kernelStaged, kernelRepaired, baselineInputs, gateInputs);
                     if (repairs != null) structuralTreeRepair.recordPublishedRelocations(repairs);
                     for (var entry : stagedResults.entrySet()) {
@@ -680,7 +700,7 @@ public class MergeAgent implements ExecutionAgent {
         }
 
         // Consume merge role signal so it doesn't keep firing.
-        if (journalSelection != null && !hasStagedEdits) {
+        if (workspace != null && !hasStagedEdits) {
             return context.withMerged(false).revokeWindow("merge");
         }
         var merged = workspace == null ? cycleMergeTracker.markCyclesAsMerged(context)

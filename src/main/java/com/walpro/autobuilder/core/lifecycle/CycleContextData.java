@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import com.walpro.autobuilder.agent.analysis.model.AnalysisOutcome;
 import com.walpro.autobuilder.agent.evaluation.EvaluationInterpreter.InterpretationResult;
@@ -112,6 +113,8 @@ public record CycleContextData(
         String mergedBaseContent,
         List<FileVariant> mergedVariants,
         MergeTrace mergeTrace,
+        // Persisted on legacy mutation metadata so a restart cannot reset staged merge retries.
+        @JsonInclude(JsonInclude.Include.NON_DEFAULT) int stagedMergeAttempts,
 
         // Evaluation context
         List<HeuristicFinding> findings,

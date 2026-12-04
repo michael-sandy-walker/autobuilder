@@ -205,6 +205,62 @@ class MergeAgentDeletionMergePathTest {
 
     enum Gate { PASS, FAIL, TIMEOUT, INTERRUPTED, CHANGED_STAGE, CHANGED_BUILD_INPUT, CHANGED_LIVE_BASELINE }
 
+    enum RetryFailure { TIMEOUT, DISABLED_BUILD, WORKSPACE, SYNTHESIS }
+
+    @ParameterizedTest
+    @EnumSource(RetryFailure.class)
+    void legacyStagingRetiresUnpublishedCandidatesAcrossReopens(RetryFailure failure) throws Exception {
+        var mapper = new ObjectMapper().findAndRegisterModules();
+        var files = new FileService(tempDir.toString(), mapper);
+        files.ensureDefaultFolders();
+        files.writeFile("output/" + STORE_PATH, "baseline");
+        var original = writeAcceptedVariant(files, new MutationSnapshotService(files, mapper),
+                "original", "candidate", List.of());
+        var build = mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
+        when(build.isEnabled()).thenReturn(failure != RetryFailure.DISABLED_BUILD);
+        when(build.executeIn(anyString(), anyString(), isNull())).thenAnswer(call ->
+                failure == RetryFailure.DISABLED_BUILD ? BuildOutcome.skipped("build executor disabled")
+                        : new BuildOutcome(BuildResult.TIMEOUT, "", 1, "compile", call.getArgument(1)));
+        var processor = mock(MergeProcessor.class);
+        when(processor.synthesize(eq(STORE_PATH), eq("baseline"), anyList(), eq(true), any())).thenReturn(
+                failure == RetryFailure.SYNTHESIS ? MergeResult.asFailed("synthesis failed")
+                        : MergeResult.asMerged("baseline", "candidate", Set.of("original")));
+        if (failure == RetryFailure.WORKSPACE) {
+            Files.createSymbolicLink(tempDir.resolve("output/unsupported-link"), Path.of("missing"));
+        }
+
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            var snapshots = new MutationSnapshotService(files, mapper);
+            var classifier = com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier();
+            var collector = new FileVariantCollector(files, snapshots, classifier);
+            var goals = mock(GoalPlannerService.class);
+            var errors = mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
+            var rollback = new MergeRollbackService();
+            var fragmentation = new PackageFragmentationCheck(files);
+            var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation,
+                    new TestDependencyEnsurer(files));
+            var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(files, snapshots),
+                    mock(MergeActionRegistrar.class), goals, build,
+                    new BlockerSubgoalInjector(goals, errors, files, classifier), rollback, snapshots,
+                    probe, errors, fragmentation, classifier);
+            ReflectionTestUtils.setField(agent, "stageMerges", true);
+            ReflectionTestUtils.setField(agent, "kernelMergeObserver", new LegacyMergeObserver(files, new LegacyCandidateObserver(files)));
+
+            var context = original.withCycleName("retry-" + attempt).withOutputPath("output").withMutationPath("mutations/original");
+            assertThat(collector.hasAnyVariant(context)).isTrue();
+            var result = agent.mergeCompletedBranch(context);
+            assertThat(result.merged()).isFalse();
+            var verdict = attempt == 3 ? MutationAcceptanceState.REJECTED : MutationAcceptanceState.ACCEPTED;
+            assertThat(result.mutationState()).isEqualTo(verdict);
+            snapshots.persistMutationState(context, null); // a late legacy write cannot resurrect an exhausted candidate
+            var saved = snapshots.readMutationMeta("mutations/original/meta.json");
+            assertThat(saved.stagedMergeAttempts()).isEqualTo(attempt);
+            assertThat(saved.mutationState()).isEqualTo(verdict);
+            assertThat(collector.hasAnyVariant(context)).isEqualTo(attempt < 3);
+        }
+        assertThat(tempDir.resolve("output").resolve(STORE_PATH)).hasContent("baseline");
+    }
+
     @ParameterizedTest
     @EnumSource(Gate.class)
     void stagesCombinedVariantsAndDeferredDeletionBeforeTheGate(Gate gate) throws Exception {

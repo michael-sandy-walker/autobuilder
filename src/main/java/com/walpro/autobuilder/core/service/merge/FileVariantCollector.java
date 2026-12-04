@@ -193,6 +193,26 @@ public class FileVariantCollector {
         return false;
     }
 
+    /** Captures the accepted legacy batch before setup or per-file synthesis can fail. */
+    public Set<String> acceptedCyclesForStaging(List<String> alreadyMerged) throws IOException {
+        Set<String> accepted = new LinkedHashSet<>();
+        for (var folder : fileService.listSubfolders("mutations")) {
+            String cycle = folder.getFileName().toString();
+            if (alreadyMerged.contains(cycle)) continue;
+            var path = folder.resolve("meta.json");
+            if (!fileService.existsResolved(path)) continue;
+            try {
+                var meta = mutationSnapshotService.readMutationMetaResolved(path);
+                if (meta != null && !meta.merged() && meta.mutationState() == MutationAcceptanceState.ACCEPTED) {
+                    accepted.add(cycle);
+                }
+            } catch (IOException e) {
+                log.warn("Failed to read meta for cycle {}: {}", cycle, e.getMessage());
+            }
+        }
+        return accepted;
+    }
+
     /** Accepted delete-only proposals have metadata and no file variants for the normal scan. */
     public Set<String> acceptedDeletionOnly(CycleContextData context) throws IOException {
         Set<String> result = new LinkedHashSet<>();

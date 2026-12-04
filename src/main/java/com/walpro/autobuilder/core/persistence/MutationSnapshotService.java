@@ -20,6 +20,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class MutationSnapshotService {
 
+    private static final int STAGED_MERGE_ATTEMPTS = 3;
+
     private final FileService fileService;
     private final ObjectMapper objectMapper;
 
@@ -115,7 +117,7 @@ public class MutationSnapshotService {
                 }
                 return;
             }
-            if (existingMeta == null) return;
+            if (existingMeta == null || existingMeta.stagedMergeAttempts() >= STAGED_MERGE_ATTEMPTS) return;
             writeMutationMeta(existingMeta.withMutationState(ctx.mutationState()));
             log.debug("persisted mutationState={} to {}", ctx.mutationState(), metaRelativePath);
         } catch (IOException e) {
@@ -148,6 +150,23 @@ public class MutationSnapshotService {
             log.info("T1-EG: marked mutation {} as REJECTED in meta.json after rollback", mutationCycleId);
         } catch (IOException e) {
             log.warn("T1-EG: could not mark mutation {} as REJECTED: {}", mutationCycleId, e.getMessage());
+        }
+    }
+
+    /** Counts an unpublished staged attempt and retires the legacy proposal at the limit. */
+    public boolean deferStagedMerge(String mutationCycleId) {
+        try {
+            var meta = readMutationMeta("mutations/" + mutationCycleId + "/meta.json");
+            if (meta == null || meta.merged() || meta.mutationState() != MutationAcceptanceState.ACCEPTED) return false;
+            int attempts = meta.stagedMergeAttempts() + 1;
+            var deferred = meta.withStagedMergeAttempts(attempts);
+            boolean exhausted = attempts >= STAGED_MERGE_ATTEMPTS;
+            writeMutationMeta(exhausted ? deferred.withMutationState(MutationAcceptanceState.REJECTED) : deferred);
+            if (exhausted) log.info("Retired mutation {} after {} unpublished staged merge attempts", mutationCycleId, attempts);
+            return exhausted;
+        } catch (IOException e) {
+            log.warn("Could not record staged merge attempt for {}: {}", mutationCycleId, e.getMessage());
+            return false;
         }
     }
 

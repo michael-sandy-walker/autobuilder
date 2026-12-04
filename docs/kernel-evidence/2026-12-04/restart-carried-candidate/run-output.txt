@@ -1,5 +1,0 @@
-/tmp/claude-1000/s/441802607260/scratchpad/ki-restart/run-PaUvzq/cashbook
-Stopped after acceptance: accepted=1 published=0
-Entry.java not live
-Observed the carried candidate published.
-After restart: accepted=1 published=1

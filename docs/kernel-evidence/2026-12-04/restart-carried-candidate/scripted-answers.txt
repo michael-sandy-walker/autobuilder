@@ -1,7 +1,0 @@
-# phase 1 (before the stop)
-plan
-entry proposal
-phase 1 evaluate ACCEPTED
-# phase 2 (after the restart)
-entry proposal
-phase 2 evaluate REJECTED

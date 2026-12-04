@@ -36,8 +36,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -56,8 +58,10 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -140,6 +144,33 @@ class JournalSelectedMergeTest {
         assertThat(view.deferrals()).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aFailedWriteIsRetryableOnlyWhenTheBaselineIsRestored(boolean rollbackSucceeds) throws Exception {
+        var fixture = fixture(BuildResult.COMPILE_OK);
+        var liveFile = project.resolve("output/Ledger.txt");
+        doAnswer(call -> {
+            call.callRealMethod();
+            assertThat(liveFile).hasContent("candidate");
+            throw new IOException("live write failed");
+        }).when(fixture.files()).writeFile("output/Ledger.txt", "candidate");
+
+        if (rollbackSucceeds) {
+            assertThat(fixture.agent().mergeCompletedBranch(context("merge-1")).merged()).isFalse();
+            assertThat(liveFile).hasContent("baseline");
+        } else {
+            doThrow(new IOException("restore failed")).when(fixture.files()).writeFileResolved(liveFile, "baseline");
+            assertThatThrownBy(() -> fixture.agent().mergeCompletedBranch(context("merge-1")))
+                    .isInstanceOf(IOException.class).hasMessage("live write failed")
+                    .satisfies(error -> assertThat(error.getSuppressed()).singleElement()
+                            .satisfies(cause -> assertThat(cause).hasMessageContaining("Live inputs differ after failed publication")));
+            assertThat(liveFile).hasContent("candidate");
+        }
+        var view = fixture.kernel().view();
+        assertThat(view.state().mutations().get(fixture.mutation()).status()).isEqualTo(MutationStatus.ACCEPTED);
+        assertThat(view.deferrals()).containsEntry(fixture.mutation(), 1);
+    }
+
     private static CycleContextData context(String cycle) {
         return CycleContextData.builder().cycleName(cycle).outputPath("output").currentSubGoalId("root")
                 .currentSubGoalDescription("Objective").build();
@@ -151,7 +182,7 @@ class JournalSelectedMergeTest {
 
     private Fixture fixture(BuildResult mergeBuild, String path) throws Exception {
         var mapper = new ObjectMapper().findAndRegisterModules();
-        var files = new FileService(project.toString(), mapper);
+        var files = spy(new FileService(project.toString(), mapper));
         files.ensureDefaultFolders();
         files.writeFile("output/" + path, "baseline");
         var kernel = new LegacyProjectKernel(files);
@@ -209,9 +240,9 @@ class JournalSelectedMergeTest {
         ReflectionTestUtils.setField(agent, "stageMerges", true);
         ReflectionTestUtils.setField(agent, "requireJournalVerdicts", true);
         ReflectionTestUtils.setField(agent, "kernelMergeObserver", merges);
-        return new Fixture(kernel, collector, agent, processor, goals, new MutationId(candidate.id()));
+        return new Fixture(kernel, collector, agent, processor, goals, files, new MutationId(candidate.id()));
     }
 
     private record Fixture(LegacyProjectKernel kernel, FileVariantCollector collector, MergeAgent agent, MergeProcessor processor,
-                           GoalPlannerService goals, MutationId mutation) {}
+                           GoalPlannerService goals, FileService files, MutationId mutation) {}
 }

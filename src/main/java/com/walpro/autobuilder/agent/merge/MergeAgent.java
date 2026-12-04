@@ -629,8 +629,7 @@ public class MergeAgent implements ExecutionAgent {
                     verifyInputs(Path.of(mergeTree), gateInputs, "Candidate inputs changed before publication");
                     verifyStagedChanges(rollbackPoint, outputPath, mergeTree, stagedWrites, deletedInMerge);
                     kernelMergeObserver.recordVerifiedInputs(kernelStaged, gateInputs, buildOutcome);
-                    staged.publicationStarted = true;
-                    mergeRollbackService.publishVerified(rollbackPoint, outputPath, fileService, stagedWrites, deletedInMerge);
+                    publishStaged(staged, outputPath, rollbackPoint, stagedWrites, deletedInMerge, baselineInputs);
                     staged.publishedCycles = Set.copyOf(contributingCyclesAccumulated);
                     kernelMergeObserver.recordPublication(outputPath, kernelStaged, kernelRepaired, baselineInputs, gateInputs);
                     if (repairs != null) structuralTreeRepair.recordPublishedRelocations(repairs);
@@ -764,6 +763,22 @@ public class MergeAgent implements ExecutionAgent {
             paths.addAll(actual.keySet());
             paths.removeIf(path -> Objects.equals(expected.get(path), actual.get(path)));
             throw new IOException(message + " at " + paths.first());
+        }
+    }
+
+    private void publishStaged(StagedMergeAttempt staged, String outputPath, MergeRollbackPoint rollbackPoint,
+                               Map<String, String> writes, Set<String> deletions, Map<String, String> baseline) throws IOException {
+        staged.publicationStarted = true;
+        try {
+            mergeRollbackService.publishVerified(rollbackPoint, outputPath, fileService, writes, deletions);
+        } catch (IOException | RuntimeException failure) {
+            try {
+                verifyInputs(fileService.resolveSecurePath(outputPath), baseline, "Live inputs differ after failed publication");
+                staged.publicationStarted = false;
+            } catch (IOException | RuntimeException verificationFailure) {
+                failure.addSuppressed(verificationFailure);
+            }
+            throw failure;
         }
     }
 

@@ -1,0 +1,157 @@
+package com.walpro.autobuilder.capability.adapter;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.walpro.autobuilder.agent.merge.MergeAgent;
+import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
+import com.walpro.autobuilder.core.build.BuildErrorClassifierAgent;
+import com.walpro.autobuilder.core.build.BuildExecutor;
+import com.walpro.autobuilder.core.build.BuildOutcome;
+import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.core.build.CompileProbeService;
+import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
+import com.walpro.autobuilder.core.build.TestBuildToolRegistry;
+import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
+import com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer;
+import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.core.merge.MergeRollbackService;
+import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
+import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
+import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
+import com.walpro.autobuilder.core.service.merge.MergeProcessor;
+import com.walpro.autobuilder.core.service.merge.MergeResult;
+import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalType;
+import com.walpro.autobuilder.graph.merge.MergeActionRegistrar;
+import com.walpro.autobuilder.kernel.decision.SubmissionResult;
+import com.walpro.autobuilder.kernel.domain.authority.ActorId;
+import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
+import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
+import com.walpro.autobuilder.kernel.persistence.FileContentStore;
+import com.walpro.autobuilder.model.MutationAcceptanceState;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/** The merge agent driven by journal verdicts: a candidate it cannot publish is retried a bounded number of times. */
+class JournalSelectedMergeTest {
+    @TempDir Path project;
+
+    @Test
+    void aMergeWhoseBuildNeverFinishesRetiresItsCandidateOnTheLastAttempt() throws Exception {
+        var fixture = fixture(BuildResult.TIMEOUT);
+        for (int attempt = 1; attempt <= LegacyJournalContributors.MERGE_ATTEMPTS; attempt++) {
+            assertThat(fixture.collector().hasAnyVariant(context("merge-" + attempt))).isTrue();
+            assertThat(fixture.agent().mergeCompletedBranch(context("merge-" + attempt)).merged()).isFalse();
+            var status = fixture.kernel().view().state().mutations().get(fixture.mutation()).status();
+            assertThat(status).isEqualTo(attempt < LegacyJournalContributors.MERGE_ATTEMPTS
+                    ? MutationStatus.ACCEPTED : MutationStatus.REJECTED);
+        }
+        assertThat(fixture.kernel().view().deferrals()).containsEntry(fixture.mutation(),
+                LegacyJournalContributors.MERGE_ATTEMPTS - 1);
+        assertThat(fixture.collector().hasAnyVariant(context("merge-after"))).isFalse();
+        assertThat(project.resolve("output/Ledger.txt")).hasContent("baseline");
+    }
+
+    @Test
+    void aPublishedMergeAppliesItsCandidateWithoutCountingAnAttempt() throws Exception {
+        var fixture = fixture(BuildResult.COMPILE_OK);
+
+        assertThat(fixture.agent().mergeCompletedBranch(context("merge-1")).merged()).isTrue();
+
+        var view = fixture.kernel().view();
+        assertThat(view.state().mutations().get(fixture.mutation()).status()).isEqualTo(MutationStatus.APPLIED);
+        assertThat(view.deferrals()).isEmpty();
+        assertThat(project.resolve("output/Ledger.txt")).hasContent("candidate");
+        assertThat(fixture.collector().hasAnyVariant(context("merge-after"))).isFalse();
+    }
+
+    private static CycleContextData context(String cycle) {
+        return CycleContextData.builder().cycleName(cycle).outputPath("output").currentSubGoalId("root")
+                .currentSubGoalDescription("Objective").build();
+    }
+
+    private Fixture fixture(BuildResult mergeBuild) throws Exception {
+        var mapper = new ObjectMapper().findAndRegisterModules();
+        var files = new FileService(project.toString(), mapper);
+        files.ensureDefaultFolders();
+        files.writeFile("output/Ledger.txt", "baseline");
+        var kernel = new LegacyProjectKernel(files);
+        kernel.open("root", "Objective", List.of(new GoalEntity("root", "Objective", "system", GoalType.GOAL, null)));
+
+        var observations = new LegacyCandidateObserver(files);
+        var capture = new CandidateManifestCapture(new FileContentStore(observations.storageDirectory().resolve("content")));
+        var projectId = observations.projectId();
+        var at = Instant.now();
+        var base = Map.of("Ledger.txt", capture.captureBaseline(projectId, "Ledger.txt",
+                "baseline".getBytes(StandardCharsets.UTF_8), ActorId.random(), at));
+        var changes = capture.capture(projectId, base, Map.of("Ledger.txt", "candidate".getBytes(StandardCharsets.UTF_8)),
+                ActorId.random(), at).orElseThrow();
+        var candidate = new LegacyCandidateObserver.Observation(UUID.randomUUID(), projectId, "root", "cycle", at,
+                base, changes, null);
+        var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), candidate.id(), "cycle", at,
+                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle"), null, List.of(),
+                MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
+                "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
+        var report = observations.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");
+        observations.writeObservation(report, evaluation);
+        assertThat(new LegacyJournalAcceptance(kernel, id -> new GoalEntity("root", "Objective", "system", GoalType.GOAL, null))
+                .record(candidate, report)).isInstanceOf(SubmissionResult.Committed.class);
+
+        var contributors = new LegacyJournalContributors(kernel);
+        var merges = new LegacyMergeObserver(files, observations);
+        ReflectionTestUtils.setField(merges, "journalContributors", contributors);
+        ReflectionTestUtils.setField(merges, "journalPublication", new LegacyJournalPublication(files, kernel));
+
+        var snapshots = new MutationSnapshotService(files, mapper);
+        var classifier = TestBuildToolRegistry.classifier();
+        var collector = new FileVariantCollector(files, snapshots, classifier);
+        ReflectionTestUtils.setField(collector, "stageMerges", true);
+        ReflectionTestUtils.setField(collector, "requireJournalVerdicts", true);
+        ReflectionTestUtils.setField(collector, "journalContributors", contributors);
+
+        var build = mock(BuildExecutor.class);
+        when(build.isEnabled()).thenReturn(true);
+        when(build.executeIn(anyString(), anyString(), isNull()))
+                .thenAnswer(call -> new BuildOutcome(mergeBuild, "", 1, "compile", call.getArgument(1)));
+        var processor = mock(MergeProcessor.class);
+        when(processor.synthesize(eq("Ledger.txt"), any(), anyList(), anyBoolean(), any()))
+                .thenAnswer(call -> MergeResult.asMerged(call.getArgument(1), "candidate", Set.of("cycle")));
+        var rollback = new MergeRollbackService();
+        var fragmentation = new PackageFragmentationCheck(files);
+        var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation,
+                new TestDependencyEnsurer(files));
+        var goals = mock(GoalPlannerService.class);
+        var errors = mock(BuildErrorClassifierAgent.class);
+        var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(files, snapshots),
+                mock(MergeActionRegistrar.class), goals, build,
+                new BlockerSubgoalInjector(goals, errors, files, classifier), rollback, snapshots,
+                probe, errors, fragmentation, classifier);
+        ReflectionTestUtils.setField(agent, "stageMerges", true);
+        ReflectionTestUtils.setField(agent, "requireJournalVerdicts", true);
+        ReflectionTestUtils.setField(agent, "kernelMergeObserver", merges);
+        return new Fixture(kernel, collector, agent, new MutationId(candidate.id()));
+    }
+
+    private record Fixture(LegacyProjectKernel kernel, FileVariantCollector collector, MergeAgent agent,
+                           MutationId mutation) {}
+}

@@ -256,14 +256,13 @@ public class LegacyEvaluationObserver {
             inputs = inputs == null ? Map.of() : Map.copyOf(inputs);
         }
 
-        public boolean witnessedPass() {
+        public boolean supportsAcceptance() {
             if (status != GateStatus.PASSED || blocker != null) return false;
             return switch (gate) {
                 case "boot-gate" -> !inputs.isEmpty() && boot != null && boot.passed();
                 case "test-gate" -> !inputs.isEmpty() && suite != null
                         && inputs.equals(suite.verifiedInputs()) && suite.measuredPass()
                         && java.util.Collections.disjoint(inputs.keySet(), suite.placedInputs().keySet());
-                case "package-gate" -> true;
                 default -> false;
             };
         }

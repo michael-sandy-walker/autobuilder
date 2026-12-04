@@ -100,7 +100,7 @@ class EvaluationAgentGateCheckTest {
     }
 
     @Test
-    void packagingBornBlocker_gatePasses_flipsRejectToDecisiveAccept_keepingTheAssessmentAsBackground() {
+    void packagingBornBlocker_gatePasses_keepsRejectionAndGoalProgress() {
         when(goalPlannerService.getGoalMetadataString("goal-blocker", BlockerTypes.ORIGINATING_GATE_KEY))
                 .thenReturn(BlockerTypes.GATE_PACKAGE);
         when(packageGate.verifyPackageable("cycle-t4cc")).thenReturn(Optional.empty());
@@ -109,12 +109,7 @@ class EvaluationAgentGateCheckTest {
 
         EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected);
 
-        assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
-        // T6-T: the item the gate raised is done -- left PROGRESSING it stayed open under a met gate (ladder-grind)
-        assertThat(result.goalProgress()).isEqualTo(GoalProgressState.FULFILLED);
-        assertThat(result.feedbackMessage())
-                .contains("package-gate passed", "the work item it raised is done")
-                .contains("recorded, not applied");
+        assertThat(result).isSameAs(rejected);
         verify(packageGate).verifyPackageable("cycle-t4cc");
     }
 

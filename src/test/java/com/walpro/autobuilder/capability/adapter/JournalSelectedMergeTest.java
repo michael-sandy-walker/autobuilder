@@ -31,6 +31,8 @@ import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
 import com.walpro.autobuilder.kernel.persistence.FileContentStore;
+import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -231,7 +233,8 @@ class JournalSelectedMergeTest {
         var candidate = new LegacyCandidateObserver.Observation(UUID.randomUUID(), projectId, "root", "cycle", at,
                 base, changes, null);
         var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), candidate.id(), "cycle", at,
-                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle"), null, List.of(),
+                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle"),
+                new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "accepted candidate", null), List.of(),
                 MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
                 "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
         var report = observations.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");

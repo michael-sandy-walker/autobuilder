@@ -77,7 +77,7 @@ final class LegacyMutationEvidence {
         var replay = HeuristicNegotiator.mutationStateFromOpinions(modelState, evaluation.heuristicOpinions());
         var gate = evaluation.originatingGate();
         if (evaluation.testDelta() != null && evaluation.testDelta().better()
-                || gate != null && gate.witnessedPass() && measurementMatchesCandidate(gate, candidate)
+                || gate != null && gate.supportsAcceptance() && measurementMatchesCandidate(gate, candidate)
                 || replay == MutationAcceptanceState.ACCEPTED) {
             return List.of();
         }
@@ -87,7 +87,6 @@ final class LegacyMutationEvidence {
 
     private static boolean measurementMatchesCandidate(LegacyEvaluationObserver.OriginatingGateObservation gate,
                                                        LegacyCandidateObserver.Observation candidate) {
-        if (gate.inputs().isEmpty()) return true; // Older package-gate observations bind the exact changed files.
         var paths = new HashMap<ArtifactReference, String>();
         candidate.baseRevisions().forEach((path, revision) -> paths.put(revision.reference(), path));
         return candidate.changes().changes().stream().allMatch(change -> switch (change) {

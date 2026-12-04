@@ -8,7 +8,7 @@ These are three selected decisions from the December 3, 2026 T4-KF runs. Each di
 | [Rejected Entry](2026-12-03/rejected-entry/) | Cashbook compiled the model's Entry proposal in isolation, then received a scripted evaluator rejection. | Both paths rejected it, and its source was absent from the published tree when checked. |
 | [Packaging override](2026-12-03/packaging-override/) | Cashbook received a scripted rejection for a Ledger fix. Its originating packaging gate ran Maven against the staged files, with suite-progress acceptance disabled. | Both paths accepted. The published file matched the stored blob and the published project passed all ten specification tests. |
 
-From the repository root, report a sample with `python3 scripts/kernel_shadow_report.py docs/kernel-evidence/2026-12-03/<sample>`. Each sample contains one matched decision. See T4-KF in the roadmap for the complete run counts and the outstanding analysis of the archived disagreements.
+From the repository root, report a sample with `python3 scripts/kernel_shadow_report.py docs/kernel-evidence/2026-12-03/<sample>`. Each sample contains one matched decision under the policy in effect at the time. The current policy requires additional acceptance evidence after a clean packaging pass. The shadow regression replays the archived packaging override and verifies that the package pass alone now yields a rejection.
 
 ## T4-KI runs, December 4, 2026
 

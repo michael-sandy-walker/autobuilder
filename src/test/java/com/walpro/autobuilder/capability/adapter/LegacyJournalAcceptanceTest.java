@@ -13,6 +13,8 @@ import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
 import com.walpro.autobuilder.kernel.persistence.FileContentStore;
+import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import com.walpro.autobuilder.util.HashingUtils;
 import org.junit.jupiter.api.Test;
@@ -30,6 +32,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class LegacyJournalAcceptanceTest {
     @TempDir Path project;
+
+    @Test
+    void cleanPackagePassCannotOverrideRejectionInTheJournal() throws Exception {
+        var fixture = fixture("baseline", BuildResult.COMPILE_OK);
+        var report = com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson.createMapper()
+                .readValue(fixture.report().toFile(), LegacyEvaluationObserver.Observation.class);
+        var packagePass = new LegacyEvaluationObserver.OriginatingGateObservation(
+                "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null,
+                Map.of("Ledger.txt", com.walpro.autobuilder.util.HashingUtils.hashSha256("candidate")), null, null);
+        var rejected = new EvaluationOutcome(0.35, MutationAcceptanceState.REJECTED, GoalProgressState.PROGRESSING,
+                "Acceptance evidence is missing", null);
+        new LegacyCandidateObserver(fixture.files()).writeObservation(fixture.report(),
+                new LegacyEvaluationObserver.Observation(report.id(), report.candidateId(), report.cycle(),
+                        report.observedAt(), report.build(), rejected, List.of(), MutationAcceptanceState.REJECTED, null, packagePass));
+
+        assertDenied(new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot())
+                .record(fixture.candidate(), fixture.report()), RejectionCode.INSUFFICIENT_EVIDENCE);
+    }
 
     @Test
     void commitsAcceptanceSynchronouslyAndDeduplicatesOnReopen() throws Exception {
@@ -189,7 +209,8 @@ class LegacyJournalAcceptanceTest {
         assertThat(firstPublished.currentVersion(firstRevision.id())).contains(firstRevision.version());
         assertThat(firstRevision).isNotEqualTo(first.baseRevisions().get("Ledger.txt").reference());
         var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), second.id(), "cycle-two", Instant.now(),
-                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle-two"), null, List.of(),
+                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle-two"),
+                new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "accepted candidate", null), List.of(),
                 MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
                         "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
         var report = afterRestart.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");
@@ -235,7 +256,8 @@ class LegacyJournalAcceptanceTest {
         assertThat(state.currentVersion(ledger.id())).contains(ledger.version());
         assertThat(candidate.baseRevisions()).doesNotContainKey("Notes.txt");
         var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), candidate.id(), "after", Instant.now(),
-                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "after"), null, List.of(),
+                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "after"),
+                new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "accepted candidate", null), List.of(),
                 MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
                 "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
         var report = observer.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");
@@ -318,7 +340,8 @@ class LegacyJournalAcceptanceTest {
         var separate = observations.inspect(context("separate", List.of(new FileMutation("Entry.txt", "independent candidate")),
                 List.of()), UUID.randomUUID(), Instant.now()).orElseThrow();
         var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), separate.id(), "separate", Instant.now(),
-                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "separate"), null, List.of(),
+                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "separate"),
+                new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "accepted candidate", null), List.of(),
                 MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
                 "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
         var report = observations.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");
@@ -421,7 +444,8 @@ class LegacyJournalAcceptanceTest {
         var candidate = new LegacyCandidateObserver.Observation(UUID.randomUUID(), projectId, "root", "cycle", at,
                 baselines, changes, null);
         var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), candidate.id(), "cycle", at,
-                new BuildOutcome(result, "", 1, "compile", "cycle"), null, List.of(),
+                new BuildOutcome(result, "", 1, "compile", "cycle"),
+                new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "accepted candidate", null), List.of(),
                 MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
                 "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
         var report = directory.resolve("evaluation-" + evaluation.id() + ".json");

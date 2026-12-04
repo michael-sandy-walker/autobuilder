@@ -264,17 +264,20 @@ class LegacyEvaluationObserverTest {
 
     @ParameterizedTest
     @EnumSource(LegacyEvaluationObserver.GateStatus.class)
-    void onlyAWitnessedGatePassSupportsAcceptance(LegacyEvaluationObserver.GateStatus status) throws Exception {
+    void packageObservationIsRetainedWithoutOverridingRejection(LegacyEvaluationObserver.GateStatus status) throws Exception {
+        org.springframework.test.util.ReflectionTestUtils.setField(observer, "gateFileRoles",
+                new com.walpro.autobuilder.core.build.FileRoleClassifier(
+                        new com.walpro.autobuilder.core.build.BuildToolProbeProperties()));
         var candidate = observer.beforeProbe(context).orElseThrow();
         assertThat(observer.matchesStagedCandidate(candidate, context)).isFalse();
         Files.writeString(project.resolve("output/file.txt"), "after");
         assertThat(observer.matchesStagedCandidate(candidate, context)).isTrue();
         var rejected = new EvaluationOutcome(0.35, MutationAcceptanceState.REJECTED,
                 GoalProgressState.NOT_EVALUATED, "model opinion", null);
-        var gate = new LegacyEvaluationObserver.OriginatingGateObservation("package-gate", status, null);
-        boolean passed = status == LegacyEvaluationObserver.GateStatus.PASSED;
+        var gate = new LegacyEvaluationObserver.OriginatingGateObservation("package-gate", status, null,
+                Map.of("file.txt", com.walpro.autobuilder.util.HashingUtils.hashSha256("after")), null, null);
         observer.recordDecision(candidate, context, stagedProbe(), rejected, List.of(),
-                passed ? MutationAcceptanceState.ACCEPTED : MutationAcceptanceState.REJECTED, null, gate);
+                MutationAcceptanceState.REJECTED, null, gate);
 
         try (var files = Files.list(project.resolve("meta/kernel-shadow"))) {
             var report = files.filter(path -> path.getFileName().toString().startsWith("evaluation-"))
@@ -284,12 +287,30 @@ class LegacyEvaluationObserverTest {
             var comparison = mapper.readValue(report.resolveSibling("comparison-" + evidence.id() + ".json").toFile(),
                     LegacyShadowAcceptance.Comparison.class);
             assertThat(evidence.originatingGate()).isEqualTo(gate);
-            assertThat(comparison.kernelAccepted()).isEqualTo(passed);
+            assertThat(comparison.kernelAccepted()).isFalse();
             assertThat(comparison.disagrees()).isFalse();
         }
     }
 
     private ProbeResult stagedProbe() {
         return new ProbeResult(build, new MergeRollbackPoint("cycle-1-probe", Map.of("file.txt", "before"), Set.of()));
+    }
+
+    @Test
+    void archivedPackagingOverrideNoLongerSuppliesAcceptanceEvidence() throws Exception {
+        var archive = Path.of("docs/kernel-evidence/2026-12-03/packaging-override");
+        var mapper = KernelPersistenceJson.createMapper();
+        var report = archive.resolve("evaluation-85a6bba8-829f-4058-ace7-65c84579d19f.json");
+        var evaluation = mapper.readValue(report.toFile(), LegacyEvaluationObserver.Observation.class);
+        var candidate = mapper.readValue(archive.resolve(evaluation.candidateId() + ".json").toFile(),
+                LegacyCandidateObserver.Observation.class);
+        assertThat(evaluation.modelOutcome().mutationState()).isEqualTo(MutationAcceptanceState.REJECTED);
+        assertThat(evaluation.originatingGate().status()).isEqualTo(LegacyEvaluationObserver.GateStatus.PASSED);
+
+        var candidates = new LegacyCandidateObserver(new FileService(project.toString(), new ObjectMapper()));
+        new LegacyShadowAcceptance(candidates).compare(candidate, evaluation, report);
+        var comparison = mapper.readValue(candidates.storageDirectory().resolve("comparison-" + evaluation.id() + ".json").toFile(),
+                LegacyShadowAcceptance.Comparison.class);
+        assertThat(comparison.kernelAccepted()).isFalse();
     }
 }

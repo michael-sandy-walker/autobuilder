@@ -42,6 +42,8 @@ import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
 import com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus;
 import com.walpro.autobuilder.kernel.handler.capability.CapabilityCommandHandlers;
 import com.walpro.autobuilder.kernel.handler.capability.CapabilityExecutionHandlers;
+import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import com.walpro.autobuilder.protocol.PromptTokenBudget;
 import com.walpro.autobuilder.util.HashingUtils;
@@ -123,7 +125,8 @@ class JournalCandidateCapabilitiesTest {
         assertThat(observations.inspect(result, id, candidate.capturedAt())).contains(candidate);
 
         var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), id, "cycle-approved", Instant.now(),
-                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle-approved"), null, List.of(),
+                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle-approved"),
+                new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "accepted candidate", null), List.of(),
                 MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
                 "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
         var evaluationPath = observations.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");

@@ -904,6 +904,9 @@ public class EvaluationAgent implements ExecutionAgent {
         var gateFailure = run.failure();
         var observation = new OriginatingGateObservation(gate, run.status(), gateFailure.orElse(null),
                 run.inputs(), run.boot(), run.suite());
+        if (gateFailure.isEmpty() && BlockerTypes.GATE_PACKAGE.equals(gate)) {
+            return new OriginatingGateCheck(outcome, observation);
+        }
         if (gateFailure.isEmpty()) {
             log.info("T4-CC: originating {} passed on the staged candidate — decisive accept "
                             + "(LLM assessment kept as background: state={}, score={})",

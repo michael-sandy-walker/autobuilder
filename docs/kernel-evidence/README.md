@@ -12,7 +12,7 @@ From the repository root, report a sample with `python3 scripts/kernel_shadow_re
 
 ## T4-KI runs, December 4, 2026
 
-These are three scripted Cashbook runs with `stage-merges`, `project-journal-enabled`, `shadow-enabled` and `require-merge-verdicts` on, so merge candidates came only from the project journal. Each directory keeps the project journal (`project-events.json`) and the content it refers to under `content/`, named by SHA-256. A `LegacyMergePublished` event's candidate digest is the content of the live file after the run.
+These are three scripted Cashbook runs with `stage-merges`, `project-journal-enabled`, `shadow-enabled` and `require-merge-verdicts` on, so merge candidates came only from the project journal. Each directory keeps the project journal (`project-events.json`) and, under `content/`, the source of each file an accepted mutation changes, named by SHA-256. A `LegacyMergePublished` event's candidate digest is the content of the live file after the run.
 
 | Sample | How it was exercised | Result |
 |---|---|---|

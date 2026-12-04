@@ -1,0 +1,13 @@
+{
+  "evaluations": 2,
+  "evidenceRecorded": 2,
+  "compared": 2,
+  "agreements": 2,
+  "comparedByLegacyVerdict": {
+    "ACCEPTED": 2
+  },
+  "comparedAfterRepair": 0,
+  "comparedByOriginatingGate": {},
+  "unmatched": {},
+  "disagreements": []
+}

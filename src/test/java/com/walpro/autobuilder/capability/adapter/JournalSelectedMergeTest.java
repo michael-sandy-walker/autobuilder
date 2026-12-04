@@ -3,6 +3,7 @@ package com.walpro.autobuilder.capability.adapter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.merge.MergeAgent;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
+import com.walpro.autobuilder.core.build.BuildErrorClassifier;
 import com.walpro.autobuilder.core.build.BuildErrorClassifierAgent;
 import com.walpro.autobuilder.core.build.BuildExecutor;
 import com.walpro.autobuilder.core.build.BuildOutcome;
@@ -14,6 +15,7 @@ import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
 import com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
+import com.walpro.autobuilder.core.merge.RolledBackReport;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
@@ -32,6 +34,8 @@ import com.walpro.autobuilder.kernel.persistence.FileContentStore;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.charset.StandardCharsets;
@@ -49,10 +53,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** The merge agent driven by journal verdicts: a candidate it cannot publish is retried a bounded number of times. */
@@ -89,14 +95,34 @@ class JournalSelectedMergeTest {
     @Test
     void aPublishedMergeAppliesItsCandidateWithoutCountingAnAttempt() throws Exception {
         var fixture = fixture(BuildResult.COMPILE_OK);
+        var afterRollback = context("merge-1").withLastRollback(new RolledBackReport(
+                "previous", List.of("DifferentFile.java"), "cannot find symbol", BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL));
 
-        assertThat(fixture.agent().mergeCompletedBranch(context("merge-1")).merged()).isTrue();
+        assertThat(fixture.agent().mergeCompletedBranch(afterRollback).merged()).isTrue();
 
         var view = fixture.kernel().view();
         assertThat(view.state().mutations().get(fixture.mutation()).status()).isEqualTo(MutationStatus.APPLIED);
         assertThat(view.deferrals()).isEmpty();
         assertThat(project.resolve("output/Ledger.txt")).hasContent("candidate");
         assertThat(fixture.collector().hasAnyVariant(context("merge-after"))).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Ledger.txt, COMPILE_ERROR, 0", "pom.xml, COMPILE_OK, 1"})
+    void aFailedBuildRequestsRepairWithoutPublishing(String path, BuildResult before, int buildFixAttempts) throws Exception {
+        var fixture = fixture(BuildResult.COMPILE_ERROR, path);
+        var baselineBuild = new BuildOutcome(before, "previous build", 1, "compile", "previous");
+
+        var result = fixture.agent().mergeCompletedBranch(context("merge-1").withBuildOutcome(baselineBuild));
+
+        assertThat(result.merged()).isFalse();
+        assertThat(result.rolledBackThisCycle()).isTrue();
+        assertThat(result.buildOutcome()).isEqualTo(baselineBuild);
+        assertThat(result.lastRollback().restoredPaths()).containsExactly(path);
+        assertThat(result.consecutiveBuildFixAttempts()).isEqualTo(buildFixAttempts);
+        verify(fixture.goals()).addSubGoal(anyString(), contains("invalid build input"), eq(true));
+        assertThat(fixture.kernel().view().state().mutations().get(fixture.mutation()).status()).isEqualTo(MutationStatus.REJECTED);
+        assertThat(project.resolve("output").resolve(path)).hasContent("baseline");
     }
 
     @Test
@@ -120,10 +146,14 @@ class JournalSelectedMergeTest {
     }
 
     private Fixture fixture(BuildResult mergeBuild) throws Exception {
+        return fixture(mergeBuild, "Ledger.txt");
+    }
+
+    private Fixture fixture(BuildResult mergeBuild, String path) throws Exception {
         var mapper = new ObjectMapper().findAndRegisterModules();
         var files = new FileService(project.toString(), mapper);
         files.ensureDefaultFolders();
-        files.writeFile("output/Ledger.txt", "baseline");
+        files.writeFile("output/" + path, "baseline");
         var kernel = new LegacyProjectKernel(files);
         kernel.open("root", "Objective", List.of(new GoalEntity("root", "Objective", "system", GoalType.GOAL, null)));
 
@@ -131,9 +161,9 @@ class JournalSelectedMergeTest {
         var capture = new CandidateManifestCapture(new FileContentStore(observations.storageDirectory().resolve("content")));
         var projectId = observations.projectId();
         var at = Instant.now();
-        var base = Map.of("Ledger.txt", capture.captureBaseline(projectId, "Ledger.txt",
+        var base = Map.of(path, capture.captureBaseline(projectId, path,
                 "baseline".getBytes(StandardCharsets.UTF_8), ActorId.random(), at));
-        var changes = capture.capture(projectId, base, Map.of("Ledger.txt", "candidate".getBytes(StandardCharsets.UTF_8)),
+        var changes = capture.capture(projectId, base, Map.of(path, "candidate".getBytes(StandardCharsets.UTF_8)),
                 ActorId.random(), at).orElseThrow();
         var candidate = new LegacyCandidateObserver.Observation(UUID.randomUUID(), projectId, "root", "cycle", at,
                 base, changes, null);
@@ -161,9 +191,9 @@ class JournalSelectedMergeTest {
         var build = mock(BuildExecutor.class);
         when(build.isEnabled()).thenReturn(true);
         when(build.executeIn(anyString(), anyString(), isNull()))
-                .thenAnswer(call -> new BuildOutcome(mergeBuild, "", 1, "compile", call.getArgument(1)));
+                .thenAnswer(call -> new BuildOutcome(mergeBuild, "[ERROR] invalid build input", 1, "compile", call.getArgument(1)));
         var processor = mock(MergeProcessor.class);
-        when(processor.synthesize(eq("Ledger.txt"), any(), anyList(), anyBoolean(), any()))
+        when(processor.synthesize(eq(path), any(), anyList(), anyBoolean(), any()))
                 .thenAnswer(call -> MergeResult.asMerged(call.getArgument(1), "candidate", Set.of("cycle")));
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(files);
@@ -171,6 +201,7 @@ class JournalSelectedMergeTest {
                 new TestDependencyEnsurer(files));
         var goals = mock(GoalPlannerService.class);
         var errors = mock(BuildErrorClassifierAgent.class);
+        when(errors.classify(anyString())).thenAnswer(call -> BuildErrorClassifier.classify(call.getArgument(0)));
         var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(files, snapshots),
                 mock(MergeActionRegistrar.class), goals, build,
                 new BlockerSubgoalInjector(goals, errors, files, classifier), rollback, snapshots,
@@ -178,9 +209,9 @@ class JournalSelectedMergeTest {
         ReflectionTestUtils.setField(agent, "stageMerges", true);
         ReflectionTestUtils.setField(agent, "requireJournalVerdicts", true);
         ReflectionTestUtils.setField(agent, "kernelMergeObserver", merges);
-        return new Fixture(kernel, collector, agent, processor, new MutationId(candidate.id()));
+        return new Fixture(kernel, collector, agent, processor, goals, new MutationId(candidate.id()));
     }
 
     private record Fixture(LegacyProjectKernel kernel, FileVariantCollector collector, MergeAgent agent, MergeProcessor processor,
-                           MutationId mutation) {}
+                           GoalPlannerService goals, MutationId mutation) {}
 }

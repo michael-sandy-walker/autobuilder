@@ -172,7 +172,7 @@ public class MergeAgent implements ExecutionAgent {
         // wasted per-file LLM merge calls + the trailing build run on a state that's already
         // known to fail. The existing BUILD_FIX subgoal carries forward to the next cycle.
         RolledBackReport rb = context.lastRollback();
-        if (rb != null && !mutationAddressesRollback(context.evolutionOutcome(), rb)) {
+        if (!stageMerges && rb != null && !mutationAddressesRollback(context.evolutionOutcome(), rb)) {
             log.info("T2-DB: skipping merges — prior cycle {} rolled back (kind={}, restoredPaths={}) and current mutation does not address the rollback target",
                     rb.cycleId(), rb.errorKind(), rb.restoredPaths());
             return context;
@@ -526,7 +526,8 @@ public class MergeAgent implements ExecutionAgent {
                 // T1-DQ / T1-DV (escalation) are the correct response for those.
                 boolean prevWasOk = previousBuildOutcome == null
                         || previousBuildOutcome.result() == BuildResult.COMPILE_OK;
-                boolean buildConfigMutation = touchesBuildConfig(successfullyMergedPaths);
+                var attemptedPaths = workspace == null ? successfullyMergedPaths : List.copyOf(originalContents.keySet());
+                boolean buildConfigMutation = touchesBuildConfig(attemptedPaths);
 
                 if (workspace != null || (prevWasOk && !buildConfigMutation && rollbackPoint != null && !rollbackPoint.isEmpty())) {
                     if (workspace == null) {
@@ -555,16 +556,22 @@ public class MergeAgent implements ExecutionAgent {
                     // T1-DX / T4-AN-4: classify and capture a forward-signal observation so the next cycle's
                     // planner / evolution prompts see what was rolled back and why. Uses the adaptive
                     // classifier when enabled, otherwise falls through to the T2-CT pattern matcher.
+                    var diagnostics = buildOutcome;
+                    if (workspace != null && buildOutcome.stderrTail() != null) {
+                        diagnostics = new BuildOutcome(buildOutcome.result(),
+                                buildOutcome.stderrTail().replace(mergeTree + "/", ""),
+                                buildOutcome.durationMs(), buildOutcome.command(), buildOutcome.cycleId());
+                    }
                     BuildErrorClassifier.Classification classification =
-                            buildErrorClassifierAgent.classify(buildOutcome.stderrTail());
+                            buildErrorClassifierAgent.classify(diagnostics.stderrTail());
                     // T4-BD: prefer the classifier's structured summary line; fall back to the
                     // shared single-line picker when the pattern fallback didn't populate it.
                     String stderrSummary = classification.summaryLine() != null
                             ? classification.summaryLine()
-                            : BuildStderrLines.pickBestSingleLine(buildOutcome.stderrTail());
+                            : BuildStderrLines.pickBestSingleLine(diagnostics.stderrTail());
                     RolledBackReport observation = new RolledBackReport(
                             cycleId,
-                            List.copyOf(workspace == null ? successfullyMergedPaths : originalContents.keySet()),
+                            List.copyOf(attemptedPaths),
                             stderrSummary,
                             classification.kind()
                     );
@@ -581,18 +588,16 @@ public class MergeAgent implements ExecutionAgent {
                     // merge/MERGED actions registered earlier in the loop are the only graph observation and
                     // describe a state the build gate immediately reverted.
                     mergeActionRegistrar.registerMergeRollback(AGENT_ID, context, observation);
+                    if (workspace != null && (!prevWasOk || buildConfigMutation)) {
+                        // Keep the live outcome and give the next repair cycle the staged compiler's diagnostics.
+                        context = requestBuildFix(context, diagnostics, attemptedPaths, buildConfigMutation);
+                    }
                 } else {
                     // T1-DM: inject BUILD_FIX subgoal — rollback not applicable (already broken
                     // before this cycle, or build-config mutation on the force-accept path).
                     // T2-CY: pass the merged paths so the BUILD_FIX subgoal description can name
                     // the actual file when stderr lacks a file-coordinate prefix.
-                    blockerSubgoalInjector.injectBuildFixSubgoalIfAbsent(buildOutcome, successfullyMergedPaths,
-                            context.sameFailureStreak(), context.sameFailureStreakKey());
-                    // T1-DQ: count build-config merge attempts.
-                    if (buildConfigMutation) {
-                        context = context.withConsecutiveBuildFixAttempts(context.consecutiveBuildFixAttempts() + 1);
-                        log.debug("T1-DQ: consecutiveBuildFixAttempts now {}", context.consecutiveBuildFixAttempts());
-                    }
+                    context = requestBuildFix(context, buildOutcome, attemptedPaths, buildConfigMutation);
                 }
             } else if (buildOutcome.result() == BuildResult.COMPILE_OK) {
                 if (workspace != null) {
@@ -930,7 +935,17 @@ public class MergeAgent implements ExecutionAgent {
         }
     }
 
-    // T1-DQ: check whether any of the successfully merged paths is a build-config file.
+    private CycleContextData requestBuildFix(CycleContextData context, BuildOutcome outcome,
+                                             List<String> paths, boolean buildConfigMutation) {
+        blockerSubgoalInjector.injectBuildFixSubgoalIfAbsent(outcome, paths, context.sameFailureStreak(),
+                context.sameFailureStreakKey());
+        if (!buildConfigMutation) return context;
+        int attempts = context.consecutiveBuildFixAttempts() + 1;
+        log.debug("T1-DQ: consecutiveBuildFixAttempts now {}", attempts);
+        return context.withConsecutiveBuildFixAttempts(attempts);
+    }
+
+    // T1-DQ: check whether the merge attempted a build-config change.
     private boolean touchesBuildConfig(List<String> mergedPaths) {
         if (mergedPaths == null) return false;
         return mergedPaths.stream().anyMatch(p -> p != null

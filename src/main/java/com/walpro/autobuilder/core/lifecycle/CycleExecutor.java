@@ -151,6 +151,9 @@ public class CycleExecutor implements CheckpointableState {
     private com.walpro.autobuilder.capability.adapter.LegacyProjectKernel projectKernel;
 
     @Autowired(required = false)
+    private com.walpro.autobuilder.capability.adapter.LegacyGoalDefinitions journalGoalDefinitions;
+
+    @Autowired(required = false)
     private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher kernelPublisher;
 
     @Autowired(required = false)
@@ -806,7 +809,9 @@ public class CycleExecutor implements CheckpointableState {
         if (projectKernel != null && root != null && root.getStatus() == GoalStatus.ACTIVE
                 && rootDesc != null && !rootDesc.isBlank()) {
             try {
-                projectKernel.open(rootId, rootDesc, goalPlannerService.getAllGoals());
+                var legacyGoals = goalPlannerService.getAllGoals();
+                projectKernel.open(rootId, rootDesc, legacyGoals);
+                if (journalGoalDefinitions != null) journalGoalDefinitions.synchronize(legacyGoals);
             } catch (java.io.IOException | RuntimeException e) {
                 if (kernelPublisher != null) throw new IllegalStateException("Cannot initialize the publication journal", e);
                 log.warn("Could not open the project kernel journal: {}", e.toString());

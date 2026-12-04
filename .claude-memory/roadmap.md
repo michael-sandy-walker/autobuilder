@@ -9808,13 +9808,19 @@ The phase labels below come from section 7 of the design discussion. The tickets
   - **Recovery and cutover checks:** A subprocess stops after a real first write and before a second. Reopen retains the original reservations during recovery, restores the baseline and rejects the old request. A separate test resumes verification of an already committed write. Journal selection now lives in the shared collector, and the fenced verdict drives the legacy evaluation projection. Reopen can restore verified mutation metadata. The file API rejects writes to published paths, including aliases into the tree. The 135 focused tests passed. The write audit and before-and-after agent measurements are in `docs/kernel-write-ownership.md`.
   - **Closed 2026-12-04.** The full Maven package build passed with 4,992 tests, 32 skipped, and zero failures or errors before the final file API guard. The focused run above covered the guard and final code. A second opt-in Cashbook run after the selection and projection changes reproduced both verification sequences and the same final live digest. Both runs were stopped after the two planned publications. Fenced publication is available by opt-in. Goal lifecycle authority remains assigned to T4-KK.
 
-- [ ] **T4-KK: Transfer goal lifecycle authority**
+- [>] **T4-KK: Transfer goal lifecycle authority**
   - **Depends on:** T4-KJ.
   - **DoD:** Represent goal relationships, criteria applicability and supersession, re-grounding after resume, and distinct fulfillment, delegation, graduation, subsumption and abandonment transitions. Keep selection and promotion order in orchestration. Demonstrate correct subgoal and root closure, including blocking closure on unverified integration or superseded evidence. Legacy goal views and graph persistence follow the committed state.
+  - **Implemented:** Kernel commands journal goal definitions, relationships, criterion assessments, supersession, re-grounding, fulfillment and distinct planning dispositions. Fulfillment checks the required children, criterion specification, current artifact versions and pending integrations. The fenced cycle now journals the planner's definitions and criteria in parent order, without replacing an existing committed status. Replay and regression tests cover root and child decisions, superseded evidence and re-grounding.
+  - **Remaining:** Route actual published-tree observations, planner dispositions and terminal decisions through the new commands. Rebuild the legacy goal and graph projections from committed lifecycle events on resume. Verify root and subgoal closure through the ordinary run, including a pending integration.
 
-- [ ] **T4-KL: Route capability execution and promotion through versioned contracts**
+- [>] **T4-KL: Route capability execution and promotion through versioned contracts**
   - **Depends on:** T4-KK.
   - **DoD:** Adapt existing agents to versioned capability contracts, preserve strategy-owned selection and demonstrate interchangeable implementations. Exercise independent certification, promotion and revocation without changing kernel handlers. A newly registered capability can produce a candidate only through its granted scope and becomes eligible for live selection after promotion.
+  - **Implemented:** All adaptive-engine dispatch paths execute existing roles through the initial versioned cycle contract. The adaptive strategy still owns selection, ranking and eligibility. A contract test runs an interchangeable implementation and rejects a role mismatch. The API now uses Autobuilder's execution context.
+  - **Remaining:** Connect journal-backed registration, independently verified certification, promotion, revocation and execution grants to live capability selection and mutation scope. The built-in wrapper currently adapts the existing agents with their existing behavior.
+
+**Section 11 alignment.** The ownership audit and architecture tests establish the boundary, the typed kernel journal owns fenced artifact publication, and the adaptive strategy now invokes versioned contracts in the same process. T4-KK and T4-KL remain the migration work for full goal ownership and promoted capability execution. Governed evolution of architecture contracts is a subsequent phase. The latest focused run passed 71 tests.
 
 ## Tier 5 — Quality / observability
 

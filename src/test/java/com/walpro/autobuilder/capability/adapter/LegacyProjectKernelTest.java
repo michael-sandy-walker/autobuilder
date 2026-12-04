@@ -224,6 +224,27 @@ class LegacyProjectKernelTest {
                 .hasMessageContaining("does not belong to this project");
     }
 
+    @Test
+    void planningDefinitionsAreJournaledInParentOrderAndKeepCurrentVersionsOnRepeat() throws Exception {
+        var root = new GoalEntity("root", "Keep a balanced ledger", "system", GoalType.GOAL, null);
+        var child = new GoalEntity("checks", "Add tests", "planner", GoalType.SUBGOAL, "root");
+        child.setMetadata(new java.util.HashMap<>(Map.of("acceptanceCriteria", List.of("Checks the balance"))));
+        var kernel = newKernel();
+        kernel.open(root.getId(), root.getDescription(), List.of(root));
+        var definitions = new LegacyGoalDefinitions(kernel);
+        definitions.synchronize(List.of(child, root));
+
+        var snapshot = kernel.view().state();
+        var childGoal = snapshot.goals().values().stream()
+                .filter(goal -> goal.specification().objective().equals("Add tests")).findFirst().orElseThrow();
+        assertThat(childGoal.completionCriteria()).singleElement().satisfies(
+                criterion -> assertThat(criterion.description()).isEqualTo("Checks the balance"));
+        assertThat(snapshot.goalRelationships()).anyMatch(relationship -> relationship.target().equals(childGoal.id())
+                && relationship.type() == com.walpro.autobuilder.kernel.domain.goal.GoalRelationshipType.REQUIRED_SUBGOAL);
+        definitions.synchronize(List.of(root, child));
+        assertThat(kernel.view().state().revision()).isEqualTo(snapshot.revision());
+    }
+
     private com.walpro.autobuilder.core.init.RunIdentityService identity;
 
     /** Kernels opened in one application share its single lineage service, as the Spring bean does. */

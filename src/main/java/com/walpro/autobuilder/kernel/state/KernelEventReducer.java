@@ -39,6 +39,12 @@ import com.walpro.autobuilder.kernel.domain.goal.GoalRelationship;
 import com.walpro.autobuilder.kernel.domain.goal.GoalRelationshipType;
 import com.walpro.autobuilder.kernel.domain.goal.GoalStatus;
 import com.walpro.autobuilder.kernel.event.evidence.EvidenceRecorded;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityStatus;
+import com.walpro.autobuilder.kernel.domain.capability.RegisteredCapability;
+import com.walpro.autobuilder.kernel.event.capability.CapabilityRegistered;
+import com.walpro.autobuilder.kernel.event.capability.CapabilityCertified;
+import com.walpro.autobuilder.kernel.event.capability.CapabilityPromoted;
+import com.walpro.autobuilder.kernel.event.capability.CapabilityRevoked;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationStarted;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationCompleted;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationFailed;
@@ -71,6 +77,21 @@ public final class KernelEventReducer {
         Map<IntegrationId, Integration> integrations = snapshot.integrations();
         Map<ArtifactId, ArtifactReservation> reservations = snapshot.reservations();
         switch (event.payload()) {
+            case CapabilityRegistered registered -> {
+                return withCapability(snapshot, event.sequence(), registered.capability());
+            }
+            case CapabilityCertified certified -> {
+                var previous = snapshot.capabilities().get(certified.certification().capability());
+                return withCapability(snapshot, event.sequence(), previous.certified(certified.certification()));
+            }
+            case CapabilityPromoted promoted -> {
+                var previous = snapshot.capabilities().get(promoted.promotion().capability());
+                return withCapability(snapshot, event.sequence(), previous.withStatus(CapabilityStatus.ACTIVE));
+            }
+            case CapabilityRevoked revoked -> {
+                var previous = snapshot.capabilities().get(revoked.capability());
+                return withCapability(snapshot, event.sequence(), previous.withStatus(CapabilityStatus.REVOKED));
+            }
             case ProjectBootstrapped bootstrapped -> {
                 if (snapshot.revision() != 0 || !goals.isEmpty()) {
                     throw new IllegalStateException("Project bootstrap must be the first event of an empty journal");
@@ -246,6 +267,15 @@ public final class KernelEventReducer {
         }
 
         return withState(snapshot, event.sequence(), goals, snapshot.artifacts(), mutations, integrations, reservations);
+    }
+
+    private KernelSnapshot withCapability(KernelSnapshot snapshot, long revision, RegisteredCapability capability) {
+        var capabilities = new HashMap<>(snapshot.capabilities());
+        capabilities.put(capability.descriptor().reference(), capability);
+        return new KernelSnapshot(revision, snapshot.goals(), snapshot.goalRelationships(), snapshot.artifacts(),
+                snapshot.mutations(), snapshot.evidence(), snapshot.verifications(), snapshot.assessments(), snapshot.integrations(),
+                snapshot.reservations(), capabilities, snapshot.attempts(), snapshot.actors(),
+                snapshot.authorityGrants(), snapshot.activePolicies());
     }
 
     private KernelSnapshot disposeGoal(KernelSnapshot snapshot, long revision, GoalDispositionRecorded disposition) {

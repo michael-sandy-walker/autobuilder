@@ -228,6 +228,24 @@ class LegacyEvaluationObserverTest {
     }
 
     @Test
+    void replaysAnArchivedSplitVotePatternWithNoNamedOverride() throws Exception {
+        var candidate = observer.beforeProbe(context).orElseThrow();
+        Files.writeString(project.resolve("output/file.txt"), "after");
+        var rejection = com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion.of(
+                "ProblemReductionHeuristic", 0.85, MutationAcceptanceState.REJECTED, GoalProgressState.NOT_EVALUATED, "regression");
+        var acceptance = com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion.of(
+                "DeterministicScoreHeuristic", 0.65, MutationAcceptanceState.ACCEPTED, GoalProgressState.NOT_EVALUATED, "score");
+        var id = observer.record(candidate, context, stagedProbe(), model, List.of(rejection, acceptance),
+                MutationAcceptanceState.REJECTED, null).orElseThrow();
+
+        var comparison = KernelPersistenceJson.createMapper().readValue(
+                project.resolve("meta/kernel-shadow/comparison-" + id + ".json").toFile(),
+                LegacyShadowAcceptance.Comparison.class);
+        assertThat(comparison.kernelAccepted()).isFalse();
+        assertThat(comparison.disagrees()).isFalse();
+    }
+
+    @Test
     void retainsCoverageForAnEvaluationWithoutAMatchingCandidate() throws Exception {
         observer.recordDecision(null, context, stagedProbe(), model, List.of(),
                 MutationAcceptanceState.REJECTED, null, null);

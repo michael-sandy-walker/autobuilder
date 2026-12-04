@@ -554,7 +554,7 @@
 - [x] `T4-KG` -- Stage and verify the full merge synthesis before live writes
 - [x] `T4-KH` -- Bootstrap a durable kernel journal for a live project
 - [ ] `T4-KN` -- Decide how staged merges handle what the in-place merge tolerated
-- [~] `T4-KI` -- Make kernel mutation acceptance available within the same cycle
+- [x] `T4-KI` -- Make kernel mutation acceptance available within the same cycle
 - [ ] `T4-KJ` -- Route live publication through the kernel and fenced publisher
 - [ ] `T4-KK` -- Transfer goal lifecycle authority
 - [ ] `T4-KL` -- Route capability execution and promotion through versioned contracts

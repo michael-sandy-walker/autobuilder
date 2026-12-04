@@ -23,3 +23,11 @@ From the repository root, report a sample with `python3 scripts/kernel_shadow_re
 | The run as executed | `run.sh` |
 
 `run.sh` and the proxy keep the paths they ran with: a scratch jar and a fixture under `/tmp`. The run did not include a restart, a carried proposal, a deferred or retired candidate, or a write outside the journal. Unit tests cover those paths.
+
+## Test-gate acceptance, December 4, 2026
+
+[test-gate-acceptance](2026-12-04/test-gate-acceptance/) is a controlled Cashbook run (T4-KI, build `95cdff7e`) with journal verdicts required. Its run copy drops the `gate: tests` obligations, so suite progress cannot accept anything. The scripted model accepted Entry with a Ledger whose `balance` sums absolute amounts. After the merge, the test gate blocked closure with 2 of 10 spec tests failing and created a test-gate subgoal. The model then proposed the correct Ledger, and the scripted evaluator rejected it. The originating test gate ran the suite on the staged candidate: 10 run, 0 failing, over the five recorded input files. The journal accepted the candidate on that measurement alone (`evaluation-repair.json`: model REJECTED, no suite delta, gate PASSED), and the merge published it (`Ledger.java.published` is the correct fixture).
+
+## Restart with a carried candidate, December 4, 2026
+
+[restart-carried-candidate](2026-12-04/restart-carried-candidate/) runs the same Cashbook setup in two JVMs. The first planned Entry, proposed it and accepted it. `run.sh` killed that JVM with SIGKILL as soon as `MutationAccepted` was in the journal. `journal-at-stop.json` ends there, and `Entry.java` was not yet live. The second JVM continued the lineage (`CONTINUE_LINEAGE`), and its scripted evaluator rejected everything, including its own new Entry proposal. Its first merge published the candidate accepted before the stop, in a later cycle than the one that proposed it. The `LegacyMergePublished` event names that mutation, and the live file's digest is the recorded content.

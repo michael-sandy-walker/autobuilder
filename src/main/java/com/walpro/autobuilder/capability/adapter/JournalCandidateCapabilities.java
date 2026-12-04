@@ -88,7 +88,7 @@ public final class JournalCandidateCapabilities {
         if (!project.projectId().equals(command.metadata().correlationId())) {
             throw new IllegalArgumentException("Capability governance concerns another project");
         }
-        if (command instanceof Certify certify) {
+        if (command instanceof Certify certify && certify.report() != null && certify.report().payload() != null) {
             var report = certify.report().payload();
             try (var bytes = project.contentStore().retrieve(report.id())) {
                 if (!HashingUtils.hashBytesSha256(bytes.readAllBytes()).equals(report.digest().value())) {
@@ -101,6 +101,14 @@ public final class JournalCandidateCapabilities {
 
     public ContentReference storeCertificationReport(byte[] report) throws IOException {
         return project.contentStore().store(new ByteArrayInputStream(report), "text/plain");
+    }
+
+    public long journalRevision() throws IOException {
+        return project.view().state().revision();
+    }
+
+    public Optional<RegisteredCapability> registered(CapabilityReference reference) throws IOException {
+        return Optional.ofNullable(project.view().state().capabilities().get(reference));
     }
 
     /** Provisions only the authority configured by the host for the supplied capability version. */
@@ -190,7 +198,7 @@ public final class JournalCandidateCapabilities {
             var result = journal.withWriteLock(() -> propose(journal, before, publishedInputs, input,
                     legacyGoal, invocation, selected, proposed));
             succeeded = result.isPresent();
-            return result;
+            return result.map(context -> context.withEvolutionOutcome(context.evolutionOutcome().withRecombined(divergent)));
         } finally {
             var status = succeeded ? ExecutionStatus.SUCCEEDED : ExecutionStatus.FAILED;
             journal.withWriteLock(() -> {

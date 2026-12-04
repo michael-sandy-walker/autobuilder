@@ -12,6 +12,8 @@ import com.walpro.autobuilder.config.CapabilityExecutionProperties.GovernanceGra
 import com.walpro.autobuilder.config.CapabilityExecutionProperties.Operation;
 import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.core.build.BuildToolProbeProperties;
+import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
 import com.walpro.autobuilder.core.engine.AdaptiveExecutionEngine;
 import com.walpro.autobuilder.core.engine.DeliberationExecutionGate;
@@ -32,14 +34,17 @@ import com.walpro.autobuilder.kernel.command.capability.CapabilityCommands.*;
 import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.authority.AuthorityContext;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.capability.*;
 import com.walpro.autobuilder.kernel.domain.evidence.*;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
+import com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus;
 import com.walpro.autobuilder.kernel.handler.capability.CapabilityCommandHandlers;
 import com.walpro.autobuilder.kernel.handler.capability.CapabilityExecutionHandlers;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import com.walpro.autobuilder.protocol.PromptTokenBudget;
+import com.walpro.autobuilder.util.HashingUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -64,7 +69,7 @@ class JournalCandidateCapabilitiesTest {
     @TempDir Path directory;
 
     @Test
-    void promotedProviderRunsThroughAdaptiveDispatchAndPreservesItsCandidateAuthorAtAcceptance() throws Exception {
+    void promotedProviderRunsThroughAdaptiveDispatchAndFencedPublication() throws Exception {
         var files = new FileService(directory.toString(), new ObjectMapper());
         files.writeFile("output/Ledger.txt", "baseline");
         var root = new GoalEntity("root", "Maintain a ledger", "system", GoalType.GOAL, null);
@@ -99,7 +104,7 @@ class JournalCandidateCapabilitiesTest {
                 runtime.storeCertificationReport("independent run passed".getBytes(UTF_8)), Instant.now());
         submit(runtime, kernel, tester, metadata -> new Certify(metadata, reference, implementation.digest(),
                 CapabilityDescriptorDigest.of(provider.descriptor()), report, metadata.submittedAt().plusSeconds(120)));
-        var registration = kernel.view().state().capabilities().get(reference);
+        var registration = runtime.registered(reference).orElseThrow();
         submit(runtime, kernel, operator, metadata -> new Promote(metadata, reference,
                 registration.certification().orElseThrow().certificationId(), "ready"));
 
@@ -129,6 +134,26 @@ class JournalCandidateCapabilitiesTest {
         assertThat(mutation.proposal().proposer()).isEqualTo(registration.executor());
         assertThat(mutation.status()).isEqualTo(MutationStatus.ACCEPTED);
 
+        var contributors = new LegacyJournalContributors(kernel);
+        var roles = new FileRoleClassifier(new BuildToolProbeProperties());
+        var publisher = new KernelArtifactPublisher(kernel, files, roles, contributors);
+        var baseline = Map.of("Ledger.txt", HashingUtils.hashSha256("baseline"));
+        var changed = Map.of("Ledger.txt", HashingUtils.hashSha256("from provider"));
+        var staged = new LegacyMergeObserver.Staged(UUID.randomUUID(), candidate.project(), operator, "cycle-merge",
+                Set.of("cycle-approved"), Set.of("Ledger.txt"), candidate.baseRevisions(), Optional.of(candidate.changes()),
+                Instant.now());
+        var revision = ((ArtifactModification) candidate.changes().changes().getFirst()).candidate();
+        var manifest = new LegacyMergeObserver.Manifest(staged.id(), baseline, changed, Map.of("cycle-approved",
+                new LegacyMergeObserver.Contribution(Map.of("Ledger.txt", revision.content()), Set.of())));
+        var proof = new KernelArtifactPublisher.VerifiedTree("package-gate", evaluation.build(), baseline, changed,
+                Map.of("Ledger.txt", "from provider"), Set.of());
+        publisher.publishMerge(directory.resolve("output"), proof, staged, manifest);
+        var published = new LegacyProjectKernel(files).view();
+        assertThat(published.state().mutations().get(new MutationId(id)).status()).isEqualTo(MutationStatus.VERIFIED);
+        assertThat(published.state().integrations().values()).singleElement()
+                .satisfies(integration -> assertThat(integration.status()).isEqualTo(IntegrationStatus.VERIFIED));
+        assertThat(directory.resolve("output/Ledger.txt")).hasContent("from provider");
+
         submit(runtime, kernel, operator, metadata -> new Revoke(metadata, reference, "stop"));
         assertThat(engine.tryExecuteRole("evolution", cycle("cycle-revoked")).kernelCandidateObservationId()).isNull();
         assertThat(provider.calls).isEqualTo(2);
@@ -156,7 +181,7 @@ class JournalCandidateCapabilitiesTest {
     private void submit(JournalCandidateCapabilities runtime, LegacyProjectKernel kernel, ActorId actor,
                         Function<CommandMetadata, KernelCommand> request) throws Exception {
         var now = Instant.now();
-        var metadata = new CommandMetadata(UUID.randomUUID(), kernel.projectId(), null, kernel.view().state().revision(), now);
+        var metadata = new CommandMetadata(UUID.randomUUID(), kernel.projectId(), null, runtime.journalRevision(), now);
         assertThat(runtime.govern(request.apply(metadata), new AuthorityContext(actor, now, "host fixture")))
                 .isInstanceOf(SubmissionResult.Committed.class);
     }

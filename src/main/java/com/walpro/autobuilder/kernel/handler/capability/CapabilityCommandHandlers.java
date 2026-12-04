@@ -94,7 +94,7 @@ public final class CapabilityCommandHandlers {
             return Rejected.of(RejectionCode.EVIDENCE_VERSION_MISMATCH);
         }
         var report = command.report();
-        if (report == null || !report.type().equals(CERTIFICATION_REPORT)
+        if (report == null || report.payload() == null || !CERTIFICATION_REPORT.equals(report.type())
                 || !report.subject().equals(new EvidenceSubject.CapabilitySubject(command.capability()))
                 || !report.producer().equals(context.actor()) || report.recordedAt().isAfter(context.decisionTime())
                 || !report.evaluatedVersions().equals(Map.of(capability.implementation().id(), capability.implementation().version()))

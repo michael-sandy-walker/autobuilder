@@ -475,18 +475,22 @@ public class TestRunGate {
                 return CandidateSuite.abstained("required services unavailable");
             }
             try (ClaimTests.Placed placed = claimTests == null ? ClaimTests.Placed.none() : claimTests.place(root)) {
-                var inputs = candidateInputDigests(root, roles);
+                // Claim tests are placed for this run only, so the recorded tree is the one left after it.
+                var placedPaths = placed.relativePaths(root);
+                var inputs = candidateInputDigests(root, roles, placedPaths);
                 outcome = buildExecutor.executeIn(root.toString(), cycleId, testCommand);
-                if (inputs.equals(candidateInputDigests(root, roles))) verifiedInputs = inputs;
+                if (inputs.equals(candidateInputDigests(root, roles, placedPaths))) verifiedInputs = inputs;
             }
         }
         return interpretCandidateSuite(root, startedAt, outcome).withInputs(verifiedInputs);
     }
 
-    private Map<String, String> candidateInputDigests(Path root, FileRoleClassifier roles) {
+    private Map<String, String> candidateInputDigests(Path root, FileRoleClassifier roles, Set<String> placed) {
         if (roles == null) return Map.of();
         try {
-            return CompileProbeWorkspace.inputDigests(root, roles);
+            var digests = new java.util.TreeMap<>(CompileProbeWorkspace.inputDigests(root, roles));
+            digests.keySet().removeAll(placed);
+            return digests;
         } catch (java.io.IOException e) {
             log.warn("Could not verify candidate suite inputs: {}", e.toString());
             return Map.of();
@@ -539,6 +543,14 @@ public class TestRunGate {
 
         private CandidateSuite withInputs(Map<String, String> inputs) {
             return new CandidateSuite(build, report, blocker, uncompiled, inputs);
+        }
+
+        /**
+         * Whether the suite ran on {@code tree}: every file of it read the same while the suite ran. Restoration may
+         * add accepted derived tests beside it; a file it replaced fails the check.
+         */
+        public boolean ranOn(Map<String, String> tree) {
+            return !tree.isEmpty() && !verifiedInputs.isEmpty() && verifiedInputs.entrySet().containsAll(tree.entrySet());
         }
 
         public boolean measuredPass() {

@@ -86,6 +86,48 @@ class TestRunGateTest {
     }
 
     @Test
+    void suiteInputsKeepRestoredTestsAndLeaveOutTheClaimTestsPlacedForTheRun(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path project) throws Exception {
+        var candidate = java.nio.file.Files.createDirectories(project.resolve("candidate"));
+        var own = candidate.resolve("src/test/java/ExampleTest.java");
+        java.nio.file.Files.createDirectories(own.getParent());
+        java.nio.file.Files.writeString(own, "test inputs");
+        var claims = new ClaimTests(project.toString());
+        claims.write("org/x/EarnedK1Test.java", "class EarnedK1Test {}");
+        var authority = mock(DerivedTestAuthority.class);
+        org.mockito.Mockito.doAnswer(call -> java.nio.file.Files.writeString(
+                candidate.resolve("src/test/java/RestoredTest.java"), "restored")).when(authority).restoreInto(candidate);
+        when(buildExecutor.isEnabled()).thenReturn(true);
+        when(buildExecutor.executeIn(candidate.toString(), "candidate", "mvn test")).thenAnswer(call -> {
+            assertThat(candidate.resolve("src/test/java/org/x/EarnedK1Test.java")).exists();
+            var reports = java.nio.file.Files.createDirectories(candidate.resolve("target/surefire-reports"));
+            var report = java.nio.file.Files.writeString(reports.resolve("TEST-ExampleTest.xml"), """
+                    <testsuite name="ExampleTest" tests="1" failures="0" errors="0" skipped="0">
+                      <testcase classname="ExampleTest" name="passes"/>
+                    </testsuite>
+                    """);
+            java.nio.file.Files.setLastModifiedTime(report, java.nio.file.attribute.FileTime.from(
+                    java.time.Instant.now().plusSeconds(2)));
+            return new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "mvn test", "candidate");
+        });
+        var before = CompileProbeWorkspace.inputDigests(candidate, TestBuildToolRegistry.classifier());
+        var gate = gate(true);
+        gate.setClaimTests(claims);
+        org.springframework.test.util.ReflectionTestUtils.setField(gate, "derivedTestAuthority", authority);
+
+        var observed = gate.runOnCandidate(candidate, "candidate", true, TestBuildToolRegistry.classifier());
+
+        assertThat(observed.measuredPass()).isTrue();
+        assertThat(observed.verifiedInputs()).containsOnlyKeys(
+                "src/test/java/ExampleTest.java", "src/test/java/RestoredTest.java");
+        assertThat(CompileProbeWorkspace.inputDigests(candidate, TestBuildToolRegistry.classifier()))
+                .isEqualTo(observed.verifiedInputs());
+        assertThat(observed.ranOn(before)).isTrue();
+        assertThat(observed.ranOn(Map.of("src/test/java/ExampleTest.java", "another digest"))).isFalse();
+        assertThat(observed.ranOn(Map.of())).isFalse();
+    }
+
+    @Test
     void candidateWithRequiredButMissingTestsIsBlockedBeforeTheBuild(
             @org.junit.jupiter.api.io.TempDir java.nio.file.Path candidate) {
         when(buildExecutor.isEnabled()).thenReturn(true);

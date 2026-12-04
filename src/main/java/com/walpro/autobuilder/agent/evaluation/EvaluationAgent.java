@@ -1050,10 +1050,11 @@ public class EvaluationAgent implements ExecutionAgent {
                     var candidate = inputs.isEmpty() ? testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired)
                             : testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired, gateFileRoles);
                     if (candidate.build().result() == BuildResult.SKIPPED && candidate.blocker().isEmpty()) return null;
-                    boolean witnessed = !inputs.isEmpty() && inputs.equals(candidate.verifiedInputs());
+                    var measured = candidate.verifiedInputs();
+                    boolean witnessed = candidate.ranOn(inputs);
                     var status = !witnessed ? GateStatus.UNVERIFIED : candidate.measuredPass() ? GateStatus.PASSED
                             : candidate.blocker().isPresent() ? GateStatus.FAILED : GateStatus.UNVERIFIED;
-                    return new GateRun(candidate.blocker(), status, witnessed ? inputs : Map.of(), null, candidate);
+                    return new GateRun(candidate.blocker(), status, witnessed ? measured : Map.of(), null, candidate);
                 }
                 default -> {
                     log.warn("T4-CC: unknown originating gate stamp '{}' on subgoal — skipping decisive check", gate);

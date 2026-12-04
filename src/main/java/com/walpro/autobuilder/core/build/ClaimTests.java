@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -110,6 +111,13 @@ public class ClaimTests {
         }
 
         public boolean isEmpty() { return files.isEmpty(); }
+
+        /** The placed files, relative to {@code tree} and with '/' separators. */
+        public Set<String> relativePaths(Path tree) {
+            var root = tree.toAbsolutePath().normalize();
+            return files.stream().map(f -> root.relativize(f.toAbsolutePath().normalize()).toString().replace('\\', '/'))
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        }
 
         @Override
         public void close() {

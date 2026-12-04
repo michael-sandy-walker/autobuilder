@@ -1,0 +1,16 @@
+{
+  "evaluations": 2,
+  "evidenceRecorded": 2,
+  "compared": 2,
+  "agreements": 2,
+  "comparedByLegacyVerdict": {
+    "ACCEPTED": 1,
+    "REJECTED": 1
+  },
+  "comparedAfterRepair": 0,
+  "comparedByOriginatingGate": {
+    "package-gate:PASSED": 1
+  },
+  "unmatched": {},
+  "disagreements": []
+}

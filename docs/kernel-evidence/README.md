@@ -10,6 +10,8 @@ These are three selected decisions from the December 3, 2026 T4-KF runs. Each di
 
 From the repository root, report a sample with `python3 scripts/kernel_shadow_report.py docs/kernel-evidence/2026-12-03/<sample>`. Each sample contains one matched decision under the policy in effect at the time. The current policy requires additional acceptance evidence after a clean packaging pass. The shadow regression replays the archived packaging override and verifies that the package pass alone now yields a rejection.
 
+The [December 4 Cashbook rerun](2026-12-04/package-evidence-required/) records the current rule. The Ledger candidate passed the real package gate, and a scripted model rejection held on both the legacy and kernel paths. The live tree was checked before stopping, and the proposed Ledger file was absent. The full run report records one acceptance and one rejection, both matched.
+
 ## T4-KI runs, December 4, 2026
 
 These are three scripted Cashbook runs with `stage-merges`, `project-journal-enabled`, `shadow-enabled` and `require-merge-verdicts` on, so merge candidates came only from the project journal. Each directory keeps the project journal (`project-events.json`) and, under `content/`, the source of each file an accepted mutation changes, named by SHA-256. A `LegacyMergePublished` event's candidate digest is the content of the live file after the run.

@@ -4,6 +4,41 @@ Prepared 12 November 2026 against `1a034239`.
 
 For the concrete edit-by-edit sequence, follow the [step-by-step refactoring guide](/home/anugeshtu/IdeaProjects/autobuilder/docs/refactoring-guide.md). This plan retains the historical evidence, file inventory, and completion checklists.
 
+## Modular architecture target
+
+Added December 5, 2026 against `kernel-model` at `139d5657`. **Track implementation and status in the [modular architecture roadmap](../.claude-memory/roadmap.md#modular-architecture-refactoring).** The November plan and [step-by-step guide](refactoring-guide.md) below remain useful when a ticket reaches a specific extraction. Recheck their callers and persistence assumptions against the kernel branch before applying them.
+
+The branch contains **851 tracked production Java files and 124,216 lines**, including comments and blank lines. This count excludes production resources, scripts, tests and target projects. The work includes the web UI, configuration, scripts and tests wherever their interfaces cross a moved boundary. Move one responsibility at a time through the running application. Reuse implementations that already have a clear owner, move or rewrite coupled paths, and remove code as its last caller migrates. Track authority and dependencies rather than lines rewritten.
+
+The kernel currently provides durable decisions for mutation acceptance, artifact publication, and goal lifecycle with fenced publication. One candidate-provider path supports certified, scoped execution. The branch still builds from one Maven POM. `ExecutionAgent` exchanges the shared `CycleContextData`, and `AgentCapabilityExecutor` adapts that contract for the legacy roles. `GoalPlannerService`, `AutobuilderService`, `CycleExecutor`, `EvaluationAgent` and `MergeAgent` remain major seams. The file journal and JSON codecs still sit in the kernel package. Use the [write inventory](kernel-write-ownership.md) as historical evidence and confirm the current owners in T4-MA.
+
+### Logical module responsibilities
+
+| Boundary | Owns | Existing code to inspect first |
+|---|---|---|
+| Kernel and public contracts | Domain rules and states, authoritative project decisions, grants, invariants, committed events, replay and defined storage ports | `kernel/domain`, `kernel/command`, `kernel/handler`, `KernelSubmissionService`, `kernel/persistence` |
+| Runtime and orchestration | Project/run lifecycle, cycles, attempt scheduling, command submission, deadlines, cancellation, recovery coordination | `AutobuilderService`, `CycleExecutor`, `CycleContextCoordinator`, `RunIdentityService`, `core/checkpoint` |
+| Cognition and strategies | Deliberation, goals to pursue, selection, progress assessment, learning, tuning and planning policies | `core/deliberation`, `AdaptiveExecutionEngine`, `GoalPlannerService`, `core/stuck`, `core/tuning`, `core/interpretation` |
+| Capabilities | Planning and analysis proposals, evolution candidates, evaluation and verification evidence, integration proposals, and discovery results | `agent`, `capability`, `analysis`, `protocol`, `core/build`, `core/grounding` |
+| Artifacts and publishing | Versioned representations, validation and synthesis, published content materialization and readback | `CandidateManifestCapture`, `core/merge`, `FileVariantCollector`, `FencedTreePublisher`, `KernelArtifactPublisher`, repair and import paths |
+| Knowledge and projections | Query models, run history, provenance, references, semantic retrieval and read-side presentation data | `graph`, `memory`, `core/coldread`, `core/investigate`, `core/briefing`, `core/decisions`, `core/retention` |
+| Technology adapters | Model and tool transport, JVM/CLI/HTTP execution, Neo4j, filesystem, content and journal repositories, import/export | `client`, `tools`, `core/build`, `FileService`, `graph`, `capability/adapter`, infrastructure implementations currently in `kernel/persistence` |
+| Governance | Capability admission, certification and promotion, then proposals and migrations for architecture contracts | `CapabilityCommandHandlers`, `CapabilityExecutionHandlers`, `JournalCandidateCapabilities` |
+| Interfaces and bootstrap | Project picker, REST, web UI and Observatory, CLI and preflight, telemetry and Spring composition | `home`, `controller`, `observability`, `config`, `core/bootstrap`, `src/main/resources`, `scripts` |
+
+### Dependency and state rules
+
+- The kernel compiles against its own contracts and ports. Adapters implement the ports, and the application composes them at startup. Runtime depends on strategy and capability contracts. Specific implementations can vary by deployment. Keep one Spring Boot deployment and choose Maven module groupings after package boundaries stabilize.
+- The coordinator asks the strategy what to run. The executor supplies a bounded attempt and delivers typed results. The application submits consequential effects as commands, and the kernel checks scope and decides. Artifact publication materializes verified decisions, with independent readback. Agent proposals and verification observations remain distinct from admission.
+- Goals and artifact versions are journal-owned where the kernel is authoritative. Orchestration owns run pointers, windows, signals, stop state and checkpointed policy memory. Files hold published content, staged work and checkpoints with their own lifetimes. Neo4j retains graph-owned knowledge and history, and projects kernel-owned decisions. UI and automation read through these owners. T4-MA and T4-MJ classify each store and writer before moving it.
+- Treat old journal, GoalStack, Neo4j, checkpoint and run-data formats as compatibility contracts. Decide which historical versions each slice reads and what recovery or downgrade looks like after a write. Exercise a copied project for migration and failure cases. Keep T4-KO deferred until T4-MN establishes these boundaries.
+
+### Delivery and verification
+
+The first implementation slice is T4-MA. Start from the [entry points](entry-points.md), [kernel gap analysis](kernel-gap-analysis.md) and current write paths. Record the normal run and one continue of a copied project with fenced publication before touching the contracts. Add static dependency checks as ownership is transferred. For each slice, show the normal caller using the new boundary, check old data and retries where affected, run focused regression tests, then record evidence in the owning ticket. Use the full suite and the representative runs at T4-MN for the release gate. Compare elapsed cycle time, journal replay, and staged verification to the baseline before accepting a material change in those paths.
+
+## November refactoring baseline
+
 ## Objective and evidence
 
 Make the main execution paths understandable, give each decision and mutable state a clear owner, and preserve the behavior accumulated through field fixes.

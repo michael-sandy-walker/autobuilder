@@ -8,7 +8,7 @@
 - **Status is read from the roadmap.md checkbox, not from prose.** Each line carries that checkbox verbatim (e.g. `[x]` = closed); `roadmap.md` is authoritative for what a marker means. Prior narrative versions of this file are in git history.
 - **Ordering authority:** the roadmap is the queue ([[feedback-roadmap-is-the-queue]]); direction/process notes are rationale, never a parallel queue. Development-process (YOU+ME) items are the `M-` axis in `meta_process.md`.
 
-**Census now (2026-12-04, 615 lines, markers reconciled against `roadmap.md`):** 12 open `[ ]` -- 3 in-progress `[~]` -- 22 deferred `[>]` -- 578 closed: 513 built `[x]`, 34 subsumed `[s]`, 11 declined `[n]`, 12 obsoleted `[o]`, 8 retracted `[r]`. The 2026-09-16 census below is kept as history.
+**Census now (2026-12-05, 632 lines, markers reconciled against `roadmap.md`):** 28 open `[ ]` -- 3 in-progress `[~]` -- 23 deferred `[>]` -- 578 closed: 513 built `[x]`, 34 subsumed `[s]`, 11 declined `[n]`, 12 obsoleted `[o]`, 8 retracted `[r]`. The 2026-09-16 census below is kept as history.
 
 **Census (496 checkbox tickets, 2026-09-16):** 31 open `[ ]` — 8 in-progress `[~]` — 32 deferred `[>]` — 425 closed, of which **396 built `[x]` — 13 subsumed `[s]` — 10 declined `[n]` — 4 obsoleted `[o]` — 2 retracted `[r]`**. So **93% of closed tickets delivered a capability; 16 closed with none** (`[n]`/`[o]`/`[r]`). Regenerate with `python3 scripts/next_work.py` — it reads these markers from the roadmap, which is authoritative. **Two reconciling facts, both verified 2026-09-16 against the parser's own header regex.** (1) Four closures (`T1-DV`, `T1-EZ`, `T1-FA`, `T1-FB`) are written in `roadmap.md` as struck-through headers with no checkbox, so the parser does not see them and they are absent from every census above; they are indexed here as `[x]`. That makes **500 lines below**. (2) `next_work.py` reports 500 ticket HEADERS against 496 distinct ids, because `T2-CU`, `T2-DD`, `T2-DV` and `T3-BT` are each headed twice (both times `[x]`); this index carries one line per id, so its built count reads 396 where the parser's reads 400. **T2-FH closed `[n]` 2026-09-16.** **Reconciled against `roadmap.md` on 2026-09-16: 3 markers were stale (`T4-CK` and `T5-BD`, both reopened by the 2026-09-07 QUEUE-02 audit; `T4-DT`, closed the day it was filed on a line never updated past filing) and 8 tickets filed since the previous snapshot were absent (`T1-FY`, `T1-FZ`, `T2-FI`, `T2-FJ`, `T4-DU`, `T5-BM`, `T5-BN`, `T5-BO` — the last two OPEN, so the index was under-reporting the live queue). The drift accrued over 19 days.**
 
@@ -560,7 +560,26 @@
 - [x] `T4-KJ` -- Route live publication through the kernel and fenced publisher
 - [x] `T4-KK` -- Transfer goal lifecycle authority
 - [x] `T4-KL` -- Route capability execution and promotion through versioned contracts
-- [>] `T4-KO` -- Restore checkpoints through the kernel journal (deferred until the basic modular architecture is in place)
+- [>] `T4-KO` -- Restore checkpoints through the kernel journal (deferred until T4-MN)
+
+### Modular architecture refactoring
+
+- [ ] `T4-MA` -- Establish the modular refactoring baseline
+- [ ] `T4-MB` -- Separate the kernel and version its boundary contracts
+- [ ] `T4-MC` -- Give run, cycle and attempt coordination explicit owners
+- [ ] `T4-MD` -- Separate goal operations, planning and closure
+- [ ] `T4-ME` -- Give agents and coordinators narrow capability contracts
+- [ ] `T4-MF` -- Extract adaptive selection as the default strategy
+- [ ] `T4-MI` -- Separate verification, execution tools and technology adapters
+- [ ] `T4-MG` -- Make evaluation and acceptance one decision pipeline
+- [ ] `T4-MH` -- Finish artifact, merge, repair and import boundaries
+- [ ] `T4-MJ` -- Define durable state, data migrations and projections
+- [ ] `T4-MK` -- Bound knowledge, memory, provenance and discovery
+- [ ] `T4-ML` -- Route interfaces and Observatory through project-scoped application services
+- [ ] `T4-MM` -- Enforce the control-plane and execution-plane boundary
+- [ ] `T4-MN` -- Deliver the basic modular monolith and retire migrated legacy paths
+- [ ] `T4-MO` -- Complete governed development of new capabilities
+- [ ] `T4-MP` -- Govern changes to architecture contracts
 
 ## Tier 5 — Quality / observability (58)
 

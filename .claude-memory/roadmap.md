@@ -9828,11 +9828,108 @@ The phase labels below come from section 7 of the design discussion. The tickets
   - **Closed 2026-12-04:** The integration test takes a promoted provider's candidate from adaptive dispatch through staging, journal acceptance and independently verified publication, then checks the result after journal replay. The full Maven package build passed with 5,002 tests reported, 32 skipped, and zero failures or errors. The packaged app also started against an isolated Neo4j in fenced mode with no additional providers installed.
 
 - [>] **T4-KO: Restore checkpoints through the kernel journal**
-  - **Deferred 2026-12-05:** Begin after the basic modular architecture is in place and the kernel, runtime, capabilities and orchestration have explicit state ownership and tested boundaries.
-  - **Depends on:** T4-KJ for fenced publication, T4-KK for goal lifecycle, and T4-DQ and T4-EL for checkpoint and operator rewind behavior.
+  - **Deferred 2026-12-05:** Begin after T4-MN demonstrates the basic modular architecture.
+  - **Depends on:** T4-MN for the modular architecture milestone, T4-KJ for fenced publication, T4-KK for goal lifecycle, and T4-DQ and T4-EL for checkpoint and operator rewind behavior.
   - **Gap:** The legacy rewind refuses when the selected project's journal owns the published tree. Startup recovery resumes committed state and resolves interrupted publications.
   - **First slice:** Bind each restorable checkpoint to its project lineage and committed journal revision. Verify that its artifact contents, goals, and orchestration state are available before starting a rewind. Refuse foreign or incomplete checkpoints before any live write.
   - **DoD:** Restore the selected project's checkpoint through a journaled, fenced transition that preserves history. Reconcile artifact contents, goal and Neo4j projections, and checkpointed orchestration state. Verify that later candidates and assessments cannot drive decisions against superseded state. Test an operator rewind at a cycle boundary, automatic rewind, interruption and restart during restoration, and rejection of a checkpoint from another project.
+
+### Modular architecture refactoring
+
+This track implements the rest of the modular monolith described in sections 9–12 of the architecture proposal. The kernel migration tickets above establish usable journal decisions and a candidate capability path. The track below moves the application's existing behavior behind those boundaries. Keep the product roadmap active during the migration. The [refactoring plan](../docs/refactoring-plan.md#modular-architecture-target) maps module ownership and links to the existing extraction checklists.
+
+| Section 11 phase | Work on this branch and remaining tickets |
+|---|---|
+| 01 Boundary discovery | T4-KM provides the initial write inventory. T4-MA refreshes it and turns boundaries into checks. |
+| 02 Stable contracts | T4-MB defines public contracts and separates the kernel. T4-MD and T4-MG move goal and evaluation decisions onto them. |
+| 03 Capability registration | T4-KL provides the first wrappers and promoted candidate provider. T4-ME, T4-MI and T4-MK cover the remaining agent, tool and knowledge boundaries. |
+| 04 Orchestration strategies | T4-MC separates run, cycle and attempt coordination. T4-MF extracts the adaptive strategy behind a replaceable interface. |
+| 05 Artifact handling | T4-KJ provides fenced publication. T4-MH completes artifact identity, change and integration contracts, including imports and repairs. |
+| 06 Control and execution | T4-MJ, T4-ML and T4-MM separate state, interfaces and scoped execution. T4-MN verifies the basic modular architecture. |
+| 07 Capability self-development | T4-MO uses T4-KL's certification and promotion foundation to prove a complete capability development flow. |
+| 08 Governed architecture evolution | T4-MP governs changes to the architecture contracts themselves. |
+
+Start with T4-MA, then T4-MB. Use the dependency lines below to choose the next ready slice. Land one independently verifiable ownership transfer per commit. Keep a compatibility adapter while callers move, then retire it when its callers and supported stored data have migrated. Record the commit and verification in the owning ticket. T4-MN is the basic architecture milestone and releases T4-KO.
+
+- [ ] **T4-MA: Establish the modular refactoring baseline**
+  - **Depends on:** T4-KM and the landed T4-K migration.
+  - **Work:** Inventory dependencies, normal entry points, persistence formats and state writers across production Java, resources, scripts and tests. Trace start/continue, plan, evolve, evaluate, publish and close from the current revision. Record legacy exceptions in executable dependency checks and tighten those checks as each slice removes a dependency.
+  - **DoD:** Run the full suite with the branch's fenced default. Establish reproducible fresh and legacy-import cases, an A → B → A project-switch case, an interrupted-publication recovery case, and explicit coverage for supported legacy behavior. Record revision, commands, results, existing failures and performance baselines for cycle time, journal replay, and staged verification.
+
+- [ ] **T4-MB: Separate the kernel and version its boundary contracts**
+  - **Depends on:** T4-MA.
+  - **Work:** Identify the live goal, evidence, mutation, artifact, integration, policy and execution contracts. Keep decisions, authority checks, invariants, commands, events and replay rules in the kernel. Move file journal, content storage and serialization implementations behind ports. Audit unused prototype contracts and shared types before changing their shape. Introduce Java request/result contracts without Spring, Neo4j or legacy context types at their boundaries.
+  - **DoD:** The kernel builds and replays fixture journals in isolation. Dependency tests enforce the boundary. Old journal and content formats still read, replay reconstructs the same committed state, and unsupported versions fail explicitly.
+
+- [ ] **T4-MC: Give run, cycle and attempt coordination explicit owners**
+  - **Depends on:** T4-MB.
+  - **Work:** Divide responsibilities in AutobuilderService, CycleExecutor, CycleContextCoordinator and the persistence coordinators. Assign project and run lifecycle, cycle sequencing, attempt dispatch and after-cycle effects. Inventory CycleContextData by owner and lifetime, then introduce narrow inputs and results with compatibility mappings. Keep one owner for run locking, cycle boundaries and ordered operator requests.
+  - **DoD:** Scheduled and manual execution enter the same cycle path. Start, continue, pause, stop and project switching preserve ordering, retry and isolation behavior. Decision state and checkpoint responsibilities have an explicit owner and compatibility checks.
+
+- [ ] **T4-MD: Separate goal operations, planning and closure**
+  - **Depends on:** T4-MB and T4-KK.
+  - **Work:** Split GoalPlannerService along definition and criteria, planning and promotion, closure assessment, and projections. Move goal selection, blocker work, consolidation, progress and re-grounding policies to their owners. Route goal creation, definition changes, disposition and fulfillment through kernel admissions. Migrate legacy banks, metadata and scope handoffs with existing compatibility fixtures.
+  - **DoD:** Planning and analysis propose goal changes. Orchestration selects the next goal. The kernel admits lifecycle transitions and publishes events. Root and child closure, stale evidence, disposition, spec or input changes and resume pass through the normal entry points.
+
+- [ ] **T4-ME: Give agents and coordinators narrow capability contracts**
+  - **Depends on:** T4-MB and T4-MC.
+  - **Work:** Move planner, analysis, evolution, evaluation, merge and interpretation off the shared cycle contract in role-sized slices. Specify plan proposals, findings, candidate changes, observed evidence, integration proposals and advice as typed outputs. Give execution and verification tools explicit invocation contracts. Preserve model prompts and outputs through replay while relocating translation to the boundaries.
+  - **DoD:** Register the built-ins and run them through ordinary dispatch. Swap compatible implementations in tests. Verify unsupported contracts are rejected and a provider cannot mutate project state through its request or result.
+
+- [ ] **T4-MF: Extract adaptive selection as the default strategy**
+  - **Depends on:** T4-MC, T4-MD and T4-ME.
+  - **Work:** Separate strategy from the engine's invocation and effect application. Assign deliberation mode, request and window policy, ranking, eligibility, second-pass selection and stopping. Keep learning and tuning behind explicit inputs and outputs. Apply authorization at the command boundary for every strategy.
+  - **DoD:** The adaptive strategy preserves ordering, windows, eligibility and stop behavior for recorded cycles. A small alternate strategy runs through the same invocation and authority checks.
+
+- [ ] **T4-MI: Separate verification, execution tools and technology adapters**
+  - **Depends on:** T4-MB and T4-ME.
+  - **Work:** Separate compile, test, package, boot and behavioral judgments from process and workspace lifecycle. Define ports for model invocation and replay, parsers, language/build tools, project inspection, and external services. Keep Maven, CLI/HTTP sessions, symbol grounding, platform paths and model transport behind implementations. Tie observations to inputs and retain failure attribution.
+  - **DoD:** Run verification through the existing gates with isolated workspaces, result attribution, timeout/cancellation and cleanup tests. Swap a model or tool adapter without changing kernel or strategy code.
+
+- [ ] **T4-MG: Make evaluation and acceptance one decision pipeline**
+  - **Depends on:** T4-MD, T4-ME and T4-MI.
+  - **Work:** Separate staging and observations, model assessments, heuristic and gate evidence, kernel acceptance, and the legacy readouts. Preserve evidence provenance and distinguish artifact acceptance from goal fulfillment. Route declined, failed, repaired and deferred attempts through explicit results. Move verdict logic out of adapters as its canonical owner takes over.
+  - **DoD:** The normal cycle and later merge selection consume one admitted verdict for the exact artifact versions. Verify stale inputs, package-only evidence, independent tests or boot evidence, defect vetoes, repairs, and deferred reprobes. Rejected candidates leave the live tree unchanged.
+
+- [ ] **T4-MH: Finish artifact, merge, repair and import boundaries**
+  - **Depends on:** T4-MB, T4-ME, T4-MI and T4-KJ.
+  - **Work:** Separate artifact identity and revisions from source paths and project layout. Put source, tests, build files and specifications behind typed artifact handlers. Split merge selection, synthesis, checks and publication. Bring project inputs, imports, deterministic repairs, derived tests and quarantine through the same change ownership where they affect published files. Preserve protected paths and target-specific rules.
+  - **DoD:** Verify create, modify and delete, synthesized merges, conflicting imports, accepted repairs, rollback and verified publication. Exercise a second artifact type through the same decision boundary without adding type-specific kernel logic.
+
+- [ ] **T4-MJ: Define durable state, data migrations and projections**
+  - **Depends on:** T4-MC, T4-MD, T4-MG and T4-MH.
+  - **Work:** Give project identity, kernel decisions, orchestration state, checkpoints, graph history, content and read models distinct owners and versioned persistence contracts. Rebuild journal projections safely after interruption. Preserve authoritative graph data and history outside the kernel's scope. Handle legacy imports, older records, duplicate commands, retention and projection catch-up. Measure journal growth and replay before choosing optimizations or a different storage implementation.
+  - **DoD:** A project continues from supported old data and committed journal state. Interrupted writes and projection updates recover without cross-lineage leakage. Verify rebuildable views, version compatibility and retained content for every supported restart path. Checkpoint ownership is ready for T4-KO.
+
+- [ ] **T4-MK: Bound knowledge, memory, provenance and discovery**
+  - **Depends on:** T4-MB and T4-ME.
+  - **Work:** Separate semantic memory, retrieval, provenance, decisions and project discovery from cycle internals. Give the semantic-memory substrate, Neo4j queries, investigation and derived knowledge suitable ports. Capture revision and lineage on inputs and evidence. Keep knowledge-driven advice behind strategy or command checks. Preserve reference consultation, learning and deduplication.
+  - **DoD:** Planning and analysis consume explicit knowledge views. Model and graph dependencies stay behind adapters. Replays cover stale or missing knowledge, retained input and reference provenance, and isolation between projects.
+
+- [ ] **T4-ML: Route interfaces and Observatory through project-scoped application services**
+  - **Depends on:** T4-MC, T4-MJ and T4-MK.
+  - **Work:** Adapt home, REST, CLI, project controls, web UI, Observatory, reporting and telemetry to shared commands and read models. Move Spring setup, profiles, tool wiring and startup mode selection to composition. Document how legacy, shadow, enforcing and kernel-authoritative settings resolve, migrate equivalent flags and reject conflicting configurations where the modes are exposed.
+  - **DoD:** Existing entry points preserve their supported workflows and use the selected project's services. Commands share lifecycle and authorization. Graph and UI projections report committed state and failed commands consistently. Exercise A → B → A through the normal project picker.
+
+- [ ] **T4-MM: Enforce the control-plane and execution-plane boundary**
+  - **Depends on:** T4-MF, T4-MG, T4-MH, T4-MI and T4-MJ.
+  - **Work:** Give each supported execution provider a durable, scoped attempt, bounded input, deadline and typed result. Generalize the T4-KL candidate grant where needed and enforce it on result submission. Keep an in-process provider behind the contract. Isolate attempted writes and tool processes from published files and decision state. Design retries around command identity, scope expiry and recovery.
+  - **DoD:** Integration checks cover cancellation, worker interruption, retries, expiry, revoked or foreign grants and replay. Only authorized application services commit decisions and the fenced publisher applies approved tree changes. Provider substitution exercises the same command path.
+
+- [ ] **T4-MN: Deliver the basic modular monolith and retire migrated legacy paths**
+  - **Depends on:** T4-MA, T4-MB, T4-MC, T4-MD, T4-ME, T4-MF, T4-MG, T4-MH, T4-MI, T4-MJ, T4-MK, T4-ML and T4-MM.
+  - **Work:** Enforce the settled package boundaries in a small Maven reactor. Keep one Spring Boot deployment and group logical modules where their ownership permits it. Remove compatibility paths whose callers and stored formats have migrated, and document retained legacy paths and mode support. Map every production area, resource and operational script to its final owner.
+  - **DoD:** The Maven dependency graph is acyclic and boundary tests cover every major layer. There is one authoritative path per decision in normal kernel-authoritative operation. The full suite, supported data migrations, representative project runs and recorded performance checks pass. At minimum verify existing-project import, build through verified publication and completion, project switching, restart and interrupted-publication recovery. Record deliberate compatibility exceptions. This milestone releases T4-KO.
+
+- [ ] **T4-MO: Complete governed development of new capabilities**
+  - **Depends on:** T4-MN and T4-KL.
+  - **Work:** Make a proposed capability a versioned candidate with evidence and provenance. Run contract, permission and historical-task replay checks in an isolated setting. Route certification, promotion, execution and rollback or revocation through independent authorities.
+  - **DoD:** A new implementation is proposed, tested, certified, promoted, selected and withdrawn through the ordinary workflow. Existing contracts and approvals are enforced across versions.
+
+- [ ] **T4-MP: Govern changes to architecture contracts**
+  - **Depends on:** T4-MO.
+  - **Work:** Version and review proposals to change contracts, policies or architectural boundaries. Specify independent compatibility tests, migration semantics, approval and recovery of a previously working version.
+  - **DoD:** Exercise one compatible change and one rejected incompatible change. Replay and supported older projects survive the approved migration, and recovery restores a known working contract version.
 
 **Section 11 alignment.** The ownership audit and architecture tests establish the boundary. In fenced mode the kernel journal owns artifact publication and goal lifecycle decisions. The adaptive strategy keeps selection and promotion order and invokes versioned contracts in the same process. T4-KL gives installed candidate providers a path from registration and independent certification to scoped execution and publication. Governed evolution of architecture contracts is a subsequent phase.
 

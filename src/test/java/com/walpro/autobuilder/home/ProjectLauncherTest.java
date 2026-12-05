@@ -3,8 +3,14 @@ package com.walpro.autobuilder.home;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ConfigurableApplicationContext;
 
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
@@ -12,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -125,6 +132,53 @@ class ProjectLauncherTest {
         assertThat(launcher.describe()).containsOnlyKeys("state").containsEntry("state", "IDLE");
         launcher.start(new ProjectChoice("data/b", null, null)).get(5, TimeUnit.SECONDS);
         assertThat(launcher.describe().get("project")).isEqualTo("data/b");
+    }
+
+    @Test
+    void switchingFromAToBAndBackRestoresTheChoiceAndClosesEachPriorRun() throws Exception {
+        String[] startup = {"--spring.profiles.active=fast", "--file.base-path=data/old",
+                "--autobuilder.start.mode=CONTINUE_LINEAGE", "--autobuilder.run.budget-minutes=60"};
+        List<String> events = new ArrayList<>();
+        List<String[]> runArguments = new ArrayList<>();
+        Set<ConfigurableApplicationContext> ended = new HashSet<>();
+        ProjectLauncher launcher = new ProjectLauncher(startup, (choice, args) -> {
+            events.add("start " + choice.project());
+            runArguments.add(args);
+            ConfigurableApplicationContext context = mock(ConfigurableApplicationContext.class);
+            doAnswer(call -> {
+                events.add("close " + choice.project());
+                return null;
+            }).when(context).close();
+            return context;
+        });
+        launcher.haltProbe = context -> ended.contains(context) ? Optional.of("goal-fulfilled") : Optional.empty();
+        launcher.onReturnHome(() -> events.add("home"));
+        ProjectChoice a = new ProjectChoice("data/a", "adopt_project", "dev-auto");
+        ProjectChoice b = new ProjectChoice("data/b", "NEW_PROJECT", null);
+
+        ConfigurableApplicationContext firstA = launcher.start(a).get(5, TimeUnit.SECONDS);
+        assertThat(launcher.isOn(Path.of(a.project()))).isTrue();
+        ended.add(firstA);
+        launcher.returnHome();
+
+        ConfigurableApplicationContext firstB = launcher.start(b).get(5, TimeUnit.SECONDS);
+        assertThat(launcher.isOn(Path.of(a.project()))).isFalse();
+        assertThat(launcher.describe()).containsEntry("project", b.project())
+                .containsEntry("mode", b.mode()).doesNotContainKey("profiles");
+        ended.add(firstB);
+        launcher.returnHome();
+
+        ConfigurableApplicationContext secondA = launcher.start(a).get(5, TimeUnit.SECONDS);
+        assertThat(secondA).isNotSameAs(firstA);
+        assertThat(launcher.isOn(Path.of(b.project()))).isFalse();
+        assertThat(launcher.describe()).containsEntry("project", a.project()).containsEntry("profiles", a.profiles());
+        assertThat(events).containsExactly("start data/a", "close data/a", "home",
+                "start data/b", "close data/b", "home", "start data/a");
+        assertThat(runArguments.get(0)).containsExactly("--autobuilder.run.budget-minutes=60",
+                "--file.base-path=data/a", "--autobuilder.start.mode=ADOPT_PROJECT", "--spring.profiles.active=dev-auto");
+        assertThat(runArguments.get(1)).containsExactly("--spring.profiles.active=fast",
+                "--autobuilder.run.budget-minutes=60", "--file.base-path=data/b", "--autobuilder.start.mode=NEW_PROJECT");
+        assertThat(runArguments.get(2)).containsExactly(runArguments.get(0));
     }
 
     @Test

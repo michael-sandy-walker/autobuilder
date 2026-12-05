@@ -12,6 +12,7 @@ import com.walpro.autobuilder.kernel.domain.goal.GoalSpecification;
 import com.walpro.autobuilder.kernel.domain.goal.GoalStatus;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.EventId;
+import com.walpro.autobuilder.kernel.event.LegacyStateImported;
 import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
 import com.walpro.autobuilder.kernel.event.goal.GoalDispositionRecorded;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
@@ -119,6 +120,43 @@ class LegacyProjectKernelTest {
         var otherKernel = new LegacyProjectKernel(new FileService(other.toString(), new ObjectMapper()));
         assertThatThrownBy(() -> otherKernel.open("root", "Objective"))
                 .isInstanceOf(java.io.IOException.class).hasMessageContaining("does not belong");
+    }
+
+    @Test
+    void openingAnotherProjectLeavesTheFirstProjectsJournalAndContentIntact(@TempDir Path other) throws Exception {
+        var goals = List.of(new GoalEntity("root", "Keep a balanced ledger", "planner", GoalType.GOAL, null));
+        var filesA = new FileService(project.toString(), new ObjectMapper());
+        filesA.writeFile("output/Ledger.txt", "project a");
+        var kernelA = new LegacyProjectKernel(filesA);
+        var originalA = kernelA.open("root", "Keep a balanced ledger", goals);
+        var journalA = kernelA.journal();
+        byte[] journalBytesA = journalA.readBytes();
+        var importA = (LegacyStateImported) journalA.readAfter(1, 1).getFirst().payload();
+        var ledgerA = importA.baseline().get("Ledger.txt").content().id();
+
+        var filesB = new FileService(other.toString(), new ObjectMapper());
+        filesB.writeFile("output/Ledger.txt", "project b");
+        var kernelB = new LegacyProjectKernel(filesB);
+        kernelB.open("root", "Keep a balanced ledger", goals);
+        var journalB = kernelB.journal();
+        assertThat(journalB.readAfter(0, 1).getFirst().payload())
+                .isInstanceOfSatisfying(ProjectBootstrapped.class, event -> {
+                    assertThat(event.projectId()).isEqualTo(kernelB.projectId());
+                    assertThat(event.projectId()).isNotEqualTo(kernelA.projectId());
+                });
+        var importB = (LegacyStateImported) journalB.readAfter(1, 1).getFirst().payload();
+        var ledgerB = importB.baseline().get("Ledger.txt").content().id();
+
+        var reopenedA = new LegacyProjectKernel(new FileService(project.toString(), new ObjectMapper()));
+        assertThat(reopenedA.open("root", "Keep a balanced ledger", goals)).isEqualTo(originalA);
+        assertThat(reopenedA.projectId()).isEqualTo(kernelA.projectId());
+        assertThat(reopenedA.journal().readBytes()).isEqualTo(journalBytesA);
+        var contentA = new FileContentStore(project.resolve("meta/kernel/content"));
+        var contentB = new FileContentStore(other.resolve("meta/kernel/content"));
+        assertThat(contentA.exists(ledgerA)).isTrue();
+        assertThat(contentA.exists(ledgerB)).isFalse();
+        assertThat(contentB.exists(ledgerB)).isTrue();
+        assertThat(contentB.exists(ledgerA)).isFalse();
     }
 
     @Test

@@ -52,6 +52,10 @@ model endpoint. The tested scenario uses `qwen3.8`. Override the model or the
 endpoint with `--model` or `--upstream`. Run with Java 21, Maven dependencies for
 the Cashbook build and Docker available.
 
+The proxy recognizes the scripted prompts by text fragments. If a change
+rewords a prompt, check the proxy match when investigating a verdict or digest
+mismatch. The auxiliary model calls contribute to the elapsed cycle times.
+
 ```bash
 mvn -o -DskipTests package
 python3 scripts/kernel_cycle_baseline.py target/autobuilder-1.0.1-SNAPSHOT.jar
@@ -91,3 +95,5 @@ verification timestamps. The replay timings measured
 `new ReplayingStateRepository(KernelSnapshot.empty(), fileJournal, new KernelEventReducer()).load()`
 with `System.nanoTime()` on the saved Cashbook journal using the packaged
 classes and JDK 21. The first call includes class and codec initialization.
+Use the replay and staged verification timings for comparisons that need to
+exclude model response time.

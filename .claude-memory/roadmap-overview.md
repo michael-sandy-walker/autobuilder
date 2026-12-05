@@ -8,7 +8,7 @@
 - **Status is read from the roadmap.md checkbox, not from prose.** Each line carries that checkbox verbatim (e.g. `[x]` = closed); `roadmap.md` is authoritative for what a marker means. Prior narrative versions of this file are in git history.
 - **Ordering authority:** the roadmap is the queue ([[feedback-roadmap-is-the-queue]]); direction/process notes are rationale, never a parallel queue. Development-process (YOU+ME) items are the `M-` axis in `meta_process.md`.
 
-**Census now (2026-12-06, 632 lines, markers reconciled against `roadmap.md`):** 27 open `[ ]` -- 4 in-progress `[~]` -- 23 deferred `[>]` -- 578 closed: 513 built `[x]`, 34 subsumed `[s]`, 11 declined `[n]`, 12 obsoleted `[o]`, 8 retracted `[r]`. The 2026-09-16 census below is kept as history.
+**Census now (2026-12-06, 632 lines, markers reconciled against `roadmap.md`):** 27 open `[ ]` -- 3 in-progress `[~]` -- 23 deferred `[>]` -- 579 closed: 514 built `[x]`, 34 subsumed `[s]`, 11 declined `[n]`, 12 obsoleted `[o]`, 8 retracted `[r]`. The 2026-09-16 census below is kept as history.
 
 **Census (496 checkbox tickets, 2026-09-16):** 31 open `[ ]` — 8 in-progress `[~]` — 32 deferred `[>]` — 425 closed, of which **396 built `[x]` — 13 subsumed `[s]` — 10 declined `[n]` — 4 obsoleted `[o]` — 2 retracted `[r]`**. So **93% of closed tickets delivered a capability; 16 closed with none** (`[n]`/`[o]`/`[r]`). Regenerate with `python3 scripts/next_work.py` — it reads these markers from the roadmap, which is authoritative. **Two reconciling facts, both verified 2026-09-16 against the parser's own header regex.** (1) Four closures (`T1-DV`, `T1-EZ`, `T1-FA`, `T1-FB`) are written in `roadmap.md` as struck-through headers with no checkbox, so the parser does not see them and they are absent from every census above; they are indexed here as `[x]`. That makes **500 lines below**. (2) `next_work.py` reports 500 ticket HEADERS against 496 distinct ids, because `T2-CU`, `T2-DD`, `T2-DV` and `T3-BT` are each headed twice (both times `[x]`); this index carries one line per id, so its built count reads 396 where the parser's reads 400. **T2-FH closed `[n]` 2026-09-16.** **Reconciled against `roadmap.md` on 2026-09-16: 3 markers were stale (`T4-CK` and `T5-BD`, both reopened by the 2026-09-07 QUEUE-02 audit; `T4-DT`, closed the day it was filed on a line never updated past filing) and 8 tickets filed since the previous snapshot were absent (`T1-FY`, `T1-FZ`, `T2-FI`, `T2-FJ`, `T4-DU`, `T5-BM`, `T5-BN`, `T5-BO` — the last two OPEN, so the index was under-reporting the live queue). The drift accrued over 19 days.**
 
@@ -564,7 +564,7 @@
 
 ### Modular architecture refactoring
 
-- [~] `T4-MA` -- Establish the modular refactoring baseline
+- [x] `T4-MA` -- Establish the modular refactoring baseline
 - [ ] `T4-MB` -- Separate the kernel and version its boundary contracts
 - [ ] `T4-MC` -- Give run, cycle and attempt coordination explicit owners
 - [ ] `T4-MD` -- Separate goal operations, planning and closure

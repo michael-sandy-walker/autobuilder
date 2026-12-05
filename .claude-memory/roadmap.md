@@ -9836,7 +9836,7 @@ The phase labels below come from section 7 of the design discussion. The tickets
 
 ### Modular architecture refactoring
 
-This track implements the rest of the modular monolith described in sections 9–12 of the [architecture proposal](../docs/Autobuilder-Future-Proof-Architecture.pdf) (December 2026; section 11 lists the phases below). The kernel migration tickets above establish usable journal decisions and a candidate capability path. The track below moves the application's existing behavior behind those boundaries. Keep the product roadmap active during the migration. The [refactoring plan](../docs/refactoring-plan.md#modular-architecture-target) maps module ownership and links to the existing extraction checklists.
+This track implements the rest of the modular monolith described in sections 9–12 of the [architecture proposal](../docs/Autobuilder-Future-Proof-Architecture.md) (December 2026; section 11 lists the phases below). The kernel migration tickets above establish usable journal decisions and a candidate capability path. The track below moves the application's existing behavior behind those boundaries. Keep the product roadmap active during the migration. The [refactoring plan](../docs/refactoring-plan.md#modular-architecture-target) maps module ownership and links to the existing extraction checklists.
 
 | Section 11 phase | Work on this branch and remaining tickets |
 |---|---|

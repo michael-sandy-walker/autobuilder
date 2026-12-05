@@ -6,7 +6,7 @@ For the concrete edit-by-edit sequence, follow the [step-by-step refactoring gui
 
 ## Modular architecture target
 
-Added December 5, 2026 against `kernel-model` at `139d5657`. It implements sections 9–12 of the [architecture proposal](Autobuilder-Future-Proof-Architecture.pdf). **Track implementation and status in the [modular architecture roadmap](../.claude-memory/roadmap.md#modular-architecture-refactoring).** The November plan and [step-by-step guide](refactoring-guide.md) below remain useful when a ticket reaches a specific extraction. Recheck their callers and persistence assumptions against the kernel branch before applying them.
+Added December 5, 2026 against `kernel-model` at `139d5657`. It implements sections 9–12 of the [architecture proposal](Autobuilder-Future-Proof-Architecture.md). **Track implementation and status in the [modular architecture roadmap](../.claude-memory/roadmap.md#modular-architecture-refactoring).** The November plan and [step-by-step guide](refactoring-guide.md) below remain useful when a ticket reaches a specific extraction. Recheck their callers and persistence assumptions against the kernel branch before applying them.
 
 The branch contains **851 tracked production Java files and 124,216 lines**, including comments and blank lines. This count excludes production resources, scripts, tests and target projects. The work includes the web UI, configuration, scripts and tests wherever their interfaces cross a moved boundary. Move one responsibility at a time through the running application. Reuse implementations that already have a clear owner, move or rewrite coupled paths, and remove code as its last caller migrates. Track authority and dependencies rather than lines rewritten.
 

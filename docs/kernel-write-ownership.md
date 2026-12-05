@@ -232,3 +232,30 @@ Compared with `36ab25d0`, `EvaluationAgent` went from 1,687 to 1,695 lines and r
 in-place and disposable. `MergeAgent` went from 1,138 to 1,150 lines and has three publication routes across
 configurations, up from two. The two compatibility routes are the in-place and staged legacy publishers.
 Fenced mode selects a single publisher for the verified staged merge.
+
+## T4-MA baseline audit
+
+The audit at `46af0238` revisited the earlier writer inventory with the
+branch's fenced default. `MergeAgent.publishStaged` calls
+`KernelArtifactPublisher.publishMerge`. `StagedPomRepair`,
+`StagedLineageRepair` and `StagedTestTree` call `publishRepair` after
+checking a disposable tree. `FencedTreePublisher` applies the admitted
+artifact changes and supplies the receipt for independent readback.
+T4-MH and T4-MI own the remaining direct merge and repair fallbacks.
+The [fenced-only decision](../.claude-memory/roadmap.md#modular-architecture-refactoring)
+sets the direction for those removals and for mode configuration under T4-ML.
+
+| Persistent boundary | Format and current writer | Owning ticket |
+|---|---|---|
+| Project journal and artifact content | `FileEventJournal` persists a JSON array at `meta/kernel/project-events.json`. `FileContentStore` writes blobs named by SHA-256 under `meta/kernel/content/`. `KernelPersistenceJson` defines the persisted event codecs. | T4-MB, T4-MJ |
+| Identity, start and goal views | `RunIdentityService` and `StartModeService` write `meta/run-identity.json` and `meta/run-start.json`. `GoalPlannerService` updates `meta/GoalStack.json`. `GoalTransitionLog` writes NDJSON. The goal graph still participates in bootstrap and the legacy goal path. | T4-MC, T4-MD, T4-MJ |
+| Legacy per-cycle and recovery records | `MutationApplier` and `MutationSnapshotService` write staged files and `mutations/<cycle>/meta.json`. `CyclePersistenceService` delegates snapshot writing. `CheckpointService` and `CheckpointArchive` write checkpoint directories and JSON metadata, including `checkpoints/position.json`. | T4-MG, T4-MJ |
+| Graph history and memory | Goal and agent graph facades, checkpoint graph services and SMS ingest remain Neo4j writers. The graph holds history and knowledge alongside journal-backed projections. | T4-MJ, T4-MK |
+| Model exchanges and shadow observations | `LlmExchangeRecorder` writes `llm-recordings/exchanges.ndjson`. The candidate, evaluation and merge observers write JSON evidence and content under `meta/kernel-shadow/` where enabled. | T4-MI, T4-ML |
+
+The packaged checks bind the fence from `application.yml`. The smoke drivers
+prepare scratch projects and write report JSON. `kernel_shadow_report.py`
+reads shadow observations. `LegacyProjectKernelTest` and
+`KernelArtifactPublisherTest` write isolated fixtures to exercise import,
+journal replay, partial publication and recovery. T4-MJ owns preservation
+and versioning of the formats above as those production callers migrate.

@@ -45,3 +45,49 @@ in both cycles. The final live source matched the last recorded digest.
 ## T4-MA scripted cycle, December 6, 2026
 
 [The baseline observation](2026-12-06/fenced-cycle-baseline.json) covers the first two completed cycles of the packaged app at `9c5d6182`. It used a disposable Cashbook project, local Neo4j, the branch's default fenced publication, shadow comparison and isolated probes. The local model handled auxiliary requests, while a proxy scripted the two candidate sources and evaluation verdicts. Candidate hashes, selected role order and cycle outcomes come from the captured observations and trace. The accepted publication's independent readback matched the non-generated published inputs after the rejected cycle. Journal counts are scoped through that cycle. The test app was stopped after checking both results.
+
+The [cycle driver](../../scripts/kernel_cycle_baseline.py) uses the archived
+candidate sources and sends auxiliary requests to a local OpenAI-compatible
+model endpoint. The tested scenario uses `qwen3.8`. Override the model or the
+endpoint with `--model` or `--upstream`. Run with Java 21, Maven dependencies for
+the Cashbook build and Docker available.
+
+```bash
+mvn -o -DskipTests package
+python3 scripts/kernel_cycle_baseline.py target/autobuilder-1.0.1-SNAPSHOT.jar
+```
+
+The cycle driver prints its scratch path and writes `cycle-baseline.json`
+there. The [driver rerun](2026-12-06/fenced-cycle-rerun.json) reproduced
+both verdicts, the candidate digests and the published input digests. Use
+the scratch project as input to the
+[project-switch driver](../../scripts/kernel_project_switch.py). It copies
+the input and creates a fresh project B in a separate scratch directory. Give
+it a disposable published project, such as the Cashbook baseline.
+
+```bash
+python3 scripts/kernel_project_switch.py target/autobuilder-1.0.1-SNAPSHOT.jar /tmp/autobuilder-fenced-cycle-...
+```
+
+The [project-switch record](2026-12-06/project-switch-baseline.json) shows A
+continuing with the same lineage and publication on both visits. B has its
+own lineage and journal. Each Continue of A appended two goal-regrounding
+events. Each visit stopped and returned to home before another context bound
+the run port. The final B visit simulated a pre-journal layout and imported
+its existing file and goals through the normal Continue path.
+
+| Timing at `9c5d6182` | Measurement |
+|---|---:|
+| Accepted Cashbook cycle, cycle start to cycle end | 77.007 s |
+| Rejected Cashbook cycle, cycle start to cycle end | 47.298 s |
+| Staged compile for the accepted publication, post-merge probe | 1.961 s |
+| Accepted merge staging to verification receipt | 2.013 s |
+| Rejected candidate's staged package gate | 2.413 s |
+| Replay from revision zero through revision 42, first load | 392.374 ms |
+| Same replay, median of 20 subsequent loads in the same JVM | 7.138 ms |
+
+Cycle and build times come from the behaviour trace and the staging and
+verification timestamps. The replay timings measured
+`new ReplayingStateRepository(KernelSnapshot.empty(), fileJournal, new KernelEventReducer()).load()`
+with `System.nanoTime()` on the saved Cashbook journal using the packaged
+classes and JDK 21. The first call includes class and codec initialization.

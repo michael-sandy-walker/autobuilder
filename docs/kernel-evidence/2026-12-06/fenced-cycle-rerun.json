@@ -1,0 +1,53 @@
+{
+  "cycles": [
+    {
+      "cycle": "cycle-1796513081563",
+      "elapsedMs": 65535,
+      "roleOrder": [
+        "planner",
+        "evolution",
+        "evaluation"
+      ],
+      "stopReason": null,
+      "resultState": "CONTINUE",
+      "merged": true,
+      "buildOutcome": "COMPILE_OK",
+      "cycleBuildMs": 5779,
+      "sessionBuildMs": 7709,
+      "cycleBuildCount": 2,
+      "sessionBuildCount": 3
+    },
+    {
+      "cycle": "cycle-1796513150902",
+      "elapsedMs": 46846,
+      "roleOrder": [
+        "evolution",
+        "evaluation",
+        "planner"
+      ],
+      "stopReason": null,
+      "resultState": "STAGNATING",
+      "merged": false,
+      "buildOutcome": "COMPILE_OK",
+      "cycleBuildMs": 2606,
+      "sessionBuildMs": 12302,
+      "cycleBuildCount": 1,
+      "sessionBuildCount": 5
+    }
+  ],
+  "entryDigest": "b84a645970c48d347946d1692ca7fea93ab872980c0970c1689d3eddd6affcdd",
+  "ledgerDigest": "38f865bdd60f34d36b871cd0371c9849c58348329280d667b87fba832462be4d",
+  "entryVerdict": "ACCEPTED",
+  "ledgerVerdict": "REJECTED",
+  "journalThroughSecondCycle": 29,
+  "verifiedPublications": 1,
+  "publishedInputs": {
+    "README.md": "6a3fb0e0809393ed243da8f0025da5b0bd5f4ba4b3407c90c660366c29a0ba3c",
+    "pom.xml": "39b148ec90b80cd06afc665ee09751facc22f232dd87c867696ff2b82015004d",
+    "src/main/java/org/cashbook/ledger/Entry.java": "b84a645970c48d347946d1692ca7fea93ab872980c0970c1689d3eddd6affcdd",
+    "src/test/java/org/cashbook/ledger/LedgerSpecTest.java": "7c1b7ec6d63f20505bf16bc6a70ef1b39326b5a2b337ad5325c89a00ce21a74a"
+  },
+  "readbackDigest": "557d52da0534baa235424a23e74bade85146e435771d4fde8a5b4a266ce32f50",
+  "sourceRevision": "9c5d6182",
+  "auxiliaryModel": "qwen3.8"
+}

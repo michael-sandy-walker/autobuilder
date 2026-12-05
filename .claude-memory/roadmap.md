@@ -9853,12 +9853,13 @@ Start with T4-MA, then T4-MB. Use the dependency lines below to choose the next 
 
 The [Astra implementation slices](../docs/refactoring-plan.md#astra-implementation-slices) map 25 concrete production paths and regression cases to these tickets. Trace each caller at working HEAD and record evidence in its owning ticket.
 
-- [ ] **T4-MA: Establish the modular refactoring baseline**
+- [~] **T4-MA: Establish the modular refactoring baseline**
   - **Depends on:** T4-KM and the landed T4-K migration.
   - **First slice:** Capture a scripted cycle through AutobuilderService, CycleExecutor and AdaptiveExecutionEngine with an accepted and a rejected candidate. Record role order, verdict, published digest and stop reason. Replay and check that acceptance publishes once and rejection preserves the initial tree.
   - **Work:** Inventory dependencies, normal entry points, persistence formats and state writers across production Java, resources, scripts and tests. Trace start/continue, plan, evolve, evaluate, publish and close from the current revision. Record legacy exceptions in executable dependency checks and tighten those checks as each slice removes a dependency.
   - **Deliverable:** Maintain the [responsibility map](../docs/refactoring-plan.md#responsibility-migration-inventory) of target owners and owning tickets. Record traced caller paths, migrated and remaining, with their evidence revision in the owning ticket, not in the map. Split mixed packages into caller-level slices as they are traced and file bounded work under the responsible ticket. T4-MN reconciles the owning tickets against the production tree.
   - **DoD:** Run the full suite with the branch's fenced default. Establish reproducible fresh and legacy-import cases, an A → B → A project-switch case, an interrupted-publication recovery case, and explicit coverage for supported legacy behavior. Record revision, commands, results, existing failures and performance baselines for cycle time, journal replay, and staged verification.
+  - **Baseline, 2026-12-06 at `9c5d6182`:** `mvn -o test` with the branch configuration reported 5,005 tests, 32 skipped, zero failures or errors in 2:57. `mvn -o -DskipTests package` packaged the same revision. The scripted cycle, project-switch case, legacy import, and recovery still have their own acceptance checks.
 
 - [ ] **T4-MB: Separate the kernel and version its boundary contracts**
   - **Depends on:** T4-MA.

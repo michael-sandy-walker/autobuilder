@@ -1,0 +1,71 @@
+{
+  "initialA": {
+    "projectId": "7e9241f5-3f17-3890-aebe-a9e7d2dc017d",
+    "revision": 42,
+    "journalSha256": "31e0efa50f56414abb482b978a5284ae0b420257a566b9a2a3227a9a107ed356",
+    "verifiedPublications": 1,
+    "sources": {
+      "output/README.md": "6a3fb0e0809393ed243da8f0025da5b0bd5f4ba4b3407c90c660366c29a0ba3c",
+      "output/pom.xml": "39b148ec90b80cd06afc665ee09751facc22f232dd87c867696ff2b82015004d",
+      "output/src/main/java/org/cashbook/ledger/Entry.java": "b84a645970c48d347946d1692ca7fea93ab872980c0970c1689d3eddd6affcdd",
+      "output/src/test/java/org/cashbook/ledger/LedgerSpecTest.java": "7c1b7ec6d63f20505bf16bc6a70ef1b39326b5a2b337ad5325c89a00ce21a74a"
+    }
+  },
+  "firstA": {
+    "projectId": "7e9241f5-3f17-3890-aebe-a9e7d2dc017d",
+    "revision": 44,
+    "journalSha256": "8b0d9c0224d9a0f5ec4cd315ad45ae4165eefdab857c0f8eb036dde07cdb0016",
+    "verifiedPublications": 1,
+    "sources": {
+      "output/README.md": "6a3fb0e0809393ed243da8f0025da5b0bd5f4ba4b3407c90c660366c29a0ba3c",
+      "output/pom.xml": "39b148ec90b80cd06afc665ee09751facc22f232dd87c867696ff2b82015004d",
+      "output/src/main/java/org/cashbook/ledger/Entry.java": "b84a645970c48d347946d1692ca7fea93ab872980c0970c1689d3eddd6affcdd",
+      "output/src/test/java/org/cashbook/ledger/LedgerSpecTest.java": "7c1b7ec6d63f20505bf16bc6a70ef1b39326b5a2b337ad5325c89a00ce21a74a"
+    },
+    "lineageId": "lineage-33810bf5-62c1-4b45-8757-9682d30e161b"
+  },
+  "firstB": {
+    "projectId": "23267c34-b39e-39ad-ab58-ba749d8b5947",
+    "revision": 2,
+    "journalSha256": "81cd40f012bf54f7b0e1c3471ae03bfac9cb9aa9bbecd18df684657d5378915e",
+    "verifiedPublications": 0,
+    "sources": {},
+    "lineageId": "lineage-6e6ed6df-3c64-4eb7-84ba-7314975cd199"
+  },
+  "secondA": {
+    "projectId": "7e9241f5-3f17-3890-aebe-a9e7d2dc017d",
+    "revision": 46,
+    "journalSha256": "0c2a70c488402473655b8b0ea365851f2c8575ddd3613a7c8e4dfe15fe6e86f9",
+    "verifiedPublications": 1,
+    "sources": {
+      "output/README.md": "6a3fb0e0809393ed243da8f0025da5b0bd5f4ba4b3407c90c660366c29a0ba3c",
+      "output/pom.xml": "39b148ec90b80cd06afc665ee09751facc22f232dd87c867696ff2b82015004d",
+      "output/src/main/java/org/cashbook/ledger/Entry.java": "b84a645970c48d347946d1692ca7fea93ab872980c0970c1689d3eddd6affcdd",
+      "output/src/test/java/org/cashbook/ledger/LedgerSpecTest.java": "7c1b7ec6d63f20505bf16bc6a70ef1b39326b5a2b337ad5325c89a00ce21a74a"
+    },
+    "lineageId": "lineage-33810bf5-62c1-4b45-8757-9682d30e161b"
+  },
+  "aRunIds": [
+    "run-e32c7ece-9952-48d5-8214-f2ed3ac42ad7",
+    "run-5708babe-af9e-44dc-ad4a-ee9a5ec247b9"
+  ],
+  "aResumeRegroundings": [
+    2,
+    2
+  ],
+  "legacyImport": {
+    "projectId": "23267c34-b39e-39ad-ab58-ba749d8b5947",
+    "revision": 2,
+    "journalSha256": "26108c8bbd868391d4b42fb32aaf228a17cfb1401cb1c10a8a99d29f5f65e1ba",
+    "verifiedPublications": 0,
+    "sources": {
+      "output/Legacy.txt": "9b796a5e3f63327698257ced1ac47f264e38d5991962f85c696f191f7ec03729"
+    },
+    "lineageId": "lineage-6e6ed6df-3c64-4eb7-84ba-7314975cd199"
+  },
+  "graphUnattributed": {},
+  "runPortReleasedAfterEachVisit": true,
+  "sourceRevision": "9c5d6182",
+  "schedulerEnabled": false,
+  "fencedPublicationDefault": true
+}

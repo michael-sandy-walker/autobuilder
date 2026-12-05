@@ -9836,7 +9836,7 @@ The phase labels below come from section 7 of the design discussion. The tickets
 
 ### Modular architecture refactoring
 
-This track implements the rest of the modular monolith described in sections 9–12 of the architecture proposal. The kernel migration tickets above establish usable journal decisions and a candidate capability path. The track below moves the application's existing behavior behind those boundaries. Keep the product roadmap active during the migration. The [refactoring plan](../docs/refactoring-plan.md#modular-architecture-target) maps module ownership and links to the existing extraction checklists.
+This track implements the rest of the modular monolith described in sections 9–12 of the [architecture proposal](../docs/Autobuilder-Future-Proof-Architecture.pdf) (December 2026; section 11 lists the phases below). The kernel migration tickets above establish usable journal decisions and a candidate capability path. The track below moves the application's existing behavior behind those boundaries. Keep the product roadmap active during the migration. The [refactoring plan](../docs/refactoring-plan.md#modular-architecture-target) maps module ownership and links to the existing extraction checklists.
 
 | Section 11 phase | Work on this branch and remaining tickets |
 |---|---|
@@ -9849,7 +9849,7 @@ This track implements the rest of the modular monolith described in sections 9�
 | 07 Capability self-development | T4-MO uses T4-KL's certification and promotion foundation to prove a complete capability development flow. |
 | 08 Governed architecture evolution | T4-MP governs changes to the architecture contracts themselves. |
 
-Start with T4-MA, then T4-MB. Use the dependency lines below to choose the next ready slice. Land one independently verifiable ownership transfer per commit. Keep a compatibility adapter while callers move, then retire it when its callers and supported stored data have migrated. Record the commit and verification in the owning ticket. T4-MN is the basic architecture milestone and releases T4-KO.
+Start with T4-MA, then T4-MB. Use the dependency lines below to choose the next ready slice. Land one independently verifiable ownership transfer per commit. **Each slice removes the legacy path it replaces** in the same commit or the next one: callers, compatibility adapter and dead code. A legacy path may stay only while supported stored data still needs it; the slice then records in its ticket what keeps it and which ticket removes it. Record the commit, the verification and the removed code in the owning ticket. **Status lives only here:** the tables in the refactoring plan are maps of owners and starting points, with no status columns. T4-MN is the basic architecture milestone and releases T4-KO. Capability self-development (T4-MO) waits for T4-MN (decided 2026-12-05).
 
 The [Astra implementation slices](../docs/refactoring-plan.md#astra-implementation-slices) map 25 concrete production paths and regression cases to these tickets. Trace each caller at working HEAD and record evidence in its owning ticket.
 
@@ -9857,7 +9857,7 @@ The [Astra implementation slices](../docs/refactoring-plan.md#astra-implementati
   - **Depends on:** T4-KM and the landed T4-K migration.
   - **First slice:** Capture a scripted cycle through AutobuilderService, CycleExecutor and AdaptiveExecutionEngine with an accepted and a rejected candidate. Record role order, verdict, published digest and stop reason. Replay and check that acceptance publishes once and rejection preserves the initial tree.
   - **Work:** Inventory dependencies, normal entry points, persistence formats and state writers across production Java, resources, scripts and tests. Trace start/continue, plan, evolve, evaluate, publish and close from the current revision. Record legacy exceptions in executable dependency checks and tighten those checks as each slice removes a dependency.
-  - **Deliverable:** Maintain the [shared responsibility migration inventory](../docs/refactoring-plan.md#responsibility-migration-inventory). Record current caller or package, target owner, owning ticket, migrated paths, remaining paths, and evidence revision. Split mixed packages into caller-level rows as they are traced and file bounded work under the responsible ticket. T4-MN reconciles this same inventory.
+  - **Deliverable:** Maintain the [responsibility map](../docs/refactoring-plan.md#responsibility-migration-inventory) of target owners and owning tickets. Record traced caller paths, migrated and remaining, with their evidence revision in the owning ticket, not in the map. Split mixed packages into caller-level slices as they are traced and file bounded work under the responsible ticket. T4-MN reconciles the owning tickets against the production tree.
   - **DoD:** Run the full suite with the branch's fenced default. Establish reproducible fresh and legacy-import cases, an A → B → A project-switch case, an interrupted-publication recovery case, and explicit coverage for supported legacy behavior. Record revision, commands, results, existing failures and performance baselines for cycle time, journal replay, and staged verification.
 
 - [ ] **T4-MB: Separate the kernel and version its boundary contracts**
@@ -9870,6 +9870,7 @@ The [Astra implementation slices](../docs/refactoring-plan.md#astra-implementati
   - **Work:** Divide responsibilities in AutobuilderService, CycleExecutor, CycleContextCoordinator and the persistence coordinators. Assign project and run lifecycle, cycle sequencing, attempt dispatch and after-cycle effects. Inventory CycleContextData by owner and lifetime, then introduce narrow inputs and results with compatibility mappings. Keep one owner for run locking, cycle boundaries and ordered operator requests.
   - **First boundary:** Move stale-goal-pointer repair from context assembly into explicit startup or recovery coordination at the cycle boundary. Verify two reads leave the journal and goal stores unchanged, and startup repairs a stale pointer once and selects the same active goal.
   - **DoD:** Scheduled and manual execution enter the same cycle path. Start, continue, pause, stop and project switching preserve ordering, retry and isolation behavior. Decision state and checkpoint responsibilities have an explicit owner and compatibility checks.
+  - **Traced 2026-12-05 at `2c6dcb75` (moved from the plan's inventory):** CycleContextCoordinator still calls stale-pointer repair during context assembly; slice 07 owns this path.
 
 - [ ] **T4-MD: Separate goal operations, planning and closure**
   - **Depends on:** T4-MB and T4-KK.
@@ -9880,8 +9881,9 @@ The [Astra implementation slices](../docs/refactoring-plan.md#astra-implementati
   - **Depends on:** T4-MB and T4-MC.
   - **Work:** Move planner, analysis, evolution, evaluation, merge and interpretation off the shared cycle contract in role-sized slices. Specify plan proposals, findings, candidate changes, observed evidence, integration proposals and advice as typed outputs. Give execution and verification tools explicit invocation contracts. Preserve model prompts and outputs through replay while relocating translation to the boundaries.
   - **First role:** Migrate built-in evolution dispatch onto the existing CandidateCapability contract. Compare scope, base revision, candidate bytes and attempt attribution with an installed provider using the same scripted edit.
-  - **Role closure:** Maintain the six-row [capability role closure table](../docs/refactoring-plan.md#capability-role-closure). Close roles independently after recording the typed input/result, verified normal caller, remaining whole-context dependencies, and regression evidence. Coordinate goal adoption and closure with T4-MD, acceptance with T4-MG, and merge effects with T4-MH.
+  - **Role closure:** The [capability role table](../docs/refactoring-plan.md#capability-role-closure) maps six roles to their proposed contracts. Close roles independently by appending to this ticket the typed input/result, verified normal caller, removed whole-context adapter, and regression evidence. Coordinate goal adoption and closure with T4-MD, acceptance with T4-MG, and merge effects with T4-MH.
   - **DoD:** Register the built-ins and run them through ordinary dispatch. Swap compatible implementations in tests. Verify unsupported contracts are rejected and a provider cannot mutate project state through its request or result.
+  - **Traced 2026-12-05 at `2c6dcb75` (moved from the plan's inventory):** The installed candidate-provider path uses CandidateCapability. Built-in evolution through AgentCapability still uses the shared cycle contract. Planner, analysis, evaluation and merge receive the whole context through AgentCapability; interpretation is called directly by CycleExecutor. No role is closed.
 
 - [ ] **T4-MF: Extract adaptive selection as the default strategy**
   - **Depends on:** T4-MC, T4-MD and T4-ME.
@@ -9892,6 +9894,7 @@ The [Astra implementation slices](../docs/refactoring-plan.md#astra-implementati
   - **Depends on:** T4-MB and T4-ME.
   - **Work:** Separate compile, test, package, boot and behavioral judgments from process and workspace lifecycle. Define ports for model invocation and replay, parsers, language/build tools, project inspection, and external services. Keep Maven, CLI/HTTP sessions, symbol grounding, platform paths and model transport behind implementations. Tie observations to inputs and retain failure attribution.
   - **DoD:** Run verification through the existing gates with isolated workspaces, result attribution, timeout/cancellation and cleanup tests. Swap a model or tool adapter without changing kernel or strategy code.
+  - **Traced 2026-12-05 at `2c6dcb75` (moved from the plan's inventory):** Evaluation's staged package path calls PackageGate.observePackageableIn with a workspace directory. Staged and direct callers both reach PackageGate.verifyPackageableTimed; verify both before separating the timed packaging path's repair, process invocation and judgment. Compile, boot and test paths are still to trace.
 
 - [ ] **T4-MG: Make evaluation and acceptance one decision pipeline**
   - **Depends on:** T4-MD, T4-ME and T4-MI.
@@ -9927,11 +9930,12 @@ The [Astra implementation slices](../docs/refactoring-plan.md#astra-implementati
 
 - [ ] **T4-MN: Deliver the basic modular monolith and retire migrated legacy paths**
   - **Depends on:** T4-MA, T4-MB, T4-MC, T4-MD, T4-ME, T4-MF, T4-MG, T4-MH, T4-MI, T4-MJ, T4-MK, T4-ML and T4-MM.
-  - **Work:** Enforce the settled package boundaries and keep one Spring Boot deployment. After T4-MB demonstrates an independently testable kernel boundary, decide whether separate Maven modules add useful compile-time enforcement or independent build and test boundaries. Record the decision and apply the chosen layout. Remove compatibility paths whose callers and stored formats have migrated, and document retained legacy paths and mode support. Reconcile T4-MA's responsibility inventory with the final production tree, resources and operational scripts.
-  - **DoD:** The chosen layout enforces an acyclic dependency graph and boundary tests cover every major layer. Each responsibility has a verified owner and evidence, with any remaining compatibility path explicitly accounted for in the shared inventory. There is one authoritative path per decision in normal kernel-authoritative operation. The full suite, supported data migrations, representative project runs and recorded performance checks pass. At minimum verify existing-project import, build through verified publication and completion, project switching, restart and interrupted-publication recovery. This milestone releases T4-KO.
+  - **Work:** Enforce the settled package boundaries and keep one Spring Boot deployment. After T4-MB demonstrates an independently testable kernel boundary, decide whether separate Maven modules add useful compile-time enforcement or independent build and test boundaries. Record the decision and apply the chosen layout. Confirm each slice removed the legacy path it replaced. Remove the paths that were kept only for stored formats that have since migrated, and document retained legacy paths and mode support. Reconcile the owning tickets' recorded paths with the final production tree, resources and operational scripts.
+  - **DoD:** The chosen layout enforces an acyclic dependency graph and boundary tests cover every major layer. Each responsibility has a verified owner and evidence, with any remaining compatibility path explicitly accounted for in its owning ticket. There is one authoritative path per decision in normal kernel-authoritative operation. The full suite, supported data migrations, representative project runs and recorded performance checks pass. At minimum verify existing-project import, build through verified publication and completion, project switching, restart and interrupted-publication recovery. This milestone releases T4-KO.
 
 - [ ] **T4-MO: Complete governed development of new capabilities**
   - **Depends on:** T4-MN and T4-KL.
+  - **Decided 2026-12-05:** Autobuilder building Autobuilder waits for the refactoring; this ticket does not start before T4-MN closes.
   - **Work:** Make a proposed capability a versioned candidate with evidence and provenance. Run contract, permission and historical-task replay checks in an isolated setting. Route certification, promotion, execution and rollback or revocation through independent authorities.
   - **DoD:** A new implementation is proposed, tested, certified, promoted, selected and withdrawn through the ordinary workflow. Existing contracts and approvals are enforced across versions.
 

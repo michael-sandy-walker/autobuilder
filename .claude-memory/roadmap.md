@@ -9827,7 +9827,8 @@ The phase labels below come from section 7 of the design discussion. The tickets
   - **Live selection and evaluation:** The adaptive engine still selects the evolution role. Its adapter can select an installed, promoted candidate provider whose version, class digest, descriptor and host-configured write scope match the journal. Ordinary staging and evaluation retain the capability as the author. A focused 119-test run exercised dispatch, scope refusal, acceptance and fallback after revocation.
   - **Closed 2026-12-04:** The integration test takes a promoted provider's candidate from adaptive dispatch through staging, journal acceptance and independently verified publication, then checks the result after journal replay. The full Maven package build passed with 5,002 tests reported, 32 skipped, and zero failures or errors. The packaged app also started against an isolated Neo4j in fenced mode with no additional providers installed.
 
-- [ ] **T4-KO: Restore checkpoints through the kernel journal**
+- [>] **T4-KO: Restore checkpoints through the kernel journal**
+  - **Deferred 2026-12-05:** Begin after the basic modular architecture is in place and the kernel, runtime, capabilities and orchestration have explicit state ownership and tested boundaries.
   - **Depends on:** T4-KJ for fenced publication, T4-KK for goal lifecycle, and T4-DQ and T4-EL for checkpoint and operator rewind behavior.
   - **Gap:** The legacy rewind refuses when the selected project's journal owns the published tree. Startup recovery resumes committed state and resolves interrupted publications.
   - **First slice:** Bind each restorable checkpoint to its project lineage and committed journal revision. Verify that its artifact contents, goals, and orchestration state are available before starting a rewind. Refuse foreign or incomplete checkpoints before any live write.

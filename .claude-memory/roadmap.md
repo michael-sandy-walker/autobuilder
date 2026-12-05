@@ -9851,8 +9851,11 @@ This track implements the rest of the modular monolith described in sections 9�
 
 Start with T4-MA, then T4-MB. Use the dependency lines below to choose the next ready slice. Land one independently verifiable ownership transfer per commit. Keep a compatibility adapter while callers move, then retire it when its callers and supported stored data have migrated. Record the commit and verification in the owning ticket. T4-MN is the basic architecture milestone and releases T4-KO.
 
+The [Astra implementation slices](../docs/refactoring-plan.md#astra-implementation-slices) map 25 concrete production paths and regression cases to these tickets. Trace each caller at working HEAD and record evidence in its owning ticket.
+
 - [ ] **T4-MA: Establish the modular refactoring baseline**
   - **Depends on:** T4-KM and the landed T4-K migration.
+  - **First slice:** Capture a scripted cycle through AutobuilderService, CycleExecutor and AdaptiveExecutionEngine with an accepted and a rejected candidate. Record role order, verdict, published digest and stop reason. Replay and check that acceptance publishes once and rejection preserves the initial tree.
   - **Work:** Inventory dependencies, normal entry points, persistence formats and state writers across production Java, resources, scripts and tests. Trace start/continue, plan, evolve, evaluate, publish and close from the current revision. Record legacy exceptions in executable dependency checks and tighten those checks as each slice removes a dependency.
   - **DoD:** Run the full suite with the branch's fenced default. Establish reproducible fresh and legacy-import cases, an A → B → A project-switch case, an interrupted-publication recovery case, and explicit coverage for supported legacy behavior. Record revision, commands, results, existing failures and performance baselines for cycle time, journal replay, and staged verification.
 
@@ -9864,6 +9867,7 @@ Start with T4-MA, then T4-MB. Use the dependency lines below to choose the next 
 - [ ] **T4-MC: Give run, cycle and attempt coordination explicit owners**
   - **Depends on:** T4-MB.
   - **Work:** Divide responsibilities in AutobuilderService, CycleExecutor, CycleContextCoordinator and the persistence coordinators. Assign project and run lifecycle, cycle sequencing, attempt dispatch and after-cycle effects. Inventory CycleContextData by owner and lifetime, then introduce narrow inputs and results with compatibility mappings. Keep one owner for run locking, cycle boundaries and ordered operator requests.
+  - **First boundary:** Move stale-goal-pointer repair from context assembly into explicit startup or recovery coordination at the cycle boundary. Verify two reads leave the journal and goal stores unchanged, and startup repairs a stale pointer once and selects the same active goal.
   - **DoD:** Scheduled and manual execution enter the same cycle path. Start, continue, pause, stop and project switching preserve ordering, retry and isolation behavior. Decision state and checkpoint responsibilities have an explicit owner and compatibility checks.
 
 - [ ] **T4-MD: Separate goal operations, planning and closure**
@@ -9874,6 +9878,7 @@ Start with T4-MA, then T4-MB. Use the dependency lines below to choose the next 
 - [ ] **T4-ME: Give agents and coordinators narrow capability contracts**
   - **Depends on:** T4-MB and T4-MC.
   - **Work:** Move planner, analysis, evolution, evaluation, merge and interpretation off the shared cycle contract in role-sized slices. Specify plan proposals, findings, candidate changes, observed evidence, integration proposals and advice as typed outputs. Give execution and verification tools explicit invocation contracts. Preserve model prompts and outputs through replay while relocating translation to the boundaries.
+  - **First role:** Migrate built-in evolution dispatch onto the existing CandidateCapability contract. Compare scope, base revision, candidate bytes and attempt attribution with an installed provider using the same scripted edit.
   - **DoD:** Register the built-ins and run them through ordinary dispatch. Swap compatible implementations in tests. Verify unsupported contracts are rejected and a provider cannot mutate project state through its request or result.
 
 - [ ] **T4-MF: Extract adaptive selection as the default strategy**
@@ -9899,6 +9904,7 @@ Start with T4-MA, then T4-MB. Use the dependency lines below to choose the next 
 - [ ] **T4-MJ: Define durable state, data migrations and projections**
   - **Depends on:** T4-MC, T4-MD, T4-MG and T4-MH.
   - **Work:** Give project identity, kernel decisions, orchestration state, checkpoints, graph history, content and read models distinct owners and versioned persistence contracts. Rebuild journal projections safely after interruption. Preserve authoritative graph data and history outside the kernel's scope. Handle legacy imports, older records, duplicate commands, retention and projection catch-up. Measure journal growth and replay before choosing optimizations or a different storage implementation.
+  - **Resume check:** Recover an accepted, unpublished candidate with its original attempt and stored contents. It returns as eligible for integration, subject to current base versions, merge checks and the publication fence.
   - **DoD:** A project continues from supported old data and committed journal state. Interrupted writes and projection updates recover without cross-lineage leakage. Verify rebuildable views, version compatibility and retained content for every supported restart path. Checkpoint ownership is ready for T4-KO.
 
 - [ ] **T4-MK: Bound knowledge, memory, provenance and discovery**

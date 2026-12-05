@@ -560,6 +560,7 @@
 - [x] `T4-KJ` -- Route live publication through the kernel and fenced publisher
 - [x] `T4-KK` -- Transfer goal lifecycle authority
 - [x] `T4-KL` -- Route capability execution and promotion through versioned contracts
+- [ ] `T4-KO` -- Restore checkpoints through the kernel journal
 
 ## Tier 5 — Quality / observability (58)
 

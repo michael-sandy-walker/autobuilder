@@ -41,3 +41,6 @@ The archive keeps both changed sources, the staged build records, the executor
 receipts, and the independent live readbacks. All eight content digests match
 their filenames. The verifier's readback matches the full staged input manifest
 in both cycles. The final live source matched the last recorded digest.
+## T4-MA scripted cycle, December 6, 2026
+
+[The baseline observation](2026-12-06/fenced-cycle-baseline.json) covers the first two completed cycles of the packaged app at `9c5d6182`. It used a disposable Cashbook project, local Neo4j, the branch's default fenced publication, shadow comparison and isolated probes. The local model handled auxiliary requests, while a proxy scripted the two candidate sources and evaluation verdicts. Candidate hashes, selected role order and cycle outcomes come from the captured observations and trace. The accepted publication's independent readback matched the non-generated published inputs after the rejected cycle. Journal counts are scoped through that cycle. The test app was stopped after checking both results.

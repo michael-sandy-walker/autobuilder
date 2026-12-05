@@ -28,7 +28,7 @@ The kernel currently provides durable decisions for mutation acceptance, artifac
 
 ### Dependency and state rules
 
-- The kernel compiles against its own contracts and ports. Adapters implement the ports, and the application composes them at startup. Runtime depends on strategy and capability contracts. Specific implementations can vary by deployment. Keep one Spring Boot deployment and choose Maven module groupings after package boundaries stabilize.
+- The kernel compiles against its own contracts and ports. Adapters implement the ports, and the application composes them at startup. Runtime depends on strategy and capability contracts. Specific implementations can vary by deployment. Keep one Spring Boot deployment. Decide after T4-MB whether separate Maven modules would enforce boundaries the package checks cannot. Record the decision and the enforcement evidence before T4-MN.
 - The coordinator asks the strategy what to run. The executor supplies a bounded attempt and delivers typed results. The application submits consequential effects as commands, and the kernel checks scope and decides. Artifact publication materializes verified decisions, with independent readback. Agent proposals and verification observations remain distinct from admission.
 - Goals and artifact versions are journal-owned where the kernel is authoritative. Orchestration owns run pointers, windows, signals, stop state and checkpointed policy memory. Files hold published content, staged work and checkpoints with their own lifetimes. Neo4j retains graph-owned knowledge and history, and projects kernel-owned decisions. UI and automation read through these owners. T4-MA and T4-MJ classify each store and writer before moving it.
 - Treat old journal, GoalStack, Neo4j, checkpoint and run-data formats as compatibility contracts. Decide which historical versions each slice reads and what recovery or downgrade looks like after a write. Exercise a copied project for migration and failure cases. Keep T4-KO deferred until T4-MN establishes these boundaries.
@@ -36,6 +36,48 @@ The kernel currently provides durable decisions for mutation acceptance, artifac
 ### Delivery and verification
 
 The first implementation slice is T4-MA. Start from the [entry points](entry-points.md), [kernel gap analysis](kernel-gap-analysis.md) and current write paths. Record the normal run and one continue of a copied project with fenced publication before touching the contracts. Add static dependency checks as ownership is transferred. For each slice, show the normal caller using the new boundary, check old data and retries where affected, run focused regression tests, then record evidence in the owning ticket. Use the full suite and the representative runs at T4-MN for the release gate. Compare elapsed cycle time, journal replay, and staged verification to the baseline before accepting a material change in those paths.
+
+### Responsibility migration inventory
+
+T4-MA owns this shared table and T4-MN reconciles it at the basic architecture milestone. The 22 seed rows cover Astra’s responsibility groups. Expand a row into individual caller paths when its audit starts. Record migrated production paths with the commit and verification that establish the move, and list each remaining path with its owning ticket. A seed entry identifies a place to trace. “Trace pending” means migration coverage is unknown for that row. File a bounded implementation slice under the owning ticket when tracing identifies a concrete dependency, competing writer, or whole-context handoff. Reuse an existing slice if it already covers the caller.
+
+| Responsibility and current package or caller | Target owner | Owning ticket | Migrated paths | Remaining paths | Evidence revision |
+|---|---|---|---|---|---|
+| Journal, blobs and replay · `kernel.persistence`, FileEventJournal, ReplayingStateRepository | Kernel ports and storage adapters | T4-MB | — | Trace construction and calls to file journal, content store and replay codec | Trace pending |
+| Authoritative decisions · `kernel`, KernelSubmissionService | Kernel | T4-MB | — | Trace command entry points and adapters that still make decisions | Trace pending |
+| Provider invocation contracts · `capability.api`, CandidateCapability | Capability contracts | T4-ME | Installed candidate-provider path uses CandidateCapability | Built-in evolution through AgentCapability still uses the shared cycle contract | `2c6dcb75` caller inspection |
+| Legacy-to-kernel bridge · `capability.adapter`, AgentCapability, JournalCandidateCapabilities | Role adapters, coordinator, execution adapter | T4-ME · T4-MF · T4-MM | — | Trace role dispatch, provider lookup, grant and result conversion | Trace pending |
+| Adaptive selection and dispatch · `core.engine`, `core.deliberation` | Strategy and dispatcher | T4-MF | — | Trace ranking, eligibility and adaptive and direct role invocation | Trace pending |
+| Cycle preparation and run services · `core.lifecycle`, `core.service` | Runtime and cycle coordinator | T4-MC | — | CycleContextCoordinator still calls stale-pointer repair during assembly. Slice 07 owns this path | `2c6dcb75` caller inspection |
+| Role implementations and role data · `agent` | Role capabilities | T4-ME | See the role table below | Trace each role boundary and related effect handlers | See role table |
+| Prompt assembly and parsing · `protocol` | Role-owned prompts and parser/transport ports | T4-MI | — | Trace response parsing, prompt construction and transport limits | Trace pending |
+| Inspection, scoring and diagnosis · `analysis` | Evidence capabilities and evaluation policy | T4-MG | — | Trace heuristic votes through their final verdict reader | Trace pending |
+| Goal planning and lifecycle · `goal`, GoalPlannerService | Goal coordinator, strategy, kernel and projection | T4-MD · T4-MJ | — | Trace adoption, promotion, closure and read-side updates separately | Trace pending |
+| Target builds, repairs and services · `core.build`, `core.bootstrap`, `core.services` | Workspace and process executors, verification capabilities | T4-MI · T4-MH | Evaluation's staged package path calls PackageGate.observePackageableIn with a workspace directory | T4-MI owns separating the timed packaging path's repair, process invocation, and judgment. Staged and direct callers both reach PackageGate.verifyPackageableTimed. Verify both before moving that path. Trace compile, boot and test paths separately | `2c6dcb75` caller inspection |
+| Project integration and lineage · `core.merge`, `core.service.merge`, `core.carry` | Integration coordinator, synthesis and publisher | T4-MH | — | Trace merge, repair and import writers individually by operating mode | Trace pending |
+| Run storage and restart · `core.checkpoint`, `core.init`, `core.retention`, `core.persistence` | Recovery coordinator and storage adapters | T4-MJ | — | Trace resume choice, restore I/O, attempts and retention | Trace pending |
+| Stagnation and control · `core.stuck`, `core.blocker`, `core.tuning` | Strategy and recovery coordinator | T4-MF | — | Trace one blocker from detection to injection, then audit remaining actions | Trace pending |
+| Project understanding and run evidence · `core.coldread`, `core.briefing`, `core.grounding`, `core.investigate`, `core.mutation`, `core.interpretation` | Analysis and interpretation capabilities, read views | T4-ME · T4-MK | — | Trace evidence consumers and access to current and historical project files | Trace pending |
+| Development proposals and recorded decisions · `core.propose`, `core.roadmap`, `core.decisions` | Application review and roadmap storage | T4-ML | — | Trace admission and write from review to RoadmapWriter | Trace pending |
+| Model transport, budgets and replay · `client` | Model adapter | T4-MI | — | Trace provider substitution, retries, limits and recordings | Trace pending |
+| Graph queries and semantic memory · `graph`, `memory` | Graph-owned knowledge, projections and storage adapters | T4-MJ · T4-MK | — | Trace graph-owned records separately from journal projections | Trace pending |
+| Host wiring and inbound interfaces · `controller`, `home`, `config`, root | Spring composition and inbound adapters | T4-ML | — | Trace project selection, manual/scheduled control and mode settings | Trace pending |
+| Reporting and notifications · `observability`, `core.logging`, `event` | Telemetry and query projections | T4-ML | — | Trace Observatory and run reports to their revision and writer | Trace pending |
+| Source tools and primitives · `tools`, `util`, `core.text` | Tool capabilities or owning modules | T4-MI | — | Trace caller dependencies, starting with ASTSummaryGenerator | Trace pending |
+| Shared representations · `model`, MutationAcceptanceState | Role contracts, kernel projections or API DTOs | T4-MG · T4-MN | — | Trace remaining consumers and serialized values before retirement | Trace pending |
+
+### Capability role closure
+
+T4-ME tracks these roles independently. The input and result columns describe the proposed contracts. Dispatch observations are from `2c6dcb75`. Check off a row when the normal caller crosses the typed boundary and the provider no longer receives or returns CycleContextData. Record the actual contract, remaining callers or compatibility adapters, regression, and revision. Interpretation currently has a direct cycle caller.
+
+| Complete | Role | Typed input → result | Normal production caller | Remaining CycleContextData dependency at provider boundary | Regression evidence to record |
+|---|---|---|---|---|---|
+| [ ] | Planner | Goal scope, criteria and planning context → proposed subgoals and criteria | AdaptiveExecutionEngine → AgentCapabilityExecutor → PlannerAgent | AgentCapability passes the whole context | Slice 09 duplicate adoption and ordering · T4-MD · pending |
+| [ ] | Analysis | Scoped project snapshot and question → findings with provenance | AdaptiveExecutionEngine → AgentCapabilityExecutor → AnalysisAgent | AgentCapability passes the whole context | Slice 14 next-cycle observation and provenance · pending |
+| [ ] | Evolution | Goal, attempt and artifact revision → candidate changes | AdaptiveExecutionEngine → AgentCapabilityExecutor → EvolutionAgent | Built-in dispatch uses the whole context. The installed-provider route uses CandidateCapability | Slice 04 scope, base revision, candidate bytes and attempt attribution · pending |
+| [ ] | Evaluation | Candidate revision, goal criteria and observations → attributable assessments | AdaptiveExecutionEngine → AgentCapabilityExecutor → EvaluationAgent | AgentCapability passes the whole context | Slice 10 verdict and refusal with intact published bytes · T4-MG · pending |
+| [ ] | Merge | Admitted contributor revisions and target base → integration proposal and synthesis evidence | AdaptiveExecutionEngine → AgentCapabilityExecutor → MergeAgent | AgentCapability passes the whole context | Slice 13 contributor identity and interrupted-publication recovery · T4-MH · pending |
+| [ ] | Interpretation | Cycle observations and referenced evidence → advice with provenance | CycleExecutor → InterpretationService.interpret | Direct call takes and returns the shared cycle context | Slice 14 advice reaches the next cycle with equivalent provenance · pending |
 
 ### Astra implementation slices
 
@@ -69,7 +111,7 @@ This crosswalk records the 25 proposed slices from Astra's December roadmap, bas
 | 24 · Extract one source-inspection dependency | T4-MI | Migrate one ASTSummaryGenerator caller to a narrow source-summary port. Compare structural facts on the same fixture and check the caller drops the concrete tool dependency. |
 | 25 · Retire one shared status representation | T4-MN | Retire one remaining MutationAcceptanceState dependency after its read-only caller uses a committed decision or projection. Verify accepted and refused outputs and preserve boundary serialization. |
 
-Audit slices 03, 04, 11, 12, 13 and 21 at working HEAD before moving code. Where T4-K already supplies the boundary, record the normal caller and its passing regression in the owning ticket, then narrow the remaining work. Establish the acceptance and staging paths in 03 and 11 before transferring a writer in 13. Verify 07 and 08 together on resume, and test 21 against the committed transition covered in 12. For each completed slice, append the migrated caller, dependency or writer removed, test or fixture, and revision to the owning ticket.
+Audit slices 03, 04, 11, 12, 13 and 21 at working HEAD before moving code. Where T4-K already supplies the boundary, record the normal caller and its passing regression in the owning ticket, then narrow the remaining work. Before transferring a writer in slice 13, link the working-revision checks for the exact committed verdict (03) and accepted repairs in the staged digest (11) in T4-MH. Verify 07 and 08 together on resume, and test 21 against the committed transition covered in 12. For each completed slice, append the migrated caller, dependency or writer removed, test or fixture, and revision to the owning ticket.
 
 ## November refactoring baseline
 

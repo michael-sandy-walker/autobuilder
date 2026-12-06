@@ -811,7 +811,18 @@ public class AutobuilderService implements CheckpointableState {
      *
      * @return the decision that was acted on, or the refusal that stopped it
      */
-    public synchronized StartModeService.Decision startNow(StartMode requested) throws IOException {
+    public StartModeService.Decision startNow(StartMode requested) throws IOException {
+        // T4-MC: the run lock, like every other change to the run's state, so a release cannot interleave with a
+        // pause, a rewind or an input that holds it. It was the object monitor, which nothing else took.
+        lock.lock();
+        try {
+            return startNowLocked(requested);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private StartModeService.Decision startNowLocked(StartMode requested) throws IOException {
         if (startModeService == null) {
             return new StartModeService.Decision(false, requested, StartModeService.Situation.EMPTY,
                     "start modes are not enabled in this context");

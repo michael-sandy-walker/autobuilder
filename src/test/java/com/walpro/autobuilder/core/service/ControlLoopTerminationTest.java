@@ -194,6 +194,34 @@ class ControlLoopTerminationTest {
     }
 
     @Test
+    void releasingAHeldStart_waitsForTheRunLock() throws Exception {
+        AutobuilderService service = newService();
+        setField(service, "startRefused", true);
+        var lock = (java.util.concurrent.locks.ReentrantLock) org.springframework.test.util.ReflectionTestUtils
+                .getField(service, "lock");
+        lock.lock();
+        Thread release;
+        try {
+            release = new Thread(() -> {
+                try {
+                    service.startNow(com.walpro.autobuilder.core.init.StartMode.CONTINUE_LINEAGE);
+                } catch (java.io.IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+            });
+            release.start();
+            long deadline = System.currentTimeMillis() + 5_000;
+            while (!lock.hasQueuedThread(release) && System.currentTimeMillis() < deadline) Thread.sleep(5);
+
+            assertThat(lock.hasQueuedThread(release)).as("startNow queues on the run lock").isTrue();
+        } finally {
+            lock.unlock();
+        }
+        release.join(5_000);
+        assertThat(release.isAlive()).isFalse();
+    }
+
+    @Test
     void requestedCycle_whenTheStartIsHeld_doesNotRunAndSaysSo() throws Exception {
         AutobuilderService service = newService();
         setField(service, "schedulerEnabled", false);

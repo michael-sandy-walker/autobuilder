@@ -116,6 +116,50 @@ T4-ME closes these roles independently. The input and result columns describe th
 | Merge | Admitted contributor revisions and target base → integration proposal and synthesis evidence | AdaptiveExecutionEngine → AgentCapabilityExecutor → MergeAgent | AgentCapability passes the whole context | Slice 13 contributor identity and interrupted-publication recovery · T4-MH |
 | Interpretation | Cycle observations and referenced evidence → advice with provenance | CycleExecutor → InterpretationService.interpret | Direct call takes and returns the shared cycle context | Slice 14 advice reaches the next cycle with equivalent provenance |
 
+### Cycle context lifetimes
+
+T4-MC inventory of `CycleContextData`, regenerated with `python3 scripts/cycle_context_lifetimes.py`. This table is a map with no status; progress belongs in the owning ticket. Each cycle's context starts as `previous.toBuilder()` in `CycleContextCoordinator.prepareRuntimeContext`. A field therefore lives across cycles unless that builder chain or `ContextLineageTracker.enrichLineage` sets it.
+
+- **Rebuilt every cycle (77 fields).** These are projections of the goal tree, the project files and this cycle's agent outcomes, such as `currentSubGoalId`, `cumulativeCriteriaStatus`, `previousOutput`, `evolutionOutcome`, `merged` and `requests`. They are inputs that role contracts narrow under T4-ME, following the capability role table above.
+- **Carried into the next cycle (32 fields).** This is the cross-cycle state the run depends on. Each row names the classes that write the field and the ticket that should give it one owner. Rows with several writers are the coordination points: `cycleResultState`, `goalExhaustedReason`, `pausedReason`, `goalProgress`, `parentAttemptId`, `bestMatchSubGoalId` and `mutationPath`.
+
+| Field | Written by | Owning ticket |
+|---|---|---|
+| `mutationPath` | CyclePersistenceService, MutationSnapshotService | T4-MJ |
+| `snapshotPath` | MutationSnapshotService | T4-MJ |
+| `projectDiff` | EvolutionAgent | T4-ME (evolution) |
+| `analysisScopeGoalId` | AnalysisAgent | T4-ME (analysis) |
+| `analysisScopeSubGoalId` | AnalysisAgent | T4-ME (analysis) |
+| `lastAnalysisScopeGoalId` | AnalysisAgent | T4-ME (analysis) |
+| `lastAnalysisScopeSubGoalId` | AnalysisAgent | T4-ME (analysis) |
+| `skippedGoals` | PlannerAgent | T4-MD |
+| `bestMatchSubGoalId` | DefaultSubgoalScopeGuard, PlannerAgent | T4-MD |
+| `analysisOutcome` | AnalysisAgent | T4-ME (analysis) |
+| `goalProgress` | AutobuilderService, EvaluationAgent | T4-MD, T4-MG |
+| `cycleResultState` | AutobuilderService, CycleExecutor, MergeAgent | T4-MC |
+| `lastAnalysisOutcome` | AnalysisAgent | T4-ME (analysis) |
+| `parentAttemptId` | CycleExecutor, PlannerAgent | T4-MC |
+| `score` | EvaluationAgent | T4-MG |
+| `lastScore` | EvaluationAgent | T4-MG |
+| `scoringResult` | EvaluationAgent | T4-MG |
+| `deliberationResult` | AdaptiveExecutionEngine | T4-MF |
+| `lastGoalProgressApplication` | CycleExecutor | T4-MD |
+| `problemContext` | EvaluationAgent | T4-MG |
+| `previousProblemContext` | EvaluationAgent | T4-MG |
+| `interpretationSummary` | InterpretationService | T4-ME (interpretation) |
+| `interpretationDirectives` | InterpretationService | T4-ME (interpretation) |
+| `stagnationCircuitBreakerActive` | AutobuilderService | T4-MF |
+| `criteriaAssessments` | EvaluationAgent | T4-MG |
+| `lastRollbackPoint` | EvaluationAgent | T4-MH |
+| `injectorFixes` | EvaluationAgent | T4-MI |
+| `skippedProposalMatches` | PlannerAgent | T4-MD |
+| `goalExhaustedReason` | AutobuilderService, GoalPlannerService, PlannerAgent, RootConvergenceTracker | T4-MC |
+| `windows` | CycleExecutor | T4-MF |
+| `pausedReason` | AutobuilderService, PlannerAgent, RootConvergenceTracker | T4-MC |
+| `steeringSuppressed` | AutobuilderService | T4-ML |
+
+`evaluationBias` and `lastFitnessScores` had no writer or reader outside the record and were removed in `a29af15a`. The record ignores those two names when reading older stored contexts. Stored contexts written before `2acdfe7f` (2026-11-04) also contain `priorRunEndReport`, which current builds reject as an unknown property. Policy for reading older stored contexts belongs to T4-MJ.
+
 ### Astra implementation slices
 
 This crosswalk records the 25 proposed slices from Astra's December roadmap, based on `kernel-model` at `f0948a94`. Track progress under the owning T4-M ticket in the [roadmap](../.claude-memory/roadmap.md#modular-architecture-refactoring). Each row describes a first migration or verification case within that ticket. The owning ticket carries the full acceptance criteria.

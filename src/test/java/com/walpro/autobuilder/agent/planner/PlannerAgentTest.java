@@ -50,7 +50,8 @@ class PlannerAgentTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
-        agent = new PlannerAgent(plannerAdapter, goalPlannerService, similarityService, groundingService, abandonedGoalQueryService);
+        agent = new PlannerAgent(plannerAdapter, goalPlannerService,
+                new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService), groundingService, abandonedGoalQueryService);
     }
 
     /** T2-EU: builds a goal whose only interesting properties are status and description. */

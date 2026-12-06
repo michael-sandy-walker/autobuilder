@@ -71,7 +71,8 @@ class GivenUpCascadeDeadlockReplayTest {
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
 
-        planner = new PlannerAgent(plannerAdapter, goalPlannerService, similarityService,
+        planner = new PlannerAgent(plannerAdapter, goalPlannerService,
+                new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService),
                 groundingService, abandonedGoalQueryService);
 
         loansCluster = new GoalEntity("g-loans", "Implement Loans resource (POST, GET, PATCH)",

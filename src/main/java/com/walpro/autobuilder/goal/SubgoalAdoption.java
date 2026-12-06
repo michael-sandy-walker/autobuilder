@@ -1,0 +1,205 @@
+package com.walpro.autobuilder.goal;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+/**
+ * Takes up the subgoals a planner proposes: drops the ones the plan already holds or keeps failing at, adds the
+ * rest in the proposed order, and admits the wave to the journal before returning.
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class SubgoalAdoption {
+
+    // T1-CI/T1-DE: shared via GoalSimilarityService to keep coverage-review dedup in sync.
+    private static final int GIVEN_UP_RETRY_LIMIT = GoalSimilarityService.GIVEN_UP_RETRY_LIMIT;
+
+    /** T1-EI: distinct cycles of matching proposals before a given-up goal is reactivated. */
+    private static final int REHABILITATION_VOTE_THRESHOLD = 2;
+
+    /** T1-EI: reactivations without an intervening merge after which a given-up goal stays given up. */
+    private static final int REHABILITATION_FAIL_CAP = 2;
+
+    private final GoalPlannerService goals;
+    private final GoalSimilarityService similarity;
+
+    /**
+     * Subgoals proposed under one parent, in the planner's order.
+     *
+     * @param parentGoalId     the parent, or null for the root
+     * @param descriptions     the proposed descriptions as the model wrote them
+     * @param criteria         acceptance criteria per description; a proposal without any is not adopted
+     * @param undefinedSymbols per description, the identifiers it cites that the output tree does not define
+     * @param rationale        how the subgoals fit together, kept on the parent when two or more are adopted
+     */
+    public record Proposal(String parentGoalId, List<String> descriptions, Map<String, List<String>> criteria,
+                           Map<String, Set<String>> undefinedSymbols, String rationale) {}
+
+    /**
+     * @param parentGoalId      the parent the subgoals were adopted under
+     * @param considered        proposals left after sanitizing; zero means the planner proposed nothing usable
+     * @param adoptedIds        the new goals, in the proposed order
+     * @param skipped           descriptions not adopted
+     * @param reactivatedGoalIds given-up goals brought back by votes from matching proposals
+     * @param proposalMatches   for a skipped proposal, the given-up goal it matched
+     */
+    public record Adoption(String parentGoalId, int considered, List<String> adoptedIds, List<String> skipped,
+                           List<String> reactivatedGoalIds, Map<String, String> proposalMatches) {
+        public int adopted() {
+            return adoptedIds.size();
+        }
+    }
+
+    /**
+     * Adopts a proposal. With {@code voteForGivenUpMatches}, a skipped proposal that matches a given-up goal votes to
+     * reactivate it (T1-EI). {@code retiredThisResponse} names goals the same planner response retired, which do not
+     * block their replacements (T2-EU).
+     */
+    public Adoption adopt(Proposal proposal, List<String> retiredThisResponse, boolean voteForGivenUpMatches,
+                          String cycleName) {
+        String parentId = proposal.parentGoalId() != null ? proposal.parentGoalId()
+                : goals.getRootGoal() != null ? goals.getRootGoal().getId() : null;
+        List<String> sanitized = goals.sanitizeProposedSubGoals(proposal.descriptions());
+        if (sanitized.isEmpty()) return new Adoption(parentId, 0, List.of(), List.of(), List.of(), Map.of());
+
+        // T1-DG: stamp this wave with its own planning run so the first-wave ratio at root closure stays undiluted.
+        goals.beginPlanningRun();
+
+        List<String> known = knownDescriptions(retiredThisResponse);
+        List<String> adopted = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+        List<String> reactivated = new ArrayList<>();
+        Map<String, String> matches = new LinkedHashMap<>();
+        for (String description : sanitized) {
+            boolean duplicate = similarity.isDuplicate(description, known);
+            long givenUp = duplicate ? 0 : similarity.countGivenUpMatches(description);
+            if (duplicate || givenUp >= GIVEN_UP_RETRY_LIMIT) {
+                if (duplicate) {
+                    log.warn("Skipped similar subgoal: '{}'", description);
+                } else {
+                    log.warn("Skipped unachievable subgoal ({}/{} prior given-up attempts): '{}'",
+                            givenUp, GIVEN_UP_RETRY_LIMIT, description);
+                }
+                if (voteForGivenUpMatches) {
+                    String matched = voteForGivenUpMatch(description, cycleName, reactivated);
+                    if (matched != null) matches.put(description, matched);
+                }
+                skipped.add(description);
+                continue;
+            }
+            // T2-BU Fix B: a subgoal without criteria silences the criteria-progress suppression (T2-BL).
+            List<String> criteria = proposal.criteria() != null ? proposal.criteria().get(description) : null;
+            if (criteria == null || criteria.isEmpty()) {
+                log.warn("Planner: skipping subgoal — no acceptance criteria: '{}'", description);
+                skipped.add(description);
+                continue;
+            }
+
+            String id = "goal-" + UUID.randomUUID();
+            if (proposal.parentGoalId() != null) {
+                goals.addSubGoal(id, description, adopted.isEmpty(), proposal.parentGoalId());
+            } else {
+                goals.addSubGoal(id, description, adopted.isEmpty());
+            }
+            goals.setAcceptanceCriteria(id, criteria);
+            // T2-DC: the identifiers the description cites that do not exist yet.
+            Set<String> undefined = proposal.undefinedSymbols() != null ? proposal.undefinedSymbols().get(description) : null;
+            if (undefined != null && !undefined.isEmpty()) goals.setUndefinedSymbols(id, undefined);
+            log.info("Planner adopted subgoal [{}] under [{}] with {} criteria: {}", id, parentId, criteria.size(), description);
+            adopted.add(id);
+        }
+
+        // T3-BH: the rationale shows sibling coordination to the agents working each subgoal.
+        if (adopted.size() >= 2 && proposal.rationale() != null && parentId != null) {
+            goals.setPlanRationale(parentId, proposal.rationale());
+        }
+        if (!adopted.isEmpty()) admit();
+        return new Adoption(parentId, sanitized.size(), List.copyOf(adopted), List.copyOf(skipped),
+                List.copyOf(reactivated), Map.copyOf(matches));
+    }
+
+    private void admit() {
+        try {
+            goals.publishGoalDefinitions();
+        } catch (IOException e) {
+            throw new UncheckedIOException("The journal refused the adopted subgoals", e);
+        }
+    }
+
+    /**
+     * T1-BT, T2-EU, T4-CQ: what a proposal must not repeat. Live and completed goals block; so do given-up goals that
+     * merged work. A goal retired in this same response does not block its replacement, and the root never blocks a
+     * subgoal (the similarity metric scores a subgoal whose words all occur in the specification near 1.0).
+     */
+    private List<String> knownDescriptions(List<String> retiredThisResponse) {
+        Set<String> retired = new HashSet<>();
+        if (retiredThisResponse != null) {
+            for (String d : retiredThisResponse) {
+                if (d != null && !d.isBlank()) retired.add(d.strip());
+            }
+        }
+        for (GoalEntity g : goals.getAllGoals()) {
+            String d = g.getDescription();
+            if (d != null && !d.isBlank() && (g.getStatus() == GoalStatus.ACTIVE || g.getStatus() == GoalStatus.COMPLETED)) {
+                retired.remove(d.strip());
+            }
+        }
+        GoalEntity root = goals.getRootGoal();
+        String rootText = root == null || root.getDescription() == null ? null : root.getDescription().strip();
+        List<String> known = similarity.snapshotKnownDescriptions().stream()
+                .filter(d -> d == null || !retired.contains(d.strip()))
+                .filter(d -> d == null || rootText == null || !d.strip().equals(rootText))
+                .collect(Collectors.toCollection(ArrayList::new));
+        goals.getAllGoals().stream()
+                .filter(g -> g.getStatus() == GoalStatus.GIVEN_UP && g.getMergeCount() > 0)
+                .map(GoalEntity::getDescription)
+                .filter(d -> d != null && !d.isBlank())
+                .forEach(known::add);
+        return known;
+    }
+
+    /**
+     * T1-EI: a skipped proposal votes on the closest matching given-up goal. After the vote threshold the goal is
+     * reactivated; after the fail cap it stays given up, so the planner cannot loop on it.
+     *
+     * @return the matched goal's id, or null when nothing matched
+     */
+    private String voteForGivenUpMatch(String candidate, String cycleName, List<String> reactivated) {
+        if (candidate == null || candidate.isBlank()) return null;
+        List<GoalEntity> givenUp = goals.getAllGoals().stream().filter(g -> g.getStatus() == GoalStatus.GIVEN_UP).toList();
+        if (givenUp.isEmpty()) return null;
+        GoalEntity match = similarity.findGivenUpMatch(candidate, givenUp);
+        if (match == null) return null;
+
+        if (goals.getGoalMetadataInt(match, "rehabilitationCount") >= REHABILITATION_FAIL_CAP) {
+            log.warn("T1-EI: rehabilitation fail-cap reached for goalId={} — IRREDUCIBLE_GAP", match.getId());
+            goals.clearRehabilitationVotes(match.getId());
+            return match.getId();
+        }
+        int votes = goals.registerRehabilitationVote(match.getId(), cycleName);
+        log.info("T1-EI: rehabilitation vote +1 for goalId={} (total={}, candidate='{}')", match.getId(), votes, candidate);
+        if (votes < REHABILITATION_VOTE_THRESHOLD) return match.getId();
+
+        log.info("T1-EI: vote threshold reached for goalId={} — reactivating", match.getId());
+        boolean flipped = !goals.reactivateGoal(match.getId()).isEmpty();
+        goals.clearRehabilitationVotes(match.getId());
+        if (flipped) {
+            goals.incrementGoalMetadataInt(match.getId(), "rehabilitationCount");
+            reactivated.add(match.getId());
+        }
+        return match.getId();
+    }
+}

@@ -60,7 +60,8 @@ class PlannerAgentGoalReactivationTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
-        agent = new PlannerAgent(plannerAdapter, goalPlannerService, similarityService,
+        agent = new PlannerAgent(plannerAdapter, goalPlannerService,
+                new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService),
                 groundingService, abandonedGoalQueryService);
     }
 

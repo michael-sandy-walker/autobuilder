@@ -426,6 +426,46 @@ class LegacyProjectKernelTest {
                 .satisfies(goal -> assertThat(goal.completionCriteria()).hasSize(2));
     }
 
+    @Test
+    void aDuplicateProposalIsSkippedAndAdoptedSubgoalsReachTheJournalInTheProposedOrder() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var planner = planner(files, new LegacyGoalDefinitions(kernel));
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
+        var graph = mock(GoalGraphService.class);
+        when(graph.findAllDescriptions(org.mockito.ArgumentMatchers.anyInt())).thenAnswer(call ->
+                planner.getAllGoals().stream().map(GoalEntity::getDescription).toList());
+        var adoption = new com.walpro.autobuilder.goal.SubgoalAdoption(planner,
+                new com.walpro.autobuilder.goal.GoalSimilarityService(graph));
+        var criteria = Map.of(
+                "Record every debit entry in the ledger", List.of("A debit is stored"),
+                "Record every credit entry in the ledger", List.of("A credit is stored"),
+                "Report the running balance after each entry", List.of("The balance is shown"));
+
+        var first = adoption.adopt(new com.walpro.autobuilder.goal.SubgoalAdoption.Proposal(null,
+                List.of("Record every debit entry in the ledger", "Record every credit entry in the ledger"),
+                criteria, Map.of(), "debits before credits"), List.of(), false, "cycle-1");
+        var second = adoption.adopt(new com.walpro.autobuilder.goal.SubgoalAdoption.Proposal(null,
+                List.of("Record every debit entry in the ledger", "Report the running balance after each entry"),
+                criteria, Map.of(), null), List.of(), false, "cycle-2");
+
+        assertThat(first.adopted()).isEqualTo(2);
+        assertThat(second.skipped()).containsExactly("Record every debit entry in the ledger");
+        var adopted = new java.util.ArrayList<>(first.adoptedIds());
+        adopted.addAll(second.adoptedIds());
+        assertThat(planner.getSubGoals("root")).extracting(GoalEntity::getId).containsExactlyElementsOf(adopted);
+        // Admitted by the adoption itself: a fresh process reads them from the journal before any cycle boundary.
+        var journaled = newKernel().view();
+        assertThat(journaled.goalSources().values()).containsSubsequence(adopted);
+        for (var id : adopted) {
+            var goal = journaled.state().goals().get(new com.walpro.autobuilder.kernel.domain.goal.GoalId(
+                    LegacyKernelIdentity.scopedId(journaled.projectId(), "goal", id)));
+            assertThat(goal.completionCriteria()).hasSize(1);
+        }
+    }
+
     private GoalPlannerService planner(FileService files, LegacyGoalDefinitions definitions) throws Exception {
         var planner = new GoalPlannerService(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
         var verifier = mock(CriteriaVerificationService.class);

@@ -15,7 +15,7 @@ import com.walpro.autobuilder.core.lifecycle.SignalType;
 import com.walpro.autobuilder.goal.AttemptIds;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalSimilarityService;
+import com.walpro.autobuilder.goal.SubgoalAdoption;
 import com.walpro.autobuilder.goal.GoalStatus;
 import com.walpro.autobuilder.goal.AbandonedGoalCluster;
 import com.walpro.autobuilder.goal.AbandonedGoalQueryService;
@@ -44,9 +44,6 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
     // Keeps the remaining-goal count bounded and prevents REPLAN_REQUESTED
     // (emitted on every STAGNATING cycle) from flooding the backlog.
     private static final int MAX_ACTIVE_SUBGOALS_BEFORE_THROTTLE = 8;
-
-    // T1-CI/T1-DE: shared via GoalSimilarityService to keep coverage-review dedup in sync.
-    private static final int GIVEN_UP_RETRY_LIMIT = GoalSimilarityService.GIVEN_UP_RETRY_LIMIT;
 
     // T2-CB: maximum consecutive empty-backlog injections permitted while the stagnation circuit
     // breaker is active without an intervening merge. After this limit the loop halts rather than
@@ -81,19 +78,9 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                 : mapper.convertValue(state, Snapshot.class).consecutiveEmptyBacklogInjectionsWithoutMerge();
     }
 
-    // T1-EI: number of distinct cycles in which a dedup-blocked proposal triggers a rehabilitation
-    // vote before the matched GIVEN_UP goal is auto-reactivated. Mirrors the "2 within 3 cycles"
-    // suggestion in the ticket — kept simple as a flat threshold on the cumulative vote count.
-    private static final int REHABILITATION_VOTE_THRESHOLD = 2;
-
-    // T1-EI: number of times a single GIVEN_UP goal may be auto-rehabilitated before it is
-    // permanently left GIVEN_UP. Counter is reset by a successful merge on
-    // the rehabilitated goal (see MergeAgent rehabilitation accounting).
-    private static final int REHABILITATION_FAIL_CAP = 2;
-
     private final PlannerLLMAdapter plannerAdapter;
     private final GoalPlannerService goalPlannerService;
-    private final GoalSimilarityService similarityService;
+    private final SubgoalAdoption subgoalAdoption;
     private final SymbolGroundingService groundingService;
     private final AbandonedGoalQueryService abandonedGoalQueryService;
 
@@ -206,7 +193,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                     && prunedCount > 0
                     && outcome.newGoals() != null && !outcome.newGoals().isEmpty();
 
-            InjectionResult injection;
+            SubgoalAdoption.Adoption injection;
             if (context.stagnationCircuitBreakerActive() && !backlogEmpty) {
                 // T1-AH: stagnation circuit breaker — planner in prune-only mode.
                 // Removals (processRemovals above) still run; new injection is suppressed.
@@ -214,7 +201,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                 // is incoherent — there is nothing to prune, and all other agents are blocked on a
                 // missing subgoal. Allow injection so the loop can recover.
                 log.warn("Planner: stagnation circuit breaker active — skipping subgoal injection (prune-only mode)");
-                injection = new InjectionResult(List.of(), 0);
+                injection = NOTHING_ADOPTED;
             } else if (backlogEmpty) {
                 // T1-CP: nest replacement subgoals under the GIVEN_UP subgoal rather than injecting
                 // at root. Injecting at root (T1-CA) inflated the root's direct-child denominator,
@@ -263,7 +250,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                 injection = injectOutcomeGoals(outcome, null, grounded.undefinedPerDescription(), context, prunedThisResponse);
             } else {
                 log.info("Planner: skipping injection — {} active subgoals already in backlog", remainingCount);
-                injection = new InjectionResult(List.of(), 0);
+                injection = NOTHING_ADOPTED;
             }
 
             plannerAdapter.evolveGraph(context, outcome);
@@ -286,9 +273,9 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
             // If more proposals were rejected (duplicate) than accepted, the planner is spinning —
             // raise PLANNING_THROTTLED so the next cycle deprioritises the planner. This is relative:
             // majority-rejection is the threshold, not a fixed count.
-            if (injection.skipped().size() > injection.injected()) {
+            if (injection.skipped().size() > injection.adopted()) {
                 log.warn("Planner skip ratio exceeded majority ({} skipped / {} injected) — raising PLANNING_THROTTLED",
-                        injection.skipped().size(), injection.injected());
+                        injection.skipped().size(), injection.adopted());
                 context = context.issueRequest(ChannelRequest.of(BasicSignals.PLANNING_THROTTLED, 0.6, "planner-skip-ratio", ChannelRequest.horizonFromDecay(0.6, 0.15)));
             }
 
@@ -415,63 +402,12 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
             return -1;
         }
 
-        var sanitized = goalPlannerService.sanitizeProposedSubGoals(outcome.newGoals());
-        if (sanitized.isEmpty()) {
+        var adoption = subgoalAdoption.adopt(proposal(outcome, parentGoalId, grounded.undefinedPerDescription()),
+                List.of(), false, ctx != null ? ctx.cycleName() : null);
+        if (adoption.considered() == 0) {
             log.warn("Planner produced no non-trivial subgoals for {} after sanitization", parentGoalId);
             plannerAdapter.evolveGraph(planningContext, outcome);
             return -1;
-        }
-
-        // T1-DG: advance the planning run counter so this wave's subgoals are stamped with a
-        // run-id distinct from the prior wave. Without this advance the first-wave ratio in
-        // autoCompleteRootIfSatisfied is diluted by replacement waves that share the same id.
-        goalPlannerService.beginPlanningRun();
-
-        List<String> knownDescriptions = buildKnownDescriptions(List.of());
-        boolean isFirst = true;
-        int injected = 0;
-
-        for (String goal : sanitized) {
-            if (similarityService.isDuplicate(goal, knownDescriptions)) {
-                log.warn("Skipped similar subgoal: '{}'", goal);
-                continue;
-            }
-
-            long givenUpCount = similarityService.countGivenUpMatches(goal);
-            if (givenUpCount >= GIVEN_UP_RETRY_LIMIT) {
-                log.warn("Skipped unachievable subgoal ({}/{} prior given-up attempts): '{}'",
-                        givenUpCount, GIVEN_UP_RETRY_LIMIT, goal);
-                continue;
-            }
-
-            // T2-BU Fix B: validate criteria before adding to goal store
-            List<String> criteria = outcome.goalCriteria() != null ? outcome.goalCriteria().get(goal) : null;
-            if (criteria == null || criteria.isEmpty()) {
-                log.warn("Planner: skipping nested subgoal — no acceptance criteria: '{}'", goal);
-                continue;
-            }
-
-            String id = "goal-" + UUID.randomUUID();
-            goalPlannerService.addSubGoal(id, goal, isFirst, parentGoalId);
-            log.info("Planner injected nested subgoal [{}] under [{}]: {}", id, parentGoalId, goal);
-
-            goalPlannerService.setAcceptanceCriteria(id, criteria);
-            log.info("Planner stored {} acceptance criteria for subgoal [{}]", criteria.size(), id);
-
-            // T2-DC: persist undefined-symbol citations on the new subgoal's metadata.
-            Set<String> undefHere = grounded.undefinedPerDescription().get(goal);
-            if (undefHere != null && !undefHere.isEmpty()) {
-                goalPlannerService.setUndefinedSymbols(id, undefHere);
-            }
-
-            injected++;
-            isFirst = false;
-        }
-
-        // T3-BH: store plan rationale in the parent goal's metadata.
-        if (injected >= 2 && outcome.planRationale() != null) {
-            goalPlannerService.setPlanRationale(parentGoalId, outcome.planRationale());
-            log.debug("Stored plan rationale for parent [{}]: {}", parentGoalId, outcome.planRationale());
         }
 
         plannerAdapter.evolveGraph(planningContext, outcome);
@@ -479,10 +415,16 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         // T5-I: one wave applied — tallies for the promotion-time re-plan callback.
         if (behaviourLogger != null) {
             behaviourLogger.planningRun(ctx != null ? ctx.cycleName() : null, parentGoalId,
-                    "promotion-replan", injected, sanitized.size() - injected, plannerReason(outcome));
+                    "promotion-replan", adoption.adopted(), adoption.considered() - adoption.adopted(), plannerReason(outcome));
         }
 
-        return injected; // 0 if all proposals were deduped (T1-BK); >0 if some were injected
+        return adoption.adopted(); // 0 if all proposals were deduped (T1-BK); >0 if some were adopted
+    }
+
+    private static SubgoalAdoption.Proposal proposal(PlannerOutcome outcome, String parentGoalId,
+                                                     Map<String, Set<String>> undefinedPerDescription) {
+        return new SubgoalAdoption.Proposal(parentGoalId, outcome.newGoals(), outcome.goalCriteria(),
+                undefinedPerDescription, outcome.planRationale());
     }
 
     /** T4-EM: the planner's own reason for this wave, for the narrator -- its rationale, else its message. */
@@ -671,226 +613,26 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         return context;
     }
 
-    private record InjectionResult(List<String> skipped, int injected,
-                                   List<String> reactivatedGoalIds,
-                                   Map<String, String> proposalMatches) {
-        InjectionResult(List<String> skipped, int injected) {
-            this(skipped, injected, List.of(), Map.of());
-        }
-    }
+    private static final SubgoalAdoption.Adoption NOTHING_ADOPTED =
+            new SubgoalAdoption.Adoption(null, 0, List.of(), List.of(), List.of(), Map.of());
 
-    private record RehabResult(String matchedId, String reactivatedId) {
-        static RehabResult none() { return new RehabResult(null, null); }
-    }
-
-    /**
-     * T1-EI: when a dedup block fires against a candidate proposal, vote on the closest
-     * matching GIVEN_UP goal. After {@link #REHABILITATION_VOTE_THRESHOLD} distinct cycles
-     * of votes the goal is auto-reactivated; after {@link #REHABILITATION_FAIL_CAP}
-     * reactivations without an intervening merge it stays GIVEN_UP for good, so the planner
-     * cannot loop on it forever.
-     */
-    private RehabResult attemptRehabilitation(String candidate, String cycleName) {
-        if (candidate == null || candidate.isBlank()) return RehabResult.none();
-        List<GoalEntity> givenUp = goalPlannerService.getAllGoals().stream()
-                .filter(g -> g.getStatus() == GoalStatus.GIVEN_UP)
-                .toList();
-        if (givenUp.isEmpty()) return RehabResult.none();
-
-        GoalEntity match = similarityService.findGivenUpMatch(candidate, givenUp);
-        if (match == null) return RehabResult.none();
-
-        int reactivationCount = goalPlannerService.getGoalMetadataInt(match, "rehabilitationCount");
-        if (reactivationCount >= REHABILITATION_FAIL_CAP) {
-            log.warn("T1-EI: rehabilitation fail-cap reached for goalId={} ({} reactivations) — IRREDUCIBLE_GAP",
-                    match.getId(), reactivationCount);
-            goalPlannerService.clearRehabilitationVotes(match.getId());
-            return new RehabResult(match.getId(), null);
-        }
-
-        int votes = goalPlannerService.registerRehabilitationVote(match.getId(), cycleName);
-        log.info("T1-EI: rehabilitation vote +1 for goalId={} (total={}, candidate='{}')",
-                match.getId(), votes, candidate);
-        if (votes < REHABILITATION_VOTE_THRESHOLD) {
-            return new RehabResult(match.getId(), null);
-        }
-
-        log.info("T1-EI: vote threshold reached for goalId={} — reactivating", match.getId());
-        List<String> flipped = goalPlannerService.reactivateGoal(match.getId());
-        if (flipped.isEmpty()) {
-            goalPlannerService.clearRehabilitationVotes(match.getId());
-            return new RehabResult(match.getId(), null);
-        }
-        goalPlannerService.clearRehabilitationVotes(match.getId());
-        goalPlannerService.incrementGoalMetadataInt(match.getId(), "rehabilitationCount");
-        return new RehabResult(match.getId(), match.getId());
-    }
-
-    private InjectionResult injectOutcomeGoals(PlannerOutcome outcome, String parentGoalId,
-                                               Map<String, Set<String>> undefinedPerDescription,
-                                               CycleContextData ctx, List<String> retiredThisResponse) {
-        if (outcome == null || !outcome.updated()) return new InjectionResult(List.of(), 0);
-
-        var sanitized = goalPlannerService.sanitizeProposedSubGoals(outcome.newGoals());
-        if (sanitized.isEmpty()) return new InjectionResult(List.of(), 0);
-
-        // T1-DG: advance the planning run counter so this wave's subgoals are stamped with a
-        // run-id distinct from the prior wave (initial bootstrap → 1, first re-plan → 2, etc.).
-        // The first-wave ratio in autoCompleteRootIfSatisfied filters by minPlanningRunId, so
-        // distinct run-ids are required for the filter to do anything useful.
-        goalPlannerService.beginPlanningRun();
-
-        List<String> knownDescriptions = buildKnownDescriptions(retiredThisResponse);
-        List<String> skipped = new ArrayList<>();
-        List<String> reactivated = new ArrayList<>();
-        Map<String, String> proposalMatches = new LinkedHashMap<>();
-        int injected = 0;
-        boolean isFirst = true;
+    private SubgoalAdoption.Adoption injectOutcomeGoals(PlannerOutcome outcome, String parentGoalId,
+                                                        Map<String, Set<String>> undefinedPerDescription,
+                                                        CycleContextData ctx, List<String> retiredThisResponse) {
+        if (outcome == null || !outcome.updated()) return NOTHING_ADOPTED;
         String cycleName = ctx != null ? ctx.cycleName() : null;
-        for (String goal : sanitized) {
-            if (similarityService.isDuplicate(goal, knownDescriptions)) {
-                log.warn("Skipped similar subgoal: '{}'", goal);
-                RehabResult rehab = attemptRehabilitation(goal, cycleName);
-                if (rehab.reactivatedId() != null) reactivated.add(rehab.reactivatedId());
-                if (rehab.matchedId() != null) proposalMatches.put(goal, rehab.matchedId());
-                skipped.add(goal);
-                continue;
-            }
-
-            long givenUpCount = similarityService.countGivenUpMatches(goal);
-            if (givenUpCount >= GIVEN_UP_RETRY_LIMIT) {
-                log.warn("Skipped unachievable subgoal ({}/{} prior given-up attempts): '{}'",
-                        givenUpCount, GIVEN_UP_RETRY_LIMIT, goal);
-                RehabResult rehab = attemptRehabilitation(goal, cycleName);
-                if (rehab.reactivatedId() != null) reactivated.add(rehab.reactivatedId());
-                if (rehab.matchedId() != null) proposalMatches.put(goal, rehab.matchedId());
-                skipped.add(goal);
-                continue;
-            }
-
-            // T2-BU Fix B: validate criteria before adding to goal store — criteria-less
-            // subgoals silence the T2-BL criteria-progress suppression, so skip them.
-            List<String> criteria = outcome.goalCriteria() != null ? outcome.goalCriteria().get(goal) : null;
-            if (criteria == null || criteria.isEmpty()) {
-                log.warn("Planner: skipping subgoal — no acceptance criteria: '{}'", goal);
-                skipped.add(goal);
-                continue;
-            }
-
-            String id = "goal-" + UUID.randomUUID();
-            if (parentGoalId != null) {
-                goalPlannerService.addSubGoal(id, goal, isFirst, parentGoalId);
-                log.info("Planner injected nested subgoal [{}] under [{}]: {}", id, parentGoalId, goal);
-            } else {
-                goalPlannerService.addSubGoal(id, goal, isFirst);
-                log.info("Planner injected new subgoal [{}]: {}", id, goal);
-            }
-
-            goalPlannerService.setAcceptanceCriteria(id, criteria);
-            log.debug("Planner stored {} acceptance criteria for subgoal [{}]", criteria.size(), id);
-
-            // T2-DC: persist undefined-symbol citations on the new subgoal's metadata.
-            Set<String> undefHere = undefinedPerDescription != null ? undefinedPerDescription.get(goal) : null;
-            if (undefHere != null && !undefHere.isEmpty()) {
-                goalPlannerService.setUndefinedSymbols(id, undefHere);
-            }
-
-            injected++;
-            isFirst = false;
-        }
-
-        // T3-BH: store plan rationale in the parent goal's metadata so evolution/evaluation
-        // agents can show sibling coordination context when executing each subgoal.
-        // When parentGoalId is null (initial bootstrap injection), subgoals are injected under
-        // rootGoalId — use rootGoalId as the fallback so the rationale is still stored.
-        String rationaleParentId = parentGoalId != null ? parentGoalId
-                : goalPlannerService.getRootGoal() != null ? goalPlannerService.getRootGoal().getId() : null;
-        if (injected >= 2 && outcome.planRationale() != null && rationaleParentId != null) {
-            goalPlannerService.setPlanRationale(rationaleParentId, outcome.planRationale());
-            log.debug("Stored plan rationale for parent [{}]: {}", rationaleParentId, outcome.planRationale());
-        }
+        var adoption = subgoalAdoption.adopt(proposal(outcome, parentGoalId, undefinedPerDescription),
+                retiredThisResponse, true, cycleName);
+        if (adoption.considered() == 0) return NOTHING_ADOPTED;
 
         log.info("Planner outcome message: {}", outcome.message());
 
         // T5-I: one wave applied — tallies for the in-cycle planning pass.
-        if (behaviourLogger != null && (injected > 0 || !skipped.isEmpty())) {
-            behaviourLogger.planningRun(cycleName, rationaleParentId, "cycle-planning",
-                    injected, skipped.size(), plannerReason(outcome));
+        if (behaviourLogger != null && (adoption.adopted() > 0 || !adoption.skipped().isEmpty())) {
+            behaviourLogger.planningRun(cycleName, adoption.parentGoalId(), "cycle-planning",
+                    adoption.adopted(), adoption.skipped().size(), plannerReason(outcome));
         }
-
-        return new InjectionResult(skipped, injected, reactivated, proposalMatches);
-    }
-
-    /**
-     * T1-BT: builds the dedup reference list for injection guards.
-     * Extends the standard snapshot (ACTIVE + COMPLETED goals) with descriptions of GIVEN_UP
-     * goals that had at least one merge — these were pruned after successful work, not failed,
-     * so they must never be re-injected even though they only have one GIVEN_UP match (below
-     * the GIVEN_UP_RETRY_LIMIT of 2).
-     *
-     * <p><b>T2-EU: SUBSUMED descriptions are excluded, and that is the whole point of this
-     * method's existence.</b> The stuck-subgoal workflow this agent's own prompt prescribes is
-     * "{@code #SubGoalRemove <id>}, then {@code #SubGoalAppend} with narrower replacements", and
-     * removal is processed first so the backlog is clear in time. But removal transitions the goal
-     * to SUBSUMED rather than deleting it, while {@code snapshotKnownDescriptions()} reads
-     * {@code findAllDescriptions()} — every description at any status. The retired goal therefore
-     * blocked its own replacement as a duplicate.
-     *
-     * <p>Measured in run {@code 2026-07-27_20-33-22}: the planner retired a stuck item and
-     * re-proposed the correct repair with correct criteria ("BookController catches
-     * InvalidBookException and returns HTTP 400…") in the same response; both replacements were
-     * skipped as similar, "pruned 1, proposing 2" netted zero, and the artifact kept answering 500
-     * where the spec wants 400. Thirteen goals were retired this way in that run.
-     *
-     * <p><b>Scoped to THIS response — corrected 2026-07-28 after a field regression.</b> The first
-     * cut excluded EVERY SUBSUMED description, which cannot tell "the goal I retired moments ago,
-     * whose replacement I am proposing now" from "something retired long ago and finished with".
-     * Measured in the run of 2026-07-28 00:47: <b>8 of 18 active goals were ≥0.88 similar to a
-     * SUBSUMED goal, two of them at 1.0000</b> — verbatim re-proposals of retired work, readmitted
-     * as live backlog. Dedup blocked roughly half as often as before the change
-     * (skips/replan median 1.5 → 0.75) and the backlog stopped emptying, so closure was never
-     * re-attempted after minute 4 and every execution-based check went unreached.
-     *
-     * <p>Only goals retired in the SAME planner response are excluded now. That is exactly the
-     * remove-then-replace workflow the contract prescribes, and nothing wider: a goal retired in
-     * an earlier response keeps blocking, as it did before T2-EU.
-     */
-    private List<String> buildKnownDescriptions(List<String> retiredThisResponse) {
-        Set<String> retired = new java.util.HashSet<>();
-        if (retiredThisResponse != null) {
-            for (String d : retiredThisResponse) {
-                if (d != null && !d.isBlank()) retired.add(d.strip());
-            }
-        }
-        // Withheld when some non-terminal goal still holds the description — then the live goal is
-        // the one blocking, and it should.
-        for (GoalEntity g : goalPlannerService.getAllGoals()) {
-            String d = g.getDescription();
-            if (d == null || d.isBlank()) continue;
-            if (g.getStatus() == GoalStatus.ACTIVE || g.getStatus() == GoalStatus.COMPLETED) {
-                retired.remove(d.strip());
-            }
-        }
-
-        // T4-CQ: the ROOT is never a sibling a subgoal could duplicate. The similarity metric is
-        // asymmetric (every word of the short candidate is matched against its best counterpart
-        // in the long text), so a subgoal whose words all occur in the specification scores near
-        // 1.0 against the root and was thrown away as a copy of it. The first adopted project's
-        // specification names every route and parameter, and its third run lost the whole first
-        // plan that way: four well-grounded items skipped, then 0 merges in 20 cycles.
-        GoalEntity rootGoal = goalPlannerService.getRootGoal();
-        String rootText = rootGoal == null || rootGoal.getDescription() == null
-                ? null : rootGoal.getDescription().strip();
-        List<String> known = similarityService.snapshotKnownDescriptions().stream()
-                .filter(d -> d == null || !retired.contains(d.strip()))
-                .filter(d -> d == null || rootText == null || !d.strip().equals(rootText))
-                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
-        goalPlannerService.getAllGoals().stream()
-                .filter(g -> g.getStatus() == GoalStatus.GIVEN_UP && g.getMergeCount() > 0)
-                .map(GoalEntity::getDescription)
-                .filter(d -> d != null && !d.isBlank())
-                .forEach(known::add);
-        return known;
+        return adoption;
     }
 
     private CycleContextData refreshGoalState(CycleContextData ctx) {

@@ -47,9 +47,14 @@ public final class GoalEntityMapping {
                 ? GoalRelationshipType.OPTIONAL_SUBGOAL : GoalRelationshipType.REQUIRED_SUBGOAL;
     }
 
+    /**
+     * The planner's status for a committed one. The planner has no status for a goal that is created but not yet
+     * active, or suspended; no production transition produces either, so meeting one is an error, not ACTIVE.
+     */
     public static GoalStatus plannerStatus(com.walpro.autobuilder.kernel.domain.goal.GoalStatus status) {
         return switch (status) {
-            case ACTIVE, CREATED, SUSPENDED -> GoalStatus.ACTIVE;
+            case ACTIVE -> GoalStatus.ACTIVE;
+            case CREATED, SUSPENDED -> throw new IllegalStateException("The planner has no status for a " + status + " goal");
             case FULFILLED -> GoalStatus.COMPLETED;
             case FAILED -> GoalStatus.GIVEN_UP;
             case SUBSUMED, CANCELLED -> GoalStatus.SUBSUMED;

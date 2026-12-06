@@ -1,6 +1,5 @@
 package com.walpro.autobuilder.capability.adapter;
 
-import com.walpro.autobuilder.core.build.BuildToolProbeProperties;
 import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.init.RunIdentityService;
@@ -14,17 +13,16 @@ import com.walpro.autobuilder.kernel.domain.goal.GoalStatus;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.EventId;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
-import com.walpro.autobuilder.persistence.FileContentStore;
 import com.walpro.autobuilder.persistence.FileEventJournal;
 import com.walpro.autobuilder.kernel.persistence.ReplayingStateRepository;
+import com.walpro.autobuilder.kernel.port.ContentStore;
 import com.walpro.autobuilder.kernel.state.KernelEventReducer;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.walpro.autobuilder.persistence.ProjectKernelStorage;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -42,23 +40,19 @@ import static com.walpro.autobuilder.capability.adapter.LegacyKernelIdentity.sco
 @Component
 @ConditionalOnExpression("${autobuilder.kernel.project-journal-enabled:false} or ${autobuilder.kernel.fenced-publication-enabled:false}")
 public class LegacyProjectKernel {
-    static final String JOURNAL_PATH = "meta/kernel/project-events.json";
     private final FileService files;
     private final RunIdentityService identity;
+    private final ProjectKernelStorage storage;
     private final LegacyProjectImport importer;
     private final FileRoleClassifier roles;
 
-    @Autowired
-    public LegacyProjectKernel(FileService files, FileRoleClassifier roles, RunIdentityService identity) {
+    public LegacyProjectKernel(FileService files, FileRoleClassifier roles, RunIdentityService identity,
+                               ProjectKernelStorage storage) {
         this.files = files;
         this.identity = identity;
+        this.storage = storage;
         this.roles = roles;
         this.importer = new LegacyProjectImport(files, roles);
-    }
-
-    LegacyProjectKernel(FileService files) {
-        this(files, new FileRoleClassifier(new BuildToolProbeProperties()),
-                LegacyKernelIdentity.identityOf(files));
     }
 
     public KernelSnapshot open(String legacyRootGoalId, String specification) throws IOException {
@@ -67,10 +61,8 @@ public class LegacyProjectKernel {
 
     public KernelSnapshot open(String legacyRootGoalId, String specification, List<GoalEntity> legacyGoals)
             throws IOException {
-        var root = files.getRootDir().toRealPath();
-        var project = LegacyKernelIdentity.projectId(identity);
         var journal = journal();
-        var path = root.resolve(JOURNAL_PATH);
+        var project = LegacyKernelIdentity.projectId(identity);
         if (journal.readAfter(0, 1).isEmpty()) {
             var command = scopedId(project, "command", "bootstrap-project");
             var goalId = new GoalId(scopedId(project, "goal", legacyRootGoalId));
@@ -92,7 +84,7 @@ public class LegacyProjectKernel {
         if (legacyGoals != null && journal.findCommand(command).isEmpty()) {
             var revision = state.load().revision();
             var at = Instant.now();
-            var imported = importer.capture(project, path.getParent(), legacyGoals, at);
+            var imported = importer.capture(project, contentStore(), legacyGoals, at);
             journal.appendAtomically(command, revision, List.of(new EventEnvelope(
                     new EventId(scopedId(project, "event", "legacy-state-imported")), command, project,
                     Optional.empty(), revision + 1, 1, "LegacyStateImported", first.actor(), at, imported)));
@@ -162,22 +154,11 @@ public class LegacyProjectKernel {
     }
 
     FileEventJournal journal() throws IOException {
-        var root = files.getRootDir().toRealPath();
-        var path = root;
-        for (String segment : JOURNAL_PATH.split("/")) {
-            path = path.resolve(segment);
-            if (Files.isSymbolicLink(path)) throw new IOException("Symbolic link in project journal path: " + path);
-        }
-        if (Files.isSymbolicLink(path.resolveSibling(path.getFileName() + ".lock"))) {
-            throw new IOException("Symbolic link in project journal lock path");
-        }
-        return new FileEventJournal(path);
+        return storage.journal();
     }
 
-    FileContentStore contentStore() throws IOException {
-        var location = files.getRootDir().toRealPath().resolve(JOURNAL_PATH).getParent().resolve("content");
-        if (Files.isSymbolicLink(location)) throw new IOException("Symbolic link in kernel content path");
-        return new FileContentStore(location);
+    ContentStore contentStore() throws IOException {
+        return storage.contentStore();
     }
 
 }

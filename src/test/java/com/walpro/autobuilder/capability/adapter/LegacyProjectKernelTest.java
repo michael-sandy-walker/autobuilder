@@ -50,6 +50,8 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 
+import static com.walpro.autobuilder.capability.adapter.LegacyProjectKernelFixture.legacyKernel;
+import static com.walpro.autobuilder.persistence.ProjectKernelStorage.JOURNAL_PATH;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -63,7 +65,7 @@ class LegacyProjectKernelTest {
 
     @Test
     void reopensTheOriginalProjectAndReplaysLaterEvents() throws Exception {
-        var path = project.resolve(LegacyProjectKernel.JOURNAL_PATH);
+        var path = project.resolve(JOURNAL_PATH);
         var firstRun = newKernel().open("legacy-root", "Keep a balanced ledger");
         var projectId = LegacyKernelIdentity.projectId(LegacyKernelIdentity.identityOf(new FileService(project.toString(), new ObjectMapper())));
         var rootId = new GoalId(LegacyKernelIdentity.scopedId(projectId, "goal", "legacy-root"));
@@ -107,17 +109,17 @@ class LegacyProjectKernelTest {
             start.countDown();
             assertThat(a.get()).isEqualTo(b.get());
         }
-        assertThat(new FileEventJournal(project.resolve(LegacyProjectKernel.JOURNAL_PATH)).readAfter(0, 10)).hasSize(1);
+        assertThat(new FileEventJournal(project.resolve(JOURNAL_PATH)).readAfter(0, 10)).hasSize(1);
     }
 
     @Test
     void rejectsAJournalCopiedFromADifferentProject() throws Exception {
         newKernel().open("root", "Objective");
         var other = Files.createTempDirectory(project, "other-");
-        var copiedJournal = other.resolve(LegacyProjectKernel.JOURNAL_PATH);
+        var copiedJournal = other.resolve(JOURNAL_PATH);
         Files.createDirectories(copiedJournal.getParent());
-        Files.copy(project.resolve(LegacyProjectKernel.JOURNAL_PATH), copiedJournal);
-        var otherKernel = new LegacyProjectKernel(new FileService(other.toString(), new ObjectMapper()));
+        Files.copy(project.resolve(JOURNAL_PATH), copiedJournal);
+        var otherKernel = legacyKernel(new FileService(other.toString(), new ObjectMapper()));
         assertThatThrownBy(() -> otherKernel.open("root", "Objective"))
                 .isInstanceOf(java.io.IOException.class).hasMessageContaining("does not belong");
     }
@@ -127,7 +129,7 @@ class LegacyProjectKernelTest {
         var goals = List.of(new GoalEntity("root", "Keep a balanced ledger", "planner", GoalType.GOAL, null));
         var filesA = new FileService(project.toString(), new ObjectMapper());
         filesA.writeFile("output/Ledger.txt", "project a");
-        var kernelA = new LegacyProjectKernel(filesA);
+        var kernelA = legacyKernel(filesA);
         var originalA = kernelA.open("root", "Keep a balanced ledger", goals);
         var journalA = kernelA.journal();
         byte[] journalBytesA = journalA.readBytes();
@@ -136,7 +138,7 @@ class LegacyProjectKernelTest {
 
         var filesB = new FileService(other.toString(), new ObjectMapper());
         filesB.writeFile("output/Ledger.txt", "project b");
-        var kernelB = new LegacyProjectKernel(filesB);
+        var kernelB = legacyKernel(filesB);
         kernelB.open("root", "Keep a balanced ledger", goals);
         var journalB = kernelB.journal();
         assertThat(journalB.readAfter(0, 1).getFirst().payload())
@@ -147,7 +149,7 @@ class LegacyProjectKernelTest {
         var importB = (LegacyStateImported) journalB.readAfter(1, 1).getFirst().payload();
         var ledgerB = importB.baseline().get("Ledger.txt").content().id();
 
-        var reopenedA = new LegacyProjectKernel(new FileService(project.toString(), new ObjectMapper()));
+        var reopenedA = legacyKernel(new FileService(project.toString(), new ObjectMapper()));
         assertThat(reopenedA.open("root", "Keep a balanced ledger", goals)).isEqualTo(originalA);
         assertThat(reopenedA.projectId()).isEqualTo(kernelA.projectId());
         assertThat(reopenedA.journal().readBytes()).isEqualTo(journalBytesA);
@@ -206,7 +208,7 @@ class LegacyProjectKernelTest {
         assertThat(imported.mutations()).containsOnlyKeys(mutationId);
         assertThat(imported.currentVersion(artifact)).contains(baseline.reference().version());
 
-        var path = project.resolve(LegacyProjectKernel.JOURNAL_PATH);
+        var path = project.resolve(JOURNAL_PATH);
         var journal = new FileEventJournal(path);
         var integrationId = IntegrationId.random();
         var reservation = new ArtifactReservation(artifact, integrationId, Optional.of(baseline.reference().version()),
@@ -270,12 +272,12 @@ class LegacyProjectKernelTest {
         var moved = elsewhere.resolve("moved");
         org.springframework.util.FileSystemUtils.copyRecursively(project, moved);
 
-        var reopened = new LegacyProjectKernel(new FileService(moved.toString(), new ObjectMapper()))
+        var reopened = legacyKernel(new FileService(moved.toString(), new ObjectMapper()))
                 .open("legacy-root", "Keep a balanced ledger");
         assertThat(reopened.revision()).isEqualTo(1);
 
         Files.delete(moved.resolve("meta/run-identity.json"));
-        assertThatThrownBy(() -> new LegacyProjectKernel(new FileService(moved.toString(), new ObjectMapper()))
+        assertThatThrownBy(() -> legacyKernel(new FileService(moved.toString(), new ObjectMapper()))
                 .open("legacy-root", "Keep a balanced ledger"))
                 .hasMessageContaining("does not belong to this project");
     }
@@ -391,7 +393,7 @@ class LegacyProjectKernelTest {
     private synchronized LegacyProjectKernel newKernel() {
         var files = new FileService(project.toString(), new ObjectMapper());
         if (identity == null) identity = LegacyKernelIdentity.identityOf(files);
-        return new LegacyProjectKernel(files, new com.walpro.autobuilder.core.build.FileRoleClassifier(
+        return legacyKernel(files, new com.walpro.autobuilder.core.build.FileRoleClassifier(
                 new com.walpro.autobuilder.core.build.BuildToolProbeProperties()), identity);
     }
 
@@ -399,7 +401,7 @@ class LegacyProjectKernelTest {
     void sharesOneReplayUntilTheJournalChanges(@TempDir Path root) throws Exception {
         var files = new FileService(root.toString(), new ObjectMapper());
         files.writeFile("output/Ledger.txt", "baseline");
-        var kernel = new LegacyProjectKernel(files);
+        var kernel = legacyKernel(files);
         kernel.open("root", "Objective", java.util.List.of(new GoalEntity("root", "Objective", "system", GoalType.GOAL, null)));
 
         var first = kernel.view();

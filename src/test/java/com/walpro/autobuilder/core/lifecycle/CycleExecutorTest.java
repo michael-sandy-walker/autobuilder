@@ -136,7 +136,8 @@ class CycleExecutorTest {
                 new com.walpro.autobuilder.core.build.FileRoleClassifier(
                         new com.walpro.autobuilder.core.build.BuildToolProbeProperties()),
                 new com.walpro.autobuilder.core.init.RunIdentityService(files,
-                        new com.fasterxml.jackson.databind.ObjectMapper()));
+                        new com.fasterxml.jackson.databind.ObjectMapper()),
+                new com.walpro.autobuilder.persistence.ProjectKernelStorage(project));
         cycleExecutor.setProjectKernel(kernel);
 
         cycleExecutor.runCycle(baseContext("cycle-1"));

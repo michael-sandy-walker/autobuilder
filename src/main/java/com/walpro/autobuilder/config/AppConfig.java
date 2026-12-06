@@ -1,6 +1,8 @@
 package com.walpro.autobuilder.config;
 
 import com.walpro.autobuilder.analysis.structure.SpecEndpointBehaviourQuery;
+import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.persistence.ProjectKernelStorage;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.scheduling.annotation.EnableAsync;
@@ -27,5 +29,10 @@ public class AppConfig {
     @Bean
     public SpecEndpointBehaviourQuery specEndpointBehaviourQuery() {
         return new SpecEndpointBehaviourQuery();
+    }
+
+    @Bean
+    ProjectKernelStorage projectKernelStorage(FileService files) {
+        return new ProjectKernelStorage(files.getRootDir());
     }
 }

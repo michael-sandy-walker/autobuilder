@@ -60,6 +60,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
+import static com.walpro.autobuilder.capability.adapter.LegacyProjectKernelFixture.legacyKernel;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -75,7 +76,7 @@ class JournalCandidateCapabilitiesTest {
         var files = new FileService(directory.toString(), new ObjectMapper());
         files.writeFile("output/Ledger.txt", "baseline");
         var root = new GoalEntity("root", "Maintain a ledger", "system", GoalType.GOAL, null);
-        var kernel = new LegacyProjectKernel(files);
+        var kernel = legacyKernel(files);
         kernel.open(root.getId(), root.getDescription(), List.of(root));
         var observations = new LegacyCandidateObserver(files);
         ReflectionTestUtils.setField(observations, "projectKernel", kernel);
@@ -133,7 +134,7 @@ class JournalCandidateCapabilitiesTest {
         observations.writeObservation(evaluationPath, evaluation);
         assertThat(new LegacyJournalAcceptance(kernel, idOfGoal -> root).record(candidate, evaluationPath))
                 .isInstanceOf(SubmissionResult.Committed.class);
-        var mutation = new LegacyProjectKernel(files).view().state().mutations().get(new MutationId(id));
+        var mutation = legacyKernel(files).view().state().mutations().get(new MutationId(id));
         assertThat(mutation.proposal().proposer()).isEqualTo(registration.executor());
         assertThat(mutation.status()).isEqualTo(MutationStatus.ACCEPTED);
 
@@ -151,7 +152,7 @@ class JournalCandidateCapabilitiesTest {
         var proof = new KernelArtifactPublisher.VerifiedTree("package-gate", evaluation.build(), baseline, changed,
                 Map.of("Ledger.txt", "from provider"), Set.of());
         publisher.publishMerge(directory.resolve("output"), proof, staged, manifest);
-        var published = new LegacyProjectKernel(files).view();
+        var published = legacyKernel(files).view();
         assertThat(published.state().mutations().get(new MutationId(id)).status()).isEqualTo(MutationStatus.VERIFIED);
         assertThat(published.state().integrations().values()).singleElement()
                 .satisfies(integration -> assertThat(integration.status()).isEqualTo(IntegrationStatus.VERIFIED));

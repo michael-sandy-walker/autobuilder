@@ -20,7 +20,7 @@ import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeRejected;
 import com.walpro.autobuilder.kernel.event.mutation.MutationEvaluationObserved;
 import com.walpro.autobuilder.kernel.invariant.artifact.ArtifactBaseVersions;
 import com.walpro.autobuilder.kernel.persistence.CommitResult;
-import com.walpro.autobuilder.persistence.FileContentStore;
+import com.walpro.autobuilder.kernel.port.ContentStore;
 import com.walpro.autobuilder.kernel.state.KernelEventReducer;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.model.SubgoalMetadata;
@@ -118,7 +118,7 @@ public final class LegacyJournalContributors {
         return Map.copyOf(pending);
     }
 
-    private Pending loadPending(Path output, KernelSnapshot state, FileContentStore store, Mutation mutation,
+    private Pending loadPending(Path output, KernelSnapshot state, ContentStore store, Mutation mutation,
                                 MutationEvaluationObserved observed, SubgoalMetadata scope) throws IOException {
         var writes = new LinkedHashMap<String, String>();
         var deletes = new java.util.LinkedHashSet<String>();

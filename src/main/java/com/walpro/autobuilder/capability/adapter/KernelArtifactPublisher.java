@@ -64,7 +64,7 @@ import com.walpro.autobuilder.kernel.handler.integration.ResolveIntegrationHandl
 import com.walpro.autobuilder.kernel.handler.integration.VerifyIntegrationHandler;
 import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
 import com.walpro.autobuilder.kernel.persistence.CommitResult;
-import com.walpro.autobuilder.persistence.FileContentStore;
+import com.walpro.autobuilder.kernel.port.ContentStore;
 import com.walpro.autobuilder.persistence.FileEventJournal;
 import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
@@ -234,7 +234,7 @@ public final class KernelArtifactPublisher {
         private final ActorId writer;
         private final ActorId verifier;
         private final ResourceReference resource;
-        private final FileContentStore content;
+        private final ContentStore content;
         private final FencedTreePublisher publisher;
         private final KernelSubmissionService kernel;
 

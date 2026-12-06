@@ -34,6 +34,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
+import static com.walpro.autobuilder.capability.adapter.LegacyProjectKernelFixture.legacyKernel;
+import static com.walpro.autobuilder.persistence.ProjectKernelStorage.JOURNAL_PATH;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -50,7 +52,7 @@ class KernelArtifactPublisherTest {
         files.writeFile("output/a.txt", "original");
         files.writeFile("output/z.txt", "remove");
         live = project.resolve("output");
-        kernel = new LegacyProjectKernel(files, roles, LegacyKernelIdentity.identityOf(files));
+        kernel = legacyKernel(files, roles, LegacyKernelIdentity.identityOf(files));
         kernel.open("root", "Objective", java.util.List.of(new GoalEntity("root", "Objective", "system", GoalType.GOAL, null)));
     }
 
@@ -145,7 +147,7 @@ class KernelArtifactPublisherTest {
         assertThat(CompileProbeWorkspace.inputDigests(live, roles)).isEqualTo(proof.baseline());
         assertThat(reopened.view().state().integrations().get(reserved.id()).status()).isEqualTo(IntegrationStatus.ABORTED);
         assertThat(reopened.view().state().reservations()).isEmpty();
-        assertThatThrownBy(() -> new FencedTreePublisher(live, new FileEventJournal(project.resolve(LegacyProjectKernel.JOURNAL_PATH)),
+        assertThatThrownBy(() -> new FencedTreePublisher(live, new FileEventJournal(project.resolve(JOURNAL_PATH)),
                 KernelSnapshot.empty(), reopened.contentStore(), Clock.systemUTC()).publish(oldRequest))
                 .isInstanceOf(IOException.class).hasMessageContaining("does not permit");
     }
@@ -166,14 +168,14 @@ class KernelArtifactPublisherTest {
     }
 
     private LegacyProjectKernel reopen() {
-        return new LegacyProjectKernel(files, roles, LegacyKernelIdentity.identityOf(files));
+        return legacyKernel(files, roles, LegacyKernelIdentity.identityOf(files));
     }
 
     private void keepJournalThrough(String eventType) throws IOException {
         var journal = kernel.journal();
         var events = journal.parse(journal.readBytes());
         var last = events.stream().filter(event -> event.eventType().equals(eventType)).findFirst().orElseThrow();
-        Files.write(project.resolve(LegacyProjectKernel.JOURNAL_PATH), KernelPersistenceJson.createMapper()
+        Files.write(project.resolve(JOURNAL_PATH), KernelPersistenceJson.createMapper()
                 .writeValueAsBytes(events.subList(0, Math.toIntExact(last.sequence()))));
     }
 
@@ -194,7 +196,7 @@ class KernelArtifactPublisherTest {
         public static void main(String[] args) throws Exception {
             var root = Path.of(args[0]);
             var files = new FileService(root.toString(), new ObjectMapper());
-            var project = new LegacyProjectKernel(files);
+            var project = legacyKernel(files);
             var view = project.view();
             var integration = view.state().integrations().values().iterator().next();
             var store = project.contentStore();

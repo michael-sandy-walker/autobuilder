@@ -51,6 +51,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import static com.walpro.autobuilder.capability.adapter.LegacyProjectKernelFixture.legacyKernel;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -219,7 +220,7 @@ class JournalSelectedMergeTest {
         var files = spy(new FileService(project.toString(), mapper));
         files.ensureDefaultFolders();
         files.writeFile("output/" + path, "baseline");
-        var kernel = new LegacyProjectKernel(files);
+        var kernel = legacyKernel(files);
         kernel.open("root", "Objective", List.of(new GoalEntity("root", "Objective", "system", GoalType.GOAL, null)));
 
         var observations = new LegacyCandidateObserver(files);

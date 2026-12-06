@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.walpro.autobuilder.capability.adapter.LegacyProjectKernelFixture.legacyKernel;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class LegacyJournalAcceptanceTest {
@@ -57,7 +58,7 @@ class LegacyJournalAcceptanceTest {
         var result = new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
         assertThat(result).isInstanceOf(SubmissionResult.Committed.class);
         long revision = ((SubmissionResult.Committed) result).revision();
-        var reopened = new LegacyProjectKernel(fixture.files());
+        var reopened = legacyKernel(fixture.files());
         var state = reopened.open("root", "Objective");
         assertThat(state.revision()).isEqualTo(revision);
         assertThat(state.mutations().get(new MutationId(fixture.candidate().id())).status())
@@ -109,7 +110,7 @@ class LegacyJournalAcceptanceTest {
         assertThat(same.unmatched()).isEmpty();
         assertThat(same.matched().get("cycle").acceptanceRevision()).isEqualTo(decision.revision());
 
-        var reopened = new LegacyProjectKernel(fixture.files());
+        var reopened = legacyKernel(fixture.files());
         org.springframework.test.util.ReflectionTestUtils.setField(merges, "journalContributors",
                 new LegacyJournalContributors(reopened));
         var later = staged(candidate, "later-cycle");
@@ -188,7 +189,7 @@ class LegacyJournalAcceptanceTest {
 
         files.writeFile("output/Ledger.txt", "candidate");
         merges.recordPublication("output", staged, null, baseline, verified);
-        var reopened = new LegacyProjectKernel(files);
+        var reopened = legacyKernel(files);
         var firstPublished = reopened.open("root", "Objective");
         assertThat(firstPublished.mutations().get(new MutationId(first.id())).status()).isEqualTo(MutationStatus.APPLIED);
         merges.recordPublication("output", staged, null, baseline, verified);
@@ -297,7 +298,7 @@ class LegacyJournalAcceptanceTest {
     void journalSelectionIgnoresMissingLegacyMetadataAndRetiresFailedSynthesis() throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
         new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
-        var reopened = new LegacyProjectKernel(fixture.files());
+        var reopened = legacyKernel(fixture.files());
         var projection = new LegacyJournalContributors(reopened);
         var roles = new com.walpro.autobuilder.core.build.FileRoleClassifier(
                 new com.walpro.autobuilder.core.build.BuildToolProbeProperties());
@@ -366,7 +367,7 @@ class LegacyJournalAcceptanceTest {
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
         new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
         var id = new MutationId(fixture.candidate().id());
-        var projection = new LegacyJournalContributors(new LegacyProjectKernel(fixture.files()));
+        var projection = new LegacyJournalContributors(legacyKernel(fixture.files()));
         var merges = new LegacyMergeObserver(fixture.files(), new LegacyCandidateObserver(fixture.files()));
         org.springframework.test.util.ReflectionTestUtils.setField(merges, "journalContributors", projection);
         var output = project.resolve("output");
@@ -377,12 +378,12 @@ class LegacyJournalAcceptanceTest {
         }
         merges.deferJournalCandidates("merge-last", java.util.Set.of(id), "build TIMEOUT");
         assertThat(projection.pending(output)).isEmpty();
-        var state = new LegacyProjectKernel(fixture.files()).open("root", "Objective");
+        var state = legacyKernel(fixture.files()).open("root", "Objective");
         assertThat(state.mutations().get(id).status()).isEqualTo(MutationStatus.REJECTED);
 
         long revision = state.revision();
         merges.deferJournalCandidates("merge-after", java.util.Set.of(id), "nothing left to count");
-        assertThat(new LegacyProjectKernel(fixture.files()).open("root", "Objective").revision()).isEqualTo(revision);
+        assertThat(legacyKernel(fixture.files()).open("root", "Objective").revision()).isEqualTo(revision);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -429,7 +430,7 @@ class LegacyJournalAcceptanceTest {
     private Fixture fixture(String base, BuildResult result) throws Exception {
         var files = new FileService(project.toString(), new ObjectMapper());
         files.writeFile("output/Ledger.txt", "baseline");
-        var kernel = new LegacyProjectKernel(files);
+        var kernel = legacyKernel(files);
         var goal = new GoalEntity("root", "Objective", "system", GoalType.GOAL, null);
         kernel.open("root", "Objective", List.of(goal));
         var observations = new LegacyCandidateObserver(files);

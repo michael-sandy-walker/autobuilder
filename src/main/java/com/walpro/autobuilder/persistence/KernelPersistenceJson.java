@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.kernel.persistence;
+package com.walpro.autobuilder.persistence;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;

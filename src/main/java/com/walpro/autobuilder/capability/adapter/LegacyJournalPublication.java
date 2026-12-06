@@ -11,7 +11,7 @@ import com.walpro.autobuilder.kernel.event.EventId;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyLiveChangeObserved;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyMergePublished;
 import com.walpro.autobuilder.kernel.persistence.CommitResult;
-import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
+import com.walpro.autobuilder.persistence.FileEventJournal;
 import com.walpro.autobuilder.kernel.state.KernelEventReducer;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.util.HashingUtils;

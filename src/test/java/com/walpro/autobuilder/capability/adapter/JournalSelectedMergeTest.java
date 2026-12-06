@@ -30,7 +30,7 @@ import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
-import com.walpro.autobuilder.kernel.persistence.FileContentStore;
+import com.walpro.autobuilder.persistence.FileContentStore;
 import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;

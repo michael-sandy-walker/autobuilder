@@ -14,7 +14,7 @@ import com.walpro.autobuilder.core.build.CompileProbeService.ProbeResult;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.core.service.FileService;
-import com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson;
+import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.BeforeEach;
@@ -83,7 +83,7 @@ class LegacyEvaluationObserverTest {
         );
         assertThat(comparison.kernelAccepted()).isTrue();
         assertThat(comparison.disagrees()).isTrue();
-        var journal = new com.walpro.autobuilder.kernel.persistence.FileEventJournal(
+        var journal = new com.walpro.autobuilder.persistence.FileEventJournal(
                 project.resolve("meta/kernel-shadow/decision-events-" + id + ".json")
         );
         assertThat(journal.readAfter(0, 10)).extracting(event -> event.eventType())

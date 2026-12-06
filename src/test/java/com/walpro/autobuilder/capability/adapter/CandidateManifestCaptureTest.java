@@ -5,7 +5,7 @@ import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
-import com.walpro.autobuilder.kernel.persistence.FileContentStore;
+import com.walpro.autobuilder.persistence.FileContentStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

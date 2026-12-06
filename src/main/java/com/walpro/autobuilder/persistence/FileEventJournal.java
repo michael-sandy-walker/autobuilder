@@ -1,8 +1,10 @@
-package com.walpro.autobuilder.kernel.persistence;
+package com.walpro.autobuilder.persistence;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.kernel.event.EventEnvelope;
+import com.walpro.autobuilder.kernel.persistence.CommitResult;
+import com.walpro.autobuilder.kernel.persistence.EventJournal;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

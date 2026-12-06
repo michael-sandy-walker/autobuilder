@@ -18,10 +18,6 @@ class KernelBoundaryTest {
     private static final String KERNEL = "com.walpro.autobuilder.kernel.";
     private static final Pattern IMPORT = Pattern.compile("(?m)^\\h*import\\s+(?:static\\s+)?([\\w.*]+)\\s*;");
 
-    // T4-MB moves the journal codec and file adapter outside the kernel.
-    private static final Set<String> JACKSON_FILES = Set.of(
-            "kernel/persistence/FileEventJournal.java", "kernel/persistence/KernelPersistenceJson.java");
-
     // Remove an entry with its legacy caller when the owning slice crosses the capability boundary.
     private static final Set<String> APPLICATION_IMPORTS = Set.of(
             "agent/merge/MergeAgent.java -> " + KERNEL + "domain.mutation.MutationId",
@@ -35,7 +31,6 @@ class KernelBoundaryTest {
     @Test
     void productionSourceImportsRespectTheKernelAndCapabilityBoundaries() throws IOException {
         var violations = new ArrayList<String>();
-        var jacksonFiles = new TreeSet<String>();
         var applicationImports = new TreeSet<String>();
         try (var sources = Files.walk(SOURCES)) {
             for (Path source : sources.filter(path -> path.toString().endsWith(".java")).toList()) {
@@ -45,18 +40,19 @@ class KernelBoundaryTest {
                     String name = imports.group(1);
                     String edge = file + " -> " + name;
                     if (file.startsWith("kernel/")) {
-                        if (name.startsWith("com.fasterxml.jackson.")) jacksonFiles.add(file);
-                        else if (!name.startsWith("java.") && !name.startsWith(KERNEL)) violations.add(edge);
+                        if (!name.startsWith("java.") && !name.startsWith(KERNEL)) violations.add(edge);
                     } else if (file.startsWith("capability/api/")) {
                         if (!name.startsWith("java.") && !name.startsWith(KERNEL + "domain.")) violations.add(edge);
+                    } else if (file.startsWith("persistence/")) {
+                        if (!name.startsWith("java.") && !name.startsWith("com.fasterxml.jackson.")
+                                && !name.startsWith(KERNEL)) violations.add(edge);
                     } else if (!file.startsWith("capability/") && name.startsWith(KERNEL)) {
                         applicationImports.add(edge);
                     }
                 }
             }
         }
-        assertThat(violations).as("prohibited kernel or capability API imports").isEmpty();
-        assertThat(jacksonFiles).as("temporary kernel Jackson importers").containsExactlyInAnyOrderElementsOf(JACKSON_FILES);
+        assertThat(violations).as("prohibited kernel, capability API or storage adapter imports").isEmpty();
         assertThat(applicationImports).as("temporary application imports of kernel types")
                 .containsExactlyInAnyOrderElementsOf(APPLICATION_IMPORTS);
     }

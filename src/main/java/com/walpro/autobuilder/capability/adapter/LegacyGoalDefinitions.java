@@ -15,7 +15,7 @@ import com.walpro.autobuilder.kernel.domain.capability.*;
 import com.walpro.autobuilder.kernel.domain.evidence.Evidence;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceSubject;
-import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
+import com.walpro.autobuilder.persistence.FileEventJournal;
 import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.domain.authority.*;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceType;

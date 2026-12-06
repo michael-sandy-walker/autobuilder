@@ -12,7 +12,7 @@ import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
-import com.walpro.autobuilder.kernel.persistence.FileContentStore;
+import com.walpro.autobuilder.persistence.FileContentStore;
 import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
@@ -36,7 +36,7 @@ class LegacyJournalAcceptanceTest {
     @Test
     void cleanPackagePassCannotOverrideRejectionInTheJournal() throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
-        var report = com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson.createMapper()
+        var report = com.walpro.autobuilder.persistence.KernelPersistenceJson.createMapper()
                 .readValue(fixture.report().toFile(), LegacyEvaluationObserver.Observation.class);
         var packagePass = new LegacyEvaluationObserver.OriginatingGateObservation(
                 "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null,
@@ -136,7 +136,7 @@ class LegacyJournalAcceptanceTest {
     private static LegacyJournalContributors.Witness readWitness(
             LegacyCandidateObserver observations, LegacyMergeObserver.Staged staged) throws Exception {
         var evidence = observations.storageDirectory().resolve("merge-kernel-contributors-" + staged.id() + ".json");
-        return com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson.createMapper()
+        return com.walpro.autobuilder.persistence.KernelPersistenceJson.createMapper()
                 .readValue(evidence.toFile(), LegacyJournalContributors.Witness.class);
     }
 
@@ -391,7 +391,7 @@ class LegacyJournalAcceptanceTest {
             "boot-gate,true,false", "test-gate,true,false"})
     void replaysDirectGateMeasurementsBeforeAccepting(String gate, boolean passes, boolean matches) throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
-        var original = com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson.createMapper()
+        var original = com.walpro.autobuilder.persistence.KernelPersistenceJson.createMapper()
                 .readValue(fixture.report().toFile(), LegacyEvaluationObserver.Observation.class);
         var staged = Map.of("Ledger.txt",
                 com.walpro.autobuilder.util.HashingUtils.hashSha256(matches ? "candidate" : "another candidate"));

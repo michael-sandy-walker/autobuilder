@@ -64,9 +64,9 @@ import com.walpro.autobuilder.kernel.handler.integration.ResolveIntegrationHandl
 import com.walpro.autobuilder.kernel.handler.integration.VerifyIntegrationHandler;
 import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
 import com.walpro.autobuilder.kernel.persistence.CommitResult;
-import com.walpro.autobuilder.kernel.persistence.FileContentStore;
-import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
-import com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson;
+import com.walpro.autobuilder.persistence.FileContentStore;
+import com.walpro.autobuilder.persistence.FileEventJournal;
+import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.util.HashingUtils;
 import lombok.extern.slf4j.Slf4j;

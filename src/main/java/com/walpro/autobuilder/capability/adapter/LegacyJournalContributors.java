@@ -20,7 +20,7 @@ import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeRejected;
 import com.walpro.autobuilder.kernel.event.mutation.MutationEvaluationObserved;
 import com.walpro.autobuilder.kernel.invariant.artifact.ArtifactBaseVersions;
 import com.walpro.autobuilder.kernel.persistence.CommitResult;
-import com.walpro.autobuilder.kernel.persistence.FileContentStore;
+import com.walpro.autobuilder.persistence.FileContentStore;
 import com.walpro.autobuilder.kernel.state.KernelEventReducer;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.model.SubgoalMetadata;

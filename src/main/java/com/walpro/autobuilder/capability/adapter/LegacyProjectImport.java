@@ -29,8 +29,8 @@ import com.walpro.autobuilder.kernel.domain.goal.GoalStatus;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationProposal;
 import com.walpro.autobuilder.kernel.event.LegacyStateImported;
-import com.walpro.autobuilder.kernel.persistence.FileContentStore;
-import com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson;
+import com.walpro.autobuilder.persistence.FileContentStore;
+import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 
 import java.io.IOException;
 import java.nio.file.Files;

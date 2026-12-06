@@ -41,8 +41,8 @@ import com.walpro.autobuilder.kernel.handler.capability.CapabilityCommandHandler
 import com.walpro.autobuilder.kernel.handler.capability.CapabilityExecutionHandlers;
 import com.walpro.autobuilder.kernel.handler.mutation.ProposeMutationHandler;
 import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
-import com.walpro.autobuilder.kernel.persistence.FileContentStore;
-import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
+import com.walpro.autobuilder.persistence.FileContentStore;
+import com.walpro.autobuilder.persistence.FileEventJournal;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.util.HashingUtils;
 import lombok.extern.slf4j.Slf4j;

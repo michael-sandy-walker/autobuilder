@@ -25,7 +25,7 @@ import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.graph.merge.MergeActionRegistrar;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
-import com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson;
+import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.model.MergeTrace;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.io.TempDir;

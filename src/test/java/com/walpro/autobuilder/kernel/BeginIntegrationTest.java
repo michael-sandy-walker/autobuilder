@@ -42,8 +42,8 @@ import com.walpro.autobuilder.kernel.handler.integration.ReportIntegrationFailur
 import com.walpro.autobuilder.kernel.handler.integration.ResolveIntegrationHandler;
 import com.walpro.autobuilder.kernel.handler.integration.VerifyIntegrationHandler;
 import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
-import com.walpro.autobuilder.kernel.persistence.FileContentStore;
-import com.walpro.autobuilder.kernel.persistence.FileEventJournal;
+import com.walpro.autobuilder.persistence.FileContentStore;
+import com.walpro.autobuilder.persistence.FileEventJournal;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.kernel.verification.IntegrationReceiptVerifier;
 import org.junit.jupiter.api.Test;

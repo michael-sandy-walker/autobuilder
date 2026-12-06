@@ -11,8 +11,8 @@ import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
-import com.walpro.autobuilder.kernel.persistence.FileContentStore;
-import com.walpro.autobuilder.kernel.persistence.KernelPersistenceJson;
+import com.walpro.autobuilder.persistence.FileContentStore;
+import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.util.HashingUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;

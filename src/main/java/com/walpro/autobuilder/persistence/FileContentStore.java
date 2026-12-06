@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.kernel.persistence;
+package com.walpro.autobuilder.persistence;
 
 import com.walpro.autobuilder.kernel.domain.content.ContentDigest;
 import com.walpro.autobuilder.kernel.domain.content.ContentId;

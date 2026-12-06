@@ -142,7 +142,7 @@ class CycleExecutorTest {
         cycleExecutor.runCycle(baseContext("cycle-1"));
         cycleExecutor.runCycle(baseContext("cycle-2"));
 
-        var journal = new com.walpro.autobuilder.kernel.persistence.FileEventJournal(
+        var journal = new com.walpro.autobuilder.persistence.FileEventJournal(
                 project.resolve("meta/kernel/project-events.json"));
         var entries = journal.readAfter(0, 10);
         assertThat(entries).hasSize(2);

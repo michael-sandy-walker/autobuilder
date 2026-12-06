@@ -139,6 +139,7 @@ class KernelArtifactPublisherTest {
         var reopened = reopen();
         var reserved = reopened.view().state().integrations().values().iterator().next();
         assertThat(reserved.status()).isEqualTo(IntegrationStatus.IN_PROGRESS);
+        assertThat(publisher(reopened).hasUnverifiedPublication()).isTrue();
         assertThat(reopened.view().state().reservations()).hasSize(3);
         var oldRequest = request(reserved, oldRevisions);
         publisher(reopened).recover();
@@ -206,9 +207,11 @@ class KernelArtifactPublisherTest {
         var reopened = reopen();
         assertThat(reopened.view().state().integrations().values()).extracting(Integration::status)
                 .containsExactly(IntegrationStatus.APPLIED);
+        assertThat(publisher(reopened).hasUnverifiedPublication()).isTrue();
         publisher(reopened).recover();
         assertThat(reopened.view().state().integrations().values()).extracting(Integration::status)
                 .containsExactly(IntegrationStatus.VERIFIED);
+        assertThat(publisher(reopened).hasUnverifiedPublication()).isFalse();
         assertThat(CompileProbeWorkspace.inputDigests(live, roles)).isEqualTo(proof.inputs());
     }
 

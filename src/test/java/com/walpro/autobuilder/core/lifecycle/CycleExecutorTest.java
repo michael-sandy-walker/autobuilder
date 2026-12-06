@@ -434,6 +434,29 @@ class CycleExecutorTest {
     }
 
     @Test
+    void runCycle_defersTheWholeClosureAttemptWhileAPublicationIsUnverified() throws Exception {
+        stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
+        stubIdentityPipeline();
+        var publisher = mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "kernelPublisher", publisher);
+        when(publisher.hasUnverifiedPublication()).thenReturn(true, false);
+        when(subGoalFulfillmentHeuristic.decide(any()))
+                .thenReturn(SubGoalFulfillmentHeuristic.FulfillmentDecision.yes(0.9, "ok"));
+        GoalProgressApplicationResult applied = mock(GoalProgressApplicationResult.class);
+        when(goalPlannerService.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(applied);
+
+        cycleExecutor.runCycle(baseContext("cycle-1"));
+
+        verify(subGoalFulfillmentHeuristic, never()).decide(any());
+        verify(goalPlannerService, never()).graduateSubgoal(anyString(), any(), any());
+        verify(goalPlannerService, never()).applyGoalProgress(anyString(), eq(GoalProgressState.FULFILLED), any());
+
+        cycleExecutor.runCycle(baseContext("cycle-2"));
+
+        verify(goalPlannerService, times(1)).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any());
+    }
+
+    @Test
     void runCycle_whenSubgoalPromoted_setsCycleResultContinue() {
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
         stubIdentityPipeline();

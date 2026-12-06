@@ -58,6 +58,7 @@ public final class FileEventJournal implements EventJournal {
         if (batch.isEmpty()) {
             throw new IllegalArgumentException("Expected a non-empty event batch");
         }
+        batch.forEach(EventEnvelope::requireSupportedSchema);
 
         try {
             return withWriteLock(() -> append(commandId, expectedRevision, batch));
@@ -133,9 +134,15 @@ public final class FileEventJournal implements EventJournal {
         }
     }
 
-    /** The events of bytes read by {@link #readBytes}, so a caller can key work on exactly what it parsed. */
+    /**
+     * The events of bytes read by {@link #readBytes}, so a caller can key work on exactly what it parsed. Every read
+     * and append passes here, so an event schema this build does not read is refused before anything uses or rewrites it.
+     */
     public List<EventEnvelope> parse(byte[] bytes) throws IOException {
-        return bytes.length == 0 ? List.of() : json.readValue(bytes, EVENTS);
+        if (bytes.length == 0) return List.of();
+        List<EventEnvelope> events = json.readValue(bytes, EVENTS);
+        events.forEach(EventEnvelope::requireSupportedSchema);
+        return events;
     }
 
     private Optional<CommitResult.Duplicate> findCommand(List<EventEnvelope> events, UUID commandId) {

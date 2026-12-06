@@ -70,8 +70,10 @@ import java.util.Set;
 public final class KernelEventReducer {
 
     public KernelSnapshot apply(KernelSnapshot snapshot, EventEnvelope event) {
-        if (event.sequence() != snapshot.revision() + 1 || event.schemaVersion() != 1) {
-            throw new IllegalStateException("Unsupported event sequence or schema at " + event.sequence());
+        event.requireSupportedSchema();
+        if (event.sequence() != snapshot.revision() + 1) {
+            throw new IllegalStateException("Event sequence " + event.sequence() + " does not follow revision "
+                    + snapshot.revision());
         }
         if (!event.eventType().equals(event.payload().getClass().getSimpleName())) {
             throw new IllegalStateException("Event type does not match its payload");

@@ -25,8 +25,7 @@ class KernelBoundaryTest {
             "core/engine/AgentCapabilityExecutor.java -> " + KERNEL + "domain.capability.CapabilityResult",
             "core/engine/AgentCapabilityExecutor.java -> " + KERNEL + "domain.execution.ExecutionAttemptId",
             "core/engine/AgentCapabilityExecutor.java -> " + KERNEL + "domain.execution.InvocationId",
-            "core/engine/AgentCapabilityExecutor.java -> " + KERNEL + "domain.goal.GoalId",
-            "goal/GoalPlannerService.java -> " + KERNEL + "event.goal.GoalDispositionRecorded.Kind");
+            "core/engine/AgentCapabilityExecutor.java -> " + KERNEL + "domain.goal.GoalId");
 
     @Test
     void productionSourceImportsRespectTheKernelAndCapabilityBoundaries() throws IOException {

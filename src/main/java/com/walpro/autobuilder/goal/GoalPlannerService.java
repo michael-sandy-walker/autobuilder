@@ -16,7 +16,6 @@ import com.walpro.autobuilder.core.lifecycle.SignalType;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphState;
-import com.walpro.autobuilder.kernel.event.goal.GoalDispositionRecorded.Kind;
 import com.walpro.autobuilder.model.GoalProgressState;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -307,7 +306,7 @@ public class GoalPlannerService {
     public String landIntent(String inputId, String intent, List<String> criteria) {
         GoalEntity root = getRootGoal();
         if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
-            if (!recordGoalDisposition(root, Kind.REOPENED, List.of(), "New project input")) {
+            if (!recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New project input")) {
                 root.setStatus(GoalStatus.ACTIVE);
                 root.setCompleted(null);
                 root.setGivenUp(null);
@@ -417,7 +416,7 @@ public class GoalPlannerService {
             if (g.getMetadata() == null || !inputId.equals(g.getMetadata().get("inputId"))) continue;
             carried.addAll(acceptanceCriteriaOf(g));
             if (g.getStatus() == GoalStatus.ACTIVE || g.getStatus() == GoalStatus.COMPLETED) {
-                if (!recordGoalDisposition(g, Kind.SUBSUMED, List.of(), "its import was cancelled")) {
+                if (!recordGoalDisposition(g, GoalDisposition.SUBSUMED, List.of(), "its import was cancelled")) {
                     g.setStatus(GoalStatus.SUBSUMED);
                     g.setResolution("its import was cancelled");
                 }
@@ -444,7 +443,7 @@ public class GoalPlannerService {
     public String addDecidedWork(String description, String inputId, String conflictId) {
         GoalEntity root = getRootGoal();
         if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
-            if (!recordGoalDisposition(root, Kind.REOPENED, List.of(), "New decided work")) {
+            if (!recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New decided work")) {
                 root.setStatus(GoalStatus.ACTIVE);
                 root.setCompleted(null);
                 root.setGivenUp(null);
@@ -852,7 +851,7 @@ public class GoalPlannerService {
         int touched = 0;
         for (GoalEntity g : goalMap.values()) {
             if (g.getType() != GoalType.SUBGOAL || g.getStatus() != GoalStatus.ACTIVE) continue;
-            recordGoalDisposition(g, Kind.REGROUNDED, List.of(), reason);
+            recordGoalDisposition(g, GoalDisposition.REGROUNDED, List.of(), reason);
             if (g.getMetadata() == null) continue;
             boolean changed = false;
             Object banks = g.getMetadata().get("criteriaPassStatus");
@@ -1585,7 +1584,7 @@ public class GoalPlannerService {
         }
         if (journalGoals == null || followUp.isEmpty()) return Optional.empty();
         return Optional.of(transitionToSubsumed(graduating, "Remaining criteria transferred to graduation follow-ups",
-                SubsumptionReason.COVERED, Kind.GRADUATED, followUp));
+                SubsumptionReason.COVERED, GoalDisposition.GRADUATED, followUp));
     }
 
     
@@ -2427,7 +2426,7 @@ public class GoalPlannerService {
             return List.of();
         }
         transitionToSubsumed(g, "unmet criteria divided into per-criterion subgoals " + childIds,
-                SubsumptionReason.COVERED, Kind.DELEGATED, childIds);
+                SubsumptionReason.COVERED, GoalDisposition.DELEGATED, childIds);
         log.info("T2-EJ: divided {} unmet criteria of {} into {} per-criterion subgoals {} (original SUBSUMED)",
                 distinct.size(), exhaustedGoalId, childIds.size(), childIds);
         return childIds;
@@ -3368,12 +3367,12 @@ public class GoalPlannerService {
      */
     private GoalProgressApplicationResult transitionToSubsumed(GoalEntity g, String resolution,
                                                                 SubsumptionReason subsumptionReason) {
-        return transitionToSubsumed(g, resolution, subsumptionReason, Kind.SUBSUMED, List.of());
+        return transitionToSubsumed(g, resolution, subsumptionReason, GoalDisposition.SUBSUMED, List.of());
     }
 
     private GoalProgressApplicationResult transitionToSubsumed(GoalEntity g, String resolution,
                                                                 SubsumptionReason subsumptionReason,
-                                                                Kind kind, List<String> followUp) {
+                                                                GoalDisposition kind, List<String> followUp) {
         String goalId = g.getId();
         String beforeCurrentSubGoalId = currentSubGoalId;
         GoalStatus rootBefore = (rootGoalId != null && goalMap.get(rootGoalId) != null)
@@ -3408,7 +3407,7 @@ public class GoalPlannerService {
                 ? goalMap.get(rootGoalId).getStatus()
                 : null;
         boolean rootAutoCompleted = (rootBefore == GoalStatus.ACTIVE && rootAfter == GoalStatus.COMPLETED);
-        boolean advanced = kind == Kind.GRADUATED && !Objects.equals(beforeCurrentSubGoalId, currentSubGoalId);
+        boolean advanced = kind == GoalDisposition.GRADUATED && !Objects.equals(beforeCurrentSubGoalId, currentSubGoalId);
         return new GoalProgressApplicationResult(goalId, advanced,
                 beforeCurrentSubGoalId, currentSubGoalId, rootAutoCompleted);
     }
@@ -3525,7 +3524,7 @@ public class GoalPlannerService {
      *
      * @return false when there is no journal, and the caller writes the status itself
      */
-    private boolean recordGoalDisposition(GoalEntity goal, Kind kind, List<String> followUp, String rationale) {
+    private boolean recordGoalDisposition(GoalEntity goal, GoalDisposition kind, List<String> followUp, String rationale) {
         if (journalGoals == null) return false;
         try {
             publishGoalDefinitions();
@@ -3634,7 +3633,7 @@ public class GoalPlannerService {
         int guard = 0;
         while (cursor != null && guard++ < 64) {
             if (cursor.getStatus() != GoalStatus.ACTIVE) {
-                if (recordGoalDisposition(cursor, Kind.REOPENED, List.of(), "Goal reactivated")) {
+                if (recordGoalDisposition(cursor, GoalDisposition.REOPENED, List.of(), "Goal reactivated")) {
                     clearCriteriaBankAfterRefutation(cursor.getId());
                 } else {
                     cursor.setStatus(GoalStatus.ACTIVE);
@@ -3684,7 +3683,7 @@ public class GoalPlannerService {
         // A legacy criteria bank alone cannot account for a required goal in the journal.
         boolean legacySubsumption = journalGoals == null && g.getType() == GoalType.SUBGOAL
                 && allCriteriaDefinedAndBanked(id);
-        if (recordGoalDisposition(g, Kind.ABANDONED, List.of(), resolution)) {
+        if (recordGoalDisposition(g, GoalDisposition.ABANDONED, List.of(), resolution)) {
             persist();
         } else {
             markGoalStatus(id, goal -> {
@@ -5351,7 +5350,7 @@ public class GoalPlannerService {
             if (check.passes()) continue;
             Object prior = sg.getMetadata().get("closureEdgeReopens");
             if (prior instanceof Number n && n.intValue() >= 1) continue;
-            if (!recordGoalDisposition(sg, Kind.REOPENED, List.of(), check.reason())) {
+            if (!recordGoalDisposition(sg, GoalDisposition.REOPENED, List.of(), check.reason())) {
                 sg.setStatus(GoalStatus.ACTIVE);
                 sg.setCompleted(null);
                 sg.setGivenUp(null);
@@ -5406,7 +5405,7 @@ public class GoalPlannerService {
             if (!atGiveUp.worseThan(now)) continue;
             if (getGoalMetadataInt(sg, SUITE_MOVED_REOPENS) >= 1) continue;
             if (checkSubgoalClosure(sg).passes()) continue;
-            if (!recordGoalDisposition(sg, Kind.REOPENED, List.of(), "The published suite has improved")) {
+            if (!recordGoalDisposition(sg, GoalDisposition.REOPENED, List.of(), "The published suite has improved")) {
                 sg.setStatus(GoalStatus.ACTIVE);
                 sg.setGivenUp(null);
             }
@@ -5725,7 +5724,7 @@ public class GoalPlannerService {
                 dropped++;
                 log.info("coverage-review: [{}] was let go with the objective met -- not reopened: {}", twin.getId(), desc);
             } else { // COMPLETED or SUBSUMED — contradicted by the re-detected gap
-                if (!recordGoalDisposition(twin, Kind.REOPENED, List.of(), desc)) {
+                if (!recordGoalDisposition(twin, GoalDisposition.REOPENED, List.of(), desc)) {
                     twin.setStatus(GoalStatus.ACTIVE);
                     twin.setCompleted(null);
                     twin.setGivenUp(null);
@@ -5766,7 +5765,7 @@ public class GoalPlannerService {
 
         // Reactivate root if it reached a terminal state so the loop can resume
         if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
-            if (!recordGoalDisposition(root, Kind.REOPENED, List.of(), "Coverage review found remaining work")) {
+            if (!recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "Coverage review found remaining work")) {
                 root.setStatus(GoalStatus.ACTIVE);
                 root.setCompleted(null);
                 root.setGivenUp(null);
@@ -5822,7 +5821,7 @@ public class GoalPlannerService {
 
     /** Reopens a given-up gate item under the gate's current observation; returns its reopen count. */
     private int reopenForGateObservation(GoalEntity g, String observation) {
-        if (!recordGoalDisposition(g, Kind.REOPENED, List.of(), observation)) {
+        if (!recordGoalDisposition(g, GoalDisposition.REOPENED, List.of(), observation)) {
             g.setStatus(GoalStatus.ACTIVE);
             g.setGivenUp(null);
             g.setCompleted(null);

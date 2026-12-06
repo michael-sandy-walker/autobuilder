@@ -184,8 +184,16 @@ public final class LegacyGoalDefinitions {
         });
     }
 
-    public void recordDisposition(String legacyId, GoalDispositionRecorded.Kind kind,
+    public void recordDisposition(String legacyId, com.walpro.autobuilder.goal.GoalDisposition decision,
                                   Collection<String> followUp, String rationale) throws IOException {
+        var kind = switch (decision) {
+            case DELEGATED -> GoalDispositionRecorded.Kind.DELEGATED;
+            case GRADUATED -> GoalDispositionRecorded.Kind.GRADUATED;
+            case SUBSUMED -> GoalDispositionRecorded.Kind.SUBSUMED;
+            case ABANDONED -> GoalDispositionRecorded.Kind.ABANDONED;
+            case REOPENED -> GoalDispositionRecorded.Kind.REOPENED;
+            case REGROUNDED -> GoalDispositionRecorded.Kind.REGROUNDED;
+        };
         var journal = project.journal();
         journal.withWriteLock(() -> {
             var session = session(journal);

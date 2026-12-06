@@ -13,7 +13,9 @@ import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.LegacyStateImported;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.kernel.event.goal.GoalDefinitionChanged;
-import com.walpro.autobuilder.kernel.event.goal.GoalDispositionRecorded;
+import com.walpro.autobuilder.kernel.event.goal.GoalActivated;
+import com.walpro.autobuilder.kernel.event.goal.GoalFailed;
+import com.walpro.autobuilder.kernel.event.goal.GoalSubsumed;
 import com.walpro.autobuilder.kernel.event.goal.GoalFulfilled;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationCompleted;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyLiveChangeObserved;
@@ -91,8 +93,12 @@ record LegacyJournalView(
                 case IntegrationCompleted completed -> apply(revisions, state.integrations()
                         .get(completed.proof().receipt().integrationId()).proposal().changes());
                 case GoalDefinitionChanged definition -> goalSources.put(definition.goal().id(), definition.sourceReference());
-                case GoalDispositionRecorded disposition -> goalTransitions.put(disposition.goalId(),
-                        new GoalTransition(event.occurredAt(), disposition.rationale()));
+                case GoalActivated activated -> goalTransitions.put(activated.goalId(),
+                        new GoalTransition(event.occurredAt(), activated.reason()));
+                case GoalFailed failed -> goalTransitions.put(failed.goalId(),
+                        new GoalTransition(event.occurredAt(), failed.reason()));
+                case GoalSubsumed subsumed -> goalTransitions.put(subsumed.goalId(),
+                        new GoalTransition(event.occurredAt(), subsumed.reason()));
                 case GoalFulfilled fulfilled -> goalTransitions.put(fulfilled.fulfillment().goalId(),
                         new GoalTransition(fulfilled.fulfillment().fulfilledAt(), fulfilled.fulfillment().summary()));
                 default -> { }

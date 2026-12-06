@@ -23,7 +23,10 @@ import com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus;
 import com.walpro.autobuilder.kernel.event.evidence.EvidenceRecorded;
 import com.walpro.autobuilder.kernel.event.goal.CriterionAssessed;
 import com.walpro.autobuilder.kernel.event.goal.CriterionAssessmentSuperseded;
+import com.walpro.autobuilder.kernel.event.goal.GoalActivated;
 import com.walpro.autobuilder.kernel.event.goal.GoalDefinitionChanged;
+import com.walpro.autobuilder.kernel.event.goal.GoalFailed;
+import com.walpro.autobuilder.kernel.event.goal.GoalSubsumed;
 import com.walpro.autobuilder.kernel.event.goal.GoalDispositionRecorded;
 import com.walpro.autobuilder.kernel.event.goal.GoalFulfilled;
 import com.walpro.autobuilder.kernel.event.DomainEvent;
@@ -78,8 +81,8 @@ public final class GoalCommandHandlers {
         var staleClosure = previous;
         // A fulfilled parent relied on the fulfilled status of each required child.
         while (staleClosure != null && staleClosure.status() == GoalStatus.FULFILLED) {
-            events.add(new GoalDispositionRecorded(staleClosure.id(), GoalDispositionRecorded.Kind.REOPENED,
-                    Set.of(), "A required goal definition changed"));
+            events.addAll(transition(staleClosure.status(), new GoalDispositionRecorded(staleClosure.id(),
+                    GoalDispositionRecorded.Kind.REOPENED, Set.of(), "A required goal definition changed")));
             var child = staleClosure.id();
             staleClosure = staleClosure.parentGoalId()
                     .filter(id -> snapshot.goalRelationships().contains(
@@ -129,7 +132,22 @@ public final class GoalCommandHandlers {
         if (GoalLifecycle.afterDisposition(goal.status(), disposition.kind()).isEmpty()) {
             return Rejected.of(RejectionCode.INVALID_STATE_TRANSITION);
         }
-        return Accepted.of(disposition);
+        return new Accepted(transition(goal.status(), disposition));
+    }
+
+    /** The disposition, followed by the status event when it moves the goal; a re-entry keeps its status. */
+    private static List<DomainEvent> transition(GoalStatus from, GoalDispositionRecorded disposition) {
+        var to = disposition.kind().resultingStatus();
+        if (to == from) return List.of(disposition);
+        var id = disposition.goalId();
+        var reason = disposition.rationale();
+        DomainEvent moved = switch (to) {
+            case ACTIVE -> new GoalActivated(id, reason);
+            case FAILED -> new GoalFailed(id, Set.of(), reason);
+            case SUBSUMED -> new GoalSubsumed(id, reason);
+            default -> throw new IllegalStateException("No disposition leads to " + to);
+        };
+        return List.of(disposition, moved);
     }
 
     private static KernelDecision fulfill(FulfillGoal command, KernelSnapshot snapshot, DecisionContext context) {

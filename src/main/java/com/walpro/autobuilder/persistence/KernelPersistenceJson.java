@@ -40,6 +40,9 @@ import com.walpro.autobuilder.kernel.event.execution.ExecutionRequested;
 import com.walpro.autobuilder.kernel.event.execution.ExecutionStarted;
 import com.walpro.autobuilder.kernel.event.execution.ExecutionCompleted;
 import com.walpro.autobuilder.kernel.event.goal.GoalFulfilled;
+import com.walpro.autobuilder.kernel.event.goal.GoalActivated;
+import com.walpro.autobuilder.kernel.event.goal.GoalFailed;
+import com.walpro.autobuilder.kernel.event.goal.GoalSubsumed;
 import com.walpro.autobuilder.kernel.event.goal.CriterionAssessed;
 import com.walpro.autobuilder.kernel.event.goal.CriterionAssessmentSuperseded;
 import com.walpro.autobuilder.kernel.event.evidence.EvidenceRecorded;
@@ -101,6 +104,9 @@ public final class KernelPersistenceJson {
             @JsonSubTypes.Type(value = GoalDefinitionChanged.class, name = "GoalDefinitionChanged"),
             @JsonSubTypes.Type(value = GoalDispositionRecorded.class, name = "GoalDispositionRecorded"),
             @JsonSubTypes.Type(value = GoalFulfilled.class, name = "GoalFulfilled"),
+            @JsonSubTypes.Type(value = GoalActivated.class, name = "GoalActivated"),
+            @JsonSubTypes.Type(value = GoalFailed.class, name = "GoalFailed"),
+            @JsonSubTypes.Type(value = GoalSubsumed.class, name = "GoalSubsumed"),
             @JsonSubTypes.Type(value = CriterionAssessed.class, name = "CriterionAssessed"),
             @JsonSubTypes.Type(value = CriterionAssessmentSuperseded.class, name = "CriterionAssessmentSuperseded"),
             @JsonSubTypes.Type(value = EvidenceRecorded.class, name = "EvidenceRecorded"),

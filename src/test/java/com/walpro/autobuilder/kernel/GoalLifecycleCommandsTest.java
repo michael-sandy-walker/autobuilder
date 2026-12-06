@@ -11,6 +11,7 @@ import com.walpro.autobuilder.kernel.domain.capability.*;
 import com.walpro.autobuilder.kernel.domain.evidence.*;
 import com.walpro.autobuilder.kernel.domain.goal.*;
 import com.walpro.autobuilder.kernel.domain.policy.RegisteredPolicyEngine;
+import com.walpro.autobuilder.kernel.event.EventEnvelope;
 import com.walpro.autobuilder.kernel.event.goal.GoalDispositionRecorded;
 import com.walpro.autobuilder.kernel.handler.goal.GoalCommandHandlers;
 import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
@@ -125,6 +126,35 @@ class GoalLifecycleCommandsTest {
                 .isInstanceOf(SubmissionResult.Committed.class);
         assertThat(dispose(kernel, child, GoalDispositionRecorded.Kind.SUBSUMED, Set.of()))
                 .isInstanceOf(SubmissionResult.Denied.class);
+    }
+
+    @Test
+    void aDispositionThatMovesAGoalJournalsItsStatusEventAndAReEntryJournalsNone() throws Exception {
+        var kernel = kernel();
+        var root = GoalId.random();
+        var child = GoalId.random();
+        define(kernel, root, null, criterion(CriterionId.random(), "root requirement"));
+        define(kernel, child, root, criterion(CriterionId.random(), "child requirement"));
+
+        assertThat(dispose(kernel, child, GoalDispositionRecorded.Kind.REGROUNDED, Set.of()))
+                .isInstanceOfSatisfying(SubmissionResult.Committed.class, committed ->
+                        assertThat(committed.events()).extracting(EventEnvelope::eventType)
+                                .containsExactly("GoalDispositionRecorded"));
+        assertThat(dispose(kernel, child, GoalDispositionRecorded.Kind.ABANDONED, Set.of()))
+                .isInstanceOfSatisfying(SubmissionResult.Committed.class, committed ->
+                        assertThat(committed.events()).extracting(EventEnvelope::eventType)
+                                .containsExactly("GoalDispositionRecorded", "GoalFailed"));
+        assertThat(kernel().snapshot().goals().get(child).status()).isEqualTo(GoalStatus.FAILED);
+        assertThat(dispose(kernel, child, GoalDispositionRecorded.Kind.REOPENED, Set.of()))
+                .isInstanceOfSatisfying(SubmissionResult.Committed.class, committed ->
+                        assertThat(committed.events()).extracting(EventEnvelope::eventType)
+                                .containsExactly("GoalDispositionRecorded", "GoalActivated"));
+        assertThat(kernel().snapshot().goals().get(child).status()).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(dispose(kernel, child, GoalDispositionRecorded.Kind.SUBSUMED, Set.of()))
+                .isInstanceOfSatisfying(SubmissionResult.Committed.class, committed ->
+                        assertThat(committed.events()).extracting(EventEnvelope::eventType)
+                                .containsExactly("GoalDispositionRecorded", "GoalSubsumed"));
+        assertThat(kernel().snapshot().goals().get(child).status()).isEqualTo(GoalStatus.SUBSUMED);
     }
 
     private SubmissionResult dispose(KernelSubmissionService kernel, GoalId goal, GoalDispositionRecorded.Kind kind,

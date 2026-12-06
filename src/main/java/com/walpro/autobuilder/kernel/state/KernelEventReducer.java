@@ -32,6 +32,9 @@ import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
 import com.walpro.autobuilder.kernel.event.goal.GoalDefinitionChanged;
 import com.walpro.autobuilder.kernel.event.goal.GoalDispositionRecorded;
 import com.walpro.autobuilder.kernel.event.goal.GoalFulfilled;
+import com.walpro.autobuilder.kernel.event.goal.GoalActivated;
+import com.walpro.autobuilder.kernel.event.goal.GoalFailed;
+import com.walpro.autobuilder.kernel.event.goal.GoalSubsumed;
 import com.walpro.autobuilder.kernel.event.goal.CriterionAssessed;
 import com.walpro.autobuilder.kernel.event.goal.CriterionAssessmentSuperseded;
 import com.walpro.autobuilder.kernel.domain.goal.CriterionAssessment;
@@ -229,6 +232,9 @@ public final class KernelEventReducer {
             case GoalDispositionRecorded disposition -> {
                 return disposeGoal(snapshot, event.sequence(), disposition);
             }
+            case GoalActivated activated -> goals = withStatus(goals, activated.goalId(), GoalStatus.ACTIVE);
+            case GoalFailed failed -> goals = withStatus(goals, failed.goalId(), GoalStatus.FAILED);
+            case GoalSubsumed subsumed -> goals = withStatus(goals, subsumed.goalId(), GoalStatus.SUBSUMED);
             case MutationProposed proposed -> {
                 mutations = new HashMap<>(mutations);
                 var proposal = proposed.proposal();
@@ -309,12 +315,20 @@ public final class KernelEventReducer {
                 snapshot.authorityGrants(), snapshot.activePolicies());
     }
 
+    private static Map<GoalId, Goal> withStatus(Map<GoalId, Goal> goals, GoalId id, GoalStatus status) {
+        var changed = new HashMap<>(goals);
+        changed.compute(id, (ignored, goal) -> {
+            if (goal == null) throw new IllegalStateException("Status change for an unknown goal");
+            return goal.withStatus(status);
+        });
+        return changed;
+    }
+
     private KernelSnapshot disposeGoal(KernelSnapshot snapshot, long revision, GoalDispositionRecorded disposition) {
         var goals = new HashMap<>(snapshot.goals());
         var goal = goals.get(disposition.goalId());
         var relationships = new HashSet<>(snapshot.goalRelationships());
         var assessments = snapshot.assessments();
-        goals.put(goal.id(), goal.withStatus(disposition.kind().resultingStatus()));
         switch (disposition.kind()) {
             case DELEGATED, GRADUATED -> disposition.followUp().forEach(id ->
                     relationships.add(new GoalRelationship(goal.id(), id, GoalRelationshipType.REFINES)));

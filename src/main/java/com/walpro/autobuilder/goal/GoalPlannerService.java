@@ -2266,8 +2266,8 @@ public class GoalPlannerService {
         subGoal.setMetadata(subGoalMeta);
         subGoal.setKind(kind);
 
-        // In-memory index only
         goalMap.put(id, subGoal);
+        admitNewGoal(id);
 
         // ensure parent attempt exists first (so child can link to it)
         ensureAttemptIdsFor(parentId);
@@ -2290,6 +2290,19 @@ public class GoalPlannerService {
             goalGraphService.setParent(subGoal.getId(), parentId);
         } catch (HttpServerErrorException e) { // ignore server error exceptions for now TODO: think about a potential delay or something else
             log.debug("Neo4j save failed temporarily for goal {} (ignoring for now): {}", subGoal.getId(), e.getMessage());
+        }
+    }
+
+    /**
+     * Every goal creation passes here: the journal admits the new goal before GoalStack or the graph record it.
+     * A refused goal is taken out again, so it never existed.
+     */
+    private void admitNewGoal(String id) {
+        try {
+            publishGoalDefinitions();
+        } catch (IOException | RuntimeException e) {
+            goalMap.remove(id);
+            throw new IllegalStateException("The journal refused new goal " + id, e);
         }
     }
 

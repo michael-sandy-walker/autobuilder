@@ -521,6 +521,36 @@ class LegacyProjectKernelTest {
                 .isEqualTo(com.walpro.autobuilder.kernel.domain.goal.GoalStatus.FULFILLED);
     }
 
+    @Test
+    void aGoalAnyCreatorAddsIsInTheJournalAsSoonAsItIsCreated() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        var kernel = newKernel();
+        var planner = planner(files, new LegacyGoalDefinitions(kernel));
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
+
+        // The shape a gate uses for a repair item: added at the root and made current, outside any planning wave.
+        planner.addSubGoal("gate-item", "Fix the compile error in Ledger.java", true);
+
+        assertThat(newKernel().view().goalSources().values()).contains("gate-item");
+    }
+
+    @Test
+    void aGoalTheJournalRefusesIsNotCreated() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        var definitions = mock(LegacyGoalDefinitions.class);
+        org.mockito.Mockito.doThrow(new java.io.IOException("refused")).when(definitions)
+                .synchronize(org.mockito.ArgumentMatchers.any());
+        var planner = planner(files, definitions);
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+
+        assertThatThrownBy(() -> planner.addSubGoal("refused", "Fix the compile error in Ledger.java", true))
+                .hasMessageContaining("refused");
+        assertThat(planner.getGoalById("refused")).isNull();
+        assertThat(planner.getCurrentSubGoalId()).isNotEqualTo("refused");
+        assertThat(Files.readString(project.resolve("meta/GoalStack.json"))).doesNotContain("\"refused\"");
+    }
+
     private GoalPlannerService planner(FileService files, LegacyGoalDefinitions definitions) throws Exception {
         var planner = new GoalPlannerService(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
         var verifier = mock(CriteriaVerificationService.class);

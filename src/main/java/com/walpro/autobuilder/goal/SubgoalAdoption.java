@@ -17,7 +17,8 @@ import java.util.stream.Collectors;
 
 /**
  * Takes up the subgoals a planner proposes: drops the ones the plan already holds or keeps failing at, adds the
- * rest in the proposed order, and admits the wave to the journal before returning.
+ * rest in the proposed order, and publishes the wave's criteria to the journal before returning (each goal itself is
+ * admitted when it is created).
  */
 @Slf4j
 @Component
@@ -135,7 +136,7 @@ public class SubgoalAdoption {
         try {
             goals.publishGoalDefinitions();
         } catch (IOException e) {
-            throw new UncheckedIOException("The journal refused the adopted subgoals", e);
+            throw new UncheckedIOException("The journal refused the adopted subgoals' criteria", e);
         }
     }
 

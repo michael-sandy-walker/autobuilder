@@ -48,7 +48,7 @@ class CandidateManifestCaptureTest {
         var reopened = new CandidateManifestCapture(reopenedStore);
         assertThat(reopened.capture(project, before, after, author, Instant.EPOCH)).contains(manifest);
         assertThat(reopened.capture(project, before, original, author, Instant.EPOCH)).isEmpty();
-        try (var stored = reopenedStore.retrieve(edit.candidate().content().id())) {
+        try (var stored = reopenedStore.retrieve(edit.candidate().content())) {
             assertThat(stored.readAllBytes()).containsExactly(bytes);
         }
     }

@@ -3,7 +3,7 @@ package com.walpro.autobuilder.persistence;
 import com.walpro.autobuilder.kernel.domain.content.ContentDigest;
 import com.walpro.autobuilder.kernel.domain.content.ContentId;
 import com.walpro.autobuilder.kernel.domain.content.ContentReference;
-import com.walpro.autobuilder.kernel.port.ContentStore;
+import com.walpro.autobuilder.kernel.persistence.ArtifactStore;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -22,7 +22,7 @@ import static java.nio.file.StandardOpenOption.READ;
 import static java.nio.file.StandardOpenOption.WRITE;
 
 /** Stores exact payload bytes under their SHA-256 identity. */
-public final class FileContentStore implements ContentStore {
+public final class FileContentStore implements ArtifactStore {
 
     private final Path directory;
 
@@ -57,7 +57,8 @@ public final class FileContentStore implements ContentStore {
     }
 
     @Override
-    public InputStream retrieve(ContentId id) {
+    public InputStream retrieve(ContentReference reference) {
+        var id = reference.id();
         try {
             return Files.newInputStream(path(id));
         } catch (IOException e) {
@@ -66,8 +67,8 @@ public final class FileContentStore implements ContentStore {
     }
 
     @Override
-    public boolean exists(ContentId id) {
-        return Files.isRegularFile(path(id));
+    public boolean exists(ContentReference reference) {
+        return Files.isRegularFile(path(reference.id()));
     }
 
     private Path path(ContentId id) {

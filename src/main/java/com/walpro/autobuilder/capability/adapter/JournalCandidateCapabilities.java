@@ -90,7 +90,7 @@ public final class JournalCandidateCapabilities {
         }
         if (command instanceof Certify certify && certify.report() != null && certify.report().payload() != null) {
             var report = certify.report().payload();
-            try (var bytes = project.contentStore().retrieve(report.id())) {
+            try (var bytes = project.contentStore().retrieve(report)) {
                 if (!HashingUtils.hashBytesSha256(bytes.readAllBytes()).equals(report.digest().value())) {
                     throw new IOException("Certification report does not match its stored content");
                 }

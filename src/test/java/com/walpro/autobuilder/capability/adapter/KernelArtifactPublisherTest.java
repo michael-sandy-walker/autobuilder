@@ -11,13 +11,12 @@ import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalType;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
-import com.walpro.autobuilder.kernel.domain.content.ContentId;
 import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 import com.walpro.autobuilder.kernel.domain.integration.Integration;
 import com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus;
 import com.walpro.autobuilder.persistence.FileEventJournal;
 import com.walpro.autobuilder.persistence.KernelPersistenceJson;
-import com.walpro.autobuilder.kernel.port.ContentStore;
+import com.walpro.autobuilder.kernel.persistence.ArtifactStore;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.util.HashingUtils;
 import org.junit.jupiter.api.BeforeEach;
@@ -200,18 +199,18 @@ class KernelArtifactPublisherTest {
             var view = project.view();
             var integration = view.state().integrations().values().iterator().next();
             var store = project.contentStore();
-            ContentStore stopAtSecondWrite = new ContentStore() {
+            ArtifactStore stopAtSecondWrite = new ArtifactStore() {
                 public ContentReference store(InputStream content, String mediaType) {
                     return store.store(content, mediaType);
                 }
 
-                public InputStream retrieve(ContentId id) {
-                    if (id.value().value().equals(HashingUtils.hashSha256("added"))) Runtime.getRuntime().halt(86);
-                    return store.retrieve(id);
+                public InputStream retrieve(ContentReference reference) {
+                    if (reference.digest().value().equals(HashingUtils.hashSha256("added"))) Runtime.getRuntime().halt(86);
+                    return store.retrieve(reference);
                 }
 
-                public boolean exists(ContentId id) {
-                    return store.exists(id);
+                public boolean exists(ContentReference reference) {
+                    return store.exists(reference);
                 }
             };
             new FencedTreePublisher(root.resolve("output"), project.journal(),

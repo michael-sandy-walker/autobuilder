@@ -56,10 +56,10 @@ class LegacyCandidateObserverTest {
         var baseline = observation.baseRevisions().get("edit.txt");
         assertThat(baseline.reference()).isEqualTo(edit.base());
         var content = new FileContentStore(project.resolve("meta/kernel-shadow/content"));
-        try (var stream = content.retrieve(baseline.content().id())) {
+        try (var stream = content.retrieve(baseline.content())) {
             assertThat(stream.readAllBytes()).containsExactly("before\r\n".getBytes(UTF_8));
         }
-        try (var stream = content.retrieve(edit.candidate().content().id())) {
+        try (var stream = content.retrieve(edit.candidate().content())) {
             assertThat(stream.readAllBytes()).containsExactly("after\n".getBytes(UTF_8));
         }
     }

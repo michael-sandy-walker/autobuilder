@@ -5,8 +5,9 @@ import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 import java.io.InputStream;
 
 /**
- * Prototype storage port for artifact bytes addressed by content reference.
- * The versioned domain identity of an artifact lives in the artifact model.
+ * Project storage port for artifact and evidence bytes. Writes return a
+ * content reference that callers use for lookup. Artifact identity and
+ * version belong to the artifact model.
  */
 public interface ArtifactStore {
 

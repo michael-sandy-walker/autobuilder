@@ -19,6 +19,7 @@ import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 import com.walpro.autobuilder.persistence.FileContentStore;
+import com.walpro.autobuilder.kernel.persistence.ArtifactStore;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -283,7 +284,7 @@ public class LegacyEvaluationObserver {
     }
 
     private boolean matchesInputs(
-            LegacyCandidateObserver.Observation candidate, CycleContextData context, FileContentStore store
+            LegacyCandidateObserver.Observation candidate, CycleContextData context, ArtifactStore store
     ) throws IOException {
         var diff = context.projectDiff();
         if (diff == null || diff.changedFiles() == null || diff.deletedPaths() == null) {
@@ -312,7 +313,7 @@ public class LegacyEvaluationObserver {
         }
         for (var write : writes.entrySet()) {
             var path = write.getKey();
-            try (var content = store.retrieve(write.getValue().id())) {
+            try (var content = store.retrieve(write.getValue())) {
                 byte[] expected = content.readAllBytes();
                 if (!Arrays.equals(expected, diff.changedFiles().get(path).getBytes(UTF_8))
                         || candidates.readFile(output, path).filter(bytes -> Arrays.equals(expected, bytes)).isEmpty()) {

@@ -380,8 +380,8 @@ class MergeAgentDeletionMergePathTest {
         assertThat(manifest.contributions().get(deferred).deletions()).containsExactly(REPO_PATH);
         var store = new FileContentStore(tempDir.resolve("meta/kernel-shadow/content"));
         for (String cycle : List.of(deferred, current)) {
-            var id = manifest.contributions().get(cycle).writes().get(STORE_PATH).id();
-            try (var contents = store.retrieve(id)) {
+            var reference = manifest.contributions().get(cycle).writes().get(STORE_PATH);
+            try (var contents = store.retrieve(reference)) {
                 assertThat(contents.readAllBytes()).isEqualTo(Files.readAllBytes(tempDir.resolve("mutations/" + cycle).resolve(STORE_PATH)));
             }
         }

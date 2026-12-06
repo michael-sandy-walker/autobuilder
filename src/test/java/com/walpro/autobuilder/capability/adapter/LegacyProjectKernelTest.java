@@ -134,7 +134,7 @@ class LegacyProjectKernelTest {
         var journalA = kernelA.journal();
         byte[] journalBytesA = journalA.readBytes();
         var importA = (LegacyStateImported) journalA.readAfter(1, 1).getFirst().payload();
-        var ledgerA = importA.baseline().get("Ledger.txt").content().id();
+        var ledgerA = importA.baseline().get("Ledger.txt").content();
 
         var filesB = new FileService(other.toString(), new ObjectMapper());
         filesB.writeFile("output/Ledger.txt", "project b");
@@ -147,7 +147,7 @@ class LegacyProjectKernelTest {
                     assertThat(event.projectId()).isNotEqualTo(kernelA.projectId());
                 });
         var importB = (LegacyStateImported) journalB.readAfter(1, 1).getFirst().payload();
-        var ledgerB = importB.baseline().get("Ledger.txt").content().id();
+        var ledgerB = importB.baseline().get("Ledger.txt").content();
 
         var reopenedA = legacyKernel(new FileService(project.toString(), new ObjectMapper()));
         assertThat(reopenedA.open("root", "Keep a balanced ledger", goals)).isEqualTo(originalA);

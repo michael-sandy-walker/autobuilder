@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.persistence;
 
-import com.walpro.autobuilder.kernel.port.ContentStore;
+import com.walpro.autobuilder.kernel.persistence.ArtifactStore;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -25,7 +25,7 @@ public final class ProjectKernelStorage {
         return new FileEventJournal(path);
     }
 
-    public ContentStore contentStore() throws IOException {
+    public ArtifactStore contentStore() throws IOException {
         Path content = projectRoot.toRealPath().resolve(JOURNAL_PATH).getParent().resolve("content");
         return new FileContentStore(withoutSymlink(content));
     }

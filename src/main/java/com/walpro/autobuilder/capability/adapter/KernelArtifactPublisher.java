@@ -64,7 +64,7 @@ import com.walpro.autobuilder.kernel.handler.integration.ResolveIntegrationHandl
 import com.walpro.autobuilder.kernel.handler.integration.VerifyIntegrationHandler;
 import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
 import com.walpro.autobuilder.kernel.persistence.CommitResult;
-import com.walpro.autobuilder.kernel.port.ContentStore;
+import com.walpro.autobuilder.kernel.persistence.ArtifactStore;
 import com.walpro.autobuilder.persistence.FileEventJournal;
 import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
@@ -234,7 +234,7 @@ public final class KernelArtifactPublisher {
         private final ActorId writer;
         private final ActorId verifier;
         private final ResourceReference resource;
-        private final ContentStore content;
+        private final ArtifactStore content;
         private final FencedTreePublisher publisher;
         private final KernelSubmissionService kernel;
 
@@ -405,7 +405,7 @@ public final class KernelArtifactPublisher {
                     || !versions(changes).equals(evidence.evaluatedVersions())) {
                 throw new IOException("Integration evidence does not cover the reserved versions");
             }
-            try (var record = content.retrieve(evidence.payload().id())) {
+            try (var record = content.retrieve(evidence.payload())) {
                 var bytes = record.readAllBytes();
                 if (!HashingUtils.hashBytesSha256(bytes).equals(evidence.payload().digest().value())) {
                     throw new IOException("Integration evidence differs from its stored digest");

@@ -15,7 +15,7 @@ import com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus;
 import com.walpro.autobuilder.persistence.FileEventJournal;
 import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.kernel.persistence.ReplayingStateRepository;
-import com.walpro.autobuilder.kernel.port.ContentStore;
+import com.walpro.autobuilder.kernel.persistence.ArtifactStore;
 import com.walpro.autobuilder.kernel.state.KernelEventReducer;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 
@@ -51,11 +51,11 @@ public final class FencedTreePublisher {
     private final Path output;
     private final FileEventJournal journal;
     private final ReplayingStateRepository state;
-    private final ContentStore content;
+    private final ArtifactStore content;
     private final Clock clock;
 
     public FencedTreePublisher(
-            Path output, FileEventJournal journal, KernelSnapshot seed, ContentStore content, Clock clock
+            Path output, FileEventJournal journal, KernelSnapshot seed, ArtifactStore content, Clock clock
     ) {
         this.output = output.toAbsolutePath().normalize();
         this.journal = journal;
@@ -285,7 +285,7 @@ public final class FencedTreePublisher {
 
     private byte[] readContent(ContentReference reference) throws IOException {
         byte[] bytes;
-        try (var stored = content.retrieve(reference.id())) {
+        try (var stored = content.retrieve(reference)) {
             bytes = stored.readAllBytes();
         } catch (UncheckedIOException e) {
             throw new IOException("Unable to read reserved content", e);

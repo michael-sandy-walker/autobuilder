@@ -29,7 +29,7 @@ import com.walpro.autobuilder.kernel.domain.goal.GoalStatus;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationProposal;
 import com.walpro.autobuilder.kernel.event.LegacyStateImported;
-import com.walpro.autobuilder.kernel.port.ContentStore;
+import com.walpro.autobuilder.kernel.persistence.ArtifactStore;
 import com.walpro.autobuilder.persistence.FileContentStore;
 import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 
@@ -59,7 +59,7 @@ final class LegacyProjectImport {
         this.roles = roles;
     }
 
-    LegacyStateImported capture(UUID project, ContentStore store, List<GoalEntity> legacyGoals, Instant at)
+    LegacyStateImported capture(UUID project, ArtifactStore store, List<GoalEntity> legacyGoals, Instant at)
             throws IOException {
         var capture = new CandidateManifestCapture(store);
         var authority = new ActorId(scopedId(project, "actor", "legacy-project-bootstrap"));
@@ -149,7 +149,7 @@ final class LegacyProjectImport {
     /** Retains legacy records even when their evaluated file versions were never observed. */
     private void importMutationMetadata(UUID project, Map<GoalId, Goal> goals,
                                         Map<ExecutionAttemptId, ExecutionAttempt> attempts,
-                                        List<Evidence> evidence, ContentStore store) throws IOException {
+                                        List<Evidence> evidence, ArtifactStore store) throws IOException {
         var path = files.resolveSecurePath("mutations");
         CompileProbeWorkspace.validatePath(files.getRootDir().toString(), "mutations");
         if (!Files.isDirectory(path)) return;
@@ -217,8 +217,8 @@ final class LegacyProjectImport {
         if (!Files.isRegularFile(path) || Files.isSymbolicLink(path)) throw new IOException("Invalid legacy record: " + path);
     }
 
-    static void copy(ContentReference reference, ContentStore source, ContentStore store) throws IOException {
-        try (var input = source.retrieve(reference.id())) {
+    static void copy(ContentReference reference, ArtifactStore source, ArtifactStore store) throws IOException {
+        try (var input = source.retrieve(reference)) {
             var stored = store.store(input, reference.mediaType());
             if (!stored.equals(reference)) throw new IOException("Legacy content does not match " + reference.id());
         }

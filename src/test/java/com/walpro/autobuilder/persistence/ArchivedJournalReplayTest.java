@@ -2,6 +2,7 @@ package com.walpro.autobuilder.persistence;
 
 import com.walpro.autobuilder.kernel.domain.content.ContentDigest;
 import com.walpro.autobuilder.kernel.domain.content.ContentId;
+import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 import com.walpro.autobuilder.kernel.domain.integration.Integration;
 import com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus;
 import com.walpro.autobuilder.kernel.domain.mutation.Mutation;
@@ -98,7 +99,9 @@ class ArchivedJournalReplayTest {
         for (Path blob : blobs) {
             var name = blob.getFileName().toString();
             byte[] read;
-            try (var content = store.retrieve(new ContentId(new ContentDigest("sha256", name)))) {
+            var reference = new ContentReference(new ContentId(new ContentDigest("sha256", name)),
+                    "application/octet-stream", Files.size(blob));
+            try (var content = store.retrieve(reference)) {
                 read = content.readAllBytes();
             }
             var digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(read));

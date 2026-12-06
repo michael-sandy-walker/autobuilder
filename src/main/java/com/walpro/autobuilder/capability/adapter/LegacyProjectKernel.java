@@ -15,7 +15,7 @@ import com.walpro.autobuilder.kernel.event.EventId;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.persistence.FileEventJournal;
 import com.walpro.autobuilder.kernel.persistence.ReplayingStateRepository;
-import com.walpro.autobuilder.kernel.port.ContentStore;
+import com.walpro.autobuilder.kernel.persistence.ArtifactStore;
 import com.walpro.autobuilder.kernel.state.KernelEventReducer;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.persistence.ProjectKernelStorage;
@@ -141,7 +141,7 @@ public class LegacyProjectKernel {
         var store = contentStore();
         for (var revision : view.publishedRevisions().values()) {
             var content = revision.content();
-            try (var input = store.retrieve(content.id())) {
+            try (var input = store.retrieve(content)) {
                 var bytes = input.readAllBytes();
                 if (!com.walpro.autobuilder.util.HashingUtils.hashBytesSha256(bytes).equals(content.digest().value())) {
                     throw new IOException("Corrupt published content for " + revision.reference().id());
@@ -157,7 +157,7 @@ public class LegacyProjectKernel {
         return storage.journal();
     }
 
-    ContentStore contentStore() throws IOException {
+    ArtifactStore contentStore() throws IOException {
         return storage.contentStore();
     }
 

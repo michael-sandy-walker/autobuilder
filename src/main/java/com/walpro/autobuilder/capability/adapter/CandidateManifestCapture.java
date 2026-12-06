@@ -13,7 +13,7 @@ import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.content.ContentReference;
-import com.walpro.autobuilder.kernel.port.ContentStore;
+import com.walpro.autobuilder.kernel.persistence.ArtifactStore;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -38,9 +38,9 @@ public final class CandidateManifestCapture {
 
     static final ArtifactType FILE_TYPE = new ArtifactType("autobuilder", "project-file", 1);
 
-    private final ContentStore contentStore;
+    private final ArtifactStore contentStore;
 
-    public CandidateManifestCapture(ContentStore contentStore) {
+    public CandidateManifestCapture(ArtifactStore contentStore) {
         this.contentStore = contentStore;
     }
 

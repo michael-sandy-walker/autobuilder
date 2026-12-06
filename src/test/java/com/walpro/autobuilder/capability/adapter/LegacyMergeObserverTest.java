@@ -52,7 +52,7 @@ class LegacyMergeObserverTest {
         );
         var edit = (ArtifactModification) changes.get(1);
         var content = new FileContentStore(project.resolve("meta/kernel-shadow/content"));
-        try (var bytes = content.retrieve(edit.candidate().content().id())) {
+        try (var bytes = content.retrieve(edit.candidate().content())) {
             assertThat(new String(bytes.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
                     .isEqualTo("synthesized");
         }

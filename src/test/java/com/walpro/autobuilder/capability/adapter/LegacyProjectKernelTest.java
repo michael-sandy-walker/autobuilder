@@ -466,6 +466,61 @@ class LegacyProjectKernelTest {
         }
     }
 
+    @Test
+    void aRevisedGoalClosesOnlyOnCurrentEvidenceAndOnlyOnceThroughTheNormalCompletionCall() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var planner = planner(files, new LegacyGoalDefinitions(kernel));
+        var holds = new java.util.HashSet<>(List.of("Records a debit"));
+        var verifier = mock(CriteriaVerificationService.class);
+        when(verifier.verifyCompletion(anyString(), anyList(), anyMap()))
+                .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
+        when(verifier.verifySecondOpinion(anyString(), anyList(), anyMap())).thenAnswer(call -> {
+            List<String> asked = call.getArgument(1);
+            var unconfirmed = asked.stream().filter(criterion -> !holds.contains(criterion)).toList();
+            return unconfirmed.isEmpty() ? CriteriaVerificationService.CompletionVerification.allClear()
+                    : CriteriaVerificationService.CompletionVerification.blocked("not observed", unconfirmed);
+        });
+        planner.setCriteriaVerificationService(verifier);
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        planner.addSubGoal("child", "Record ledger entries", true, "root");
+        planner.addSubGoal("later", "Report the balance", false, "root");
+        planner.setAcceptanceCriteria("child", List.of("Records a debit"));
+        kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
+        planner.applyGoalProgress("child", GoalProgressState.FULFILLED, "debit observed");
+        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+
+        // The plan revises the goal; the cycle boundary publishes it and the journal reopens it.
+        planner.setAcceptanceCriteria("child", List.of("Records a debit", "Records a credit"));
+        planner.publishGoalDefinitions();
+        planner.recoverJournalGoals();
+        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+
+        // The debit evidence from before the revision does not close it.
+        planner.applyGoalProgress("child", GoalProgressState.FULFILLED, "debit still observed");
+        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        org.mockito.Mockito.verify(verifier).verifySecondOpinion(anyString(),
+                org.mockito.ArgumentMatchers.eq(List.of("Records a debit", "Records a credit")), anyMap());
+
+        holds.add("Records a credit");
+        planner.applyGoalProgress("child", GoalProgressState.FULFILLED, "credit observed");
+        planner.applyGoalProgress("child", GoalProgressState.FULFILLED, "credit observed again");
+        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+
+        var view = newKernel().view();
+        var child = new com.walpro.autobuilder.kernel.domain.goal.GoalId(
+                LegacyKernelIdentity.scopedId(view.projectId(), "goal", "child"));
+        var fulfillments = kernel.journal().readAfter(0, 1000).stream().map(EventEnvelope::payload)
+                .filter(com.walpro.autobuilder.kernel.event.goal.GoalFulfilled.class::isInstance)
+                .map(com.walpro.autobuilder.kernel.event.goal.GoalFulfilled.class::cast)
+                .filter(fulfilled -> fulfilled.fulfillment().goalId().equals(child)).toList();
+        assertThat(fulfillments).hasSize(2);
+        assertThat(fulfillments.getLast().fulfillment().satisfiedCriteria()).hasSize(2);
+        assertThat(view.state().goals().get(child).status())
+                .isEqualTo(com.walpro.autobuilder.kernel.domain.goal.GoalStatus.FULFILLED);
+    }
+
     private GoalPlannerService planner(FileService files, LegacyGoalDefinitions definitions) throws Exception {
         var planner = new GoalPlannerService(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
         var verifier = mock(CriteriaVerificationService.class);

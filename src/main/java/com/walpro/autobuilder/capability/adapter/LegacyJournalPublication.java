@@ -117,8 +117,8 @@ final class LegacyJournalPublication {
 
     private void append(FileEventJournal journal, UUID command, UUID projectId, KernelSnapshot state, ActorId actor,
                         DomainEvent payload) throws IOException {
-        var event = new EventEnvelope(EventId.random(), command, projectId, Optional.empty(),
-                state.revision() + 1, 1, payload.getClass().getSimpleName(), actor, Instant.now(), payload);
+        var event = EventEnvelope.current(EventId.random(), command, projectId, Optional.empty(),
+                state.revision() + 1, actor, Instant.now(), payload);
         new KernelEventReducer().apply(state, event);
         if (journal.appendAtomically(command, state.revision(), List.of(event)) instanceof CommitResult.Conflict) {
             throw new IOException("Journal changed while recording a legacy live change");

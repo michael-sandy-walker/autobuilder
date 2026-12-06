@@ -37,6 +37,26 @@ The kernel currently provides durable decisions for mutation acceptance, artifac
 
 The first implementation slice is T4-MA. Start from the [entry points](entry-points.md), [kernel gap analysis](kernel-gap-analysis.md) and current write paths. Record the normal run and one continue of a copied project with fenced publication before touching the contracts. Add static dependency checks as ownership is transferred. For each slice, show the normal caller using the new boundary, check old data and retries where affected, run focused regression tests, delete the legacy path the slice replaced, then record evidence in the owning ticket. Use the full suite and the representative runs at T4-MN for the release gate. Compare elapsed cycle time, journal replay, and staged verification to the baseline before accepting a material change in those paths.
 
+### Live kernel contracts
+
+The Java submission boundary takes a typed `KernelCommand` with
+`CommandMetadata` and an authenticated `AuthorityContext`. It returns
+`SubmissionResult.Committed` with the revision and events or
+`SubmissionResult.Denied` with typed violations. These same-build Java calls
+share the request and result types at compile time. The event schema version
+describes each stored envelope. Installed capability providers declare the
+`ContractReference` versions of their inputs and outputs. A future remote
+worker protocol has its own versioning under T4-MM.
+
+| Responsibility | Kernel contract | Current production caller |
+|---|---|---|
+| Goals and criterion evidence | Goal definition, assessment, disposition and fulfillment commands | `LegacyGoalDefinitions` translates the goal planner into submissions. |
+| Mutation and acceptance | `MutationProposal`, `ArtifactChangeSet`, proposal and acceptance commands, and evidence references | `JournalCandidateCapabilities` submits promoted provider proposals. `LegacyJournalAcceptance` submits verdicts against captured legacy observations. |
+| Artifact publication and recovery | Artifact revisions and digests, integration proposals, reservations, execution receipts and integration commands | `KernelArtifactPublisher` submits integration decisions. `FencedTreePublisher` applies reserved artifact writes. |
+| Policy and authority | `AuthorityContext`, `AccessRequirement`, `AuthorityVerifier`, invariants and `PolicyEngine` | Each submission adapter supplies the access rules and policies for the commands it handles. |
+| Capability lifecycle and execution | Versioned capability descriptors, registration and certification, start and finish commands | `JournalCandidateCapabilities` admits and tracks promoted providers. |
+| Persistence and replay | `EventJournal`, `ContentStore`, `EventEnvelope`, `ReplayingStateRepository` | The runtime config binds the project root to the file journal and blob store. Jackson and the filesystem adapter live in host persistence. |
+
 ### Responsibility migration inventory
 
 This table maps each responsibility group to its target owner and owning ticket. It carries no status: migrated paths, remaining paths, removed legacy code and evidence revisions are recorded in the owning ticket in the [roadmap](../.claude-memory/roadmap.md#modular-architecture-refactoring). The 22 rows cover Astra’s responsibility groups; each names a place to start tracing. File a bounded implementation slice under the owning ticket when tracing identifies a concrete dependency, competing writer, or whole-context handoff. Reuse an existing slice if it already covers the caller. T4-MN reconciles the owning tickets against the production tree.

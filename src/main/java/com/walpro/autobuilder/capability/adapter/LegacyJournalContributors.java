@@ -205,8 +205,8 @@ public final class LegacyJournalContributors {
         var state = view.state();
         var reducer = new KernelEventReducer();
         for (var payload : payloads) {
-            var event = new EventEnvelope(EventId.random(), command, project.projectId(), Optional.empty(),
-                    state.revision() + 1, 1, payload.getClass().getSimpleName(), actor, Instant.now(), payload);
+            var event = EventEnvelope.current(EventId.random(), command, project.projectId(), Optional.empty(),
+                    state.revision() + 1, actor, Instant.now(), payload);
             state = reducer.apply(state, event);
             events.add(event);
         }

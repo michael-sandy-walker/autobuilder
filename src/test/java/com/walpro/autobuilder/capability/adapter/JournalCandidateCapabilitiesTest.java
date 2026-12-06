@@ -36,6 +36,8 @@ import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.authority.AuthorityContext;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.capability.*;
+import com.walpro.autobuilder.kernel.domain.contract.ContractReference;
+import com.walpro.autobuilder.kernel.domain.contract.ContractVersion;
 import com.walpro.autobuilder.kernel.domain.evidence.*;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
@@ -47,8 +49,9 @@ import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import com.walpro.autobuilder.protocol.PromptTokenBudget;
 import com.walpro.autobuilder.util.HashingUtils;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.file.Path;
@@ -71,8 +74,9 @@ import static org.mockito.Mockito.when;
 class JournalCandidateCapabilitiesTest {
     @TempDir Path directory;
 
-    @Test
-    void promotedProviderRunsThroughAdaptiveDispatchAndFencedPublication() throws Exception {
+    @ParameterizedTest(name = "candidate contract version {0}")
+    @ValueSource(strings = {"1", "2"})
+    void promotedProviderDispatchRequiresTheSupportedContractVersion(String contractVersion) throws Exception {
         var files = new FileService(directory.toString(), new ObjectMapper());
         files.writeFile("output/Ledger.txt", "baseline");
         var root = new GoalEntity("root", "Maintain a ledger", "system", GoalType.GOAL, null);
@@ -80,7 +84,7 @@ class JournalCandidateCapabilitiesTest {
         kernel.open(root.getId(), root.getDescription(), List.of(root));
         var observations = new LegacyCandidateObserver(files);
         ReflectionTestUtils.setField(observations, "projectKernel", kernel);
-        var provider = new Writer();
+        var provider = new Writer(new ContractVersion(contractVersion));
         var reference = provider.descriptor().reference();
         var developer = ActorId.random();
         var tester = ActorId.random();
@@ -110,6 +114,16 @@ class JournalCandidateCapabilitiesTest {
         var registration = runtime.registered(reference).orElseThrow();
         submit(runtime, kernel, operator, metadata -> new Promote(metadata, reference,
                 registration.certification().orElseThrow().certificationId(), "ready"));
+
+        if (!CandidateCapability.CONTRACT.input().version().value().equals(contractVersion)) {
+            long revision = runtime.journalRevision();
+            var fallback = engine.tryExecuteRole("evolution", cycle("cycle-incompatible-contract"));
+            assertThat(fallback.evolutionOutcome().summary()).isEqualTo("legacy fallback");
+            assertThat(fallback.kernelCandidateObservationId()).isNull();
+            assertThat(provider.calls).isZero();
+            assertThat(runtime.journalRevision()).isEqualTo(revision);
+            return;
+        }
 
         provider.path = "outside.txt";
         assertThat(engine.tryExecuteRole("evolution", cycle("cycle-denied")).kernelCandidateObservationId()).isNull();
@@ -191,13 +205,19 @@ class JournalCandidateCapabilitiesTest {
     }
 
     private static final class Writer implements CandidateCapability {
+        private final CapabilityContract contract;
         private int calls;
         private String path = "Ledger.txt";
+
+        private Writer(ContractVersion version) {
+            contract = new CapabilityContract(new ContractReference(CONTRACT.input().id(), version),
+                    new ContractReference(CONTRACT.output().id(), version));
+        }
 
         @Override
         public CapabilityDescriptor descriptor() {
             return new CapabilityDescriptor(new CapabilityReference(new CapabilityId("test", "ledger-writer"), new CapabilityVersion("1")),
-                    "Ledger writer", Set.of(AgentCapability.role("evolution")), Set.of(), Set.of(CONTRACT),
+                    "Ledger writer", Set.of(AgentCapability.role("evolution")), Set.of(), Set.of(contract),
                     Set.of(CapabilityExecutionHandlers.ARTIFACT_WRITE));
         }
 

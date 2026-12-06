@@ -271,8 +271,10 @@ public final class LegacyGoalDefinitions {
             var grant = new AuthorityGranted(new AuthorityGrant(new GrantId(scopedId(id, "grant", DEFINE.operation())),
                     worker, bootstrap, DEFINE, new ResourceScope(Set.of(resource)), Instant.EPOCH, Instant.MAX));
             journal.appendAtomically(command, revision, List.of(
-                    new EventEnvelope(EventId.random(), command, id, Optional.empty(), revision + 1, 1, "ActorRegistered", bootstrap, now, actor),
-                    new EventEnvelope(EventId.random(), command, id, Optional.empty(), revision + 2, 1, "AuthorityGranted", bootstrap, now, grant)));
+                    EventEnvelope.current(EventId.random(), command, id, Optional.empty(),
+                            revision + 1, bootstrap, now, actor),
+                    EventEnvelope.current(EventId.random(), command, id, Optional.empty(),
+                            revision + 2, bootstrap, now, grant)));
         }
         var runtime = new KernelSubmissionService(KernelSnapshot.empty(), journal,
                 new AuthorityVerifier((command, revision) -> Optional.of(List.of(new AccessRequirement(DEFINE, resource)))),

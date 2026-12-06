@@ -147,8 +147,8 @@ final class LegacyJournalAcceptance {
             List<EventEnvelope> events = new ArrayList<>();
             var current = snapshot;
             for (var payload : payloads) {
-                var event = new EventEnvelope(EventId.random(), observeCommand, candidate.project(), Optional.empty(),
-                        current.revision() + 1, 1, payload.getClass().getSimpleName(), first.get().actor(),
+                var event = EventEnvelope.current(EventId.random(), observeCommand, candidate.project(), Optional.empty(),
+                        current.revision() + 1, first.get().actor(),
                         evaluation.observedAt(), payload);
                 current = reducer.apply(current, event);
                 events.add(event);

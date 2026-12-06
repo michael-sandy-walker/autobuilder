@@ -272,8 +272,8 @@ public final class JournalCandidateCapabilities {
         long sequence = revision;
         var at = Instant.now();
         for (var effect : effects) {
-            events.add(new EventEnvelope(EventId.random(), command, bootstrap.correlationId(), Optional.empty(),
-                    ++sequence, 1, effect.getClass().getSimpleName(), bootstrap.actor(), at, effect));
+            events.add(EventEnvelope.current(EventId.random(), command, bootstrap.correlationId(), Optional.empty(),
+                    ++sequence, bootstrap.actor(), at, effect));
         }
         journal.appendAtomically(command, revision, events);
     }

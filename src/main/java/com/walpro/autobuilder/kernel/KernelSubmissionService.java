@@ -114,10 +114,10 @@ public final class KernelSubmissionService {
         }
         var events = new ArrayList<EventEnvelope>(payloads.size());
         for (var payload : payloads) {
-            var envelope = new EventEnvelope(
+            var envelope = EventEnvelope.current(
                     EventId.random(), metadata.commandId(), metadata.correlationId(),
                     Optional.ofNullable(metadata.causationId()).map(EventId::new),
-                    snapshot.revision() + 1, 1, payload.getClass().getSimpleName(),
+                    snapshot.revision() + 1,
                     authority.actor(), authority.decisionTime(), payload
             );
             snapshot = reducer.apply(snapshot, envelope);

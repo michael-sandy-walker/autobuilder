@@ -438,8 +438,8 @@ public final class KernelArtifactPublisher {
             var events = new ArrayList<EventEnvelope>();
             long revision = state.revision();
             for (var event : payloads) {
-                events.add(new EventEnvelope(EventId.random(), command, projectId, Optional.empty(), ++revision, 1,
-                        event.getClass().getSimpleName(), bootstrap, clock.instant(), event));
+                events.add(EventEnvelope.current(EventId.random(), command, projectId, Optional.empty(),
+                        ++revision, bootstrap, clock.instant(), event));
             }
             if (journal.appendAtomically(command, state.revision(), events) instanceof CommitResult.Conflict) {
                 throw new IOException("Project journal advanced while recording publication evidence");

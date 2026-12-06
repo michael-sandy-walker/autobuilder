@@ -70,9 +70,9 @@ public class LegacyProjectKernel {
                     new GoalSpecification("Root goal", specification, Set.of(), List.of()),
                     List.of(), List.of(), GoalStatus.ACTIVE);
             var payload = new ProjectBootstrapped(project, legacyRootGoalId, goal);
-            journal.appendAtomically(command, 0, List.of(new EventEnvelope(
+            journal.appendAtomically(command, 0, List.of(EventEnvelope.current(
                     new EventId(scopedId(project, "event", "project-bootstrapped")), command, project,
-                    Optional.empty(), 1, 1, "ProjectBootstrapped",
+                    Optional.empty(), 1,
                     new ActorId(scopedId(project, "actor", "legacy-project-bootstrap")), Instant.now(), payload)));
         }
         var first = journal.readAfter(0, 1).getFirst();
@@ -85,9 +85,9 @@ public class LegacyProjectKernel {
             var revision = state.load().revision();
             var at = Instant.now();
             var imported = importer.capture(project, contentStore(), legacyGoals, at);
-            journal.appendAtomically(command, revision, List.of(new EventEnvelope(
+            journal.appendAtomically(command, revision, List.of(EventEnvelope.current(
                     new EventId(scopedId(project, "event", "legacy-state-imported")), command, project,
-                    Optional.empty(), revision + 1, 1, "LegacyStateImported", first.actor(), at, imported)));
+                    Optional.empty(), revision + 1, first.actor(), at, imported)));
             if (journal.findCommand(command).isEmpty()) {
                 throw new IOException("Project journal changed while importing legacy state");
             }

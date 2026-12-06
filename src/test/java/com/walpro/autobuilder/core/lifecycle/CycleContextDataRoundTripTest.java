@@ -63,6 +63,22 @@ class CycleContextDataRoundTripTest {
     }
 
     @Test
+    void aContextStoredBeforeAFieldWasRemovedStillReads() throws Exception {
+        // T4-MC: checkpoints and meta.json written before the removal carry these, as stored
+        // ("evaluationBias" : null, "lastFitnessScores" : { }); the application mapper fails on unknown properties.
+        var mapper = new com.walpro.autobuilder.config.JacksonConfig().objectMapper();
+        var stored = """
+                {"cycleName" : "cycle-1", "evaluationBias" : null, "lastFitnessScores" : { }, "merged" : true}
+                """;
+
+        var context = mapper.readValue(stored, CycleContextData.class);
+
+        assertThat(context.cycleName()).isEqualTo("cycle-1");
+        assertThat(context.merged()).isTrue();
+        assertThat(mapper.writeValueAsString(context)).doesNotContain("evaluationBias", "lastFitnessScores");
+    }
+
+    @Test
     void everyRecordOnTheContextCanBeReadBackAfterBeingWritten() {
         List<String> failures = new ArrayList<>();
         for (RecordComponent component : CycleContextData.class.getRecordComponents()) {

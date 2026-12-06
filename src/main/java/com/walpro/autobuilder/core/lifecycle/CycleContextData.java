@@ -1,7 +1,6 @@
 package com.walpro.autobuilder.core.lifecycle;
 
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -35,11 +34,15 @@ import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MergeTrace;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Builder;
 import lombok.With;
 
 @Builder(toBuilder = true)
 @With
+// T4-MC: fields removed because nothing wrote or read them; checkpoints and mutations/<cycle>/meta.json written
+// before the removal still carry them, and the application mapper fails on unknown properties.
+@JsonIgnoreProperties({"evaluationBias", "lastFitnessScores"})
 public record CycleContextData(
         String cycleName,
         String outputPath,
@@ -134,12 +137,10 @@ public record CycleContextData(
         // Re-fetched from the graph alongside lastAcceptedSubgoalScore. Available for meta-deliberation
         // trend rendering: "subgoal scores: 0.70 → 0.68 → 0.65" signals structural stagnation early.
         List<Double> subgoalScoreHistory,
-        Double evaluationBias,
         boolean scoringComputed,
         ScoringResult scoringResult,
 
         // Meta
-        Map<String, Double> lastFitnessScores,
         DeliberationResult deliberationResult,
         GoalProgressApplicationResult lastGoalProgressApplication,
 
@@ -400,9 +401,6 @@ public record CycleContextData(
 
 ) {
     public CycleContextData {
-        if (lastFitnessScores == null) {
-            lastFitnessScores = new LinkedHashMap<>();
-        }
         if (injectorFixes == null) {
             injectorFixes = List.of();
         }

@@ -277,7 +277,7 @@ public class AutobuilderController {
      */
     @PostMapping("/cycle")
     public ResponseEntity<AutobuilderStatusResponse> runSingleCycle() {
-        autobuilderService.runAutobuilderCycle();
+        autobuilderService.runRequestedCycle();
         return status();
     }
 
@@ -318,8 +318,9 @@ public class AutobuilderController {
 
     @PostMapping("/evolve")
     public ResponseEntity<String> evolveProjectManually() {
-        autobuilderService.runAutobuilderCycle();
-        return ResponseEntity.ok("Evolution cycle triggered.");
+        return ResponseEntity.ok(autobuilderService.runRequestedCycle()
+                ? "Evolution cycle ran."
+                : "No cycle ran: the run is held, paused or waiting for a goal or an import; see /autobuilder/status.");
     }
 
     /**

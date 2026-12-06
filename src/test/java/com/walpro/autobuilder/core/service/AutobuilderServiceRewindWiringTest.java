@@ -334,7 +334,7 @@ class AutobuilderServiceRewindWiringTest {
         ReflectionTestUtils.setField(service, "context",
                 cycle("cycle-30", null).withCycleResultState(CycleResultState.GOAL_FULFILLED));
 
-        ReflectionTestUtils.invokeMethod(service, "runAutobuilderCycleLocked");
+        ReflectionTestUtils.invokeMethod(service, "runAutobuilderCycleLocked", false);
 
         assertThat(service.isPaused()).as("held, not halted: the fulfilled result waits until the import is settled").isFalse();
         assertThat(service.getContext().orElseThrow().cycleResultState()).isEqualTo(CycleResultState.GOAL_FULFILLED);

@@ -346,6 +346,8 @@ public class AutobuilderService implements CheckpointableState {
     private boolean schedulerEnabled = true;
 
     private boolean schedulerDisabledNoted;
+    /** T4-MC: cycles handed to the executor, so a requested cycle can say whether it ran. Read and written under the lock. */
+    private long cyclesRun;
     /** T1-GO: the reason of a pause taken at once because the scheduler is off, or null. */
     private String pausedWithoutScheduler;
 
@@ -986,7 +988,25 @@ public class AutobuilderService implements CheckpointableState {
         }
         lock.lock();
         try {
-            runAutobuilderCycleLocked();
+            runAutobuilderCycleLocked(false);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * T4-MC: a cycle someone asked for (REST {@code /evolve}, {@code /cycle}, {@code /reset}). It runs with the
+     * scheduler off -- the scheduler switch stops cycles nobody asked for, not requested ones -- and under every
+     * other guard the tick has: a held or goal-less start, a pending import, a pause, the open LLM breaker.
+     *
+     * @return whether a cycle ran; false when one of those guards held it back
+     */
+    public boolean runRequestedCycle() {
+        lock.lock();
+        try {
+            long before = cyclesRun;
+            runAutobuilderCycleLocked(true);
+            return cyclesRun > before;
         } finally {
             lock.unlock();
         }
@@ -1049,7 +1069,7 @@ public class AutobuilderService implements CheckpointableState {
         if (proposeStep != null) proposeStep.atRunEnd();
     }
 
-    private void runAutobuilderCycleLocked() {
+    private void runAutobuilderCycleLocked(boolean requested) {
         // T4-DP: the start was refused, so nothing on disk was confirmed. Cycling here would undo
         // the point of the refusal, which is that the tree is left exactly as it was found.
         // T4-CQ: adopted with no goal is the same restraint for a different reason — there is
@@ -1500,7 +1520,7 @@ public class AutobuilderService implements CheckpointableState {
             return;
         }
 
-        if (!schedulerEnabled) {
+        if (!schedulerEnabled && !requested) {
             // Once: the tick fires every inter-cycle delay (1 ms under the fast profile), and a line per tick wrote
             // 1.3 million of them in one writing-only run (2026-10-27).
             if (!schedulerDisabledNoted) {
@@ -1517,6 +1537,7 @@ public class AutobuilderService implements CheckpointableState {
         }
         noteContextPrepared();
 
+        cyclesRun++;
         context = cycleExecutor.runCycle(initialContext.get());
 
         // T2-CC: evolution declared #NoDiff — the LLM's #NoDiff response is an explicit assertion
@@ -2250,7 +2271,7 @@ public class AutobuilderService implements CheckpointableState {
         } finally {
             lock.unlock();
         }
-        runAutobuilderCycle();
+        runRequestedCycle();
     }
 
     /**

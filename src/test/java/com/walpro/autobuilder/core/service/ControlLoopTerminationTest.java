@@ -152,6 +152,32 @@ class ControlLoopTerminationTest {
     }
 
     @Test
+    void requestedCycle_whenSchedulerDisabled_stillRunsAndSaysSo() throws Exception {
+        AutobuilderService service = newService();
+        setField(service, "schedulerEnabled", false);
+        CycleContextData prepared = CycleContextData.builder().cycleName("cycle-1").build();
+        CycleContextData executed = CycleContextData.builder().cycleName("cycle-1").cycleResultState(CycleResultState.CONTINUE).build();
+        when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(prepared));
+        when(cycleExecutor.runCycle(prepared)).thenReturn(executed);
+        when(cyclePersistenceService.persistSnapshot(executed)).thenReturn(executed);
+
+        assertThat(service.runRequestedCycle()).isTrue();
+
+        verify(cycleExecutor).runCycle(prepared);
+    }
+
+    @Test
+    void requestedCycle_whenTheStartIsHeld_doesNotRunAndSaysSo() throws Exception {
+        AutobuilderService service = newService();
+        setField(service, "schedulerEnabled", false);
+        setField(service, "startRefused", true);
+
+        assertThat(service.runRequestedCycle()).isFalse();
+
+        verifyNoInteractions(contextCoordinator, cycleExecutor);
+    }
+
+    @Test
     void runAutobuilderCycle_whenPrepareRuntimeContextEmpty_abortsAndDoesNotExecute() throws Exception {
         AutobuilderService service = newService();
 

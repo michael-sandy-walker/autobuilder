@@ -79,7 +79,7 @@ class AutobuilderServiceQueuedRewindTest {
         service.requestOperatorRewind("cycle-12", CacheMode.FAITHFUL);
         theCycleEnds();
 
-        ReflectionTestUtils.invokeMethod(service, "runAutobuilderCycleLocked");
+        ReflectionTestUtils.invokeMethod(service, "runAutobuilderCycleLocked", false);
 
         verify(rewinds).rewindTo("cycle-12", CacheMode.FAITHFUL, "operator", "cycle-30");
         verify(tracker).resyncAfterRewind();
@@ -95,7 +95,7 @@ class AutobuilderServiceQueuedRewindTest {
         service.requestOperatorRewind("cycle-20", CacheMode.FRESH);
         theCycleEnds();
 
-        ReflectionTestUtils.invokeMethod(service, "runAutobuilderCycleLocked");
+        ReflectionTestUtils.invokeMethod(service, "runAutobuilderCycleLocked", false);
         Boolean anotherWaiting = ReflectionTestUtils.invokeMethod(service, "performQueuedOperatorRewind");
 
         assertThat(anotherWaiting).as("one rewind performed, none left waiting").isFalse();

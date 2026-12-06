@@ -1181,9 +1181,10 @@ public class GoalPlannerService {
         // Snapshotted before the loop: a promotion re-points currentSubGoalId and can mark
         // ancestors, so iterating the live map while promoting would be reading a tree that the
         // previous iteration changed underneath.
+        NextGoalSelection selection = selection();
         List<GoalEntity> leaves = goalMap.values().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
-                .filter(g -> !isStaleOrphan(g))
+                .filter(g -> !selection.isStaleOrphan(g))
                 .filter(g -> getSubGoals(g.getId()).stream()
                         .noneMatch(c -> c.getStatus() == GoalStatus.ACTIVE))
                 .toList();
@@ -1757,7 +1758,7 @@ public class GoalPlannerService {
                 log.info("currentSubGoalId is null — root goal is GIVEN_UP (exhausted), loop should halt.");
             } else {
                 // T1-DB: active replacement subgoals may exist under GIVEN_UP parents (T1-CP
-                // nesting). resolveNextActiveLeaf skips GIVEN_UP nodes so it won't find them;
+                // nesting). firstActiveLeaf skips GIVEN_UP nodes so it won't find them;
                 // getRemainingGoals() correctly returns fresh replacements via the isStaleOrphan
                 // filter. Advance the pointer before falling through to completion logic.
                 List<GoalEntity> remaining = getRemainingGoals();
@@ -1765,7 +1766,7 @@ public class GoalPlannerService {
                     // T2-EI: prefer an admitted (non-held) subgoal so recovery respects the cap;
                     // fall back to the first remaining if all are held (shouldn't happen — cap≥1
                     // guarantees an admitted leaf exists).
-                    Set<String> held = heldByAdmission();
+                    Set<String> held = selection().heldByAdmission();
                     String recovered = remaining.stream()
                             .map(GoalEntity::getId)
                             .filter(id -> !held.contains(id))
@@ -1832,7 +1833,7 @@ public class GoalPlannerService {
                 : (current.getStatus() == GoalStatus.COMPLETED ? "completed"
                 : current.getStatus() == GoalStatus.GIVEN_UP ? "given_up"
                 : current.getStatus().name().toLowerCase());
-        String newId = (rootGoalId != null) ? resolveNextActiveLeaf(rootGoalId) : null;
+        String newId = (rootGoalId != null) ? selection().firstActiveLeaf(rootGoalId) : null;
         currentSubGoalId = newId;
         if (newId != null) {
             ensureAttemptIdsFor(newId);
@@ -1874,9 +1875,10 @@ public class GoalPlannerService {
     }
 
     public List<GoalEntity> getRemainingGoals() {
+        NextGoalSelection selection = selection();
         return goalMap.values().stream()
                 .filter(g -> g.getStatus() == GoalStatus.ACTIVE && g.getType() == GoalType.SUBGOAL)
-                .filter(g -> !isStaleOrphan(g))
+                .filter(g -> !selection.isStaleOrphan(g))
                 .toList();
     }
 
@@ -1889,15 +1891,6 @@ public class GoalPlannerService {
      * In practice the cascade in {@link #markGoalGivenUp} eliminates any pre-existing ACTIVE
      * children when a parent is given up, so this filter is a safety net for edge cases.
      */
-    private boolean isStaleOrphan(GoalEntity g) {
-        String parentId = g.getParentId();
-        if (parentId == null || parentId.equals(rootGoalId)) return false;
-        GoalEntity parent = goalMap.get(parentId);
-        if (parent == null || parent.getStatus() != GoalStatus.GIVEN_UP) return false;
-        Object run = g.getMetadata().get("planningRunId");
-        return !(run instanceof Number n && n.intValue() == currentPlanningRunId);
-    }
-
     public List<GoalEntity> getCompletedGoals() {
         return goalMap.values().stream()
                 .filter(g -> g.getStatus() == GoalStatus.COMPLETED)
@@ -1915,7 +1908,7 @@ public class GoalPlannerService {
 
         if (completedId == null || !goalMap.containsKey(completedId)) {
             log.warn("Tried to promote a null or unknown currentSubGoalId.");
-            currentSubGoalId = resolveNextActiveLeaf(rootGoalId); // attempt recovery
+            currentSubGoalId = selection().firstActiveLeaf(rootGoalId); // attempt recovery
             if (currentSubGoalId != null) {
                 ensureAttemptIdsFor(currentSubGoalId);
             }
@@ -1931,7 +1924,7 @@ public class GoalPlannerService {
         MarkCompletedResult completionResult = markGoalCompleted(completedId, pendingFulfillmentResolution);
 
         // T1-ET Part B: T1-DD refusal already re-pointed currentSubGoalId to a safe active leaf
-        // and persisted to graph. Falling through to findNextSiblingOrAncestor / resolveNextActiveLeaf
+        // and persisted to graph. Falling through to nextAfter / firstActiveLeaf
         // / `currentSubGoalId = next` would clobber that pointer (often to null), then T1-DB's
         // null-recovery would re-pick the parent itself, and the next cycle re-enters T3-BL early-exit
         // on the same parent — the zero-work loop documented in
@@ -1983,7 +1976,7 @@ public class GoalPlannerService {
             case MarkCompletedResult.UnknownGoal unknown -> { /* nothing happened; fall through */ }
         }
 
-        String next = findNextSiblingOrAncestor(completedId);
+        String next = selection().nextAfter(completedId);
 
         // If no next and parent needs planning, try that
         boolean plannerWasCalled = false;
@@ -2004,14 +1997,14 @@ public class GoalPlannerService {
                     plannerInjectedCount = planningCallback.planInto(currentCycleContext, parentId);
                     plannerWasCalled = true;
                     markPlannedOnce(parentId);
-                    next = findNextSiblingOrAncestor(parentId);
+                    next = selection().nextAfter(parentId);
                 }
             }
         }
 
         // If still null, try global search
         if (next == null) {
-            next = resolveNextActiveLeaf(rootGoalId);
+            next = selection().firstActiveLeaf(rootGoalId);
         }
 
         // Set current or null if truly done
@@ -3391,8 +3384,8 @@ public class GoalPlannerService {
                 goalId, subsumptionReason, resolution);
 
         if (goalId.equals(currentSubGoalId)) {
-            String next = findNextSiblingOrAncestor(goalId);
-            if (next == null) next = resolveNextActiveLeaf(rootGoalId);
+            String next = selection().nextAfter(goalId);
+            if (next == null) next = selection().firstActiveLeaf(rootGoalId);
             currentSubGoalId = next;
             if (currentSubGoalId != null) ensureAttemptIdsFor(currentSubGoalId);
             persistPointersToGraph();
@@ -3423,7 +3416,7 @@ public class GoalPlannerService {
     MarkCompletedResult markGoalCompleted(String id, String resolution) {
         // T1-DD: refuse to mark a node COMPLETED while any direct descendant is ACTIVE.
         // Otherwise children become unreachable — getRemainingGoals filters them out via the
-        // now-COMPLETED parent and resolveNextActiveLeaf cannot re-enter through a terminal
+        // now-COMPLETED parent and firstActiveLeaf cannot re-enter through a terminal
         // ancestor — so the dead branch silently drops out of the active backlog and the
         // first-wave completion ratio drifts off the actual tree state.
         // T1-ET Part B: returns a structured {@link MarkCompletedResult} so callers
@@ -3438,7 +3431,7 @@ public class GoalPlannerService {
                 .filter(c -> c.getStatus() == GoalStatus.ACTIVE)
                 .count();
         if (activeChildren > 0) {
-            String activeLeaf = resolveNextActiveLeaf(id);
+            String activeLeaf = selection().firstActiveLeaf(id);
             log.warn("T1-DD: refusing to mark [{}] COMPLETED — {} active descendants. Re-pointing currentSubGoalId to next active leaf {}.",
                     id, activeChildren, activeLeaf);
             if (behaviourLogger != null) {
@@ -3576,7 +3569,7 @@ public class GoalPlannerService {
         }
         if (currentSubGoalId == null ? restoredActiveWork : (goalMap.get(currentSubGoalId) == null
                 || goalMap.get(currentSubGoalId).getStatus() != GoalStatus.ACTIVE)) {
-            currentSubGoalId = getRootGoal().getStatus() == GoalStatus.ACTIVE ? resolveNextActiveLeaf(rootGoalId) : null;
+            currentSubGoalId = getRootGoal().getStatus() == GoalStatus.ACTIVE ? selection().firstActiveLeaf(rootGoalId) : null;
             if (currentSubGoalId != null) ensureAttemptIdsFor(currentSubGoalId);
             persistPointersToGraph();
             changed = true;
@@ -3733,7 +3726,7 @@ public class GoalPlannerService {
      * T1-EK: when the cascade in {@link #markGoalGivenUp} would strand a merge-bearing
      * child under a GIVEN_UP parent, reparent the child to its closest ACTIVE ancestor
      * (root if none). Records adoption lineage on the child's metadata so the transition
-     * is auditable and the {@link #isStaleOrphan} guard recognises the child as belonging
+     * is auditable and the {@link NextGoalSelection#isStaleOrphan} guard recognises the child as belonging
      * to the current planning run.
      *
      * <p>Returns the id of the new parent the child was adopted to.
@@ -3855,9 +3848,9 @@ public class GoalPlannerService {
             markGoalGivenUp(parentId, exhaustionRationale); // cascades to remaining ACTIVE children
 
             // advance currentSubGoalId past the dead branch (mirrors applyGoalProgress GIVEN_UP path)
-            String next = findNextSiblingOrAncestor(parentId);
+            String next = selection().nextAfter(parentId);
             if (next == null) {
-                next = resolveNextActiveLeaf(rootGoalId);
+                next = selection().firstActiveLeaf(rootGoalId);
             }
             currentSubGoalId = next;
             if (currentSubGoalId != null) {
@@ -3892,79 +3885,6 @@ public class GoalPlannerService {
             action.apply(g);
             persist();
         }
-    }
-
-    private String resolveNextActiveLeaf(String parentId) {
-        return resolveNextActiveLeaf(parentId, heldByAdmission());
-    }
-
-    private String resolveNextActiveLeaf(String parentId, Set<String> held) {
-        if (parentId == null || !goalMap.containsKey(parentId)) return null;
-
-        List<GoalEntity> children = getSubGoals(parentId);
-        for (GoalEntity child : children) {
-            if (child.getStatus() != GoalStatus.ACTIVE) continue;
-
-            String deeper = resolveNextActiveLeaf(child.getId(), held);
-            if (deeper != null) return deeper;
-
-            // T2-EI: a held active leaf is not selectable as current — skip it so its files never
-            // reach the shared disk. It keeps ACTIVE status and will be surfaced once admitted
-            // leaves terminate and the working set drops below the cap.
-            if (held.contains(child.getId())) continue;
-
-            return child.getId();
-        }
-
-        return null;
-    }
-
-    /**
-     * T2-EI count-based admission queue: returns the ids of ACTIVE leaf subgoals currently HELD
-     * (beyond {@code admission-cap}). Held leaves keep their ACTIVE status — so they still block
-     * premature root completion — but are excluded from current-subgoal selection so no agent works
-     * them. Admission is deterministic: the current subgoal (if any) is always admitted, then the
-     * oldest leaves by creation time fill the remaining cap slots; the newest surplus is held.
-     * Empty when the cap is disabled (0) or the active-leaf count is within the cap — so default
-     * behaviour is unchanged. See {@link GoalPlannerConfigProperties#getAdmissionCap()}.
-     */
-    private Set<String> heldByAdmission() {
-        int cap = goalPlannerConfig != null ? goalPlannerConfig.getAdmissionCap() : 0;
-        if (cap <= 0) return Set.of();
-
-        List<GoalEntity> leaves = goalMap.values().stream()
-                .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
-                .filter(g -> !isStaleOrphan(g))
-                .filter(g -> getSubGoals(g.getId()).stream()
-                        .noneMatch(c -> c.getStatus() == GoalStatus.ACTIVE))
-                .sorted(java.util.Comparator.comparing(GoalEntity::getCreated,
-                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
-                .toList();
-        if (leaves.size() <= cap) return Set.of();
-
-        java.util.LinkedHashSet<String> admitted = new java.util.LinkedHashSet<>();
-        if (currentSubGoalId != null
-                && leaves.stream().anyMatch(g -> g.getId().equals(currentSubGoalId))) {
-            admitted.add(currentSubGoalId);
-        }
-        for (GoalEntity g : leaves) {
-            if (admitted.size() >= cap) break;
-            admitted.add(g.getId());
-        }
-        Set<String> held = new java.util.HashSet<>();
-        for (GoalEntity g : leaves) {
-            if (!admitted.contains(g.getId())) held.add(g.getId());
-        }
-        if (!held.isEmpty()) {
-            log.info("T2-EI admission queue: {} active leaf(s), cap {} — holding {} (admitted {})",
-                    leaves.size(), cap, held.size(), admitted.size());
-        }
-        return held;
-    }
-
-    /** T2-EI: true when {@code id} is an ACTIVE leaf currently held by the admission cap. */
-    private boolean isHeldLeaf(String id) {
-        return id != null && heldByAdmission().contains(id);
     }
 
     public List<GoalEntity> getAllGoals() {
@@ -4141,7 +4061,7 @@ public class GoalPlannerService {
                 }
             }
 
-            // Move the root BEFORE resolving the leaf: resolveNextActiveLeaf walks down from
+            // Move the root BEFORE resolving the leaf: firstActiveLeaf walks down from
             // rootGoalId, so a stale root would search a tree that is no longer there.
             if (restoredRootGoalId != null && goalMap.containsKey(restoredRootGoalId)) {
                 if (!restoredRootGoalId.equals(this.rootGoalId)) {
@@ -4159,7 +4079,7 @@ public class GoalPlannerService {
                     && goalMap.containsKey(restoredSubGoalId)
                     && goalMap.get(restoredSubGoalId).getStatus() == GoalStatus.ACTIVE
                     ? restoredSubGoalId
-                    : resolveNextActiveLeaf(rootGoalId);
+                    : selection().firstActiveLeaf(rootGoalId);
         } finally {
             rewindInProgress = false;
         }
@@ -4214,11 +4134,11 @@ public class GoalPlannerService {
                     this.currentSubGoalId = storedCurrent;
                 } else {
                     // Pointer invalid → fallback
-                    this.currentSubGoalId = resolveNextActiveLeaf(rootGoalId);
+                    this.currentSubGoalId = selection().firstActiveLeaf(rootGoalId);
                 }
             } else {
                 // No SystemState at all → legacy fallback
-                this.currentSubGoalId = resolveNextActiveLeaf(rootGoalId);
+                this.currentSubGoalId = selection().firstActiveLeaf(rootGoalId);
             }
 
             // Persist authoritative pointers back (normalizes state)
@@ -5941,13 +5861,13 @@ public class GoalPlannerService {
     }
 
     public List<GoalEntity> getSubGoals(String parentId) {
-        return goalMap.values().stream()
-                .filter(g -> Objects.equals(g.getParentId(), parentId) && g.getType().equals(GoalType.SUBGOAL) /* TODO: make sure the the SUBGOAL filter holds */)
-                .sorted(Comparator.comparing(
-                        GoalEntity::getCreated,
-                        Comparator.nullsLast(Comparator.naturalOrder())
-                ))
-                .toList();
+        return selection().children(parentId);
+    }
+
+    /** How the next goal is chosen, over the tree as it is now. */
+    private NextGoalSelection selection() {
+        return new NextGoalSelection(goalMap, rootGoalId, currentSubGoalId,
+                goalPlannerConfig != null ? goalPlannerConfig.getAdmissionCap() : 0, currentPlanningRunId);
     }
 
     /**
@@ -6039,52 +5959,6 @@ public class GoalPlannerService {
 
         log.info("Pruned {} completed branches.", toPrune.size());
         persist();
-    }
-
-    private String findNextSiblingOrAncestor(String fromId) {
-        String childId = fromId;
-
-        while (childId != null) {
-            String parentId = goalMap.containsKey(childId) ? goalMap.get(childId).getParentId() : null;
-            if (parentId == null) break;
-
-            GoalEntity parent = goalMap.get(parentId);
-            if (parent != null && !parentId.equals(rootGoalId)) {
-                List<GoalEntity> children = getSubGoals(parentId);
-                boolean hasActiveChildren = children.stream().anyMatch(c -> c.getStatus() == GoalStatus.ACTIVE);
-
-                // TODO (branch-closure semantics):
-                // When a parent becomes current because all of its descendants are inactive,
-                // we currently require an explicit evaluation step to decide whether the parent
-                // should be marked COMPLETED/GIVEN_UP or whether replanning is needed.
-                // Re-evaluate if additional automatic actions are needed here, e.g.:
-                //  - trigger planningCallback for the parent (once) if it has no actionable children
-                //  - auto-promote the parent only when it is structurally a pure container (no work itself)
-                // Keep explicit promotion as default to preserve evaluation-driven completion.
-                if (!hasActiveChildren && parent.getStatus() == GoalStatus.ACTIVE) {
-                    return parent.getId(); // parent becomes currentSubGoal (requires explicit completion decision)
-                }
-
-                // Look for remaining active siblings after the current one
-                boolean passed = false;
-                for (GoalEntity sibling : children) {
-                    if (sibling.getId().equals(childId)) {
-                        passed = true;
-                        continue;
-                    }
-                    if (passed && sibling.getStatus() == GoalStatus.ACTIVE) {
-                        String leaf = resolveNextActiveLeaf(sibling.getId());
-                        if (leaf != null) return leaf;
-                        // T2-EI: skip a held sibling leaf — keep scanning for an admitted one.
-                        if (!isHeldLeaf(sibling.getId())) return sibling.getId();
-                    }
-                }
-            }
-
-            childId = parentId;
-        }
-
-        return null;
     }
 
     public GoalProgressApplicationResult applyGoalProgress(String goalId, GoalProgressState progress) {
@@ -6245,9 +6119,9 @@ public class GoalPlannerService {
                 log.info("applyGoalProgress: GIVEN_UP for goalId={} -> marking given up.", goalId);
                 markGoalGivenUp(goalId, journalGoals == null ? null : g.getResolution());
                 if (goalId.equals(currentSubGoalId)) {
-                    String next = findNextSiblingOrAncestor(goalId);
+                    String next = selection().nextAfter(goalId);
                     if (next == null) {
-                        next = resolveNextActiveLeaf(rootGoalId);
+                        next = selection().firstActiveLeaf(rootGoalId);
                     }
                     currentSubGoalId = next;
                     if (currentSubGoalId != null) {
@@ -6318,7 +6192,7 @@ public class GoalPlannerService {
                     && goalMap.get(storedCurrent).getStatus() == GoalStatus.ACTIVE) {
                 this.currentSubGoalId = storedCurrent;
             } else {
-                this.currentSubGoalId = resolveNextActiveLeaf(rootGoalId);
+                this.currentSubGoalId = selection().firstActiveLeaf(rootGoalId);
             }
         });
     }

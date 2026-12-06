@@ -3,6 +3,7 @@ package com.walpro.autobuilder.goal;
 import com.walpro.autobuilder.config.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
+import com.walpro.autobuilder.model.GoalProgressState;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -52,6 +53,27 @@ class GoalPlannerServiceResumeRegroundTest {
 
         service = new GoalPlannerService(fileService, goalGraphService, config);
         service.init();
+    }
+
+    @Test
+    void aResumedPlannerChoosesTheSameGoalsInTheSameOrderAfterACompletedSibling() throws IOException {
+        var files = new FileService(tempDir.resolve("project").toString(), new com.fasterxml.jackson.databind.ObjectMapper());
+        var live = new GoalPlannerService(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
+        live.init();
+        live.resetInitialGoal("root", "Keep a balanced ledger");
+        for (var id : List.of("debits", "credits", "balance")) {
+            live.addSubGoal(id, "Implement the " + id + " part of the ledger", id.equals("debits"), "root");
+        }
+        live.applyGoalProgress("debits", GoalProgressState.FULFILLED, "debits recorded");
+        assertThat(live.getCurrentSubGoalId()).isEqualTo("credits");
+
+        var resumed = new GoalPlannerService(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
+        resumed.init();
+        assertThat(resumed.getCurrentSubGoalId()).isEqualTo("credits");
+        for (var planner : List.of(live, resumed)) {
+            planner.applyGoalProgress("credits", GoalProgressState.FULFILLED, "credits recorded");
+        }
+        assertThat(resumed.getCurrentSubGoalId()).isEqualTo(live.getCurrentSubGoalId()).isEqualTo("balance");
     }
 
     @Test

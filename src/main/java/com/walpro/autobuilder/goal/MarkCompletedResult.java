@@ -9,7 +9,7 @@ package com.walpro.autobuilder.goal;
  * <p>The original signature was {@code void} and the T1-DD refusal-and-re-point guard inside it
  * could silently change {@code currentSubGoalId} without any signal back to callers.
  * {@link GoalPlannerService#promoteCurrentSubGoal()} ignored that refusal, fell through to
- * {@code findNextSiblingOrAncestor}, and then unconditionally clobbered the freshly-set
+ * {@code nextAfter}, and then unconditionally clobbered the freshly-set
  * {@code currentSubGoalId} (often to null) — the zero-work loop documented in
  * {@code behaviour-2026-05-25_00-31-18.ndjson} (16 cycles in 87 s).
  */

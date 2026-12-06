@@ -402,6 +402,30 @@ class LegacyProjectKernelTest {
         assertThat(planner.getGoalById("report").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED);
     }
 
+    @Test
+    void aRevisedPlanReopensItsFulfilledGoalWhenTheDefinitionsArePublished() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var planner = planner(files, new LegacyGoalDefinitions(kernel));
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        planner.addSubGoal("child", "Record ledger entries", false, "root");
+        planner.addSubGoal("later", "Report the balance", false, "root");
+        planner.setAcceptanceCriteria("child", List.of("Records a debit"));
+        kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
+        planner.applyGoalProgress("child", GoalProgressState.FULFILLED, "debit observed");
+        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+
+        planner.setAcceptanceCriteria("child", List.of("Records a debit", "Records a credit"));
+        planner.publishGoalDefinitions();
+        planner.recoverJournalGoals();
+
+        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(newKernel().view().state().goals().values()).filteredOn(goal ->
+                        goal.specification().objective().equals("Record ledger entries")).singleElement()
+                .satisfies(goal -> assertThat(goal.completionCriteria()).hasSize(2));
+    }
+
     private GoalPlannerService planner(FileService files, LegacyGoalDefinitions definitions) throws Exception {
         var planner = new GoalPlannerService(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
         var verifier = mock(CriteriaVerificationService.class);

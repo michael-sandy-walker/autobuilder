@@ -146,13 +146,6 @@ public class CycleExecutor implements CheckpointableState {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.walpro.autobuilder.core.stuck.StuckLayer stuckLayer;
 
-    @Setter
-    @Autowired(required = false)
-    private com.walpro.autobuilder.capability.adapter.LegacyProjectKernel projectKernel;
-
-    @Autowired(required = false)
-    private com.walpro.autobuilder.capability.adapter.LegacyGoalDefinitions journalGoalDefinitions;
-
     @Autowired(required = false)
     private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher kernelPublisher;
 
@@ -794,22 +787,6 @@ public class CycleExecutor implements CheckpointableState {
 
         String rootId = root != null ? root.getId() : ctx.currentGoalId();
         String rootDesc = root != null ? goalPlannerService.specification() : ctx.currentGoalDescription();
-
-        if (projectKernel != null && root != null && (root.getStatus() == GoalStatus.ACTIVE || journalGoalDefinitions != null)
-                && rootDesc != null && !rootDesc.isBlank()) {
-            try {
-                var legacyGoals = goalPlannerService.getAllGoals();
-                projectKernel.open(rootId, rootDesc, legacyGoals);
-                if (journalGoalDefinitions != null) {
-                    journalGoalDefinitions.synchronize(legacyGoals);
-                    goalPlannerService.recoverJournalGoals();
-                    current = goalPlannerService.getCurrentSubGoal();
-                }
-            } catch (java.io.IOException | RuntimeException e) {
-                if (kernelPublisher != null) throw new IllegalStateException("Cannot initialize the publication journal", e);
-                log.warn("Could not open the project kernel journal: {}", e.toString());
-            }
-        }
 
         String subId = current != null ? current.getId() : null;
         String subDesc = current != null ? current.getDescription() : null;

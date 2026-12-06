@@ -185,12 +185,46 @@ class ControlLoopTerminationTest {
 
         InOrder order = inOrder(publisher, goalPlannerService, contextCoordinator, cycleExecutor);
         order.verify(publisher).recover();
+        order.verify(goalPlannerService).publishGoalDefinitions();
         order.verify(goalPlannerService).recoverJournalGoals();
         order.verify(goalPlannerService).repairCurrentSubGoalIfStale();
         order.verify(contextCoordinator).prepareRuntimeContext(any());
         order.verify(cycleExecutor).runCycle(prepared);
         verify(publisher, times(1)).recover();
         verify(behaviourLogger).currentSubgoalRepaired("cycle-7", "done-goal", "next-goal", "completed");
+    }
+
+    @Test
+    void cycleBoundary_opensTheOptInJournalFromTheLiveRootOnce(@org.junit.jupiter.api.io.TempDir java.nio.file.Path project)
+            throws Exception {
+        AutobuilderService service = newService();
+        var files = new FileService(project.toString(), new com.fasterxml.jackson.databind.ObjectMapper());
+        setField(service, "projectKernel", new com.walpro.autobuilder.capability.adapter.LegacyProjectKernel(files,
+                new com.walpro.autobuilder.core.build.FileRoleClassifier(new com.walpro.autobuilder.core.build.BuildToolProbeProperties()),
+                new com.walpro.autobuilder.core.init.RunIdentityService(files, new com.fasterxml.jackson.databind.ObjectMapper()),
+                new com.walpro.autobuilder.persistence.ProjectKernelStorage(project)));
+        var root = new com.walpro.autobuilder.goal.GoalEntity("goal-root", "Root goal", "system",
+                com.walpro.autobuilder.goal.GoalType.GOAL, null);
+        when(goalPlannerService.getRootGoal()).thenReturn(root);
+        when(goalPlannerService.specification()).thenReturn("Root goal");
+        when(goalPlannerService.getAllGoals()).thenReturn(java.util.List.of(root));
+        CycleContextData prepared = CycleContextData.builder().cycleName("cycle-1").build();
+        when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(prepared));
+        when(cycleExecutor.runCycle(prepared)).thenReturn(prepared);
+        when(cyclePersistenceService.persistSnapshot(prepared)).thenReturn(prepared);
+
+        assertThat(service.runRequestedCycle()).isTrue();
+        assertThat(service.runRequestedCycle()).isTrue();
+
+        var entries = new com.walpro.autobuilder.persistence.FileEventJournal(
+                project.resolve("meta/kernel/project-events.json")).readAfter(0, 10);
+        assertThat(entries).hasSize(2);
+        assertThat(entries.get(0).payload()).isInstanceOfSatisfying(
+                com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped.class, bootstrap -> {
+                    assertThat(bootstrap.legacyRootGoalId()).isEqualTo("goal-root");
+                    assertThat(bootstrap.rootGoal().specification().objective()).isEqualTo("Root goal");
+                });
+        assertThat(entries.get(1).payload()).isInstanceOf(com.walpro.autobuilder.kernel.event.LegacyStateImported.class);
     }
 
     @Test

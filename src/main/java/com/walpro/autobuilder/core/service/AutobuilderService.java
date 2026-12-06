@@ -141,6 +141,9 @@ public class AutobuilderService implements CheckpointableState {
     @Autowired(required = false)
     private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher kernelPublisher;
 
+    @Autowired(required = false)
+    private com.walpro.autobuilder.capability.adapter.LegacyProjectKernel projectKernel;
+
     /** T2-ES: the one home for injecting work items. Optional, as in every other caller. */
     @Setter
     @Autowired(required = false)
@@ -1086,6 +1089,7 @@ public class AutobuilderService implements CheckpointableState {
      * cascades and lost promotions can cause mid-run, so it is checked every cycle.
      */
     private GoalPlannerService.SubGoalRepair enterCycleBoundary() {
+        openProjectJournal();
         if (kernelPublisher != null) {
             try {
                 if (kernelPublisher.hasJournal()) recoverJournal();
@@ -1096,10 +1100,31 @@ public class AutobuilderService implements CheckpointableState {
         return goalPlannerService.repairCurrentSubGoalIfStale();
     }
 
-    /** T4-KJ, T4-KK: finish or roll back an interrupted publication, then restore the journal's goal view. */
+    /**
+     * T4-KJ, T4-KK: finish or roll back an interrupted publication, publish the plan's goal definitions,
+     * then restore the journal's goal view, which also brings back any goal a changed definition reopened.
+     */
     private void recoverJournal() throws IOException {
         kernelPublisher.recover();
+        goalPlannerService.publishGoalDefinitions();
         goalPlannerService.recoverJournalGoals();
+    }
+
+    /**
+     * Opens the project journal once the root goal has a specification. Startup opens it too; this covers a goal
+     * set after the start, and the opt-in journal without fenced publication, which opens only for an active root.
+     */
+    private void openProjectJournal() {
+        GoalEntity root = goalPlannerService.getRootGoal();
+        String specification = goalPlannerService.specification();
+        if (projectKernel == null || root == null || specification == null || specification.isBlank()) return;
+        if (kernelPublisher == null && root.getStatus() != GoalStatus.ACTIVE) return;
+        try {
+            projectKernel.open(root.getId(), specification, goalPlannerService.getAllGoals());
+        } catch (IOException | RuntimeException e) {
+            if (kernelPublisher != null) throw new IllegalStateException("Cannot initialize the publication journal", e);
+            log.warn("Could not open the project kernel journal: {}", e.toString());
+        }
     }
 
     private void runAutobuilderCycleLocked(boolean requested) {

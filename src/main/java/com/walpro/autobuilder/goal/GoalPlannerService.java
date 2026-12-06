@@ -3493,10 +3493,18 @@ public class GoalPlannerService {
         return new MarkCompletedResult.Completed(id);
     }
 
+    /**
+     * Publishes the planner's goal definitions to the journal, so the kernel decides on the current plan.
+     * A changed definition of a fulfilled goal reopens it there; {@link #recoverJournalGoals()} brings that back.
+     */
+    public synchronized void publishGoalDefinitions() throws IOException {
+        if (journalGoals != null) journalGoals.synchronize(goalMap.values());
+    }
+
     private Optional<String> completeJournalGoal(GoalEntity goal, String resolution) {
         if (criteriaVerificationService == null) return Optional.of("Published-tree criteria verifier is unavailable");
         try {
-            journalGoals.synchronize(goalMap.values());
+            publishGoalDefinitions();
             return journalGoals.fulfill(goal.getId(), resolution, (criteria, files) -> {
                 var result = criteriaVerificationService.verifySecondOpinion(goal.getDescription(), criteria, files);
                 return result.answered() && result.unconfirmed().isEmpty() && result.outsideTree().isEmpty();
@@ -3514,7 +3522,7 @@ public class GoalPlannerService {
     private boolean recordGoalDisposition(GoalEntity goal, Kind kind, List<String> followUp, String rationale) {
         if (journalGoals == null) return false;
         try {
-            journalGoals.synchronize(goalMap.values());
+            publishGoalDefinitions();
             journalGoals.recordDisposition(goal.getId(), kind, followUp, rationale);
         } catch (IOException e) {
             throw new java.io.UncheckedIOException(e);

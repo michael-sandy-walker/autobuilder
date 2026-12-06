@@ -1974,29 +1974,28 @@ public class GoalPlannerService {
             case MarkCompletedResult.UnknownGoal unknown -> { /* nothing happened; fall through */ }
         }
 
-        String next = selection().nextAfter(completedId);
+        NextGoalSelection.AfterFinished after = selection().afterFinished(completedId);
+        String next = after.next();
 
-        // If no next and parent needs planning, try that
+        // Nothing follows and the branch was never re-planned: the planner fills the parent first.
         boolean plannerWasCalled = false;
         int plannerInjectedCount = 0;
-        if (next == null && shouldTriggerPlanner(completedId)) {
-            String parentId = goalMap.get(completedId).getParentId();
-            if (parentId != null) {
-                // T1-DH: before invoking the planner, give the root a chance to auto-complete on
-                // the just-finished first wave. If the ratio of COMPLETED first-wave children is
-                // already above the threshold, marking the root terminal here avoids an entire
-                // re-plan wave whose subgoals would only paraphrase already-completed work.
-                autoCompleteRootIfSatisfied();
-                GoalEntity rootGoal = rootGoalId != null ? goalMap.get(rootGoalId) : null;
-                if (rootGoal != null && rootGoal.getStatus() != GoalStatus.ACTIVE) {
-                    log.info("T1-DH: skipping re-plan under [{}] — root [{}] became {} via pre-plan auto-complete",
-                            parentId, rootGoalId, rootGoal.getStatus());
-                } else {
-                    plannerInjectedCount = planningCallback.planInto(currentCycleContext, parentId);
-                    plannerWasCalled = true;
-                    markPlannedOnce(parentId);
-                    next = selection().nextAfter(parentId);
-                }
+        String parentId = after.planUnder();
+        if (parentId != null) {
+            // T1-DH: before invoking the planner, give the root a chance to auto-complete on
+            // the just-finished first wave. If the ratio of COMPLETED first-wave children is
+            // already above the threshold, marking the root terminal here avoids an entire
+            // re-plan wave whose subgoals would only paraphrase already-completed work.
+            autoCompleteRootIfSatisfied();
+            GoalEntity rootGoal = rootGoalId != null ? goalMap.get(rootGoalId) : null;
+            if (rootGoal != null && rootGoal.getStatus() != GoalStatus.ACTIVE) {
+                log.info("T1-DH: skipping re-plan under [{}] — root [{}] became {} via pre-plan auto-complete",
+                        parentId, rootGoalId, rootGoal.getStatus());
+            } else {
+                plannerInjectedCount = planningCallback.planInto(currentCycleContext, parentId);
+                plannerWasCalled = true;
+                markPlannedOnce(parentId);
+                next = selection().nextAfter(parentId);
             }
         }
 
@@ -2044,37 +2043,6 @@ public class GoalPlannerService {
 
         persistPointersToGraph();
         persist();
-
-        return true;
-    }
-
-    private boolean shouldTriggerPlanner(String fromSubgoalId) {
-        if (fromSubgoalId == null) return false;
-
-        GoalEntity current = goalMap.get(fromSubgoalId);
-        if (current == null) return false;
-
-        String parentId = current.getParentId();
-        while (parentId != null) {
-            GoalEntity parent = goalMap.get(parentId);
-            if (parent == null) break;
-
-            List<GoalEntity> siblings = getSubGoals(parentId);
-            boolean allInactive = siblings.stream().allMatch(g -> g.getStatus() != GoalStatus.ACTIVE);
-
-            if (!allInactive) return false;
-
-            if (Boolean.TRUE.equals(parent.getMetadata().get("plannedOnce"))) {
-                log.debug("Branch under '{}' already planned once — skipping replanning.", parentId);
-                return false;
-            }
-
-            if (Objects.equals(parentId, rootGoalId)) {
-                return true;
-            }
-
-            parentId = parent.getParentId();
-        }
 
         return true;
     }

@@ -57,6 +57,32 @@ class NextGoalSelectionTest {
     }
 
     @Test
+    void afterAFinishedGoalComesWhatFollowsElseItsParentIsPlannedOnceWhenNoBranchAboveHasWorkLeft() {
+        goal("root", null, GoalStatus.ACTIVE);
+        goal("a", "root", GoalStatus.ACTIVE);
+        goal("a1", "a", GoalStatus.COMPLETED);
+        goal("a2", "a", GoalStatus.ACTIVE);
+        assertThat(selection("a1", 0).afterFinished("a1"))
+                .isEqualTo(new NextGoalSelection.AfterFinished("a2", null));
+
+        goals.get("a2").setStatus(GoalStatus.COMPLETED);
+        goals.get("a").setStatus(GoalStatus.COMPLETED);
+        assertThat(selection("a2", 0).afterFinished("a2"))
+                .isEqualTo(new NextGoalSelection.AfterFinished(null, "a"));
+
+        // Work left in a branch above: no re-plan, the caller looks for that work instead.
+        goal("b", "root", GoalStatus.ACTIVE);
+        assertThat(selection("a2", 0).afterFinished("a2"))
+                .isEqualTo(new NextGoalSelection.AfterFinished(null, null));
+
+        // A branch is re-planned once.
+        goals.get("b").setStatus(GoalStatus.COMPLETED);
+        goals.get("root").getMetadata().put("plannedOnce", true);
+        assertThat(selection("a2", 0).afterFinished("a2"))
+                .isEqualTo(new NextGoalSelection.AfterFinished(null, null));
+    }
+
+    @Test
     void theAdmissionCapAdmitsTheCurrentLeafFirstThenTheOldest() {
         goal("root", null, GoalStatus.ACTIVE);
         goal("a", "root", GoalStatus.ACTIVE);

@@ -94,6 +94,38 @@ public final class NextGoalSelection {
     }
 
     /**
+     * What happens after a goal is finished.
+     *
+     * @param next      the goal that follows it, or null
+     * @param planUnder when nothing follows, the parent the planner should fill first, or null
+     */
+    public record AfterFinished(String next, String planUnder) {}
+
+    /**
+     * After {@code finishedId}: what follows it, or else its parent to plan under, provided every branch above it has
+     * no active goal left and none of those branches was re-planned before (a branch is re-planned once).
+     */
+    public AfterFinished afterFinished(String finishedId) {
+        String next = nextAfter(finishedId);
+        if (next != null) return new AfterFinished(next, null);
+        GoalEntity finished = goals.get(finishedId);
+        String parentId = finished == null ? null : finished.getParentId();
+        return new AfterFinished(null, parentId != null && mayPlanUnder(parentId) ? parentId : null);
+    }
+
+    private boolean mayPlanUnder(String parentId) {
+        while (parentId != null) {
+            GoalEntity parent = goals.get(parentId);
+            if (parent == null) break;
+            if (children(parentId).stream().anyMatch(child -> child.getStatus() == GoalStatus.ACTIVE)) return false;
+            if (Boolean.TRUE.equals(parent.getMetadata().get("plannedOnce"))) return false;
+            if (parentId.equals(rootId)) return true;
+            parentId = parent.getParentId();
+        }
+        return true;
+    }
+
+    /**
      * T2-EI: the active leaves the admission cap holds back. They keep their ACTIVE status, so they still block root
      * completion, but are not selected. The current subgoal is always admitted, then the oldest leaves fill the cap.
      */

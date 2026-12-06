@@ -2274,7 +2274,7 @@ public class GoalPlannerService {
             log.info("rescopeResidueSubGoal: {} is already a residue goal — one generation only, proceeding with give-up", exhaustedGoalId);
             return Optional.empty();
         }
-        String residueDescription = "Implement the remaining unmet behaviour of: " + g.getDescription();
+        String residueDescription = GoalRescope.residueDescription(g.getDescription());
         if (goalSimilarityService != null
                 && goalSimilarityService.countGivenUpMatches(residueDescription) >= GoalSimilarityService.GIVEN_UP_RETRY_LIMIT) {
             log.info("rescopeResidueSubGoal: residue for {} already failed as GIVEN_UP — proceeding with give-up", exhaustedGoalId);
@@ -2320,18 +2320,14 @@ public class GoalPlannerService {
                     exhaustedGoalId, g.getRole());
             return List.of();
         }
-        List<String> distinct = unmetCriteria.stream()
-                .filter(c -> c != null && !c.isBlank())
-                .map(String::trim)
-                .distinct()
-                .toList();
-        if (distinct.size() < 2) return List.of();
+        List<String> distinct = GoalRescope.criteriaToDivide(unmetCriteria);
+        if (distinct.isEmpty()) return List.of();
 
         String parentId = g.getParentId() != null ? g.getParentId() : rootGoalId;
         Object origin = g.getMetadata() != null ? g.getMetadata().get(SUBGOAL_ORIGIN_KEY) : null;
         List<String> childIds = new ArrayList<>();
         for (String criterion : distinct) {
-            String description = "Implement a single behaviour of [" + g.getDescription() + "]: " + criterion;
+            String description = GoalRescope.dividedDescription(g.getDescription(), criterion);
             if (goalSimilarityService != null
                     && goalSimilarityService.countGivenUpMatches(description) >= GoalSimilarityService.GIVEN_UP_RETRY_LIMIT) {
                 log.info("divideExhaustedSubGoal: criterion already failed as GIVEN_UP, not re-proposing: {}", criterion);
@@ -3552,29 +3548,22 @@ public class GoalPlannerService {
             return List.of();
         }
 
-        List<String> flipped = new ArrayList<>();
-        GoalEntity cursor = g;
-        int guard = 0;
-        while (cursor != null && guard++ < 64) {
-            if (cursor.getStatus() != GoalStatus.ACTIVE) {
-                if (recordGoalDisposition(cursor, GoalDisposition.REOPENED, List.of(), "Goal reactivated")) {
-                    clearCriteriaBankAfterRefutation(cursor.getId());
-                } else {
-                    cursor.setStatus(GoalStatus.ACTIVE);
-                    cursor.setCompleted(null);
-                    cursor.setGivenUp(null);
-                    cursor.setResolution(null);
-                }
-                flipped.add(cursor.getId());
-                try {
-                    goalGraphService.save(cursor);
-                } catch (HttpServerErrorException e) {
-                    log.debug("Neo4j reactivate save failed for {} (ignoring): {}", cursor.getId(), e.getMessage());
-                }
+        List<String> flipped = GoalRetirement.reopenedByReactivating(id, goalMap);
+        for (String reopenedId : flipped) {
+            GoalEntity cursor = goalMap.get(reopenedId);
+            if (recordGoalDisposition(cursor, GoalDisposition.REOPENED, List.of(), "Goal reactivated")) {
+                clearCriteriaBankAfterRefutation(cursor.getId());
+            } else {
+                cursor.setStatus(GoalStatus.ACTIVE);
+                cursor.setCompleted(null);
+                cursor.setGivenUp(null);
+                cursor.setResolution(null);
             }
-            String parentId = cursor.getParentId();
-            if (parentId == null || parentId.isBlank()) break;
-            cursor = goalMap.get(parentId);
+            try {
+                goalGraphService.save(cursor);
+            } catch (HttpServerErrorException e) {
+                log.debug("Neo4j reactivate save failed for {} (ignoring): {}", cursor.getId(), e.getMessage());
+            }
         }
 
         if (!flipped.isEmpty()) {
@@ -3643,13 +3632,12 @@ public class GoalPlannerService {
             // criterion at line ~374.
             for (GoalEntity child : getSubGoals(id)) {
                 if (child.getStatus() != GoalStatus.ACTIVE) continue;
-                int childMergeCount = child.getMergeCount();
-                int childSuppressedEvictions = getGoalMetadataInt(child, "consecutiveSuppressedEvictions");
-                if (childMergeCount > 0 && childSuppressedEvictions == 0) {
+                if (GoalRetirement.keepsMergedWork(child.getMergeCount(),
+                        getGoalMetadataInt(child, "consecutiveSuppressedEvictions"))) {
                     // T1-EK: reparent merge-bearing protected children so the loop can still reach them.
                     String adopted = adoptStrandedChild(child, id, resolution);
                     log.info("markGoalGivenUp cascade: goalId={} PROTECTED (mergeCount={}, parent={}) — adopted to ancestorId={}",
-                            child.getId(), childMergeCount, id, adopted);
+                            child.getId(), child.getMergeCount(), id, adopted);
                     continue;
                 }
                 log.info("markGoalGivenUp cascade: goalId={} marked GIVEN_UP (parent={})", child.getId(), id);
@@ -3674,20 +3662,8 @@ public class GoalPlannerService {
         // unavailable / no confident match → fall through to the T1-EK ancestor logic.
         String semanticParentId = findSemanticAdoptiveParent(child, givenUpParentId);
 
-        String targetParentId = semanticParentId != null ? semanticParentId : rootGoalId;
-        if (semanticParentId == null) {
-            GoalEntity givenUpParent = goalMap.get(givenUpParentId);
-            String grandparentId = givenUpParent != null ? givenUpParent.getParentId() : null;
-            if (grandparentId != null && !grandparentId.equals(givenUpParentId)) {
-                GoalEntity grandparent = goalMap.get(grandparentId);
-                if (grandparent != null && grandparent.getStatus() == GoalStatus.ACTIVE) {
-                    targetParentId = grandparentId;
-                }
-            }
-        }
-        if (targetParentId == null || targetParentId.equals(givenUpParentId)) {
-            targetParentId = rootGoalId;
-        }
+        String targetParentId = GoalRetirement.adoptiveParent(semanticParentId, goalMap.get(givenUpParentId), goalMap,
+                rootGoalId);
 
         String originalParentId = child.getParentId();
         child.setParentId(targetParentId);
@@ -3774,9 +3750,9 @@ public class GoalPlannerService {
 
         long givenUpCount = regularSiblings.stream().filter(s -> s.getStatus() == GoalStatus.GIVEN_UP).count();
         long completedCount = regularSiblings.stream().filter(s -> s.getStatus() == GoalStatus.COMPLETED).count();
-        int effectiveThreshold = Math.max(minFloor, (int) Math.ceil(regularSiblings.size() * 0.51));
+        int effectiveThreshold = GoalRetirement.exhaustionThreshold(regularSiblings.size(), minFloor);
 
-        if (givenUpCount >= effectiveThreshold && completedCount == 0) {
+        if (GoalRetirement.parentExhausted(givenUpCount, completedCount, effectiveThreshold)) {
             log.warn("Per-parent exhaustion: {}/{} regular children GIVEN_UP (threshold={}) with no completions under parentId={}. Marking parent GIVEN_UP.",
                     givenUpCount, regularSiblings.size(), effectiveThreshold, parentId);
             String exhaustionRationale = "per-parent exhaustion: " + givenUpCount + "/" + regularSiblings.size()

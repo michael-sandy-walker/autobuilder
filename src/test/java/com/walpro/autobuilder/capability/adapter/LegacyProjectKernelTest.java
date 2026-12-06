@@ -223,9 +223,9 @@ class LegacyProjectKernelTest {
         assertThat(pending.revision()).isEqualTo(4);
         assertThat(pending.hasPendingIntegrations(childId)).isTrue();
         assertThat(pending.reservations()).containsEntry(artifact, reservation);
-        var goalDefinitions = new LegacyGoalDefinitions(newKernel());
-        goalDefinitions.synchronize(List.of(root, child));
-        assertThat(goalDefinitions.fulfill("child", "ready", (criteria, input) -> true))
+        var goalDefinitions = goalCommands(newKernel());
+        goalDefinitions.define(List.of(root, child));
+        assertThat(goalDefinitions.close("child", "ready", (criteria, input) -> true))
                 .hasValueSatisfying(reason -> assertThat(reason).contains("PENDING_INTEGRATIONS"));
         long afterGoalRefusal = newKernel().view().state().revision();
 
@@ -257,7 +257,7 @@ class LegacyProjectKernelTest {
         assertThat(recovered.reservations()).isEmpty();
         assertThat(recovered.currentVersion(artifact)).contains(baseline.reference().version());
         assertThatThrownBy(() -> publisher.restoreBaseline(request)).isInstanceOf(java.io.IOException.class);
-        assertThat(goalDefinitions.fulfill("child", "ready after recovery", (criteria, input) -> true)).isEmpty();
+        assertThat(goalDefinitions.close("child", "ready after recovery", (criteria, input) -> true)).isEmpty();
     }
 
     private static void append(FileEventJournal journal, long sequence, ActorId actor, Instant at, DomainEvent event) {
@@ -290,10 +290,10 @@ class LegacyProjectKernelTest {
         var liveFile = Files.writeString(output.resolve("Ledger.txt"), "published");
         var kernel = newKernel();
         kernel.open(root.getId(), root.getDescription(), List.of(root));
-        var journal = new LegacyGoalDefinitions(kernel);
-        journal.synchronize(List.of(root));
-        assertThat(journal.fulfill("root", "abstained", (criteria, input) -> false)).isPresent();
-        assertThatThrownBy(() -> journal.fulfill("root", "drift", (criteria, input) -> {
+        var journal = goalCommands(kernel);
+        journal.define(List.of(root));
+        assertThat(journal.close("root", "abstained", (criteria, input) -> false)).isPresent();
+        assertThatThrownBy(() -> journal.close("root", "drift", (criteria, input) -> {
             try {
                 Files.writeString(liveFile, "drifted");
             } catch (java.io.IOException e) {
@@ -302,7 +302,7 @@ class LegacyProjectKernelTest {
             return true;
         })).hasMessageContaining("does not match");
         Files.writeString(liveFile, "published");
-        assertThat(journal.fulfill("root", "observed", (criteria, input) -> {
+        assertThat(journal.close("root", "observed", (criteria, input) -> {
             assertThat(criteria).containsExactly("Checks the balance");
             assertThat(input).containsExactlyEntriesOf(Map.of("Ledger.txt", "published"));
             return true;
@@ -318,8 +318,8 @@ class LegacyProjectKernelTest {
         child.setMetadata(new java.util.HashMap<>(Map.of("acceptanceCriteria", List.of("Checks the balance"))));
         var kernel = newKernel();
         kernel.open(root.getId(), root.getDescription(), List.of(root));
-        var definitions = new LegacyGoalDefinitions(kernel);
-        definitions.synchronize(List.of(child, root));
+        var definitions = goalCommands(kernel);
+        definitions.define(List.of(child, root));
 
         var snapshot = kernel.view().state();
         var childGoal = snapshot.goals().values().stream()
@@ -328,7 +328,7 @@ class LegacyProjectKernelTest {
                 criterion -> assertThat(criterion.description()).isEqualTo("Checks the balance"));
         assertThat(snapshot.goalRelationships()).anyMatch(relationship -> relationship.target().equals(childGoal.id())
                 && relationship.type() == com.walpro.autobuilder.kernel.domain.goal.GoalRelationshipType.REQUIRED_SUBGOAL);
-        definitions.synchronize(List.of(root, child));
+        definitions.define(List.of(root, child));
         assertThat(kernel.view().state().revision()).isEqualTo(snapshot.revision());
     }
 
@@ -337,7 +337,7 @@ class LegacyProjectKernelTest {
         var files = new FileService(project.toString(), new ObjectMapper());
         files.writeFile("output/Ledger.txt", "published");
         var kernel = newKernel();
-        var definitions = new LegacyGoalDefinitions(kernel);
+        var definitions = goalCommands(kernel);
         var planner = planner(files, definitions);
         planner.resetInitialGoal("root", "Keep a balanced ledger");
         planner.addSubGoal("child", "Record all ledger entries", false, "root");
@@ -357,7 +357,7 @@ class LegacyProjectKernelTest {
 
         // Simulate a missing GoalStack and a new process with no legacy view.
         Files.delete(project.resolve("meta/GoalStack.json"));
-        var replayed = planner(files, new LegacyGoalDefinitions(newKernel()));
+        var replayed = planner(files, goalCommands(newKernel()));
         replayed.recoverJournalGoals();
         assertThat(replayed.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED);
         assertThat(replayed.getGoalById(followUp).getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
@@ -379,7 +379,7 @@ class LegacyProjectKernelTest {
         var files = new FileService(project.toString(), new ObjectMapper());
         files.writeFile("output/Ledger.txt", "published");
         var kernel = newKernel();
-        var planner = planner(files, new LegacyGoalDefinitions(kernel));
+        var planner = planner(files, goalCommands(kernel));
         planner.resetInitialGoal("root", "Keep a balanced ledger");
         planner.addSubGoal("parser", "Parse ledger entries", false, "root");
         planner.addSubGoal("report", "Report the balance", false, "root");
@@ -389,7 +389,7 @@ class LegacyProjectKernelTest {
         planner.transitionGoal("report", com.walpro.autobuilder.goal.GoalStatus.SUBSUMED, "covered by the parser work");
 
         Files.delete(project.resolve("meta/GoalStack.json"));
-        var replayed = planner(files, new LegacyGoalDefinitions(newKernel()));
+        var replayed = planner(files, goalCommands(newKernel()));
         replayed.recoverJournalGoals();
         for (var id : List.of("parser", "report")) {
             var live = planner.getGoalById(id);
@@ -407,7 +407,7 @@ class LegacyProjectKernelTest {
         var files = new FileService(project.toString(), new ObjectMapper());
         files.writeFile("output/Ledger.txt", "published");
         var kernel = newKernel();
-        var planner = planner(files, new LegacyGoalDefinitions(kernel));
+        var planner = planner(files, goalCommands(kernel));
         planner.resetInitialGoal("root", "Keep a balanced ledger");
         planner.addSubGoal("child", "Record ledger entries", false, "root");
         planner.addSubGoal("later", "Report the balance", false, "root");
@@ -431,7 +431,7 @@ class LegacyProjectKernelTest {
         var files = new FileService(project.toString(), new ObjectMapper());
         files.writeFile("output/Ledger.txt", "published");
         var kernel = newKernel();
-        var planner = planner(files, new LegacyGoalDefinitions(kernel));
+        var planner = planner(files, goalCommands(kernel));
         planner.resetInitialGoal("root", "Keep a balanced ledger");
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         var graph = mock(GoalGraphService.class);
@@ -471,7 +471,7 @@ class LegacyProjectKernelTest {
         var files = new FileService(project.toString(), new ObjectMapper());
         files.writeFile("output/Ledger.txt", "published");
         var kernel = newKernel();
-        var planner = planner(files, new LegacyGoalDefinitions(kernel));
+        var planner = planner(files, goalCommands(kernel));
         var holds = new java.util.HashSet<>(List.of("Records a debit"));
         var verifier = mock(CriteriaVerificationService.class);
         when(verifier.verifyCompletion(anyString(), anyList(), anyMap()))
@@ -525,7 +525,7 @@ class LegacyProjectKernelTest {
     void aGoalAnyCreatorAddsIsInTheJournalAsSoonAsItIsCreated() throws Exception {
         var files = new FileService(project.toString(), new ObjectMapper());
         var kernel = newKernel();
-        var planner = planner(files, new LegacyGoalDefinitions(kernel));
+        var planner = planner(files, goalCommands(kernel));
         planner.resetInitialGoal("root", "Keep a balanced ledger");
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
 
@@ -538,9 +538,9 @@ class LegacyProjectKernelTest {
     @Test
     void aGoalTheJournalRefusesIsNotCreated() throws Exception {
         var files = new FileService(project.toString(), new ObjectMapper());
-        var definitions = mock(LegacyGoalDefinitions.class);
+        var definitions = mock(com.walpro.autobuilder.goal.GoalLifecycleCommands.class);
         org.mockito.Mockito.doThrow(new java.io.IOException("refused")).when(definitions)
-                .synchronize(org.mockito.ArgumentMatchers.any());
+                .define(org.mockito.ArgumentMatchers.any());
         var planner = planner(files, definitions);
         planner.resetInitialGoal("root", "Keep a balanced ledger");
 
@@ -551,7 +551,11 @@ class LegacyProjectKernelTest {
         assertThat(Files.readString(project.resolve("meta/GoalStack.json"))).doesNotContain("\"refused\"");
     }
 
-    private GoalPlannerService planner(FileService files, LegacyGoalDefinitions definitions) throws Exception {
+    private static com.walpro.autobuilder.goal.GoalLifecycleCommands goalCommands(LegacyProjectKernel kernel) {
+        return new com.walpro.autobuilder.goal.GoalLifecycleCommands(new KernelProjectJournal(kernel));
+    }
+
+    private GoalPlannerService planner(FileService files, com.walpro.autobuilder.goal.GoalLifecycleCommands definitions) throws Exception {
         var planner = new GoalPlannerService(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
         var verifier = mock(CriteriaVerificationService.class);
         when(verifier.verifyCompletion(anyString(), anyList(), anyMap()))

@@ -26,6 +26,6 @@ final class LegacyKernelIdentity {
     }
 
     static UUID scopedId(UUID namespace, String kind, String identity) {
-        return UUID.nameUUIDFromBytes((namespace + "\n" + kind + "\n" + identity).getBytes(UTF_8));
+        return com.walpro.autobuilder.kernel.domain.ScopedId.of(namespace, kind, identity);
     }
 }

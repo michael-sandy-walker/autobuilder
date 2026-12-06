@@ -210,7 +210,7 @@ final class LegacyJournalAcceptance {
             if (!visited.add(id) || legacy == null || !id.equals(legacy.getId())) {
                 throw new IOException("Cannot resolve legacy goal scope for " + candidate.legacyGoal());
             }
-            ancestry.add(new GoalCreated(LegacyProjectImport.goal(candidate.project(), legacy)));
+            ancestry.add(new GoalCreated(com.walpro.autobuilder.goal.GoalEntityMapping.goal(candidate.project(), legacy)));
             id = legacy.getParentId();
         }
         return ancestry.reversed();

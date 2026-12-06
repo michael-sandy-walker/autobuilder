@@ -6,8 +6,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,19 +16,17 @@ class KernelBoundaryTest {
     private static final String KERNEL = "com.walpro.autobuilder.kernel.";
     private static final Pattern IMPORT = Pattern.compile("(?m)^\\h*import\\s+(?:static\\s+)?([\\w.*]+)\\s*;");
 
-    // Remove an entry with its legacy caller when the owning slice crosses the capability boundary.
-    private static final Set<String> APPLICATION_IMPORTS = Set.of(
-            "agent/merge/MergeAgent.java -> " + KERNEL + "domain.mutation.MutationId",
-            "core/engine/AgentCapabilityExecutor.java -> " + KERNEL + "domain.authority.ActorId",
-            "core/engine/AgentCapabilityExecutor.java -> " + KERNEL + "domain.capability.CapabilityResult",
-            "core/engine/AgentCapabilityExecutor.java -> " + KERNEL + "domain.execution.ExecutionAttemptId",
-            "core/engine/AgentCapabilityExecutor.java -> " + KERNEL + "domain.execution.InvocationId",
-            "core/engine/AgentCapabilityExecutor.java -> " + KERNEL + "domain.goal.GoalId");
+    /**
+     * The kernel's public contract: application use cases submit its commands and read its decisions, domain types,
+     * events and state. Its handlers, rules and storage stay behind it; adapters under capability/ may use those.
+     */
+    private static final java.util.List<String> PUBLIC_CONTRACT = java.util.List.of(
+            KERNEL + "KernelSubmissionService", KERNEL + "command.", KERNEL + "decision.", KERNEL + "domain.",
+            KERNEL + "event.", KERNEL + "state.KernelSnapshot");
 
     @Test
     void productionSourceImportsRespectTheKernelAndCapabilityBoundaries() throws IOException {
         var violations = new ArrayList<String>();
-        var applicationImports = new TreeSet<String>();
         try (var sources = Files.walk(SOURCES)) {
             for (Path source : sources.filter(path -> path.toString().endsWith(".java")).toList()) {
                 String file = SOURCES.relativize(source).toString().replace('\\', '/');
@@ -45,14 +41,13 @@ class KernelBoundaryTest {
                     } else if (file.startsWith("persistence/")) {
                         if (!name.startsWith("java.") && !name.startsWith("com.fasterxml.jackson.")
                                 && !name.startsWith(KERNEL)) violations.add(edge);
-                    } else if (!file.startsWith("capability/") && name.startsWith(KERNEL)) {
-                        applicationImports.add(edge);
+                    } else if (!file.startsWith("capability/") && name.startsWith(KERNEL)
+                            && PUBLIC_CONTRACT.stream().noneMatch(name::startsWith)) {
+                        violations.add(edge);
                     }
                 }
             }
         }
         assertThat(violations).as("prohibited kernel, capability API or storage adapter imports").isEmpty();
-        assertThat(applicationImports).as("temporary application imports of kernel types")
-                .containsExactlyInAnyOrderElementsOf(APPLICATION_IMPORTS);
     }
 }

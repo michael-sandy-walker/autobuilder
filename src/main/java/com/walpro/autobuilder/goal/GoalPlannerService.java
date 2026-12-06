@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.walpro.autobuilder.analysis.coverage.CoverageRetrospectiveService;
 import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
-import com.walpro.autobuilder.capability.adapter.LegacyGoalDefinitions;
 import com.walpro.autobuilder.config.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.build.BlockerTypes;
 import com.walpro.autobuilder.core.lifecycle.BasicSignals;
@@ -99,7 +98,7 @@ public class GoalPlannerService {
     private com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService criteriaVerificationService;
 
     @Autowired(required = false)
-    private LegacyGoalDefinitions journalGoals;
+    private GoalLifecycleCommands journalGoals;
 
     /** T6-T: the objective met by the project's own tests, with the criteria still open no longer moving. */
     @Setter
@@ -3503,14 +3502,14 @@ public class GoalPlannerService {
      * A changed definition of a fulfilled goal reopens it there; {@link #recoverJournalGoals()} brings that back.
      */
     public synchronized void publishGoalDefinitions() throws IOException {
-        if (journalGoals != null) journalGoals.synchronize(goalMap.values());
+        if (journalGoals != null) journalGoals.define(goalMap.values());
     }
 
     private Optional<String> completeJournalGoal(GoalEntity goal, String resolution) {
         if (criteriaVerificationService == null) return Optional.of("Published-tree criteria verifier is unavailable");
         try {
             publishGoalDefinitions();
-            return journalGoals.fulfill(goal.getId(), resolution, (criteria, files) -> {
+            return journalGoals.close(goal.getId(), resolution, (criteria, files) -> {
                 var result = criteriaVerificationService.verifySecondOpinion(goal.getDescription(), criteria, files);
                 return result.answered() && result.unconfirmed().isEmpty() && result.outsideTree().isEmpty();
             });
@@ -3528,7 +3527,7 @@ public class GoalPlannerService {
         if (journalGoals == null) return false;
         try {
             publishGoalDefinitions();
-            journalGoals.recordDisposition(goal.getId(), kind, followUp, rationale);
+            journalGoals.dispose(goal.getId(), kind, followUp, rationale);
         } catch (IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
@@ -3539,7 +3538,7 @@ public class GoalPlannerService {
     /** Sets the goal's status, timestamps and resolution from the journal, as recovery does after a restart. */
     private void projectJournalStatus(GoalEntity goal) {
         try {
-            var published = journalGoals.publishedGoals(goalMap.values()).stream()
+            var published = journalGoals.committedGoals(goalMap.values()).stream()
                     .filter(candidate -> candidate.source().equals(goal.getId())).findFirst()
                     .orElseThrow(() -> new IllegalStateException("Goal " + goal.getId() + " is missing from the journal"));
             applyPublishedGoalStatus(goal, published);
@@ -3553,7 +3552,7 @@ public class GoalPlannerService {
     /** Repairs the graph and GoalStack view after a committed decision or an interrupted projection. */
     public synchronized void recoverJournalGoals() throws IOException {
         if (journalGoals == null) return;
-        var goals = journalGoals.publishedGoals(goalMap.values());
+        var goals = journalGoals.committedGoals(goalMap.values());
         if (goals.isEmpty()) return;
 
         boolean restoredActiveWork = false;
@@ -3590,7 +3589,7 @@ public class GoalPlannerService {
         pendingGoalGraphProjections.clear();
     }
 
-    private boolean applyPublishedGoalStatus(GoalEntity goal, LegacyGoalDefinitions.PublishedGoal published) {
+    private boolean applyPublishedGoalStatus(GoalEntity goal, GoalLifecycleCommands.CommittedGoal published) {
         var status = published.status();
         if (published.decidedAt() == null && goal.getStatus() == status) return false;
         var terminalAt = published.decidedAt() != null ? published.decidedAt() : Instant.now();

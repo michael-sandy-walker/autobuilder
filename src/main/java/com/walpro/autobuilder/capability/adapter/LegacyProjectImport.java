@@ -4,6 +4,7 @@ import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.goal.GoalEntityMapping;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
@@ -67,11 +68,11 @@ final class LegacyProjectImport {
         var goalSources = new LinkedHashMap<String, GoalId>();
         var relationships = new ArrayList<GoalRelationship>();
         for (var entry : legacyGoals) {
-            var goal = goal(project, entry);
+            var goal = GoalEntityMapping.goal(project, entry);
             goals.put(goal.id(), goal);
             goalSources.put(entry.getId(), goal.id());
             goal.parentGoalId().ifPresent(parent -> relationships.add(
-                    new GoalRelationship(parent, goal.id(), relationshipType(entry))));
+                    new GoalRelationship(parent, goal.id(), GoalEntityMapping.relationshipType(entry))));
         }
 
         var dir = new LegacyCandidateObserver(files).storageDirectory();
@@ -91,8 +92,8 @@ final class LegacyProjectImport {
                 requireRegular(record);
                 var candidate = json.readValue(record.toFile(), LegacyCandidateObserver.Observation.class);
                 if (!candidate.project().equals(project)) continue;
-                var goal = goalId(project, candidate.legacyGoal());
-                goals.putIfAbsent(goal, new Goal(goal, Optional.empty(), specification(candidate.legacyGoal()),
+                var goal = GoalEntityMapping.goalId(project, candidate.legacyGoal());
+                goals.putIfAbsent(goal, new Goal(goal, Optional.empty(), GoalEntityMapping.specification(candidate.legacyGoal()),
                         List.of(), List.of(), GoalStatus.CANCELLED));
                 var attemptId = new ExecutionAttemptId(scopedId(project, "attempt", candidate.legacyAttempt()));
                 var author = new ActorId(UUID.nameUUIDFromBytes((project + ":legacy-evolution")
@@ -165,8 +166,8 @@ final class LegacyProjectImport {
                 String legacyGoal = value.path("currentSubGoalId").asText(null);
                 if (legacyGoal == null) legacyGoal = value.path("currentGoalId").asText(null);
                 if (legacyGoal == null) continue;
-                var goal = goalId(project, legacyGoal);
-                goals.putIfAbsent(goal, new Goal(goal, Optional.empty(), specification(legacyGoal),
+                var goal = GoalEntityMapping.goalId(project, legacyGoal);
+                goals.putIfAbsent(goal, new Goal(goal, Optional.empty(), GoalEntityMapping.specification(legacyGoal),
                         List.of(), List.of(), GoalStatus.CANCELLED));
                 var cycle = folder.getFileName().toString();
                 var legacyAttempt = value.path("lastAttemptId").asText(cycle);
@@ -184,33 +185,6 @@ final class LegacyProjectImport {
                         payload, recordedAt));
             }
         }
-    }
-
-    static Goal goal(UUID project, GoalEntity entry) {
-        var id = goalId(project, entry.getId());
-        var parent = Optional.ofNullable(entry.getParentId()).map(value -> goalId(project, value));
-        var status = switch (entry.getStatus()) {
-            case ACTIVE -> GoalStatus.ACTIVE;
-            case COMPLETED -> GoalStatus.FULFILLED;
-            case GIVEN_UP -> GoalStatus.FAILED;
-            case SUBSUMED -> GoalStatus.SUBSUMED;
-        };
-        return new Goal(id, parent, specification(entry.getDescription()), List.of(), List.of(), status);
-    }
-
-    static GoalRelationshipType relationshipType(GoalEntity entry) {
-        return entry.getMetadata() != null && GoalPlannerService.SUBGOAL_ORIGIN_EXTRA.equals(
-                entry.getMetadata().get(GoalPlannerService.SUBGOAL_ORIGIN_KEY))
-                ? GoalRelationshipType.OPTIONAL_SUBGOAL : GoalRelationshipType.REQUIRED_SUBGOAL;
-    }
-
-    private static GoalId goalId(UUID project, String legacyId) {
-        return new GoalId(scopedId(project, "goal", legacyId));
-    }
-
-    private static GoalSpecification specification(String description) {
-        return new GoalSpecification("Legacy goal", description == null || description.isBlank()
-                ? "Imported legacy goal" : description, Set.of(), List.of());
     }
 
     private static void requireRegular(Path path) throws IOException {

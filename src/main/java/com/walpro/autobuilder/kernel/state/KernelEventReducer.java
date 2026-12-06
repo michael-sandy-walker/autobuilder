@@ -314,18 +314,13 @@ public final class KernelEventReducer {
         var goal = goals.get(disposition.goalId());
         var relationships = new HashSet<>(snapshot.goalRelationships());
         var assessments = snapshot.assessments();
+        goals.put(goal.id(), goal.withStatus(disposition.kind().resultingStatus()));
         switch (disposition.kind()) {
-            case SUBSUMED -> goals.put(goal.id(), goal.withStatus(GoalStatus.SUBSUMED));
-            case ABANDONED -> goals.put(goal.id(), goal.withStatus(GoalStatus.FAILED));
-            case DELEGATED, GRADUATED -> {
-                goals.put(goal.id(), goal.withStatus(GoalStatus.SUBSUMED));
-                disposition.followUp().forEach(id ->
-                        relationships.add(new GoalRelationship(goal.id(), id, GoalRelationshipType.REFINES)));
-            }
-            case REOPENED, REGROUNDED -> {
-                goals.put(goal.id(), goal.withStatus(GoalStatus.ACTIVE));
-                assessments = assessments.stream().filter(a -> !a.goalId().equals(goal.id())).toList();
-            }
+            case DELEGATED, GRADUATED -> disposition.followUp().forEach(id ->
+                    relationships.add(new GoalRelationship(goal.id(), id, GoalRelationshipType.REFINES)));
+            case REOPENED, REGROUNDED ->
+                    assessments = assessments.stream().filter(a -> !a.goalId().equals(goal.id())).toList();
+            case SUBSUMED, ABANDONED -> { }
         }
         return withGoals(snapshot, revision, goals, relationships, assessments);
     }

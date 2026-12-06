@@ -29,6 +29,7 @@ import com.walpro.autobuilder.kernel.event.goal.GoalFulfilled;
 import com.walpro.autobuilder.kernel.event.DomainEvent;
 import com.walpro.autobuilder.kernel.handler.CommandHandler;
 import com.walpro.autobuilder.kernel.lifecycle.GoalCompletionEvaluator;
+import com.walpro.autobuilder.kernel.lifecycle.GoalLifecycle;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 
 import java.util.ArrayList;
@@ -125,8 +126,7 @@ public final class GoalCommandHandlers {
                 || disposition.kind() == GoalDispositionRecorded.Kind.GRADUATED) && disposition.followUp().isEmpty()) {
             return Rejected.of(RejectionCode.INVALID_COMMAND, "Delegation and graduation require follow-up goals");
         }
-        if (goal.isTerminal() && disposition.kind() != GoalDispositionRecorded.Kind.REOPENED
-                && disposition.kind() != GoalDispositionRecorded.Kind.SUBSUMED) {
+        if (GoalLifecycle.afterDisposition(goal.status(), disposition.kind()).isEmpty()) {
             return Rejected.of(RejectionCode.INVALID_STATE_TRANSITION);
         }
         return Accepted.of(disposition);
@@ -135,6 +135,8 @@ public final class GoalCommandHandlers {
     private static KernelDecision fulfill(FulfillGoal command, KernelSnapshot snapshot, DecisionContext context) {
         var goal = snapshot.goals().get(command.goalId());
         if (goal == null) return Rejected.of(RejectionCode.GOAL_NOT_FOUND);
+        // Assessments survive an abandonment, so without this a failed goal could close on its old evidence.
+        if (!GoalLifecycle.permits(goal.status(), GoalStatus.FULFILLED)) return Rejected.of(RejectionCode.INVALID_STATE_TRANSITION);
         if (snapshot.integrations().values().stream().anyMatch(integration -> switch (integration.status()) {
             case IN_PROGRESS, RECOVERY_REQUIRED, APPLIED -> true;
             default -> false;

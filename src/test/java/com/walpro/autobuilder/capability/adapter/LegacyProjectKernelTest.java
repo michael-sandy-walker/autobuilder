@@ -374,6 +374,34 @@ class LegacyProjectKernelTest {
         assertThat(kernel.view().state().assessments()).isEmpty();
     }
 
+    @Test
+    void plannerStatusChangesAreTheJournalsSoARestartRecoversThemUnchanged() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var planner = planner(files, new LegacyGoalDefinitions(kernel));
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        planner.addSubGoal("parser", "Parse ledger entries", false, "root");
+        planner.addSubGoal("report", "Report the balance", false, "root");
+        kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
+
+        planner.transitionGoal("parser", com.walpro.autobuilder.goal.GoalStatus.GIVEN_UP, "stuck on the format");
+        planner.transitionGoal("report", com.walpro.autobuilder.goal.GoalStatus.SUBSUMED, "covered by the parser work");
+
+        Files.delete(project.resolve("meta/GoalStack.json"));
+        var replayed = planner(files, new LegacyGoalDefinitions(newKernel()));
+        replayed.recoverJournalGoals();
+        for (var id : List.of("parser", "report")) {
+            var live = planner.getGoalById(id);
+            var recovered = replayed.getGoalById(id);
+            assertThat(recovered.getStatus()).as(id).isEqualTo(live.getStatus());
+            assertThat(recovered.getGivenUp()).as(id).isNotNull().isEqualTo(live.getGivenUp());
+            assertThat(recovered.getResolution()).as(id).isEqualTo(live.getResolution());
+        }
+        assertThat(planner.getGoalById("parser").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.GIVEN_UP);
+        assertThat(planner.getGoalById("report").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED);
+    }
+
     private GoalPlannerService planner(FileService files, LegacyGoalDefinitions definitions) throws Exception {
         var planner = new GoalPlannerService(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
         var verifier = mock(CriteriaVerificationService.class);

@@ -96,6 +96,43 @@ class GoalLifecycleCommandsTest {
         assertThat(fulfill(resumed, root, priorRootEvidence)).isInstanceOf(SubmissionResult.Denied.class);
     }
 
+    @Test
+    void anAbandonedGoalNeitherClosesOnItsEarlierEvidenceNorTakesFollowUpUntilReopened() {
+        var kernel = kernel();
+        var root = GoalId.random();
+        var child = GoalId.random();
+        var followUp = GoalId.random();
+        var requirement = criterion(CriterionId.random(), "child requirement");
+        define(kernel, root, null, criterion(CriterionId.random(), "root requirement"));
+        define(kernel, child, root, requirement);
+        define(kernel, followUp, root, criterion(CriterionId.random(), "follow-up requirement"));
+        var earlier = assess(kernel, child, requirement, AssessmentOutcome.SATISFIED);
+
+        assertThat(dispose(kernel, child, GoalDispositionRecorded.Kind.ABANDONED, Set.of()))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(fulfill(kernel, child, earlier)).isInstanceOf(SubmissionResult.Denied.class);
+        assertThat(dispose(kernel, child, GoalDispositionRecorded.Kind.GRADUATED, Set.of(followUp)))
+                .isInstanceOf(SubmissionResult.Denied.class);
+        assertThat(dispose(kernel, child, GoalDispositionRecorded.Kind.REGROUNDED, Set.of()))
+                .isInstanceOf(SubmissionResult.Denied.class);
+
+        assertThat(dispose(kernel, child, GoalDispositionRecorded.Kind.REOPENED, Set.of()))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(kernel().snapshot().goals().get(child).status()).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(fulfill(kernel, child, assess(kernel, child, requirement, AssessmentOutcome.SATISFIED)))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(dispose(kernel, child, GoalDispositionRecorded.Kind.SUBSUMED, Set.of()))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(dispose(kernel, child, GoalDispositionRecorded.Kind.SUBSUMED, Set.of()))
+                .isInstanceOf(SubmissionResult.Denied.class);
+    }
+
+    private SubmissionResult dispose(KernelSubmissionService kernel, GoalId goal, GoalDispositionRecorded.Kind kind,
+                                     Set<GoalId> followUp) {
+        return submit(kernel, metadata -> new RecordGoalDisposition(metadata,
+                new GoalDispositionRecorded(goal, kind, followUp, kind.name())));
+    }
+
     private KernelSubmissionService kernel() {
         var permission = new Permission("test", "manage-goal");
         var resource = new ResourceReference("test-project", project.toString());

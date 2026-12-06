@@ -307,10 +307,11 @@ public class GoalPlannerService {
     public String landIntent(String inputId, String intent, List<String> criteria) {
         GoalEntity root = getRootGoal();
         if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
-            recordGoalDisposition(root, Kind.REOPENED, List.of(), "New project input");
-            root.setStatus(GoalStatus.ACTIVE);
-            root.setCompleted(null);
-            root.setGivenUp(null);
+            if (!recordGoalDisposition(root, Kind.REOPENED, List.of(), "New project input")) {
+                root.setStatus(GoalStatus.ACTIVE);
+                root.setCompleted(null);
+                root.setGivenUp(null);
+            }
             goalGraphService.save(root);
             log.info("T4-EC: root goal reset to ACTIVE: an input arrived");
         }
@@ -416,9 +417,10 @@ public class GoalPlannerService {
             if (g.getMetadata() == null || !inputId.equals(g.getMetadata().get("inputId"))) continue;
             carried.addAll(acceptanceCriteriaOf(g));
             if (g.getStatus() == GoalStatus.ACTIVE || g.getStatus() == GoalStatus.COMPLETED) {
-                recordGoalDisposition(g, Kind.SUBSUMED, List.of(), "its import was cancelled");
-                g.setStatus(GoalStatus.SUBSUMED);
-                g.setResolution("its import was cancelled");
+                if (!recordGoalDisposition(g, Kind.SUBSUMED, List.of(), "its import was cancelled")) {
+                    g.setStatus(GoalStatus.SUBSUMED);
+                    g.setResolution("its import was cancelled");
+                }
                 goalGraphService.save(g);
             }
         }
@@ -442,10 +444,11 @@ public class GoalPlannerService {
     public String addDecidedWork(String description, String inputId, String conflictId) {
         GoalEntity root = getRootGoal();
         if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
-            recordGoalDisposition(root, Kind.REOPENED, List.of(), "New decided work");
-            root.setStatus(GoalStatus.ACTIVE);
-            root.setCompleted(null);
-            root.setGivenUp(null);
+            if (!recordGoalDisposition(root, Kind.REOPENED, List.of(), "New decided work")) {
+                root.setStatus(GoalStatus.ACTIVE);
+                root.setCompleted(null);
+                root.setGivenUp(null);
+            }
             goalGraphService.save(root);
         }
         unanswerableAtClosure = null;
@@ -3371,11 +3374,13 @@ public class GoalPlannerService {
                 ? goalMap.get(rootGoalId).getStatus()
                 : null;
 
-        recordGoalDisposition(g, kind, followUp, resolution);
+        boolean journaled = recordGoalDisposition(g, kind, followUp, resolution);
         markGoalStatus(goalId, gx -> {
-            gx.setResolutionIfAbsent(resolution);
-            gx.setStatus(GoalStatus.SUBSUMED);
-            gx.setGivenUp(java.time.Instant.now());
+            if (!journaled) {
+                gx.setResolutionIfAbsent(resolution);
+                gx.setStatus(GoalStatus.SUBSUMED);
+                gx.setGivenUp(java.time.Instant.now());
+            }
             if (subsumptionReason != null) {
                 gx.getMetadata().put(SubsumptionReason.METADATA_KEY, subsumptionReason.name());
             }
@@ -3471,12 +3476,15 @@ public class GoalPlannerService {
                 return new MarkCompletedResult.RefusedByKernel(id, refusal.get());
             }
             bankAllCriteriaTrueIfDefined(id);
+            projectJournalStatus(g);
+            persist();
+        } else {
+            markGoalStatus(id, gx -> {
+                gx.setResolutionIfAbsent(resolution);
+                gx.markCompleted();
+                return null;
+            });
         }
-        markGoalStatus(id, gx -> {
-            gx.setResolutionIfAbsent(resolution);
-            gx.markCompleted();
-            return null;
-        });
         if (resolution != null) {
             goalGraphService.markCompleted(id, resolution);
         } else {
@@ -3498,11 +3506,30 @@ public class GoalPlannerService {
         }
     }
 
-    private void recordGoalDisposition(GoalEntity goal, Kind kind, List<String> followUp, String rationale) {
-        if (journalGoals == null) return;
+    /**
+     * Submits a disposition to the journal and mirrors the committed status onto the goal.
+     *
+     * @return false when there is no journal, and the caller writes the status itself
+     */
+    private boolean recordGoalDisposition(GoalEntity goal, Kind kind, List<String> followUp, String rationale) {
+        if (journalGoals == null) return false;
         try {
             journalGoals.synchronize(goalMap.values());
             journalGoals.recordDisposition(goal.getId(), kind, followUp, rationale);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        projectJournalStatus(goal);
+        return true;
+    }
+
+    /** Sets the goal's status, timestamps and resolution from the journal, as recovery does after a restart. */
+    private void projectJournalStatus(GoalEntity goal) {
+        try {
+            var published = journalGoals.publishedGoals(goalMap.values()).stream()
+                    .filter(candidate -> candidate.source().equals(goal.getId())).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("Goal " + goal.getId() + " is missing from the journal"));
+            applyPublishedGoalStatus(goal, published);
         } catch (IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
@@ -3593,12 +3620,14 @@ public class GoalPlannerService {
         int guard = 0;
         while (cursor != null && guard++ < 64) {
             if (cursor.getStatus() != GoalStatus.ACTIVE) {
-                recordGoalDisposition(cursor, Kind.REOPENED, List.of(), "Goal reactivated");
-                if (journalGoals != null) clearCriteriaBankAfterRefutation(cursor.getId());
-                cursor.setStatus(GoalStatus.ACTIVE);
-                cursor.setCompleted(null);
-                cursor.setGivenUp(null);
-                cursor.setResolution(null);
+                if (recordGoalDisposition(cursor, Kind.REOPENED, List.of(), "Goal reactivated")) {
+                    clearCriteriaBankAfterRefutation(cursor.getId());
+                } else {
+                    cursor.setStatus(GoalStatus.ACTIVE);
+                    cursor.setCompleted(null);
+                    cursor.setGivenUp(null);
+                    cursor.setResolution(null);
+                }
                 flipped.add(cursor.getId());
                 try {
                     goalGraphService.save(cursor);
@@ -3641,12 +3670,15 @@ public class GoalPlannerService {
         // A legacy criteria bank alone cannot account for a required goal in the journal.
         boolean legacySubsumption = journalGoals == null && g.getType() == GoalType.SUBGOAL
                 && allCriteriaDefinedAndBanked(id);
-        recordGoalDisposition(g, Kind.ABANDONED, List.of(), resolution);
-        markGoalStatus(id, goal -> {
-            goal.setResolutionIfAbsent(resolution);
-            goal.markGivenUp();
-            return null;
-        });
+        if (recordGoalDisposition(g, Kind.ABANDONED, List.of(), resolution)) {
+            persist();
+        } else {
+            markGoalStatus(id, goal -> {
+                goal.setResolutionIfAbsent(resolution);
+                goal.markGivenUp();
+                return null;
+            });
+        }
 
         if (g != null) {
             // T2-DR: promote to SUBSUMED when the subgoal's own acceptance criteria are
@@ -5378,10 +5410,11 @@ public class GoalPlannerService {
             if (check.passes()) continue;
             Object prior = sg.getMetadata().get("closureEdgeReopens");
             if (prior instanceof Number n && n.intValue() >= 1) continue;
-            recordGoalDisposition(sg, Kind.REOPENED, List.of(), check.reason());
-            sg.setStatus(GoalStatus.ACTIVE);
-            sg.setCompleted(null);
-            sg.setGivenUp(null);
+            if (!recordGoalDisposition(sg, Kind.REOPENED, List.of(), check.reason())) {
+                sg.setStatus(GoalStatus.ACTIVE);
+                sg.setCompleted(null);
+                sg.setGivenUp(null);
+            }
             sg.getMetadata().put("closureEdgeReopens", 1);
             reopened++;
             // First reopen of a goal is a convergence-brake observation, same class as the T1-FG reopen.
@@ -5432,9 +5465,10 @@ public class GoalPlannerService {
             if (!atGiveUp.worseThan(now)) continue;
             if (getGoalMetadataInt(sg, SUITE_MOVED_REOPENS) >= 1) continue;
             if (checkSubgoalClosure(sg).passes()) continue;
-            recordGoalDisposition(sg, Kind.REOPENED, List.of(), "The published suite has improved");
-            sg.setStatus(GoalStatus.ACTIVE);
-            sg.setGivenUp(null);
+            if (!recordGoalDisposition(sg, Kind.REOPENED, List.of(), "The published suite has improved")) {
+                sg.setStatus(GoalStatus.ACTIVE);
+                sg.setGivenUp(null);
+            }
             sg.getMetadata().put(SUITE_MOVED_REOPENS, 1);
             sg.getMetadata().put("cumulativeStagnatingCycles", 0);
             reopened++;
@@ -5750,10 +5784,11 @@ public class GoalPlannerService {
                 dropped++;
                 log.info("coverage-review: [{}] was let go with the objective met -- not reopened: {}", twin.getId(), desc);
             } else { // COMPLETED or SUBSUMED — contradicted by the re-detected gap
-                recordGoalDisposition(twin, Kind.REOPENED, List.of(), desc);
-                twin.setStatus(GoalStatus.ACTIVE);
-                twin.setCompleted(null);
-                twin.setGivenUp(null);
+                if (!recordGoalDisposition(twin, Kind.REOPENED, List.of(), desc)) {
+                    twin.setStatus(GoalStatus.ACTIVE);
+                    twin.setCompleted(null);
+                    twin.setGivenUp(null);
+                }
                 // The banked pass-map is part of the contradicted completion — without clearing
                 // it, T3-BL's "all criteria banked" early exit re-promotes the reopened goal the
                 // next cycle with zero work, and the edge oscillates (run 9, 2026-07-04: 262
@@ -5790,10 +5825,11 @@ public class GoalPlannerService {
 
         // Reactivate root if it reached a terminal state so the loop can resume
         if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
-            recordGoalDisposition(root, Kind.REOPENED, List.of(), "Coverage review found remaining work");
-            root.setStatus(GoalStatus.ACTIVE);
-            root.setCompleted(null);
-            root.setGivenUp(null);
+            if (!recordGoalDisposition(root, Kind.REOPENED, List.of(), "Coverage review found remaining work")) {
+                root.setStatus(GoalStatus.ACTIVE);
+                root.setCompleted(null);
+                root.setGivenUp(null);
+            }
             log.info("coverage-review: root goal reset to ACTIVE to allow new subgoals to be worked on");
         }
 
@@ -5845,10 +5881,11 @@ public class GoalPlannerService {
 
     /** Reopens a given-up gate item under the gate's current observation; returns its reopen count. */
     private int reopenForGateObservation(GoalEntity g, String observation) {
-        recordGoalDisposition(g, Kind.REOPENED, List.of(), observation);
-        g.setStatus(GoalStatus.ACTIVE);
-        g.setGivenUp(null);
-        g.setCompleted(null);
+        if (!recordGoalDisposition(g, Kind.REOPENED, List.of(), observation)) {
+            g.setStatus(GoalStatus.ACTIVE);
+            g.setGivenUp(null);
+            g.setCompleted(null);
+        }
         g.setDescription(observation);
         g.getMetadata().remove("criteriaPassStatus");
         g.getMetadata().remove("cumulativeStagnatingCycles");

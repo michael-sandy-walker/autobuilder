@@ -362,15 +362,10 @@ public class GoalPlannerService {
         List<String> added = criteria.stream().filter(c -> !all.contains(c)).distinct().toList();
         if (added.isEmpty()) return;
         all.addAll(added);
-        Map<Integer, Boolean> status = new HashMap<>(getCriteriaPassStatus(g));
+        Map<Integer, Boolean> bank = getCriteriaPassStatus(g);
         setAcceptanceCriteria(goalId, all);
         // Banked by where each one actually stands: the write may drop a line it will not keep as a criterion.
-        List<String> stored = acceptanceCriteriaOf(g);
-        for (String c : added) {
-            int at = stored.indexOf(c);
-            if (at >= 0) status.put(at + 1, true);
-        }
-        saveCriteriaPassStatus(goalId, status);
+        saveCriteriaPassStatus(goalId, CriteriaBank.withMet(acceptanceCriteriaOf(g), added, bank));
         persist();
     }
 
@@ -397,11 +392,7 @@ public class GoalPlannerService {
      * convergence brake halted the run, with the work undone (field121; three runs of 2026-10-26 before it).
      */
     private void unbank(GoalEntity g, List<String> criteria, List<String> refused) {
-        Map<Integer, Boolean> status = new HashMap<>(getCriteriaPassStatus(g));
-        for (int i = 0; i < criteria.size(); i++) {
-            if (refused.contains(criteria.get(i))) status.put(i + 1, false);
-        }
-        saveCriteriaPassStatus(g.getId(), status);
+        saveCriteriaPassStatus(g.getId(), CriteriaBank.withRefused(criteria, refused, getCriteriaPassStatus(g)));
     }
 
     /**
@@ -584,7 +575,8 @@ public class GoalPlannerService {
         if (goal == null || goal.getMetadata() == null) return false;
         Object banks = goal.getMetadata().get("criteriaPassStatus");
         if (!(banks instanceof Map<?, ?> m) || m.isEmpty()) return false;
-        Map<Integer, Boolean> narrowed = narrowBankDrop(goal, refutedCriteria);
+        var narrowed = CriteriaBank.afterRefutation(declaredCriteria(goal), refutedCriteria, getCriteriaPassStatus(goal))
+                .orElse(null);
         if (narrowed != null) {
             saveCriteriaPassStatus(goalId, narrowed);
             log.info("T2-FB: cleared {} of {} banked criterion read(s) for {} — the refutation named"
@@ -599,38 +591,13 @@ public class GoalPlannerService {
         return true;
     }
 
-    /**
-     * The bank that survives a refutation naming {@code refutedCriteria}, or null when the drop
-     * cannot be narrowed and the whole map must go.
-     *
-     * <p>Returns null rather than an empty map for "do not narrow", because an empty map is a
-     * legitimate narrowing result (every banked read was refuted) and must not be confused with
-     * a refusal to attribute. The bank is keyed by the criterion's 1-based position in
-     * {@code acceptanceCriteria}, so a criterion whose text is no longer in that list cannot be
-     * located and forces the wide drop.
-     */
-    private Map<Integer, Boolean> narrowBankDrop(GoalEntity goal, List<String> refutedCriteria) {
-        if (refutedCriteria == null || refutedCriteria.isEmpty()) return null;
-        Object raw = goal.getMetadata().get("acceptanceCriteria");
-        if (!(raw instanceof List<?> declared) || declared.isEmpty()) return null;
-        Set<Integer> drop = new java.util.LinkedHashSet<>();
-        for (String refuted : refutedCriteria) {
-            if (refuted == null) continue;
-            int at = -1;
-            for (int i = 0; i < declared.size(); i++) {
-                Object d = declared.get(i);
-                if (d != null && refuted.equals(d.toString())) { at = i + 1; break; }
-            }
-            if (at < 0) return null;   // cannot place it — do not guess, drop everything
-            drop.add(at);
-        }
-        // The bank's keys are Strings in metadata and Integers in the API; getCriteriaPassStatus
-        // is the one home for that conversion and this must not become a second one.
-        Map<Integer, Boolean> kept = new LinkedHashMap<>();
-        getCriteriaPassStatus(goal).forEach((key, value) -> {
-            if (!drop.contains(key)) kept.put(key, value);
-        });
-        return kept;
+    /** The declared criteria at their bank positions; a null entry stays, so later positions do not shift. */
+    private static List<String> declaredCriteria(GoalEntity goal) {
+        Object raw = goal.getMetadata() == null ? null : goal.getMetadata().get("acceptanceCriteria");
+        if (!(raw instanceof List<?> declared)) return List.of();
+        List<String> out = new ArrayList<>(declared.size());
+        for (Object criterion : declared) out.add(criterion == null ? null : criterion.toString());
+        return out;
     }
 
     /** T4-CC: stores a string flag in goal metadata and persists the change. */
@@ -1015,14 +982,7 @@ public class GoalPlannerService {
     public boolean allCriteriaDefinedAndBanked(String goalId) {
         GoalEntity goal = goalId != null ? goalMap.get(goalId) : null;
         if (goal == null) return false;
-        Object raw = goal.getMetadata().get("acceptanceCriteria");
-        if (!(raw instanceof List<?> l) || l.isEmpty()) return false;
-        Map<Integer, Boolean> passStatus = getCriteriaPassStatus(goal);
-        for (int i = 1; i <= l.size(); i++) {
-            Boolean passing = passStatus.get(i);
-            if (passing == null || !passing) return false;
-        }
-        return true;
+        return CriteriaBank.allBanked(declaredCriteria(goal).size(), getCriteriaPassStatus(goal));
     }
 
     /**
@@ -3319,11 +3279,8 @@ public class GoalPlannerService {
     private void bankAllCriteriaTrueIfDefined(String goalId) {
         GoalEntity g = goalMap.get(goalId);
         if (g == null) return;
-        Object raw = g.getMetadata().get("acceptanceCriteria");
-        if (!(raw instanceof List<?> l) || l.isEmpty()) return;
-        Map<Integer, Boolean> all = new LinkedHashMap<>();
-        for (int i = 1; i <= l.size(); i++) all.put(i, Boolean.TRUE);
-        saveCriteriaPassStatus(goalId, all);
+        int count = declaredCriteria(g).size();
+        if (count > 0) saveCriteriaPassStatus(goalId, CriteriaBank.allMet(count));
     }
 
     /**

@@ -167,6 +167,33 @@ class ControlLoopTerminationTest {
     }
 
     @Test
+    void cycleBoundary_recoversTheJournalAndRepairsThePointerBeforeTheContextIsRead() throws Exception {
+        AutobuilderService service = newService();
+        var publisher = mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class);
+        var behaviourLogger = mock(com.walpro.autobuilder.observability.behaviour.BehaviourLogger.class);
+        setField(service, "kernelPublisher", publisher);
+        setField(service, "behaviourLogger", behaviourLogger);
+        when(publisher.hasJournal()).thenReturn(true);
+        when(goalPlannerService.repairCurrentSubGoalIfStale())
+                .thenReturn(new GoalPlannerService.SubGoalRepair("done-goal", "next-goal", "completed"));
+        CycleContextData prepared = CycleContextData.builder().cycleName("cycle-7").build();
+        when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(prepared));
+        when(cycleExecutor.runCycle(prepared)).thenReturn(prepared);
+        when(cyclePersistenceService.persistSnapshot(prepared)).thenReturn(prepared);
+
+        assertThat(service.runRequestedCycle()).isTrue();
+
+        InOrder order = inOrder(publisher, goalPlannerService, contextCoordinator, cycleExecutor);
+        order.verify(publisher).recover();
+        order.verify(goalPlannerService).recoverJournalGoals();
+        order.verify(goalPlannerService).repairCurrentSubGoalIfStale();
+        order.verify(contextCoordinator).prepareRuntimeContext(any());
+        order.verify(cycleExecutor).runCycle(prepared);
+        verify(publisher, times(1)).recover();
+        verify(behaviourLogger).currentSubgoalRepaired("cycle-7", "done-goal", "next-goal", "completed");
+    }
+
+    @Test
     void requestedCycle_whenTheStartIsHeld_doesNotRunAndSaysSo() throws Exception {
         AutobuilderService service = newService();
         setField(service, "schedulerEnabled", false);

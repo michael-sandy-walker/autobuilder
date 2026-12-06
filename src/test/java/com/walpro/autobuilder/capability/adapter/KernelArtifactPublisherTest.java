@@ -152,6 +152,52 @@ class KernelArtifactPublisherTest {
     }
 
     @Test
+    void theRunsCycleBoundaryRollsBackAnInterruptedReservationBeforeTheContextIsRead() throws Exception {
+        var proof = proof();
+        publisher(kernel).publishRepair(live, proof);
+        keepJournalThrough("IntegrationStarted");
+        // The worker wrote the first reserved artifact before it stopped; the others are as they were.
+        Files.writeString(live.resolve("a.txt"), "edited");
+        Files.delete(live.resolve("b.txt"));
+        Files.writeString(live.resolve("z.txt"), "remove");
+
+        var reopened = reopen();
+        var goals = org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalPlannerService.class);
+        var contexts = org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.CycleContextCoordinator.class);
+        var treeWhenRead = new java.util.ArrayList<Map<String, String>>();
+        org.mockito.Mockito.when(contexts.prepareRuntimeContext(org.mockito.ArgumentMatchers.any())).thenAnswer(call -> {
+            treeWhenRead.add(CompileProbeWorkspace.inputDigests(live, roles));
+            return java.util.Optional.empty();
+        });
+        var service = new com.walpro.autobuilder.core.service.AutobuilderService(
+                org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.SeedCoordinator.class),
+                org.mockito.Mockito.mock(com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap.class),
+                files,
+                org.mockito.Mockito.mock(com.walpro.autobuilder.config.AutobuilderConfigProperties.class),
+                org.mockito.Mockito.mock(com.walpro.autobuilder.core.init.SystemResetConfig.class),
+                contexts,
+                org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.CycleExecutor.class),
+                org.mockito.Mockito.mock(com.walpro.autobuilder.core.persistence.CyclePersistenceService.class),
+                org.mockito.Mockito.mock(com.walpro.autobuilder.core.service.CycleLoggingService.class),
+                org.mockito.Mockito.mock(com.walpro.autobuilder.memory.sms.SmsCycleIngestor.class),
+                goals,
+                org.mockito.Mockito.mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class),
+                org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class),
+                org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalConsolidationService.class),
+                org.mockito.Mockito.mock(com.walpro.autobuilder.graph.core.OrchestrationSnapshotService.class),
+                org.mockito.Mockito.mock(com.walpro.autobuilder.core.init.RunIdentityService.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", publisher(reopened));
+
+        service.runRequestedCycle();
+
+        assertThat(treeWhenRead).containsExactly(proof.baseline());
+        assertThat(reopen().view().state().integrations().values()).extracting(Integration::status)
+                .containsExactly(IntegrationStatus.ABORTED);
+        assertThat(reopen().view().state().reservations()).isEmpty();
+        org.mockito.Mockito.verify(goals).recoverJournalGoals();
+    }
+
+    @Test
     void restartVerifiesACommittedWriteWithoutRevertingIt() throws Exception {
         var proof = proof();
         publisher(kernel).publishRepair(live, proof);

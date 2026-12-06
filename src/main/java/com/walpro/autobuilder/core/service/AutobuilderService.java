@@ -912,8 +912,7 @@ public class AutobuilderService implements CheckpointableState {
         boolean treeCleared = false;
         if (mode == StartMode.CONTINUE_LINEAGE) {
             if (kernelPublisher != null && kernelPublisher.hasJournal()) {
-                kernelPublisher.recover();
-                goalPlannerService.recoverJournalGoals();
+                recoverJournal();
                 goalPlannerService.regroundActiveSubgoalsForResume("Resumed kernel lineage");
             } else {
                 continueProject();
@@ -1067,6 +1066,29 @@ public class AutobuilderService implements CheckpointableState {
         endReportWrittenThisEpisode = true;
         runEndReportService.write(ctx, terminalReason != null ? terminalReason : "paused");
         if (proposeStep != null) proposeStep.atRunEnd();
+    }
+
+    /**
+     * T4-MC: the cycle boundary, so that reading the cycle's context changes nothing. An interrupted publication
+     * is finished or rolled back and the goals the journal commits to are restored (T4-KJ, T4-KK); then a
+     * current-subgoal pointer left on a goal that is no longer ACTIVE moves to the next active leaf (T1-EL), which
+     * cascades and lost promotions can cause mid-run, so it is checked every cycle.
+     */
+    private GoalPlannerService.SubGoalRepair enterCycleBoundary() {
+        if (kernelPublisher != null) {
+            try {
+                if (kernelPublisher.hasJournal()) recoverJournal();
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException("The project must recover its journal projections before cycling", e);
+            }
+        }
+        return goalPlannerService.repairCurrentSubGoalIfStale();
+    }
+
+    /** T4-KJ, T4-KK: finish or roll back an interrupted publication, then restore the journal's goal view. */
+    private void recoverJournal() throws IOException {
+        kernelPublisher.recover();
+        goalPlannerService.recoverJournalGoals();
     }
 
     private void runAutobuilderCycleLocked(boolean requested) {
@@ -1530,7 +1552,12 @@ public class AutobuilderService implements CheckpointableState {
             return;
         }
 
+        GoalPlannerService.SubGoalRepair repair = enterCycleBoundary();
         Optional<CycleContextData> initialContext = contextCoordinator.prepareRuntimeContext(context);
+        if (repair != null && behaviourLogger != null) {
+            behaviourLogger.currentSubgoalRepaired(initialContext.map(CycleContextData::cycleName).orElse(null),
+                    repair.oldId(), repair.newId(), repair.reason());
+        }
         if (initialContext.isEmpty()) {
             noteContextFailureAndBackOff();
             return;

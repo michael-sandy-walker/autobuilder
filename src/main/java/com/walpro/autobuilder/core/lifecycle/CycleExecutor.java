@@ -160,17 +160,6 @@ public class CycleExecutor implements CheckpointableState {
     private com.walpro.autobuilder.core.service.merge.FileVariantCollector journalVariants;
 
     public CycleContextData runCycle(CycleContextData context) {
-
-        if (kernelPublisher != null) {
-            try {
-                if (kernelPublisher.hasJournal()) {
-                    kernelPublisher.recover();
-                    goalPlannerService.recoverJournalGoals();
-                }
-            } catch (java.io.IOException e) {
-                throw new java.io.UncheckedIOException("The project must recover its journal projections before cycling", e);
-            }
-        }
         goalPlannerService.setCurrentCycleContext(context);
 
         context = syncContextFromGoals(context);

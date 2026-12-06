@@ -71,6 +71,10 @@ class CycleContextCoordinatorTest {
 
         assertThat(outOpt).isPresent();
         assertThat(outOpt.get().recentEvolutionFingerprints()).containsExactly("fp-1", "fp-2");
+
+        // T4-MC: assembling the context only reads; the stale-pointer repair belongs to the cycle boundary.
+        assertThat(sut.prepareRuntimeContext(previous)).isPresent();
+        org.mockito.Mockito.verify(goalPlannerService, org.mockito.Mockito.never()).repairCurrentSubGoalIfStale();
 //        assertThat(outOpt.get().recentEvolutionFingerprints()).isNotSameAs(previous.recentEvolutionFingerprints()); // TODO: Should this be a copy instead?
     }
 

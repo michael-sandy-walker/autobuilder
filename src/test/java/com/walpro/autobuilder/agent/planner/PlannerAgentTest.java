@@ -1169,6 +1169,48 @@ class PlannerAgentTest {
         verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Fresh replacement"), anyBoolean(), atRoot(), eq("planner"), isNull());
     }
 
+    /**
+     * T1-HQ: the sibling of the T1-CP case above, with the pruned current subgoal FULFILLED (its criteria held) rather
+     * than given up. Run 2026-12-08_00-23-10 nested the spec's Book endpoints under such a subgoal ("investigate
+     * risky-deletion") and T4-FK re-opened it to hold them. Fulfilled work is not being replaced: the new subgoal goes to
+     * its level -- here the root.
+     */
+    @Test
+    void execute_whenTheCurrentSubgoalWasFulfilledNotGivenUp_injectsAtItsLevelNotUnderIt() {
+        GoalEntity fulfilled = mock(GoalEntity.class);
+        when(fulfilled.getId()).thenReturn("sub-done");
+        when(fulfilled.getDescription()).thenReturn("Investigate the flagged deletion");
+        when(fulfilled.getStatus()).thenReturn(GoalStatus.COMPLETED);
+        when(fulfilled.getParentId()).thenReturn("root-1");
+        when(goalPlannerService.getGoalById("sub-done")).thenReturn(fulfilled);
+
+        PlannerOutcome outcome = mock(PlannerOutcome.class);
+        when(outcome.goalsToRemove()).thenReturn(List.of("Investigate the flagged deletion"));
+        when(outcome.updated()).thenReturn(true);
+        when(outcome.newGoals()).thenReturn(List.of("Implement GET /books"));
+        when(outcome.goalCriteria()).thenReturn(Map.of("Implement GET /books", List.of("GET /books returns 200")));
+        when(outcome.message()).thenReturn("Next endpoint");
+        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(fulfilled)).thenReturn(List.of()).thenReturn(List.of());
+        when(goalPlannerService.getCurrentSubGoal()).thenReturn(fulfilled);
+        GoalEntity root = mock(GoalEntity.class);
+        when(root.getId()).thenReturn("root-1");
+        when(root.getDescription()).thenReturn("Root");
+        when(goalPlannerService.getRootGoal()).thenReturn(root);
+        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
+        when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("Implement GET /books"));
+        when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
+        when(similarityService.isDuplicate(anyString(), anyList())).thenReturn(false);
+        CycleContextData ctx = CycleContextData.builder().currentGoalId("root-1").currentSubGoalId("sub-done").build();
+
+        agent.execute(ctx);
+
+        verify(goalPlannerService).addSubGoal(anyString(), eq("Implement GET /books"), anyBoolean(), eq("root-1"), eq("planner"), isNull());
+        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Implement GET /books"), anyBoolean(), eq("sub-done"), eq("planner"), isNull());
+        verify(goalPlannerService).setCurrentCycleContext(ctx);
+    }
+
     @Test
     void planInto_skipsSubgoalWithNoCriteria_doesNotAddToGoalStore() {
         String parentId = "goal-parent";

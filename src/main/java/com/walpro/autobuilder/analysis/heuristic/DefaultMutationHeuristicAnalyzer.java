@@ -34,6 +34,8 @@ public class DefaultMutationHeuristicAnalyzer implements MutationHeuristicAnalyz
         }
 
         for (String deletedFile : diffReport.getDeletedFiles()) {
+            // T2-FR: an entry point the same change writes under another path was moved, not deleted.
+            if (Moves.isMoved(deletedFile, newFiles.keySet())) continue;
             if (deletedFile.contains("Main") || deletedFile.endsWith("Application.java")) {
                 findings.add(new HeuristicFinding(
                         "Core entry point deletion",

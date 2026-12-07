@@ -60,8 +60,12 @@ public class HeuristicScoringEngine {
             }
         }
 
-        // Penalize risky deletions
+        // Penalize risky deletions -- a file the same change writes again under another path was MOVED, not lost
+        // (T2-FR: run 2026-12-08_00-23-10 moved Book.java into domain/model/, and the "deletion" became an open
+        // blocker the planner turned into a subgoal of its own).
+        List<String> written = byType.getOrDefault(DiffType.ADDED, List.of()).stream().map(DiffEntry::path).toList();
         for (DiffEntry entry : byType.getOrDefault(DiffType.DELETED, List.of())) {
+            if (Moves.isMoved(entry.path(), written)) continue;
             if (entry.path().endsWith(".java") || entry.path().endsWith(".xml")) {
                 findings.add(new HeuristicFinding("Deleted important file: " + entry.path(), Severity.CRITICAL, "risky-deletion", entry.path()));
                 score -= 0.10;

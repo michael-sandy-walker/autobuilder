@@ -1255,6 +1255,24 @@ class CycleExecutorTest {
     }
 
     /**
+     * T1-HR: a replan the goal service triggers while completion is applied renders its view of the cycle. That view is
+     * the context after the agents, not the one the cycle began with: run 2026-12-08_00-23-10 replanned from a
+     * start-of-cycle problem list holding a blocker the evaluation had already retired.
+     */
+    @Test
+    void theGoalServiceSeesTheCycleAsTheAgentsLeftIt() {
+        stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
+        stubIdentityPipeline();
+        when(adaptiveExecutionEngine.runCycle(any())).thenAnswer(inv ->
+                inv.getArgument(0, CycleContextData.class).withEvaluationFeedback("seen by the agents"));
+
+        cycleExecutor.runCycle(baseContext("cycle-1"));
+
+        verify(goalPlannerService).setCurrentCycleContext(org.mockito.ArgumentMatchers.argThat(
+                c -> c != null && "seen by the agents".equals(c.evaluationFeedback())));
+    }
+
+    /**
      * T1-HM: the entry-point scans read the tree as merged. Run 2026-12-07_22-42-00 merged the entry point and closed
      * its subgoal in one cycle; the raising scan, handed the cycle's starting files, saw no main and reopened it.
      */

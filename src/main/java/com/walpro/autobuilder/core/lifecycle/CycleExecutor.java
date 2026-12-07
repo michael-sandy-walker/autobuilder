@@ -244,6 +244,10 @@ public class CycleExecutor implements CheckpointableState {
         cycleScoreRecorder.recordGoalEventsIfPresent(context);
         // TODO: ensure cycle targets goal (e.g., "goalGraphService.ensureCycleTargetsGoal(ctx.cycleName(), ctx.currentSubGoalId() != null ? ctx.currentSubGoalId() : ctx.currentGoalId())")
 
+        // T1-HR: what the goal service renders into a replan from here on is this cycle's state after the agents, not
+        // its start -- run 2026-12-08_00-23-10 replanned from a start-of-cycle problem list that still held a blocker
+        // the evaluation had already retired.
+        goalPlannerService.setCurrentCycleContext(context);
         context = applyEvaluationProgressIfPresent(context);
         context = applyCompletion(context);
 

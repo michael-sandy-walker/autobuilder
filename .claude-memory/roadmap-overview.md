@@ -16,8 +16,13 @@
 
 ---
 
-## Tier 1 — Correctness (182)
-- [ ] `T1-HP` -- The loop grinds on the same Spring Boot build failure (missing org.springframework.boot package / SpringBootApplication / SpringApplication) for 3 cycles and never resolves it -- the boot-gate closure-refusal / Spring-wiring fault class T4-FD was built to close, recurring in a NEW_PROJECT run.; filed 2026-12-07 by Autobuilder, not yet reviewed
+## Tier 1 — Correctness (187)
+- [~] `T1-HR` -- a replan the goal service triggers mid-cycle renders the context the cycle began with
+- [~] `T1-HQ` -- after the planner fulfils the current subgoal it nests the response's new subgoals under it, and T4-FK re-opens it
+- [ ] `T1-HO` -- after a merge, open items it may have satisfied stay ACTIVE until each becomes current (investigate first)
+- [~] `T1-HN` -- the journal will not close a boot-gate item the boot gate shows fixed (judged on its defect wording)
+- [~] `T1-HM` -- the per-cycle entry-point scans read the cycle's starting tree and reopen the subgoal just closed
+- [~] `T1-HP` -- The loop grinds on the same Spring Boot build failure (missing org.springframework.boot package / SpringBootApplication / SpringApplication) for 3 cycles and never resolves it -- the boot-gate closure-refusal / Spring-wiring fault class T4-FD was built to close, recurring in a NEW_PROJECT run.; filed 2026-12-07 by Autobuilder, not yet reviewed
 - [ ] `T1-HL` -- the merge-time fragmentation guard rejects a move of a type: it does not see the same candidate deletes the old file
 - [r] `T1-HG` -- ScoreRegressionHeuristic fires a CRITICAL 0.95 "Severe score drop" veto on a 0.00 score (=-0.76) even though the T1-EU NOT_EVALUATED short-circuit is present in the code -- the guard is bypassed because the LLM's own verdict is REJECTED (not NOT_EVALUATED), so the heuristic computes  against the prior accepted baseline and overrides.; filed 2026-11-24 by Autobuilder, not yet reviewed
 - [x] `T1-HD` -- A fulfilled run's saved stuck-ledger still says a build failure is pending (merged-code builds never reach it; a return to watching is not saved)
@@ -201,7 +206,7 @@
 - [x] `T1-GB` — A `#Delete` directive is parsed and then dropped at every later stage (diff, heuristics' view, probe tree, merge); a mutation that removes one of two parallel stores is rejected for the store it removed. Fixed 2026-09-14, one invariant in four homes; found by the T2-ES rewind
 
 ## Tier 2 — Steering quality (141)
-- [ ] `T2-FR` -- The mutation heuristic vetoes a package MOVE of the Spring Boot entry point as a CRITICAL "Core entry point deletion", because it only sees the old path in the deleted set and never checks that the same class was re-added at a new path.; filed 2026-12-07 by Autobuilder, not yet reviewed
+- [~] `T2-FR` -- The mutation heuristic vetoes a package MOVE of the Spring Boot entry point as a CRITICAL "Core entry point deletion", because it only sees the old path in the deleted set and never checks that the same class was re-added at a new path.; filed 2026-12-07 by Autobuilder, not yet reviewed
 - [ ] `T2-FP` -- every spec route answers 404 and the boot gate judges each criterion alone; one shared failure never stated as one
 - [ ] `T2-FQ` -- after the fix and a clean gate the planner adopted the obsolete fix and spec rules returned as subgoals (run grew at 23/23)
 

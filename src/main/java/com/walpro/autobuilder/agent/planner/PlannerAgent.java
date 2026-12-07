@@ -96,6 +96,9 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
 
     @Override
     public CycleContextData execute(CycleContextData context) {
+        // T1-HR: a replan this run triggers (planInto, through goal promotion) renders the planner service's view of the
+        // cycle; give it the context the agents have produced so far, not the one the cycle began with.
+        goalPlannerService.setCurrentCycleContext(context);
         log.info("Executing agent (role={})", role());
 
         // T2-CB: a successful merge means the loop is healthy — reset the empty-backlog churn counter.
@@ -208,6 +211,16 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                 // making the completion ratio unreachable when multiple replan rounds occurred
                 // (e.g. 6/14 = 43% < 50% threshold instead of 6/8 = 75%).
                 String effectiveParentId = context.currentSubGoalId();
+                // T1-HQ: T1-CP nests REPLACEMENTS under a dead parent. A current subgoal this response closed as
+                // fulfilled ("its criteria hold -- fulfilled instead") is not dead and is not being replaced: new
+                // work goes to its own level. Run 2026-12-08_00-23-10 nested the spec's Book endpoints under a
+                // fulfilled "investigate risky-deletion" subgoal, which T4-FK then re-opened to hold them.
+                GoalEntity closedCurrent = effectiveParentId == null ? null : goalPlannerService.getGoalById(effectiveParentId);
+                if (closedCurrent != null && closedCurrent.getStatus() == GoalStatus.COMPLETED) {
+                    log.info("T1-HQ: current subgoal [{}] was fulfilled, not given up -- new subgoals go to its level, not under it",
+                            effectiveParentId);
+                    effectiveParentId = closedCurrent.getParentId();
+                }
                 if (effectiveParentId != null && afterRemoval != null
                         && (afterRemoval.getStatus() == GoalStatus.GIVEN_UP
                                 || afterRemoval.getStatus() == GoalStatus.SUBSUMED)) {

@@ -20088,7 +20088,34 @@
    "terminal": "jvm-stopped",
    "total_cycles": "12",
    "toycase": "firestarter v3"
+  },
+  "2026-12-08_00-08-39": {
+   "build": "62110d7c",
+   "clauses_closed_vs_control": "1",
+   "cost_readout": "build=29747ms/7 sms-commit=1205ms/1 sms-batch-build=931ms/1 sms-lineage-stamp=61ms/1 sms-cycle-merge=25ms/1",
+   "criteria_authored": "7",
+   "criteria_elaboration": "1",
+   "criteria_executable_count": "6",
+   "criteria_executable_pct": "86",
+   "criteria_ungroundable_input": "0",
+   "drift_tail_cycles": "0",
+   "median_cycle_seconds": "110",
+   "merges": "2",
+   "peaked_at_cycle": "cycle-1796685007966 (2/2)",
+   "preserved_source": "reconstructed:cycle-1796685007966",
+   "recorded": "2026-12-08",
+   "run_duration_min": "1.8",
+   "score_delta": "n/a (boot-failed vs boot-failed)",
+   "smoke": "boot-failed",
+   "smoke_preserved": "boot-failed",
+   "start_cleared_tree": "yes",
+   "start_mode": "NEW_PROJECT",
+   "start_tree": "LOOP_AUTHORED",
+   "target": "firestarter",
+   "terminal": "jvm-stopped",
+   "total_cycles": "2",
+   "toycase": "firestarter v3"
   }
  },
- "updated": "2026-12-07"
+ "updated": "2026-12-08"
 }

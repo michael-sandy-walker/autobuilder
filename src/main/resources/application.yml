@@ -152,11 +152,11 @@ autobuilder:
     roadmap: .claude-memory/roadmap.md
   log-consultation:
     enabled: true
-  # T4-ME: whether the analysis agent takes part in the cycle. Off by default since 2026-12-07: over 637
-  # archived runs, 62% of the subgoals it injected were subsumed and its findings named files evolution was
-  # already changing (scripts/analysis_followup_report.py). The agent and its signals stay; true brings it back.
+  # T4-ME: whether the analysis agent takes part in the cycle. Switched off on 2026-12-07 (over 637 archived runs,
+  # 62% of the subgoals it injected were subsumed; scripts/analysis_followup_report.py) and back on the same night
+  # at the user's word, while the runs without it ground on a dependency fault (T1-HP); false switches it off.
   analysis:
-    enabled: false
+    enabled: true
   # Offline neural TTS via Piper (rhasspy). Binary + voice model auto-download to
   # cache-dir on first start; subsequent runs use the cached copies. Frontend applies
   # reverb/delay on top via Web Audio API.

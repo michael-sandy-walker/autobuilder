@@ -55,7 +55,6 @@ import java.util.stream.Stream;
 public class SymbolImportResolver implements CompileFixResolver {
 
     private static final Pattern JAVA_IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
-    private static final String OUTPUT_DIR = "output";
     private static final String POM_PATH = "pom.xml";
 
     private final FileService fileService;
@@ -68,6 +67,16 @@ public class SymbolImportResolver implements CompileFixResolver {
     @Setter
     @Autowired(required = false)
     private BehaviourLogger behaviourLogger;
+
+    /**
+     * T1-HP: the tree the probe compiles -- the candidate's own workspace when the probe is isolated (fenced
+     * publication), the project's output otherwise. Every read below is of THIS tree: reading {@code output/} while
+     * the candidate lives in a workspace saw neither its imports nor its new types (since {@code bd7f64d2}), so the
+     * missing-package fix paired the dead package with an unrelated type and never added Spring Boot.
+     */
+    private Path tree(CycleContextData context) throws IOException {
+        return fileService.resolveSecurePath(context.outputPath());
+    }
 
     @Override
     public Optional<FixProposal> resolve(Classification classification, String missingToken, String stderr,
@@ -106,7 +115,7 @@ public class SymbolImportResolver implements CompileFixResolver {
         Optional<FixProposal> migration = deferToPackageMigration(stderr, context);
         if (migration.isPresent()) return migration;
 
-        Optional<FixProposal> local = tryLocalCrossPackageImport(missingToken);
+        Optional<FixProposal> local = tryLocalCrossPackageImport(missingToken, context);
         if (local.isPresent()) return local;
 
         // T4-BM (step 6b): member-shaped tokens (lowercase initial) can never be fixed by a
@@ -170,7 +179,7 @@ public class SymbolImportResolver implements CompileFixResolver {
     private Optional<PackageDiscoveryService.Discovery> lookupInDiscovery(String simpleName, CycleContextData context) {
         if (discoveryService == null) return Optional.empty();
         try {
-            return discoveryService.lookupType(simpleName, fileService.resolveSecurePath(OUTPUT_DIR));
+            return discoveryService.lookupType(simpleName, tree(context));
         } catch (IOException e) {
             return Optional.empty();
         }
@@ -183,20 +192,21 @@ public class SymbolImportResolver implements CompileFixResolver {
     }
 
     private Optional<PackageDiscoveryService.Discovery> lookupUndeclaredPackageInDiscovery(
-            String missingPackage, String typeName) {
+            String missingPackage, String typeName, CycleContextData context) {
         if (discoveryService == null || typeName == null) return Optional.empty();
         try {
             return discoveryService.lookupUndeclaredPackage(
-                    missingPackage, typeName, fileService.resolveSecurePath(OUTPUT_DIR));
+                    missingPackage, typeName, tree(context));
         } catch (IOException e) {
             return Optional.empty();
         }
     }
 
-    private Optional<PackageDiscoveryService.Discovery> lookupPackageInDiscovery(String missingPackage) {
+    private Optional<PackageDiscoveryService.Discovery> lookupPackageInDiscovery(String missingPackage,
+                                                                                 CycleContextData context) {
         if (discoveryService == null) return Optional.empty();
         try {
-            return discoveryService.lookupPackage(missingPackage, fileService.resolveSecurePath(OUTPUT_DIR));
+            return discoveryService.lookupPackage(missingPackage, tree(context));
         } catch (IOException e) {
             return Optional.empty();
         }
@@ -218,7 +228,7 @@ public class SymbolImportResolver implements CompileFixResolver {
         // Existing sources keep the rule name they have always had — the ledger and every
         // corpus report key on it. Only the new source needs a name of its own.
         String coordinateSource = "registry";
-        Optional<WellKnownPackageRegistry.Gav> gav = lookupPackageInDiscovery(missingPackage)
+        Optional<WellKnownPackageRegistry.Gav> gav = lookupPackageInDiscovery(missingPackage, context)
                 .map(d -> new WellKnownPackageRegistry.Gav(
                         d.resolution().groupId(), d.resolution().artifactId(), d.resolution().version()));
         if (gav.isEmpty()) {
@@ -233,7 +243,7 @@ public class SymbolImportResolver implements CompileFixResolver {
         // an exact fully-qualified name. Last, so nothing that already resolves changes, and
         // silent when the search cannot answer — an undeclared dependency is not a guess to make.
         if (gav.isEmpty()) {
-            gav = lookupUndeclaredPackageInDiscovery(missingPackage, symbolNameIn(stderr))
+            gav = lookupUndeclaredPackageInDiscovery(missingPackage, symbolNameIn(stderr), context)
                     .map(d -> new WellKnownPackageRegistry.Gav(
                             d.resolution().groupId(), d.resolution().artifactId(), d.resolution().version()));
             if (gav.isPresent()) coordinateSource = "coordinate-search";
@@ -258,7 +268,7 @@ public class SymbolImportResolver implements CompileFixResolver {
         });
         int rewrittenCount = 0;
         if (replacement.isPresent()) {
-            List<RewrittenFile> rewrites = rewriteImports(replacement.get());
+            List<RewrittenFile> rewrites = rewriteImports(replacement.get(), context);
             for (RewrittenFile r : rewrites) {
                 mutations.add(new FileMutation(r.relPath(), r.content()));
                 touched.add(r.relPath());
@@ -304,17 +314,18 @@ public class SymbolImportResolver implements CompileFixResolver {
      * {@code static}) by substituting the leading {@code oldPrefix} with {@code newPrefix}.
      * Files whose imports already use the new prefix exclusively are skipped (idempotence guard).
      */
-    private List<RewrittenFile> rewriteImports(WellKnownPackageRegistry.PackageReplacement replacement) {
+    private List<RewrittenFile> rewriteImports(WellKnownPackageRegistry.PackageReplacement replacement,
+                                               CycleContextData context) {
         Path javaRoot;
         try {
-            javaRoot = fileService.resolveSecurePath(OUTPUT_DIR + "/src/main/java");
+            javaRoot = tree(context).resolve("src/main/java");
         } catch (IOException e) {
             return List.of();
         }
         if (!Files.isDirectory(javaRoot)) return List.of();
         Path outputRoot;
         try {
-            outputRoot = fileService.resolveSecurePath(OUTPUT_DIR);
+            outputRoot = tree(context);
         } catch (IOException e) {
             return List.of();
         }
@@ -383,11 +394,16 @@ public class SymbolImportResolver implements CompileFixResolver {
         }
     }
 
-    private Optional<FixProposal> tryLocalCrossPackageImport(String missingToken) {
+    private Optional<FixProposal> tryLocalCrossPackageImport(String missingToken, CycleContextData context) {
         // If a user class with this simple name already exists somewhere under output/, this is a
         // cross-package import case — not a missing-framework-symbol case. Add the import locally
         // and let the LLM keep ownership of the broader code.
-        Set<String> defined = groundingService.definedSymbolsInOutput();
+        Set<String> defined;
+        try {
+            defined = groundingService.definedSymbolsIn(tree(context));
+        } catch (IOException e) {
+            return Optional.empty();
+        }
         if (!defined.contains(missingToken)) return Optional.empty();
 
         // T2-DC populates `defined` with BOTH the simple name and the FQN of every type under
@@ -398,7 +414,7 @@ public class SymbolImportResolver implements CompileFixResolver {
                 .findFirst();
         if (ownerFqn.isEmpty()) return Optional.empty();
 
-        List<ReferencingFile> referencingFiles = findReferencingFiles(missingToken, ownerFqn.get());
+        List<ReferencingFile> referencingFiles = findReferencingFiles(missingToken, ownerFqn.get(), context);
         if (referencingFiles.isEmpty()) return Optional.empty();
 
         List<FileMutation> mutations = new ArrayList<>();
@@ -425,7 +441,7 @@ public class SymbolImportResolver implements CompileFixResolver {
     }
 
     private Optional<FixProposal> buildExternalFixProposal(String missingToken, Resolution resolution, CycleContextData context) {
-        List<ReferencingFile> referencingFiles = findReferencingFiles(missingToken, resolution.fqn());
+        List<ReferencingFile> referencingFiles = findReferencingFiles(missingToken, resolution.fqn(), context);
         List<FileMutation> mutations = new ArrayList<>();
         List<String> touched = new ArrayList<>();
         for (ReferencingFile ref : referencingFiles) {
@@ -509,7 +525,7 @@ public class SymbolImportResolver implements CompileFixResolver {
         String version = resolution.version();
         if (bomManagedVersions == null) return suitableUnmanaged(resolution, version, pom);
         try {
-            Path outputRoot = fileService.resolveSecurePath(OUTPUT_DIR);
+            Path outputRoot = tree(context);
             Optional<String> managed = bomManagedVersions.managedVersion(
                     outputRoot, resolution.groupId(), resolution.artifactId());
             if (managed.isPresent()) {
@@ -549,10 +565,10 @@ public class SymbolImportResolver implements CompileFixResolver {
      * Finds {@code .java} files under {@code output/} that reference the bare symbol name and
      * don't already import it. Returns relative paths suitable for {@link FileMutation}.
      */
-    private List<ReferencingFile> findReferencingFiles(String simpleName, String fqn) {
+    private List<ReferencingFile> findReferencingFiles(String simpleName, String fqn, CycleContextData context) {
         Path outputRoot;
         try {
-            outputRoot = fileService.resolveSecurePath(OUTPUT_DIR);
+            outputRoot = tree(context);
         } catch (IOException e) {
             return List.of();
         }
@@ -695,7 +711,7 @@ public class SymbolImportResolver implements CompileFixResolver {
         if (context == null || context.outputPath() == null) return false;
         Path outputRoot;
         try {
-            outputRoot = fileService.resolveSecurePath(OUTPUT_DIR);
+            outputRoot = tree(context);
         } catch (IOException e) {
             return false;
         }

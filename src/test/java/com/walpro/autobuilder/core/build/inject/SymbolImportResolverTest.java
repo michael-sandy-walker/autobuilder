@@ -54,7 +54,7 @@ class SymbolImportResolverTest {
         fileService = new FileService(tmp.toString(), new ObjectMapper());
         lookup = mock(SymbolImportLookupService.class);
         grounding = mock(SymbolGroundingService.class);
-        when(grounding.definedSymbolsInOutput()).thenReturn(Set.of());
+        when(grounding.definedSymbolsIn(org.mockito.ArgumentMatchers.any())).thenReturn(Set.of());
         registry = mock(WellKnownPackageRegistry.class);
         when(registry.lookup(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(Optional.empty());
@@ -119,6 +119,39 @@ class SymbolImportResolverTest {
         assertThat(proposal.get().mutations()).hasSize(1);
         assertThat(proposal.get().mutations().get(0).content())
                 .contains("spring-boot-starter-data-jpa");
+    }
+
+    /**
+     * T1-HP: run 2026-12-07_23-39-55 (fenced publication, so evaluation's probe compiles in a workspace). The
+     * candidate in the workspace imported {@code org.springframework.boot.SpringApplication}; discovery was handed
+     * {@code output/}, where the candidate is not, found no import and paired the dead package with the build's first
+     * type, {@code SpringBootApplication} -- a class that does not exist. Spring Boot was never added. The resolver
+     * must hand discovery the tree the probe compiles.
+     */
+    @Test
+    void anIsolatedProbeHandsDiscoveryItsOwnWorkspace_notTheProjectOutput() throws IOException {
+        Path workspace = Files.createDirectories(tmp.resolve(".autobuilder-probe-1"));
+        Files.writeString(workspace.resolve("pom.xml"), BASE_POM);
+        String stderr = """
+                [ERROR] %1$s/src/main/java/com/example/library/domain/Application.java:[3,32] package org.springframework.boot does not exist
+                [ERROR] %1$s/src/main/java/com/example/library/domain/Application.java:[4,46] package org.springframework.boot.autoconfigure does not exist
+                [ERROR] %1$s/src/main/java/com/example/library/domain/Application.java:[6,2] cannot find symbol
+                  symbol: class SpringBootApplication
+                """.formatted(workspace);
+        when(discovery.lookupUndeclaredPackage("org.springframework.boot", "SpringBootApplication", workspace))
+                .thenReturn(Optional.of(new PackageDiscoveryService.Discovery(
+                        new Resolution("org.springframework.boot.SpringApplication",
+                                "org.springframework.boot", "spring-boot", "3.5.3"),
+                        "local-repository")));
+
+        Optional<FixProposal> proposal = resolver.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST), "org.springframework.boot",
+                stderr, ctx.withOutputPath(workspace.toString()));
+
+        assertThat(proposal).isPresent();
+        assertThat(proposal.get().mutations().get(0).content()).contains("<artifactId>spring-boot</artifactId>");
+        org.mockito.Mockito.verify(discovery, org.mockito.Mockito.never())
+                .lookupUndeclaredPackage(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.eq(tmp.resolve("output")));
     }
 
     // ── T1-GF: an unmanaged dependency always gets the most suitable version ──────────────
@@ -274,7 +307,7 @@ class SymbolImportResolverTest {
     void resolve_projectLocalLowercaseType_stillGetsLocalImport() throws IOException {
         // The member-token gate must not break local cross-package imports for a project that
         // (unconventionally) names a type in lowercase — local resolution runs first.
-        when(grounding.definedSymbolsInOutput()).thenReturn(
+        when(grounding.definedSymbolsIn(org.mockito.ArgumentMatchers.any())).thenReturn(
                 java.util.Set.of("widget", "com.example.util.widget"));
         writeOutput("src/main/java/com/example/util/widget.java",
                 "package com.example.util;\npublic class widget {}\n");
@@ -476,9 +509,9 @@ class SymbolImportResolverTest {
                     private BookRepository repo;
                 }
                 """);
-        // SymbolGroundingService.definedSymbolsInOutput() returns both simple names and FQNs —
+        // SymbolGroundingService.definedSymbolsIn(tree) returns both simple names and FQNs —
         // see SymbolGroundingService.collectDeclarations.
-        when(grounding.definedSymbolsInOutput()).thenReturn(Set.of(
+        when(grounding.definedSymbolsIn(org.mockito.ArgumentMatchers.any())).thenReturn(Set.of(
                 "BookRepository", "com.example.repo.BookRepository",
                 "BookService", "com.example.service.BookService"));
 

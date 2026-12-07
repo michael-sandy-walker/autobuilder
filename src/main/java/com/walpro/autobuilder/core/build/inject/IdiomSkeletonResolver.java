@@ -132,7 +132,7 @@ public class IdiomSkeletonResolver implements CompileFixResolver, Ordered {
         // from then on the project's own empty Node stood where the library's was meant.
         if (classpathDiscovery != null) {
             try {
-                if (!classpathDiscovery.classpathTypes(missingToken, fileService.resolveSecurePath("output")).isEmpty()) {
+                if (!classpathDiscovery.classpathTypes(missingToken, tree(context)).isEmpty()) {
                     log.info("IdiomSkeletonResolver: {} is declared on the project's classpath -- no class of that"
                             + " name is created", missingToken);
                     return Optional.empty();
@@ -202,7 +202,7 @@ public class IdiomSkeletonResolver implements CompileFixResolver, Ordered {
         // skeleton the referencing code cannot see is a guaranteed wasted probe (observed
         // 2026-06-10 16:21: exception skeleton created in `.exception` while the reference
         // imported `.member`; identical re-probe failure 3 s later).
-        Optional<String> placed = SkeletonPlacement.packageFor(missingToken, stderr, projectSources(), conventionPackage);
+        Optional<String> placed = SkeletonPlacement.packageFor(missingToken, stderr, projectSources(context), conventionPackage);
         if (placed.isEmpty()) {
             log.info("IdiomSkeletonResolver: no top-level skeleton can satisfy the reference to {} -- none created",
                     missingToken);
@@ -233,10 +233,10 @@ public class IdiomSkeletonResolver implements CompileFixResolver, Ordered {
      * for {@link SkeletonPlacement}. Empty when they cannot be read -- the placement then falls back
      * to its convention package.
      */
-    private Map<String, String> projectSources() {
+    private Map<String, String> projectSources(CycleContextData context) {
         Map<String, String> sources = new LinkedHashMap<>();
         try {
-            Path output = fileService.resolveSecurePath("output");
+            Path output = tree(context);
             Path srcRoot = output.resolve("src");
             if (!Files.isDirectory(srcRoot)) return sources;
             try (Stream<Path> walk = Files.walk(srcRoot)) {
@@ -313,6 +313,11 @@ public class IdiomSkeletonResolver implements CompileFixResolver, Ordered {
             if (p.matcher(token).matches()) return idiom;
         }
         return null;
+    }
+
+    /** T1-HP: the tree the probe compiles -- its workspace when the probe is isolated, else the project's output. */
+    private Path tree(CycleContextData context) throws java.io.IOException {
+        return fileService.resolveSecurePath(context != null && context.outputPath() != null ? context.outputPath() : "output");
     }
 
     private String pickBasePackage(CycleContextData context) {

@@ -154,15 +154,20 @@ public class SymbolGroundingService {
      * infrequent compared to evolution/evaluation, so the walk cost is acceptable.
      */
     public Set<String> definedSymbolsInOutput() {
-        Set<String> defined = new LinkedHashSet<>();
         Path outputRoot;
         try {
             outputRoot = fileService.resolveSecurePath(OUTPUT_DIR);
         } catch (IOException | SecurityException e) {
             log.debug("definedSymbolsInOutput: cannot resolve output dir: {}", e.getMessage());
-            return defined;
+            return new LinkedHashSet<>();
         }
-        if (!Files.isDirectory(outputRoot)) {
+        return definedSymbolsIn(outputRoot);
+    }
+
+    /** As {@link #definedSymbolsInOutput}, over the tree at {@code outputRoot} (a compile probe's workspace, T1-HP). */
+    public Set<String> definedSymbolsIn(Path outputRoot) {
+        Set<String> defined = new LinkedHashSet<>();
+        if (outputRoot == null || !Files.isDirectory(outputRoot)) {
             return defined;
         }
         try (Stream<Path> stream = Files.walk(outputRoot)) {

@@ -68,7 +68,10 @@ public class ClasspathTypeImportsResolver implements CompileFixResolver {
         if (stderr == null || stderr.isBlank()) return Optional.empty();
         Path outputRoot;
         try {
-            outputRoot = fileService.resolveSecurePath(OUTPUT_DIR).toAbsolutePath().normalize();
+            // T1-HP: the tree the probe compiles (its workspace when isolated); the build's paths point there.
+            outputRoot = fileService.resolveSecurePath(
+                    context != null && context.outputPath() != null ? context.outputPath() : OUTPUT_DIR)
+                    .toAbsolutePath().normalize();
         } catch (IOException e) {
             return Optional.empty();
         }

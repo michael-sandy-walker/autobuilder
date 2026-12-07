@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.evolution.EvolutionAgent;
 import com.walpro.autobuilder.agent.evolution.EvolutionLLMAdapter;
 import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
+import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffService;
+import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.capability.api.CandidateCapability;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.config.CapabilityExecutionProperties;
@@ -49,6 +51,7 @@ import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import com.walpro.autobuilder.protocol.PromptTokenBudget;
 import com.walpro.autobuilder.util.HashingUtils;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -175,6 +178,108 @@ class JournalCandidateCapabilitiesTest {
         submit(runtime, kernel, operator, metadata -> new Revoke(metadata, reference, "stop"));
         assertThat(engine.tryExecuteRole("evolution", cycle("cycle-revoked")).kernelCandidateObservationId()).isNull();
         assertThat(provider.calls).isEqualTo(2);
+    }
+
+    @Test
+    void aRepairedCandidateIsTheRepairsOwnProposalLinkedToTheProvidersAttempt() throws Exception {
+        var files = new FileService(directory.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "baseline");
+        var root = new GoalEntity("root", "Maintain a ledger", "system", GoalType.GOAL, null);
+        var kernel = legacyKernel(files);
+        kernel.open(root.getId(), root.getDescription(), List.of(root));
+        var observations = new LegacyCandidateObserver(files);
+        ReflectionTestUtils.setField(observations, "projectKernel", kernel);
+        var provider = new Writer(CandidateCapability.CONTRACT.input().version());
+        var runtime = promoted(kernel, observations, provider);
+
+        var proposed = engine(files, runtime).tryExecuteRole("evolution", cycle("cycle-repaired"));
+        var original = observations.load(proposed.kernelCandidateObservationId()).orElseThrow();
+        var providerAttempt = kernel.view().state().mutations().get(new MutationId(original.id())).proposal().attemptId();
+
+        // The compile probe's fixes: the provider's file changed again, and a file it may not write added.
+        files.writeFile("output/Ledger.txt", "repaired");
+        files.writeFile("output/Helper.txt", "helper");
+        var probed = proposed.withProjectDiff(new ProjectDiffResult(null,
+                Map.of("Ledger.txt", "repaired", "Helper.txt", "helper"), Set.of()));
+        var rollback = new MergeRollbackPoint("cycle-repaired-probe",
+                Map.of("Ledger.txt", "baseline", "Helper.txt", ""), Set.of("Helper.txt"));
+        var repaired = observations.observeReprobe(original, probed, rollback).orElseThrow();
+        assertThat(repaired.priorCandidateId()).isEqualTo(original.id());
+
+        var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), repaired.id(), "cycle-repaired",
+                Instant.now(), new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle-repaired"),
+                new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "accepted", null),
+                List.of(), MutationAcceptanceState.ACCEPTED, null, null);
+        var report = observations.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");
+        observations.writeObservation(report, evaluation);
+        assertThat(new LegacyJournalAcceptance(kernel, id -> root).record(repaired, report))
+                .isInstanceOf(SubmissionResult.Committed.class);
+
+        var state = legacyKernel(files).view().state();
+        var repair = state.mutations().get(new MutationId(repaired.id()));
+        assertThat(repair.status()).isEqualTo(MutationStatus.ACCEPTED);
+        assertThat(repair.proposal().proposer()).isEqualTo(LegacyKernelIdentity.repairAuthor(kernel.projectId()));
+        var attempt = state.attempts().get(repair.proposal().attemptId());
+        assertThat(attempt.capability()).isEqualTo(LegacyKernelIdentity.COMPILE_REPAIR);
+        assertThat(attempt.parentAttemptId()).contains(providerAttempt);
+        assertThat(state.mutations().get(new MutationId(original.id())).status()).isEqualTo(MutationStatus.PROPOSED);
+
+        // The probe restored the live tree; the merge publishes the repaired candidate.
+        files.writeFile("output/Ledger.txt", "baseline");
+        java.nio.file.Files.delete(directory.resolve("output/Helper.txt"));
+        var contents = new java.util.HashMap<String, com.walpro.autobuilder.kernel.domain.content.ContentReference>();
+        for (var change : repaired.changes().changes()) {
+            switch (change) {
+                case ArtifactModification modification -> contents.put("Ledger.txt", modification.candidate().content());
+                case com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation creation ->
+                        contents.put(creation.artifact().name(), creation.candidate().content());
+                default -> { }
+            }
+        }
+        var baseline = Map.of("Ledger.txt", HashingUtils.hashSha256("baseline"));
+        var changed = Map.of("Ledger.txt", HashingUtils.hashSha256("repaired"), "Helper.txt", HashingUtils.hashSha256("helper"));
+        var staged = new LegacyMergeObserver.Staged(UUID.randomUUID(), repaired.project(), ActorId.random(), "cycle-merge",
+                Set.of("cycle-repaired"), Set.of("Ledger.txt", "Helper.txt"), repaired.baseRevisions(),
+                Optional.of(repaired.changes()), Instant.now());
+        var manifest = new LegacyMergeObserver.Manifest(staged.id(), baseline, changed, Map.of("cycle-repaired",
+                new LegacyMergeObserver.Contribution(Map.copyOf(contents), Set.of())));
+        var proof = new KernelArtifactPublisher.VerifiedTree("package-gate", evaluation.build(), baseline, changed,
+                Map.of("Ledger.txt", "repaired", "Helper.txt", "helper"), Set.of());
+        new KernelArtifactPublisher(kernel, files, new FileRoleClassifier(new BuildToolProbeProperties()),
+                new LegacyJournalContributors(kernel)).publishMerge(directory.resolve("output"), proof, staged, manifest);
+        assertThat(legacyKernel(files).view().state().mutations().get(new MutationId(repaired.id())).status())
+                .isEqualTo(MutationStatus.VERIFIED);
+        assertThat(directory.resolve("output/Ledger.txt")).hasContent("repaired");
+        assertThat(directory.resolve("output/Helper.txt")).hasContent("helper");
+    }
+
+    private JournalCandidateCapabilities promoted(LegacyProjectKernel kernel, LegacyCandidateObserver observations,
+                                                  Writer provider) throws Exception {
+        var reference = provider.descriptor().reference();
+        var developer = ActorId.random();
+        var tester = ActorId.random();
+        var operator = ActorId.random();
+        var config = new CapabilityExecutionProperties();
+        config.setWritablePaths(Map.of("test:ledger-writer@1", List.of("Ledger.txt")));
+        config.setGovernance(Map.of("test:ledger-writer@1", List.of(
+                new GovernanceGrant(developer.value(), Set.of(Operation.REGISTER)),
+                new GovernanceGrant(tester.value(), Set.of(Operation.CERTIFY)),
+                new GovernanceGrant(operator.value(), Set.of(Operation.PROMOTE, Operation.REVOKE)))));
+        var runtime = new JournalCandidateCapabilities(kernel, observations, config, List.of(provider));
+        runtime.provisionConfiguredAuthorities(reference);
+        var implementation = runtime.implementation(provider);
+        submit(runtime, kernel, developer, metadata ->
+                new Register(metadata, provider.descriptor(), implementation.artifact(), implementation.digest()));
+        var report = new Evidence(EvidenceId.random(), CapabilityCommandHandlers.CERTIFICATION_REPORT,
+                new EvidenceSubject.CapabilitySubject(reference),
+                Map.of(implementation.artifact().id(), implementation.artifact().version()), tester, Optional.empty(),
+                runtime.storeCertificationReport("independent run passed".getBytes(UTF_8)), Instant.now());
+        submit(runtime, kernel, tester, metadata -> new Certify(metadata, reference, implementation.digest(),
+                CapabilityDescriptorDigest.of(provider.descriptor()), report, metadata.submittedAt().plusSeconds(120)));
+        var registration = runtime.registered(reference).orElseThrow();
+        submit(runtime, kernel, operator, metadata -> new Promote(metadata, reference,
+                registration.certification().orElseThrow().certificationId(), "ready"));
+        return runtime;
     }
 
     private AdaptiveExecutionEngine engine(FileService files, JournalCandidateCapabilities runtime) throws Exception {

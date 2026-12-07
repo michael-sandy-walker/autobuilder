@@ -121,12 +121,12 @@ final class LegacyJournalAcceptance {
                 || !known.changeSet().equals(candidate.changes()))) {
             return new SubmissionResult.Denied(Rejected.of(RejectionCode.ATTEMPT_SCOPE_MISMATCH));
         }
-        var attemptId = scoped ? knownAttempt.id() : new ExecutionAttemptId(scopedId(candidate.project(), "attempt", candidate.legacyAttempt()));
-        var author = new ActorId(UUID.nameUUIDFromBytes((candidate.project() + ":legacy-evolution").getBytes(UTF_8)));
-        var attempt = scoped ? knownAttempt : new ExecutionAttempt(attemptId, Optional.empty(), goal, EVOLUTION, author,
-                ExecutionStatus.SUCCEEDED, candidate.capturedAt(), Optional.empty(), Optional.of(candidate.capturedAt()));
-        var proposal = scoped ? known : new MutationProposal(mutation, goal, attemptId, author, candidate.changes(),
-                "Observed legacy proposal", candidate.capturedAt());
+        // A candidate the journal already holds keeps the attempt and author it was recorded with.
+        var attempt = knownAttempt != null ? knownAttempt : observedAttempt(candidate, goal, snapshot);
+        var proposal = knownAttempt != null ? known : new MutationProposal(mutation, goal, attempt.id(), attempt.executor(),
+                candidate.changes(), candidate.priorCandidateId() == null ? "Observed legacy proposal"
+                        : "Compile repair of candidate " + candidate.priorCandidateId(), candidate.capturedAt());
+        var attemptId = attempt.id();
         var evaluator = new ActorId(scopedId(candidate.project(), "actor", "journal-evaluator"));
         var resource = new ResourceReference("project-mutation", candidate.project().toString());
         var grantId = new GrantId(scopedId(candidate.project(), "grant", "accept-observed-mutation"));
@@ -192,6 +192,28 @@ final class LegacyJournalAcceptance {
                 new CommandMetadata(commandId, candidate.project(), null, kernel.snapshot().revision(),
                         evaluation.observedAt()), mutation, Set.of(evidence.id()), "Replayed observed evaluation"),
                 new AuthorityContext(evaluator, evaluation.observedAt(), "project-journal-evaluation"));
+    }
+
+    /**
+     * The attempt an observed candidate is recorded under. A repaired candidate is the repair's own attempt, a child of
+     * the attempt that proposed the candidate it repaired: that one's journal attempt when the journal holds it, otherwise
+     * the identity an observed original gets.
+     */
+    private static ExecutionAttempt observedAttempt(LegacyCandidateObserver.Observation candidate, GoalId goal,
+                                                    KernelSnapshot snapshot) {
+        var project = candidate.project();
+        var observed = new ExecutionAttemptId(scopedId(project, "attempt", candidate.legacyAttempt()));
+        var at = candidate.capturedAt();
+        if (candidate.priorCandidateId() == null) {
+            var author = new ActorId(UUID.nameUUIDFromBytes((project + ":legacy-evolution").getBytes(UTF_8)));
+            return new ExecutionAttempt(observed, Optional.empty(), goal, EVOLUTION, author, ExecutionStatus.SUCCEEDED,
+                    at, Optional.empty(), Optional.of(at));
+        }
+        var parent = snapshot.findMutation(new MutationId(candidate.priorCandidateId()))
+                .map(original -> original.proposal().attemptId()).orElse(observed);
+        var repair = new ExecutionAttemptId(scopedId(project, "repair-attempt", candidate.id().toString()));
+        return new ExecutionAttempt(repair, Optional.of(parent), goal, LegacyKernelIdentity.COMPILE_REPAIR,
+                LegacyKernelIdentity.repairAuthor(project), ExecutionStatus.SUCCEEDED, at, Optional.empty(), Optional.of(at));
     }
 
     private boolean legacyGoalActive(String id) {

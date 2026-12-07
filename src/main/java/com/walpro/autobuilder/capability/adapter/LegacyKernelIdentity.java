@@ -3,13 +3,26 @@ package com.walpro.autobuilder.capability.adapter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.init.RunIdentityService;
 import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.kernel.domain.authority.ActorId;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityId;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion;
 
 import java.util.UUID;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 final class LegacyKernelIdentity {
+    /** What made a repaired candidate: the compile probe's fixes, run by the loop on a candidate it did not write. */
+    static final CapabilityReference COMPILE_REPAIR = new CapabilityReference(
+            new CapabilityId("autobuilder", "compile-repair"), new CapabilityVersion("1"));
+
     private LegacyKernelIdentity() {}
+
+    /** The author of a repaired candidate; the candidate it repaired keeps its own author. */
+    static ActorId repairAuthor(UUID project) {
+        return new ActorId(scopedId(project, "actor", "compile-repair"));
+    }
 
     /**
      * The kernel's project identity follows the project's lineage ({@code meta/run-identity.json}), not its

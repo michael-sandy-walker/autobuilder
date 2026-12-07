@@ -135,8 +135,7 @@ public class LegacyCandidateObserver {
     Optional<Observation> observeReprobe(
             Observation original, CycleContextData context, MergeRollbackPoint rollback
     ) throws IOException {
-        // A compiler rewrite has no grant from the scoped author. It needs a new, admitted proposal.
-        if (scopedProposalAuthor(original.id()).isPresent()) return Optional.empty();
+        // The repaired tree is its own proposal, written by the repair, never by the original's author.
         var diff = context.projectDiff();
         if (diff == null || diff.changedFiles() == null || diff.deletedPaths() == null || rollback == null) {
             return Optional.empty();
@@ -155,7 +154,7 @@ public class LegacyCandidateObserver {
         var store = new FileContentStore(directory.resolve("content"));
         var capture = new CandidateManifestCapture(store);
         var project = original.project();
-        var actor = evolutionObserver(project);
+        var actor = LegacyKernelIdentity.repairAuthor(project);
         var at = Instant.now();
         var current = publishedRevisions(project);
         var base = new HashMap<String, ArtifactRevision>();

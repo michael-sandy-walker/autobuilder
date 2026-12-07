@@ -78,18 +78,28 @@ public final class GoalCommandHandlers {
         }
         var events = new ArrayList<DomainEvent>();
         events.add(changed);
-        var staleClosure = previous;
-        // A fulfilled parent relied on the fulfilled status of each required child.
-        while (staleClosure != null && staleClosure.status() == GoalStatus.FULFILLED) {
-            events.addAll(transition(staleClosure.status(), new GoalDispositionRecorded(staleClosure.id(),
-                    GoalDispositionRecorded.Kind.REOPENED, Set.of(), "A required goal definition changed")));
-            var child = staleClosure.id();
-            staleClosure = staleClosure.parentGoalId()
-                    .filter(id -> snapshot.goalRelationships().contains(
-                            new GoalRelationship(id, child, GoalRelationshipType.REQUIRED_SUBGOAL)))
-                    .map(snapshot.goals()::get).orElse(null);
-        }
+        events.addAll(transition(previous.status(), new GoalDispositionRecorded(previous.id(),
+                GoalDispositionRecorded.Kind.REOPENED, Set.of(), "A required goal definition changed")));
+        events.addAll(reopenStaleClosures(snapshot, previous.id(), "A required goal definition changed"));
         return new Accepted(events);
+    }
+
+    /**
+     * A fulfilled parent relied on the fulfilled status of each required child. Once {@code childId} is open again,
+     * every fulfilled ancestor reached through required links is no longer validly closed and reopens.
+     */
+    private static List<DomainEvent> reopenStaleClosures(KernelSnapshot snapshot, GoalId childId, String reason) {
+        var events = new ArrayList<DomainEvent>();
+        var child = childId;
+        var parent = snapshot.goals().get(child).parentGoalId().map(snapshot.goals()::get).orElse(null);
+        while (parent != null && parent.status() == GoalStatus.FULFILLED && snapshot.goalRelationships()
+                .contains(new GoalRelationship(parent.id(), child, GoalRelationshipType.REQUIRED_SUBGOAL))) {
+            events.addAll(transition(parent.status(), new GoalDispositionRecorded(parent.id(),
+                    GoalDispositionRecorded.Kind.REOPENED, Set.of(), reason)));
+            child = parent.id();
+            parent = parent.parentGoalId().map(snapshot.goals()::get).orElse(null);
+        }
+        return events;
     }
 
     private static KernelDecision assess(AssessGoalCriterion command, KernelSnapshot snapshot, DecisionContext context) {
@@ -132,7 +142,11 @@ public final class GoalCommandHandlers {
         if (GoalLifecycle.afterDisposition(goal.status(), disposition.kind()).isEmpty()) {
             return Rejected.of(RejectionCode.INVALID_STATE_TRANSITION);
         }
-        return new Accepted(transition(goal.status(), disposition));
+        var events = new ArrayList<>(transition(goal.status(), disposition));
+        if (disposition.kind() == GoalDispositionRecorded.Kind.REOPENED) {
+            events.addAll(reopenStaleClosures(snapshot, goal.id(), "A required goal reopened"));
+        }
+        return new Accepted(events);
     }
 
     /** The disposition, followed by the status event when it moves the goal; a re-entry keeps its status. */

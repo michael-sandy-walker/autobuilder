@@ -551,6 +551,33 @@ class LegacyProjectKernelTest {
         assertThat(Files.readString(project.resolve("meta/GoalStack.json"))).doesNotContain("\"refused\"");
     }
 
+    @Test
+    void aRescopedGoalIsDelegatedToItsResidueInTheJournal() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        var kernel = newKernel();
+        var planner = planner(files, goalCommands(kernel));
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        planner.addSubGoal("loans", "Implement the loans endpoint", true, "root");
+        planner.setAcceptanceCriteria("loans", List.of("POST /loans answers 201", "an unknown book answers 404"));
+        kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
+
+        var residue = planner.rescopeResidueSubGoal("loans", List.of("an unknown book answers 404")).orElseThrow();
+
+        assertThat(planner.getGoalById("loans").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED);
+        var view = newKernel().view();
+        var loans = com.walpro.autobuilder.goal.GoalEntityMapping.goalId(view.projectId(), "loans");
+        var follow = com.walpro.autobuilder.goal.GoalEntityMapping.goalId(view.projectId(), residue);
+        var delegated = kernel.journal().readAfter(0, 1000).stream().map(EventEnvelope::payload)
+                .filter(GoalDispositionRecorded.class::isInstance).map(GoalDispositionRecorded.class::cast)
+                .filter(disposition -> disposition.goalId().equals(loans)).toList();
+        assertThat(delegated).singleElement().satisfies(disposition -> {
+            assertThat(disposition.kind()).isEqualTo(GoalDispositionRecorded.Kind.DELEGATED);
+            assertThat(disposition.followUp()).containsExactly(follow);
+        });
+        assertThat(view.state().goalRelationships()).contains(new com.walpro.autobuilder.kernel.domain.goal.GoalRelationship(
+                loans, follow, com.walpro.autobuilder.kernel.domain.goal.GoalRelationshipType.REFINES));
+    }
+
     private static com.walpro.autobuilder.goal.GoalLifecycleCommands goalCommands(LegacyProjectKernel kernel) {
         return new com.walpro.autobuilder.goal.GoalLifecycleCommands(new KernelProjectJournal(kernel));
     }

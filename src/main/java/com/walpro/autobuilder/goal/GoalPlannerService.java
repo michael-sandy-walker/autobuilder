@@ -2285,8 +2285,9 @@ public class GoalPlannerService {
         addSubGoal(id, residueDescription, true, parentId, VERIFICATION_RESIDUE_ROLE,
                 GoalKindClassifier.GoalKind.EXECUTABLE);
         setAcceptanceCriteria(id, unmetCriteria);
-        transitionGoal(exhaustedGoalId, GoalStatus.SUBSUMED,
-                "unmet verified criteria re-scoped into " + id, SubsumptionReason.COVERED);
+        // Delegated, not merely subsumed: the journal links the original to the goal that now carries its criteria.
+        transitionToSubsumed(g, "unmet verified criteria re-scoped into " + id, SubsumptionReason.COVERED,
+                GoalDisposition.DELEGATED, List.of(id));
         log.info("T4-BP-4: re-scoped {} unmet criteria of {} into residue subgoal {} (original SUBSUMED)",
                 unmetCriteria.size(), exhaustedGoalId, id);
         return Optional.of(id);

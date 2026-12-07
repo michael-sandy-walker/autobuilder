@@ -40,7 +40,11 @@ public final class GoalRetirement {
         return target == null || target.equals(givenUpId) ? rootId : target;
     }
 
-    /** The goals a reactivation of {@code goalId} reopens: it and every closed goal above it, nearest first. */
+    /**
+     * The goals a reactivation of {@code goalId} reopens: it and every closed goal above it, nearest first, so the
+     * reactivated goal is reachable again. With a journal, the kernel itself reopens the fulfilled ones that required
+     * it; the planner's request for those is then already reflected and only mirrors the journal.
+     */
     public static List<String> reopenedByReactivating(String goalId, Map<String, GoalEntity> goals) {
         List<String> reopened = new ArrayList<>();
         GoalEntity cursor = goals.get(goalId);

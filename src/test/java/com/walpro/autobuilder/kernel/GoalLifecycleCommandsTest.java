@@ -157,6 +157,35 @@ class GoalLifecycleCommandsTest {
         assertThat(kernel().snapshot().goals().get(child).status()).isEqualTo(GoalStatus.SUBSUMED);
     }
 
+    @Test
+    void reopeningARequiredChildReopensTheFulfilledGoalsThatReliedOnIt() {
+        var kernel = kernel();
+        var root = GoalId.random();
+        var feature = GoalId.random();
+        var part = GoalId.random();
+        var rootCriterion = criterion(CriterionId.random(), "root requirement");
+        var featureCriterion = criterion(CriterionId.random(), "feature requirement");
+        var partCriterion = criterion(CriterionId.random(), "part requirement");
+        define(kernel, root, null, rootCriterion);
+        define(kernel, feature, root, featureCriterion);
+        define(kernel, part, feature, partCriterion);
+        for (var goal : List.of(part, feature, root)) {
+            var criterion = goal == part ? partCriterion : goal == feature ? featureCriterion : rootCriterion;
+            assertThat(fulfill(kernel, goal, assess(kernel, goal, criterion, AssessmentOutcome.SATISFIED)))
+                    .isInstanceOf(SubmissionResult.Committed.class);
+        }
+
+        assertThat(dispose(kernel, part, GoalDispositionRecorded.Kind.REOPENED, Set.of()))
+                .isInstanceOfSatisfying(SubmissionResult.Committed.class, committed ->
+                        assertThat(committed.events()).extracting(EventEnvelope::eventType).containsExactly(
+                                "GoalDispositionRecorded", "GoalActivated",
+                                "GoalDispositionRecorded", "GoalActivated",
+                                "GoalDispositionRecorded", "GoalActivated"));
+        var goals = kernel().snapshot().goals();
+        assertThat(List.of(part, feature, root)).allSatisfy(goal ->
+                assertThat(goals.get(goal).status()).isEqualTo(GoalStatus.ACTIVE));
+    }
+
     private SubmissionResult dispose(KernelSubmissionService kernel, GoalId goal, GoalDispositionRecorded.Kind kind,
                                      Set<GoalId> followUp) {
         return submit(kernel, metadata -> new RecordGoalDisposition(metadata,

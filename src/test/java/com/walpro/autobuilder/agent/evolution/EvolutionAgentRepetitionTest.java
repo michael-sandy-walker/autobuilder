@@ -30,7 +30,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class EvolutionAgentRepetitionTest {
 
-    @Mock private EvolutionLLMAdapter evolutionAdapter;
+    private final EvolutionScript script = new EvolutionScript();
     @Mock private MutationApplier mutationApplier;
     @Mock private FingerprintService fingerprintService;
     @Mock private EvolutionGraphService evolutionGraphService;
@@ -43,8 +43,7 @@ class EvolutionAgentRepetitionTest {
     @Mock private ProjectDiffResult diffResult;
 
     private EvolutionAgent newAgent() {
-        return new EvolutionAgent(
-                evolutionAdapter,
+        return new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph,
                 mutationApplier,
                 fingerprintService,
                 projectDiffService,
@@ -86,8 +85,7 @@ class EvolutionAgentRepetitionTest {
                 "raw"
         );
 
-        when(evolutionAdapter.evolve(any()))
-                .thenAnswer(inv -> inv.<CycleContextData>getArgument(0).withEvolutionOutcome(outcome));
+        script.answers(outcome);
 
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-1");
 
@@ -118,8 +116,7 @@ class EvolutionAgentRepetitionTest {
                 "raw"
         );
 
-        when(evolutionAdapter.evolve(any()))
-                .thenAnswer(inv -> inv.<CycleContextData>getArgument(0).withEvolutionOutcome(outcome));
+        script.answers(outcome);
 
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-new");
 
@@ -149,8 +146,7 @@ class EvolutionAgentRepetitionTest {
                 "raw"
         );
 
-        when(evolutionAdapter.evolve(any()))
-                .thenAnswer(inv -> inv.<CycleContextData>getArgument(0).withEvolutionOutcome(outcome));
+        script.answers(outcome);
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-new");
 
         List<String> old = List.of("fp-1","fp-2","fp-3","fp-4","fp-5","fp-6","fp-7","fp-8","fp-9","fp-10","fp-11");

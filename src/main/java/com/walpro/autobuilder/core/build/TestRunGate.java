@@ -821,7 +821,7 @@ public class TestRunGate {
 
     /**
      * T6-T: the tree on disk was replaced by a rewind; what was known of the one before says nothing about it.
-     * Unknown, the next evolution runs the suite on the restored tree before any candidate (EvolutionLLMAdapter).
+     * Unknown, the next evolution runs the suite on the restored tree before any candidate (EvolutionBriefing).
      */
     public void forgetTree() {
         setTreeFailing(null);

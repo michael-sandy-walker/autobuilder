@@ -22,7 +22,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class EvolutionAgentDiffPathTest {
 
-    @Mock private EvolutionLLMAdapter evolutionAdapter;
+    private final EvolutionScript script = new EvolutionScript();
     @Mock private MutationApplier mutationApplier;
     @Mock private FingerprintService fingerprintService;
     @Mock private ProjectDiffService projectDiffService;
@@ -32,7 +32,7 @@ class EvolutionAgentDiffPathTest {
     @Mock private GoalPlannerService goalPlannerService;
 
     private EvolutionAgent newAgent() {
-        return new EvolutionAgent(evolutionAdapter, mutationApplier, fingerprintService, projectDiffService, evolutionGraphService, evaluationGraphFacade, goalPlannerService, new com.walpro.autobuilder.protocol.PromptTokenBudget());
+        return new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph, mutationApplier, fingerprintService, projectDiffService, evolutionGraphService, evaluationGraphFacade, goalPlannerService, new com.walpro.autobuilder.protocol.PromptTokenBudget());
     }
 
     @Test

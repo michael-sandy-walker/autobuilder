@@ -30,7 +30,17 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.walpro.autobuilder.capability.api.CandidateCapability;
+import com.walpro.autobuilder.capability.api.ExecutionContext;
+import com.walpro.autobuilder.capability.api.ResourceBudget;
+import com.walpro.autobuilder.kernel.domain.authority.ActorId;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
+import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
+import com.walpro.autobuilder.kernel.domain.execution.InvocationId;
+
 import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -41,6 +51,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -49,7 +61,10 @@ public class EvolutionAgent implements ExecutionAgent {
     private static final int MAX_RECENT_FINGERPRINTS = 10;
     private static final int MAX_PATHS_RECORDED = 25;
 
-    private final EvolutionLLMAdapter evolutionAdapter;
+    private final EvolutionBriefing briefing;
+    private final BuiltInEvolution builtInEvolution;
+    private final com.walpro.autobuilder.graph.evolution.EvolutionActionRegistrar evolutionActionRegistrar;
+    private final com.walpro.autobuilder.graph.evolution.EvolutionGraphFacade evolutionGraphFacade;
     private final MutationApplier mutationApplier;
     private final FingerprintService fingerprintService;
     private final ProjectDiffService projectDiffService;
@@ -126,12 +141,13 @@ public class EvolutionAgent implements ExecutionAgent {
         CompileDiagnosticPromptBlock.RenderResult steering =
                 CompileDiagnosticPromptBlock.evaluate(context, promptTokenBudget.promptHeadroomTokens());
 
+        var request = briefing.brief(context, divergent);
         var proposed = candidateCapabilities == null
-                ? java.util.Optional.<CycleContextData>empty() : candidateCapabilities.propose(context, divergent);
+                ? java.util.Optional.<CycleContextData>empty() : candidateCapabilities.propose(context, request);
         if (proposed.isPresent()) {
             context = proposed.orElseThrow();
         } else {
-            context = divergent ? evolutionAdapter.evolveDivergent(context) : evolutionAdapter.evolve(context);
+            context = context.withEvolutionOutcome(askBuiltIn(context, request));
         }
 
         context = applyCompileDiagnosticSteering(context, steering);
@@ -246,6 +262,34 @@ public class EvolutionAgent implements ExecutionAgent {
         }
 
         return context.withLastEvolutionOutcome(outcome); // TODO: should withMerged(!changed) be added here?
+    }
+
+    /** The built-in's answer as the outcome the loop reads; an answer it gave is recorded in the graph. */
+    private EvolutionOutcome askBuiltIn(CycleContextData context, CandidateCapability.Request request) {
+        var invocation = new ExecutionContext(InvocationId.random(),
+                new ExecutionAttemptId(UUID.nameUUIDFromBytes(("attempt:" + context.lastAttemptId()).getBytes(UTF_8))),
+                null, new ActorId(UUID.nameUUIDFromBytes("agent:autobuilder:evolution".getBytes(UTF_8))), Instant.MAX,
+                new ResourceBudget(Duration.ofSeconds(Long.MAX_VALUE), Long.MAX_VALUE, Long.MAX_VALUE));
+        var answer = switch (builtInEvolution.execute(request, invocation)) {
+            case CapabilityResult.Success<CandidateCapability.Answer> success -> success.output();
+            case CapabilityResult.Failure<CandidateCapability.Answer> failure -> throw new IllegalStateException(
+                    "Built-in evolution failed: " + failure.explanation());
+        };
+        boolean divergent = request.divergent();
+        var outcome = switch (answer) {
+            case CandidateCapability.Changes changes -> new EvolutionOutcome(changes.writes().stream()
+                    .map(write -> new FileMutation(write.path(), write.content())).toList(),
+                    changes.deletes(), changes.rationale(), changes.transcript(), divergent, false);
+            case CandidateCapability.NothingToChange nothing ->
+                    new EvolutionOutcome(List.of(), List.of(), nothing.rationale(), nothing.transcript(), divergent, true);
+            case CandidateCapability.Unusable unusable -> new EvolutionOutcome(List.of(), List.of(),
+                    EvolutionOutcome.INVALID_PREFIX + unusable.reason(), unusable.transcript(), divergent);
+        };
+        if (!(answer instanceof CandidateCapability.Unusable)) {
+            evolutionActionRegistrar.registerEvolution("StaticEvolutionAgent", context, outcome);
+            evolutionGraphFacade.recordEvolution(context, outcome);
+        }
+        return outcome;
     }
 
     private void logEvolution(String prefix, CycleContextData context) {

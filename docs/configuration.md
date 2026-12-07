@@ -106,7 +106,7 @@ the code.
 
 | Key | What it does | Default in code | application.yml | Read by |
 |---|---|---|---|---|
-| `autobuilder.evolution.subgoal-source-block` | T4-DY slice B's replay switch: the subgoal source block, on unless a replay takes it away. | `true` |  | `EvolutionLLMAdapter` |
+| `autobuilder.evolution.subgoal-source-block` | T4-DY slice B's replay switch: the subgoal source block, on unless a replay takes it away. | `true` |  | `EvolutionBriefing` |
 
 ## `autobuilder.goal`
 

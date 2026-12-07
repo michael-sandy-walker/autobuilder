@@ -62,7 +62,7 @@ class CapabilityLifecycleCommandsTest {
     private final ContractReference contract = new ContractReference(ContractId.random(), new ContractVersion("1"));
     private final CapabilityDescriptor descriptor = new CapabilityDescriptor(reference, "Write entries",
             Set.of(new CapabilityType("test", "write", 1)), Set.of(), Set.of(new CapabilityContract(contract, contract)),
-            Set.of(CapabilityExecutionHandlers.ARTIFACT_WRITE));
+            Set.of(CandidateWrite.ARTIFACT_WRITE));
 
     @Test
     void promotionRequiresIndependentChecksAndReplaysExpirationAndRevocation() {

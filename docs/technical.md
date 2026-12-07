@@ -147,7 +147,7 @@ is to run or inspect something has no file to change.
 |---|---|---|
 | planner | `PlannerAgent` | splits the goal into subgoals, each with acceptance criteria; replans on request |
 | analysis | `AnalysisAgent` | classifies the current subgoal (executable, structural, hybrid), reads problems, may propose subgoals within its injection budget |
-| evolution | `EvolutionAgent` (`EvolutionLLMAdapter`) | proposes the change for the current subgoal |
+| evolution | `EvolutionAgent` (`EvolutionBriefing` builds the request, `BuiltInEvolution` answers it) | proposes the change for the current subgoal |
 | evaluation | `EvaluationAgent` | judges the proposed change against the subgoal's criteria, with the heuristics' vote |
 | merge | `MergeAgent` | applies an accepted change and records it |
 | interpretation | `DefaultInterpretationAgent` (`InterpretationService`) | reads each cycle's outcome back into the context for the next cycle's prompts |
@@ -177,7 +177,8 @@ Smaller model roles, each a single question with a structured answer:
 
 ## 4. What the evolution agent is shown
 
-`EvolutionProtocolContract` builds the prompt; blocks are added in `EvolutionLLMAdapter`, each within the prompt
+`EvolutionProtocolContract` builds the prompt; `EvolutionBriefing` adds the blocks read from the run and the project as
+the request's evidence sections, and `BuiltInEvolution` adds the log and reference offers, each within the prompt
 budget `PromptTokenBudget` computes (`llm.api.context-window-tokens` minus `llm.api.response-reserve-tokens`). A
 block that does not fit is left out whole and counted, never cut.
 

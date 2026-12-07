@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.kernel.handler.mutation;
 
+import com.walpro.autobuilder.kernel.domain.capability.CandidateWrite;
 import com.walpro.autobuilder.kernel.command.mutation.ProposeMutationCommand;
 import com.walpro.autobuilder.kernel.decision.Accepted;
 import com.walpro.autobuilder.kernel.decision.DecisionContext;
@@ -46,7 +47,7 @@ public final class ProposeMutationHandler implements CommandHandler<ProposeMutat
             }
             var grant = snapshot.authorityGrants().get(new GrantId(attempt.id().value()));
             if (attempt.status() != ExecutionStatus.RUNNING || grant == null || !grant.actor().equals(context.actor())
-                    || !grant.permission().equals(CapabilityExecutionHandlers.PROPOSE) || !grant.isValidAt(context.decisionTime())
+                    || !grant.permission().equals(CandidateWrite.PROPOSE) || !grant.isValidAt(context.decisionTime())
                     || !registered.executor().equals(context.actor())
                     || snapshot.mutations().values().stream().anyMatch(existing ->
                     existing.proposal().attemptId().equals(attempt.id()))) {

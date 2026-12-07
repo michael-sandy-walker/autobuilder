@@ -2,7 +2,7 @@ package com.walpro.autobuilder.capability.adapter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.evolution.EvolutionAgent;
-import com.walpro.autobuilder.agent.evolution.EvolutionLLMAdapter;
+import com.walpro.autobuilder.agent.evolution.EvolutionScript;
 import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffService;
@@ -283,10 +283,8 @@ class JournalCandidateCapabilitiesTest {
     }
 
     private AdaptiveExecutionEngine engine(FileService files, JournalCandidateCapabilities runtime) throws Exception {
-        var llm = mock(EvolutionLLMAdapter.class);
-        when(llm.evolve(any())).thenAnswer(invocation -> ((CycleContextData) invocation.getArgument(0))
-                .withEvolutionOutcome(new EvolutionOutcome(List.of(), List.of(), "legacy fallback", "")));
-        var agent = new EvolutionAgent(llm, new MutationApplier(files, mock(MutationSnapshotService.class)),
+        var script = new EvolutionScript().answers(new EvolutionOutcome(List.of(), List.of(), "legacy fallback", ""));
+        var agent = new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph, new MutationApplier(files, mock(MutationSnapshotService.class)),
                 mock(FingerprintService.class), mock(ProjectDiffService.class), mock(EvolutionGraphService.class),
                 mock(EvaluationGraphFacade.class), mock(GoalPlannerService.class), new PromptTokenBudget());
         ReflectionTestUtils.setField(agent, "candidateCapabilities", runtime);
@@ -323,17 +321,17 @@ class JournalCandidateCapabilitiesTest {
         public CapabilityDescriptor descriptor() {
             return new CapabilityDescriptor(new CapabilityReference(new CapabilityId("test", "ledger-writer"), new CapabilityVersion("1")),
                     "Ledger writer", Set.of(AgentCapability.role("evolution")), Set.of(), Set.of(contract),
-                    Set.of(CapabilityExecutionHandlers.ARTIFACT_WRITE));
+                    Set.of(CandidateWrite.ARTIFACT_WRITE));
         }
 
         @Override
-        public CapabilityResult<Changes> execute(Request input, ExecutionContext context) {
+        public CapabilityResult<Answer> execute(Request input, ExecutionContext context) {
             calls++;
-            assertThat(input.publishedFiles()).containsEntry("Ledger.txt", "baseline");
+            assertThat(input.files()).containsEntry("Ledger.txt", "baseline");
             assertThat(input.writablePaths()).containsExactly("Ledger.txt");
             assertThat(context.goalId()).isNotNull();
-            return new CapabilityResult.Success<>(new Changes(Map.of(path, "from provider"), Set.of(), "update ledger"),
-                    List.of(), Map.of());
+            return new CapabilityResult.Success<>(new Changes(List.of(new Write(path, "from provider")), List.of(),
+                    "update ledger", null), List.of(), Map.of());
         }
     }
 }

@@ -45,8 +45,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class EvolutionAgentTest {
 
-    @Mock
-    private EvolutionLLMAdapter evolutionAdapter;
+    private final EvolutionScript script = new EvolutionScript();
 
     @Mock
     private MutationApplier mutationApplier;
@@ -64,8 +63,7 @@ class EvolutionAgentTest {
     private ProjectDiffResult diffResult;
 
     private EvolutionAgent newAgent() {
-        return new EvolutionAgent(
-                evolutionAdapter,
+        return new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph,
                 mutationApplier,
                 fingerprintService,
                 projectDiffService,
@@ -106,11 +104,7 @@ class EvolutionAgentTest {
                 "#raw"
         );
 
-        when(evolutionAdapter.evolve(any(CycleContextData.class)))
-                .thenAnswer(invocation -> {
-                    CycleContextData c = invocation.getArgument(0);
-                    return c.withEvolutionOutcome(outcome);
-                });
+        script.answers(outcome);
 
         when(fingerprintService.computeEvolutionFingerprint(any()))
                 .thenReturn("fp-1");
@@ -124,7 +118,7 @@ class EvolutionAgentTest {
         CycleContextData result = agent.execute(ctx);
 
         // evolution agent was called
-        verify(evolutionAdapter).evolve(any(CycleContextData.class));
+        assertThat(script.times(false)).isEqualTo(1);
 
         // outcome is attached
         assertThat(result.evolutionOutcome()).isEqualTo(outcome);
@@ -136,6 +130,33 @@ class EvolutionAgentTest {
         // diff computed and stored
         verify(projectDiffService).computeDiff(isNull(), eq(outPath), eq(java.util.Set.of()));
         assertThat(result.projectDiff()).isEqualTo(diffResult);
+    }
+
+    /** The built-in's answer is recorded in the graph against the cycle it was asked in; an unusable one is not. */
+    @Test
+    void anAnswerIsRecordedInTheGraph_anUnusableOneIsNot() throws Exception {
+        EvolutionAgent agent = newAgent();
+        CycleContextData ctx = baseContext();
+        EvolutionOutcome outcome = new EvolutionOutcome(
+                List.of(new FileMutation("src/Main.java", "class Main {}")), List.of(), "changed 1 file", "#raw");
+        script.answers(outcome);
+        lenient().when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-1");
+        lenient().when(mutationApplier.resolveOutputPath()).thenReturn(Path.of("build/out"));
+
+        agent.execute(ctx);
+
+        var asked = org.mockito.ArgumentCaptor.forClass(CycleContextData.class);
+        verify(script.registrar).registerEvolution(eq("StaticEvolutionAgent"), asked.capture(), eq(outcome));
+        verify(script.graph).recordEvolution(asked.getValue(), outcome);
+        assertThat(asked.getValue().cycleName()).isEqualTo("cycle-1");
+
+        org.mockito.Mockito.clearInvocations(script.registrar, script.graph);
+        script.answers(new EvolutionOutcome(List.of(), List.of(), EvolutionOutcome.INVALID_PREFIX + "no fence", "raw text"));
+        CycleContextData unusable = agent.execute(ctx);
+
+        assertThat(unusable.evolutionOutcome().summary()).isEqualTo("Invalid response: no fence");
+        assertThat(unusable.evolutionOutcome().rawResponse()).isEqualTo("raw text");
+        org.mockito.Mockito.verifyNoInteractions(script.registrar, script.graph);
     }
 
     @Test
@@ -151,11 +172,7 @@ class EvolutionAgentTest {
                 "#raw"
         );
 
-        when(evolutionAdapter.evolve(any(CycleContextData.class)))
-                .thenAnswer(invocation -> {
-                    CycleContextData c = invocation.getArgument(0);
-                    return c.withEvolutionOutcome(outcome);
-                });
+        script.answers(outcome);
 
         when(fingerprintService.computeEvolutionFingerprint(any()))
                 .thenReturn("fp-1");
@@ -174,27 +191,19 @@ class EvolutionAgentTest {
     void execute_afterStagnationInsight_usesDivergentEvolutionOnce() throws Exception {
         EvolutionAgent agent = newAgent();
 
-        when(evolutionAdapter.evolve(any(CycleContextData.class)))
-                .thenAnswer(invocation -> {
-                    CycleContextData ctx = invocation.getArgument(0);
-                    return ctx.withEvolutionOutcome(new EvolutionOutcome(
+        script.answers(new EvolutionOutcome(
                             List.of(new FileMutation("src/Main.java", "class Main {}")),
                             List.of(),
                             "normal",
                             "#normal"
                     ));
-                });
 
-        when(evolutionAdapter.evolveDivergent(any(CycleContextData.class)))
-                .thenAnswer(invocation -> {
-                    CycleContextData ctx = invocation.getArgument(0);
-                    return ctx.withEvolutionOutcome(new EvolutionOutcome(
+        script.answersDivergent(new EvolutionOutcome(
                             List.of(new FileMutation("src/Main.java", "class Main { /* divergent */ }")),
                             List.of(),
                             "divergent",
                             "#divergent"
                     ));
-                });
 
         when(fingerprintService.computeEvolutionFingerprint(any()))
                 .thenReturn("fp-1");
@@ -212,30 +221,26 @@ class EvolutionAgentTest {
         // first execute() → divergent
         CycleContextData first = agent.execute(context);
         assertThat(first.evolutionOutcome().rawResponse()).isEqualTo("#divergent");
-        verify(evolutionAdapter, times(1)).evolveDivergent(any(CycleContextData.class));
-        verify(evolutionAdapter, never()).evolve(any(CycleContextData.class));
+        assertThat(script.times(true)).isEqualTo(1);
+        assertThat(script.times(false)).isZero();
 
         // second execute() → normal again (flag consumed)
         CycleContextData second = agent.execute(first);
         assertThat(second.evolutionOutcome().rawResponse()).isEqualTo("#normal");
-        verify(evolutionAdapter, times(1)).evolveDivergent(any(CycleContextData.class));
-        verify(evolutionAdapter, atLeastOnce()).evolve(any(CycleContextData.class));
+        assertThat(script.times(true)).isEqualTo(1);
+        assertThat(script.times(false)).isPositive();
     }
 
     @Test
     void execute_usesDivergentWhenEvaluationInterpretationIsRegressing() throws Exception {
         EvolutionAgent agent = newAgent();
 
-        when(evolutionAdapter.evolveDivergent(any(CycleContextData.class)))
-                .thenAnswer(invocation -> {
-                    CycleContextData ctx = invocation.getArgument(0);
-                    return ctx.withEvolutionOutcome(new EvolutionOutcome(
+        script.answersDivergent(new EvolutionOutcome(
                             List.of(new FileMutation("src/Main.java", "class Main { /* divergent */ }")),
                             List.of(),
                             "divergent",
                             "#divergent"
                     ));
-                });
 
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-1");
         when(mutationApplier.resolveOutputPath()).thenReturn(Path.of("build/out"));
@@ -253,24 +258,20 @@ class EvolutionAgentTest {
         CycleContextData result = agent.execute(context);
 
         assertThat(result.evolutionOutcome().rawResponse()).isEqualTo("#divergent");
-        verify(evolutionAdapter, times(1)).evolveDivergent(any(CycleContextData.class));
-        verify(evolutionAdapter, never()).evolve(any(CycleContextData.class));
+        assertThat(script.times(true)).isEqualTo(1);
+        assertThat(script.times(false)).isZero();
     }
 
     @Test
     void execute_usesNormalEvolutionWhenInterpretationIsNotRegressing() throws Exception {
         EvolutionAgent agent = newAgent();
 
-        when(evolutionAdapter.evolve(any(CycleContextData.class)))
-                .thenAnswer(invocation -> {
-                    CycleContextData ctx = invocation.getArgument(0);
-                    return ctx.withEvolutionOutcome(new EvolutionOutcome(
+        script.answers(new EvolutionOutcome(
                             List.of(new FileMutation("src/Main.java", "class Main {}")),
                             List.of(),
                             "normal",
                             "#normal"
                     ));
-                });
 
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-1");
         when(mutationApplier.resolveOutputPath()).thenReturn(Path.of("build/out"));
@@ -287,8 +288,8 @@ class EvolutionAgentTest {
         CycleContextData result = agent.execute(context);
 
         assertThat(result.evolutionOutcome().rawResponse()).isEqualTo("#normal");
-        verify(evolutionAdapter, times(1)).evolve(any(CycleContextData.class));
-        verify(evolutionAdapter, never()).evolveDivergent(any());
+        assertThat(script.times(false)).isEqualTo(1);
+        assertThat(script.times(true)).isZero();
     }
 
     // ── T2-CC: #NoDiff server-side surface-scan guard ────────────────────────
@@ -302,11 +303,7 @@ class EvolutionAgentTest {
         // T1-CS: the null-eval noOp path now requires output observation before trusting #NoDiff.
         EvolutionAgent agent = newAgent();
 
-        when(evolutionAdapter.evolve(any())).thenAnswer(inv -> {
-            CycleContextData c = inv.getArgument(0);
-            return c.withEvolutionOutcome(
-                    new EvolutionOutcome(List.of(), List.of(), "#NoDiff — implementation appears complete", "#NoDiff", false, true));
-        });
+        script.answers(new EvolutionOutcome(List.of(), List.of(), "#NoDiff — implementation appears complete", "#NoDiff", false, true));
         when(evaluationGraphFacade.findLatestEvaluationStatusForSubgoal("sub-1")).thenReturn(null);
 
         // Provide output observation for the subgoal — simulates deferred-merge case
@@ -334,8 +331,7 @@ class EvolutionAgentTest {
 
         EvolutionOutcome noDiffOutcome = new EvolutionOutcome(List.of(), List.of(), "#NoDiff — implementation appears complete", "#NoDiff", false, true);
 
-        when(evolutionAdapter.evolve(any())).thenAnswer(inv ->
-                ((CycleContextData) inv.getArgument(0)).withEvolutionOutcome(noDiffOutcome));
+        script.answers(noDiffOutcome);
         when(evaluationGraphFacade.findLatestEvaluationStatusForSubgoal("sub-1")).thenReturn(null);
 
         // No output observation — empty previousOutput simulates a fresh subgoal
@@ -352,7 +348,7 @@ class EvolutionAgentTest {
                 .as("T1-CS: must inject DIVERGENCE_REQUEST so next cycle runs real evolution")
                 .isTrue();
         assertThat(result.evolutionRanThisCycle()).as("T2-DH: #NoDiff must not set evolutionRanThisCycle").isFalse();
-        verify(evolutionAdapter, never()).evolveDivergent(any());
+        assertThat(script.times(true)).isZero();
     }
 
     @Test
@@ -360,11 +356,7 @@ class EvolutionAgentTest {
         // LLM says #NoDiff but the graph shows last evaluation was REJECTED → unverified.
         EvolutionAgent agent = newAgent();
 
-        when(evolutionAdapter.evolve(any())).thenAnswer(inv -> {
-            CycleContextData c = inv.getArgument(0);
-            return c.withEvolutionOutcome(
-                    new EvolutionOutcome(List.of(), List.of(), "#NoDiff — implementation appears complete", "#NoDiff", false, true));
-        });
+        script.answers(new EvolutionOutcome(List.of(), List.of(), "#NoDiff — implementation appears complete", "#NoDiff", false, true));
         when(evaluationGraphFacade.findLatestEvaluationStatusForSubgoal("sub-1")).thenReturn("REJECTED");
 
         CycleContextData ctx = baseContext().withCurrentSubGoalId("sub-1");
@@ -382,11 +374,7 @@ class EvolutionAgentTest {
         // LLM says #NoDiff and the graph confirms last evaluation was ACCEPTED → trust it.
         EvolutionAgent agent = newAgent();
 
-        when(evolutionAdapter.evolve(any())).thenAnswer(inv -> {
-            CycleContextData c = inv.getArgument(0);
-            return c.withEvolutionOutcome(
-                    new EvolutionOutcome(List.of(), List.of(), "#NoDiff — implementation appears complete", "#NoDiff", false, true));
-        });
+        script.answers(new EvolutionOutcome(List.of(), List.of(), "#NoDiff — implementation appears complete", "#NoDiff", false, true));
         when(evaluationGraphFacade.findLatestEvaluationStatusForSubgoal("sub-1")).thenReturn("ACCEPTED");
 
         CycleContextData ctx = baseContext().withCurrentSubGoalId("sub-1");
@@ -411,8 +399,7 @@ class EvolutionAgentTest {
 
         EvolutionOutcome noDiffOutcome = new EvolutionOutcome(
                 List.of(), List.of(), "#NoDiff — already done", "#NoDiff", false, true);
-        when(evolutionAdapter.evolve(any())).thenAnswer(inv ->
-                ((CycleContextData) inv.getArgument(0)).withEvolutionOutcome(noDiffOutcome));
+        script.answers(noDiffOutcome);
         when(evaluationGraphFacade.findLatestEvaluationStatusForSubgoal("sg-generic")).thenReturn(null);
 
         // Description: all stop-words — extractSurfaceScanTerms yields empty terms.
@@ -443,11 +430,7 @@ class EvolutionAgentTest {
         // EVOLUTION_NOOP must still be emitted (deferred-merge trust preserved).
         EvolutionAgent agent = newAgent();
 
-        when(evolutionAdapter.evolve(any())).thenAnswer(inv -> {
-            CycleContextData c = inv.getArgument(0);
-            return c.withEvolutionOutcome(
-                    new EvolutionOutcome(List.of(), List.of(), "#NoDiff — endpoint exists", "#NoDiff", false, true));
-        });
+        script.answers(new EvolutionOutcome(List.of(), List.of(), "#NoDiff — endpoint exists", "#NoDiff", false, true));
         when(evaluationGraphFacade.findLatestEvaluationStatusForSubgoal("sg-books")).thenReturn(null);
 
         CycleContextData ctx = baseContext()
@@ -472,11 +455,7 @@ class EvolutionAgentTest {
         // The build being broken is a concrete observation — must force divergence regardless of graph state.
         EvolutionAgent agent = newAgent();
 
-        when(evolutionAdapter.evolve(any())).thenAnswer(inv -> {
-            CycleContextData c = inv.getArgument(0);
-            return c.withEvolutionOutcome(
-                    new EvolutionOutcome(List.of(), List.of(), "#NoDiff — build already fixed", "#NoDiff", false, true));
-        });
+        script.answers(new EvolutionOutcome(List.of(), List.of(), "#NoDiff — build already fixed", "#NoDiff", false, true));
         // No graph stub needed — the BUILD_FIX gate fires before the graph facade is ever consulted.
 
         GoalEntity buildFixGoal = new GoalEntity();
@@ -513,12 +492,8 @@ class EvolutionAgentTest {
         EvolutionAgent agent = newAgent();
 
         // LLM produces a new fingerprint → divergence happened → signal should be consumed
-        when(evolutionAdapter.evolveDivergent(any(CycleContextData.class)))
-                .thenAnswer(invocation -> {
-                    CycleContextData c = invocation.getArgument(0);
-                    return c.withEvolutionOutcome(new EvolutionOutcome(
+        script.answersDivergent(new EvolutionOutcome(
                             List.of(new FileMutation("src/A.java", "new content")), List.of(), "diverged", "#raw"));
-                });
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-new");
         when(mutationApplier.resolveOutputPath()).thenReturn(Path.of("build/out"));
         doNothing().when(mutationApplier).applyRegularMutations(any());
@@ -541,12 +516,8 @@ class EvolutionAgentTest {
         EvolutionAgent agent = newAgent();
 
         // LLM produces the same fingerprint → no real divergence → signal should be kept alive
-        when(evolutionAdapter.evolveDivergent(any(CycleContextData.class)))
-                .thenAnswer(invocation -> {
-                    CycleContextData c = invocation.getArgument(0);
-                    return c.withEvolutionOutcome(new EvolutionOutcome(
+        script.answersDivergent(new EvolutionOutcome(
                             List.of(new FileMutation("src/A.java", "same content")), List.of(), "no change", "#raw"));
-                });
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-same");
         when(mutationApplier.resolveOutputPath()).thenReturn(Path.of("build/out"));
         doNothing().when(mutationApplier).applyRegularMutations(any());
@@ -580,8 +551,7 @@ class EvolutionAgentTest {
                 "#raw"
         );
 
-        when(evolutionAdapter.evolve(any(CycleContextData.class)))
-                .thenAnswer(invocation -> ((CycleContextData) invocation.getArgument(0)).withEvolutionOutcome(outcome));
+        script.answers(outcome);
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-1");
         when(mutationApplier.resolveOutputPath()).thenReturn(Path.of("build/out"));
         doNothing().when(mutationApplier).applyRegularMutations(any(CycleContextData.class));
@@ -606,8 +576,7 @@ class EvolutionAgentTest {
         EvolutionOutcome outcome = new EvolutionOutcome(
                 List.of(), List.of(), "no-op", "#raw");
 
-        when(evolutionAdapter.evolve(any(CycleContextData.class)))
-                .thenAnswer(invocation -> ((CycleContextData) invocation.getArgument(0)).withEvolutionOutcome(outcome));
+        script.answers(outcome);
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-1");
         when(mutationApplier.resolveOutputPath()).thenReturn(Path.of("build/out"));
         doNothing().when(mutationApplier).applyRegularMutations(any(CycleContextData.class));
@@ -628,11 +597,7 @@ class EvolutionAgentTest {
         // can reject a stale signal if evaluation has advanced the pointer mid-cycle.
         EvolutionAgent agent = newAgent();
 
-        when(evolutionAdapter.evolve(any())).thenAnswer(inv -> {
-            CycleContextData c = inv.getArgument(0);
-            return c.withEvolutionOutcome(
-                    new EvolutionOutcome(List.of(), List.of(), "#NoDiff — already present", "#NoDiff", false, true));
-        });
+        script.answers(new EvolutionOutcome(List.of(), List.of(), "#NoDiff — already present", "#NoDiff", false, true));
         when(evaluationGraphFacade.findLatestEvaluationStatusForSubgoal("sg-test")).thenReturn("ACCEPTED");
 
         CycleContextData ctx = baseContext().withCurrentSubGoalId("sg-test");

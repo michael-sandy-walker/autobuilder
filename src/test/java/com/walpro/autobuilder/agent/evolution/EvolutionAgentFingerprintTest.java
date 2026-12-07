@@ -31,7 +31,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class EvolutionAgentFingerprintTest {
 
-    @Mock private EvolutionLLMAdapter evolutionAdapter;
+    private final EvolutionScript script = new EvolutionScript();
     @Mock private MutationApplier mutationApplier;
     @Mock private FingerprintService fingerprintService;
     @Mock private EvolutionGraphService evolutionGraphService;
@@ -44,8 +44,7 @@ class EvolutionAgentFingerprintTest {
     @Mock private ProjectDiffResult diffResult;
 
     private EvolutionAgent newAgent() {
-        return new EvolutionAgent(
-                evolutionAdapter,
+        return new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph,
                 mutationApplier,
                 fingerprintService,
                 projectDiffService,
@@ -91,8 +90,7 @@ class EvolutionAgentFingerprintTest {
         stubDiffPipeline();
 
         EvolutionOutcome outcome = oneFileOutcome("#raw");
-        when(evolutionAdapter.evolve(any(CycleContextData.class)))
-                .thenAnswer(inv -> inv.<CycleContextData>getArgument(0).withEvolutionOutcome(outcome));
+        script.answers(outcome);
 
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-1");
 
@@ -114,8 +112,7 @@ class EvolutionAgentFingerprintTest {
         stubDiffPipeline();
 
         EvolutionOutcome outcome = oneFileOutcome("#raw");
-        when(evolutionAdapter.evolve(any(CycleContextData.class)))
-                .thenAnswer(inv -> inv.<CycleContextData>getArgument(0).withEvolutionOutcome(outcome));
+        script.answers(outcome);
 
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-2");
 
@@ -135,8 +132,7 @@ class EvolutionAgentFingerprintTest {
         stubDiffPipeline();
 
         EvolutionOutcome outcome = oneFileOutcome("#raw");
-        when(evolutionAdapter.evolve(any(CycleContextData.class)))
-                .thenAnswer(inv -> inv.<CycleContextData>getArgument(0).withEvolutionOutcome(outcome));
+        script.answers(outcome);
 
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-2");
 
@@ -157,8 +153,7 @@ class EvolutionAgentFingerprintTest {
         stubDiffPipeline();
 
         EvolutionOutcome outcome = oneFileOutcome("#raw");
-        when(evolutionAdapter.evolve(any(CycleContextData.class)))
-                .thenAnswer(inv -> inv.<CycleContextData>getArgument(0).withEvolutionOutcome(outcome));
+        script.answers(outcome);
 
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("   "); // blank
 
@@ -180,11 +175,9 @@ class EvolutionAgentFingerprintTest {
         EvolutionAgent agent = newAgent();
         stubDiffPipeline();
 
-        when(evolutionAdapter.evolve(any(CycleContextData.class)))
-                .thenAnswer(inv -> inv.<CycleContextData>getArgument(0).withEvolutionOutcome(oneFileOutcome("#normal")));
+        script.answers(oneFileOutcome("#normal"));
 
-        when(evolutionAdapter.evolveDivergent(any(CycleContextData.class)))
-                .thenAnswer(inv -> inv.<CycleContextData>getArgument(0).withEvolutionOutcome(oneFileOutcome("#divergent")));
+        script.answersDivergent(oneFileOutcome("#divergent"));
 
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-1");
 
@@ -195,13 +188,13 @@ class EvolutionAgentFingerprintTest {
 
         assertThat(first.evolutionOutcome().rawResponse()).isEqualTo("#divergent");
         assertThat(first.hasOpenRequest(BasicSignals.STAGNATION)).isFalse();
-        verify(evolutionAdapter, times(1)).evolveDivergent(any(CycleContextData.class));
-        verify(evolutionAdapter, never()).evolve(any(CycleContextData.class));
+        assertThat(script.times(true)).isEqualTo(1);
+        assertThat(script.times(false)).isZero();
 
         CycleContextData second = agent.execute(first);
 
         assertThat(second.evolutionOutcome().rawResponse()).isEqualTo("#normal");
-        verify(evolutionAdapter, times(1)).evolve(any(CycleContextData.class));
+        assertThat(script.times(false)).isEqualTo(1);
     }
 
     @Test
@@ -216,8 +209,7 @@ class EvolutionAgentFingerprintTest {
                 "raw"
         );
 
-        when(evolutionAdapter.evolve(any()))
-                .thenAnswer(inv -> inv.<CycleContextData>getArgument(0).withEvolutionOutcome(outcome));
+        script.answers(outcome);
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-new");
 
         List<String> old = List.of("fp-1","fp-2","fp-3","fp-4","fp-5","fp-6","fp-7","fp-8","fp-9","fp-10","fp-11");

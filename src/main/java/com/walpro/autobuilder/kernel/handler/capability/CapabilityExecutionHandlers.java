@@ -8,6 +8,7 @@ import com.walpro.autobuilder.kernel.command.mutation.ProposeMutationCommand;
 import com.walpro.autobuilder.kernel.decision.*;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
 import com.walpro.autobuilder.kernel.domain.authority.*;
+import com.walpro.autobuilder.kernel.domain.capability.CandidateWrite;
 import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttempt;
 import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
 import com.walpro.autobuilder.kernel.domain.execution.ExecutionStatus;
@@ -26,8 +27,6 @@ import java.util.stream.Collectors;
 /** Grants a promoted implementation one time-limited, goal-bound candidate scope. */
 public final class CapabilityExecutionHandlers {
     public static final Permission MANAGE_EXECUTION = new Permission("kernel", "manage-capability-execution");
-    public static final Permission PROPOSE = new Permission("kernel", "propose-capability-mutation");
-    public static final PermissionRequirement ARTIFACT_WRITE = new PermissionRequirement(PROPOSE, "project-artifact");
 
     private CapabilityExecutionHandlers() {}
 
@@ -40,7 +39,7 @@ public final class CapabilityExecutionHandlers {
     }
 
     public static ResourceReference artifactResource(ArtifactId id) {
-        return new ResourceReference(ARTIFACT_WRITE.resourceType(), id.value().toString());
+        return new ResourceReference(CandidateWrite.ARTIFACT_WRITE.resourceType(), id.value().toString());
     }
 
     private static ResourceReference attemptResource(ExecutionAttemptId id) {
@@ -53,7 +52,7 @@ public final class CapabilityExecutionHandlers {
             case Finish finish -> Optional.ofNullable(snapshot.attempts().get(finish.attemptId()))
                     .map(attempt -> List.of(new AccessRequirement(MANAGE_EXECUTION, goalResource(attempt.goalId()))));
             case ProposeMutationCommand proposal -> Optional.of(List.of(
-                    new AccessRequirement(PROPOSE, attemptResource(proposal.attemptId()))));
+                    new AccessRequirement(CandidateWrite.PROPOSE, attemptResource(proposal.attemptId()))));
             default -> Optional.empty();
         };
     }
@@ -80,7 +79,7 @@ public final class CapabilityExecutionHandlers {
             }
             var executor = snapshot.actors().get(registered.executor());
             if (executor == null || !executor.active() || command.writableArtifacts().isEmpty()
-                    || !registered.descriptor().permissions().equals(java.util.Set.of(ARTIFACT_WRITE))) {
+                    || !registered.descriptor().permissions().equals(java.util.Set.of(CandidateWrite.ARTIFACT_WRITE))) {
                 return Rejected.of(RejectionCode.INSUFFICIENT_AUTHORITY, "Cannot grant the capability's requested scope");
             }
             var attempt = new ExecutionAttempt(command.attemptId(), Optional.empty(), command.goalId(), command.capability(),
@@ -88,7 +87,7 @@ public final class CapabilityExecutionHandlers {
             var resources = command.writableArtifacts().stream().map(CapabilityExecutionHandlers::artifactResource)
                     .collect(Collectors.toSet());
             resources.add(attemptResource(attempt.id()));
-            var grant = new AuthorityGrant(grantId, executor.id(), context.actor(), PROPOSE,
+            var grant = new AuthorityGrant(grantId, executor.id(), context.actor(), CandidateWrite.PROPOSE,
                     new ResourceScope(resources), now, command.deadline());
             return Accepted.of(new ExecutionRequested(attempt), new AuthorityGranted(grant), new ExecutionStarted(attempt.id()));
         }

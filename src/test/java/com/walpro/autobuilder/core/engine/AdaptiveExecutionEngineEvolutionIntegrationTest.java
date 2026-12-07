@@ -7,7 +7,7 @@ import com.walpro.autobuilder.agent.evaluation.ParsedEvaluation;
 import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
 import com.walpro.autobuilder.agent.evaluation.score.ScoringService;
 import com.walpro.autobuilder.agent.evolution.EvolutionAgent;
-import com.walpro.autobuilder.agent.evolution.EvolutionLLMAdapter;
+import com.walpro.autobuilder.agent.evolution.EvolutionScript;
 import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffService;
@@ -56,7 +56,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class AdaptiveExecutionEngineEvolutionIntegrationTest {
 
-    @Mock private EvolutionLLMAdapter evolutionAdapter;
+    private final EvolutionScript script = new EvolutionScript();
     @Mock private MutationApplier mutationApplier;
     @Mock private FingerprintService fingerprintService;
     @Mock private ProjectDiffService projectDiffService;
@@ -102,8 +102,7 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
     @Test
     void runCycle_executesEvolutionAndevaluationAdapters_andUpdatesContext() throws Exception {
         // --- real execution agents (the whole point of the refactor) -----------------
-        EvolutionAgent evoExecAgent = new EvolutionAgent(
-                evolutionAdapter,
+        EvolutionAgent evoExecAgent = new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph,
                 mutationApplier,
                 fingerprintService,
                 projectDiffService,
@@ -165,8 +164,7 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
                 "#raw-evolution"
         );
 
-        when(evolutionAdapter.evolve(any(CycleContextData.class)))
-                .thenAnswer(inv -> inv.<CycleContextData>getArgument(0).withEvolutionOutcome(evolutionOutcome));
+        script.answers(evolutionOutcome);
 
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-1");
 
@@ -215,7 +213,7 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
         CycleContextData result = engine.runCycle(context);
 
         // --- assert: both subsystems were invoked ----------------------------------
-        verify(evolutionAdapter, atLeastOnce()).evolve(any(CycleContextData.class));
+        assertThat(script.times(false)).isPositive();
         verify(evaluationAdapter, atLeastOnce()).evaluate(any(CycleContextData.class));
 
         assertThat(result).isNotNull();
@@ -233,8 +231,7 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
 
     @Test
     void runCycle_whenEvolutionBlockedByEligibility_doesNotExecuteEvolutionEvenIfRoleSignalPresent() throws Exception {
-        EvolutionAgent evoExecAgent = spy(new EvolutionAgent(
-                evolutionAdapter,
+        EvolutionAgent evoExecAgent = spy(new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph,
                 mutationApplier,
                 fingerprintService,
                 projectDiffService,
@@ -274,8 +271,7 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
 
     @Test
     void runCycle_evolutionThenEvaluationAccepted_mergeAgentExecutesInSameFitnessRankedPass() throws Exception {
-        EvolutionAgent evoAgent = new EvolutionAgent(
-                evolutionAdapter,
+        EvolutionAgent evoAgent = new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph,
                 mutationApplier,
                 fingerprintService,
                 projectDiffService,
@@ -337,8 +333,7 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
                 "stub-evolution",
                 "#raw"
         );
-        when(evolutionAdapter.evolve(any())).thenAnswer(inv ->
-                inv.<CycleContextData>getArgument(0).withEvolutionOutcome(evolutionOutcome));
+        script.answers(evolutionOutcome);
         when(fingerprintService.computeEvolutionFingerprint(any())).thenReturn("fp-fitness");
         when(mutationApplier.resolveOutputPath()).thenReturn(Path.of("build/out"));
         doNothing().when(mutationApplier).applyRegularMutations(any());

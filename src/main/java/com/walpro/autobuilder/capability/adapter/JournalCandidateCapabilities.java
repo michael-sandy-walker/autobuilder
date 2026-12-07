@@ -159,8 +159,12 @@ public final class JournalCandidateCapabilities {
         }
     }
 
-    /** Empty leaves the strategy's legacy evolution provider eligible. */
-    public Optional<CycleContextData> propose(CycleContextData input, boolean divergent) throws IOException {
+    /**
+     * Offers the host's request to an installed provider, with the goal, files and paths the journal holds for it.
+     * Empty leaves the built-in evolution eligible: no provider was eligible, or it declined or did not change files.
+     */
+    public Optional<CycleContextData> propose(CycleContextData input, CandidateCapability.Request host) throws IOException {
+        boolean divergent = host.divergent();
         if (providers.isEmpty() || input.cycleName() == null || input.lastAttemptId() == null) return Optional.empty();
         var legacyGoal = input.currentSubGoalId() == null ? input.currentGoalId() : input.currentSubGoalId();
         if (legacyGoal == null) return Optional.empty();
@@ -186,15 +190,19 @@ public final class JournalCandidateCapabilities {
         var definition = before.state().goals().get(goal);
         var request = new CandidateCapability.Request(definition.specification().objective(),
                 definition.requiredCriteria().stream().map(criterion -> criterion.description()).toList(), files,
-                selected.paths(), divergent);
+                selected.paths(), divergent, host.evidence(), host.cycle(), host.projectDirectory(), host.retry());
         boolean succeeded = false;
         try {
             var output = selected.provider().execute(request, scope);
-            if (output instanceof CapabilityResult.Failure<CandidateCapability.Changes> failure) {
+            if (output instanceof CapabilityResult.Failure<CandidateCapability.Answer> failure) {
                 log.info("Capability {} declined work: {}", selected.reference(), failure.errorCode());
                 return Optional.empty();
             }
-            var proposed = ((CapabilityResult.Success<CandidateCapability.Changes>) output).output();
+            if (!(((CapabilityResult.Success<CandidateCapability.Answer>) output).output()
+                    instanceof CandidateCapability.Changes proposed)) {
+                log.info("Capability {} proposed no change", selected.reference());
+                return Optional.empty();
+            }
             var result = journal.withWriteLock(() -> propose(journal, before, publishedInputs, input,
                     legacyGoal, invocation, selected, proposed));
             succeeded = result.isPresent();
@@ -222,7 +230,7 @@ public final class JournalCandidateCapabilities {
                     || !descriptor.provides().contains(AgentCapability.role("evolution"))
                     || !descriptor.contracts().contains(CandidateCapability.CONTRACT)
                     || !descriptor.requires().isEmpty()
-                    || !descriptor.permissions().equals(Set.of(CapabilityExecutionHandlers.ARTIFACT_WRITE))
+                    || !descriptor.permissions().equals(Set.of(CandidateWrite.ARTIFACT_WRITE))
                     || !registered.descriptorDigest().equals(CapabilityDescriptorDigest.of(descriptor))) continue;
             var installed = implementation(provider);
             if (installed.artifact().equals(registered.implementation()) && installed.digest().equals(registered.implementationDigest())) {
@@ -281,8 +289,10 @@ public final class JournalCandidateCapabilities {
     private Optional<CycleContextData> propose(FileEventJournal journal, LegacyJournalView before,
                                                Map<String, String> publishedInputs, CycleContextData input, String legacyGoal,
                                                Invocation invocation, Selection selected, CandidateCapability.Changes proposed) throws IOException {
-        var paths = new TreeSet<>(proposed.writes().keySet());
-        if (!Collections.disjoint(paths, proposed.deletes())) return Optional.empty();
+        var paths = new TreeSet<String>();
+        for (var write : proposed.writes()) if (!paths.add(write.path())) return Optional.empty();
+        if (!Collections.disjoint(paths, proposed.deletes())
+                || new HashSet<>(proposed.deletes()).size() != proposed.deletes().size()) return Optional.empty();
         paths.addAll(proposed.deletes());
         if (paths.isEmpty() || !selected.paths().containsAll(paths)) {
             log.info("Capability {} returned no candidate within its permitted paths", selected.reference());
@@ -303,7 +313,7 @@ public final class JournalCandidateCapabilities {
         }
         if (!bases.keySet().containsAll(proposed.deletes())) return Optional.empty();
         var writes = new TreeMap<String, byte[]>();
-        proposed.writes().forEach((path, content) -> writes.put(path, content.getBytes(UTF_8)));
+        proposed.writes().forEach(write -> writes.put(write.path(), write.content().getBytes(UTF_8)));
         var author = selected.registered().executor();
         var at = Instant.now();
         var changes = capture.capture(current.projectId(), bases, writes, author, at);
@@ -330,9 +340,9 @@ public final class JournalCandidateCapabilities {
         observations.writeObservation(directory.resolve(id.value() + ".json"),
                 new LegacyCandidateObserver.Observation(id.value(), current.projectId(), legacyGoal, input.lastAttemptId(),
                         at, bases, changes.orElseThrow(), null));
-        var outcome = new EvolutionOutcome(proposed.writes().entrySet().stream().sorted(Map.Entry.comparingByKey())
-                .map(entry -> new FileMutation(entry.getKey(), entry.getValue())).toList(),
-                proposed.deletes().stream().sorted().toList(), rationale, "");
+        var outcome = new EvolutionOutcome(proposed.writes().stream()
+                .map(write -> new FileMutation(write.path(), write.content())).toList(),
+                proposed.deletes(), rationale, proposed.transcript() == null ? "" : proposed.transcript());
         return Optional.of(input.withEvolutionOutcome(outcome).withKernelCandidateObservationId(id.value()));
     }
 

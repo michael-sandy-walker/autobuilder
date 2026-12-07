@@ -26,34 +26,21 @@ State facts as found on that date; re-check them before acting (premises expire,
 
 ---
 
-## `EvolutionLLMAdapter` -- `src/main/java/com/walpro/autobuilder/agent/evolution/EvolutionLLMAdapter.java`
+## `EvolutionBriefing` -- `src/main/java/com/walpro/autobuilder/agent/evolution/EvolutionBriefing.java`
 
-Context: reviewed 2026-11-19 alongside T5-BZ, whose step 1 rewrites this class's prompt assembly
-(the ten appended blocks, the divergence path); these findings were deliberately left out of it.
+Context: these findings were made 2026-11-19 on `EvolutionLLMAdapter` (reviewed alongside T5-BZ); T4-ME split that
+class on 2026-12-07 into this host side (the request's evidence sections) and `BuiltInEvolution` (the model call), and
+the findings below moved with the code they are about. Done by that split: the test run no longer hides in the method
+that talks to the model, `evolve`'s needless `IOException`, `evolveGraph`, `evolveDivergent`.
 
-- 2026-11-19 -- `withTestRunNow` runs the project's tests (`gate.runOnTree(...)`) while building
-  the prompt, and on a declared suite with unknown tree state can run them a second time. The
-  behaviour is right (T6-T needs the tree's test state before the model writes); the place is
-  not: the most expensive side effect of the cycle hides in the method that talks to the model.
-  Suggested: a preparation step in `EvolutionAgent` before `evolve` (in T5-BZ terms, before the
-  components run). Changes when tests run -- needs a short field run.
 - 2026-11-19 -- `setSubgoalSourceBlock` is a `@Value` setter that flips a STATIC flag in
   `SubgoalSourcePromptBlock` (JVM-global, tests included). T5-BT (2026-10-04) kept this switch
   only because "a script varies it"; no script, shell file, config or test references
   `autobuilder.evolution.subgoal-source-block` any more. Suggested: delete the switch and the
   static flag, block always on (T5-BT's own rule).
-- 2026-11-19 -- `evolve(...)` declares `throws IOException`, but none of the methods it calls
-  declares a checked `IOException`. Removing it removes the try/catch in `EvolutionAgent` and
-  in `evolveDivergent` (the compiler confirms).
-- 2026-11-19 -- eleven optional beans, each field-injected as "optional in narrow tests" and
-  null-checked at its use. Most are prompt blocks; T5-BZ's ordered component list removes the
-  pattern for those.
-- 2026-11-19 -- `evolveGraph` is public but called only by this class; a one-line forward to
-  `graphFacade.recordEvolution`. Suggested: inline.
-- 2026-11-19 -- `registerEvolution("StaticEvolutionAgent", ...)`: no such class exists; only
-  `EvolutionLLMAdapterTest` asserts the string. It is written into graph records, so a rename
-  changes the identifier records carry -- check no graph query filters on it first. Open: the
-  user's call whether to rename it.
+- 2026-11-19 -- optional beans, each field-injected as "optional in narrow tests" and null-checked
+  at its use (ten here since the split, four in `BuiltInEvolution`). Most are prompt blocks;
+  T5-BZ's ordered component list removes the pattern for those.
 - 2026-11-19 -- `editsFirstBlock` derives a class name by stripping `".java"` from the path --
   an ecosystem assumption in framework code ([[feedback-no-ecosystem-jargon-in-framework-code]]).
   Suggested: the file's base name without extension.
@@ -87,10 +74,14 @@ Context: reviewed 2026-11-20 after T5-BZ's divergence measurement; the divergenc
   `// TODO: should withMerged(!changed) be added here?` at the end of `runEvolution` asks a
   question nothing since has answered (merge state is the merge agent's). Suggested: rename to the
   class's name, delete the TODO.
+- 2026-11-19 -- `registerEvolution("StaticEvolutionAgent", ...)` (found on `EvolutionLLMAdapter`;
+  the call moved here 2026-12-07): no such class exists. It is written into graph records, so a
+  rename changes the identifier records carry -- check no graph query filters on it first. Open:
+  the user's call whether to rename it.
 
 ## Concern: recombination / divergence leftovers
 
-Classes: `EvolutionOutcome` -- `src/main/java/com/walpro/autobuilder/agent/evolution/model/EvolutionOutcome.java`; `EvolutionActionRegistrar` -- `src/main/java/com/walpro/autobuilder/graph/evolution/EvolutionActionRegistrar.java`; `CycleContextData` -- `src/main/java/com/walpro/autobuilder/core/lifecycle/CycleContextData.java`; `ContextLineageTracker` -- `src/main/java/com/walpro/autobuilder/core/lifecycle/ContextLineageTracker.java`; `SmsCycleIngestor` -- `src/main/java/com/walpro/autobuilder/memory/sms/SmsCycleIngestor.java`; `EvolutionLLMAdapter` -- `src/main/java/com/walpro/autobuilder/agent/evolution/EvolutionLLMAdapter.java`; `EvolutionAgent` -- `src/main/java/com/walpro/autobuilder/agent/evolution/EvolutionAgent.java`; `EvolutionProtocolContract` -- `src/main/java/com/walpro/autobuilder/protocol/evolution/EvolutionProtocolContract.java`
+Classes: `EvolutionOutcome` -- `src/main/java/com/walpro/autobuilder/agent/evolution/model/EvolutionOutcome.java`; `EvolutionActionRegistrar` -- `src/main/java/com/walpro/autobuilder/graph/evolution/EvolutionActionRegistrar.java`; `CycleContextData` -- `src/main/java/com/walpro/autobuilder/core/lifecycle/CycleContextData.java`; `ContextLineageTracker` -- `src/main/java/com/walpro/autobuilder/core/lifecycle/ContextLineageTracker.java`; `SmsCycleIngestor` -- `src/main/java/com/walpro/autobuilder/memory/sms/SmsCycleIngestor.java`; `EvolutionAgent` -- `src/main/java/com/walpro/autobuilder/agent/evolution/EvolutionAgent.java`; `EvolutionProtocolContract` -- `src/main/java/com/walpro/autobuilder/protocol/evolution/EvolutionProtocolContract.java`
 
 Context: moved here 2026-11-21 when T5-BZ was deferred ("not the best idea to change so much within
 the core without having proven a clear benefit"). These change no behaviour; the divergence
@@ -105,9 +96,6 @@ mechanism itself (switch, ten request sites, texts) stays as it is -- see T5-BZ'
   forward by `ContextLineageTracker` and ingested always-null by `SmsCycleIngestor`.
   `recombinationSourceCycleName` is written by `ContextLineageTracker` and read only by itself, to
   carry it forward. Suggested: delete both.
-- 2026-11-21 -- `EvolutionLLMAdapter.evolveDivergent` only calls `evolve(ctx, true)` and converts
-  `IOException`; `EvolutionAgent` can call `evolve(ctx, divergent)` directly (with the
-  `throws IOException` entry under `EvolutionLLMAdapter`).
 - 2026-11-21 -- `EvolutionProtocolContract.getUserPrompt` has five overloads; production calls only
   the longest, four test files call the others. Suggested: one signature, tests pass defaults.
 - 2026-11-21 -- the contract's "Score Plateau Detected" paragraph never renders: `SCORE_PLATEAU` was

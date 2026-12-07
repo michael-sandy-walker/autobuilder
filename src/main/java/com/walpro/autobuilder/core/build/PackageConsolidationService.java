@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
  * same set.
  *
  * <p>Applied to the evolution outcome <b>upstream of the probe</b> (from
- * {@link com.walpro.autobuilder.agent.evolution.EvolutionLLMAdapter}) because
+ * {@link com.walpro.autobuilder.agent.evolution.BuiltInEvolution}) because
  * {@code CycleContextData} is immutable and a probe-local rewrite would not reach the later merge.
  * The T4-BH gate stays in place as a backstop for everything this deliberately skips:
  * <ul>

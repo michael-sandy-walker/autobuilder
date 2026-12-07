@@ -23,7 +23,7 @@ Restamp a line the day you re-check it against its file.
 Direction and orientation:
 - `project_kernel_model_branch.md`: kernel work stays on branch `kernel-model`, nothing to main (2026-12-03); design + review in its docs/. (reviewed 2026-12-07)
 - `project_codex_coordination.md`: Codex is no longer used (user, 2026-12-06); Claude implements T4-M slices itself. (reviewed 2026-12-06)
-- `feedback_kernel_prototypes_are_targets.md`: unused kernel prototype types are T4-M migration targets; keep them, move callers onto them, delete the legacy side. (reviewed 2026-12-06)
+- `feedback_kernel_prototypes_are_targets.md`: unused kernel prototype types are T4-M migration targets; keep them, move callers onto them, delete the legacy side; a path with no user yet (installed providers) has a planned one -- never argue it away (2026-12-07). (reviewed 2026-12-07)
 - `project_session_agenda.md`: 2026-08-23 REORDER section is live; S1-S6 reasoning only; never a queue. (reviewed 2026-09-08)
 - `project_resume_state.md`: latest session/run state; only the NEWEST block has the entry marker. Read before quoting run numbers. (reviewed 2026-12-07)
 - `project_wave2_structure.md`: wave 2 layers; widen what the loop SEES only after scoping what it CONSULTS. (reviewed 2026-07-26)

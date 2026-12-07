@@ -11,7 +11,15 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-07 (Opus 5.5, session of 2026-12-07) -- T4-MD CLOSED (SLICES 18-26); NUDGE WATCHERS NO LONGER PILE UP -- START HERE
+## 2026-12-07 (Opus 5.5, second session of 2026-12-07) -- T4-ME EVOLUTION ROLE: BUILT-IN IS A CandidateCapability (REQUEST SIDE); REPAIRS ARE THEIR OWN PROPOSAL -- START HERE
+
+- **Branch `kernel-model`.** Code head `2a9ab7a7`; notes `5234a386`. Last full suite: 5,079 tests, 0 failures, 32 skipped. No run live.
+- **Built (T4-ME, evolution role):** `c20cac18` a repaired candidate is the repair's own proposal (author `compile-repair`, parent attempt = the original's); `3289b0d7` problem keywords print sorted (prompts differed between JVMs) + `EvolutionPromptCorpusCheck`; `2a9ab7a7` contract v2 with evidence sections, `EvolutionLLMAdapter` split into `EvolutionBriefing` (host) and `BuiltInEvolution` (provider), prompts byte-identical over 1,598 comparisons.
+- **User decisions:** unused kernel prototypes stay migration targets -- "let's make an installed provider in the future", never "there is none" ([[feedback-kernel-prototypes-are-targets]], dated line); the built-in evolution is the initial installed provider; evidence travels as named text sections (not typed API records); repairs are their own proposal.
+- **NEXT: T4-ME step 2**, proposed on the ticket and NOT yet confirmed by the user: host records the built-in as installed (version = class digest), a kernel grant to any project file, a per-capability invocation limit. Ask before building. A field run is owed after step 2 (journal records change on every cycle with fixes, since `c20cac18`).
+- **Instrument note:** the prompt baseline is not committed (data/ is untracked); record a new one with `-Devolution.prompt.corpus=$PWD/data -Devolution.prompt.record=<file>` before changing prompt code.
+
+## 2026-12-07 (Opus 5.5, session of 2026-12-07) -- T4-MD CLOSED (SLICES 18-26); NUDGE WATCHERS NO LONGER PILE UP
 
 - **Branch `kernel-model`** (stays there, [[project-kernel-model-branch]]). Code head `62354827`. Last full suite: 5,077 tests, 0 failures, 32 skipped. No run live; working tree clean after the notes commit.
 - **T4-MD closed** against its DoD (closing note on the ticket). This session: re-grounding is `ResumeRegrounding` (18); end-to-end journal tests for root closure, spec change, input, resume -- found and fixed `landIntent` re-closing the root it had just reopened (19); analysis proposes, `SubgoalAdoption.adoptFromAnalysis` adopts under the analysis rules, kept at the user's choice (20); criteria and wording edits admitted when made (21); blocker and gate-item work is `WorkItemIntake` and `ClosureClaims`, `completeRootUnlessUnanswerable` in `RootClosure` (22-23); item 6 as code moves only: status mapping to `GoalEntityMapping`, `GoalStackFile`, `GoalTransitionLog.observe` (24-26). Planner 5,253 -> 4,591 lines.

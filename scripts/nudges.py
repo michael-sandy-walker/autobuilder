@@ -11,7 +11,9 @@
 While --wait or --watch runs it writes a heartbeat (~/.autobuilder/nudge-watch.json: pid and time, every 5 s); the
 Observatory shows from it whether a Claude session is watching. One watcher reports at a time: another started while
 one is alive waits quietly and takes over when the first one's heartbeat stops (two open sessions would otherwise both
-answer the same nudge).
+answer the same nudge). A watcher started by the same Claude Code process (CLAUDE_PID) as an older one replaces it:
+the older one belongs to a session that /clear ended, and nothing else would ever stop it -- six had piled up by
+2026-12-07, one per /clear. A watcher of another Claude Code process (a session open elsewhere) is left alone.
 
 process/reviews/nudges.ndjson, one JSON object per line: {"decision", "project", "at", "by": "operator", "note"?}.
 A nudge carries the decision's id and its record's name, never text from a run or a draft: the session reads the
@@ -106,6 +108,53 @@ def beat(path=HEARTBEAT, pid=None, now=None):
     return True
 
 
+def _claude_pid(pid):
+    """The Claude Code process a process was started under (its CLAUDE_PID), or None."""
+    try:
+        with open(f"/proc/{int(pid)}/environ", "rb") as f:
+            env = f.read().split(b"\0")
+    except (OSError, ValueError, TypeError):
+        return None
+    for entry in env:
+        if entry.startswith(b"CLAUDE_PID="):
+            return entry[len(b"CLAUDE_PID="):].decode(errors="replace") or None
+    return None
+
+
+def _watchers():
+    """The pids of the running nudge watchers (--wait or --watch), this process excluded."""
+    out = []
+    for name in os.listdir("/proc") if os.path.isdir("/proc") else []:
+        if not name.isdigit() or int(name) == os.getpid():
+            continue
+        try:
+            with open(f"/proc/{name}/cmdline", "rb") as f:
+                args = [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
+        except OSError:
+            continue
+        if any(a.endswith("nudges.py") for a in args) and ("--wait" in args or "--watch" in args):
+            out.append(int(name))
+    return out
+
+
+def superseded(ours, watchers):
+    """Of {pid: claude_pid} for the running watchers, those started by our Claude Code process: an ended session's."""
+    if not ours:
+        return []
+    return sorted(pid for pid, claude in watchers.items() if claude == ours)
+
+
+def replace_earlier_watchers():
+    """Stops the watchers an ended session of this Claude Code process left running; returns their pids."""
+    stale = superseded(os.environ.get("CLAUDE_PID"), {pid: _claude_pid(pid) for pid in _watchers()})
+    for pid in stale:
+        try:
+            os.kill(pid, 15)
+        except OSError:
+            pass
+    return stale
+
+
 def _key(n):
     return (n["decision"], n.get("project"), n.get("at"))
 
@@ -128,9 +177,18 @@ def session_start(root=None):
     text.append("Start the watch now as a background Bash job (run_in_background, no timeout): "
                 "python3 scripts/nudges.py --wait -- it ends, printing them, when new nudges arrive; answer them, "
                 "then start it again. Keep it running for the whole session."
-                + (f" (Another session's watcher is alive, pid {hb.get('pid')}; yours waits quietly and takes over "
-                   "when that one stops.)" if hb else ""))
+                + _live_watcher_note(hb))
     return {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "\n".join(text)}}
+
+
+def _live_watcher_note(hb):
+    if not hb:
+        return ""
+    if os.environ.get("CLAUDE_PID") and _claude_pid(hb.get("pid")) == os.environ.get("CLAUDE_PID"):
+        return (f" (A watcher an earlier session of this Claude Code process left running, pid {hb.get('pid')}, is "
+                "alive; yours stops it and takes over.)")
+    return (f" (Another session's watcher is alive, pid {hb.get('pid')}; yours waits quietly and takes over "
+            "when that one stops.)")
 
 
 def main(argv):
@@ -139,6 +197,9 @@ def main(argv):
         return
     if "--watch" in argv or "--wait" in argv:
         once = "--wait" in argv
+        for pid in replace_earlier_watchers():
+            print(f"stopped watcher pid {pid}, left running by an ended session of this Claude Code process",
+                  file=sys.stderr, flush=True)
         seen = {_key(n) for n in waiting()} if once else set()
         while True:
             if beat():

@@ -176,28 +176,59 @@ class BehaviouralClosureVerifierTest {
 
     @Test
     void theSameDefectObservedAgainRefutesTheClosure() {
-        when(bootGate.verifyBootsAndServesWithAttribution(anyString(), isNull(), eq(List.of()), eq(false)))
-                .thenReturn(Optional.of(ClaimRefutation.unattributed(DEFECT)));
+        when(bootGate.observeBootsAndServes(anyString(), isNull(), eq(List.of()), eq(false)))
+                .thenReturn(observation(false, Optional.of(ClaimRefutation.unattributed(DEFECT))));
 
-        assertThat(verifier.refuteObservedDefect("goal-1", DEFECT, null)).isPresent();
+        var recheck = verifier.recheckObservedDefect("goal-1", DEFECT, null);
+        assertThat(recheck.reproduced()).isPresent();
+        assertThat(recheck.servedCleanly()).isFalse();
     }
 
     @Test
     void aDifferentDefectMeansThisItemsRepairLanded() {
         // 13 of the 37 classified archive closures looked like this: the item's defect was gone and
         // the launch failed on the NEXT one. Refusing would keep a stale description as the work.
-        when(bootGate.verifyBootsAndServesWithAttribution(anyString(), isNull(), eq(List.of()), eq(false)))
-                .thenReturn(Optional.of(ClaimRefutation.unattributed(
-                        "the widget exits at startup (exit 1) - collaborator Frobnicator could not be found")));
+        when(bootGate.observeBootsAndServes(anyString(), isNull(), eq(List.of()), eq(false)))
+                .thenReturn(observation(false, Optional.of(ClaimRefutation.unattributed(
+                        "the widget exits at startup (exit 1) - collaborator Frobnicator could not be found"))));
 
-        assertThat(verifier.refuteObservedDefect("goal-1", DEFECT, null)).isEmpty();
+        var recheck = verifier.recheckObservedDefect("goal-1", DEFECT, null);
+        assertThat(recheck.reproduced()).isEmpty();
+        assertThat(recheck.servedCleanly()).as("a different defect is not a clean run").isFalse();
+    }
+
+    /** T1-HN: the positive half -- seen to serve cleanly is evidence the journal can close the item on. */
+    @Test
+    void aCleanServingLaunchIsReportedAsSuch() {
+        when(bootGate.observeBootsAndServes(anyString(), isNull(), eq(List.of()), eq(false)))
+                .thenReturn(observation(true, Optional.empty()));
+
+        var recheck = verifier.recheckObservedDefect("goal-1", DEFECT, null);
+        assertThat(recheck.reproduced()).isEmpty();
+        assertThat(recheck.servedCleanly()).isTrue();
+    }
+
+    /** T1-HN: an abstained launch shows nothing either way. */
+    @Test
+    void anAbstainedLaunchIsNotACleanRun() {
+        when(bootGate.observeBootsAndServes(anyString(), isNull(), eq(List.of()), eq(false)))
+                .thenReturn(BootGate.BootObservation.abstained());
+
+        var recheck = verifier.recheckObservedDefect("goal-1", DEFECT, null);
+        assertThat(recheck.reproduced()).isEmpty();
+        assertThat(recheck.servedCleanly()).isFalse();
     }
 
     @Test
     void anUnpackageableTreeIsNoOpinionAndNeverLaunches() {
         when(packageGate.verifyPackageable(anyString())).thenReturn(Optional.of("does not package"));
 
-        assertThat(verifier.refuteObservedDefect("goal-1", DEFECT, null)).isEmpty();
-        verify(bootGate, never()).verifyBootsAndServesWithAttribution(anyString(), any(), any(), anyBoolean());
+        assertThat(verifier.recheckObservedDefect("goal-1", DEFECT, null)).isEqualTo(
+                com.walpro.autobuilder.goal.ClosureClaimVerifier.DefectRecheck.unobserved());
+        verify(bootGate, never()).observeBootsAndServes(anyString(), any(), any(), anyBoolean());
+    }
+
+    private static BootGate.BootObservation observation(boolean served, Optional<ClaimRefutation> refutation) {
+        return new BootGate.BootObservation(served, List.of(), List.of(), 0L, refutation);
     }
 }

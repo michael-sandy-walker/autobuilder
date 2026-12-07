@@ -77,11 +77,23 @@ public interface ClosureClaimVerifier {
      * {@code observedDefect} itself counts — a DIFFERENT defect means this item's repair landed
      * and the next one is another item's work, which is how 13 of those 37 closures were right.
      *
-     * @return the reproduced defect, or empty when it was not reproduced or nothing could be
-     *         observed
+     * @return the reproduced defect, if any, and whether the application was seen to serve cleanly
      */
-    default Optional<ClaimRefutation> refuteObservedDefect(String goalId, String observedDefect,
-                                                           String specText) {
-        return Optional.empty();
+    default DefectRecheck recheckObservedDefect(String goalId, String observedDefect, String specText) {
+        return DefectRecheck.unobserved();
+    }
+
+    /**
+     * What re-taking a work item's originating observation showed.
+     *
+     * @param reproduced    the item's own defect, observed again -- the closure is refuted
+     * @param servedCleanly the application was seen to start and serve every endpoint the specification names, with
+     *                      nothing refuted (T1-HN: positive evidence; "not reproduced" alone also covers a launch
+     *                      that abstained)
+     */
+    record DefectRecheck(Optional<ClaimRefutation> reproduced, boolean servedCleanly) {
+        public static DefectRecheck unobserved() {
+            return new DefectRecheck(Optional.empty(), false);
+        }
     }
 }

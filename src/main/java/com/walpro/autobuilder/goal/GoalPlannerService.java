@@ -3220,6 +3220,19 @@ public class GoalPlannerService {
     }
 
     private Optional<String> completeJournalGoal(GoalEntity goal, String resolution) {
+        // T1-HN: an item raised from an observation and declaring no criteria is judged on its objective -- the defect
+        // it was raised for, which a reading of the files cannot confirm. When its closure re-check has just seen the
+        // application serve cleanly, that observation is the evidence (run 2026-12-07_22-58-07: a fixed 404 item
+        // stayed open after a clean boot because the model could not confirm the defect's wording).
+        if (closureClaims.consumeServedCleanly(goal.getId()) && declaredCriteria(goal).isEmpty()) {
+            try {
+                publishGoalDefinitions();
+                return journalGoals.close(goal.getId(), resolution,
+                        "Observed: the application served every endpoint the specification names", (criteria, files) -> true);
+            } catch (IOException | RuntimeException e) {
+                return Optional.of(e.toString());
+            }
+        }
         if (criteriaVerificationService == null) return Optional.of("Published-tree criteria verifier is unavailable");
         try {
             publishGoalDefinitions();

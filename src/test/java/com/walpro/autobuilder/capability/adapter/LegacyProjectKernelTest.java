@@ -521,6 +521,60 @@ class LegacyProjectKernelTest {
                 .isEqualTo(com.walpro.autobuilder.kernel.domain.goal.GoalStatus.FULFILLED);
     }
 
+    /**
+     * T1-HN: a boot-gate item without criteria is judged on its objective, the defect it was raised for. Run
+     * 2026-12-07_22-58-07: the boot gate saw the application serve, the model could not confirm the defect's wording
+     * from the files, and the fixed item stayed open. A clean serving re-observation closes it; an abstained one leaves
+     * the model's check deciding.
+     */
+    @Test
+    void aBootGateItemWithoutCriteriaClosesOnACleanServingObservationNotOnItsWording() throws Exception {
+        String defect = "the application runs, but spec-named endpoint(s) fail at runtime: GET /books answers 404";
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/App.txt", "published");
+        var kernel = newKernel();
+        var planner = planner(files, goalCommands(kernel));
+        var verifier = mock(CriteriaVerificationService.class);
+        when(verifier.verifyCompletion(anyString(), anyList(), anyMap()))
+                .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
+        when(verifier.verifySecondOpinion(anyString(), anyList(), anyMap()))
+                .thenReturn(CriteriaVerificationService.CompletionVerification.blocked("not confirmed", List.of(defect)));
+        planner.setCriteriaVerificationService(verifier);
+        boolean[] servesCleanly = {false};
+        planner.setClosureClaimVerifier(new com.walpro.autobuilder.goal.ClosureClaimVerifier() {
+            @Override
+            public java.util.Optional<com.walpro.autobuilder.goal.ClaimRefutation> refute(String goalId,
+                                                                                         List<String> criteria, String spec) {
+                return java.util.Optional.empty();
+            }
+
+            @Override
+            public DefectRecheck recheckObservedDefect(String goalId, String observed, String spec) {
+                return new DefectRecheck(java.util.Optional.empty(), servesCleanly[0]);
+            }
+        });
+        planner.resetInitialGoal("root", "Serve the library");
+        planner.addSubGoal("gate", defect, true, "root");
+        planner.addSubGoal("later", "Report the loans", false, "root");
+        planner.setGoalMetadataString("gate", com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
+                com.walpro.autobuilder.core.build.BlockerTypes.GATE_BOOT);
+        planner.setGoalMetadataString("gate", com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_KEY,
+                com.walpro.autobuilder.core.build.BlockerTypes.CLAIM_SERVES);
+        kernel.open("root", "Serve the library", planner.getAllGoals());
+
+        // The launch abstained: nothing was seen, so the model's check of the wording decides, and it refuses.
+        planner.applyGoalProgress("gate", GoalProgressState.FULFILLED, "score-based closure");
+        assertThat(planner.getGoalById("gate").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+
+        // The application was seen to serve cleanly: that observation closes the item, without the model.
+        servesCleanly[0] = true;
+        planner.applyGoalProgress("gate", GoalProgressState.FULFILLED, "score-based closure");
+        assertThat(planner.getGoalById("gate").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(kernelStatus("gate")).isEqualTo(GoalStatus.FULFILLED);
+        org.mockito.Mockito.verify(verifier, org.mockito.Mockito.times(1))
+                .verifySecondOpinion(anyString(), anyList(), anyMap());
+    }
+
     @Test
     void aGoalAnyCreatorAddsIsInTheJournalAsSoonAsItIsCreated() throws Exception {
         var files = new FileService(project.toString(), new ObjectMapper());

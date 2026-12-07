@@ -19,6 +19,17 @@ final class ClosureClaims {
 
     private final GoalPlannerService planner;
 
+    /**
+     * T1-HN: items whose closure re-check just saw the application serve cleanly. The observation is the evidence the
+     * journal closes such an item on; every re-check replaces it, and the closure consumes it.
+     */
+    private final java.util.Set<String> servedCleanly = new java.util.HashSet<>();
+
+    /** T1-HN: whether this item's last closure re-check saw the application serve cleanly; asking consumes it. */
+    boolean consumeServedCleanly(String goalId) {
+        return servedCleanly.remove(goalId);
+    }
+
     ClosureClaims(GoalPlannerService planner) {
         this.planner = planner;
     }
@@ -194,6 +205,7 @@ final class ClosureClaims {
      * that path too.
      */
     private Optional<ClaimRefutation> refuteOriginatingObservation(GoalEntity g) {
+        servedCleanly.remove(g.getId());
         Map<String, Object> md = g.getMetadata();
         if (!BlockerTypes.GATE_BOOT.equals(md.get(BlockerTypes.ORIGINATING_GATE_KEY))) {
             return Optional.empty();
@@ -202,7 +214,9 @@ final class ClosureClaims {
         String specText = planner.specification();
         try {
             if (BlockerTypes.CLAIM_SERVES.equals(claim)) {
-                return planner.closureClaimVerifier.refuteObservedDefect(g.getId(), g.getDescription(), specText);
+                var recheck = planner.closureClaimVerifier.recheckObservedDefect(g.getId(), g.getDescription(), specText);
+                if (recheck.servedCleanly()) servedCleanly.add(g.getId());
+                return recheck.reproduced();
             }
             if (BlockerTypes.CLAIM_CRITERION.equals(claim)
                     && md.get(BlockerTypes.BOOT_CLAIM_CRITERIA_KEY) instanceof List<?> quoted

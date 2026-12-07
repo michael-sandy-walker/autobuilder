@@ -80,9 +80,10 @@ class GoalPlannerServiceOriginatingObservationTest {
             }
 
             @Override
-            public Optional<ClaimRefutation> refuteObservedDefect(String goalId, String defect, String spec) {
+            public DefectRecheck recheckObservedDefect(String goalId, String defect, String spec) {
                 observedAsked.add(defect);
-                return reproduces ? Optional.of(ClaimRefutation.unattributed(defect)) : Optional.empty();
+                return reproduces ? new DefectRecheck(Optional.of(ClaimRefutation.unattributed(defect)), false)
+                        : DefectRecheck.unobserved();
             }
         });
     }

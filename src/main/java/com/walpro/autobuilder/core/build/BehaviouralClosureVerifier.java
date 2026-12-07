@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.core.build;
 
 import com.walpro.autobuilder.goal.ClosureClaimVerifier;
+import com.walpro.autobuilder.goal.ClosureClaimVerifier.DefectRecheck;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -160,23 +161,24 @@ public class BehaviouralClosureVerifier implements ClosureClaimVerifier {
      * old behaviour whenever the two differ at all, which is the direction this interface requires.
      */
     @Override
-    public Optional<ClaimRefutation> refuteObservedDefect(String goalId, String observedDefect,
-                                                          String specText) {
-        if (observedDefect == null || observedDefect.isBlank()) return Optional.empty();
+    public DefectRecheck recheckObservedDefect(String goalId, String observedDefect, String specText) {
+        if (observedDefect == null || observedDefect.isBlank()) return DefectRecheck.unobserved();
         String checkId = "closure-" + goalId;
         if (packageGate.verifyPackageable(checkId).isPresent()) {
             log.info("T2-ET: cannot re-observe {} — the artifact is not packageable", goalId);
-            return Optional.empty();
+            return DefectRecheck.unobserved();
         }
-        Optional<ClaimRefutation> now = bootGate.verifyBootsAndServesWithAttribution(
-                checkId, specText, List.of(), false);
-        if (now.isPresent() && observedDefect.strip().equals(now.get().description().strip())) {
+        BootGate.BootObservation now = bootGate.observeBootsAndServes(checkId, specText, List.of(), false);
+        Optional<ClaimRefutation> seen = now.refutation();
+        if (seen.isPresent() && observedDefect.strip().equals(seen.get().description().strip())) {
             log.warn("T2-ET: {} was about to be closed while the defect it was raised for is still"
-                    + " observed — {}", goalId, now.get().description());
-            return now;
+                    + " observed — {}", goalId, seen.get().description());
+            return new DefectRecheck(seen, false);
         }
         log.info("T2-ET: {} — the defect it was raised for is no longer observed ({})", goalId,
-                now.isPresent() ? "a different one is" : "none is, or the launch abstained");
-        return Optional.empty();
+                seen.isPresent() ? "a different one is" : now.servesCleanly() ? "the application serves cleanly"
+                        : "the launch abstained");
+        return new DefectRecheck(Optional.empty(), now.servesCleanly());
     }
+
 }

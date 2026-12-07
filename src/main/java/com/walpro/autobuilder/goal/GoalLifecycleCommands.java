@@ -148,6 +148,12 @@ public class GoalLifecycleCommands {
      */
     public Optional<String> close(String plannerId, String rationale,
                                   BiPredicate<List<String>, Map<String, String>> check) throws IOException {
+        return close(plannerId, rationale, "Confirmed against published inputs", check);
+    }
+
+    /** As above, with what confirmed the criteria stated in each evidence record ({@code basis}: criterion). */
+    public Optional<String> close(String plannerId, String rationale, String basis,
+                                  BiPredicate<List<String>, Map<String, String>> check) throws IOException {
         var before = journal.committed().orElse(null);
         if (before == null) return Optional.of("The project has no journal");
         var id = GoalEntityMapping.goalId(before.projectId(), plannerId);
@@ -174,7 +180,7 @@ public class GoalLifecycleCommands {
             for (var criterion : criteria) {
                 var now = Instant.now();
                 var evidenceId = EvidenceId.random();
-                var payload = journal.storeText("Confirmed against published inputs: " + criterion.description());
+                var payload = journal.storeText(basis + ": " + criterion.description());
                 var evidence = new Evidence(evidenceId, PUBLISHED_CHECK, new EvidenceSubject.GoalSubject(id), versions,
                         session.actor(), Optional.empty(), payload, now);
                 var assessment = new CriterionAssessment(UUID.randomUUID(), id, criterion.id(),

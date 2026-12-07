@@ -16,7 +16,8 @@
 
 ---
 
-## Tier 1 — Correctness (180)
+## Tier 1 — Correctness (181)
+- [ ] `T1-HL` -- the merge-time fragmentation guard rejects a move of a type: it does not see the same candidate deletes the old file
 - [r] `T1-HG` -- ScoreRegressionHeuristic fires a CRITICAL 0.95 "Severe score drop" veto on a 0.00 score (=-0.76) even though the T1-EU NOT_EVALUATED short-circuit is present in the code -- the guard is bypassed because the LLM's own verdict is REJECTED (not NOT_EVALUATED), so the heuristic computes  against the prior accepted baseline and overrides.; filed 2026-11-24 by Autobuilder, not yet reviewed
 - [x] `T1-HD` -- A fulfilled run's saved stuck-ledger still says a build failure is pending (merged-code builds never reach it; a return to watching is not saved)
 - [x] `T1-HE` -- Java 21 source (a pattern switch) did not parse, so the evolution prompt never showed the file to change; javaparser 3.26.4, one language level
@@ -198,7 +199,9 @@
 - [x] `T1-GA` — The rejection-feedback relay renders on NO semantic rejection, and the run records cannot say why
 - [x] `T1-GB` — A `#Delete` directive is parsed and then dropped at every later stage (diff, heuristics' view, probe tree, merge); a mutation that removes one of two parallel stores is rejected for the store it removed. Fixed 2026-09-14, one invariant in four homes; found by the T2-ES rewind
 
-## Tier 2 — Steering quality (138)
+## Tier 2 — Steering quality (140)
+- [ ] `T2-FP` -- every spec route answers 404 and the boot gate judges each criterion alone; one shared failure never stated as one
+- [ ] `T2-FQ` -- after the fix and a clean gate the planner adopted the obsolete fix and spec rules returned as subgoals (run grew at 23/23)
 
 - [r] `T2-FO` -- Loop ignores explicit 'in-memory' requirement, creating unresolvable Spring Bean dependencies; filed 2026-11-22 by Autobuilder, not yet reviewed
 - [x] `T2-FJ` — The model emits 29 distinct scores and the system treats them as a continuous scale — two decimals of fictional precision over what is really a four-band ordinal judgement; filed 2026-09-11 from the user's observation. CLOSED 2026-09-11 ON A NEGATIVE RESULT, the way `T6-R` closed: the premise holds, the HARM does not, and the redesign this ticket proposed is not warranted on the evidence

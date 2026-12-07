@@ -430,6 +430,26 @@ public class LLMClient {
      * still computing an abandoned generation. It only rescues a slow-but-progressing generation
      * (large prompt / cold model reload) that would otherwise time out identically every attempt.
      */
+    /**
+     * The longest one {@link #ask} may take under the current settings and the answer speed learned so far: every
+     * exchange output bounds may make (the first, the cap growths, the runaway and context rescues), each at the read
+     * timeout of a cap as large as the context window, with every network attempt escalated and the waits between them.
+     */
+    public java.time.Duration longestAsk() {
+        int exchanges = 1;
+        int baseMs = readTimeoutMs;
+        if (outputBoundsEnabled && outputBounds != null) {
+            exchanges += MAX_CAP_GROWTHS + OutputBounds.RUNAWAY_VARIANTS.size() + OutputBounds.CONTEXT_RESCUES.size();
+            baseMs = outputBounds.timeoutFor(contextWindowTokens, readTimeoutMs);
+        }
+        int capMs = readTimeoutMaxMs <= 0 ? 0 : Math.max(readTimeoutMaxMs, baseMs);
+        long perExchangeMs = (long) Math.max(0, retryMaxAttempts - 1) * retryDelayMs;
+        for (int attempt = 1; attempt <= retryMaxAttempts; attempt++) {
+            perExchangeMs += readTimeoutForAttempt(baseMs, readTimeoutEscalationFactor, attempt, capMs);
+        }
+        return java.time.Duration.ofMillis(exchanges * perExchangeMs);
+    }
+
     static int readTimeoutForAttempt(int baseMs, double factor, int attempt, int capMs) {
         if (factor <= 1.0 || attempt <= 1) return baseMs;
         double grown = baseMs * Math.pow(factor, attempt - 1);

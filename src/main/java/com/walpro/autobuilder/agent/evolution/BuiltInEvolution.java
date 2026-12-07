@@ -62,12 +62,28 @@ public class BuiltInEvolution implements CandidateCapability {
     @Autowired(required = false)
     private com.walpro.autobuilder.core.merge.ReferenceConsultation referenceConsultation;
 
+    /** The built-in's name in the journal; each build of it is a version of its own. */
+    public static final CapabilityId ID = new CapabilityId("autobuilder", "evolution");
+
+    private volatile CapabilityVersion version;
+
     @Override
     public CapabilityDescriptor descriptor() {
-        return new CapabilityDescriptor(new CapabilityReference(new CapabilityId("autobuilder", "evolution"),
-                new CapabilityVersion("1")), "Autobuilder's evolution model",
+        return new CapabilityDescriptor(new CapabilityReference(ID, version()), "Autobuilder's evolution model",
                 Set.of(new CapabilityType("autobuilder", "evolution", 1)), Set.of(), Set.of(CONTRACT),
                 Set.of(CandidateWrite.ARTIFACT_WRITE));
+    }
+
+    /**
+     * From the model's own limits: the validated call's asks, a question of the log or a kept source and the
+     * investigation that answers it, each as long as one ask may take now.
+     */
+    @Override
+    public java.time.Duration longestInvocation() {
+        int asks = LLMAgentProtocolInvoker.mostAsks(true)
+                + com.walpro.autobuilder.core.investigate.LogInvestigator.mostAsks(
+                        com.walpro.autobuilder.core.investigate.LogInvestigator.DEFAULT_PROBES);
+        return llmClient.longestAsk().multipliedBy(asks);
     }
 
     @Override
@@ -131,6 +147,21 @@ public class BuiltInEvolution implements CandidateCapability {
                         .map(file -> new Write(file.path(), file.content())).toList(),
                 outcome.deletedFiles() == null ? List.of() : outcome.deletedFiles(),
                 outcome.summary(), outcome.rawResponse()));
+    }
+
+    /** The first 16 hex digits of this class's bytes: a new build of the built-in is a new version of it. */
+    private CapabilityVersion version() {
+        if (version == null) {
+            var resource = "/" + BuiltInEvolution.class.getName().replace('.', '/') + ".class";
+            try (var bytes = BuiltInEvolution.class.getResourceAsStream(resource)) {
+                if (bytes == null) throw new IllegalStateException("Cannot read " + resource);
+                version = new CapabilityVersion(com.walpro.autobuilder.util.HashingUtils.hashBytesSha256(bytes.readAllBytes())
+                        .substring(0, 16));
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+        return version;
     }
 
     private static CapabilityResult<Answer> success(Answer answer) {

@@ -1,7 +1,5 @@
 package com.walpro.autobuilder.capability.adapter;
 
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.capability.api.CandidateCapability;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.ResourceBudget;
@@ -64,22 +62,35 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 @Component
 @ConditionalOnProperty(name = "autobuilder.kernel.fenced-publication-enabled", havingValue = "true")
 public final class JournalCandidateCapabilities {
-    private static final Duration MAX_INVOCATION = Duration.ofMinutes(2);
     private final LegacyProjectKernel project;
     private final LegacyCandidateObserver observations;
     private final CapabilityExecutionProperties config;
     private final List<CandidateCapability> providers;
+    private final CandidateCapability builtIn;
 
+    /**
+     * @param providers the candidate providers in the application; {@code builtIn} among them is Autobuilder's own,
+     *                  which the host installs itself and asks last, the others need registration, certification and
+     *                  promotion by the configured actors
+     */
+    @org.springframework.beans.factory.annotation.Autowired
     public JournalCandidateCapabilities(LegacyProjectKernel project, LegacyCandidateObserver observations,
-                                        CapabilityExecutionProperties config, List<CandidateCapability> providers) {
+                                        CapabilityExecutionProperties config, List<CandidateCapability> providers,
+                                        com.walpro.autobuilder.agent.evolution.BuiltInEvolution builtIn) {
         this.project = project;
         this.observations = observations;
         this.config = config;
-        this.providers = providers.stream().sorted(Comparator.comparing(provider -> key(provider.descriptor().reference())))
-                .toList();
+        this.builtIn = builtIn;
+        this.providers = providers.stream().filter(provider -> provider != builtIn)
+                .sorted(Comparator.comparing(provider -> key(provider.descriptor().reference()))).toList();
         if (this.providers.stream().map(provider -> provider.descriptor().reference()).distinct().count() != this.providers.size()) {
             throw new IllegalArgumentException("Duplicate installed candidate capability version");
         }
+    }
+
+    public JournalCandidateCapabilities(LegacyProjectKernel project, LegacyCandidateObserver observations,
+                                        CapabilityExecutionProperties config, List<CandidateCapability> providers) {
+        this(project, observations, config, providers, null);
     }
 
     /** Accepts governance requests from a trusted host adapter using provisioned kernel actors and grants. */
@@ -159,85 +170,152 @@ public final class JournalCandidateCapabilities {
         }
     }
 
+    /** A provider's answer, and the journal proposal its changes became, when they became one. */
+    public record Answered(CandidateCapability.Answer answer, UUID observation) {}
+
     /**
-     * Offers the host's request to an installed provider, with the goal, files and paths the journal holds for it.
-     * Empty leaves the built-in evolution eligible: no provider was eligible, or it declined or did not change files.
+     * Offers the host's request to the eligible installed providers in turn, then to the built-in. An installed
+     * provider's answer is taken only when its changes are admitted; the built-in's is taken whatever it is, admitted
+     * or not. Empty when nothing could be asked: no journal goal for this cycle, or no eligible provider.
      */
-    public Optional<CycleContextData> propose(CycleContextData input, CandidateCapability.Request host) throws IOException {
-        boolean divergent = host.divergent();
-        if (providers.isEmpty() || input.cycleName() == null || input.lastAttemptId() == null) return Optional.empty();
+    public Optional<Answered> propose(CycleContextData input, CandidateCapability.Request host) throws IOException {
+        if (input.cycleName() == null || input.lastAttemptId() == null) return Optional.empty();
         var legacyGoal = input.currentSubGoalId() == null ? input.currentGoalId() : input.currentSubGoalId();
-        if (legacyGoal == null) return Optional.empty();
+        if (legacyGoal == null || project.journal().readAfter(0, 1).isEmpty()) return Optional.empty();
+        if (builtIn != null) installBuiltIn();
         var before = project.view();
         var goal = new GoalId(scopedId(before.projectId(), "goal", legacyGoal));
         if (!before.state().isGoalActive(goal)) return Optional.empty();
-        var selection = select(before.state());
-        if (selection.isEmpty()) return Optional.empty();
-
-        var selected = selection.orElseThrow();
+        var selections = select(before.state());
+        if (selections.isEmpty()) return Optional.empty();
         var publishedInputs = project.checkPublishedInputs(before);
         var files = project.publishedFileContents(before);
+        var definition = before.state().goals().get(goal);
+        for (var selected : selections) {
+            var request = new CandidateCapability.Request(definition.specification().objective(),
+                    definition.requiredCriteria().stream().map(criterion -> criterion.description()).toList(),
+                    selected.wholeProject() ? host.files() : files, selected.paths(), host.divergent(), host.evidence(),
+                    host.cycle(), host.projectDirectory(), host.retry());
+            var answered = ask(selected, before, publishedInputs, input, legacyGoal, goal, request);
+            if (answered.isPresent()) return answered;
+        }
+        return Optional.empty();
+    }
+
+    /** One provider asked under its own attempt; empty when an installed provider gave nothing the journal admitted. */
+    private Optional<Answered> ask(Selection selected, LegacyJournalView before, Map<String, String> publishedInputs,
+                                   CycleContextData input, String legacyGoal, GoalId goal,
+                                   CandidateCapability.Request request) throws IOException {
         var journal = project.journal();
         var attempt = journal.withWriteLock(() -> start(journal, before.projectId(), goal, selected));
         if (attempt.isEmpty()) return Optional.empty();
-
         var invocation = attempt.orElseThrow();
-        var now = Instant.now();
-        var timeBudget = Duration.between(now, invocation.deadline());
+        var timeBudget = Duration.between(Instant.now(), invocation.deadline());
         var budget = new ResourceBudget(timeBudget.isNegative() ? Duration.ZERO : timeBudget, Long.MAX_VALUE, Long.MAX_VALUE);
         var scope = new ExecutionContext(InvocationId.random(), invocation.id(), goal,
                 selected.registered().executor(), invocation.deadline(), budget);
-        var definition = before.state().goals().get(goal);
-        var request = new CandidateCapability.Request(definition.specification().objective(),
-                definition.requiredCriteria().stream().map(criterion -> criterion.description()).toList(), files,
-                selected.paths(), divergent, host.evidence(), host.cycle(), host.projectDirectory(), host.retry());
-        boolean succeeded = false;
+        var status = ExecutionStatus.FAILED;
         try {
             var output = selected.provider().execute(request, scope);
             if (output instanceof CapabilityResult.Failure<CandidateCapability.Answer> failure) {
                 log.info("Capability {} declined work: {}", selected.reference(), failure.errorCode());
                 return Optional.empty();
             }
-            if (!(((CapabilityResult.Success<CandidateCapability.Answer>) output).output()
-                    instanceof CandidateCapability.Changes proposed)) {
-                log.info("Capability {} proposed no change", selected.reference());
+            var answer = ((CapabilityResult.Success<CandidateCapability.Answer>) output).output();
+            UUID observation = null;
+            if (answer instanceof CandidateCapability.Changes changes) {
+                observation = journal.withWriteLock(() -> admit(journal, before, publishedInputs, input,
+                        legacyGoal, invocation, selected, changes)).orElse(null);
+            }
+            if (observation != null || answer instanceof CandidateCapability.NothingToChange) status = ExecutionStatus.SUCCEEDED;
+            if (observation == null && !selected.wholeProject()) {
+                log.info("Capability {} proposed nothing the journal admitted", selected.reference());
                 return Optional.empty();
             }
-            var result = journal.withWriteLock(() -> propose(journal, before, publishedInputs, input,
-                    legacyGoal, invocation, selected, proposed));
-            succeeded = result.isPresent();
-            return result.map(context -> context.withEvolutionOutcome(context.evolutionOutcome().withRecombined(divergent)));
+            return Optional.of(new Answered(answer, observation));
         } finally {
-            var status = succeeded ? ExecutionStatus.SUCCEEDED : ExecutionStatus.FAILED;
+            var finished = status;
             journal.withWriteLock(() -> {
                 var kernel = runtime(journal);
                 var at = Instant.now();
                 requireCommit(kernel.submit(new Finish(metadata(kernel, before.projectId(), at), invocation.id(),
-                        status, status.name()), new AuthorityContext(invocation.orchestrator(), at, "adaptive-execution")));
+                        finished, finished.name()), new AuthorityContext(invocation.orchestrator(), at, "adaptive-execution")));
                 return null;
             });
         }
     }
 
-    private Optional<Selection> select(KernelSnapshot snapshot) throws IOException {
-        var now = Instant.now();
-        for (var provider : providers) {
-            var descriptor = provider.descriptor();
+    /**
+     * The host's own built-in, recorded as installed for this build: registered, certified by the host for as long as
+     * this build runs and promoted, its executor an actor of its own. An earlier build's version is revoked; a version
+     * someone revoked stays revoked.
+     */
+    private void installBuiltIn() throws IOException {
+        var journal = project.journal();
+        journal.withWriteLock(() -> {
+            var snapshot = project.view().state();
+            var descriptor = builtIn.descriptor();
             var reference = descriptor.reference();
-            var registered = snapshot.capabilities().get(reference);
-            var paths = Set.copyOf(config.getWritablePaths().getOrDefault(key(reference), List.of()));
-            if (registered == null || !registered.eligibleAt(now) || paths.isEmpty()
-                    || !descriptor.provides().contains(AgentCapability.role("evolution"))
-                    || !descriptor.contracts().contains(CandidateCapability.CONTRACT)
-                    || !descriptor.requires().isEmpty()
-                    || !descriptor.permissions().equals(Set.of(CandidateWrite.ARTIFACT_WRITE))
-                    || !registered.descriptorDigest().equals(CapabilityDescriptorDigest.of(descriptor))) continue;
-            var installed = implementation(provider);
-            if (installed.artifact().equals(registered.implementation()) && installed.digest().equals(registered.implementationDigest())) {
-                return Optional.of(new Selection(provider, reference, registered, paths));
+            var effects = new ArrayList<DomainEvent>();
+            for (var registered : snapshot.capabilities().values()) {
+                var other = registered.descriptor().reference();
+                if (other.id().equals(reference.id()) && !other.equals(reference)
+                        && registered.status() != CapabilityStatus.REVOKED && registered.status() != CapabilityStatus.RETIRED) {
+                    effects.add(new com.walpro.autobuilder.kernel.event.capability.CapabilityRevoked(other, Set.of(),
+                            "Replaced by build " + reference.version().value()));
+                }
             }
+            if (!snapshot.capabilities().containsKey(reference)) {
+                var host = journal.readAfter(0, 1).getFirst().actor();
+                var installed = implementation(builtIn);
+                var executor = new ActorId(scopedId(project.projectId(), "actor", "built-in:" + key(reference)));
+                var descriptorDigest = CapabilityDescriptorDigest.of(descriptor);
+                var at = Instant.now();
+                var certification = new CapabilityCertification(scopedId(project.projectId(), "certification", key(reference)),
+                        reference, installed.digest(), descriptorDigest, Set.of(), Set.of(), host, at, Instant.MAX);
+                effects.add(new ActorRegistered(new Actor(executor, descriptor.description(), ActorType.CAPABILITY, Set.of(), true)));
+                effects.add(new com.walpro.autobuilder.kernel.event.capability.CapabilityRegistered(new RegisteredCapability(
+                        descriptor, installed.artifact(), installed.digest(), descriptorDigest, host, executor,
+                        CapabilityStatus.REGISTERED, Optional.empty())));
+                effects.add(new com.walpro.autobuilder.kernel.event.capability.CapabilityCertified(certification));
+                effects.add(new com.walpro.autobuilder.kernel.event.capability.CapabilityPromoted(new CapabilityPromotion(
+                        reference, certification.certificationId(), host, Set.of(),
+                        "Autobuilder's own evolution, installed with this build", at)));
+            }
+            appendBootstrapEvents(journal, snapshot.revision(), scopedId(project.projectId(), "command",
+                    "install-built-in:" + key(reference) + ":" + snapshot.revision()), effects);
+            return null;
+        });
+    }
+
+    /** The installed providers whose journal registration matches the code here, in order, then the built-in. */
+    private List<Selection> select(KernelSnapshot snapshot) throws IOException {
+        var now = Instant.now();
+        var selections = new ArrayList<Selection>();
+        for (var provider : providers) {
+            var paths = Set.copyOf(config.getWritablePaths().getOrDefault(key(provider.descriptor().reference()), List.of()));
+            if (!paths.isEmpty()) eligible(snapshot, provider, now, paths, false).ifPresent(selections::add);
         }
-        return Optional.empty();
+        if (builtIn != null) eligible(snapshot, builtIn, now, Set.of(), true).ifPresent(selections::add);
+        return selections;
+    }
+
+    private Optional<Selection> eligible(KernelSnapshot snapshot, CandidateCapability provider, Instant now,
+                                         Set<String> paths, boolean wholeProject) throws IOException {
+        var descriptor = provider.descriptor();
+        var reference = descriptor.reference();
+        var registered = snapshot.capabilities().get(reference);
+        if (registered == null || !registered.eligibleAt(now)
+                || !descriptor.provides().contains(AgentCapability.role("evolution"))
+                || !descriptor.contracts().contains(CandidateCapability.CONTRACT)
+                || !descriptor.requires().isEmpty()
+                || !descriptor.permissions().equals(Set.of(CandidateWrite.ARTIFACT_WRITE))
+                || !registered.descriptorDigest().equals(CapabilityDescriptorDigest.of(descriptor))) return Optional.empty();
+        var installed = implementation(provider);
+        if (!installed.artifact().equals(registered.implementation()) || !installed.digest().equals(registered.implementationDigest())) {
+            return Optional.empty();
+        }
+        return Optional.of(new Selection(provider, reference, registered, paths, wholeProject));
     }
 
     private Optional<Invocation> start(FileEventJournal journal, UUID projectId, GoalId goal, Selection selected) throws IOException {
@@ -250,10 +328,12 @@ public final class JournalCandidateCapabilities {
         var id = ExecutionAttemptId.random();
         var now = Instant.now();
         var expires = current.certification().orElseThrow().validUntil();
-        var deadline = now.plus(MAX_INVOCATION).isBefore(expires) ? now.plus(MAX_INVOCATION) : expires;
-        var scope = selected.paths().stream().map(path -> CandidateManifestCapture.artifactIdentity(projectId, path))
-                .collect(Collectors.toUnmodifiableSet());
-        var started = kernel.submit(new Start(metadata(kernel, projectId, now), id, goal, selected.reference(), scope, deadline),
+        var longest = now.plus(selected.provider().longestInvocation());
+        var deadline = longest.isBefore(expires) ? longest : expires;
+        WriteScope writable = selected.wholeProject() ? new WriteScope.WholeProject()
+                : new WriteScope.Artifacts(selected.paths().stream()
+                        .map(path -> CandidateManifestCapture.artifactIdentity(projectId, path)).collect(Collectors.toSet()));
+        var started = kernel.submit(new Start(metadata(kernel, projectId, now), id, goal, selected.reference(), writable, deadline),
                 new AuthorityContext(orchestrator, now, "adaptive-execution"));
         return started instanceof SubmissionResult.Committed ? Optional.of(new Invocation(id, orchestrator, deadline)) : Optional.empty();
     }
@@ -286,15 +366,16 @@ public final class JournalCandidateCapabilities {
         journal.appendAtomically(command, revision, events);
     }
 
-    private Optional<CycleContextData> propose(FileEventJournal journal, LegacyJournalView before,
-                                               Map<String, String> publishedInputs, CycleContextData input, String legacyGoal,
-                                               Invocation invocation, Selection selected, CandidateCapability.Changes proposed) throws IOException {
+    /** The journal proposal the changes became, under the attempt's grant; empty when the journal does not admit them. */
+    private Optional<UUID> admit(FileEventJournal journal, LegacyJournalView before,
+                                 Map<String, String> publishedInputs, CycleContextData input, String legacyGoal,
+                                 Invocation invocation, Selection selected, CandidateCapability.Changes proposed) throws IOException {
         var paths = new TreeSet<String>();
         for (var write : proposed.writes()) if (!paths.add(write.path())) return Optional.empty();
         if (!Collections.disjoint(paths, proposed.deletes())
                 || new HashSet<>(proposed.deletes()).size() != proposed.deletes().size()) return Optional.empty();
         paths.addAll(proposed.deletes());
-        if (paths.isEmpty() || !selected.paths().containsAll(paths)) {
+        if (paths.isEmpty() || !selected.wholeProject() && !selected.paths().containsAll(paths)) {
             log.info("Capability {} returned no candidate within its permitted paths", selected.reference());
             return Optional.empty();
         }
@@ -340,10 +421,7 @@ public final class JournalCandidateCapabilities {
         observations.writeObservation(directory.resolve(id.value() + ".json"),
                 new LegacyCandidateObserver.Observation(id.value(), current.projectId(), legacyGoal, input.lastAttemptId(),
                         at, bases, changes.orElseThrow(), null));
-        var outcome = new EvolutionOutcome(proposed.writes().stream()
-                .map(write -> new FileMutation(write.path(), write.content())).toList(),
-                proposed.deletes(), rationale, proposed.transcript() == null ? "" : proposed.transcript());
-        return Optional.of(input.withEvolutionOutcome(outcome).withKernelCandidateObservationId(id.value()));
+        return Optional.of(id.value());
     }
 
     private KernelSubmissionService runtime(FileEventJournal journal) {
@@ -368,6 +446,8 @@ public final class JournalCandidateCapabilities {
         if (result instanceof SubmissionResult.Denied denied) throw new IOException("Capability command refused: " + denied.rejection());
     }
 
-    private record Selection(CandidateCapability provider, CapabilityReference reference, RegisteredCapability registered, Set<String> paths) {}
+    /** A provider the journal lets run now: an installed one with its configured paths, or the built-in over the whole project. */
+    private record Selection(CandidateCapability provider, CapabilityReference reference, RegisteredCapability registered,
+                             Set<String> paths, boolean wholeProject) {}
     private record Invocation(ExecutionAttemptId id, ActorId orchestrator, Instant deadline) {}
 }

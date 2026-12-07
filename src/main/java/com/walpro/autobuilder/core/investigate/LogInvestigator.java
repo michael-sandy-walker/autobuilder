@@ -35,6 +35,11 @@ import java.util.regex.PatternSyntaxException;
 public class LogInvestigator {
 
     public static final int DEFAULT_PROBES = 8;
+
+    /** The most model asks an investigation with {@code probes} probes and no objections makes: each probe and the answer. */
+    public static int mostAsks(int probes) {
+        return probes + 1;
+    }
     static final int MAX_MATCHES = 25;
     static final int MAX_READ_LINES = 60;
     static final int MAX_LINE_CHARS = 300;

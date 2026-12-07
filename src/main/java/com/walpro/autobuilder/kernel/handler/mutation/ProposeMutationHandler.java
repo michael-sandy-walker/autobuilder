@@ -54,8 +54,7 @@ public final class ProposeMutationHandler implements CommandHandler<ProposeMutat
                 return Rejected.of(RejectionCode.ATTEMPT_SCOPE_MISMATCH);
             }
             var changes = command.changeSet().changes();
-            if (changes.stream().anyMatch(change -> !grant.scope().contains(
-                    CapabilityExecutionHandlers.artifactResource(change.artifactId())) || switch (change) {
+            if (changes.stream().anyMatch(change -> !CandidateWrite.permits(grant.scope(), change.artifactId()) || switch (change) {
                 case ArtifactCreation creation -> !creation.candidate().createdBy().equals(context.actor());
                 case ArtifactModification modification -> !modification.candidate().createdBy().equals(context.actor());
                 default -> false;

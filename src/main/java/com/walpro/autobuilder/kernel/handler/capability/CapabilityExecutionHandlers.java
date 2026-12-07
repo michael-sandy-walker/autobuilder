@@ -9,6 +9,7 @@ import com.walpro.autobuilder.kernel.decision.*;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
 import com.walpro.autobuilder.kernel.domain.authority.*;
 import com.walpro.autobuilder.kernel.domain.capability.CandidateWrite;
+import com.walpro.autobuilder.kernel.domain.capability.WriteScope;
 import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttempt;
 import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
 import com.walpro.autobuilder.kernel.domain.execution.ExecutionStatus;
@@ -38,9 +39,6 @@ public final class CapabilityExecutionHandlers {
         return new ResourceReference("goal", goalId.value().toString());
     }
 
-    public static ResourceReference artifactResource(ArtifactId id) {
-        return new ResourceReference(CandidateWrite.ARTIFACT_WRITE.resourceType(), id.value().toString());
-    }
 
     private static ResourceReference attemptResource(ExecutionAttemptId id) {
         return new ResourceReference("execution-attempt", id.value().toString());
@@ -78,14 +76,18 @@ public final class CapabilityExecutionHandlers {
                 return Rejected.of(RejectionCode.INVALID_COMMAND, "Invalid capability attempt or deadline");
             }
             var executor = snapshot.actors().get(registered.executor());
-            if (executor == null || !executor.active() || command.writableArtifacts().isEmpty()
+            if (executor == null || !executor.active() || command.writable() == null
+                    || command.writable() instanceof WriteScope.Artifacts listed && listed.ids().isEmpty()
                     || !registered.descriptor().permissions().equals(java.util.Set.of(CandidateWrite.ARTIFACT_WRITE))) {
                 return Rejected.of(RejectionCode.INSUFFICIENT_AUTHORITY, "Cannot grant the capability's requested scope");
             }
             var attempt = new ExecutionAttempt(command.attemptId(), Optional.empty(), command.goalId(), command.capability(),
                     executor.id(), ExecutionStatus.REQUESTED, now, Optional.empty(), Optional.empty());
-            var resources = command.writableArtifacts().stream().map(CapabilityExecutionHandlers::artifactResource)
-                    .collect(Collectors.toSet());
+            var resources = switch (command.writable()) {
+                case WriteScope.Artifacts listed -> listed.ids().stream().map(CandidateWrite::artifact)
+                        .collect(Collectors.toSet());
+                case WriteScope.WholeProject whole -> new java.util.HashSet<>(java.util.Set.of(CandidateWrite.WHOLE_PROJECT));
+            };
             resources.add(attemptResource(attempt.id()));
             var grant = new AuthorityGrant(grantId, executor.id(), context.actor(), CandidateWrite.PROPOSE,
                     new ResourceScope(resources), now, command.deadline());

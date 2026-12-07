@@ -2,6 +2,13 @@ package com.walpro.autobuilder.capability.adapter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.evolution.EvolutionAgent;
+import com.walpro.autobuilder.agent.evolution.BuiltInEvolution;
+import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
+import com.walpro.autobuilder.agent.shared.LLMResponseResult;
+import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.core.build.PackageConsolidationService;
+import com.walpro.autobuilder.kernel.domain.authority.GrantId;
 import com.walpro.autobuilder.agent.evolution.EvolutionScript;
 import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
@@ -76,6 +83,8 @@ import static org.mockito.Mockito.when;
 
 class JournalCandidateCapabilitiesTest {
     @TempDir Path directory;
+    /** The operator the last {@link #promoted} provider was promoted by. */
+    private ActorId operator;
 
     @ParameterizedTest(name = "candidate contract version {0}")
     @ValueSource(strings = {"1", "2"})
@@ -253,12 +262,85 @@ class JournalCandidateCapabilitiesTest {
         assertThat(directory.resolve("output/Helper.txt")).hasContent("helper");
     }
 
+    /**
+     * T4-ME, evolution role: the built-in is installed by the host and asked last; the same scripted edit from it and
+     * from an installed provider is recorded with the same base revision and bytes, each under its own attempt, executor
+     * and write scope.
+     */
+    @Test
+    void theBuiltInRecordsTheSameEditLikeAnInstalledProvider_underItsOwnAttemptAndAWholeProjectScope() throws Exception {
+        var files = new FileService(directory.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "baseline");
+        var root = new GoalEntity("root", "Maintain a ledger", "system", GoalType.GOAL, null);
+        var kernel = legacyKernel(files);
+        kernel.open(root.getId(), root.getDescription(), List.of(root));
+        var observations = new LegacyCandidateObserver(files);
+        ReflectionTestUtils.setField(observations, "projectKernel", kernel);
+        var provider = new Writer(CandidateCapability.CONTRACT.input().version());
+        var builtIn = scriptedBuiltIn("Ledger.txt", "from provider");
+        var installed = promoted(kernel, observations, provider);
+        var runtime = new JournalCandidateCapabilities(kernel, observations, new CapabilityExecutionProperties() {{
+            setWritablePaths(Map.of("test:ledger-writer@1", List.of("Ledger.txt")));
+        }}, List.of(provider, builtIn), builtIn);
+        var script = new EvolutionScript();
+        var agent = new EvolutionAgent(script.briefing, builtIn, script.registrar, script.graph,
+                new MutationApplier(files, mock(MutationSnapshotService.class)), mock(FingerprintService.class),
+                mock(ProjectDiffService.class), mock(EvolutionGraphService.class), mock(EvaluationGraphFacade.class),
+                mock(GoalPlannerService.class), new PromptTokenBudget());
+        ReflectionTestUtils.setField(agent, "candidateCapabilities", runtime);
+
+        var byInstalled = agent.execute(cycle("cycle-installed")).kernelCandidateObservationId();
+        assertThat(provider.calls).isEqualTo(1);
+        var builtInReference = builtIn.descriptor().reference();
+        var registration = kernel.view().state().capabilities().get(builtInReference);
+        assertThat(registration.eligibleAt(Instant.now())).as("the host installed its own built-in").isTrue();
+
+        submit(installed, kernel, operator, metadata -> new Revoke(metadata,
+                provider.descriptor().reference(), "make way for the built-in"));
+        var byBuiltIn = agent.execute(cycle("cycle-built-in")).kernelCandidateObservationId();
+        assertThat(provider.calls).isEqualTo(1);
+        long revision = installed.journalRevision();
+        agent.execute(cycle("cycle-again"));
+        assertThat(kernel.view().state().capabilities().values().stream()
+                .filter(c -> c.descriptor().reference().id().equals(builtInReference.id()))).hasSize(1);
+
+        var state = legacyKernel(files).view().state();
+        var first = state.mutations().get(new MutationId(byInstalled));
+        var second = state.mutations().get(new MutationId(byBuiltIn));
+        var a = (ArtifactModification) first.proposal().changeSet().changes().getFirst();
+        var b = (ArtifactModification) second.proposal().changeSet().changes().getFirst();
+        assertThat(b.base()).as("same base revision").isEqualTo(a.base());
+        assertThat(b.candidate().content().digest()).as("same bytes").isEqualTo(a.candidate().content().digest());
+        var attemptA = state.attempts().get(first.proposal().attemptId());
+        var attemptB = state.attempts().get(second.proposal().attemptId());
+        assertThat(attemptA.capability()).isEqualTo(provider.descriptor().reference());
+        assertThat(attemptB.capability()).isEqualTo(builtInReference);
+        assertThat(second.proposal().proposer()).isEqualTo(registration.executor()).isNotEqualTo(first.proposal().proposer());
+        assertThat(attemptB.goalId()).isEqualTo(attemptA.goalId());
+        assertThat(state.authorityGrants().get(new GrantId(attemptA.id().value())).scope().resources())
+                .contains(CandidateWrite.artifact(a.artifactId())).doesNotContain(CandidateWrite.WHOLE_PROJECT);
+        assertThat(state.authorityGrants().get(new GrantId(attemptB.id().value())).scope().resources())
+                .contains(CandidateWrite.WHOLE_PROJECT);
+        assertThat(revision).isPositive();
+    }
+
+    private static BuiltInEvolution scriptedBuiltIn(String path, String content) {
+        var invoker = mock(LLMAgentProtocolInvoker.class);
+        when(invoker.callWithValidation(any(), any(), any(), any(), any(), any(), any())).thenReturn(LLMResponseResult.success(
+                new EvolutionOutcome(List.of(new FileMutation(path, content)), List.of(), "scripted edit", "#raw"), "#raw"));
+        var consolidation = mock(PackageConsolidationService.class);
+        when(consolidation.consolidate(any(), any(), any())).thenAnswer(inv -> inv.getArgument(0));
+        var client = mock(LLMClient.class);
+        when(client.longestAsk()).thenReturn(java.time.Duration.ofMinutes(1));
+        return new BuiltInEvolution(client, invoker, consolidation, new PromptTokenBudget());
+    }
+
     private JournalCandidateCapabilities promoted(LegacyProjectKernel kernel, LegacyCandidateObserver observations,
                                                   Writer provider) throws Exception {
         var reference = provider.descriptor().reference();
         var developer = ActorId.random();
         var tester = ActorId.random();
-        var operator = ActorId.random();
+        operator = ActorId.random();
         var config = new CapabilityExecutionProperties();
         config.setWritablePaths(Map.of("test:ledger-writer@1", List.of("Ledger.txt")));
         config.setGovernance(Map.of("test:ledger-writer@1", List.of(

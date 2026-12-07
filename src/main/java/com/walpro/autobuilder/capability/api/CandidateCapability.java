@@ -14,6 +14,14 @@ import java.util.Set;
  * observed. Version 2 adds the evidence sections and the three kinds of answer.
  */
 public interface CandidateCapability extends Capability<CandidateCapability.Request, CandidateCapability.Answer> {
+    /**
+     * The longest one {@link #execute} may take, as the provider states it; the host gives its attempt this long before
+     * a proposal is refused. Two minutes unless the provider says otherwise.
+     */
+    default java.time.Duration longestInvocation() {
+        return java.time.Duration.ofMinutes(2);
+    }
+
     CapabilityContract CONTRACT = new CapabilityContract(
             new ContractReference(ContractId.of("3e396eaa-98bb-44af-9f8c-f2a8ca5ce19a"), new ContractVersion("2")),
             new ContractReference(ContractId.of("75f8fd80-946f-4fa2-af27-26bf3f0b133b"), new ContractVersion("2")));

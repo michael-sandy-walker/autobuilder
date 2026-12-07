@@ -30,6 +30,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.walpro.autobuilder.capability.adapter.JournalCandidateCapabilities;
 import com.walpro.autobuilder.capability.api.CandidateCapability;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.ResourceBudget;
@@ -82,7 +83,7 @@ public class EvolutionAgent implements ExecutionAgent {
     private LegacyCandidateObserver kernelCandidateObserver;
 
     @Autowired(required = false)
-    private com.walpro.autobuilder.capability.adapter.JournalCandidateCapabilities candidateCapabilities;
+    private JournalCandidateCapabilities candidateCapabilities;
 
     @Override
     public CycleContextData execute(CycleContextData context) {
@@ -142,12 +143,21 @@ public class EvolutionAgent implements ExecutionAgent {
                 CompileDiagnosticPromptBlock.evaluate(context, promptTokenBudget.promptHeadroomTokens());
 
         var request = briefing.brief(context, divergent);
-        var proposed = candidateCapabilities == null
-                ? java.util.Optional.<CycleContextData>empty() : candidateCapabilities.propose(context, request);
-        if (proposed.isPresent()) {
-            context = proposed.orElseThrow();
-        } else {
-            context = context.withEvolutionOutcome(askBuiltIn(context, request));
+        java.util.Optional<JournalCandidateCapabilities.Answered> answered = java.util.Optional.empty();
+        if (candidateCapabilities != null) {
+            try {
+                answered = candidateCapabilities.propose(context, request);
+            } catch (IOException | RuntimeException e) {
+                log.warn("Evolution: the provider path failed ({}); asking the built-in directly", e.toString());
+            }
+        }
+        var asked = context;
+        var answer = answered.map(JournalCandidateCapabilities.Answered::answer).orElseGet(() -> askBuiltIn(asked, request));
+        context = context.withEvolutionOutcome(outcomeOf(answer, divergent))
+                .withKernelCandidateObservationId(answered.map(JournalCandidateCapabilities.Answered::observation).orElse(null));
+        if (!(answer instanceof CandidateCapability.Unusable)) {
+            evolutionActionRegistrar.registerEvolution("StaticEvolutionAgent", context, context.evolutionOutcome());
+            evolutionGraphFacade.recordEvolution(context, context.evolutionOutcome());
         }
 
         context = applyCompileDiagnosticSteering(context, steering);
@@ -264,19 +274,22 @@ public class EvolutionAgent implements ExecutionAgent {
         return context.withLastEvolutionOutcome(outcome); // TODO: should withMerged(!changed) be added here?
     }
 
-    /** The built-in's answer as the outcome the loop reads; an answer it gave is recorded in the graph. */
-    private EvolutionOutcome askBuiltIn(CycleContextData context, CandidateCapability.Request request) {
+    /** The built-in asked directly, outside the journal: no journal for this cycle's goal, or the provider path failed. */
+    private CandidateCapability.Answer askBuiltIn(CycleContextData context, CandidateCapability.Request request) {
         var invocation = new ExecutionContext(InvocationId.random(),
                 new ExecutionAttemptId(UUID.nameUUIDFromBytes(("attempt:" + context.lastAttemptId()).getBytes(UTF_8))),
                 null, new ActorId(UUID.nameUUIDFromBytes("agent:autobuilder:evolution".getBytes(UTF_8))), Instant.MAX,
                 new ResourceBudget(Duration.ofSeconds(Long.MAX_VALUE), Long.MAX_VALUE, Long.MAX_VALUE));
-        var answer = switch (builtInEvolution.execute(request, invocation)) {
+        return switch (builtInEvolution.execute(request, invocation)) {
             case CapabilityResult.Success<CandidateCapability.Answer> success -> success.output();
             case CapabilityResult.Failure<CandidateCapability.Answer> failure -> throw new IllegalStateException(
                     "Built-in evolution failed: " + failure.explanation());
         };
-        boolean divergent = request.divergent();
-        var outcome = switch (answer) {
+    }
+
+    /** A provider's answer as the outcome the loop reads. */
+    private static EvolutionOutcome outcomeOf(CandidateCapability.Answer answer, boolean divergent) {
+        return switch (answer) {
             case CandidateCapability.Changes changes -> new EvolutionOutcome(changes.writes().stream()
                     .map(write -> new FileMutation(write.path(), write.content())).toList(),
                     changes.deletes(), changes.rationale(), changes.transcript(), divergent, false);
@@ -285,11 +298,6 @@ public class EvolutionAgent implements ExecutionAgent {
             case CandidateCapability.Unusable unusable -> new EvolutionOutcome(List.of(), List.of(),
                     EvolutionOutcome.INVALID_PREFIX + unusable.reason(), unusable.transcript(), divergent);
         };
-        if (!(answer instanceof CandidateCapability.Unusable)) {
-            evolutionActionRegistrar.registerEvolution("StaticEvolutionAgent", context, outcome);
-            evolutionGraphFacade.recordEvolution(context, outcome);
-        }
-        return outcome;
     }
 
     private void logEvolution(String prefix, CycleContextData context) {

@@ -102,7 +102,7 @@ class CapabilityLifecycleCommandsTest {
         var allowed = ArtifactId.random();
         var blocked = ArtifactId.random();
         var deadline = now.plusSeconds(60);
-        Function<CommandMetadata, KernelCommand> start = metadata -> new Start(metadata, attempt, goalId, reference, Set.of(allowed), deadline);
+        Function<CommandMetadata, KernelCommand> start = metadata -> new Start(metadata, attempt, goalId, reference, new WriteScope.Artifacts(Set.of(allowed)), deadline);
         assertThat(submit(kernel, developer, metadata -> new Register(metadata, descriptor, implementation, digest)))
                 .isInstanceOf(SubmissionResult.Committed.class);
         assertThat(submit(kernel, strategy, start)).isInstanceOf(SubmissionResult.Denied.class);
@@ -128,8 +128,17 @@ class CapabilityLifecycleCommandsTest {
             assertThat(mutation.proposal().proposer()).isEqualTo(executor);
         });
         var another = ExecutionAttemptId.random();
-        assertThat(submit(replayed, strategy, metadata -> new Start(metadata, another, goalId, reference, Set.of(allowed), deadline)))
+        assertThat(submit(replayed, strategy, metadata -> new Start(metadata, another, goalId, reference, new WriteScope.Artifacts(Set.of(allowed)), deadline)))
                 .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(propose(replayed, executor, another, blocked)).as("a listed scope refuses an unlisted artifact")
+                .isInstanceOf(SubmissionResult.Denied.class);
+        var whole = ExecutionAttemptId.random();
+        assertThat(submit(replayed, strategy, metadata -> new Start(metadata, whole, goalId, reference,
+                new WriteScope.WholeProject(), deadline))).isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(propose(replayed, executor, whole, blocked)).as("a whole-project scope admits any artifact")
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(propose(replayed, operator, whole, ArtifactId.random())).as("but only from the capability's executor")
+                .isInstanceOf(SubmissionResult.Denied.class);
         assertThat(submit(replayed, operator, metadata -> new Revoke(metadata, reference, "Withdraw writer")))
                 .isInstanceOf(SubmissionResult.Committed.class);
         assertThat(propose(replayed, executor, another, allowed)).isInstanceOf(SubmissionResult.Denied.class);

@@ -17,6 +17,11 @@ public class LLMAgentProtocolInvoker {
 
     static final int MAX_ATTEMPTS = 2;
 
+    /** The most model asks one {@code callWithValidation} makes: every attempt, and the exchange a question adds. */
+    public static int mostAsks(boolean consulting) {
+        return MAX_ATTEMPTS + (consulting ? 1 : 0);
+    }
+
     /** T5-BO: optional, so narrow unit tests need not wire it. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviourLogger;

@@ -26,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -1251,6 +1252,27 @@ class CycleExecutorTest {
         cycleExecutor.runCycle(baseContext("cycle-1"));
 
         verify(blockerSubgoalInjector).clearEntryPointBuildFixSubgoals(any());
+    }
+
+    /**
+     * T1-HM: the entry-point scans read the tree as merged. Run 2026-12-07_22-42-00 merged the entry point and closed
+     * its subgoal in one cycle; the raising scan, handed the cycle's starting files, saw no main and reopened it.
+     */
+    @Test
+    void theEntryPointScansReadTheTreeAsMergedNotTheCyclesStartingView() {
+        stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
+        stubIdentityPipeline();
+        cycleExecutor.setBlockerSubgoalInjector(blockerSubgoalInjector);
+        Map<String, String> atStart = Map.of("src/main/java/a/Book.java", "package a; public class Book {}");
+        Map<String, String> merged = Map.of(
+                "src/main/java/a/Book.java", "package a; public class Book {}",
+                "src/main/java/a/App.java", "package a; public class App { public static void main(String[] args) {} }");
+        when(goalPlannerService.outputNow()).thenReturn(merged);
+
+        cycleExecutor.runCycle(baseContext("cycle-1").withPreviousOutput(atStart));
+
+        verify(goalPlannerService).requireEntryPointNow(merged);
+        verify(blockerSubgoalInjector).clearEntryPointBuildFixSubgoals(merged);
     }
 
     /**

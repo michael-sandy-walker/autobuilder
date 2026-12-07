@@ -261,7 +261,11 @@ public class CycleExecutor implements CheckpointableState {
         // the sources already in memory (no build, no boot) and injects the SAME requirement T4-CV
         // owns, just earlier. Idempotent and self-gating: silent unless the specification calls for
         // a runnable artifact and no entry point exists.
-        goalPlannerService.requireEntryPointNow(context.previousOutput());
+        // T1-HM: both directions read the tree as merged, not the cycle's starting view: in the cycle that merged the
+        // entry point, the starting view had none, the requirement was raised again and reopened the subgoal just
+        // closed for it (run 2026-12-07_22-42-00).
+        java.util.Map<String, String> treeNow = goalPlannerService.outputNow();
+        goalPlannerService.requireEntryPointNow(treeNow);
         // T4-DW: the same scan in the retiring direction, on the same cycle and the same
         // inputs. An entry-point requirement that the sources now satisfy is not work; it is
         // an ACTIVE leaf, and one of those is enough to make autoCompleteRootIfSatisfied
@@ -269,7 +273,7 @@ public class CycleExecutor implements CheckpointableState {
         // and the retirement in one place, so neither can be routed to an edge the other
         // never reaches.
         if (blockerSubgoalInjector != null) {
-            blockerSubgoalInjector.clearEntryPointBuildFixSubgoals(context.previousOutput());
+            blockerSubgoalInjector.clearEntryPointBuildFixSubgoals(treeNow);
         }
 
         // T2-FK: the same routing problem as T4-CZ above, one step later in the artifact's life.

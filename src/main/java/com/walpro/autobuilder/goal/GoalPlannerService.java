@@ -4104,7 +4104,7 @@ public class GoalPlannerService {
      * back and an accepted one merged, so the tree on disk is the tree as merged. Falls back to the cycle's view when
      * the tree cannot be read (or reads empty).
      */
-    Map<String, String> outputNow() {
+    public Map<String, String> outputNow() {
         Map<String, String> atStart = currentCycleContext != null ? currentCycleContext.previousOutput() : null;
         try {
             Map<String, String> now = fileService.readFolderContentsResolved(fileService.resolveSecurePath("output"));

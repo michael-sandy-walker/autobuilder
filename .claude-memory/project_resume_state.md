@@ -13,10 +13,11 @@ metadata:
 
 ## 2026-12-07 (Opus 5.5, second session of 2026-12-07) -- T4-ME EVOLUTION ROLE: BUILT-IN IS A CandidateCapability (REQUEST SIDE); REPAIRS ARE THEIR OWN PROPOSAL -- START HERE
 
-- **Branch `kernel-model`.** Code head `2a9ab7a7`; notes `5234a386`. Last full suite: 5,079 tests, 0 failures, 32 skipped. No run live.
+- **Branch `kernel-model`.** Code head `b392221e`; notes `681f2b38`. Last full suite: 5,080 tests, 0 failures, 32 skipped. No run live.
 - **Built (T4-ME, evolution role):** `c20cac18` a repaired candidate is the repair's own proposal (author `compile-repair`, parent attempt = the original's); `3289b0d7` problem keywords print sorted (prompts differed between JVMs) + `EvolutionPromptCorpusCheck`; `2a9ab7a7` contract v2 with evidence sections, `EvolutionLLMAdapter` split into `EvolutionBriefing` (host) and `BuiltInEvolution` (provider), prompts byte-identical over 1,598 comparisons.
 - **User decisions:** unused kernel prototypes stay migration targets -- "let's make an installed provider in the future", never "there is none" ([[feedback-kernel-prototypes-are-targets]], dated line); the built-in evolution is the initial installed provider; evidence travels as named text sections (not typed API records); repairs are their own proposal.
-- **NEXT: T4-ME step 2**, proposed on the ticket and NOT yet confirmed by the user: host records the built-in as installed (version = class digest), a kernel grant to any project file, a per-capability invocation limit. Ask before building. A field run is owed after step 2 (journal records change on every cycle with fixes, since `c20cac18`).
+- **Step 2 built (`b392221e`, suite 5,080 / 0):** the host installs the built-in (version = class digest) with a whole-project write scope; time limit = `longestInvocation()`, the built-in's derived from the model settings (about 13.5 h today: honest, never binding). `EvolutionAgent` falls back to asking the built-in directly when the provider path fails.
+- **NEXT:** a short field run under fenced publication (none has happened since T4-KL; the journal records change every cycle) -- the user's go first; then retire `LegacyCandidateObserver.observe` for evolution. Open question from the user: agents vs capabilities -- the architecture doc says agents become compositions of capabilities; `EvolutionAgent`'s coordinator logic should dissolve into the strategy (T4-MF); offered to note that on T4-ME/T4-MF, not yet done.
 - **Instrument note:** the prompt baseline is not committed (data/ is untracked); record a new one with `-Devolution.prompt.corpus=$PWD/data -Devolution.prompt.record=<file>` before changing prompt code.
 
 ## 2026-12-07 (Opus 5.5, session of 2026-12-07) -- T4-MD CLOSED (SLICES 18-26); NUDGE WATCHERS NO LONGER PILE UP

@@ -170,3 +170,13 @@ behaviour change with no measured benefit, and some findings are false (T1-GW's 
   per-run file (e.g. `logs/prompts.ndjson`: role, cycle, digest, text) and keep one line per call
   in the main log (role, prompt digest, size, duration); move the readers to the new file in the
   same change.
+
+## `GoalPlannerService` -- `src/main/java/com/walpro/autobuilder/goal/GoalPlannerService.java`
+
+- 2026-12-07 -- `getCurrentSubGoal()` is a getter that can close the root: with no current subgoal, an ACTIVE root
+  and nothing remaining, it falls through to `autoCompleteRootIfSatisfied()`. `landIntent` called it just after
+  reopening a finished root, so the root closed again on its old evidence before the new goal existed (a spurious
+  `GoalFulfilled` and a second REOPENED in the journal; found by T4-MD slice 19's input test, fixed there by
+  reading the current subgoal first). Any other caller that reopens and then reads the pointer can do the same.
+  Suggested: split the read from the recovery (pointer repair and root closure become an explicit step the cycle
+  calls), when T4-MD remaining item 6 or the selection work next touches the pointer.

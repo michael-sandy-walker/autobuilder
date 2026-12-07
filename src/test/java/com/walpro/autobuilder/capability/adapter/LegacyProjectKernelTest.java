@@ -578,6 +578,143 @@ class LegacyProjectKernelTest {
                 loans, follow, com.walpro.autobuilder.kernel.domain.goal.GoalRelationshipType.REFINES));
     }
 
+    @Test
+    void theRootClosesThroughTheNormalCompletionCallWhenItsLastChildCloses() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var planner = ledgerWithTwoChildren(files, kernel);
+
+        planner.applyGoalProgress("debits", GoalProgressState.FULFILLED, "debit observed");
+        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(kernelStatus("root")).isEqualTo(GoalStatus.ACTIVE);
+
+        planner.applyGoalProgress("credits", GoalProgressState.FULFILLED, "credit observed");
+
+        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(planner.getRootGoal().getResolution()).contains("closure ledger clear");
+        assertThat(kernelStatus("root")).isEqualTo(GoalStatus.FULFILLED);
+        assertThat(fulfillmentsOf(kernel, "root")).isEqualTo(1);
+    }
+
+    @Test
+    void aChangedSpecificationReopensTheClosedRootAtTheCycleBoundary() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var planner = ledgerWithTwoChildren(files, kernel);
+        planner.applyGoalProgress("debits", GoalProgressState.FULFILLED, "debit observed");
+        planner.applyGoalProgress("credits", GoalProgressState.FULFILLED, "credit observed");
+        assertThat(kernelStatus("root")).isEqualTo(GoalStatus.FULFILLED);
+
+        // The operator rewords the root, as GoalExplorerService.updateDescription does; the cycle boundary publishes it.
+        var root = planner.getRootGoal();
+        root.setDescription("Keep a balanced ledger in two currencies");
+        planner.saveGoalMetadata(root);
+        planner.publishGoalDefinitions();
+        planner.recoverJournalGoals();
+
+        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(kernelStatus("root")).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(newKernel().view().state().goals().get(kernelId("root")).specification().objective())
+                .isEqualTo("Keep a balanced ledger in two currencies");
+    }
+
+    @Test
+    void projectInputReopensTheClosedRootAndItsWorkClosesItAgain() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var planner = ledgerWithTwoChildren(files, kernel);
+        planner.applyGoalProgress("debits", GoalProgressState.FULFILLED, "debit observed");
+        planner.applyGoalProgress("credits", GoalProgressState.FULFILLED, "credit observed");
+        assertThat(kernelStatus("root")).isEqualTo(GoalStatus.FULFILLED);
+
+        var landed = planner.landIntent("input-1", "Export the ledger as CSV", List.of("Writes ledger.csv"));
+
+        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(kernelStatus("root")).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(kernelStatus(landed)).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(dispositionsOf(kernel, "root")).containsExactly(GoalDispositionRecorded.Kind.REOPENED);
+
+        planner.applyGoalProgress(landed, GoalProgressState.FULFILLED, "csv written");
+        assertThat(kernelStatus(landed)).isEqualTo(GoalStatus.FULFILLED);
+        assertThat(kernelStatus("root")).isEqualTo(GoalStatus.FULFILLED);
+        assertThat(fulfillmentsOf(kernel, "root")).isEqualTo(2);
+
+        // Decided work reopens it the same way.
+        var decided = planner.addDecidedWork("Reject a negative amount", "input-2");
+        assertThat(kernelStatus("root")).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(kernelStatus(decided)).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(dispositionsOf(kernel, "root")).containsExactly(
+                GoalDispositionRecorded.Kind.REOPENED, GoalDispositionRecorded.Kind.REOPENED);
+    }
+
+    @Test
+    void aResumedLineageRecoversTheJournalsStatusesRegroundsActiveWorkAndClosesFromThere() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var planner = ledgerWithTwoChildren(files, kernel);
+        planner.applyGoalProgress("debits", GoalProgressState.FULFILLED, "debit observed");
+        planner.saveCriteriaPassStatus("credits", Map.of(1, true));
+        planner.saveCriteriaFailStreak("credits", Map.of(1, 3));
+
+        // A new process: the resume of a kernel lineage in AutobuilderService.performStart.
+        var resumed = planner(files, goalCommands(newKernel()));
+        resumed.publishGoalDefinitions();
+        resumed.recoverJournalGoals();
+        new com.walpro.autobuilder.goal.ResumeRegrounding(resumed).reground("Resumed kernel lineage");
+
+        assertThat(resumed.getGoalById("debits").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(resumed.getGoalById("credits").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(resumed.getCriteriaPassStatus(resumed.getGoalById("credits"))).isEmpty();
+        assertThat(resumed.getCriteriaFailStreak(resumed.getGoalById("credits"))).isEmpty();
+        assertThat(dispositionsOf(kernel, "credits")).containsExactly(GoalDispositionRecorded.Kind.REGROUNDED);
+        assertThat(dispositionsOf(kernel, "debits")).isEmpty();
+
+        resumed.applyGoalProgress("credits", GoalProgressState.FULFILLED, "credit observed");
+        assertThat(resumed.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(kernelStatus("root")).isEqualTo(GoalStatus.FULFILLED);
+        assertThat(fulfillmentsOf(kernel, "debits")).isEqualTo(1);
+    }
+
+    /** A root with two children, each with one criterion, the first current, and the journal opened on them. */
+    private GoalPlannerService ledgerWithTwoChildren(FileService files, LegacyProjectKernel kernel) throws Exception {
+        var planner = planner(files, goalCommands(kernel));
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        planner.addSubGoal("debits", "Record debits", true, "root");
+        planner.addSubGoal("credits", "Record credits", false, "root");
+        planner.setAcceptanceCriteria("debits", List.of("Records a debit"));
+        planner.setAcceptanceCriteria("credits", List.of("Records a credit"));
+        kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
+        return planner;
+    }
+
+    private GoalId kernelId(String plannerId) throws Exception {
+        return com.walpro.autobuilder.goal.GoalEntityMapping.goalId(newKernel().view().projectId(), plannerId);
+    }
+
+    /** The goal's status as a fresh replay of the journal has it. */
+    private GoalStatus kernelStatus(String plannerId) throws Exception {
+        return newKernel().view().state().goals().get(kernelId(plannerId)).status();
+    }
+
+    private long fulfillmentsOf(LegacyProjectKernel kernel, String plannerId) throws Exception {
+        var id = kernelId(plannerId);
+        return kernel.journal().readAfter(0, 10_000).stream().map(EventEnvelope::payload)
+                .filter(com.walpro.autobuilder.kernel.event.goal.GoalFulfilled.class::isInstance)
+                .map(com.walpro.autobuilder.kernel.event.goal.GoalFulfilled.class::cast)
+                .filter(fulfilled -> fulfilled.fulfillment().goalId().equals(id)).count();
+    }
+
+    private List<GoalDispositionRecorded.Kind> dispositionsOf(LegacyProjectKernel kernel, String plannerId) throws Exception {
+        var id = kernelId(plannerId);
+        return kernel.journal().readAfter(0, 10_000).stream().map(EventEnvelope::payload)
+                .filter(GoalDispositionRecorded.class::isInstance).map(GoalDispositionRecorded.class::cast)
+                .filter(disposition -> disposition.goalId().equals(id)).map(GoalDispositionRecorded::kind).toList();
+    }
+
     private static com.walpro.autobuilder.goal.GoalLifecycleCommands goalCommands(LegacyProjectKernel kernel) {
         return new com.walpro.autobuilder.goal.GoalLifecycleCommands(new KernelProjectJournal(kernel));
     }

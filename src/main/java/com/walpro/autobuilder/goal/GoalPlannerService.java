@@ -306,6 +306,9 @@ public class GoalPlannerService {
      * @return the id of the goal the intent landed as
      */
     public String landIntent(String inputId, String intent, List<String> criteria) {
+        // Read before the root reopens: with no current subgoal the getter runs root closure, which would close the
+        // just-reopened root again on its old evidence before the new goal exists.
+        GoalEntity current = getCurrentSubGoal();
         GoalEntity root = getRootGoal();
         if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
             if (!recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New project input")) {
@@ -319,7 +322,6 @@ public class GoalPlannerService {
         unanswerableAtClosure = null;
         String id = "goal-" + java.util.UUID.randomUUID();
         // Work under way finishes first: a half-made change is not landed over, and the planner reaches this goal next.
-        GoalEntity current = getCurrentSubGoal();
         addSubGoal(id, intent, current == null || current.getStatus() != GoalStatus.ACTIVE, rootGoalId, "planner", null);
         setGoalMetadataString(id, "inputId", inputId);
         if (!criteria.isEmpty()) setAcceptanceCriteria(id, criteria);

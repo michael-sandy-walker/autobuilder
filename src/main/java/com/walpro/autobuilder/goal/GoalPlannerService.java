@@ -3251,7 +3251,7 @@ public class GoalPlannerService {
         try {
             for (var published : journalGoals.committedGoals(goalMap.values())) {
                 GoalEntity goal = goalMap.get(published.source());
-                if (goal != null && applyPublishedGoalStatus(goal, published)) goalGraphService.save(goal);
+                if (goal != null && GoalEntityMapping.applyCommittedStatus(goal, published)) goalGraphService.save(goal);
             }
         } catch (IOException e) {
             throw new java.io.UncheckedIOException(e);
@@ -3299,10 +3299,9 @@ public class GoalPlannerService {
     /** Sets the goal's status, timestamps and resolution from the journal, as recovery does after a restart. */
     private void projectJournalStatus(GoalEntity goal) {
         try {
-            var published = journalGoals.committedGoals(goalMap.values()).stream()
-                    .filter(candidate -> candidate.source().equals(goal.getId())).findFirst()
+            var published = journalGoals.committedGoal(goal.getId(), goalMap.values())
                     .orElseThrow(() -> new IllegalStateException("Goal " + goal.getId() + " is missing from the journal"));
-            applyPublishedGoalStatus(goal, published);
+            GoalEntityMapping.applyCommittedStatus(goal, published);
         } catch (IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
@@ -3330,7 +3329,7 @@ public class GoalPlannerService {
                 goalMap.put(published.source(), goal);
                 pendingGoalGraphProjections.add(published.source());
             }
-            if (applyPublishedGoalStatus(goal, published)) pendingGoalGraphProjections.add(published.source());
+            if (GoalEntityMapping.applyCommittedStatus(goal, published)) pendingGoalGraphProjections.add(published.source());
         }
 
         boolean changed = !pendingGoalGraphProjections.isEmpty();
@@ -3348,26 +3347,6 @@ public class GoalPlannerService {
         }
         if (changed) persist();
         pendingGoalGraphProjections.clear();
-    }
-
-    private boolean applyPublishedGoalStatus(GoalEntity goal, GoalLifecycleCommands.CommittedGoal published) {
-        var status = published.status();
-        if (published.decidedAt() == null && goal.getStatus() == status) return false;
-        var terminalAt = published.decidedAt() != null ? published.decidedAt() : Instant.now();
-        var completed = status == GoalStatus.COMPLETED ? terminalAt : null;
-        var givenUp = status == GoalStatus.SUBSUMED || status == GoalStatus.GIVEN_UP ? terminalAt : null;
-        var rationale = status == GoalStatus.ACTIVE ? null
-                : published.decidedAt() != null ? published.rationale() : goal.getResolution();
-        if (goal.getStatus() == status && Objects.equals(goal.getCompleted(), completed)
-                && Objects.equals(goal.getGivenUp(), givenUp) && Objects.equals(goal.getResolution(), rationale)) return false;
-        if (goal.getStatus() != status && status == GoalStatus.ACTIVE && goal.getMetadata() != null) {
-            goal.getMetadata().remove("criteriaPassStatus");
-        }
-        goal.setStatus(status);
-        goal.setCompleted(completed);
-        goal.setGivenUp(givenUp);
-        goal.setResolution(rationale);
-        return true;
     }
 
     /**

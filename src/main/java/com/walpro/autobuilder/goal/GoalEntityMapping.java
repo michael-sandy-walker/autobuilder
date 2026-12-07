@@ -71,4 +71,31 @@ public final class GoalEntityMapping {
             case REGROUNDED -> GoalDispositionRecorded.Kind.REGROUNDED;
         };
     }
+
+    /**
+     * Puts a committed goal's status, the time it was decided and its rationale onto the planner's goal, as the
+     * journal has them. A goal that reopens loses its criteria bank: reopened work earns its closure again.
+     *
+     * @return whether the planner's goal changed
+     */
+    public static boolean applyCommittedStatus(GoalEntity goal, GoalLifecycleCommands.CommittedGoal published) {
+        var status = published.status();
+        if (published.decidedAt() == null && goal.getStatus() == status) return false;
+        var terminalAt = published.decidedAt() != null ? published.decidedAt() : java.time.Instant.now();
+        var completed = status == GoalStatus.COMPLETED ? terminalAt : null;
+        var givenUp = status == GoalStatus.SUBSUMED || status == GoalStatus.GIVEN_UP ? terminalAt : null;
+        var rationale = status == GoalStatus.ACTIVE ? null
+                : published.decidedAt() != null ? published.rationale() : goal.getResolution();
+        if (goal.getStatus() == status && java.util.Objects.equals(goal.getCompleted(), completed)
+                && java.util.Objects.equals(goal.getGivenUp(), givenUp) && java.util.Objects.equals(goal.getResolution(), rationale)) return false;
+        if (goal.getStatus() != status && status == GoalStatus.ACTIVE && goal.getMetadata() != null) {
+            goal.getMetadata().remove("criteriaPassStatus");
+        }
+        goal.setStatus(status);
+        goal.setCompleted(completed);
+        goal.setGivenUp(givenUp);
+        goal.setResolution(rationale);
+        return true;
+    }
+
 }

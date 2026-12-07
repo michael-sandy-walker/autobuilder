@@ -235,6 +235,11 @@ public class GoalLifecycleCommands {
     public record CommittedGoal(String source, String parent, boolean root, String description, List<String> criteria,
                                 boolean optional, GoalStatus status, Instant decidedAt, String rationale) {}
 
+    /** One committed goal, by the planner's id; empty when the journal does not hold it. */
+    public Optional<CommittedGoal> committedGoal(String source, Collection<GoalEntity> loaded) throws IOException {
+        return committedGoals(loaded).stream().filter(goal -> goal.source().equals(source)).findFirst();
+    }
+
     /**
      * The committed goals, keyed by the planner's ids. {@code loaded} recovers the keys of goals that early imports
      * stored without them.

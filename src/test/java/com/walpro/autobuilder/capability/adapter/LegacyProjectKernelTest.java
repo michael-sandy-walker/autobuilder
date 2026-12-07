@@ -598,7 +598,7 @@ class LegacyProjectKernelTest {
     }
 
     @Test
-    void aChangedSpecificationReopensTheClosedRootAtTheCycleBoundary() throws Exception {
+    void aChangedSpecificationReopensTheClosedRootWhenItIsMade() throws Exception {
         var files = new FileService(project.toString(), new ObjectMapper());
         files.writeFile("output/Ledger.txt", "published");
         var kernel = newKernel();
@@ -607,17 +607,56 @@ class LegacyProjectKernelTest {
         planner.applyGoalProgress("credits", GoalProgressState.FULFILLED, "credit observed");
         assertThat(kernelStatus("root")).isEqualTo(GoalStatus.FULFILLED);
 
-        // The operator rewords the root, as GoalExplorerService.updateDescription does; the cycle boundary publishes it.
-        var root = planner.getRootGoal();
-        root.setDescription("Keep a balanced ledger in two currencies");
-        planner.saveGoalMetadata(root);
-        planner.publishGoalDefinitions();
-        planner.recoverJournalGoals();
+        // The operator rewords the root in the goal explorer; no cycle boundary follows.
+        assertThat(planner.updateDescription("root", "Keep a balanced ledger in two currencies")).isTrue();
 
         assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
         assertThat(kernelStatus("root")).isEqualTo(GoalStatus.ACTIVE);
         assertThat(newKernel().view().state().goals().get(kernelId("root")).specification().objective())
                 .isEqualTo("Keep a balanced ledger in two currencies");
+    }
+
+    @Test
+    void aCriteriaEditReachesTheJournalWhenItIsMadeAndReopensTheFinishedGoalAndItsRoot() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var planner = ledgerWithTwoChildren(files, kernel);
+        planner.applyGoalProgress("debits", GoalProgressState.FULFILLED, "debit observed");
+        planner.applyGoalProgress("credits", GoalProgressState.FULFILLED, "credit observed");
+        assertThat(kernelStatus("root")).isEqualTo(GoalStatus.FULFILLED);
+
+        planner.setAcceptanceCriteria("debits", List.of("Records a debit", "Refuses a negative debit"));
+
+        assertThat(newKernel().view().state().goals().get(kernelId("debits")).completionCriteria())
+                .extracting(c -> c.description()).containsExactly("Records a debit", "Refuses a negative debit");
+        assertThat(kernelStatus("debits")).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(kernelStatus("root")).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(planner.getGoalById("debits").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(planner.getGoalById("credits").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+    }
+
+    @Test
+    void aCriteriaEditTheJournalRefusesIsUndone() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        var definitions = mock(com.walpro.autobuilder.goal.GoalLifecycleCommands.class);
+        var planner = planner(files, definitions);
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        planner.addSubGoal("debits", "Record debits", true, "root");
+        planner.setAcceptanceCriteria("debits", List.of("Records a debit"));
+        org.mockito.Mockito.doThrow(new java.io.IOException("refused")).when(definitions)
+                .define(org.mockito.ArgumentMatchers.any());
+
+        assertThatThrownBy(() -> planner.setAcceptanceCriteria("debits", List.of("Records a credit")))
+                .hasMessageContaining("refused the changed definition");
+        assertThatThrownBy(() -> planner.updateDescription("debits", "Record credits"))
+                .hasMessageContaining("refused the changed definition");
+
+        var debits = planner.getGoalById("debits");
+        assertThat(debits.getMetadata().get("acceptanceCriteria")).isEqualTo(List.of("Records a debit"));
+        assertThat(debits.getDescription()).isEqualTo("Record debits");
+        assertThat(Files.readString(project.resolve("meta/GoalStack.json"))).doesNotContain("Records a credit");
     }
 
     @Test

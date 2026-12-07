@@ -71,18 +71,17 @@ class GoalExplorerServiceTest {
         assertThat(r.ok()).isFalse();
         assertThat(r.isBusy()).isTrue();
         // The refusal happens before the action runs — the planner is never consulted.
-        verify(planner, never()).getGoalById(anyString());
+        verify(planner, never()).updateDescription(anyString(), anyString());
     }
 
     @Test
     void writeAction_runsDirectlyWhenNoAutobuilderServiceWired() {
-        GoalEntity g = goal("g1", "x", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
-        when(planner.getGoalById("g1")).thenReturn(g);
+        when(planner.updateDescription("g1", "clarified")).thenReturn(true);
 
         ActionResultDto r = service.updateDescription("g1", "clarified");
 
         assertThat(r.ok()).isTrue();
-        verify(planner).saveGoalMetadata(g);
+        verify(planner).updateDescription("g1", "clarified");
     }
 
     @Test
@@ -463,22 +462,26 @@ class GoalExplorerServiceTest {
     }
 
     @Test
-    void updateDescription_persistsTrimmedValue() {
-        GoalEntity g = goal("sub", "old", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
-        when(planner.getGoalById("sub")).thenReturn(g);
+    void updateDescription_passesTheTrimmedValueToThePlanner() {
+        when(planner.updateDescription("sub", "shiny new description")).thenReturn(true);
 
         ActionResultDto r = service.updateDescription("sub", "  shiny new description  ");
 
         assertThat(r.ok()).isTrue();
-        assertThat(g.getDescription()).isEqualTo("shiny new description");
-        verify(planner).saveGoalMetadata(g);
+        verify(planner).updateDescription("sub", "shiny new description");
+    }
+
+    @Test
+    void updateDescription_failsForAnUnknownGoal() {
+        ActionResultDto r = service.updateDescription("missing", "text");
+        assertThat(r.ok()).isFalse();
     }
 
     @Test
     void updateDescription_rejectsBlank() {
         ActionResultDto r = service.updateDescription("sub", "   ");
         assertThat(r.ok()).isFalse();
-        verify(planner, never()).saveGoalMetadata(any());
+        verify(planner, never()).updateDescription(anyString(), anyString());
     }
 
     @Test

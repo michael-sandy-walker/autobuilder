@@ -811,9 +811,11 @@ public class GoalPlannerService {
     public int rewriteRelocatedFileReferences(String oldPath, String newPath) {
         if (oldPath == null || newPath == null || oldPath.equals(newPath)) return 0;
         int changed = 0;
+        List<DefinitionState> before = new ArrayList<>();
         for (GoalEntity g : goalMap.values()) {
             if (g == null) continue;
             boolean touched = false;
+            var state = DefinitionState.of(g);
 
             String description = g.getDescription();
             if (description != null) {
@@ -843,11 +845,15 @@ public class GoalPlannerService {
 
             if (touched) {
                 changed++;
-                try {
-                    goalGraphService.save(g);
-                } catch (Exception e) {
-                    log.debug("T3-BZ: graph update failed for goal {} (ignoring): {}", g.getId(), e.toString());
-                }
+                before.add(state);
+            }
+        }
+        admitDefinitionChange(before);
+        for (var state : before) {
+            try {
+                goalGraphService.save(state.goal());
+            } catch (Exception e) {
+                log.debug("T3-BZ: graph update failed for goal {} (ignoring): {}", state.goal().getId(), e.toString());
             }
         }
         if (changed > 0) {
@@ -2349,8 +2355,10 @@ public class GoalPlannerService {
                     criteria.size() - declared.size(), goalId);
         }
         if (declared.isEmpty()) return;
+        var before = DefinitionState.of(g);
         g.getMetadata().put("acceptanceCriteria", declared);
         stampCriteriaBinding(g, declared);
+        admitDefinitionChange(List.of(before));
         persist();
         try {
             goalGraphService.save(g);
@@ -3375,6 +3383,69 @@ public class GoalPlannerService {
             goalGraphService.markCompleted(id);
         }
         return new MarkCompletedResult.Completed(id);
+    }
+
+    /**
+     * Rewords a goal (the operator's edit in the goal explorer); the journal admits the new wording at once.
+     *
+     * @return false when there is no such goal
+     */
+    public synchronized boolean updateDescription(String goalId, String description) {
+        GoalEntity g = goalMap.get(goalId);
+        if (g == null) return false;
+        var before = DefinitionState.of(g);
+        g.setDescription(description);
+        admitDefinitionChange(List.of(before));
+        persist();
+        saveGoalMetadata(g);
+        return true;
+    }
+
+    /** What a goal's definition in the journal is made of, kept to undo a change the journal refuses. */
+    private record DefinitionState(GoalEntity goal, String description, Object criteria, Object binding) {
+        static DefinitionState of(GoalEntity goal) {
+            var metadata = goal.getMetadata();
+            return new DefinitionState(goal, goal.getDescription(),
+                    metadata == null ? null : metadata.get("acceptanceCriteria"),
+                    metadata == null ? null : metadata.get("criteriaBinding"));
+        }
+
+        void restore() {
+            goal.setDescription(description);
+            if (goal.getMetadata() == null) return;
+            restore("acceptanceCriteria", criteria);
+            restore("criteriaBinding", binding);
+        }
+
+        private void restore(String key, Object value) {
+            if (value == null) goal.getMetadata().remove(key);
+            else goal.getMetadata().put(key, value);
+        }
+    }
+
+    /**
+     * Admits changed goal definitions (wording, criteria) to the journal when they are made, rather than at the next
+     * publication. A refused change is undone and the refusal thrown, as a refused new goal is not created. A changed
+     * definition of a fulfilled goal reopens it, and its fulfilled ancestors, in the journal; the planner takes those
+     * statuses at once. Publishes only the changed goals: each publication replays the journal.
+     */
+    private void admitDefinitionChange(List<DefinitionState> before) {
+        if (journalGoals == null || before.isEmpty()) return;
+        try {
+            journalGoals.define(before.stream().map(DefinitionState::goal).toList());
+        } catch (IOException | RuntimeException e) {
+            before.forEach(DefinitionState::restore);
+            throw new IllegalStateException("The journal refused the changed definition of "
+                    + before.stream().map(state -> state.goal().getId()).toList(), e);
+        }
+        try {
+            for (var published : journalGoals.committedGoals(goalMap.values())) {
+                GoalEntity goal = goalMap.get(published.source());
+                if (goal != null && applyPublishedGoalStatus(goal, published)) goalGraphService.save(goal);
+            }
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     /**
@@ -4819,7 +4890,9 @@ public class GoalPlannerService {
             g.setGivenUp(null);
             g.setCompleted(null);
         }
+        var before = DefinitionState.of(g);
         g.setDescription(observation);
+        admitDefinitionChange(List.of(before));
         g.getMetadata().remove("criteriaPassStatus");
         g.getMetadata().remove("cumulativeStagnatingCycles");
         Object prior = g.getMetadata().get("closureEdgeReopens");

@@ -581,8 +581,8 @@ public class GoalExplorerService {
     }
 
     /**
-     * Updates a goal's description in-place. Persists via {@code saveGoalMetadata} so the
-     * change reaches Neo4j. Intended for quick wording fixes (e.g. clarifying an ambiguous
+     * Updates a goal's description in-place, through the planner, which admits it to the journal and
+     * persists it to GoalStack and Neo4j. Intended for quick wording fixes (e.g. clarifying an ambiguous
      * subgoal spec) without invalidating the criteria or progress history.
      */
     public ActionResultDto updateDescription(String goalId, String description) {
@@ -593,10 +593,9 @@ public class GoalExplorerService {
         if (description == null || description.isBlank()) {
             return ActionResultDto.fail("description must not be blank");
         }
-        GoalEntity g = goalPlannerService.getGoalById(goalId);
-        if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
-        g.setDescription(description.trim());
-        goalPlannerService.saveGoalMetadata(g);
+        if (!goalPlannerService.updateDescription(goalId, description.trim())) {
+            return ActionResultDto.fail("Goal not found: " + goalId);
+        }
         log.info("T4-AM: updateDescription goalId={} newLen={}", goalId, description.length());
         broadcastTreeChanged();
         return ActionResultDto.ok("Description updated.", goalId);

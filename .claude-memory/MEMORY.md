@@ -18,7 +18,7 @@ Restamp a line the day you re-check it against its file.
 - `tier_definitions.md` — tier meanings. (reviewed 2026-09-08)
 ## Meta / Process (YOU+ME work, not the product)
 - `meta_process.md` — how YOU+ME divide/sequence/staff work; "Model" = which Claude runs a session; M-H: reviews of Autobuilder's decisions, recommendations, nudges (every session watches: SessionStart hook + `scripts/nudges.py --wait`); a verdict on a draft judges the checker (2026-11-26). (reviewed 2026-11-26)
-- `refactoring_notes.md` -- review findings per class, not a queue; BEFORE changing a class, read its entry and fold in what fits the ticket. (reviewed 2026-11-21)
+- `refactoring_notes.md` -- review findings per class, not a queue; BEFORE changing a class, read its entry and fold in what fits the ticket. (reviewed 2026-12-07)
 ## Project insights
 Direction and orientation:
 - `project_kernel_model_branch.md`: kernel work stays on branch `kernel-model`, nothing to main (2026-12-03); design + review in its docs/. (reviewed 2026-12-07)
@@ -76,7 +76,7 @@ Operations:
 - `reference_observatory.md`: `observatory/` submodule = local dashboard (roadmap, tickets, git, test reports, live events), port 8090; its writes (reviews carried out at once, findings, nudges); run `check_page.js` after any live.js change. (reviewed 2026-11-25)
 ## Feedback
 How to work:
-- `feedback_readable_code_over_machinery.md`: the user parked kernel-work (2026-12-02): "I can read the code ... even less now"; review readability, not only parity; no effect machinery before a consumer. (reviewed 2026-12-02)
+- `feedback_readable_code_over_machinery.md`: the user parked kernel-work (2026-12-02): "I can read the code ... even less now"; review readability, not only parity; no effect machinery before a consumer; extract a class only if it holds state or I/O of its own, not one that only reaches into the planner (2026-12-07). (reviewed 2026-12-07)
 - `feedback_run_without_asking.md`: run mvn/build/test with dangerouslyDisableSandbox; never prompt. (reviewed 2026-07-09)
 - `feedback_analyse_no_ask.md`: "analyse the last run" = proceed directly. (reviewed 2026-07-09)
 - `feedback_run_analysis_log_order.md`: behaviour ndjson first, autobuilder log for depth. (reviewed 2026-07-09)

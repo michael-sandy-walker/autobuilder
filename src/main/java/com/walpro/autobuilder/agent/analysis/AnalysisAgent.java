@@ -12,6 +12,7 @@ import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.SubgoalAdoption;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -21,8 +22,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Diagnoses the current subgoal and proposes executable follow-up subgoals. Takes part in the cycle unless
+ * {@code autobuilder.analysis.enabled=false}; the engine runs every {@link ExecutionAgent} bean there is.
+ */
 @Slf4j
 @Component
+@ConditionalOnProperty(name = "autobuilder.analysis.enabled", havingValue = "true", matchIfMissing = true)
 @RequiredArgsConstructor
 public class AnalysisAgent implements ExecutionAgent {
 

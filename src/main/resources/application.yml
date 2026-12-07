@@ -152,6 +152,10 @@ autobuilder:
     roadmap: .claude-memory/roadmap.md
   log-consultation:
     enabled: true
+  # T4-ME: whether the analysis agent takes part in the cycle. Off is the arm of the analysis on/off pairs
+  # (2026-12-07): no evidence yet that analysis improves a run, so it is measured before it is migrated.
+  analysis:
+    enabled: true
   # Offline neural TTS via Piper (rhasspy). Binary + voice model auto-download to
   # cache-dir on first start; subsequent runs use the cached copies. Frontend applies
   # reverb/delay on top via Web Audio API.

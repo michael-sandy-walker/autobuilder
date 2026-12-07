@@ -13,19 +13,19 @@ Restamp a line the day you re-check it against its file.
 - Build `mvn clean install`, test `mvn test -Dtest=C#m`; targets `data/<name>/`, runs pick by `PREFLIGHT_TARGET=x`; goal stack `meta/GoalStack.json`; profiles `test`, `dev-local`, `dev-auto`, `fast`
 - **`.claude-memory/` IS the loading memory** — checkout/branch/cherry-pick touching it mutates live memory; commit first. Tiers T1 correctness .. T6 harness
 ## Roadmap
-- `roadmap-overview.md` — thin per-ticket index by tier. (reviewed 2026-11-27)
-- `roadmap.md` — backlog and ticket bodies (source of truth). (reviewed 2026-11-27)
+- `roadmap-overview.md` — thin per-ticket index by tier. (reviewed 2026-12-07)
+- `roadmap.md` — backlog and ticket bodies (source of truth). (reviewed 2026-12-07)
 - `tier_definitions.md` — tier meanings. (reviewed 2026-09-08)
 ## Meta / Process (YOU+ME work, not the product)
 - `meta_process.md` — how YOU+ME divide/sequence/staff work; "Model" = which Claude runs a session; M-H: reviews of Autobuilder's decisions, recommendations, nudges (every session watches: SessionStart hook + `scripts/nudges.py --wait`); a verdict on a draft judges the checker (2026-11-26). (reviewed 2026-11-26)
 - `refactoring_notes.md` -- review findings per class, not a queue; BEFORE changing a class, read its entry and fold in what fits the ticket. (reviewed 2026-11-21)
 ## Project insights
 Direction and orientation:
-- `project_kernel_model_branch.md`: kernel work stays on branch `kernel-model`, nothing to main (2026-12-03); design + review in its docs/. (reviewed 2026-12-03)
+- `project_kernel_model_branch.md`: kernel work stays on branch `kernel-model`, nothing to main (2026-12-03); design + review in its docs/. (reviewed 2026-12-07)
 - `project_codex_coordination.md`: Codex is no longer used (user, 2026-12-06); Claude implements T4-M slices itself. (reviewed 2026-12-06)
 - `feedback_kernel_prototypes_are_targets.md`: unused kernel prototype types are T4-M migration targets; keep them, move callers onto them, delete the legacy side. (reviewed 2026-12-06)
 - `project_session_agenda.md`: 2026-08-23 REORDER section is live; S1-S6 reasoning only; never a queue. (reviewed 2026-09-08)
-- `project_resume_state.md`: latest session/run state; only the NEWEST block has the entry marker. Read before quoting run numbers. (reviewed 2026-11-27)
+- `project_resume_state.md`: latest session/run state; only the NEWEST block has the entry marker. Read before quoting run numbers. (reviewed 2026-12-07)
 - `project_wave2_structure.md`: wave 2 layers; widen what the loop SEES only after scoping what it CONSULTS. (reviewed 2026-07-26)
 - `project_introspection_as_north_star.md`: goal = a loop with a self-model it consults before acting; "substrate or patch?". (reviewed 2026-09-08)
 - `project_living_project_vision.md`: a project keeps taking inputs (seed = first); OFFSPRING code+graph become knowledge. Before input/merge/import work. (reviewed 2026-10-30)
@@ -94,6 +94,7 @@ How to work:
 - `feedback_local_means_no_call_cost.md`: token cost is free; wall-clock, context and memory are not. (reviewed 2026-09-27)
 - `feedback_never_edit_a_running_script.md`: never edit preflight.sh or its inputs mid-run (git ops count). (reviewed 2026-09-24)
 - `feedback_no_heavy_mvn_beside_a_live_run.md`: no suite/tests/graph queries beside a live run; pgrep the driver first. (reviewed 2026-11-03)
+- `feedback_no_build_beside_a_running_suite.md`: never compile or test while a background suite runs in the same checkout; shared target/ broke a suite (139 class-loading errors, 2026-12-06). (reviewed 2026-12-07)
 - `feedback_side_tests_must_not_share_lineage.md`: a scratch copy must not carry `meta/run-identity.json` -- it writes onto the real project in the shared graph. (reviewed 2026-11-03)
 - `feedback_options_before_building_and_stop_weak_batches.md`: real options before building; stop weak batches; prose, recommend, no lettered menu; read the area's ticket decisions before proposing a redesign. (reviewed 2026-11-07)
 - `feedback_a_question_is_not_a_work_order.md`: a plain question gets a plain answer; no scans/ticket edits/commits/plans unless asked (2026-11-18). (reviewed 2026-11-18)

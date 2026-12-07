@@ -11,7 +11,17 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-02 (Opus 5.5, session 53) -- KERNEL WORK PARKED ON A BRANCH; BACK TO THE NORTH STAR (AUTOBUILDER BUILDS AUTOBUILDER) -- START HERE
+## 2026-12-07 (Opus 5.5, sessions 2026-12-06/07) -- T4-MD: GOAL LIFECYCLE ON THE KERNEL, PLANNER SPLIT HALF DONE (17 SLICES) -- START HERE
+
+- **Branch `kernel-model`** (stays there; nothing to main, [[project-kernel-model-branch]]). Head at hand-off: the commit recording this block; code head `19a962ca` (`RootClosure`). Last full suite: 5,065 tests, 0 failures, 32 skipped.
+- **Codex is not used any more** (user, 2026-12-06); Claude implements T4-M slices itself ([[project-codex-coordination]]).
+- **Done on T4-MD (each slice has a note on the ticket, with tests and commit):** `GoalLifecycle` is the transition table; status changes are goal events (`GoalActivated`, `GoalFailed`, new `GoalSubsumed`); the kernel reopens stale closures on REOPENED; every goal creation is admitted when made; the planner proposes and `SubgoalAdoption` adopts; `NextGoalSelection` chooses the next goal and when to re-plan; `CriteriaBank`, `GoalRetirement`, `GoalRescope`, `GoalProgress` hold the rules brought over from `kernel-work`'s pure policies (its step/effect machinery deliberately not); root closure is `RootClosure` (planner 6,151 -> 5,253 lines).
+- **User decisions this session:** use cases submit kernel commands -- application code may import the kernel's public contract only (`KernelBoundaryTest`, `docs/refactoring-plan.md`); `LegacyGoalDefinitions` was split into `GoalLifecycleCommands` (use cases), the `ProjectJournal` port, the `KernelProjectJournal` adapter and `GoalEntityMapping`; goal transitions move onto the goal events; one policy class per area (not methods on `GoalEntity`); SUSPENDED/CREATED fail loudly in the planner mapping; legacy bank/metadata migration moved to T4-MJ.
+- **NEXT: the six remaining T4-MD items, listed in order on the ticket** ("Remaining work, 2026-12-07"): re-grounding move; normal-entry tests with the journal; analysis through adoption; criteria edits admitted when made; blocker/gate-item owner (sketch first); projections out of the planner (plan first). T4-MD closes after them.
+- **Lesson:** never compile or test while a background suite runs ([[feedback-no-build-beside-a-running-suite]]).
+- **State:** no run live; Neo4j up on 7687; working tree clean after this commit.
+
+## 2026-12-02 (Opus 5.5, session 53) -- KERNEL WORK PARKED ON A BRANCH; BACK TO THE NORTH STAR (AUTOBUILDER BUILDS AUTOBUILDER)
 
 - **What happened (2026-12-01):** Codex built a goal kernel with this session reviewing; it passed every check but the user could not read it ("I can read the code of kernel-work even less now") and parked it: branch `kernel-work` / `20261201-kernel-refactor` at `ddbb85cf` on origin. `main` was reset to `8ef35488` (the `data/carry-*/` ignore rule; 19 old carry copies deleted, the T3-CE pair kept). Lesson: `feedback_readable_code_over_machinery.md`.
 - **Direction (the user, 2026-12-02):** "continue with our north star: Letting autobuilder build autobuilder." Next, as session 52 recommended: build **T3-CG** (a carry-through may not close a ticket on tests it added itself) before a fourth T3-CE attempt.

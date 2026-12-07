@@ -3,8 +3,6 @@ package com.walpro.autobuilder.goal;
 import com.walpro.autobuilder.core.checkpoint.StateBucket;
 import com.walpro.autobuilder.core.checkpoint.StateHolder;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.walpro.autobuilder.analysis.coverage.CoverageRetrospectiveService;
 import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
 import com.walpro.autobuilder.config.GoalPlannerConfigProperties;
@@ -41,9 +39,6 @@ public class GoalPlannerService {
 
     /** The test gate's work item, followed by the gate's blocker as it was when the item was made. */
     public static final String TEST_SUITE_WORK_ITEM = "[BUILD_FIX] Make the project's own test suite pass — ";
-
-    private static final String GOAL_PATH = "meta/GoalStack.json";
-    private static final ObjectMapper MAPPER = new ObjectMapper().findAndRegisterModules();
 
     private static final String META_ATTEMPT_ID = "activeAttemptId";
     private static final String META_PARENT_ATTEMPT_ID = "parentAttemptId";
@@ -235,7 +230,6 @@ public class GoalPlannerService {
 
     private String rootGoalId;
     String currentSubGoalId;
-    private ObjectNode rootNode;
 
     @Setter
     private PlanningCallback planningCallback = (ctx, parentId) -> {
@@ -252,6 +246,14 @@ public class GoalPlannerService {
 
     /** Whether the root goal can complete now; see {@link RootClosure}. */
     private final RootClosure rootClosure = new RootClosure(this);
+
+    /** meta/GoalStack.json; made on first use, as the file service arrives through the constructor. */
+    private GoalStackFile goalStackFile;
+
+    private GoalStackFile goalStackFile() {
+        if (goalStackFile == null) goalStackFile = new GoalStackFile(fileService);
+        return goalStackFile;
+    }
 
     /** Turns observed gaps into work; see {@link WorkItemIntake}. */
     private final WorkItemIntake workItems = new WorkItemIntake(this);
@@ -509,23 +511,18 @@ public class GoalPlannerService {
 
     @PostConstruct
     public void init() throws IOException {
-        Path goalPath = fileService.resolveSecurePath(GOAL_PATH);
-
         if (goalPlannerConfig.isSyncFromGraph()) {
             syncFromGraph();
-        } else if (fileService.existsResolved(goalPath)) {
-            ObjectNode json = (ObjectNode) MAPPER.readTree(goalPath.toFile());
-            if (json.has("goalTree")) {
-                GoalEntity root = MAPPER.treeToValue(json.get("goalTree"), GoalEntity.class);
-                this.goalMap = new LinkedHashMap<>();
-                flattenRecursive(root, null); // fills goalMap and sets parentIds
-                this.rootGoalId = root.getId();
-                this.rootNode = MAPPER.createObjectNode();
-                this.rootNode.put("currentGoalId", rootGoalId);
-            }
-
-            if (json.hasNonNull("currentSubGoalId")) {
-                String loaded = json.get("currentSubGoalId").asText(null);
+        } else {
+            var stored = goalStackFile().read();
+            if (stored.isPresent()) {
+                GoalEntity root = stored.get().root();
+                if (root != null) {
+                    this.goalMap = new LinkedHashMap<>();
+                    flattenRecursive(root, null); // fills goalMap and sets parentIds
+                    this.rootGoalId = root.getId();
+                }
+                String loaded = stored.get().currentSubGoalId();
                 if (loaded != null && goalMap.containsKey(loaded) && goalMap.get(loaded).getStatus() == GoalStatus.ACTIVE) {
                     this.currentSubGoalId = loaded;
                 }
@@ -2832,19 +2829,7 @@ public class GoalPlannerService {
     void persist() {
         emitStatusTransitions();
         try {
-            if (rootNode == null) rootNode = MAPPER.createObjectNode();
-
-            rootNode.put("currentGoalId", rootGoalId);
-            rootNode.put("currentSubGoalId", currentSubGoalId);
-
-            GoalEntity root = getRootGoal();
-            if (root != null) {
-                attachChildrenRecursive(root);
-                rootNode.set("goalTree", MAPPER.valueToTree(root));
-            }
-
-            fileService.writeFile(GOAL_PATH, MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(rootNode));
-
+            goalStackFile().write(goalMap.values(), rootGoalId, currentSubGoalId);
         } catch (IOException e) {
             log.error("Failed to persist goal stack", e);
         }
@@ -2915,21 +2900,6 @@ public class GoalPlannerService {
             }
         } catch (Exception e) {
             log.warn("T4-DQ: goal-transition append failed for {}: {}", g.getId(), e.getMessage());
-        }
-    }
-
-    private void attachChildrenRecursive(GoalEntity parent) {
-        List<GoalEntity> children = goalMap.values().stream()
-                .filter(g -> Objects.equals(g.getParentId(), parent.getId()))
-                .sorted(Comparator.comparing(
-                        GoalEntity::getCreated,
-                        Comparator.nullsLast(Comparator.naturalOrder())
-                ))
-                .toList();
-        parent.getSubGoals().clear();
-        parent.getSubGoals().addAll(children);
-        for (GoalEntity child : children) {
-            attachChildrenRecursive(child);
         }
     }
 
@@ -3875,8 +3845,7 @@ public class GoalPlannerService {
             persistPointersToGraph();
 
             // Snapshot to JSON (derived)
-            this.rootNode = MAPPER.createObjectNode();
-            rootNode.put("currentGoalId", rootGoalId);
+            goalStackFile().startOver();
             persist();
 
             log.info("Goal stack synchronized from Neo4j into JSON (graph-primary pointers applied)");

@@ -2878,29 +2878,12 @@ public class GoalPlannerService {
     /**
      * T4-DQ blocker 1: the same chokepoint now also APPENDS the change to the goal-transition log,
      * which is what makes goal state rewindable — it used to be overwritten in place, and an
-     * overwritten value has nothing to return to.
-     *
-     * <p>The behaviour event above and this append answer different questions and so have
-     * different seeding rules. The event answers "what changed during this run", and seeding a
-     * first sighting silently is right there: a startup load is not news. The log answers "what
-     * did the tree look like at sequence N", which needs to know a goal EXISTED — so a goal the
-     * log has never seen gets a CREATED event, and a goal it already knows (a resumed lineage
-     * reloading its own tree) gets nothing, because re-stamping it would misdate the history the
-     * fold reads.
+     * overwritten value has nothing to return to. The behaviour event above answers "what changed
+     * during this run" and seeds a first sighting silently; the log's own seeding rule is
+     * {@link GoalTransitionLog#observe}. A rewind writes its own events, so nothing is observed while it runs.
      */
     private void appendGoalTransition(String cycleId, GoalEntity g, GoalStatus prev) {
-        if (goalTransitionLog == null || g.getStatus() == null || rewindInProgress) return;
-        try {
-            if (!goalTransitionLog.knowsGoal(g.getId())) {
-                goalTransitionLog.append(g.getId(), null, g.getStatus().name(),
-                        GoalTransition.Kind.CREATED, cycleId, g.getResolution());
-            } else if (prev != null && prev != g.getStatus()) {
-                goalTransitionLog.append(g.getId(), prev.name(), g.getStatus().name(),
-                        GoalTransition.Kind.CHANGED, cycleId, g.getResolution());
-            }
-        } catch (Exception e) {
-            log.warn("T4-DQ: goal-transition append failed for {}: {}", g.getId(), e.getMessage());
-        }
+        if (goalTransitionLog != null && !rewindInProgress) goalTransitionLog.observe(g, prev, cycleId);
     }
 
     /**

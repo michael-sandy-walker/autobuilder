@@ -112,6 +112,28 @@ public class GoalTransitionLog {
     }
 
     /**
+     * Records what the planner's status check saw for one goal: a goal the log has never seen gets a CREATED event, a
+     * known goal whose status changed gets a CHANGED event, and anything else nothing. The log answers "what did the
+     * tree look like at sequence N", which needs to know a goal EXISTED; a goal it already knows (a resumed lineage
+     * reloading its own tree) is not stamped again, because that would misdate the history the fold reads.
+     *
+     * @param previous the status the planner saw last for this goal, or null on its first sighting
+     */
+    public void observe(GoalEntity goal, GoalStatus previous, String cycleId) {
+        if (goal.getStatus() == null) return;
+        try {
+            if (!knowsGoal(goal.getId())) {
+                append(goal.getId(), null, goal.getStatus().name(), GoalTransition.Kind.CREATED, cycleId, goal.getResolution());
+            } else if (previous != null && previous != goal.getStatus()) {
+                append(goal.getId(), previous.name(), goal.getStatus().name(), GoalTransition.Kind.CHANGED, cycleId,
+                        goal.getResolution());
+            }
+        } catch (Exception e) {
+            log.warn("T4-DQ: goal-transition append failed for {}: {}", goal.getId(), e.getMessage());
+        }
+    }
+
+    /**
      * The highest sequence number written so far; 0 when the log is empty or unreadable. Read
      * from the file once and then carried, so appending stays a single write rather than a
      * re-read of the whole history per event.

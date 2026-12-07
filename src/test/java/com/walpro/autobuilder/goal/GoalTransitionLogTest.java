@@ -259,4 +259,21 @@ class GoalTransitionLogTest {
 
         assertThat(log.foldAtForLineage(1L, null)).isEqualTo(log.foldAt(1L));
     }
+
+    @Test
+    void anObservedGoalIsCreatedOnceAndThenOnlyItsStatusChangesAreRecorded() {
+        var goal = new GoalEntity("g1", "Record debits", "planner", GoalType.SUBGOAL, "root");
+
+        log.observe(goal, null, "c1");
+        log.observe(goal, GoalStatus.ACTIVE, "c2");
+        goal.setStatus(GoalStatus.COMPLETED);
+        log.observe(goal, GoalStatus.ACTIVE, "c3");
+
+        assertThat(log.readAll()).extracting(GoalTransition::kind)
+                .containsExactly(GoalTransition.Kind.CREATED, GoalTransition.Kind.CHANGED);
+        // A goal the log already knows, seen for the first time by a resumed planner, is not created again.
+        log.observe(goal, null, "c4");
+        assertThat(log.readAll()).hasSize(2);
+    }
+
 }

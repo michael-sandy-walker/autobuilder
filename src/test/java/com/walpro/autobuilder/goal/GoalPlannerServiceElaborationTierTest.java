@@ -71,7 +71,7 @@ class GoalPlannerServiceElaborationTierTest {
                 Map.of("2", "AUTHORED"));
         when(verifier.refute(anyString(), any(), any())).thenReturn(Optional.empty());
 
-        ReflectionTestUtils.invokeMethod(serviceWith(g), "refuteClosureClaim", "W");
+        serviceWith(g).closureClaims().refuteClosureClaim("W");
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<String>> captor = ArgumentCaptor.forClass(List.class);
@@ -89,8 +89,7 @@ class GoalPlannerServiceElaborationTierTest {
                         "the emitter index is validated before alignment"),
                 Map.of("1", "AUTHORED", "2", "AUTHORED"));
 
-        Optional<String> refutation =
-                ReflectionTestUtils.invokeMethod(serviceWith(g), "refuteClosureClaim", "W");
+        var refutation = serviceWith(g).closureClaims().refuteClosureClaim("W");
 
         assertThat(refutation).isEmpty();
         // The expensive half of the check is what this saves: nothing the specification asked for
@@ -107,7 +106,7 @@ class GoalPlannerServiceElaborationTierTest {
                 null);
         when(verifier.refute(anyString(), any(), any())).thenReturn(Optional.empty());
 
-        ReflectionTestUtils.invokeMethod(serviceWith(g), "refuteClosureClaim", "W");
+        serviceWith(g).closureClaims().refuteClosureClaim("W");
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<String>> captor = ArgumentCaptor.forClass(List.class);

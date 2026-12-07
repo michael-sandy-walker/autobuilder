@@ -79,7 +79,7 @@ final class RootClosure {
     private void injectExecutionRefutation(GoalEntity root, String refutation, List<String> uncoveredSeed) {
         List<String> doneWhen = planner.exercisableCriterionQuery == null ? List.of()
                 : planner.exercisableCriterionQuery.exercisable(uncoveredSeed, planner.specification());
-        CoverageReviewResult injected = planner.injectCoverageGaps(root, List.of(
+        CoverageReviewResult injected = planner.workItems().injectCoverageGaps(root, List.of(
                 "[BUILD_FIX] The running artifact contradicts the specification — " + refutation), true);
         if (injected.injected().isEmpty() || doneWhen.isEmpty()) return;
         for (String id : injected.injectedIds()) {
@@ -256,7 +256,7 @@ final class RootClosure {
             missingEndpoints.addAll(planner.endpointSurfaceQuery.missingEndpointWorkItems(
                     planner.specification(), output));
             if (!missingEndpoints.isEmpty()) {
-                CoverageReviewResult injected = planner.injectCoverageGaps(root, missingEndpoints);
+                CoverageReviewResult injected = planner.workItems().injectCoverageGaps(root, missingEndpoints);
                 if (!injected.injected().isEmpty()) {
                     // The work item's done-when is the mapping's existence — declared as a
                     // criterion so promotion never falls back to description-as-criterion
@@ -527,7 +527,7 @@ final class RootClosure {
      */
     private boolean refuseWithRepair(GoalEntity root, String gate, String failure, String workItem, boolean gateObservation,
                                      java.util.function.Consumer<String> prepare, List<String> refutedCriteria) {
-        CoverageReviewResult injected = planner.injectCoverageGaps(root, List.of(workItem), gateObservation);
+        CoverageReviewResult injected = planner.workItems().injectCoverageGaps(root, List.of(workItem), gateObservation);
         if (injected.injected().isEmpty()) {
             planner.refuseClosureUnrepairable(gate, failure);
             return true;
@@ -670,7 +670,7 @@ final class RootClosure {
                     return true;
                 }
                 String reason = ObjectiveMetClosure.outsideTreeReason(completionVerification.outsideTree());
-                if (!planner.completeRootUnlessUnanswerable(root)) return true;
+                if (!completeRootUnlessUnanswerable(root)) return true;
                 if (planner.markGoalCompleted(root.getId(), "root goal satisfied: " + reason) instanceof MarkCompletedResult.Completed) {
                     log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), reason);
                 }
@@ -679,7 +679,7 @@ final class RootClosure {
             if (unconfirmed.isPresent() && planner.objectiveMetClosure != null && planner.objectiveMetClosure.objectiveMet()
                     && planner.objectiveMetClosure.allStalled(completionVerification.unconfirmedCriteria())) {
                 String reason = ObjectiveMetClosure.reason(completionVerification.unconfirmedCriteria());
-                if (!planner.completeRootUnlessUnanswerable(root)) return true;
+                if (!completeRootUnlessUnanswerable(root)) return true;
                 if (planner.markGoalCompleted(root.getId(), "root goal satisfied: " + reason) instanceof MarkCompletedResult.Completed) {
                     log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), reason);
                 }
@@ -729,7 +729,7 @@ final class RootClosure {
             rationale += "; let go earlier with the objective met by the project's own tests, open: "
                     + String.join("; ", planner.objectiveMetClosure.stalledCriteria());
         }
-        if (!planner.completeRootUnlessUnanswerable(root)) return;
+        if (!completeRootUnlessUnanswerable(root)) return;
         if (planner.markGoalCompleted(root.getId(), "root goal satisfied: " + rationale) instanceof MarkCompletedResult.Completed) {
             log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), rationale);
         }
@@ -792,7 +792,7 @@ final class RootClosure {
             sg.getMetadata().put("closureEdgeReopens", 1);
             reopened++;
             // First reopen of a goal is a convergence-brake observation, same class as the T1-FG reopen.
-            planner.closureEdgeInjections++;
+            planner.workItems().countClosureEdgeReopen();
             log.warn("T2-DR: COMPLETED blocker [{}] contradicts its banked criteria ({}) — reopened for rework", sg.getId(), check.reason());
             try {
                 planner.goalGraphService.save(sg);
@@ -846,7 +846,7 @@ final class RootClosure {
             sg.getMetadata().put(GoalPlannerService.SUITE_MOVED_REOPENS, 1);
             sg.getMetadata().put("cumulativeStagnatingCycles", 0);
             reopened++;
-            planner.closureEdgeInjections++;
+            planner.workItems().countClosureEdgeReopen();
             log.warn("T2-DR: given-up blocker [{}] reopened -- {} when it was given up, {} now", sg.getId(),
                     atGiveUp.describe(), now.describe());
             try {
@@ -915,4 +915,58 @@ final class RootClosure {
         }
         return ClosureCheck.block(s + " with unmet criteria " + unmet);
     }
+
+    /**
+     * T6-U: false -- and the run asked to halt -- when every other gate has let the root close and only a line no kept
+     * test answers is left. Checked at the point of completion, not first: field112's receiver-questions runs were
+     * refused 31 to 77 times each while the loop worked on, a refusal nothing in the run can lift (the tests are
+     * frozen); one of them had reached 16/16. Asked here, the refusal comes once, when the work is otherwise done.
+     */
+    boolean completeRootUnlessUnanswerable(GoalEntity root) {
+        List<com.walpro.autobuilder.core.merge.IntentCheck.Missing> missing = planner.inputTypesUnused();
+        if (!missing.isEmpty()) {
+            // T1-GV: the refusal says what is missing; the work item's criteria say what would answer it.
+            List<String> unused = missing.stream().map(com.walpro.autobuilder.core.merge.IntentCheck.Missing::criterion).toList();
+            String reason = "the project's own code does not use what an input's intent says to use: "
+                    + String.join("; ", missing.stream().map(com.walpro.autobuilder.core.merge.IntentCheck.Missing::missing).toList());
+            log.warn("T4-EC: root closure REFUSED -- {}", reason);
+            planner.recordClosureRefusal("T4-EC", root.getId(), reason, unused);
+            CoverageReviewResult injected = planner.workItems().injectCoverageGaps(root, List.of("[BUILD_FIX] Use what the input brought, in place"
+                    + " of the project's own version of it -- " + String.join("; ", unused)), true);
+            if (injected.injected().isEmpty()) planner.unanswerableAtClosure = reason;
+            for (String id : injected.injectedIds()) {
+                // Marker first, criteria second: see the T4-BP-3 work item.
+                planner.setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
+                        com.walpro.autobuilder.core.build.BlockerTypes.GATE_CRITERIA);
+                planner.setGoalMetadataString(id, com.walpro.autobuilder.core.merge.IntentCheck.WORK_ITEM_KEY, "true");
+                planner.setAcceptanceCriteria(id, unused);
+            }
+            return false;
+        }
+        Optional<List<String>> open = planner.derivedRequirementsNoTestAnswers(root);
+        if (open.isPresent()) {
+            // T1-GG: the project's code is one more implementation of the wording; a dropped test passing on it is kept.
+            planner.derivedTests.acceptOnProjectCode();
+            open = planner.derivedRequirementsNoTestAnswers(root);
+        }
+        if (open.isEmpty()) return true;
+        String reason = "no test written from the requirement's wording could be kept for " + open.get().size()
+                + " requirement(s), and a reading of the code does not confirm one: " + String.join("; ", open.get());
+        log.warn("T6-U: root closure REFUSED -- {}", reason);
+        planner.recordClosureRefusal("T6-U", root.getId(), reason, open.get());
+        // T1-GG: the code can still change to pass the dropped tests, so the refusal is work first; the run halts once
+        // that work has had its go -- completed or given up -- and the same requirements are still open.
+        String item = DERIVED_WORK_ITEM + String.join("; ", open.get());
+        GoalEntity twin = planner.workItems().findExactSubgoalTwin(item);
+        if (twin == null || twin.getStatus() == GoalStatus.ACTIVE) {
+            if (!planner.workItems().injectCoverageGaps(root, List.of(item)).injected().isEmpty()) return false;
+        }
+        planner.unanswerableAtClosure = reason;
+        return false;
+    }
+
+    /** T1-GG: the work a refusal for requirements no kept test answers raises, before the run halts on it. */
+    static final String DERIVED_WORK_ITEM = "[BUILD_FIX] Make the code do what these requirements say -- no test written"
+            + " from their wording passes on it yet: ";
+
 }

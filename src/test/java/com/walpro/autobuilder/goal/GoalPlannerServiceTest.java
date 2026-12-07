@@ -127,7 +127,7 @@ class GoalPlannerServiceTest {
         service.getGoalById("twin").setStatus(GoalStatus.COMPLETED);
         long before = service.getAllGoals().size();
 
-        CoverageReviewResult result = service.injectCoverageGaps(service.getGoalById("root"), List.of(gap));
+        CoverageReviewResult result = service.workItems().injectCoverageGaps(service.getGoalById("root"), List.of(gap));
 
         assertThat(service.getAllGoals()).hasSize((int) before);
         assertThat(service.getGoalById("twin").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -148,12 +148,12 @@ class GoalPlannerServiceTest {
         service.getGoalById("twin").setStatus(GoalStatus.COMPLETED);
 
         long base = service.countClosureEdgeInjections();
-        service.injectCoverageGaps(service.getGoalById("root"), List.of(gap));
+        service.workItems().injectCoverageGaps(service.getGoalById("root"), List.of(gap));
         long afterFirst = service.countClosureEdgeInjections();
 
         // Falsely re-promoted between closure visits — the promote/reopen oscillation.
         service.getGoalById("twin").setStatus(GoalStatus.COMPLETED);
-        CoverageReviewResult second = service.injectCoverageGaps(service.getGoalById("root"), List.of(gap));
+        CoverageReviewResult second = service.workItems().injectCoverageGaps(service.getGoalById("root"), List.of(gap));
 
         assertThat(afterFirst).isEqualTo(base + 1);
         assertThat(service.countClosureEdgeInjections())
@@ -170,7 +170,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("twin", gap, false, "root");
         long before = service.getAllGoals().size();
 
-        CoverageReviewResult result = service.injectCoverageGaps(service.getGoalById("root"), List.of(gap));
+        CoverageReviewResult result = service.workItems().injectCoverageGaps(service.getGoalById("root"), List.of(gap));
 
         // Closure still blocks (the gap is real, work is queued) but no copy is created and no
         // brake-progress id is minted for an unchanged tree.
@@ -203,7 +203,7 @@ class GoalPlannerServiceTest {
         long before = service.getAllGoals().size();
         long brake = service.countClosureEdgeInjections();
 
-        CoverageReviewResult first = service.injectCoverageGaps(service.getGoalById("root"), List.of(now), true);
+        CoverageReviewResult first = service.workItems().injectCoverageGaps(service.getGoalById("root"), List.of(now), true);
 
         assertThat(service.getAllGoals()).as("reopened, not copied").hasSize((int) before);
         GoalEntity g = service.getGoalById("suite");
@@ -213,7 +213,7 @@ class GoalPlannerServiceTest {
         assertThat(service.countClosureEdgeInjections()).isEqualTo(brake + 1);
 
         g.setStatus(GoalStatus.GIVEN_UP);
-        service.injectCoverageGaps(service.getGoalById("root"), List.of(now), true);
+        service.workItems().injectCoverageGaps(service.getGoalById("root"), List.of(now), true);
         assertThat(g.getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.countClosureEdgeInjections())
                 .as("a repeat reopen does not reset the convergence brake, which still ends a run that cannot fix it")
@@ -224,7 +224,7 @@ class GoalPlannerServiceTest {
     void injectCoverageGaps_aProposalThatIsNotAGateObservationIsStillDroppedAsAParaphrase() {
         givenUpGateItem("suite", "[BUILD_FIX] Make the project's own test suite pass — Tests run: 9, Failures: 4");
 
-        CoverageReviewResult result = service.injectCoverageGaps(service.getGoalById("root"),
+        CoverageReviewResult result = service.workItems().injectCoverageGaps(service.getGoalById("root"),
                 List.of("[BUILD_FIX] Make the project's own test suite pass — Tests run: 14, Errors: 4"));
 
         assertThat(result.injected()).isEmpty();
@@ -254,7 +254,7 @@ class GoalPlannerServiceTest {
         String gap = "Provide the GET /members/{} endpoint named in the goal specification — no request mapping for it exists in the output.";
         long before = service.getAllGoals().size();
 
-        CoverageReviewResult result = service.injectCoverageGaps(service.getGoalById("root"), List.of(gap));
+        CoverageReviewResult result = service.workItems().injectCoverageGaps(service.getGoalById("root"), List.of(gap));
 
         assertThat(service.getAllGoals()).hasSize((int) before + 1);
         assertThat(result.injected()).containsExactly(gap);

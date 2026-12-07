@@ -1637,7 +1637,7 @@ public class GoalPlannerServiceClosureTest {
         ReflectionTestUtils.setField(service, "goalMap", goalMap);
         ReflectionTestUtils.setField(service, "rootGoalId", "G");
 
-        CoverageReviewResult result = service.injectCoverageGaps(root, java.util.List.of(gap));
+        CoverageReviewResult result = service.workItems().injectCoverageGaps(root, java.util.List.of(gap));
 
         assertThat(result.injected()).isEmpty();
         assertThat(service.getGoalById("C").getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -1863,7 +1863,7 @@ public class GoalPlannerServiceClosureTest {
         // Still queued: refused again, no second item, no halt.
         done.autoCompleteRootIfSatisfied();
         assertThat(done.unanswerableAtClosure()).isEmpty();
-        assertThat(subgoalsStartingWith(done, GoalPlannerService.DERIVED_WORK_ITEM)).hasSize(1);
+        assertThat(subgoalsStartingWith(done, RootClosure.DERIVED_WORK_ITEM)).hasSize(1);
 
         // The work had its go and the line is still open: the run halts.
         item.setStatus(GoalStatus.COMPLETED);
@@ -1915,7 +1915,7 @@ public class GoalPlannerServiceClosureTest {
     }
 
     private static java.util.Optional<GoalEntity> derivedWorkItem(GoalPlannerService service) {
-        return subgoalsStartingWith(service, GoalPlannerService.DERIVED_WORK_ITEM).stream().findFirst();
+        return subgoalsStartingWith(service, RootClosure.DERIVED_WORK_ITEM).stream().findFirst();
     }
 
     @SuppressWarnings("unchecked")

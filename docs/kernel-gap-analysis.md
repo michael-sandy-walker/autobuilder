@@ -90,7 +90,7 @@ That is a significant semantic improvement, but migration is not straightforward
 
 The existing implementation already recognises that banked criteria may become invalid.
 
-For example, `regroundActiveSubgoalsForResume()` deliberately discards previously banked criteria for active goals when resuming across run boundaries.
+For example, `ResumeRegrounding` deliberately discards previously banked criteria for active goals when resuming across run boundaries.
 
 This is an important architectural observation: **Autobuilder already distinguishes remembered satisfaction from currently verified satisfaction.**
 

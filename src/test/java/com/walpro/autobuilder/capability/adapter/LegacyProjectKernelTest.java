@@ -365,7 +365,7 @@ class LegacyProjectKernelTest {
         assertThat(project.resolve("meta/GoalStack.json")).exists();
 
         assertThat(replayed.reactivateGoal(followUp)).containsExactly(followUp, "root");
-        replayed.regroundActiveSubgoalsForResume("resumed");
+        new com.walpro.autobuilder.goal.ResumeRegrounding(replayed).reground("resumed");
         var transitions = kernel.journal().readAfter(0, 1000).stream().map(EventEnvelope::payload)
                 .filter(GoalDispositionRecorded.class::isInstance).map(GoalDispositionRecorded.class::cast).toList();
         assertThat(transitions).extracting(GoalDispositionRecorded::kind).containsExactly(

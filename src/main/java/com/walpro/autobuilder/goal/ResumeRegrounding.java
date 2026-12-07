@@ -1,0 +1,65 @@
+package com.walpro.autobuilder.goal;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * T4-CD slice 1: loaded state is hypothesis, not fact. A resumed run re-grounds every ACTIVE subgoal: the journal
+ * records the subgoal as REGROUNDED, and the prior run's per-subgoal state is dropped:
+ * <ul>
+ *   <li>{@code criteriaPassStatus} -- banked criteria reads re-derive against the restored artifact via the loop's
+ *       own verification. Terminal goals keep their banks: the completion edge (T4-BP-3) re-verifies every ledger
+ *       criterion before any closure.</li>
+ *   <li>{@code subgoalRequests} and {@code criteriaFailStreak} -- run-scoped brake state that T2-BK/T4-BZ-3 persist
+ *       on the entity for restarts INSIDE a run. Across a run boundary they are the parent's brakes (reset decision
+ *       table: default RESET). The first field resume (2026-07-17 run 3) starved evolution for 21 cycles because the
+ *       parent's restored REPETITION_DETECTED/DIVERGENCE_REQUEST requests suppressed the cycle-start window seeding
+ *       ({@code CycleStartSignalSeeder} correctly abstains while any carrier is non-empty).</li>
+ * </ul>
+ * Called once, by the resume of a kernel lineage in {@code AutobuilderService}.
+ */
+public final class ResumeRegrounding {
+    /** Logged under the planner's name, as before the move, so run analysis and the watches find the same line. */
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalPlannerService.class);
+
+    /** The per-subgoal state a run keeps on the entity and the next run must not inherit. */
+    private static final List<String> RUN_SCOPED_KEYS =
+            List.of("criteriaPassStatus", "subgoalRequests", "criteriaFailStreak");
+
+    private final GoalPlannerService planner;
+
+    public ResumeRegrounding(GoalPlannerService planner) {
+        this.planner = planner;
+    }
+
+    /** @return the number of ACTIVE subgoals that had run-scoped state to drop */
+    public int reground(String reason) {
+        int touched = 0;
+        for (GoalEntity goal : planner.getAllGoals()) {
+            if (goal.getType() != GoalType.SUBGOAL || goal.getStatus() != GoalStatus.ACTIVE) continue;
+            planner.recordGoalDisposition(goal, GoalDisposition.REGROUNDED, List.of(), reason);
+            if (dropRunScopedState(goal)) {
+                planner.saveGoalMetadata(goal);
+                touched++;
+            }
+        }
+        if (touched > 0) {
+            log.info("T4-CD: re-grounded {} ACTIVE subgoal(s) (banks + run-scoped entity state dropped) — {}",
+                    touched, reason);
+            planner.persist();
+        }
+        return touched;
+    }
+
+    /** Removes the run-scoped keys; true when one of them held something (an empty bank counts as nothing). */
+    private static boolean dropRunScopedState(GoalEntity goal) {
+        Map<String, Object> metadata = goal.getMetadata();
+        if (metadata == null) return false;
+        boolean dropped = false;
+        for (String key : RUN_SCOPED_KEYS) {
+            Object removed = metadata.remove(key);
+            if (removed != null && !(removed instanceof Map<?, ?> map && map.isEmpty())) dropped = true;
+        }
+        return dropped;
+    }
+}

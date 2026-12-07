@@ -22,12 +22,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * T4-CD slice 1: unbankActiveCriteria — the resume re-grounding move. Banked reads on ACTIVE
+ * T4-CD slice 1: {@link ResumeRegrounding}, the resume re-grounding move. Banked reads on ACTIVE
  * subgoals are dropped (loaded state is hypothesis; the loop re-derives them against the
  * restored artifact); terminal goals keep their banks (the completion edge re-verifies the
  * whole ledger before any closure).
  */
-class GoalPlannerServiceResumeRegroundTest {
+class ResumeRegroundingTest {
 
     private GoalPlannerService service;
 
@@ -87,7 +87,7 @@ class GoalPlannerServiceResumeRegroundTest {
         service.saveCriteriaPassStatus("sub-done", Map.of(1, true));
         service.transitionGoal("sub-done", GoalStatus.COMPLETED, "verified");
 
-        int touched = service.regroundActiveSubgoalsForResume("resume re-ground");
+        int touched = new ResumeRegrounding(service).reground("resume re-ground");
 
         assertThat(touched).isEqualTo(1);
         assertThat(service.getCriteriaPassStatus(service.getGoalById("sub-active"))).isEmpty();
@@ -108,7 +108,7 @@ class GoalPlannerServiceResumeRegroundTest {
                 3.0, "test", "sub-1", 2, null, Map.of())));
         service.saveCriteriaFailStreak("sub-1", Map.of(1, 4));
 
-        int touched = service.regroundActiveSubgoalsForResume("resume re-ground");
+        int touched = new ResumeRegrounding(service).reground("resume re-ground");
 
         assertThat(touched).isEqualTo(1);
         assertThat(service.getSubgoalRequests(service.getGoalById("sub-1"))).isEmpty();
@@ -121,6 +121,6 @@ class GoalPlannerServiceResumeRegroundTest {
         service.addSubGoal("sub-1", "Implement the Book resource", true, "root");
         service.setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
 
-        assertThat(service.regroundActiveSubgoalsForResume("resume re-ground")).isZero();
+        assertThat(new ResumeRegrounding(service).reground("resume re-ground")).isZero();
     }
 }

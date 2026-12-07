@@ -927,7 +927,7 @@ public class AutobuilderService implements CheckpointableState {
         if (mode == StartMode.CONTINUE_LINEAGE) {
             if (kernelPublisher != null && kernelPublisher.hasJournal()) {
                 recoverJournal();
-                goalPlannerService.regroundActiveSubgoalsForResume("Resumed kernel lineage");
+                new com.walpro.autobuilder.goal.ResumeRegrounding(goalPlannerService).reground("Resumed kernel lineage");
             } else {
                 continueProject();
             }

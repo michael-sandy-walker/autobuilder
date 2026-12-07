@@ -55,6 +55,7 @@ class AnalysisAgentGroundingTest {
     @Mock private GoalSimilarityService similarityService;
 
     private SymbolGroundingService groundingService;
+    private com.walpro.autobuilder.goal.SubgoalAdoption adoption;
     private AnalysisAgent agent;
 
     @BeforeEach
@@ -64,7 +65,8 @@ class AnalysisAgentGroundingTest {
         FileService fileService = new FileService(tempDir.toString(), new ObjectMapper());
         groundingService = new SymbolGroundingService(fileService);
 
-        agent = new AnalysisAgent(adapter, goalPlannerService, kindClassifier, similarityService, groundingService);
+        adoption = new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService, kindClassifier);
+        agent = new AnalysisAgent(adapter, goalPlannerService, adoption, groundingService);
     }
 
     @Test

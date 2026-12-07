@@ -72,7 +72,8 @@ class GivenUpCascadeDeadlockReplayTest {
                 .thenReturn(List.of());
 
         planner = new PlannerAgent(plannerAdapter, goalPlannerService,
-                new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService),
+                new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService,
+                        org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalKindClassifier.class)),
                 groundingService, abandonedGoalQueryService);
 
         loansCluster = new GoalEntity("g-loans", "Implement Loans resource (POST, GET, PATCH)",

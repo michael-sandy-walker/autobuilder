@@ -8,15 +8,10 @@ import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.SignalType;
 import com.walpro.autobuilder.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalKindClassifier;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalSimilarityService;
-import com.walpro.autobuilder.goal.GoalStatus;
-import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
+import com.walpro.autobuilder.goal.SubgoalAdoption;
 import lombok.RequiredArgsConstructor;
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -25,7 +20,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 
 @Slf4j
 @Component
@@ -34,13 +28,8 @@ public class AnalysisAgent implements ExecutionAgent {
 
     private final AnalysisLLMAdapter adapter;
     private final GoalPlannerService goalPlannerService;
-    private final GoalKindClassifier kindClassifier;
-    private final GoalSimilarityService similarityService;
+    private final SubgoalAdoption subgoalAdoption;
     private final SymbolGroundingService groundingService;
-
-    @Setter
-    @Autowired(required = false)
-    private BehaviourLogger behaviourLogger;
 
     @Override
     public CycleContextData execute(CycleContextData context) {
@@ -55,7 +44,7 @@ public class AnalysisAgent implements ExecutionAgent {
         Grounded grounded = applyGrounding(rawOutcome);
         AnalysisOutcome outcome = grounded.outcome();
         persistAnalysisClassifiedKind(context, outcome);
-        autoInjectExecutableSubGoals(context, outcome, grounded.undefinedPerDescription());
+        proposeExecutableSubGoals(context, outcome, grounded.undefinedPerDescription());
 
         CycleContextData result = context
                 .withLastAnalysisOutcome(prev)
@@ -84,7 +73,7 @@ public class AnalysisAgent implements ExecutionAgent {
      *
      * @param undefinedSymbols       all undefined identifiers across the outcome (signal source)
      * @param undefinedPerDescription per proposed-subgoal-description undefined set, keyed by the
-     *                                grounded description (what eventually reaches addSubGoal)
+     *                                grounded description (what the proposal carries to adoption)
      */
     private record Grounded(
             AnalysisOutcome outcome,
@@ -150,118 +139,19 @@ public class AnalysisAgent implements ExecutionAgent {
         return 1.5; // between planner and evaluation by default
     }
 
-    private void autoInjectExecutableSubGoals(CycleContextData ctx, AnalysisOutcome outcome,
-                                              Map<String, Set<String>> undefinedPerDescription) {
+    /** The analysis proposes; {@link SubgoalAdoption} decides what is adopted and writes it. */
+    private void proposeExecutableSubGoals(CycleContextData ctx, AnalysisOutcome outcome,
+                                           Map<String, Set<String>> undefinedPerDescription) {
         if (outcome == null || outcome.proposedExecutableSubGoals() == null || outcome.proposedExecutableSubGoals().isEmpty()) {
             return;
         }
-
-        // T2-BW: LLM-directed de-escalation — agent voluntarily suppresses injection this cycle
+        // T2-BW: LLM-directed de-escalation — the analysis withholds its proposals this cycle
         if (outcome.injectionThrottle()) {
             log.info("AnalysisAgent: #InjectionThrottle active — skipping all injection this cycle");
             return;
         }
-
-        String parentId = ctx.currentSubGoalId();
-        if (parentId == null || parentId.isBlank()) {
-            return; // nothing to attach to
-        }
-
-        // T2-BW Tier 1: per-subgoal budget = max(1, countUnmetCriteria)
-        int alreadyInjected = goalPlannerService.getGoalMetadataInt(parentId, "analysisInjectionCount");
-        int tier1Budget = Math.max(1, goalPlannerService.countUnmetCriteria(parentId));
-        int tier1Remaining = tier1Budget - alreadyInjected;
-        if (tier1Remaining <= 0) {
-            log.info("AnalysisAgent: per-subgoal injection budget exhausted for {} ({}/{}) — skipping",
-                    parentId, alreadyInjected, tier1Budget);
-            return;
-        }
-
-        // T2-BW Tier 2: global session budget
-        int globalRemaining = goalPlannerService.getGlobalAnalysisInjectionBudget();
-        if (globalRemaining <= 0) {
-            log.info("AnalysisAgent: global injection budget exhausted — skipping");
-            return;
-        }
-
-        int effectiveBudget = Math.min(tier1Remaining, globalRemaining);
-
-        List<GoalEntity> existingChildren = goalPlannerService.getAllGoals().stream()
-                .filter(g -> parentId.equals(g.getParentId()))
-                .toList();
-
-        boolean parentHasActiveChildren = existingChildren.stream().anyMatch(g -> g.getStatus() == GoalStatus.ACTIVE);
-
-        boolean setFirstAsCurrent = !parentHasActiveChildren;
-        int injectedThisCycle = 0;
-
-        // T2-DO: snapshot the full goal set (including GIVEN_UP) once before the loop so
-        // duplicate analysis-injected descriptions are caught regardless of the matched goal's
-        // status. The existing `isDuplicate` graph query excludes GIVEN_UP, which is why prior
-        // sessions accreted 4–5× literal-duplicate GIVEN_UP siblings under the same root.
-        List<GoalEntity> allGoalsForDedup = goalPlannerService.getAllGoals();
-
-        for (String raw : outcome.proposedExecutableSubGoals()) {
-            if (injectedThisCycle >= effectiveBudget) break;
-            if (raw == null) continue;
-            String desc = raw.trim();
-            if (desc.isEmpty()) continue;
-
-            GoalKindClassifier.GoalKind kind = kindClassifier.classify(desc);
-            if (kind != GoalKindClassifier.GoalKind.EXECUTABLE) {
-                continue; // only auto-inject executable ones
-            }
-
-            // T2-DO: status-aware dedup — ACTIVE/COMPLETED match blocks silently;
-            // GIVEN_UP match blocks AND registers a T1-EI rehabilitation vote so repeated
-            // re-proposals eventually flip the original goal back to ACTIVE.
-            GoalEntity match = similarityService.findEquivalent(desc, allGoalsForDedup);
-            if (match != null) {
-                if (match.getStatus() == GoalStatus.GIVEN_UP) {
-                    int votes = goalPlannerService.registerRehabilitationVote(
-                            match.getId(),
-                            ctx != null ? ctx.cycleName() : null);
-                    log.info("T2-DO/T1-EI: analysis-side dedup vote +1 for GIVEN_UP goalId={} (total={}, candidate='{}')",
-                            match.getId(), votes, desc);
-                    if (behaviourLogger != null) {
-                        behaviourLogger.subgoalDedupVote(
-                                ctx != null ? ctx.cycleName() : null,
-                                "analysis",
-                                match.getId(),
-                                "GIVEN_UP",
-                                desc);
-                    }
-                } else {
-                    log.warn("AnalysisAgent skipped similar subgoal (match status={}): '{}'",
-                            match.getStatus(), desc);
-                }
-                continue;
-            }
-
-            String id = "goal-" + UUID.randomUUID();
-            boolean makeCurrent = setFirstAsCurrent && injectedThisCycle == 0;
-
-            goalPlannerService.addSubGoal(id, desc, makeCurrent, parentId, "analysis", kind);
-
-            List<String> criteria = outcome.goalCriteria() != null ? outcome.goalCriteria().get(desc) : null;
-            if (criteria != null && !criteria.isEmpty()) {
-                goalPlannerService.setAcceptanceCriteria(id, criteria);
-                log.info("AnalysisAgent stored {} acceptance criteria for subgoal [{}]", criteria.size(), id);
-            } else {
-                log.warn("AnalysisAgent injected subgoal [{}] with no acceptance criteria: '{}'", id, desc);
-            }
-
-            // T2-DC: persist the undefined-symbol set on this goal's metadata so future
-            // heuristics (T2-DD) can query repeated hallucinations cross-cycle.
-            Set<String> undefHere = undefinedPerDescription != null ? undefinedPerDescription.get(desc) : null;
-            if (undefHere != null && !undefHere.isEmpty()) {
-                goalPlannerService.setUndefinedSymbols(id, undefHere);
-            }
-
-            goalPlannerService.incrementGoalMetadataInt(parentId, "analysisInjectionCount");
-            goalPlannerService.incrementTotalAnalysisInjections();
-            injectedThisCycle++;
-        }
+        subgoalAdoption.adoptFromAnalysis(new SubgoalAdoption.AnalysisProposal(ctx.currentSubGoalId(),
+                outcome.proposedExecutableSubGoals(), outcome.goalCriteria(), undefinedPerDescription, ctx.cycleName()));
     }
 
     private void persistAnalysisClassifiedKind(CycleContextData ctx, AnalysisOutcome outcome) {

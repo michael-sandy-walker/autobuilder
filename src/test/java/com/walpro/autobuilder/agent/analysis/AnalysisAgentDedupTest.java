@@ -52,6 +52,7 @@ class AnalysisAgentDedupTest {
     @Mock private GoalSimilarityService similarityService;
     @Mock private BehaviourLogger behaviourLogger;
 
+    private com.walpro.autobuilder.goal.SubgoalAdoption adoption;
     private AnalysisAgent agent;
 
     @BeforeEach
@@ -59,8 +60,9 @@ class AnalysisAgentDedupTest {
         Files.createDirectories(tempDir.resolve("output"));
         FileService fileService = new FileService(tempDir.toString(), new ObjectMapper());
         SymbolGroundingService groundingService = new SymbolGroundingService(fileService);
-        agent = new AnalysisAgent(adapter, goalPlannerService, kindClassifier, similarityService, groundingService);
-        agent.setBehaviourLogger(behaviourLogger);
+        adoption = new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService, kindClassifier);
+        agent = new AnalysisAgent(adapter, goalPlannerService, adoption, groundingService);
+        adoption.setBehaviourLogger(behaviourLogger);
 
         // Sensible defaults for shared stubs.
         when(goalPlannerService.getGoalMetadataInt(eq("parent-1"), anyString())).thenReturn(0);

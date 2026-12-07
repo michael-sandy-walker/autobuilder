@@ -51,7 +51,8 @@ class PlannerAgentTest {
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
         agent = new PlannerAgent(plannerAdapter, goalPlannerService,
-                new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService), groundingService, abandonedGoalQueryService);
+                new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService,
+                        org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalKindClassifier.class)), groundingService, abandonedGoalQueryService);
     }
 
     /** T2-EU: builds a goal whose only interesting properties are status and description. */
@@ -268,8 +269,8 @@ class PlannerAgentTest {
         assertThat(updated.lastPlannerOutcome()).isSameAs(outcome);
 
         // Root injection (no parent)
-        verify(goalPlannerService).addSubGoal(anyString(), eq("First goal"), eq(true));
-        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Duplicate goal"), anyBoolean());
+        verify(goalPlannerService).addSubGoal(anyString(), eq("First goal"), eq(true), atRoot(), eq("planner"), isNull());
+        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Duplicate goal"), anyBoolean(), atRoot(), eq("planner"), isNull());
 
         verify(similarityService).isDuplicate(eq("First goal"), anyList());
         verify(similarityService).isDuplicate(eq("Duplicate goal"), anyList());
@@ -319,8 +320,8 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Nested 1"), eq(true), eq("sub-1"));
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Nested 2"), eq(false), eq("sub-1"));
+        verify(goalPlannerService).addSubGoal(anyString(), eq("Nested 1"), eq(true), eq("sub-1"), eq("planner"), isNull());
+        verify(goalPlannerService).addSubGoal(anyString(), eq("Nested 2"), eq(false), eq("sub-1"), eq("planner"), isNull());
     }
 
     @Test
@@ -339,8 +340,8 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean());
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), anyString());
+        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), atRoot(), eq("planner"), isNull());
+        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), any(), eq("planner"), isNull());
         verify(similarityService, never()).isDuplicate(anyString());
 
         verify(plannerAdapter).evolveGraph(any(CycleContextData.class), eq(outcome));
@@ -403,7 +404,7 @@ class PlannerAgentTest {
         CycleContextData updated = agent.execute(ctx);
 
         // Goal was injected despite throttle
-        verify(goalPlannerService).addSubGoal(anyString(), eq("New goal"), eq(true));
+        verify(goalPlannerService).addSubGoal(anyString(), eq("New goal"), eq(true), atRoot(), eq("planner"), isNull());
         // REPLAN_REQUESTED was consumed; PLANNING_THROTTLED remains (not cleared by override)
         assertThat(updated.hasOpenRequest(BasicSignals.REPLAN_REQUESTED)).isFalse();
         assertThat(updated.hasOpenRequest(BasicSignals.PLANNING_THROTTLED)).isTrue();
@@ -427,8 +428,8 @@ class PlannerAgentTest {
 
         CycleContextData updated = agent.execute(ctx);
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean());
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), anyString());
+        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), atRoot(), eq("planner"), isNull());
+        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), any(), eq("planner"), isNull());
         verify(similarityService, never()).isDuplicate(anyString());
 
         verify(plannerAdapter).evolveGraph(any(CycleContextData.class), eq(outcome));
@@ -506,7 +507,7 @@ class PlannerAgentTest {
         agent.planInto(CycleContextData.builder().build(), parentId);
 
         verify(plannerAdapter, never()).plan(any());
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), anyString());
+        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), any(), eq("planner"), isNull());
     }
 
     @Test
@@ -546,7 +547,7 @@ class PlannerAgentTest {
 
         agent.planInto(throttledCtx, parentId);
 
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Integration tests"), eq(true), eq(parentId));
+        verify(goalPlannerService).addSubGoal(anyString(), eq("Integration tests"), eq(true), eq(parentId), eq("planner"), isNull());
     }
 
     @Test
@@ -631,10 +632,10 @@ class PlannerAgentTest {
 
         agent.planInto(CycleContextData.builder().build(), parentId);
 
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Goal A"), eq(true), eq(parentId));
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Goal B"), eq(false), eq(parentId));
+        verify(goalPlannerService).addSubGoal(anyString(), eq("Goal A"), eq(true), eq(parentId), eq("planner"), isNull());
+        verify(goalPlannerService).addSubGoal(anyString(), eq("Goal B"), eq(false), eq(parentId), eq("planner"), isNull());
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Goal dup"), anyBoolean(), anyString());
+        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Goal dup"), anyBoolean(), any(), eq("planner"), isNull());
 
         verify(plannerAdapter).evolveGraph(any(CycleContextData.class), eq(outcome));
     }
@@ -961,7 +962,7 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Implement POST /books"), anyBoolean());
+        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Implement POST /books"), anyBoolean(), atRoot(), eq("planner"), isNull());
     }
 
     @Test
@@ -1110,8 +1111,8 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Subgoal with criteria"), eq(true));
-        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Subgoal no criteria"), anyBoolean());
+        verify(goalPlannerService).addSubGoal(anyString(), eq("Subgoal with criteria"), eq(true), atRoot(), eq("planner"), isNull());
+        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Subgoal no criteria"), anyBoolean(), atRoot(), eq("planner"), isNull());
     }
 
     @Test
@@ -1164,8 +1165,8 @@ class PlannerAgentTest {
         agent.execute(ctx);
 
         // T1-CP: must inject under the GIVEN_UP parent (4-arg), never at root level (3-arg)
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Fresh replacement"), eq(true), eq("sub-pruned"));
-        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Fresh replacement"), anyBoolean());
+        verify(goalPlannerService).addSubGoal(anyString(), eq("Fresh replacement"), eq(true), eq("sub-pruned"), eq("planner"), isNull());
+        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Fresh replacement"), anyBoolean(), atRoot(), eq("planner"), isNull());
     }
 
     @Test
@@ -1199,8 +1200,8 @@ class PlannerAgentTest {
 
         agent.planInto(CycleContextData.builder().build(), parentId);
 
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Has criteria"), eq(true), eq(parentId));
-        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("No criteria"), anyBoolean(), anyString());
+        verify(goalPlannerService).addSubGoal(anyString(), eq("Has criteria"), eq(true), eq(parentId), eq("planner"), isNull());
+        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("No criteria"), anyBoolean(), any(), eq("planner"), isNull());
     }
 
     @Test
@@ -1527,7 +1528,7 @@ class PlannerAgentTest {
 
         verify(goalPlannerService).transitionGoal(eq("sub-stuck"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
         // The new goal must be injected at root level (parent=null) — same scope as the removed one.
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Add Maven POM file"), eq(true));
+        verify(goalPlannerService).addSubGoal(anyString(), eq("Add Maven POM file"), eq(true), atRoot(), eq("planner"), isNull());
     }
 
     @Test
@@ -1552,7 +1553,13 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean());
+        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), atRoot(), eq("planner"), isNull());
+    }
+
+
+    /** The parent adoption gives a subgoal planned at the root: the root's id, or null when there is no root. */
+    private static String atRoot() {
+        return argThat(parent -> parent == null || parent.equals("root-1"));
     }
 
 }

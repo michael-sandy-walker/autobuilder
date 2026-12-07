@@ -16,7 +16,8 @@
 
 ---
 
-## Tier 1 — Correctness (181)
+## Tier 1 — Correctness (182)
+- [ ] `T1-HP` -- The loop grinds on the same Spring Boot build failure (missing org.springframework.boot package / SpringBootApplication / SpringApplication) for 3 cycles and never resolves it -- the boot-gate closure-refusal / Spring-wiring fault class T4-FD was built to close, recurring in a NEW_PROJECT run.; filed 2026-12-07 by Autobuilder, not yet reviewed
 - [ ] `T1-HL` -- the merge-time fragmentation guard rejects a move of a type: it does not see the same candidate deletes the old file
 - [r] `T1-HG` -- ScoreRegressionHeuristic fires a CRITICAL 0.95 "Severe score drop" veto on a 0.00 score (=-0.76) even though the T1-EU NOT_EVALUATED short-circuit is present in the code -- the guard is bypassed because the LLM's own verdict is REJECTED (not NOT_EVALUATED), so the heuristic computes  against the prior accepted baseline and overrides.; filed 2026-11-24 by Autobuilder, not yet reviewed
 - [x] `T1-HD` -- A fulfilled run's saved stuck-ledger still says a build failure is pending (merged-code builds never reach it; a return to watching is not saved)

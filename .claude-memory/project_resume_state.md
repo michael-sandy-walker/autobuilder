@@ -11,7 +11,16 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-07 (Opus 5.5, sessions 2026-12-06/07) -- T4-MD: GOAL LIFECYCLE ON THE KERNEL, PLANNER SPLIT HALF DONE (17 SLICES) -- START HERE
+## 2026-12-07 (Opus 5.5, session of 2026-12-07) -- T4-MD CLOSED (SLICES 18-26); NUDGE WATCHERS NO LONGER PILE UP -- START HERE
+
+- **Branch `kernel-model`** (stays there, [[project-kernel-model-branch]]). Code head `62354827`. Last full suite: 5,077 tests, 0 failures, 32 skipped. No run live; working tree clean after the notes commit.
+- **T4-MD closed** against its DoD (closing note on the ticket). This session: re-grounding is `ResumeRegrounding` (18); end-to-end journal tests for root closure, spec change, input, resume -- found and fixed `landIntent` re-closing the root it had just reopened (19); analysis proposes, `SubgoalAdoption.adoptFromAnalysis` adopts under the analysis rules, kept at the user's choice (20); criteria and wording edits admitted when made (21); blocker and gate-item work is `WorkItemIntake` and `ClosureClaims`, `completeRootUnlessUnanswerable` in `RootClosure` (22-23); item 6 as code moves only: status mapping to `GoalEntityMapping`, `GoalStackFile`, `GoalTransitionLog.observe` (24-26). Planner 5,253 -> 4,591 lines.
+- **User decisions:** item 6 is code moves, event-driven views and the per-goal data home stay T4-MJ (note added there); a class must hold state or I/O of its own, not only reach into the planner (the user's question on a read-back class; [[feedback-readable-code-over-machinery]] dated line); names `WorkItemIntake`/`ClosureClaims` kept ("work item" is the code's term since April).
+- **Harness:** `scripts/nudges.py` -- a new watcher stops the ones an ended session of the same Claude Code process (same `CLAUDE_PID`) left running; six had piled up, one per /clear (`d52914a5`).
+- **Open note:** `refactoring_notes.md` `GoalPlannerService`: `getCurrentSubGoal()` can close the root (selection; behaviour change, not done).
+- **NEXT:** the roadmap queue (`python3 scripts/next_work.py`); on this branch the kernel tickets after T4-MD are T4-ME (capability contracts) and T4-MJ (durable state, projections).
+
+## 2026-12-07 (Opus 5.5, sessions 2026-12-06/07) -- T4-MD: GOAL LIFECYCLE ON THE KERNEL, PLANNER SPLIT HALF DONE (17 SLICES)
 
 - **Branch `kernel-model`** (stays there; nothing to main, [[project-kernel-model-branch]]). Head at hand-off: the commit recording this block; code head `19a962ca` (`RootClosure`). Last full suite: 5,065 tests, 0 failures, 32 skipped.
 - **Codex is not used any more** (user, 2026-12-06); Claude implements T4-M slices itself ([[project-codex-coordination]]).

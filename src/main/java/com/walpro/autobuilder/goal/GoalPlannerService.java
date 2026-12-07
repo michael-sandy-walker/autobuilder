@@ -60,8 +60,8 @@ public class GoalPlannerService {
     private static final int DEFAULT_MAX_NEW_SUBGOALS = 8;
     private static final int DEFAULT_MIN_CHARS = 12;
 
-    private final FileService fileService;
-    private final GoalGraphService goalGraphService;
+    final FileService fileService;
+    final GoalGraphService goalGraphService;
     private final GoalPlannerConfigProperties goalPlannerConfig;
 
     /** Coverage retrospective — optional, wired by Spring if present. Null in tests that don't need it. */
@@ -80,7 +80,7 @@ public class GoalPlannerService {
      */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.ExercisableCriterionQuery exercisableCriterionQuery;
+    com.walpro.autobuilder.core.build.ExercisableCriterionQuery exercisableCriterionQuery;
 
     /** T1-DE: similarity dedup for coverage-review — optional, wired by Spring if present. */
     @Setter
@@ -95,7 +95,7 @@ public class GoalPlannerService {
     /** T4-BP: code-aware feature verification for the T2-EA coverage gate — optional, wired by Spring if present. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService criteriaVerificationService;
+    com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService criteriaVerificationService;
 
     @Autowired(required = false)
     private GoalLifecycleCommands journalGoals;
@@ -103,12 +103,12 @@ public class GoalPlannerService {
     /** T6-T: the objective met by the project's own tests, with the criteria still open no longer moving. */
     @Setter
     @Autowired(required = false)
-    private ObjectiveMetClosure objectiveMetClosure;
+    ObjectiveMetClosure objectiveMetClosure;
 
     /** T6-U: the tests written from the requirements' wording; optional, absent on targets that mark no such line. */
     @Setter
     @Autowired(required = false)
-    private DerivedTests derivedTests;
+    DerivedTests derivedTests;
 
     /** Spec-grounding of authored criteria (run 19) — optional, wired by Spring if present. */
     @Setter
@@ -118,17 +118,17 @@ public class GoalPlannerService {
     /** T4-AN-8: runnable-artifact gate at the completion edge — optional, wired by Spring if present. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.PackageGate packageGate;
+    com.walpro.autobuilder.core.build.PackageGate packageGate;
 
     /** T4-AN-2: test-run gate at the completion edge — optional, wired by Spring if present. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.TestRunGate testRunGate;
+    com.walpro.autobuilder.core.build.TestRunGate testRunGate;
 
     /** T6-T: the operator's suite on the merged tree, recorded at a give-up and read at the root give-up. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.OperatorSuiteMeasure suiteMeasure;
+    com.walpro.autobuilder.core.build.OperatorSuiteMeasure suiteMeasure;
 
     /** T6-T: the operator's suite on the tree when a subgoal was given up (see reopenGivenUpBlockersTheSuiteMovedPast). */
     static final String SUITE_AT_GIVE_UP_COMPILES = "suiteAtGiveUpCompiles";
@@ -137,16 +137,16 @@ public class GoalPlannerService {
 
     /** Off: a given-up blocker is never reopened because the suite moved past it (as before option B'). */
     @org.springframework.beans.factory.annotation.Value("${autobuilder.goal.reopen-when-suite-moved:true}")
-    private boolean reopenWhenSuiteMoved = true;
+    boolean reopenWhenSuiteMoved = true;
 
     /** T4-CQ: observes what an unasserted entry point returns; optional in narrow tests. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.ValueObservationProbe valueObservationProbe;
+    com.walpro.autobuilder.core.build.ValueObservationProbe valueObservationProbe;
 
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.ProtectedPaths protectedPaths;
+    com.walpro.autobuilder.core.build.ProtectedPaths protectedPaths;
 
     /**
      * T4-CQ: writes the seed's obligations file, markers included, when a root goal is set and the
@@ -159,7 +159,7 @@ public class GoalPlannerService {
     /** T4-BV: execution-observation boot gate at the completion edge — optional, wired by Spring if present. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.BootGate bootGate;
+    com.walpro.autobuilder.core.build.BootGate bootGate;
 
     /**
      * T4-BN-3 slice 2: deterministic actuator for the "removing unrequested broken tests is an
@@ -168,7 +168,7 @@ public class GoalPlannerService {
      */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.BrokenTestQuarantine brokenTestQuarantine;
+    com.walpro.autobuilder.core.build.BrokenTestQuarantine brokenTestQuarantine;
 
     /**
      * T2-EI (D2): deterministic endpoint-surface query at the completion edge — optional, wired
@@ -176,7 +176,7 @@ public class GoalPlannerService {
      */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery endpointSurfaceQuery;
+    com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery endpointSurfaceQuery;
 
     /**
      * T2-EV: the specification's stated per-endpoint response behaviours — optional. Absent, a
@@ -193,7 +193,7 @@ public class GoalPlannerService {
      */
     @Setter
     @Autowired(required = false)
-    private SpecTraceability specTraceability;
+    SpecTraceability specTraceability;
 
     /**
      * T4-BN-3: deterministic test-dependency fix at the package gate — optional, wired by Spring
@@ -203,10 +203,10 @@ public class GoalPlannerService {
      */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer testDependencyEnsurer;
+    com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer testDependencyEnsurer;
 
     @org.springframework.beans.factory.annotation.Value("#{${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
-    private boolean stageMerges;
+    boolean stageMerges;
 
     @Setter
     @Autowired(required = false)
@@ -227,7 +227,7 @@ public class GoalPlannerService {
      */
     private boolean rewindInProgress;
 
-    private Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
+    Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
 
     // T5-I: shadow of each goal's last persisted status, diffed in persist() to emit
     // goal_status_changed from ONE home regardless of which mutation path flipped the status.
@@ -245,10 +245,13 @@ public class GoalPlannerService {
         return -1;
     };
 
-    private transient CycleContextData currentCycleContext;
+    transient CycleContextData currentCycleContext;
 
     /** T3-BP: threaded from applyGoalProgress(3-arg) into promoteCurrentSubGoal → markGoalCompleted. */
     private transient String pendingFulfillmentResolution = null;
+
+    /** Whether the root goal can complete now; see {@link RootClosure}. */
+    private final RootClosure rootClosure = new RootClosure(this);
 
     // T2-BW: monotonically increasing run ID stored on the root goal; advanced once per startup.
     // Every new subgoal is stamped with this value so the budget formula can exclude GIVEN_UP
@@ -647,7 +650,7 @@ public class GoalPlannerService {
      * every consumer of the required/extra decision (closure absorption, retry budget,
      * divide-on-exhaustion) so they cannot drift apart.
      */
-    private boolean isExtraForClosure(GoalEntity g) {
+    boolean isExtraForClosure(GoalEntity g) {
         if (g == null) return false;
         if (specTraceability != null) {
             GoalEntity root = getRootGoal();
@@ -2446,7 +2449,7 @@ public class GoalPlannerService {
      * Reads the per-criterion binding stamp. A criterion with no entry is SPEC — the
      * conservative default for pre-gate goals, abstained classifications, and disabled runs.
      */
-    private boolean isAuthoredCriterion(GoalEntity g, int oneBasedIndex) {
+    boolean isAuthoredCriterion(GoalEntity g, int oneBasedIndex) {
         // T3-CC slice 2: the read moved to CriteriaBinding when the observability readout became
         // its fifth caller. This stays as the in-class name the four closure-side sites use.
         return CriteriaBinding.isAuthored(g, oneBasedIndex);
@@ -2509,7 +2512,7 @@ public class GoalPlannerService {
         return declared.size() == 1 ? Optional.of(declared.iterator().next()) : Optional.empty();
     }
 
-    private List<String> coverageItemCriteria(
+    List<String> coverageItemCriteria(
             com.walpro.autobuilder.analysis.structure.Endpoint endpoint, String specText) {
         // T2-EV CORRECTED 2026-07-28: the spec's stated statuses are NOT attached here. Attaching
         // them turned a cheap structural item into a behavioural contract that cannot close: run
@@ -2817,14 +2820,13 @@ public class GoalPlannerService {
         return true;
     }
 
-    private void persist() {
+    void persist() {
         emitStatusTransitions();
         try {
             if (rootNode == null) rootNode = MAPPER.createObjectNode();
 
             rootNode.put("currentGoalId", rootGoalId);
             rootNode.put("currentSubGoalId", currentSubGoalId);
-
 
             GoalEntity root = getRootGoal();
             if (root != null) {
@@ -2849,7 +2851,6 @@ public class GoalPlannerService {
             log.debug("T5-BO: goal tree change not relayed to the live view: {}", e.getMessage());
         }
     }
-
 
     /**
      * T5-I: goal_status_changed has ONE home — the persist() durability chokepoint. Every status
@@ -3001,7 +3002,7 @@ public class GoalPlannerService {
      */
     @Setter
     @Autowired(required = false)
-    private ClosureClaimVerifier closureClaimVerifier;
+    ClosureClaimVerifier closureClaimVerifier;
 
     /**
      * Whether the running artifact refutes what this goal is closing on.
@@ -3445,7 +3446,7 @@ public class GoalPlannerService {
      *
      * @return false when there is no journal, and the caller writes the status itself
      */
-    private boolean recordGoalDisposition(GoalEntity goal, GoalDisposition kind, List<String> followUp, String rationale) {
+    boolean recordGoalDisposition(GoalEntity goal, GoalDisposition kind, List<String> followUp, String rationale) {
         if (journalGoals == null) return false;
         try {
             publishGoalDefinitions();
@@ -3790,7 +3791,6 @@ public class GoalPlannerService {
 
         return false;
     }
-
 
     private void markGoalStatus(String id, Function<GoalEntity, Void> action) {
         GoalEntity g = goalMap.get(id);
@@ -4190,124 +4190,13 @@ public class GoalPlannerService {
         return out;
     }
 
-
-    /**
-     * T4-DK: a closure gate detected a real failure and could not inject its repair, because the
-     * work item deduplicates against one already GIVEN_UP. **Exhausting the repair budget means
-     * the requirement is unmet and currently unfixable — not that it is met.**
-     *
-     * <p>Seven gates (endpoints, coverage, packaging, boot, startup wiring, tests, criteria
-     * re-verification) each drew the opposite conclusion and logged "proceeding with completion".
-     * One invariant living in seven places is a missing capability, not seven policies
-     * ([[feedback-one-invariant-one-home]]), and it produced the fourth false completion: on run
-     * 2026-08-28_05-27-49 the criteria re-verification DID find unconfirmed criteria at the final
-     * closure attempt, tried to block, hit this bypass, and the root completed on an artifact whose
-     * renderer was a placeholder comment and whose HUD did not exist.
-     *
-     * <p>Refusing closure here cannot deadlock into a false success: the root simply does not
-     * complete this cycle, and the existing exhaustion / convergence-stall machinery owns the
-     * terminal. A stall is an honest halt; a fulfilled claim over an unmet requirement is not.
-     *
-     * <p><b>Measured safe before it was written:</b> across all seven archived {@code
-     * GOAL_FULFILLED} runs, six used this bypass ZERO times — including both 23/23 runs and the
-     * 12/12 CLI run. Only the false completion used it, twice. Tightening it costs no archived
-     * success.
-     */
-    /**
-     * T4-DT: run the specification's uncovered obligations against the artifact, and report a
-     * contradiction if one is observed.
-     *
-     * <p>Abstains — empty — on everything the probe abstains on: no verifier wired, nothing stated,
-     * an unpackageable tree, no obligation a probe can be built for. Absence of evidence is not a
-     * refutation here any more than it is anywhere else in this chain.
-     */
-    private Optional<String> refuteUncoveredSeedByExecution(GoalEntity root, List<String> uncoveredSeed) {
-        if (closureClaimVerifier == null || uncoveredSeed == null || uncoveredSeed.isEmpty()) {
-            return Optional.empty();
-        }
-        try {
-            // T4-CU: this caller wants only the prose — it reports an uncovered SEED obligation,
-            // not one of a work item's own criteria, so there is no bank to narrow and no repair
-            // item to name. Mapping to the description keeps it exactly as it was.
-            return closureClaimVerifier.refute(root.getId(), uncoveredSeed, specification())
-                    .map(ClaimRefutation::description);
-        } catch (RuntimeException e) {
-            log.warn("T4-DT: execution check of the seed's obligations failed ({}) — treating as "
-                    + "unchecked, not as refuted", e.toString());
-            return Optional.empty();
-        }
-    }
-
-    /**
-     * The work item for a closure the artifact refuted, with a done-when the probe can re-check.
-     *
-     * <p><b>Its criteria are the EXERCISABLE subset, not everything offered.</b> An obligation no
-     * probe can judge would sit on the item unverifiable and keep it open for the run's life, which
-     * is walling — the failure this whole chain is built to avoid. The satisfied exercisable ones
-     * cost nothing: they verify met and the item closes when the refuted one is repaired.
-     */
-    private void injectExecutionRefutation(GoalEntity root, String refutation, List<String> uncoveredSeed) {
-        List<String> doneWhen = exercisableCriterionQuery == null ? List.of()
-                : exercisableCriterionQuery.exercisable(uncoveredSeed, specification());
-        CoverageReviewResult injected = injectCoverageGaps(root, List.of(
-                "[BUILD_FIX] The running artifact contradicts the specification — " + refutation), true);
-        if (injected.injected().isEmpty() || doneWhen.isEmpty()) return;
-        for (String id : injected.injectedIds()) {
-            // ⚠ MARKER FIRST, CRITERIA SECOND, for the reason recorded at the sibling site: the
-            // binding stamp consults isFromCriteriaGate(metadata), so written the other way round
-            // it reads a map without the marker and stamps the SPECIFICATION's own words AUTHORED.
-            setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                    com.walpro.autobuilder.core.build.BlockerTypes.GATE_CRITERIA);
-            setAcceptanceCriteria(id, doneWhen);
-        }
-    }
-
-
-    /**
-     * T6-S: the obligations file's text, or null when the target has none.
-     *
-     * <p>Read per call rather than cached: it is a small tracked file, and an operator correcting a
-     * split mid-run should see the correction take effect rather than on the next boot. Absent is
-     * the ordinary case for a target that has not had one generated, and it costs the caller
-     * nothing — the derived split runs exactly as before.
-     */
-    /**
-     * The seed obligations closure still has to ask about. A line the operator marked
-     * {@code gate: tests} is the test gate's -- which ran above and passed, or closure would not be
-     * here -- so it is not put to a model reading the source. When that gate is off it answered
-     * nothing, and the line goes back to the model like any other.
-     */
-    private List<String> uncoveredSeedAtClosure(GoalEntity root, List<String> banked) {
-        var requirements = requirements();
-        List<String> uncovered = new ArrayList<>(requirements.notAlreadyCoveredVerifiable(banked));
-        List<String> testGateLines = new ArrayList<>(requirements.answeredByGate(SeedRequirements.GATE_TESTS));
-        // T6-U: a line whose test was written from its wording and accepted is in the suite, so the test gate answers
-        // it. One no kept test answers refuses closure before this ({@code derivedRequirementsNoTestAnswers}) while
-        // the gate is live; with the gate off it stays a reading, as before.
-        if (derivedTests != null) {
-            Set<String> accepted = derivedTests.acceptedRequirements();
-            List<String> answered = requirements.answeredByGate(SeedRequirements.GATE_DERIVED).stream()
-                    .filter(accepted::contains).toList();
-            uncovered.removeAll(answered);
-            testGateLines.addAll(answered);
-        }
-        if (testGateLines.isEmpty()) return uncovered;
-        if (testRunGate != null && testRunGate.isLive()) {
-            log.info("T4-CQ: {} seed obligation(s) answered by the test gate, not by a reading: {}",
-                    testGateLines.size(), testGateLines);
-        } else {
-            uncovered.addAll(testGateLines);
-        }
-        return uncovered;
-    }
-
     /**
      * T6-U: false -- and the run asked to halt -- when every other gate has let the root close and only a line no kept
      * test answers is left. Checked at the point of completion, not first: field112's receiver-questions runs were
      * refused 31 to 77 times each while the loop worked on, a refusal nothing in the run can lift (the tests are
      * frozen); one of them had reached 16/16. Asked here, the refusal comes once, when the work is otherwise done.
      */
-    private boolean completeRootUnlessUnanswerable(GoalEntity root) {
+    boolean completeRootUnlessUnanswerable(GoalEntity root) {
         List<com.walpro.autobuilder.core.merge.IntentCheck.Missing> missing = inputTypesUnused();
         if (!missing.isEmpty()) {
             // T1-GV: the refusal says what is missing; the work item's criteria say what would answer it.
@@ -4456,7 +4345,7 @@ public class GoalPlannerService {
     }
 
     /** T6-U: set when closure was refused only for a line no kept test answers; the run halts on it. */
-    private volatile String unanswerableAtClosure;
+    volatile String unanswerableAtClosure;
 
     /** T6-U: why the root cannot close in this run, when the only thing left is a line no kept test answers. */
     public Optional<String> unanswerableAtClosure() {
@@ -4481,12 +4370,11 @@ public class GoalPlannerService {
         return open.isEmpty() ? Optional.empty() : Optional.of(open);
     }
 
-    private void refuseClosureUnrepairable(String gate, String detail) {
+    void refuseClosureUnrepairable(String gate, String detail) {
         log.warn("T4-DK: root closure REFUSED by {} — {}; the repair work item deduplicates against "
                 + "an already GIVEN_UP item, so the requirement is unmet and unfixable this cycle. "
                 + "Not completing; the exhaustion ladder owns the terminal.", gate, detail);
     }
-
 
     /**
      * T4-DO: makes the packaged artifact runnable when that is decidable without a model, and
@@ -4496,7 +4384,7 @@ public class GoalPlannerService {
      * <p>Writes through the same {@code output/} path the injector uses, so the change is an
      * ordinary artifact mutation that the existing snapshot and rollback machinery already sees.
      */
-    private boolean applyRunnablePackagingRepair() {
+    boolean applyRunnablePackagingRepair() {
         if (currentCycleContext == null || currentCycleContext.outputPath() == null) return false;
         // T4-DO (routing, 2026-09-21): delegated so the WRITE has one home. This method used to
         // read the pom out of the cycle context and write it itself; the boot gate now applies the
@@ -4519,7 +4407,7 @@ public class GoalPlannerService {
      * back and an accepted one merged, so the tree on disk is the tree as merged. Falls back to the cycle's view when
      * the tree cannot be read (or reads empty).
      */
-    private Map<String, String> outputNow() {
+    Map<String, String> outputNow() {
         Map<String, String> atStart = currentCycleContext != null ? currentCycleContext.previousOutput() : null;
         try {
             Map<String, String> now = fileService.readFolderContentsResolved(fileService.resolveSecurePath("output"));
@@ -4621,799 +4509,13 @@ public class GoalPlannerService {
         }
         closureRepeatReported = false;
         try {
-            attemptRootClosure(root, allSubgoals);
+            rootClosure.attempt(root, allSubgoals);
         } finally {
             // Recorded AFTER the attempt: an attempt that itself changes state (reopening a
             // blocker, injecting a repair) must not leave the pre-attempt state marked as judged.
             lastIncompleteClosureInputs = getRootGoal() != null
                     && getRootGoal().getStatus() == GoalStatus.ACTIVE ? closureInputsFingerprint() : null;
         }
-    }
-
-    private void attemptRootClosure(GoalEntity root, List<GoalEntity> allSubgoals) {
-        if (derivedTests != null && derivedTests.pending()) {
-            log.info("T6-U: root closure deferred -- the requirements' tests are still being written");
-            return;
-        }
-        ClosureLedger ledger = closureLedger(allSubgoals);
-        if (!ledger.blockers().isEmpty()) {
-            recoverBlockers(root, allSubgoals, ledger.blockers());
-            return;
-        }
-        // The gates run in this order, and the first one that refuses ends the attempt.
-        if (coverageRefuses(root) || packagingRefuses(root) || bootRefuses(root) || runnablePackagingRepaired()
-                || startupWiringRefuses(root) || testsRefuse(root)) return;
-        if (criteriaDecided(root, ledger.passingCriteria())) return;
-        completeRoot(root, ledger);
-    }
-
-    /**
-     * What the subgoals' closure checks say: the blockers, how many passed (and of those, how many were subsumed),
-     * and the criteria the passing ones bring to the completion verification.
-     */
-    private record ClosureLedger(List<String> blockers, int passing, int subsumed,
-                                 java.util.LinkedHashSet<String> passingCriteria) {}
-
-    private ClosureLedger closureLedger(List<GoalEntity> allSubgoals) {
-        List<String> blockers = new ArrayList<>();
-        int passing = 0;
-        int subsumed = 0;
-        int absorbedExtra = 0;
-        // T2-EI hierarchical closure: under depth-first, a failed EXTRA-origin subgoal (a nested
-        // augmentation — e.g. an unrequested unit-test leaf) must NOT doom the root. The 2026-06-24
-        // run died here: a lone GIVEN_UP test leaf became the sole root blocker. Absorb EXTRA
-        // failures so closure falls through to the clean branch (which the coverage/next-resource
-        // path then drives); REQUIRED failures still block. See [[project-t2ei-design-note]] (P3).
-        // T4-BP step 3: the acceptance criteria the ledger counts as done — re-verified against the
-        // actual current code below, since banked pass-status can be set optimistically.
-        java.util.LinkedHashSet<String> passingCriteria = new java.util.LinkedHashSet<>();
-        for (GoalEntity sg : allSubgoals) {
-            ClosureCheck check = checkSubgoalClosure(sg);
-            if (check.passes()) {
-                passing++;
-                if (sg.getStatus() == GoalStatus.SUBSUMED) subsumed++;
-                // BUILD_FIX goals' done-ness is owned by the deterministic gates: T1-DR closes
-                // them when the build goes green, and the package/test gates re-prove build
-                // health at this same edge every closure attempt. Their criteria are build-status
-                // facts ("mvn compile exits 0") the LLM verifier cannot read from source — feeding
-                // them to T4-BP-3 adds only false-block risk, never information.
-                boolean gateOwned = sg.getMetadata() != null
-                        && com.walpro.autobuilder.core.build.BlockerTypes.BUILD_FIX.equals(
-                                sg.getMetadata().get(com.walpro.autobuilder.core.build.BlockerTypes.METADATA_KEY))
-                        // ...except the completion edge's own criteria item, whose criteria are
-                        // the requirements this verification exists to check. Skipping them let a
-                        // subsumed criteria item take the unmet requirement out of the set.
-                        && !com.walpro.autobuilder.core.build.BlockerTypes.isFromCriteriaGate(sg.getMetadata());
-                if (gateOwned) continue;
-                // Root completion is gated on the SPEC: when the spec offers a traceability
-                // signal, only criteria of POSITIVELY spec-bound goals count toward root completion.
-                // Run 11 (2026-07-04): a planner-authored structural stepping-stone ("Create …
-                // package", origin-stamped required, T4-BT binding UNKNOWN) carried the
-                // state-snapshot criterion "No classes or files are present in the package yet" —
-                // unconfirmable once code existed — and walled T4-BP-3 for the rest of the run.
-                // The same wording as a spec-traceable requirement (e.g. "no data is written to
-                // disk" on an endpoint goal) stays in the set — traceability, not wording, is the
-                // discriminator. Self-gated: a spec with no signal keeps today's collect-all
-                // (completion re-verification must not go vacuous on non-REST specs).
-                if (specTraceability != null && specification() != null
-                        && specTraceability.hasTraceabilitySignal(specification())
-                        && specTraceability.classify(specification(), sg) != SpecTraceability.Binding.REQUIRED) {
-                    continue;
-                }
-                Object raw = sg.getMetadata() != null ? sg.getMetadata().get("acceptanceCriteria") : null;
-                if (raw instanceof List<?> l) {
-                    for (int ci = 0; ci < l.size(); ci++) {
-                        Object c = l.get(ci);
-                        // Spec-grounding (run 19): AUTHORED criteria never join the completion-
-                        // verification set — re-verifying an invented requirement at the root
-                        // edge is exactly how a false ✗ on it walls the whole run.
-                        if (c != null && !isAuthoredCriterion(sg, ci + 1)) passingCriteria.add(c.toString());
-                    }
-                }
-            } else if (isExtraForClosure(sg)) {
-                absorbedExtra++;
-                log.info("T2-EI: absorbing EXTRA-origin closure failure for subgoal [{}] ({}) — not a root blocker",
-                        sg.getId(), check.reason());
-            } else {
-                blockers.add(sg.getId() + ": " + check.reason());
-            }
-        }
-        if (absorbedExtra > 0) {
-            log.warn("T2-EI: {} EXTRA-origin subgoal failure(s) absorbed at closure (depth-first); {} required blocker(s) remain",
-                    absorbedExtra, blockers.size());
-        }
-        return new ClosureLedger(blockers, passing, subsumed, passingCriteria);
-    }
-
-    /** Coverage: the entry point and every endpoint the specification names exist (T4-CV, T2-EI D2). */
-    private boolean coverageRefuses(GoalEntity root) {
-        // T2-EI (D2, P5): the deterministic half of the coverage invariant, ahead of every
-        // LLM gate. Spec-named endpoints (intended, from the root description) are compared
-        // against the output's request mappings (built, derived live from the sources) — a
-        // spec-named endpoint with no mapping refuses closure and becomes a work item. This
-        // is the check false completion #2 lacked: the ledger was clean because resources 2-3
-        // were never planned, and the LLM coverage reviewer timed out. No LLM, no paraphrase
-        // minting; the query abstains when the spec names no endpoints or the built set
-        // cannot be grounded (see EndpointSurfaceQuery).
-        if (endpointSurfaceQuery != null) {
-            Map<String, String> output = outputNow();
-            // T4-CV: an artifact that cannot START cannot serve any endpoint the spec names,
-            // so the entry-point gap is raised in the SAME pass and listed first. Six recorded
-            // runs ended `Unable to find main class` with a compiling, endpoint-bearing tree —
-            // including 2026-07-27_19-37-42, which spent 65 cycles and 10 merges and never
-            // wrote one. Nothing in the loop required it: PackageGate sits behind this very
-            // check, the T2-EQ halt-edge rescue only covers halt terminals (that run hit the
-            // deadline), and PreservedArtifactService decides "required" retrospectively.
-            // Abstains when the output cannot be seen — absence of evidence is not a gap.
-            List<String> missingEndpoints = new java.util.ArrayList<>();
-            boolean entryPointMissing = output != null && !output.isEmpty()
-                    && endpointSurfaceQuery.specRequiresRunnableArtifact(specification())
-                    && !com.walpro.autobuilder.core.persistence.EntryPointScan.hasJavaEntryPointInSources(output);
-            if (entryPointMissing) {
-                missingEndpoints.add(
-                        com.walpro.autobuilder.core.persistence.EntryPointScan.MISSING_ENTRY_POINT_WORK_ITEM);
-            }
-            missingEndpoints.addAll(endpointSurfaceQuery.missingEndpointWorkItems(
-                    specification(), output));
-            if (!missingEndpoints.isEmpty()) {
-                CoverageReviewResult injected = injectCoverageGaps(root, missingEndpoints);
-                if (!injected.injected().isEmpty()) {
-                    // The work item's done-when is the mapping's existence — declared as a
-                    // criterion so promotion never falls back to description-as-criterion
-                    // (the description embeds "no request mapping … exists", a defect
-                    // statement that is unconfirmable once the endpoint is built; run 11
-                    // carried it into the completion set and walled T4-BP-3).
-                    for (String id : injected.injectedIds()) {
-                        GoalEntity workItem = goalMap.get(id);
-                        if (workItem == null) continue;
-                        if (com.walpro.autobuilder.core.persistence.EntryPointScan
-                                .MISSING_ENTRY_POINT_WORK_ITEM.equals(workItem.getDescription())) {
-                            setAcceptanceCriteria(id, List.of(
-                                    com.walpro.autobuilder.core.persistence.EntryPointScan.ENTRY_POINT_CRITERION));
-                            continue;
-                        }
-                        endpointSurfaceQuery.endpointFromWorkItem(workItem.getDescription())
-                                .ifPresent(e -> setAcceptanceCriteria(id,
-                                        coverageItemCriteria(e, specification())));
-                    }
-                    if (entryPointMissing) {
-                        log.warn("T4-CV: root closure blocked — the specification names endpoints but no"
-                                + " application source declares an entry point; injected as a work item");
-                        recordClosureRefusal("T4-CV", root.getId(),
-                                "the specification names endpoints but no application source"
-                                + " declares an entry point", List.of());
-                    }
-                    log.warn("T2-EI D2: root closure blocked — {} coverage gap(s) injected as work items: {}",
-                            injected.injected().size(), injected.injected());
-                    recordClosureRefusal("T2-EI", root.getId(),
-                            injected.injected().size() + " endpoint coverage gap(s)", List.of());
-                    return true;
-                }
-                refuseClosureUnrepairable("T2-EI D2", missingEndpoints.size() + " missing endpoint(s)");
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Packaging: the artifact packages, after the deterministic test-dependency repairs (T4-AN-8, T4-BN-3). */
-    private boolean packagingRefuses(GoalEntity root) {
-        // T4-AN-8: the compile-only probes never check that the artifact is a startable
-        // application (no criterion names the entry point). One package-level build at the
-        // completion edge; a failure is injected as a work item instead of completing. If
-        // the injected subgoal later goes GIVEN_UP with unmet criteria, the ledger above
-        // blocks closure honestly — no special handling needed.
-        if (packageGate != null) {
-            String cycleId = currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge";
-            java.util.Optional<String> packagingFailure = packageGate.verifyPackageable(cycleId);
-            // T4-BN-3 at the live edge: the packaging step compiles test sources (its
-            // -DskipTests skips only execution), so a missing test dependency first fails
-            // HERE — the in-cycle consult never fires (main-compile-only probe). Apply the
-            // deterministic pom fix and re-verify once before handing the failure to the
-            // LLM as a work item (2026-07-02 run 2: closure reached 0 required blockers,
-            // then churned to a T2-CB halt on `cannot find symbol: class Test`).
-            if (packagingFailure.isPresent() && packagingFailure.get().contains("src/test/")
-                    && (stageMerges ? packageGate.repairTestDependency(cycleId)
-                    : testDependencyEnsurer != null && testDependencyEnsurer.ensure())) {
-                // The live package supplies the archive that the subsequent boot gate will use.
-                packagingFailure = packageGate.verifyPackageable(cycleId);
-                if (packagingFailure.isEmpty()) {
-                    log.info("T4-BN-3: packaging failure cleared by adding the test dependency — closure proceeds");
-                }
-            }
-            // T4-BN-3 slice 2: on a goal whose spec never asked for tests, a packaging failure
-            // confined to test sources gets the deterministic removal path after the injected
-            // work item's repair round fails — runs 2/16/17 all died in this trap with the
-            // removal option offered only as prose the model never took (run 17: false give-up
-            // on a runtime-correct artifact). The quarantine component owns the repair-round
-            // discipline; test-requiring specs never reach it.
-            if (packagingFailure.isPresent() && brokenTestQuarantine != null
-                    && packagingFailure.get().contains("src/test/")
-                    && !packagingFailure.get().contains("src/main/")
-                    && !com.walpro.autobuilder.core.build.TestRunGate.specRequiresTests(specification())) {
-                List<String> quarantined = brokenTestQuarantine.recordBlockedVisit(
-                        root.getId(), packagingFailure.get(),
-                        currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge");
-                if (!quarantined.isEmpty()) {
-                    packagingFailure = packageGate.verifyPackageable(
-                            currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge");
-                    if (packagingFailure.isEmpty()) {
-                        log.info("T4-BN-3: packaging failure cleared by quarantining {} unrequested "
-                                + "non-compiling test source(s) — closure proceeds", quarantined.size());
-                    }
-                }
-            } else if (packagingFailure.isEmpty() && brokenTestQuarantine != null) {
-                brokenTestQuarantine.reset(root.getId());
-            }
-            if (packagingFailure.isPresent()) {
-                return refuseWithRepair(root, "T4-AN-8", packagingFailure.get(),
-                        "[BUILD_FIX] Make the application packageable and startable — packaging failed: "
-                                + packagingFailure.get(), true, id -> {
-                            // Same blob-becomes-criterion guard as the T4-BP-3 injection below: the
-                            // done-when is the requirement, not the captured build output. The package
-                            // gate re-checks it deterministically at every closure attempt.
-                            setAcceptanceCriteria(id, List.of(
-                                    "The project packages into a startable application artifact without build errors"));
-                            // T4-CC: acceptance of fixes on this work item is decided by re-running
-                            // this gate, not by the LLM evaluator's opinion.
-                            setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY, com.walpro.autobuilder.core.build.BlockerTypes.GATE_PACKAGE);
-                        }, List.of());
-            }
-        }
-        return false;
-    }
-
-    /** Boot: the packaged artifact starts, serves, and passes its executable criteria (T4-BV, T4-CU, T4-DO). */
-    private boolean bootRefuses(GoalEntity root) {
-        // T4-BV: execution observation. Packaging + compiling prove nothing about runtime — the
-        // 2026-07-02/03 fulfilled artifacts passed every static gate while their spec-named
-        // endpoints were unreachable in the running application, and false completion #2's
-        // jar died at launch. Boot the freshly packaged artifact once and probe the spec's
-        // parameterless GET endpoints live; a startup crash or a dead endpoint becomes a
-        // work item instead of a completion. Runs right after the package gate so the
-        // artifact under observation is the one just packaged.
-        if (bootGate != null) {
-            // T4-CU: the gate also executes the tree's SPEC-bound acceptance criteria against
-            // the artifact it just booted. Run 2026-07-27_16-41-48 closed with the criterion
-            // "POST /books with invalid input returns HTTP 400" marked ✓ by the evaluator and
-            // no validation anywhere in the artifact — a claim about runtime behaviour that
-            // only a request can settle.
-            // T4-DB: this is THE completion edge — the one call site of four that is not
-            // inside a cycle — so the model fallback is permitted here and nowhere else.
-            // T4-CY measured that path costing 29.5 and 14.9 minutes of a 90-minute run when
-            // called per cycle, and recorded that it is "affordable at the completion edge".
-            // Roughly 15 of 18 remaining abstentions need one thing the deterministic path
-            // cannot supply: a request body the application will accept.
-            java.util.Optional<String> bootFailure = bootGate.verifyBootsAndServes(
-                    currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge",
-                    specification(),
-                    specBoundBehaviouralCriteria(),
-                    true);
-            if (bootFailure.isPresent()) {
-                // T4-DO (reachability, 2026-08-28): this branch is NOT where the repair earns
-                // its keep. Run 2026-08-28_20-37-30 produced `no main manifest attribute` — the
-                // exact defect — and T4-DO fired zero times, because the run stalled at 29
-                // cycles with 0 closure attempts and 0 boot-gate runs. **A run whose artifact
-                // cannot run is precisely the run that stalls before closure**, so gating the
-                // repair here makes it unreachable for the case it exists for.
-                //
-                // ⚠ CORRECTED 2026-09-21: this comment used to claim the check "now also runs
-                // after the package gate", pointing at the second call further down. Both call
-                // sites are inside THIS method, so the 2026-08-28 fix moved the call within
-                // the unreachable region rather than out of it, and the ticket recorded it as
-                // fixed. Run 2026-09-21_00-32-59 measured the consequence: thirty minutes with
-                // an unlaunchable jar, closure_attempts=0, this repair firing zero times. The
-                // real per-cycle route is now the boot gate's own T1-GD branch; both calls
-                // here remain as the closure-edge backstop for runs that DO get here, which is
-                // how clitarget exercised it.
-                // Before asking the MODEL to make the artifact runnable, check whether
-                // the answer is deterministic. A jar with no Main-Class cannot run and the
-                // sources say what it should run; that repair needs no model and no ecosystem
-                // table. Measured cause of the 2026-08-28 regression series, where packaging
-                // appeared in 0 / 1 / 1 of three runs on one seed and `boot-failed` landed in
-                // exactly the run that lacked it. Abstains whenever the project has already
-                // answered — a jar declaring an entry point, or sources naming no single one.
-                if (applyRunnablePackagingRepair()) {
-                    log.warn("T4-DO: root closure blocked — the packaged artifact could not run; "
-                            + "declared its entry point deterministically. Next cycle rebuilds.");
-                    recordClosureRefusal("T4-DO", root.getId(),
-                            "the packaged artifact could not run", List.of());
-                    return true;
-                }
-                // T4-DD item 3: the imperative must not re-assert a completion model the artifact may not
-                // have — the gate's own summary already says what running it revealed, and on a target that
-                // terminates by design "start and serve the specified endpoints" was an instruction to
-                // build a network surface the specification never asked for.
-                return refuseWithRepair(root, "T4-BV", bootFailure.get(),
-                        "[BUILD_FIX] Make the packaged application behave as the specification states when run — "
-                                + bootFailure.get(), true, id -> {
-                            setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY, com.walpro.autobuilder.core.build.BlockerTypes.GATE_BOOT);
-                            // T4-DW: the claim is that the packaged artifact does not run as the
-                            // specification states, so only a launch that served cleanly retires it.
-                            setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_KEY, com.walpro.autobuilder.core.build.BlockerTypes.CLAIM_SERVES);
-                        }, List.of());
-            }
-        }
-        return false;
-    }
-
-    /** T4-DO: an artifact that could not run had its entry point declared; the next cycle rebuilds. */
-    private boolean runnablePackagingRepaired() {
-        // T4-DO: reached when the boot gate did not block — it abstained, is disabled, or
-        // found no fresh artifact — so the packaging question still has to be asked before the
-        // root may close. Repair here and block this cycle; the next package gate rebuilds
-        // against the repaired pom.
-        //
-        // ⚠ This is NOT the early route it was written as. The original comment read "a jar
-        // exists as soon as packaging succeeds, which is many cycles before any closure
-        // attempt" — but reaching this line IS a closure attempt, so on a run that never gets
-        // here the repair never fires. That route is the boot gate's T1-GD branch.
-        if (applyRunnablePackagingRepair()) {
-            log.warn("T4-DO: the packaged artifact could not run; declared its entry point "
-                    + "deterministically at the packaging edge. Next cycle rebuilds.");
-            return true;
-        }
-        return false;
-    }
-
-    /** Startup wiring: the static injection forecast finds no unresolved dependency (T4-CX, T4-BW). */
-    private boolean startupWiringRefuses(GoalEntity root) {
-        // T4-CX: the static injection-wiring FORECAST, now that the gate which measures the
-        // same property by starting the artifact has had its turn. It used to be the last step
-        // of the package gate, where it blocked closure before anything booted — in run
-        // 2026-07-27_22-48-26 the package gate passed 4x, this forecast blocked each time, the
-        // boot gate ran 0 times, and the criterion probes riding it never executed. Reached
-        // here only when the boot gate did not block, which includes the paths where it
-        // abstains (disabled, no artifact, artifact older than sources) — so an unstartable
-        // artifact still cannot complete the root unobserved.
-        if (packageGate != null) {
-            java.util.Optional<String> wiringFailure = packageGate.predictedStartupWiringFailure();
-            if (wiringFailure.isPresent()) {
-                return refuseWithRepair(root, "T4-BW", wiringFailure.get(),
-                        "[BUILD_FIX] Make the application startable — " + wiringFailure.get(), true,
-                        id -> setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY, com.walpro.autobuilder.core.build.BlockerTypes.GATE_PACKAGE),
-                        List.of());
-            }
-        }
-        return false;
-    }
-
-    /** Tests: the project's tests run and pass, and exist when the specification asks for them (T4-AN-2). */
-    private boolean testsRefuse(GoalEntity root) {
-        // T4-AN-2: tests compile under the package gate but are never executed — the first
-        // verified-packageable fulfilled artifact (2026-06-12 18:00) had 7+ failing tests.
-        // Same once-per-completion-claim discipline as the package gate above.
-        if (testRunGate != null) {
-            // T4-AN-2b: when the goal spec itself calls for tests, their absence blocks closure —
-            // otherwise `mvn test` passes vacuously and a test-required goal completes with zero
-            // tests (observed 2026-06-22).
-            boolean testsRequired = com.walpro.autobuilder.core.build.TestRunGate
-                    .specRequiresTests(specification());
-            // T6-T: a run of the tree itself -- it is also the baseline candidates are compared with
-            java.util.Optional<String> testFailure = testRunGate.runOnTree(
-                    currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge",
-                    testsRequired);
-            if (testFailure.isPresent()) {
-                // Run 2 (2026-07-03) churned to a T2-CB halt on this work item: the model had
-                // authored a hollow test unprompted (test infrastructure never initialized),
-                // could not repair it across 5 gate blocks, and repair was the only offered
-                // resolution. When the goal itself never asked for tests, removing broken
-                // self-authored test sources is an honest resolution — the T4-AN-2b guard
-                // still blocks ABSENCE whenever the spec requires tests, so this wording
-                // cannot open a delete-the-tests path on test-requiring goals.
-                String resolutionHint = testsRequired
-                        ? ""
-                        : " (repair is preferred; since the goal specification does not call for"
-                                + " automated tests, removing test sources that cannot be made to"
-                                + " pass is also an acceptable resolution)";
-                return refuseWithRepair(root, "T4-AN-2", testFailure.get(),
-                        TEST_SUITE_WORK_ITEM + testFailure.get() + resolutionHint, true, id -> {
-                            // Same blob-becomes-criterion guard as the T4-BP-3 injection below; the
-                            // test gate re-checks the requirement deterministically at closure.
-                            setAcceptanceCriteria(id, List.of("The project's own automated test suite passes"));
-                            setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY, com.walpro.autobuilder.core.build.BlockerTypes.GATE_TEST);
-                        }, List.of());
-            }
-        }
-        return false;
-    }
-
-    /**
-     * A gate refused closure: its repair becomes a work item, prepared by {@code prepare}, and the refusal is recorded
-     * with the criteria it names. When no work item can be injected, because the same repair was already given up,
-     * the refusal is unrepairable (T4-DK). Either way the attempt ends here, so this returns true.
-     *
-     * @param gateObservation whether the work item records a gate's own observation
-     */
-    private boolean refuseWithRepair(GoalEntity root, String gate, String failure, String workItem, boolean gateObservation,
-                                     java.util.function.Consumer<String> prepare, List<String> refutedCriteria) {
-        CoverageReviewResult injected = injectCoverageGaps(root, List.of(workItem), gateObservation);
-        if (injected.injected().isEmpty()) {
-            refuseClosureUnrepairable(gate, failure);
-            return true;
-        }
-        injected.injectedIds().forEach(prepare);
-        log.warn("{}: root closure blocked — {}; work item injected", gate, failure);
-        recordClosureRefusal(gate, root.getId(), failure, refutedCriteria);
-        return true;
-    }
-
-    /**
-     * Criteria: the passing criteria and the seed's obligations, verified against the current code (T4-BP-3, T4-DK,
-     * T4-DT, T4-CQ, T6-T). True when this step decided the attempt, by refusing it or by completing the root.
-     */
-    private boolean criteriaDecided(GoalEntity root, java.util.LinkedHashSet<String> passingCriteria) {
-        // T4-BP step 3: positive corroboration. The gates above prove the artifact compiles
-        // and its tests pass; closure otherwise trusts each subgoal's BANKED criteria pass-
-        // status, which score-based / #NoDiff promotion can set without verifying the final
-        // code — so a hollow artifact (stub bodies, uncomputed values) reached a false COMPLETED
-        // (2026-06-16). Re-verify the passing criteria against the code that exists NOW, via the
-        // LLM's pattern recognition (criterion-by-criterion, not the coverage gate's leading
-        // "is this gap implemented?"). Digest-cached + call-counted (cost measured, not guessed);
-        // conservative — abstains on no observation, blocks only on a confirmed-unconfirmed criterion.
-        // T4-CQ: the SEED's obligations are checked even when no banked criterion survives.
-        // This gate used to run only with passing criteria in hand, so a run whose subgoal
-        // criteria were all stamped AUTHORED -- the first adopted project, whose objective is
-        // written entirely as obligations -- closed GOAL_FULFILLED with one of seven routes
-        // tested and the seed never consulted (run 2026-09-24_12-09-57). Having no evidence
-        // must not be the one case that skips the check.
-        boolean seedObligationsToCheck = criteriaVerificationService != null && passingCriteria.isEmpty()
-                && !uncoveredSeedAtClosure(root, List.of()).isEmpty();
-        if (criteriaVerificationService != null && (!passingCriteria.isEmpty() || seedObligationsToCheck)) {
-            Map<String, String> output = outputNow();
-            // T4-DK (open half): hand the SEED's own obligations to the same verifier. Closure
-            // used to check only the banked criteria of surviving subgoals, so a requirement
-            // whose subgoal was given up or subsumed left the ledger unchecked — which is how
-            // run 2026-08-28_05-27-49 completed a flight simulator with a placeholder renderer
-            // and no HUD. Requirements already covered by a banked criterion are skipped, so
-            // the verifier is not asked the same question twice.
-            List<String> toVerify = new ArrayList<>(passingCriteria);
-            // T6-T: a banked criterion that restates a rule: line guides the work and never blocks it -- the
-            // obligations file says so, and the root's own obligations already leave rule lines out.
-            List<String> rules = requirements().rules();
-            // T4-EC slice 5: a claim held as a conflict, or set aside by a decision, is no requirement to verify.
-            toVerify.removeIf(c -> purpose().linesOut().contains(c.strip()));
-            List<String> restated = toVerify.stream().filter(c -> SeedRequirements.restatesRule(c, rules)).toList();
-            if (!restated.isEmpty()) {
-                toVerify.removeAll(restated);
-                log.info("T6-T: {} banked criterion(s) restate a rule: line -- they guide the work, closure does not"
-                        + " check them: {}", restated.size(), String.join("; ", restated));
-            }
-            List<String> uncoveredSeed = uncoveredSeedAtClosure(root, toVerify);
-            if (!uncoveredSeed.isEmpty()) {
-                log.info("T4-DK: {} seed requirement(s) are covered by no banked criterion — "
-                        + "verifying them against the artifact too", uncoveredSeed.size());
-                toVerify.addAll(uncoveredSeed);
-            }
-            // T4-DT: offer the SPECIFICATION's own obligations to the EXECUTION probe before
-            // asking a model to read the source for them.
-            //
-            // The seed's worked example is a seed requirement, and seed requirements reached
-            // only `verifyCompletion` — a model reading the parser. Run 2026-09-10_21-46-44
-            // closed GOAL_FULFILLED at 15/19 with that model calling "a file containing
-            // a,"b,c","d""e" is parsed into one row with three fields" satisfied; running the
-            // artifact reports two. The oracle for that claim was in the seed the whole time.
-            //
-            // Where the probe speaks it OUTRANKS the reading, because it ran the tool. Where it
-            // abstains — no packageable artifact, nothing exercisable — nothing changes and the
-            // model is asked exactly as before.
-            Optional<String> refutedByExecution = refuteUncoveredSeedByExecution(root, uncoveredSeed);
-            if (refutedByExecution.isPresent()) {
-                log.warn("T4-DT: root closure REFUSED by the running artifact — {}",
-                        refutedByExecution.get());
-                injectExecutionRefutation(root, refutedByExecution.get(), uncoveredSeed);
-                return true;
-            }
-            // T4-CQ: an obligation naming an entry point is answered by the test sources before a
-            // model is asked: run 2026-09-25_04-35-01 closed GOAL_FULFILLED at 6/11 after the
-            // verifier marked all 26 requirements met, "a test must assert what the entry point
-            // returns" among them, over a test that asserted only that a string came back. Only
-            // ever a refusal; a met check still goes to the verifier. The SEED's obligations only:
-            // a planner criterion naming a controller method is met on a web target by a request,
-            // which never calls the method, and judging it here would wall a correct run.
-            java.util.Map<String, com.walpro.autobuilder.core.build.EntryPointAssertions.Finding> unasserted =
-                    com.walpro.autobuilder.core.build.EntryPointAssertions.unmet(
-                            requirements().verifiableObligationsOrSplit(),
-                            output);
-            if (!unasserted.isEmpty() && protectedPaths != null && output.containsKey("pom.xml")
-                    && protectedPaths.coversMavenTestTrees(fileService.getRootDir().resolve("output"))) {
-                String reason = "closure requires a Java test that calls an entry point and asserts its return value,"
-                        + " but the operator protects all Maven test sources: " + unasserted.values().stream()
-                        .map(com.walpro.autobuilder.core.build.EntryPointAssertions.Finding::describe)
-                        .distinct().limit(5).collect(Collectors.joining("; "));
-                recordClosureRefusal("T4-CQ", root.getId(), reason, new ArrayList<>(unasserted.keySet()));
-                unanswerableAtClosure = reason;
-                return true;
-            }
-            // T4-CQ: and where a test already calls the entry point, OBSERVE what it returns, so the
-            // work item carries the value to assert instead of asking the model to guess it.
-            String observedValues = "";
-            if (!unasserted.isEmpty() && valueObservationProbe != null) {
-                var observations = valueObservationProbe.observe(unasserted, output,
-                        currentCycleContext != null ? currentCycleContext.cycleName() : "closure");
-                if (!observations.isEmpty()) {
-                    observedValues = " Observed by running the existing tests: " + observations.stream()
-                            .map(com.walpro.autobuilder.core.build.ValueObservationProbe.Observation::describe)
-                            .reduce((a, b) -> a + "; " + b).orElse("") + ".";
-                }
-            }
-            final String observedSuffix = observedValues;
-            var completionVerification = unasserted.isEmpty()
-                    ? criteriaVerificationService.verifyCompletion(specification(), toVerify, output)
-                    : com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.blocked(
-                            unasserted.size() + " obligation(s) name an entry point no test calls and value-asserts: "
-                                    + unasserted.values().stream().map(
-                                            com.walpro.autobuilder.core.build.EntryPointAssertions.Finding::describe)
-                                            .distinct().limit(5).reduce((a, b) -> a + "; " + b).orElse("")
-                                    + ". To learn a value you do not know, assert your best guess with an equality"
-                                    + " assertion: the test run reports what the code actually returned ('but was'),"
-                                    + " and that is the value to assert." + observedSuffix,
-                            new ArrayList<>(unasserted.keySet()));
-            if (!unasserted.isEmpty()) {
-                log.warn("T4-CQ: root closure refused by the test sources -- {}", completionVerification.unconfirmed().orElse(""));
-            }
-            if (!completionVerification.answered()) {
-                log.warn("T4-BP-3: completion verification gave no verdict (no answer, or criteria it could not settle"
-                        + " on whole files) — deferring completion; an unanswered check must not complete the root");
-                return true;
-            }
-            java.util.Optional<String> unconfirmed = completionVerification.unconfirmed();
-            if (unconfirmed.isEmpty() && !completionVerification.outsideTree().isEmpty()) {
-                // T6-T: everything this tree can answer is confirmed; what is left asks only for files the tree does
-                // not have (rule-extraction run 2026-10-19_01-35-23: measurements of another repository copied
-                // from the ticket deferred every closure for an hour). Close only on the objective met by the
-                // project's own tests, and name them open; without that, defer as before.
-                if (objectiveMetClosure == null || !objectiveMetClosure.objectiveMet()) {
-                    log.warn("T6-T: {} criterion(s) cannot be judged in this tree and the objective is not met by the"
-                            + " project's own tests -- deferring completion: {}", completionVerification.outsideTree().size(),
-                            String.join("; ", completionVerification.outsideTree()));
-                    return true;
-                }
-                String reason = ObjectiveMetClosure.outsideTreeReason(completionVerification.outsideTree());
-                if (!completeRootUnlessUnanswerable(root)) return true;
-                if (markGoalCompleted(root.getId(), "root goal satisfied: " + reason) instanceof MarkCompletedResult.Completed) {
-                    log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), reason);
-                }
-                return true;
-            }
-            if (unconfirmed.isPresent() && objectiveMetClosure != null && objectiveMetClosure.objectiveMet()
-                    && objectiveMetClosure.allStalled(completionVerification.unconfirmedCriteria())) {
-                String reason = ObjectiveMetClosure.reason(completionVerification.unconfirmedCriteria());
-                if (!completeRootUnlessUnanswerable(root)) return true;
-                if (markGoalCompleted(root.getId(), "root goal satisfied: " + reason) instanceof MarkCompletedResult.Completed) {
-                    log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), reason);
-                }
-                return true;
-            }
-            if (unconfirmed.isPresent()) {
-                // The work item's done-when is the actual unmet criteria. Left criteria-less,
-                // promotion declares the log-text description above as the criterion and the
-                // next verification blocks on the blob itself — recursively re-injecting
-                // (run 4, 2026-07-03: verification #4 blocked on verification #1's work item).
-                // The criteria this gate could not confirm ARE known here, so this gate
-                // attributes too -- it is the only other one that judges criteria.
-                return refuseWithRepair(root, "T4-BP-3", unconfirmed.get(),
-                        "[BUILD_FIX] Implement the unconfirmed acceptance criteria against the current code — "
-                                + unconfirmed.get(), false, id -> {
-                            // The criteria on this item are the SPECIFICATION's unmet requirements,
-                            // not build-status facts — stamped so the three sites that read the
-                            // [BUILD_FIX] tag as "gate-owned build health" can tell them apart.
-                            // Unstamped, a COMPILE_OK observation retired this item 48 seconds
-                            // after it was raised (run 2026-08-30_00-06-00) and the root completed
-                            // with the multi-line-row requirement still unmet.
-                            //
-                            // ⚠ MARKER FIRST, CRITERIA SECOND, AND THE ORDER IS THE WHOLE POINT.
-                            // setAcceptanceCriteria stamps the per-criterion binding, and that
-                            // stamp asks isFromCriteriaGate(metadata). Written the other way round
-                            // the guard read a map that did not carry the marker yet, concluded
-                            // "gate-owned BUILD_FIX", and stamped the SPECIFICATION's own words
-                            // AUTHORED — observed in run 2026-09-09_23-39-58 on "GET /books/{id}
-                            // returns HTTP 404 when the book is absent", which the seed states
-                            // verbatim. A correct guard consulted before its input exists is an
-                            // absent guard.
-                            setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY, com.walpro.autobuilder.core.build.BlockerTypes.GATE_CRITERIA);
-                            setAcceptanceCriteria(id, completionVerification.unconfirmedCriteria());
-                        }, completionVerification.unconfirmedCriteria());
-            }
-        }
-        return false;
-    }
-
-    /** Every gate passed: the root completes, unless what is left cannot be answered in this tree (T6-T). */
-    private void completeRoot(GoalEntity root, ClosureLedger ledger) {
-        String rationale = "closure ledger clear: " + ledger.passing() + " subgoal(s) accounted for"
-                + (ledger.subsumed() > 0 ? " (" + ledger.subsumed() + " subsumed)" : "");
-        // T6-T: criteria let go earlier are banked as met once their work item is fulfilled, so the ledger
-        // reads clear; the reason still names them (rung1 run 2026-10-19_19-40-28 said "ledger clear").
-        if (objectiveMetClosure != null && !objectiveMetClosure.stalledCriteria().isEmpty()) {
-            rationale += "; let go earlier with the objective met by the project's own tests, open: "
-                    + String.join("; ", objectiveMetClosure.stalledCriteria());
-        }
-        if (!completeRootUnlessUnanswerable(root)) return;
-        if (markGoalCompleted(root.getId(), "root goal satisfied: " + rationale) instanceof MarkCompletedResult.Completed) {
-            log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), rationale);
-        }
-    }
-
-    /** Required subgoals block closure: reopen what can still be worked, else give up the root. */
-    private void recoverBlockers(GoalEntity root, List<GoalEntity> allSubgoals, List<String> blockers) {
-        // Run 18 (2026-07-06): a COMPLETED blocker whose banked criteria disagree with its
-        // own completion claim is a CONTRADICTION, not exhausted work — the #NoDiff
-        // promotion had raced ahead of its criteria check, and the ✗ recorded seconds later
-        // never became a work item. Giving the root up on it abandons work the loop never
-        // retried (false give-up #4, on an artifact whose "unmet" behaviour ground-truthed
-        // as working). Same rule as the T1-FG twin reopen: a deterministic contradiction of
-        // a completion claim reopens the goal; the retry/division/give-up ladder then owns
-        // it. One reopen per goal — a second contradiction means promote-falsely/reopen
-        // cycling, and the give-up below is then the honest terminal.
-        int reopened = reopenClosedButUnmetBlockers(allSubgoals);
-        if (reopened > 0) {
-            log.warn("T2-DR: {} closed-but-unmet blocker(s) reopened for rework instead of giving up the root", reopened);
-            return;
-        }
-        int moved = reopenGivenUpBlockersTheSuiteMovedPast(allSubgoals);
-        if (moved > 0) {
-            log.warn("T2-DR: {} given-up blocker(s) reopened -- the operator's suite has improved since they were "
-                    + "given up -- instead of giving up the root", moved);
-            return;
-        }
-        String rationale = blockers.size() + " subgoal(s) blocking closure";
-        markGoalGivenUp(root.getId(), "root goal exhausted: " + rationale);
-        log.warn("T2-DR: root '{}' marked GIVEN_UP — {}; blockers={}",
-                root.getId(), rationale, blockers);
-        if (currentCycleContext != null) {
-            currentCycleContext = currentCycleContext.withGoalExhaustedReason("root-given-up");
-        }
-    }
-
-    /**
-     * Run 18: reopens COMPLETED subgoals that block root closure because their banked criteria
-     * contain an unmet entry — the completion claim and the bank contradict each other, so the
-     * completion is unproven and the work goes back to the ladder. Unlike the T1-FG twin reopen
-     * (which clears the whole pass-map because the re-detected gap contradicts the completion
-     * wholesale), the bank here IS the diagnosis: verification marked specific criteria unmet
-     * against current code. Keeping it blocks the "all criteria banked" early exit (the run-9
-     * oscillation cannot start) and keeps retry budget and division focused on the unmet work.
-     * Bounded to one reopen per goal via the shared {@code closureEdgeReopens} counter.
-     */
-    private int reopenClosedButUnmetBlockers(List<GoalEntity> allSubgoals) {
-        int reopened = 0;
-        for (GoalEntity sg : allSubgoals) {
-            if (sg.getStatus() != GoalStatus.COMPLETED) continue;
-            ClosureCheck check = checkSubgoalClosure(sg);
-            if (check.passes()) continue;
-            Object prior = sg.getMetadata().get("closureEdgeReopens");
-            if (prior instanceof Number n && n.intValue() >= 1) continue;
-            if (!recordGoalDisposition(sg, GoalDisposition.REOPENED, List.of(), check.reason())) {
-                sg.setStatus(GoalStatus.ACTIVE);
-                sg.setCompleted(null);
-                sg.setGivenUp(null);
-            }
-            sg.getMetadata().put("closureEdgeReopens", 1);
-            reopened++;
-            // First reopen of a goal is a convergence-brake observation, same class as the T1-FG reopen.
-            closureEdgeInjections++;
-            log.warn("T2-DR: COMPLETED blocker [{}] contradicts its banked criteria ({}) — reopened for rework", sg.getId(), check.reason());
-            try {
-                goalGraphService.save(sg);
-            } catch (Exception e) {
-                log.debug("Neo4j reopen update failed for goal {} (ignoring): {}", sg.getId(), e.getMessage());
-            }
-        }
-        if (reopened > 0) {
-            persist();
-            if (currentCycleContext != null) {
-                currentCycleContext = currentCycleContext.issueRequest(
-                        com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
-                                BasicSignals.REPLAN_REQUESTED, 1.0, "closed-but-unmet-reopen",
-                                com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.2)));
-            }
-        }
-        return reopened;
-    }
-
-    /**
-     * T6-T: reopen, once, a given-up blocker whose tree the operator's suite has moved past since.
-     *
-     * <p>Field52 run 1: the GrindDetector skeleton item was given up at 18:50 after 49 minutes in which
-     * the suite never moved (13 candidates, all 6 failing). At 18:52 a sibling's merge took the suite
-     * from 6 failing to 4, and seconds later the root was given up because of that one item -- judged on
-     * a tree that no longer existed. A give-up is a verdict about the tree it was reached on; when the
-     * operator's own measure says the tree has improved since, the verdict is stale, and the item gets
-     * one more pass on the new tree (with its stagnation history cleared -- the T2-EI retry budget is
-     * already refreshed by the merge). Once only: a second give-up after the suite moved again is the
-     * honest end, as for the closed-but-unmet reopen above.
-     */
-    private int reopenGivenUpBlockersTheSuiteMovedPast(List<GoalEntity> allSubgoals) {
-        if (!reopenWhenSuiteMoved || suiteMeasure == null) return 0;
-        com.walpro.autobuilder.core.build.TreeTestMeasure now = suiteMeasure.ofTree();
-        if (now == null) return 0;
-        int reopened = 0;
-        for (GoalEntity sg : allSubgoals) {
-            if (sg.getStatus() != GoalStatus.GIVEN_UP) continue;
-            Object compiles = sg.getMetadata().get(SUITE_AT_GIVE_UP_COMPILES);
-            Object failing = sg.getMetadata().get(SUITE_AT_GIVE_UP_FAILING);
-            if (!(compiles instanceof Boolean c) || !(failing instanceof Number f)) continue;
-            com.walpro.autobuilder.core.build.TreeTestMeasure atGiveUp =
-                    new com.walpro.autobuilder.core.build.TreeTestMeasure(c, f.intValue());
-            if (!atGiveUp.worseThan(now)) continue;
-            if (getGoalMetadataInt(sg, SUITE_MOVED_REOPENS) >= 1) continue;
-            if (checkSubgoalClosure(sg).passes()) continue;
-            if (!recordGoalDisposition(sg, GoalDisposition.REOPENED, List.of(), "The published suite has improved")) {
-                sg.setStatus(GoalStatus.ACTIVE);
-                sg.setGivenUp(null);
-            }
-            sg.getMetadata().put(SUITE_MOVED_REOPENS, 1);
-            sg.getMetadata().put("cumulativeStagnatingCycles", 0);
-            reopened++;
-            closureEdgeInjections++;
-            log.warn("T2-DR: given-up blocker [{}] reopened -- {} when it was given up, {} now", sg.getId(),
-                    atGiveUp.describe(), now.describe());
-            try {
-                goalGraphService.save(sg);
-            } catch (Exception e) {
-                log.debug("Neo4j reopen update failed for goal {} (ignoring): {}", sg.getId(), e.getMessage());
-            }
-        }
-        if (reopened > 0) persist();
-        return reopened;
-    }
-
-    /**
-     * T2-DR: outcome of the closure check for one subgoal. {@code passes} means the
-     * subgoal does not block root closure; {@code reason} is populated either way for
-     * logging.
-     */
-    private record ClosureCheck(boolean passes, String reason) {
-        static ClosureCheck pass(String reason) { return new ClosureCheck(true, reason); }
-        static ClosureCheck block(String reason) { return new ClosureCheck(false, reason); }
-    }
-
-    private ClosureCheck checkSubgoalClosure(GoalEntity sg) {
-        GoalStatus s = sg.getStatus();
-        if (s == GoalStatus.SUBSUMED) return ClosureCheck.pass("subsumed");
-        if (s == GoalStatus.ACTIVE) return ClosureCheck.block("still ACTIVE");
-
-        Object raw = sg.getMetadata() != null ? sg.getMetadata().get("acceptanceCriteria") : null;
-        if (!(raw instanceof List<?> l) || l.isEmpty()) {
-            // A COMPLETED goal with no declared criteria was accepted by the evaluation that
-            // promoted it — its description was the requirement and the completion is the
-            // observation. Blocking it starves root closure on bookkeeping (observed 2026-06-11
-            // 23:57: 2 of the 4 final blockers were COMPLETED goals whose only fault was
-            // declaring no criteria). GIVEN_UP without criteria stays a blocker: abandoned
-            // work with no observation of coverage.
-            if (s == GoalStatus.COMPLETED) {
-                return ClosureCheck.pass("completed; description was the requirement");
-            }
-            return ClosureCheck.block("no acceptanceCriteria declared");
-        }
-
-        Map<Integer, Boolean> passStatus = getCriteriaPassStatus(sg);
-        List<Integer> unmet = new ArrayList<>();
-        int authoredUnmet = 0;
-        for (int i = 1; i <= l.size(); i++) {
-            Boolean passing = passStatus.get(i);
-            if (passing == null || !passing) {
-                // Spec-grounding (run 19): an unmet AUTHORED criterion cannot block root
-                // closure — it is a requirement the loop invented (compile-diagnostic
-                // fossil, unrequested test, minted type constraint), not something the
-                // specification asks for. Runs 17/18/19 each died at this exact edge on
-                // authored requirements while the spec-level behaviour worked.
-                if (isAuthoredCriterion(sg, i)) {
-                    authoredUnmet++;
-                } else {
-                    unmet.add(i);
-                }
-            }
-        }
-        if (unmet.isEmpty()) {
-            if (authoredUnmet > 0) {
-                return ClosureCheck.pass("spec-bound criteria banked (" + authoredUnmet
-                        + " unmet AUTHORED criterion(s) advisory, not blocking)");
-            }
-            return ClosureCheck.pass(s == GoalStatus.COMPLETED ? "all criteria banked" : "criteria banked despite " + s);
-        }
-        return ClosureCheck.block(s + " with unmet criteria " + unmet);
     }
 
     /**
@@ -5457,7 +4559,7 @@ public class GoalPlannerService {
      * fake and the brake must not read as stall (run 1 of 2026-07-03 was paused 34 seconds
      * after the package gate injected the entry-point work item, before a single attempt).
      */
-    private int closureEdgeInjections = 0;
+    int closureEdgeInjections = 0;
 
     /** See {@link #closureEdgeInjections}. */
     public int countClosureEdgeInjections() {

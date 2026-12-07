@@ -59,7 +59,7 @@ class LegacyEvaluationObserverTest {
                 .evolutionOutcome(new EvolutionOutcome(List.of(new FileMutation("file.txt", "after")), List.of(), "", ""))
                 .projectDiff(new ProjectDiffResult(null, Map.of("file.txt", "after"), Set.of()))
                 .build();
-        context = context.withKernelCandidateObservationId(candidates.observe(context).orElseThrow());
+        context = context.withKernelCandidateObservationId(RecordedCandidates.record(candidates, context).orElseThrow());
     }
 
     @Test

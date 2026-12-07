@@ -371,19 +371,27 @@ public final class JournalCandidateCapabilities {
                                  Map<String, String> publishedInputs, CycleContextData input, String legacyGoal,
                                  Invocation invocation, Selection selected, CandidateCapability.Changes proposed) throws IOException {
         var paths = new TreeSet<String>();
-        for (var write : proposed.writes()) if (!paths.add(write.path())) return Optional.empty();
-        if (!Collections.disjoint(paths, proposed.deletes())
-                || new HashSet<>(proposed.deletes()).size() != proposed.deletes().size()) return Optional.empty();
+        for (var write : proposed.writes()) {
+            if (!paths.add(write.path())) return refused(selected, "it writes " + write.path() + " twice");
+        }
+        var both = new TreeSet<>(paths);
+        both.retainAll(proposed.deletes());
+        if (!both.isEmpty()) return refused(selected, "it both writes and deletes " + String.join(", ", both));
+        if (new HashSet<>(proposed.deletes()).size() != proposed.deletes().size()) {
+            return refused(selected, "it deletes a file twice");
+        }
         paths.addAll(proposed.deletes());
-        if (paths.isEmpty() || !selected.wholeProject() && !selected.paths().containsAll(paths)) {
-            log.info("Capability {} returned no candidate within its permitted paths", selected.reference());
-            return Optional.empty();
+        if (paths.isEmpty()) return refused(selected, "it changes no file");
+        if (!selected.wholeProject() && !selected.paths().containsAll(paths)) {
+            return refused(selected, "it changes files outside its permitted paths");
         }
         var current = project.view();
         var goal = new GoalId(scopedId(before.projectId(), "goal", legacyGoal));
         if (!Objects.equals(before.state().goals().get(goal), current.state().goals().get(goal))
                 || !before.state().artifacts().equals(current.state().artifacts())
-                || !publishedInputs.equals(project.checkPublishedInputs(current))) return Optional.empty();
+                || !publishedInputs.equals(project.checkPublishedInputs(current))) {
+            return refused(selected, "the goal or the published tree changed while it worked");
+        }
 
         var store = project.contentStore();
         var capture = new CandidateManifestCapture(store);
@@ -392,13 +400,13 @@ public final class JournalCandidateCapabilities {
             var revision = current.publishedRevisions().get(capture.artifactId(current.projectId(), path));
             if (revision != null) bases.put(path, revision);
         }
-        if (!bases.keySet().containsAll(proposed.deletes())) return Optional.empty();
+        if (!bases.keySet().containsAll(proposed.deletes())) return refused(selected, "it deletes a file the journal has not published");
         var writes = new TreeMap<String, byte[]>();
         proposed.writes().forEach(write -> writes.put(write.path(), write.content().getBytes(UTF_8)));
         var author = selected.registered().executor();
         var at = Instant.now();
         var changes = capture.capture(current.projectId(), bases, writes, author, at);
-        if (changes.isEmpty()) return Optional.empty();
+        if (changes.isEmpty()) return refused(selected, "every file it writes already says that");
 
         var kernel = runtime(journal);
         var id = MutationId.random();
@@ -406,7 +414,7 @@ public final class JournalCandidateCapabilities {
         var submitted = kernel.submit(new ProposeMutationCommand(metadata(kernel, current.projectId(), at), id,
                         goal, invocation.id(), changes.orElseThrow(), rationale),
                 new AuthorityContext(author, at, "scoped-capability-execution"));
-        if (!(submitted instanceof SubmissionResult.Committed)) return Optional.empty();
+        if (submitted instanceof SubmissionResult.Denied denied) return refused(selected, "the kernel refused it: " + denied.rejection());
 
         var directory = observations.storageDirectory();
         var shadow = new FileContentStore(directory.resolve("content"));
@@ -422,6 +430,12 @@ public final class JournalCandidateCapabilities {
                 new LegacyCandidateObserver.Observation(id.value(), current.projectId(), legacyGoal, input.lastAttemptId(),
                         at, bases, changes.orElseThrow(), null));
         return Optional.of(id.value());
+    }
+
+    /** A candidate the journal does not admit, and why: the one line an operator reads to tell a refusal from a loss. */
+    private static Optional<UUID> refused(Selection selected, String why) {
+        log.info("Journal refused the candidate of {}: {}", key(selected.reference()), why);
+        return Optional.empty();
     }
 
     private KernelSubmissionService runtime(FileEventJournal journal) {

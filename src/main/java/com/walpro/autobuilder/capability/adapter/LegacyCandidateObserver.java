@@ -32,7 +32,10 @@ import java.util.UUID;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 
-/** Captures the initial candidate without making any execution or publication decision. */
+/**
+ * Reads and keeps the records of candidates: it re-inspects a proposal before the probe stages it and records the
+ * repaired tree the probe's fixes made. Evolution's own candidates are journal proposals (T4-ME), never observed here.
+ */
 @Slf4j
 @Component
 @ConditionalOnExpression("${autobuilder.kernel.shadow-enabled:false} or ${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}")
@@ -62,21 +65,6 @@ public class LegacyCandidateObserver {
     /** The project identity every shadow and journal record of this project carries. */
     UUID projectId() {
         return LegacyKernelIdentity.projectId(identity);
-    }
-
-    public Optional<UUID> observe(CycleContextData context) {
-        try {
-            var observation = inspect(context, UUID.randomUUID(), Instant.now());
-            if (observation.isEmpty()) {
-                return Optional.empty();
-            }
-            var value = observation.get();
-            writeObservation(storageDirectory().resolve(value.id() + ".json"), value);
-            return Optional.of(value.id());
-        } catch (IOException | RuntimeException e) {
-            log.warn("Unable to capture kernel candidate for cycle {}: {}", context.cycleName(), e.toString());
-            return Optional.empty();
-        }
     }
 
     Optional<Observation> inspect(CycleContextData context, UUID id, Instant createdAt) throws IOException {

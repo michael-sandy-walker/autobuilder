@@ -6,7 +6,6 @@ import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffService;
-import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.core.build.BlockerTypes;
 import com.walpro.autobuilder.protocol.evolution.CompileDiagnosticPromptBlock;
 import com.walpro.autobuilder.protocol.evolution.EvolutionProtocolContract;
@@ -78,9 +77,6 @@ public class EvolutionAgent implements ExecutionAgent {
     @Setter
     @Autowired(required = false)
     private BehaviourLogger behaviourLogger;
-
-    @Autowired(required = false)
-    private LegacyCandidateObserver kernelCandidateObserver;
 
     @Autowired(required = false)
     private JournalCandidateCapabilities candidateCapabilities;
@@ -251,9 +247,9 @@ public class EvolutionAgent implements ExecutionAgent {
             context = context.withProjectDiff(diff);
 
             recordEvolutionAttempt(context, divergent);
-            if (changed && kernelCandidateObserver != null && context.kernelCandidateObservationId() == null) {
-                var observation = kernelCandidateObserver.observe(context);
-                context = context.withKernelCandidateObservationId(observation.orElse(null));
+            if (changed && candidateCapabilities != null && context.kernelCandidateObservationId() == null) {
+                log.warn("Evolution: this candidate has no journal proposal, so it cannot be merged (the provider path"
+                        + " refused it or did not run -- the lines above say which)");
             }
         } catch (IOException e) {
             log.error("Failed to apply mutations", e);

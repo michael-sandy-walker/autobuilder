@@ -42,7 +42,7 @@ class LegacyCandidateObserverTest {
                 List.of("remove.txt", "already-absent.txt")
         );
 
-        var id = observer.observe(context).orElseThrow();
+        var id = RecordedCandidates.record(observer, context).orElseThrow();
         var observation = observer().load(id).orElseThrow();
         assertThat(observation.legacyGoal()).isEqualTo("subgoal");
         assertThat(observation.legacyAttempt()).isEqualTo("attempt-1");
@@ -70,11 +70,11 @@ class LegacyCandidateObserverTest {
         write("mutations/cycle-1/edit.txt", "same");
         var observer = observer();
 
-        assertThat(observer.observe(context(List.of(new FileMutation("edit.txt", "different")), List.of())))
+        assertThat(RecordedCandidates.record(observer, context(List.of(new FileMutation("edit.txt", "different")), List.of())))
                 .isEmpty();
-        assertThat(observer.observe(context(List.of(new FileMutation("edit.txt", "same")), List.of())))
+        assertThat(RecordedCandidates.record(observer, context(List.of(new FileMutation("edit.txt", "same")), List.of())))
                 .isEmpty();
-        assertThat(observer.observe(context(List.of(new FileMutation("../escape.txt", "x")), List.of())))
+        assertThat(RecordedCandidates.record(observer, context(List.of(new FileMutation("../escape.txt", "x")), List.of())))
                 .isEmpty();
     }
 

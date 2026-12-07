@@ -7,6 +7,7 @@ import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
 import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyShadowAcceptance;
+import com.walpro.autobuilder.capability.adapter.RecordedCandidates;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
 import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
 import com.walpro.autobuilder.core.build.inject.FixProposal;
@@ -114,7 +115,7 @@ class CompileProbeServiceTest {
         var context = baseContext().currentSubGoalId("goal").lastAttemptId("attempt")
                 .projectDiff(new ProjectDiffResult(null, Map.of(MEMBER_CONTROLLER, LLM_CONTENT), Set.of()))
                 .build();
-        var id = candidates.observe(context).orElseThrow();
+        var id = RecordedCandidates.record(candidates, context).orElseThrow();
 
         var result = probe.probe(context.withKernelCandidateObservationId(id), false);
 

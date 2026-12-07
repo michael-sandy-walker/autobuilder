@@ -9,6 +9,7 @@ import com.walpro.autobuilder.agent.shared.LLMResponseResult;
 import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.core.build.PackageConsolidationService;
 import com.walpro.autobuilder.kernel.domain.authority.GrantId;
+import com.walpro.autobuilder.kernel.domain.execution.ExecutionStatus;
 import com.walpro.autobuilder.agent.evolution.EvolutionScript;
 import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
@@ -322,6 +323,52 @@ class JournalCandidateCapabilitiesTest {
         assertThat(state.authorityGrants().get(new GrantId(attemptB.id().value())).scope().resources())
                 .contains(CandidateWrite.WHOLE_PROJECT);
         assertThat(revision).isPositive();
+    }
+
+    /**
+     * T4-ME, field run 2026-12-07_16-51-43: an answer that writes and deletes the same file contradicts itself; the
+     * journal refuses it, the candidate gets no proposal and nothing else records it.
+     */
+    @Test
+    void aCandidateThatWritesAndDeletesOneFileIsRefusedAndRecordedNowhere() throws Exception {
+        var files = new FileService(directory.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "baseline");
+        var root = new GoalEntity("root", "Maintain a ledger", "system", GoalType.GOAL, null);
+        var kernel = legacyKernel(files);
+        kernel.open(root.getId(), root.getDescription(), List.of(root));
+        var observations = new LegacyCandidateObserver(files);
+        ReflectionTestUtils.setField(observations, "projectKernel", kernel);
+        var invoker = mock(LLMAgentProtocolInvoker.class);
+        when(invoker.callWithValidation(any(), any(), any(), any(), any(), any(), any())).thenReturn(LLMResponseResult.success(
+                new EvolutionOutcome(List.of(new FileMutation("Ledger.txt", "edited")), List.of("Ledger.txt"), "edit and delete", "#raw"), "#raw"));
+        var consolidation = mock(PackageConsolidationService.class);
+        when(consolidation.consolidate(any(), any(), any())).thenAnswer(inv -> inv.getArgument(0));
+        var client = mock(LLMClient.class);
+        when(client.longestAsk()).thenReturn(java.time.Duration.ofMinutes(1));
+        var builtIn = new BuiltInEvolution(client, invoker, consolidation, new PromptTokenBudget());
+        var runtime = new JournalCandidateCapabilities(kernel, observations, new CapabilityExecutionProperties(),
+                List.of(builtIn), builtIn);
+        var script = new EvolutionScript();
+        var agent = new EvolutionAgent(script.briefing, builtIn, script.registrar, script.graph,
+                new MutationApplier(files, mock(MutationSnapshotService.class)), mock(FingerprintService.class),
+                mock(ProjectDiffService.class), mock(EvolutionGraphService.class), mock(EvaluationGraphFacade.class),
+                mock(GoalPlannerService.class), new PromptTokenBudget());
+        ReflectionTestUtils.setField(agent, "candidateCapabilities", runtime);
+
+        var result = agent.execute(cycle("cycle-contradiction"));
+
+        assertThat(result.evolutionOutcome().deletedFiles()).containsExactly("Ledger.txt");
+        assertThat(result.kernelCandidateObservationId()).isNull();
+        var state = kernel.view().state();
+        assertThat(state.mutations()).isEmpty();
+        assertThat(state.attempts().values()).singleElement()
+                .satisfies(attempt -> assertThat(attempt.status()).isEqualTo(ExecutionStatus.FAILED));
+        var records = observations.storageDirectory();
+        if (java.nio.file.Files.isDirectory(records)) {
+            try (var listed = java.nio.file.Files.list(records)) {
+                assertThat(listed.filter(p -> p.getFileName().toString().matches("[0-9a-f-]{36}\\.json"))).isEmpty();
+            }
+        }
     }
 
     private static BuiltInEvolution scriptedBuiltIn(String path, String content) {

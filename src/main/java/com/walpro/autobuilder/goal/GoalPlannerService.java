@@ -4720,37 +4720,14 @@ public class GoalPlannerService {
      *        as progress, and by the closure memo, which does not re-judge an unchanged tree.
      */
     CoverageReviewResult injectCoverageGaps(GoalEntity root, List<String> missing, boolean gateObservation) {
-        // T1-DE: dedup filter — drop proposals that paraphrase already-GIVEN_UP goals
-        List<String> toInject;
-        int dropped = 0;
-        List<String> revivedIds = new ArrayList<>();
-        int revivedFirstTime = 0;
-        if (goalSimilarityService != null) {
-            List<String> filtered = new ArrayList<>();
-            for (String desc : missing) {
-                GoalEntity givenUpTwin = gateObservation ? findGivenUpGateTwin(desc) : null;
-                if (givenUpTwin != null) {
-                    if (reopenForGateObservation(givenUpTwin, desc) == 1) revivedFirstTime++;
-                    revivedIds.add(givenUpTwin.getId());
-                    continue;
-                }
-                long givenUpMatches = goalSimilarityService.countGivenUpMatches(desc);
-                if (givenUpMatches >= GoalSimilarityService.GIVEN_UP_RETRY_LIMIT) {
-                    log.warn("T1-DE: dropping coverage-review proposal '{}' — already GIVEN_UP {} time(s) (limit={})",
-                            desc, givenUpMatches, GoalSimilarityService.GIVEN_UP_RETRY_LIMIT);
-                    dropped++;
-                } else {
-                    filtered.add(desc);
-                }
-            }
-            toInject = filtered;
-        } else {
-            toInject = missing;
-        }
+        Screened screened = screenGivenUp(missing, gateObservation);
+        List<String> toInject = screened.toInject();
+        int dropped = screened.dropped();
+        List<String> revivedIds = screened.revivedIds();
 
         if (toInject.isEmpty() && !revivedIds.isEmpty()) {
             persist();
-            closureEdgeInjections += revivedFirstTime;
+            closureEdgeInjections += screened.revivedFirstTime();
             requestReplanForCoverage();
             return new CoverageReviewResult(List.copyOf(revivedIds), dropped, List.copyOf(revivedIds));
         }
@@ -4772,50 +4749,33 @@ public class GoalPlannerService {
         List<String> liveIds = new ArrayList<>(revivedIds);
         int reopened = revivedIds.size();
         int alreadyQueued = 0;
-        int reopenBrakeObservations = revivedFirstTime;
+        int reopenBrakeObservations = screened.revivedFirstTime();
         for (String desc : toInject) {
             GoalEntity twin = findExactSubgoalTwin(desc);
-            if (twin == null) {
-                toCreate.add(desc);
-                blocking.add(desc);
-            } else if (twin.getStatus() == GoalStatus.ACTIVE) {
-                alreadyQueued++;
-                blocking.add(desc);
-            } else if (twin.getStatus() == GoalStatus.GIVEN_UP) {
-                dropped++;
-            } else if (Boolean.TRUE.equals(twin.getMetadata().get(LET_GO_KEY))) {
-                // T4-EC: let go with the objective met -- its completion is not contradicted by the same refusal again.
-                dropped++;
-                log.info("coverage-review: [{}] was let go with the objective met -- not reopened: {}", twin.getId(), desc);
-            } else { // COMPLETED or SUBSUMED — contradicted by the re-detected gap
-                if (!recordGoalDisposition(twin, GoalDisposition.REOPENED, List.of(), desc)) {
-                    twin.setStatus(GoalStatus.ACTIVE);
-                    twin.setCompleted(null);
-                    twin.setGivenUp(null);
+            switch (GapTwin.of(twin)) {
+                case NONE -> {
+                    toCreate.add(desc);
+                    blocking.add(desc);
                 }
-                // The banked pass-map is part of the contradicted completion — without clearing
-                // it, T3-BL's "all criteria banked" early exit re-promotes the reopened goal the
-                // next cycle with zero work, and the edge oscillates (run 9, 2026-07-04: 262
-                // reopens of one goal at ~4/min). Reopened work must earn its promotion again.
-                twin.getMetadata().remove("criteriaPassStatus");
-                Object prior = twin.getMetadata().get("closureEdgeReopens");
-                int reopens = prior instanceof Number n ? n.intValue() + 1 : 1;
-                twin.getMetadata().put("closureEdgeReopens", reopens);
-                reopened++;
-                // Only the FIRST reopen of a goal is convergence-brake observation: a repeat reopen
-                // means promote-falsely/reopen cycling, and counting it would let the oscillation
-                // reset the brake forever.
-                if (reopens == 1) {
-                    reopenBrakeObservations++;
+                case QUEUED -> {
+                    alreadyQueued++;
+                    blocking.add(desc);
                 }
-                liveIds.add(twin.getId());
-                blocking.add(desc);
-                log.warn("coverage-review: gap contradicts recorded completion — reopening [{}] (reopen #{}) instead of injecting a twin: {}",
-                        twin.getId(), reopens, desc);
-                try {
-                    goalGraphService.save(twin);
-                } catch (Exception e) {
-                    log.debug("Neo4j reopen update failed for goal {} (ignoring): {}", twin.getId(), e.getMessage());
+                case EXHAUSTED -> dropped++;
+                case LET_GO -> {
+                    // T4-EC: let go with the objective met -- its completion is not contradicted by the same refusal again.
+                    dropped++;
+                    log.info("coverage-review: [{}] was let go with the objective met -- not reopened: {}", twin.getId(), desc);
+                }
+                case CONTRADICTED -> {
+                    int reopens = reopenContradictedCompletion(twin, desc);
+                    reopened++;
+                    // Only the FIRST reopen of a goal is convergence-brake observation: a repeat reopen
+                    // means promote-falsely/reopen cycling, and counting it would let the oscillation
+                    // reset the brake forever.
+                    if (reopens == 1) reopenBrakeObservations++;
+                    liveIds.add(twin.getId());
+                    blocking.add(desc);
                 }
             }
         }
@@ -4827,25 +4787,10 @@ public class GoalPlannerService {
         log.warn("coverage-review: {} missing feature(s) — {} injected, {} reopened, {} already queued ({} dropped as paraphrases/exhausted)",
                 blocking.size(), toCreate.size(), reopened, alreadyQueued, dropped);
 
-        // Reactivate root if it reached a terminal state so the loop can resume
-        if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
-            if (!recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "Coverage review found remaining work")) {
-                root.setStatus(GoalStatus.ACTIVE);
-                root.setCompleted(null);
-                root.setGivenUp(null);
-            }
-            log.info("coverage-review: root goal reset to ACTIVE to allow new subgoals to be worked on");
-        }
+        reopenRootForCoverageWork(root);
 
         if (!toCreate.isEmpty()) {
-            // Inject with planningRunId=0 so they become the new first-wave minimum
-            int savedRunId = this.currentPlanningRunId;
-            this.currentPlanningRunId = 0;
-            try {
-                liveIds.addAll(addSubGoalsBatch(toCreate, rootGoalId, true, "coverage-retro", null));
-            } finally {
-                this.currentPlanningRunId = savedRunId;
-            }
+            liveIds.addAll(createFirstWaveWork(toCreate));
         } else if (reopened > 0) {
             persist();
         }
@@ -4856,6 +4801,114 @@ public class GoalPlannerService {
         // a repeat reopen does not (counting them would reset the convergence brake forever).
         closureEdgeInjections += toCreate.size() + reopenBrakeObservations;
         return new CoverageReviewResult(blocking, dropped, liveIds);
+    }
+
+    /**
+     * What the given-up filter leaves of a set of gaps.
+     *
+     * @param toInject         the gaps still to place
+     * @param dropped          paraphrases of given-up work, dropped
+     * @param revivedIds       given-up gate items reopened under the gate's current observation
+     * @param revivedFirstTime how many of those were reopened for the first time (brake observations)
+     */
+    private record Screened(List<String> toInject, int dropped, List<String> revivedIds, int revivedFirstTime) {}
+
+    /**
+     * T1-DE: drops gaps that paraphrase given-up work too often. T4-CQ: a gate's own observation instead reopens the
+     * given-up item it raised for the same defect.
+     */
+    private Screened screenGivenUp(List<String> missing, boolean gateObservation) {
+        if (goalSimilarityService == null) return new Screened(missing, 0, List.of(), 0);
+        List<String> filtered = new ArrayList<>();
+        List<String> revivedIds = new ArrayList<>();
+        int dropped = 0;
+        int revivedFirstTime = 0;
+        for (String desc : missing) {
+            GoalEntity givenUpTwin = gateObservation ? findGivenUpGateTwin(desc) : null;
+            if (givenUpTwin != null) {
+                if (reopenForGateObservation(givenUpTwin, desc) == 1) revivedFirstTime++;
+                revivedIds.add(givenUpTwin.getId());
+                continue;
+            }
+            long givenUpMatches = goalSimilarityService.countGivenUpMatches(desc);
+            if (givenUpMatches >= GoalSimilarityService.GIVEN_UP_RETRY_LIMIT) {
+                log.warn("T1-DE: dropping coverage-review proposal '{}' — already GIVEN_UP {} time(s) (limit={})",
+                        desc, givenUpMatches, GoalSimilarityService.GIVEN_UP_RETRY_LIMIT);
+                dropped++;
+            } else {
+                filtered.add(desc);
+            }
+        }
+        return new Screened(filtered, dropped, revivedIds, revivedFirstTime);
+    }
+
+    /** What a gap's exact twin (T1-FG) means for it. */
+    enum GapTwin {
+        /** No twin: the gap becomes a new item. */
+        NONE,
+        /** An ACTIVE twin: the work is already queued. */
+        QUEUED,
+        /** A GIVEN_UP twin: exhausted, the gap is dropped. */
+        EXHAUSTED,
+        /** A twin let go with the objective met (T4-EC): its completion stands, the gap is dropped. */
+        LET_GO,
+        /** A COMPLETED or SUBSUMED twin: the re-detected gap contradicts that completion, which reopens. */
+        CONTRADICTED;
+
+        static GapTwin of(GoalEntity twin) {
+            if (twin == null) return NONE;
+            if (twin.getStatus() == GoalStatus.ACTIVE) return QUEUED;
+            if (twin.getStatus() == GoalStatus.GIVEN_UP) return EXHAUSTED;
+            if (Boolean.TRUE.equals(twin.getMetadata().get(LET_GO_KEY))) return LET_GO;
+            return CONTRADICTED;
+        }
+    }
+
+    /** Reopens a completion the re-detected gap contradicts; returns its reopen count. */
+    private int reopenContradictedCompletion(GoalEntity twin, String desc) {
+        if (!recordGoalDisposition(twin, GoalDisposition.REOPENED, List.of(), desc)) {
+            twin.setStatus(GoalStatus.ACTIVE);
+            twin.setCompleted(null);
+            twin.setGivenUp(null);
+        }
+        // The banked pass-map is part of the contradicted completion — without clearing
+        // it, T3-BL's "all criteria banked" early exit re-promotes the reopened goal the
+        // next cycle with zero work, and the edge oscillates (run 9, 2026-07-04: 262
+        // reopens of one goal at ~4/min). Reopened work must earn its promotion again.
+        twin.getMetadata().remove("criteriaPassStatus");
+        Object prior = twin.getMetadata().get("closureEdgeReopens");
+        int reopens = prior instanceof Number n ? n.intValue() + 1 : 1;
+        twin.getMetadata().put("closureEdgeReopens", reopens);
+        log.warn("coverage-review: gap contradicts recorded completion — reopening [{}] (reopen #{}) instead of injecting a twin: {}",
+                twin.getId(), reopens, desc);
+        try {
+            goalGraphService.save(twin);
+        } catch (Exception e) {
+            log.debug("Neo4j reopen update failed for goal {} (ignoring): {}", twin.getId(), e.getMessage());
+        }
+        return reopens;
+    }
+
+    /** Reactivates a terminal root so the loop can work the gaps. */
+    private void reopenRootForCoverageWork(GoalEntity root) {
+        if (root.getStatus() != GoalStatus.COMPLETED && root.getStatus() != GoalStatus.GIVEN_UP) return;
+        if (!recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "Coverage review found remaining work")) {
+            root.setStatus(GoalStatus.ACTIVE);
+            root.setCompleted(null);
+            root.setGivenUp(null);
+        }
+        log.info("coverage-review: root goal reset to ACTIVE to allow new subgoals to be worked on");
+    }
+
+    /** Adds the gaps under the root with planningRunId 0, so they become the new first-wave minimum. */
+    private List<String> createFirstWaveWork(List<String> descriptions) {
+        int savedRunId = this.currentPlanningRunId;
+        this.currentPlanningRunId = 0;
+        try {
+            return addSubGoalsBatch(descriptions, rootGoalId, true, "coverage-retro", null);
+        } finally {
+            this.currentPlanningRunId = savedRunId;
+        }
     }
 
     private void requestReplanForCoverage() {

@@ -17,7 +17,7 @@
 ---
 
 ## Tier 1 — Correctness (192)
-- [ ] `T1-HW` -- Root closure completes the goal on the subgoal ledger's "all criteria banked" state even though the final mutation that was to implement the endpoints was REJECTED and rolled back, so the root is marked COMPLETED and the loop returns GOAL_FULFILLED with nothing kept in the project.; filed 2026-12-08 by Autobuilder, not yet reviewed
+- [r] `T1-HW` -- Root closure completes the goal on the subgoal ledger's "all criteria banked" state even though the final mutation that was to implement the endpoints was REJECTED and rolled back, so the root is marked COMPLETED and the loop returns GOAL_FULFILLED with nothing kept in the project.; filed 2026-12-08 by Autobuilder, not yet reviewed
 - [x] `T1-HU` -- ScoreRegressionHeuristic fires a CRITICAL 0.95 "Severe score drop" veto on a 0.00 score (a failed-build / NOT_EVALUATED state) instead of abstaining, blocking a valid fix; filed 2026-12-08 by Autobuilder, not yet reviewed
 - [>] `T1-HS` -- the evaluator mostly scores a candidate without the current subgoal's acceptance criteria (after the T4-M refactoring)
 - [ ] `T1-HT` -- a compile-fix chain that stops still red is not recorded on the fix ledger (lost with the live-tree probe; measure first)

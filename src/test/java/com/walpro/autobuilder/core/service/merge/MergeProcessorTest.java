@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.service.merge;
 
-import com.walpro.autobuilder.agent.merge.MergeLLMAdapter;
+import com.walpro.autobuilder.agent.merge.MergeHost;
 import com.walpro.autobuilder.agent.merge.model.FileVariant;
 import com.walpro.autobuilder.agent.merge.model.MergeNode;
 import com.walpro.autobuilder.agent.merge.model.MergeOutcome;
@@ -26,7 +26,7 @@ import static org.mockito.Mockito.*;
 class MergeProcessorTest {
 
     @Mock
-    MergeLLMAdapter mergeAdapter;
+    MergeHost mergeHost;
 
     @Mock
     MergeGraphFacade mergeGraphFacade;
@@ -38,7 +38,7 @@ class MergeProcessorTest {
 
     @BeforeEach
     void setUp() {
-        processor = new MergeProcessor(mergeAdapter, mergeGraphFacade, mergeGraphService);
+        processor = new MergeProcessor(mergeHost, mergeGraphFacade, mergeGraphService);
     }
 
     @Test
@@ -50,7 +50,7 @@ class MergeProcessorTest {
         assertThat(result.skipped()).isTrue();
         assertThat(result.wasSuccessful()).isFalse();
 
-        verifyNoInteractions(mergeAdapter, mergeGraphFacade, mergeGraphService);
+        verifyNoInteractions(mergeHost, mergeGraphFacade, mergeGraphService);
     }
 
     @Test
@@ -78,7 +78,7 @@ class MergeProcessorTest {
         assertThat(node.contributingCycles()).containsExactly("cycle-1");
         assertThat(node.contentHash()).isEqualTo(HashingUtils.hashSha256("content-1"));
 
-        verifyNoInteractions(mergeAdapter);
+        verifyNoInteractions(mergeHost);
     }
 
     @Test
@@ -95,7 +95,7 @@ class MergeProcessorTest {
         assertThat(result.currentContent()).isEqualTo("new-content");
         assertThat(result.contributingCycles()).containsExactly("cycle-1");
 
-        verifyNoInteractions(mergeAdapter);
+        verifyNoInteractions(mergeHost);
     }
 
     @Test
@@ -110,7 +110,7 @@ class MergeProcessorTest {
         when(outcome.successful()).thenReturn(true);
         when(outcome.mergedContent()).thenReturn("merged!");
 
-        when(mergeAdapter.merge(eq("pom.xml"), eq("base"), eq(List.of(v1, v2, v3)), eq(ctx)))
+        when(mergeHost.merge(eq("pom.xml"), eq("base"), eq(List.of(v1, v2, v3)), eq(ctx)))
                 .thenReturn(outcome);
 
         MergeResult result = processor.process("pom.xml", "base", List.of(v1, v2, v3), true, ctx);
@@ -144,7 +144,7 @@ class MergeProcessorTest {
         when(outcome.successful()).thenReturn(false);
         when(outcome.reasoning()).thenReturn("nope");
 
-        when(mergeAdapter.merge(eq("pom.xml"), eq("base"), eq(List.of(v1, v2)), eq(ctx)))
+        when(mergeHost.merge(eq("pom.xml"), eq("base"), eq(List.of(v1, v2)), eq(ctx)))
                 .thenReturn(outcome);
 
         MergeResult result = processor.process("pom.xml", "base", List.of(v1, v2), true, ctx);

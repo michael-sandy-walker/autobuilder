@@ -84,15 +84,13 @@ class DerivedTestsTest {
     }
 
     @Test
-    void stagedModeLeavesAcceptedTestsForTheVerifyingGate() throws Exception {
+    void acceptedTestsReachOnlyTheCandidateTreeTheVerifyingGateRestoresInto() throws Exception {
         var derived = new DerivedTests(llm, files);
-        org.springframework.test.util.ReflectionTestUtils.setField(derived, "stageRestoration", true);
         String test = TEST_DIR + "/KeptTest.java";
         String accepted = "package org.ink; class KeptTest {}";
         com.walpro.autobuilder.core.build.DerivedTestsFile.write(files, List.of(
                 new com.walpro.autobuilder.core.build.DerivedTestsFile.Entry(REQUIREMENT, "claim", test, accepted,
                         com.walpro.autobuilder.core.build.DerivedTestsFile.Status.ACCEPTED, "verified")));
-        derived.restore();
         assertThat(files.exists("output/" + test)).isFalse();
 
         Path candidate = Files.createDirectory(base.resolve("candidate"));
@@ -176,8 +174,8 @@ class DerivedTestsTest {
         assertThat(entries.get(0).claim()).isEqualTo("two matches are refused");
         assertThat(entries.get(0).reason()).isEqualTo("passed on 1 of 1 throwaway implementation(s)");
         assertThat(entries.get(1).accepted()).as("fails on every throwaway implementation").isFalse();
-        assertThat(Files.readString(base.resolve("output/" + TEST_DIR + "/DerivedClaim001Test.java"))).contains("RIGHT");
-        assertThat(Files.exists(base.resolve("output/" + TEST_DIR + "/DerivedClaim002Test.java"))).isFalse();
+        assertThat(accepted(files, "DerivedClaim001Test.java")).contains("RIGHT");
+        assertThat(accepted(files, "DerivedClaim002Test.java")).isNull();
         assertThat(derived.acceptedRequirements()).as("no accepted test uses the quoted \"occurs N times\": a reading")
                 .isEmpty();
         assertThat(derived.settled()).isFalse();
@@ -229,15 +227,15 @@ class DerivedTestsTest {
         passesWhenContains.put("RIGHT", true);
         derived().ensureNow(SEED);
         Path written = base.resolve("output/" + TEST_DIR + "/DerivedClaim001Test.java");
-        String accepted = Files.readString(written);
+        String accepted = accepted(files, "DerivedClaim001Test.java");
         int calls = asked.size();
 
         DerivedTests restarted = derived();
         restarted.ensureNow(SEED);
         assertThat(asked).as("a restart asks nothing again").hasSize(calls);
 
-        Files.delete(written);
-        restarted.restore();
+        Files.deleteIfExists(written);
+        restarted.restoreInto(base.resolve("output"));
         assertThat(Files.readString(written)).isEqualTo(accepted);
     }
 
@@ -389,11 +387,11 @@ class DerivedTestsTest {
         again.setCacheDir(cache.toString());
         again.ensureNow(SEED);
         assertThat(asked).as("nothing asked again").hasSize(calls);
-        assertThat(Files.readString(base2.resolve("output/" + TEST_DIR + "/DerivedClaim001Test.java"))).contains("RIGHT");
+        assertThat(accepted(next, "DerivedClaim001Test.java")).contains("RIGHT");
         assertThat(again.acceptedRequirements()).containsExactly(REQUIREMENT);
 
         // A different starting tree is a different case: written again.
-        Files.delete(base2.resolve("output/" + TEST_DIR + "/DerivedClaim001Test.java"));
+        Files.deleteIfExists(base2.resolve("output/" + TEST_DIR + "/DerivedClaim001Test.java"));
         next.writeFile(DerivedTestsFile.PATH, "[]");
         java.nio.file.Files.delete(base2.resolve(DerivedTestsFile.PATH));
         next.writeFile("output/src/main/java/org/ink/Quill.java", "package org.ink;\npublic class Quill { int other; }\n");
@@ -557,8 +555,8 @@ class DerivedTestsTest {
                 .satisfies(e -> assertThat(e.reason()).isEqualTo(DerivedTests.ACCEPTED_ON_PROJECT));
         assertThat(DerivedTestsFile.read(files)).filteredOn(e -> e.path().endsWith("DerivedClaim002Test.java")).singleElement()
                 .satisfies(e -> assertThat(e.accepted()).isFalse());
-        assertThat(Files.readString(base.resolve("output/" + TEST_DIR + "/DerivedClaim001Test.java"))).isEqualTo(right);
-        assertThat(Files.exists(base.resolve("output/" + TEST_DIR + "/DerivedClaim002Test.java"))).isFalse();
+        assertThat(accepted(files, "DerivedClaim001Test.java")).isEqualTo(right);
+        assertThat(accepted(files, "DerivedClaim002Test.java")).isNull();
 
         ran.clear();
         assertThat(derived.acceptOnProjectCode()).as("nothing is open any more: nothing runs").isEmpty();
@@ -604,4 +602,11 @@ class DerivedTestsTest {
         assertThat(o.get("a")).isEqualTo(DerivedTests.Outcome.PASSED);
         assertThat(o.get("b")).isEqualTo(DerivedTests.Outcome.FAILED);
     }
+
+    /** The accepted text of a written test as the writer recorded it; the tree gets it only through a staged restoration. */
+    private static String accepted(FileService files, String name) {
+        return DerivedTestsFile.read(files).stream().filter(e -> e.accepted() && e.path() != null && e.path().endsWith(name))
+                .map(DerivedTestsFile.Entry::content).findFirst().orElse(null);
+    }
+
 }

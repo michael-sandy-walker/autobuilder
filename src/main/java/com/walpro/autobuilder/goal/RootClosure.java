@@ -313,8 +313,7 @@ final class RootClosure {
             // LLM as a work item (2026-07-02 run 2: closure reached 0 required blockers,
             // then churned to a T2-CB halt on `cannot find symbol: class Test`).
             if (packagingFailure.isPresent() && packagingFailure.get().contains("src/test/")
-                    && (planner.stageMerges ? planner.packageGate.repairTestDependency(cycleId)
-                    : planner.testDependencyEnsurer != null && planner.testDependencyEnsurer.ensure())) {
+                    && planner.packageGate.repairTestDependency(cycleId)) {
                 // The live package supplies the archive that the subsequent boot gate will use.
                 packagingFailure = planner.packageGate.verifyPackageable(cycleId);
                 if (packagingFailure.isEmpty()) {

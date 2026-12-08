@@ -1,10 +1,5 @@
 package com.walpro.autobuilder.core.build.inject;
 
-import com.walpro.autobuilder.core.service.FileService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -24,13 +19,13 @@ import java.util.regex.Pattern;
  * arbitrary test import to a Maven coordinate is the filed discovery follow-up (Maven Central
  * {@code fc:} class search), not this slice.
  *
+ * <p>The fix reaches a tree only as a staged repair ({@code PackageGate.repairTestDependency},
+ * {@code CompileProbeService}); the direct writer into {@code output/pom.xml} was retired (T4-MH).
+ *
  * <p>Idempotent and conservative: no-op when the pom already declares the test starter, when no
  * Spring Boot signal is present, or when there is no {@code <dependencies>} block to extend.
  */
-@Slf4j
-@Component
-@RequiredArgsConstructor
-public class TestDependencyEnsurer {
+public final class TestDependencyEnsurer {
 
     /** The project's own declaration that it is a Spring Boot project (parent or any starter). */
     private static final Pattern SPRING_BOOT_SIGNAL = Pattern.compile("spring-boot-starter", Pattern.CASE_INSENSITIVE);
@@ -38,33 +33,7 @@ public class TestDependencyEnsurer {
     private static final Pattern TEST_STARTER_PRESENT = Pattern.compile("spring-boot-starter-test", Pattern.CASE_INSENSITIVE);
     private static final Pattern CLOSE_DEPENDENCIES = Pattern.compile("</dependencies>");
 
-    private final FileService fileService;
-
-    /**
-     * Reads {@code output/pom.xml}, injects the test starter if needed, and writes it back.
-     * Returns true when the pom was modified. Best-effort: any IO/parse problem is swallowed
-     * (this is a steering aid, never allowed to wedge the loop).
-     */
-    public boolean ensure() {
-        return ensureIn("output");
-    }
-
-    /** Applies the same dependency steering to an explicit project tree. */
-    public boolean ensureIn(String outputPath) {
-        String pomPath = outputPath + "/pom.xml";
-        try {
-            if (!fileService.exists(pomPath)) return false;
-            String pom = fileService.readFile(pomPath);
-            Optional<String> updated = injectTestStarterIfNeeded(pom);
-            if (updated.isEmpty()) return false;
-            fileService.writeFile(pomPath, updated.get());
-            log.info("T4-BN-3: added the Spring Boot test starter to pom.xml (test sources need it)");
-            return true;
-        } catch (Exception e) {
-            log.debug("T4-BN-3: test-dep ensure skipped ({})", e.getMessage());
-            return false;
-        }
-    }
+    private TestDependencyEnsurer() {}
 
     /**
      * Pure core: returns the pom with the test starter added before {@code </dependencies>}, or

@@ -984,9 +984,8 @@ public class GoalPlannerServiceClosureTest {
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void autoCompleteRoot_testSourcePackagingFailure_ensurerFixesPom_completionProceeds(boolean staged) throws IOException {
+    @Test
+    void autoCompleteRoot_testSourcePackagingFailure_ensurerFixesPom_completionProceeds() throws IOException {
         // T4-BN-3 at the live edge (2026-07-02 run 2): closure reached 0 required blockers, then
         // the package gate failed on a test source missing the test-framework dependency and the
         // LLM churned to a halt on the injected work item. When the failure is in test sources
@@ -1005,12 +1004,8 @@ public class GoalPlannerServiceClosureTest {
                         "/x/output/src/test/java/com/example/LoanControllerIntegrationTest.java:[74,6] cannot find symbol: class Test"))
                 .thenReturn(java.util.Optional.empty());
         service.setPackageGate(packageGate);
-        ReflectionTestUtils.setField(service, "stageMerges", staged);
-        com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer ensurer =
-                mock(com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer.class);
-        if (staged) when(packageGate.repairTestDependency("completion-edge")).thenReturn(true);
-        else when(ensurer.ensure()).thenReturn(true);
-        service.setTestDependencyEnsurer(ensurer);
+        // T4-MH: the fix reaches the tree only as the package gate's staged repair.
+        when(packageGate.repairTestDependency("completion-edge")).thenReturn(true);
 
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
@@ -1025,12 +1020,7 @@ public class GoalPlannerServiceClosureTest {
 
         service.autoCompleteRootIfSatisfied();
 
-        if (staged) {
-            verify(packageGate).repairTestDependency("completion-edge");
-            verifyNoInteractions(ensurer);
-        } else {
-            verify(ensurer).ensure();
-        }
+        verify(packageGate).repairTestDependency("completion-edge");
         verify(packageGate, times(2)).verifyPackageable(any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -1051,10 +1041,7 @@ public class GoalPlannerServiceClosureTest {
                 .thenReturn(java.util.Optional.of(
                         "/x/output/src/test/java/com/example/LoanControllerIntegrationTest.java:[74,6] cannot find symbol: class Test"));
         service.setPackageGate(packageGate);
-        com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer ensurer =
-                mock(com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer.class);
-        when(ensurer.ensure()).thenReturn(false);
-        service.setTestDependencyEnsurer(ensurer);
+        when(packageGate.repairTestDependency(any())).thenReturn(false);
 
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
@@ -1077,14 +1064,14 @@ public class GoalPlannerServiceClosureTest {
                         && g.getDescription().contains("cannot find symbol"));
 
         // Main-source failure (no src/test/ path) → ensurer never consulted.
-        org.mockito.Mockito.reset(packageGate, ensurer);
+        org.mockito.Mockito.reset(packageGate);
         when(packageGate.verifyPackageable(any()))
                 .thenReturn(java.util.Optional.of("Unable to find main class"));
         service.getAllGoals().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
                 .forEach(g -> g.setStatus(GoalStatus.SUBSUMED));
         service.autoCompleteRootIfSatisfied();
-        verify(ensurer, never()).ensure();
+        verify(packageGate, never()).repairTestDependency(any());
     }
 
     @Test

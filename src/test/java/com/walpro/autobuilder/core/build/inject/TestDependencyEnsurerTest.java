@@ -82,20 +82,4 @@ class TestDependencyEnsurerTest {
         assertThat(out).contains("</project>");
     }
 
-    @Test
-    void component_readsAndWritesPomOnDisk_whenEnabled(@org.junit.jupiter.api.io.TempDir java.nio.file.Path base) throws Exception {
-        java.nio.file.Files.createDirectories(base.resolve("output"));
-        java.nio.file.Files.writeString(base.resolve("output/pom.xml"), SB_POM);
-        var fs = new com.walpro.autobuilder.core.service.FileService(
-                base.toString(), new com.fasterxml.jackson.databind.ObjectMapper());
-        TestDependencyEnsurer ensurer = new TestDependencyEnsurer(fs);
-
-        assertThat(ensurer.ensure()).isTrue();
-        String pom = java.nio.file.Files.readString(base.resolve("output/pom.xml"));
-        assertThat(pom).contains("spring-boot-starter-test").contains("<scope>test</scope>");
-
-        // idempotent: second call is a no-op
-        assertThat(ensurer.ensure()).isFalse();
-    }
-
 }

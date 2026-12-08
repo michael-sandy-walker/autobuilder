@@ -233,10 +233,6 @@ public class DerivedTests implements DerivedTestAuthority {
         this.cacheDir = cacheDir;
     }
 
-    /** True while the requirements' tests are being written: no closure may rest on a suite that lacks them. */
-    @Value("#{${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
-    private boolean stageRestoration;
-
     private volatile boolean pending;
 
     private final ExecutorService writer = Executors.newSingleThreadExecutor(r -> {
@@ -379,7 +375,6 @@ public class DerivedTests implements DerivedTestAuthority {
             log.warn("T1-GG: could not record the tests accepted on the project's own code: {}", e.getMessage());
             return Set.of();
         }
-        restore();
         return passed;
     }
 
@@ -423,14 +418,8 @@ public class DerivedTests implements DerivedTestAuthority {
             Set<String> done = new LinkedHashSet<>();
             for (Entry e : entries) done.add(e.requirement());
             List<String> todo = lines.stream().filter(l -> !done.contains(l)).toList();
-            if (todo.isEmpty()) {
-                restore();
-                return;     // pending is cleared below
-            }
-            if (key != null && reuse(key)) {
-                restore();
-                return;
-            }
+            if (todo.isEmpty()) return;     // pending is cleared below
+            if (key != null && reuse(key)) return;
             Map<String, String> tests = sources(TEST_ROOT);
             String context = "SPECIFICATION:\n" + seedText + "\n\nTHE PROJECT'S DECLARATIONS AS THEY ARE NOW (bodies left out):\n"
                     + outline() + "\n\nTHE EXISTING TESTS:\n" + listing(tests);
@@ -503,7 +492,6 @@ public class DerivedTests implements DerivedTestAuthority {
                     spikes.size(), lines.stream().filter(answered::contains).count(), lines.size(),
                     answered.containsAll(lines) ? "" : " -- no kept test answers the rest, and closure is refused while they"
                             + " are open");
-            restore();
         } catch (Exception e) {
             log.warn("T6-U: could not write the requirements' tests: {}", e.getMessage());
         } finally {
@@ -978,12 +966,6 @@ public class DerivedTests implements DerivedTestAuthority {
             // a spike that cannot be read checks nothing
         }
         return out;
-    }
-
-    @Override
-    public void restore() {
-        // The background writer records accepted tests. The test gate owns live publication in staged mode.
-        if (!stageRestoration) restoreTests("output", null);
     }
 
     @Override

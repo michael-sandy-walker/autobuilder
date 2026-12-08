@@ -102,7 +102,6 @@ class StagedTestRepairsTest {
         assertThat(live.resolve(TEST)).hasContent(testRan ? "restored" : "old");
         assertThat(gate.freshReport().isPresent()).isEqualTo(testRan);
         if (testRan) assertThat(gate.treeTests()).isEqualTo(TestRunGate.TreeTests.RAN);
-        verify(authority, never()).restore();
         verify(builds, never()).execute(anyString(), anyString(), anyString());
     }
 

@@ -309,22 +309,20 @@ public class TestRunGate {
         }
         restoredSuite = null;
         // T6-U: the tests written from the requirements are the framework's; the suite never runs without them.
-        if (derivedTestAuthority != null) {
-            if (stagedTests == null) derivedTestAuthority.restore();
-            else {
-                var repairFailure = verifyDerivedRestoration(cycleId, testsRequired);
-                if (repairFailure.isPresent()) {
-                    lastRunStartedAt = -1;
-                    lastRunTimedOut = false;
-                    lastRunDidNotCompile = false;
-                    lastUncompiled = null;
-                    claimTestsOfLastRun = ClaimTests.Placed.none();
-                    lastBlocker = repairFailure.get();
-                    return repairFailure;
-                }
-                var restored = restoredSuite;
-                if (restored != null) return recordIsolatedSuite(cycleId, restored);
+        // T4-MH: they reach a tree only through the staged restoration (there is no direct writer into output/).
+        if (derivedTestAuthority != null && stagedTests != null) {
+            var repairFailure = verifyDerivedRestoration(cycleId, testsRequired);
+            if (repairFailure.isPresent()) {
+                lastRunStartedAt = -1;
+                lastRunTimedOut = false;
+                lastRunDidNotCompile = false;
+                lastUncompiled = null;
+                claimTestsOfLastRun = ClaimTests.Placed.none();
+                lastBlocker = repairFailure.get();
+                return repairFailure;
             }
+            var restored = restoredSuite;
+            if (restored != null) return recordIsolatedSuite(cycleId, restored);
         }
         if (isolateLiveSuite) return verifyPublishedSuiteInCopy(cycleId, testsRequired);
         // T4-AN-2b: a test-required goal with no test sources must not pass on a vacuous build.

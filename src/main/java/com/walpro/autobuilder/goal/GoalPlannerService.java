@@ -190,18 +190,6 @@ public class GoalPlannerService {
     @Autowired(required = false)
     SpecTraceability specTraceability;
 
-    /**
-     * T4-BN-3: deterministic test-dependency fix at the package gate — optional, wired by Spring
-     * if present. Its original consult sits behind the reverted T4-BN-2 test-compile probe
-     * (main-only since `0c98742`), so missing-test-dep breaks first surface at the completion
-     * edge now; see the package-gate block in {@link #autoCompleteRootIfSatisfied()}.
-     */
-    @Setter
-    @Autowired(required = false)
-    com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer testDependencyEnsurer;
-
-    @org.springframework.beans.factory.annotation.Value("#{${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
-    boolean stageMerges;
 
     @Setter
     @Autowired(required = false)

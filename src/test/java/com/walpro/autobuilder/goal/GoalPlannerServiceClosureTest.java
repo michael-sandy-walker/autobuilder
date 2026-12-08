@@ -801,9 +801,9 @@ public class GoalPlannerServiceClosureTest {
     }
 
     @Test
-    void addSubGoal_stampsOrigin_topLevelPlannerRequired_nestedAndAnalysisExtra() throws IOException {
+    void addSubGoal_stampsOrigin_topLevelPlannerRequired_nestedExtra() throws IOException {
         // T2-EI D1: origin-based classification at creation. Top-level planner decomposition =
-        // REQUIRED; nested (parent is a subgoal) or analysis/graduation/residue = EXTRA.
+        // REQUIRED; nested (parent is a subgoal) or graduation/residue = EXTRA.
         doNothing().when(fileService).writeFile(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
@@ -824,9 +824,6 @@ public class GoalPlannerServiceClosureTest {
         service.addSubGoal("nested", "Add a unit test for the controller", false, "top", "planner", null);
         assertThat(GoalPlannerService.isExtraOrigin(service.getGoalById("nested"))).isTrue();
 
-        // Analysis-spawned at root level → EXTRA
-        service.addSubGoal("ana", "Investigate stagnation", false, "G", "analysis", null);
-        assertThat(GoalPlannerService.isExtraOrigin(service.getGoalById("ana"))).isTrue();
     }
 
     @Test

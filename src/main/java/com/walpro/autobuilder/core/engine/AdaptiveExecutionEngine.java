@@ -35,7 +35,7 @@ import java.util.Set;
  *   <li>candidates — the deliberation-mode gate's allowed roles (I4);</li>
  *   <li>ordering — descending lexicographic (explicit constraint, open-request urgency for
  *       the role, participation-window boost, base priority), deterministic tie-break by
- *       pipeline order planner→analysis→evolution→evaluation→merge (closes audit-Q3's
+ *       pipeline order planner→evolution→evaluation→merge (closes audit-Q3's
  *       jitter coin-flip with a stated rule);</li>
  *   <li>walk-down — first eligible role executes, one execution per role per cycle, a merge
  *       ends the cycle (I2); roles blocked at first pass get the T1-DK second-pass
@@ -56,7 +56,7 @@ public class AdaptiveExecutionEngine {
 
     /** Q-a tie-break: the pipeline order. Stated rule, not arithmetic accident. */
     private static final List<String> PIPELINE_ORDER =
-            List.of("planner", "analysis", "evolution", "evaluation", "merge");
+            List.of("planner", "evolution", "evaluation", "merge");
 
     private final List<ExecutionAgent> executionAgents;
     private final AgentCapabilityExecutor capabilityExecutor = new AgentCapabilityExecutor();
@@ -189,27 +189,6 @@ public class AdaptiveExecutionEngine {
                 context = capabilityExecutor.execute(agent, context);
             }
 
-            if (role.equals("analysis") && analysisUnlockedExecutableWork(before, context)) {
-                log.info("Analysis produced executable subgoals — preferring execution this cycle");
-
-                // A14 (T4-BZ-5 field-run fix): the replan request is served and evolution's
-                // participation opens, so this cycle prefers execution. The planner window is
-                // NOT revoked. The original slice-4 form hard-revoked it, which starved the
-                // planner-replan escape hatch: when analysis-unlock fires repeatedly (84x in the
-                // field run) while evolution is stuck on an uncompilable subgoal, a later strong
-                // REPLAN_REQUESTED could never reach an eligible planner (window 0.0, urgency
-                // 3.0). The grant-0 here faithfully restores the OLD strength-0 re-emission —
-                // ParticipationWindow.grant merges it exactly like Signal.reinforce(0.0) did:
-                // an existing planner window keeps its boost and its age resets (stays alive),
-                // an absent one gets a boost-0.0 entry below the 0.10 floor (ineligible, as
-                // before). "Stop replanning now" is carried by consuming the request, not by
-                // killing the planner.
-                context = context
-                        .consumeRequest(BasicSignals.REPLAN_REQUESTED)
-                        .grantWindow(ParticipationWindow.of("evolution", 1.0, 0.10, "AnalysisUnlock"))
-                        .grantWindow(ParticipationWindow.of("planner", 0.0, 0.10, "AnalysisUnlock"));
-            }
-
             context = hasProgressed(before, context)
                     ? regrantWindow(context, role)
                     : context.shrinkWindow(role);
@@ -265,15 +244,13 @@ public class AdaptiveExecutionEngine {
 
     /**
      * (a) Explicit constraints — each one a stated production intent, not derived arithmetic.
-     * Currently exactly one, in full: while the build is broken, analysis orders FIRST (the
-     * sole diagnostic escape hatch, T2-DE) and planner/evaluation order LAST among the
-     * candidates (T1-DU: a stale strong ROLE_PLANNER window must not outrank the build-fix
-     * work) — formerly the signed buildBrokenAdjustment fitness term.
+     * Currently exactly one, in full: while the build is broken, planner/evaluation order LAST
+     * among the candidates (T1-DU: a stale strong ROLE_PLANNER window must not outrank the
+     * build-fix work) — formerly the signed buildBrokenAdjustment fitness term.
      */
     private static int constraintRank(String role, CycleContextData ctx) {
         if (ctx == null || !DerivedFacts.buildBroken(ctx)) return 0;
         return switch (role == null ? "" : role.toLowerCase()) {
-            case "analysis" -> 1;
             case "planner", "evaluation" -> -1;
             default -> 0;
         };
@@ -347,21 +324,6 @@ public class AdaptiveExecutionEngine {
     private Map<String, Double> extractSignalSnapshot(CycleContextData ctx) {
         // T4-BZ-1: the snapshot payload renders through the readout surface.
         return SignalReadout.of(ctx).snapshot();
-    }
-
-    private boolean analysisUnlockedExecutableWork(
-            CycleContextData before,
-            CycleContextData after
-    ) {
-        if (before == null || after == null) return false;
-        if (after.analysisOutcome() == null) return false;
-
-        var proposed = after.analysisOutcome().proposedExecutableSubGoals();
-        if (proposed == null || proposed.isEmpty()) return false;
-
-        // Optional: check that at least one of those goals was actually injected
-        // (e.g. currentSubGoalId changed or child count increased)
-        return true;
     }
 
     public CycleContextData tryExecuteRole(String role, CycleContextData context) {

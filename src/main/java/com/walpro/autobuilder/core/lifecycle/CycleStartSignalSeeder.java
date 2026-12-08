@@ -22,11 +22,8 @@ public class CycleStartSignalSeeder {
     // T4-J: the seed decay-equivalent is the BIRTH authority for a role's window lifetime —
     // ParticipationWindow.grant keeps the minimum decay-equivalent (the old reinforce ratchet),
     // so later re-grants with larger constants are min'd away and the seed value effectively
-    // governs the role's window horizon for the whole run. ROLE_ANALYSIS seeds at 0.0 (window
-    // never expires; its participation shrinks via no-progress attenuation only) — the T4-J
-    // replay measured this constant as the most decision-sensitive in the system, hence the
-    // tuning-store hook on exactly the analysis and planner seeds.
-    private static final double ANALYSIS_SEED_DECAY_DEFAULT = 0.0;
+    // governs the role's window horizon for the whole run; hence the tuning-store hook on the
+    // planner seed.
 
     private static final String SOURCE = "cycle-start";
 
@@ -50,22 +47,18 @@ public class CycleStartSignalSeeder {
                         || ctx.currentGoalId() != null
                         || (ctx.currentGoalDescription() != null && !ctx.currentGoalDescription().isBlank());
 
-        double analysisDecay = tuned("signal-decay.role-analysis.seed", ANALYSIS_SEED_DECAY_DEFAULT);
-
         if (!hasGoal) {
             // Start-from-nothing: planning must happen first
             ctx = grant(ctx, "planner", STRONG, tuned("signal-decay.role-planner.seed", FAST_DECAY));
             ctx = grant(ctx, "evolution", WEAK, NORMAL_DECAY);
             ctx = grant(ctx, "evaluation", WEAK, NORMAL_DECAY);
             ctx = grant(ctx, "merge", WEAK, NORMAL_DECAY);
-            ctx = grant(ctx, "analysis", WEAK, analysisDecay);
         } else {
             // Goal exists: default forward motion is evolve -> evaluate
             ctx = grant(ctx, "evolution", STRONG, FAST_DECAY);
             ctx = grant(ctx, "evaluation", MEDIUM, NORMAL_DECAY);
             ctx = grant(ctx, "planner", WEAK, tuned("signal-decay.role-planner.seed", NORMAL_DECAY));
             ctx = grant(ctx, "merge", WEAK, NORMAL_DECAY);
-            ctx = grant(ctx, "analysis", WEAK, analysisDecay);
         }
 
         return ctx;

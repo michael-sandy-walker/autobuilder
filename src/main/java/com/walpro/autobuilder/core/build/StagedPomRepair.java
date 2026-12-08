@@ -6,7 +6,6 @@ import com.walpro.autobuilder.core.service.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -24,14 +23,13 @@ import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@ConditionalOnExpression("${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}")
 class StagedPomRepair {
     private final FileService files;
     private final FileRoleClassifier roles;
     private final ProtectedPaths protectedPaths;
     private final LegacyMergeObserver observer;
 
-    @Autowired(required = false)
+    @Autowired
     private KernelArtifactPublisher kernelPublisher;
 
     record Proposal(Path path, String before, String after) {}
@@ -59,31 +57,14 @@ class StagedPomRepair {
             observer.recordVerifiedBuildRepair(cycle, rule, path, repair.before(), repair.after(), baseline,
                     inputs, packageCommand);
             if (!baseline.equals(CompileProbeWorkspace.inputDigests(tree, roles))) return false;
-            if (kernelPublisher != null) {
-                var build = new BuildOutcome(BuildResult.COMPILE_OK, "", 0, packageCommand, cycle);
-                kernelPublisher.publishRepair(tree, new KernelArtifactPublisher.VerifiedTree(rule, build, baseline, inputs,
-                        Map.of(path, repair.after()), Set.of()));
-                return true;
-            }
-            return replacePom(repair);
+            var build = new BuildOutcome(BuildResult.COMPILE_OK, "", 0, packageCommand, cycle);
+            kernelPublisher.publishRepair(tree, new KernelArtifactPublisher.VerifiedTree(rule, build, baseline, inputs,
+                    Map.of(path, repair.after()), Set.of()));
+            return true;
         } catch (IOException | RuntimeException e) {
             log.warn("Staged build repair {} could not be published: {}", rule, e.toString());
             return false;
         }
     }
 
-    private static boolean replacePom(Proposal repair) throws IOException {
-        var replacement = Files.createTempFile(repair.path().getParent(), ".autobuilder-pom-", ".tmp");
-        try {
-            Files.copy(repair.path(), replacement, COPY_ATTRIBUTES, REPLACE_EXISTING);
-            Files.writeString(replacement, repair.after());
-            if (Thread.currentThread().isInterrupted() || !repair.before().equals(Files.readString(repair.path()))) {
-                return false;
-            }
-            Files.move(replacement, repair.path(), ATOMIC_MOVE, REPLACE_EXISTING);
-            return true;
-        } finally {
-            Files.deleteIfExists(replacement);
-        }
-    }
 }

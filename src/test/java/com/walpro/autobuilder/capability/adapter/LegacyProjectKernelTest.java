@@ -790,36 +790,6 @@ class LegacyProjectKernelTest {
         assertThat(fulfillmentsOf(kernel, "debits")).isEqualTo(1);
     }
 
-    @Test
-    void analysisProposalsAreAdoptedUnderTheCurrentSubgoalAndReachTheJournalWithTheirCriteriaAtOnce() throws Exception {
-        var files = new FileService(project.toString(), new ObjectMapper());
-        var kernel = newKernel();
-        var planner = ledgerWithTwoChildren(files, kernel);
-        var graph = mock(GoalGraphService.class);
-        when(graph.findAllDescriptions(org.mockito.ArgumentMatchers.anyInt())).thenAnswer(call ->
-                planner.getAllGoals().stream().map(GoalEntity::getDescription).toList());
-        var kinds = mock(com.walpro.autobuilder.goal.GoalKindClassifier.class);
-        when(kinds.classify(anyString())).thenReturn(com.walpro.autobuilder.goal.GoalKindClassifier.GoalKind.EXECUTABLE);
-        var adoption = new com.walpro.autobuilder.goal.SubgoalAdoption(planner,
-                new com.walpro.autobuilder.goal.GoalSimilarityService(graph), kinds);
-
-        var adopted = adoption.adoptFromAnalysis(new com.walpro.autobuilder.goal.SubgoalAdoption.AnalysisProposal("debits",
-                List.of("Record debits", "Reject a debit without an amount"),
-                Map.of("Reject a debit without an amount", List.of("A debit without an amount is refused")),
-                Map.of(), "cycle-1"));
-
-        // The first repeats the parent itself and is dropped; the second is adopted under the current subgoal.
-        assertThat(adopted).singleElement().satisfies(id -> {
-            assertThat(planner.getGoalById(id).getParentId()).isEqualTo("debits");
-            assertThat(planner.getGoalById(id).getRole()).isEqualTo("analysis");
-        });
-        // Admitted with its criterion now, not at the next cycle boundary: a fresh replay has it.
-        var goal = newKernel().view().state().goals().get(kernelId(adopted.getFirst()));
-        assertThat(goal.completionCriteria()).extracting(c -> c.description())
-                .containsExactly("A debit without an amount is refused");
-        assertThat(goal.parentGoalId()).contains(kernelId("debits"));
-    }
-
     /** A root with two children, each with one criterion, the first current, and the journal opened on them. */
     private GoalPlannerService ledgerWithTwoChildren(FileService files, LegacyProjectKernel kernel) throws Exception {
         var planner = planner(files, goalCommands(kernel));
@@ -895,12 +865,11 @@ class LegacyProjectKernelTest {
         assertThat(first.publishedRevisions()).hasSize(1);
         assertThatThrownBy(() -> first.of(java.util.UUID.randomUUID())).hasMessageContaining("another lineage");
 
-        var publication = new LegacyJournalPublication(files, kernel);
-        files.writeFile("output/Ledger.txt", "rewritten outside the journal");
-        publication.reconcile(new LegacyCandidateObserver(files), first.projectId(),
-                files.resolveSecurePath("output").toRealPath(), java.util.List.of("Ledger.txt"), ActorId.random());
+        var roles = new com.walpro.autobuilder.core.build.FileRoleClassifier(new com.walpro.autobuilder.core.build.BuildToolProbeProperties());
+        new KernelArtifactPublisher(kernel, files, roles, new LegacyJournalContributors(kernel))
+                .publishImport(files.resolveSecurePath("output"), java.util.Map.of("Ledger.txt", "rewritten"), java.util.Set.of());
         var after = kernel.view();
         assertThat(after).isNotSameAs(first);
-        assertThat(after.state().revision()).isEqualTo(first.state().revision() + 1);
+        assertThat(after.state().revision()).isGreaterThan(first.state().revision());
     }
 }

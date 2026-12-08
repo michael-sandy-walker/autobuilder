@@ -9,7 +9,6 @@ public final class BasicSignals {
     public static final SignalType ROLE_EVOLUTION  = SignalType.of("ROLE_EVOLUTION");
     public static final SignalType ROLE_EVALUATION = SignalType.of("ROLE_EVALUATION");
     public static final SignalType ROLE_MERGE      = SignalType.of("ROLE_MERGE");
-    public static final SignalType ROLE_ANALYSIS= SignalType.of("ROLE_ANALYSIS");
 
     // --- Minimal semantic signals (new) ---
     public static final SignalType EVOLUTION_OCCURRED      = SignalType.of("EVOLUTION_OCCURRED");
@@ -32,10 +31,6 @@ public final class BasicSignals {
 
     public static final SignalType SYSTEM_PAUSED     = SignalType.of("SYSTEM_PAUSED");
 
-    // T2-D: emitted by AnalysisAgent when it believes the current goal may already be complete;
-    // triggers a human-review pause instead of continued cycling.
-    public static final SignalType POTENTIALLY_COMPLETE = SignalType.of("POTENTIALLY_COMPLETE");
-
     // T2-CC: emitted by EvolutionAgent when the LLM responded with #NoDiff (implementation already present).
     // AutobuilderService checks this after runCycle() and promotes to FULFILLED if all criteria are met.
     public static final SignalType EVOLUTION_NOOP = SignalType.of("EVOLUTION_NOOP");
@@ -54,7 +49,7 @@ public final class BasicSignals {
     // BUILD_BROKEN). Drives EvolutionProtocolContract's focused test-repair prompt path.
     public static final SignalType TEST_REPAIR_FOCUS = SignalType.of("TEST_REPAIR_FOCUS");
 
-    // T2-DC: emitted by SymbolGroundingService when an analysis or planner LLM citation names a
+    // T2-DC: emitted by SymbolGroundingService when a planner LLM citation names a
     // Java identifier that has no class|interface|record|enum declaration anywhere under output/
     // and is not in the JDK/framework allowlist. Source string carries the symbol name so the
     // planner can frame the next subgoal as a creation task rather than as a reference.
@@ -63,8 +58,7 @@ public final class BasicSignals {
     // T2-DD / T4-J: observability marker mirroring ctx.sameFailureStreak >= 2 — re-derived by
     // ContextLineageTracker each cycle; the DECISION carriers are the sameFailureStreak/-Key
     // context fields (BlockerSubgoalInjector and the planner locus-stuck prompt block read the
-    // FIELDS, not this signal). The signal's consumers are signal snapshots and the analysis
-    // prompt's signal render. Source carries "<errorKind>|<identity>|streak=<n>".
+    // FIELDS, not this signal). The signal's consumers are signal snapshots. Source carries "<errorKind>|<identity>|streak=<n>".
     public static final SignalType BUILD_FIX_LOCUS_STUCK = SignalType.of("BUILD_FIX_LOCUS_STUCK");
 
     // T2-DT / T4-J: operator switch — no code emitter. Settable only via
@@ -112,24 +106,13 @@ public final class BasicSignals {
             BUILD_BROKEN
     );
 
-    public static final Set<SignalType> ANALYSIS_SIGNALS = Set.of(
-            ROLE_ANALYSIS,
-            STAGNATION,
-            REPLAN_REQUESTED,
-            LOW_CONFIDENCE,
-            PLANNING_THROTTLED,
-            POTENTIALLY_COMPLETE,
-            MISSING_SYMBOL,
-            BUILD_BROKEN // T2-DE: analysis is the diagnostic escape hatch when build is broken
-    );
-
-    // T4-BZ-3/4: the 12 kinds carried by the request channel (10 requests + 2 expiring
+    // T4-BZ-3/4: the 11 kinds carried by the request channel (9 requests + 2 expiring
     // staleness carriers). The selection pass reads a role's open-request urgency over
     // (attention set ∩ this set); previously three test-side copies of the same list.
     public static final Set<SignalType> REQUEST_CHANNEL_KINDS = Set.of(
             REPLAN_REQUESTED, DIVERGENCE_REQUEST, LOW_CONFIDENCE, STAGNATION,
             REPETITION_DETECTED, SCORE_PLATEAU, SUBGOAL_EXHAUSTED,
-            EVOLUTION_NOOP, POTENTIALLY_COMPLETE, MISSING_SYMBOL, PLANNING_THROTTLED
+            EVOLUTION_NOOP, MISSING_SYMBOL, PLANNING_THROTTLED
     );
 
     /**
@@ -142,7 +125,6 @@ public final class BasicSignals {
             case "evolution" -> ROLE_EVOLUTION;
             case "evaluation" -> ROLE_EVALUATION;
             case "merge" -> ROLE_MERGE;
-            case "analysis" -> ROLE_ANALYSIS;
             default -> SignalType.of(role);
         };
     }
@@ -152,7 +134,6 @@ public final class BasicSignals {
         if (ROLE_EVOLUTION.equals(type)) return "evolution";
         if (ROLE_EVALUATION.equals(type)) return "evaluation";
         if (ROLE_MERGE.equals(type)) return "merge";
-        if (ROLE_ANALYSIS.equals(type)) return "analysis";
         return null;
     }
 
@@ -169,7 +150,6 @@ public final class BasicSignals {
             ROLE_EVOLUTION,
             ROLE_EVALUATION,
             ROLE_MERGE,
-            ROLE_ANALYSIS,
             EVOLUTION_OCCURRED,
             EVOLUTION_FINGERPRINT_CHANGED,
             LOW_CONFIDENCE,
@@ -184,7 +164,6 @@ public final class BasicSignals {
             SUBGOAL_EXHAUSTED,
             GOAL_EXHAUSTED,
             SYSTEM_PAUSED,
-            POTENTIALLY_COMPLETE,
             BUILD_BROKEN,
             TEST_REPAIR_FOCUS,
             MISSING_SYMBOL

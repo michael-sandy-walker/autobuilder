@@ -23,7 +23,6 @@ import com.walpro.autobuilder.kernel.persistence.ArtifactStore;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -42,7 +41,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Records a legacy evaluation only when its input can be tied to the captured candidate. */
 @Slf4j
 @Component
-@ConditionalOnExpression("${autobuilder.kernel.shadow-enabled:false} or ${autobuilder.kernel.fenced-publication-enabled:false}")
 public class LegacyEvaluationObserver {
     private final FileService files;
     private final LegacyCandidateObserver candidates;

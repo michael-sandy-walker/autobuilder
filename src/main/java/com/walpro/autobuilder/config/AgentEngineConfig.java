@@ -16,8 +16,7 @@ import java.util.List;
 public class AgentEngineConfig {
 
     /**
-     * The engine runs every {@link ExecutionAgent} bean there is. An agent leaves the cycle by not being a bean (the
-     * analysis switch, {@code autobuilder.analysis.enabled}); the log names the agents a run had.
+     * The engine runs every {@link ExecutionAgent} bean there is; the log names the agents a run had.
      */
     @Bean
     public AdaptiveExecutionEngine adaptiveExecutionEngine(

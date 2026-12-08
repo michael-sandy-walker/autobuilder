@@ -1554,70 +1554,6 @@ class GoalPlannerServiceTest {
 
     // --- T2-BW: getGlobalAnalysisInjectionBudget ---
 
-    @Test
-    void getGlobalAnalysisInjectionBudget_noActiveSubgoals_returnsZero() {
-        service.resetInitialGoal("root", "Root");
-        // no subgoals at all
-
-        assertThat(service.getGlobalAnalysisInjectionBudget()).isEqualTo(0);
-    }
-
-    @Test
-    void getGlobalAnalysisInjectionBudget_activeUnmetMinusInjectionsMinusGivenUp() {
-        service.resetInitialGoal("root", "Root");
-        // 2 ACTIVE subgoals: s1 has 2 unmet, s2 has 1 unmet (no criteria → default 1)
-        service.addSubGoal("s1", "Subgoal 1", false, "root");
-        service.setAcceptanceCriteria("s1", List.of("C1", "C2"));
-        // s1 pass status: both unmet → countUnmetCriteria = 2
-
-        service.addSubGoal("s2", "Subgoal 2", false, "root");
-        // s2 no criteria → countUnmetCriteria = 1
-
-        // 1 GIVEN_UP subgoal with 1 criterion
-        service.addSubGoal("s3", "Subgoal 3", false, "root");
-        service.setAcceptanceCriteria("s3", List.of("C-gone"));
-        service.markGoalGivenUp("s3");
-
-        // No injections yet: budget = (2 + 1) - 0 - 1 = 2
-        assertThat(service.getGlobalAnalysisInjectionBudget()).isEqualTo(2);
-
-        // Record 1 injection: budget = 3 - 1 - 1 = 1
-        service.incrementTotalAnalysisInjections();
-        assertThat(service.getGlobalAnalysisInjectionBudget()).isEqualTo(1);
-
-        // Record 1 more: budget = 3 - 2 - 1 = 0
-        service.incrementTotalAnalysisInjections();
-        assertThat(service.getGlobalAnalysisInjectionBudget()).isEqualTo(0);
-
-        // Never goes negative
-        service.incrementTotalAnalysisInjections();
-        assertThat(service.getGlobalAnalysisInjectionBudget()).isEqualTo(0);
-    }
-
-    @Test
-    void getGlobalAnalysisInjectionBudget_excludesGivenUpFromPriorRuns() {
-        service.resetInitialGoal("root", "Root");
-
-        // One ACTIVE subgoal with 2 unmet criteria (current run = 1)
-        service.addSubGoal("s1", "Current run goal", false, "root");
-        service.setAcceptanceCriteria("s1", List.of("C1", "C2"));
-
-        // A GIVEN_UP subgoal from the current run: should be counted
-        service.addSubGoal("s-curr", "Current run given-up", false, "root");
-        service.setAcceptanceCriteria("s-curr", List.of("Old1"));
-        service.markGoalGivenUp("s-curr");
-
-        // Simulate a prior-run GIVEN_UP goal: stamp planningRunId = 0 (previous session)
-        service.addSubGoal("s-prior", "Prior run given-up", false, "root");
-        service.setAcceptanceCriteria("s-prior", List.of("Old2", "Old3", "Old4"));
-        service.getGoalById("s-prior").getMetadata().put("planningRunId", 0); // override to prior run
-        service.markGoalGivenUp("s-prior");
-
-        // budget = activeUnmet(2) - injections(0) - givenUpCurrentRun(1) = 1
-        // prior-run goal's 3 criteria must NOT be counted
-        assertThat(service.getGlobalAnalysisInjectionBudget()).isEqualTo(1);
-    }
-
     // --- T1-CJ: getCurrentSubGoal delegates root completion to autoCompleteRootIfSatisfied ---
 
     @Test
@@ -2181,54 +2117,11 @@ class GoalPlannerServiceTest {
     // ── T1-CZ: analysis-spawned children must not cascade-abandon a criteria-satisfied parent ──
 
     @Test
-    void addSubGoal_analysisRole_tagsSpawnedByAnalysis() {
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("a1", "Analysis child valid description", false, "root", "analysis", null);
-        GoalEntity goal = service.getGoalById("a1");
-        assertThat(goal.getMetadata().get("spawnedBy")).isEqualTo("analysis");
-    }
-
-    @Test
     void addSubGoal_plannerRole_doesNotTagSpawnedBy() {
         service.resetInitialGoal("root", "Root");
         service.addSubGoal("p1", "Planner child valid description", false, "root", "planner", null);
         GoalEntity goal = service.getGoalById("p1");
         assertThat(goal.getMetadata().containsKey("spawnedBy")).isFalse();
-    }
-
-    @Test
-    void exhaustParentIfStuck_onlyAnalysisChildrenExhausted_criteriaNotSatisfied_doesNotExhaust() {
-        // Analysis children failing with no merge (criteria not satisfied) → no exhaustion, no promotion
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent valid description", false, "root");
-        // No incrementGoalMergeCount → criteria not satisfied (mergeCount=0)
-        service.addSubGoal("a1", "Analysis child one valid description", false, "parent", "analysis", null);
-        service.addSubGoal("a2", "Analysis child two valid description", false, "parent", "analysis", null);
-        service.applyGoalProgress("a1", GoalProgressState.GIVEN_UP);
-        service.applyGoalProgress("a2", GoalProgressState.GIVEN_UP);
-
-        boolean result = service.exhaustParentIfStuck("a2", 1);
-
-        assertThat(result).isFalse();
-        assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.ACTIVE);
-    }
-
-    @Test
-    void exhaustParentIfStuck_onlyAnalysisChildrenExhausted_criteriaSatisfied_promotesParentToFulfilled() {
-        // Parent had a merge (criteria satisfied via fallback). Analysis children both GIVEN_UP.
-        // Expected: promoted to FULFILLED (COMPLETED in storage) rather than GIVEN_UP.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent valid description", false, "root");
-        service.incrementGoalMergeCount("parent"); // criteria fallback: mergeCount > 0 → satisfied
-        service.addSubGoal("a1", "Analysis child one valid description", false, "parent", "analysis", null);
-        service.addSubGoal("a2", "Analysis child two valid description", false, "parent", "analysis", null);
-        service.applyGoalProgress("a1", GoalProgressState.GIVEN_UP);
-        service.applyGoalProgress("a2", GoalProgressState.GIVEN_UP);
-
-        boolean result = service.exhaustParentIfStuck("a2", 1);
-
-        assertThat(result).isTrue();
-        assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
     @Test

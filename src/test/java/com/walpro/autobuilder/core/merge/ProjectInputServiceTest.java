@@ -86,6 +86,8 @@ class ProjectInputServiceTest {
         when(verifier.verifyWithTestRun(anyString(), any(), any())).thenReturn(Map.of(1, true, 2, false));
         ObjectProvider<SeedObligationsGenerator> none = mock(ObjectProvider.class);
         service = new ProjectInputService(goals, files, manifest, gate, verifier, none, comparison);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher",
+                com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture.unopened(files));
     }
 
     /** T4-EG: the goal a kept import's intent landed as. */

@@ -72,7 +72,6 @@ class ValueObservationProbeTest {
         });
         var probe = new ValueObservationProbe(build);
         probe.setFileBasePath(project.toString());
-        org.springframework.test.util.ReflectionTestUtils.setField(probe, "isolateProbe", true);
         var finding = new EntryPointAssertions.Finding("Gadget", "describe",
                 List.of("GadgetTest.describeReturnsNonEmptyString"), java.util.Set.of());
 

@@ -46,7 +46,7 @@ Packages, by responsibility:
 | `core.service`, `core.lifecycle`, `core.engine`, `core.deliberation` | the cycle: scheduling, the context it carries, which agent runs, convergence |
 | `kernel` | goal, mutation, integration and capability decisions committed to the project journal |
 | `capability.api`, `capability.adapter` | execution contracts and adapters between the Spring application and kernel decisions |
-| `agent.*` | the agents (planner, analysis, evolution, evaluation, merge, interpretation) and their model adapters |
+| `agent.*` | the agents (planner, evolution, evaluation, merge, interpretation) and their model adapters |
 | `protocol.*` | what each agent is asked (prompt contracts and prompt blocks) and how its answer is read (parsers) |
 | `goal` | the goal tree, the specification's obligations, coverage, closure |
 | `core.build` | everything that builds, runs or reads the target's code: probes, gates, guards, structural questions |
@@ -87,15 +87,15 @@ how long.
    applies the result).
 3. **Ordering** -- the candidates are ordered by explicit constraint, the urgency of open requests addressed to the
    role, the role's participation window, and base priority; ties go by pipeline order
-   (planner, analysis, evolution, evaluation, merge).
+   (planner, evolution, evaluation, merge).
 4. **Execution** -- eligible agents run in that order until the cycle merges or none is left. An agent that a
    previous agent made eligible gets a second pass in the same cycle. `ExecutionEligibilityExplainer` logs why
    each role ran or was skipped.
 
 ### Fenced kernel execution
 
-With `autobuilder.kernel.fenced-publication-enabled` enabled, `meta/kernel/project-events.json` owns the
-published artifact versions and goal lifecycle. `GoalPlannerService` still decides which goals to work on.
+`meta/kernel/project-events.json` owns the published artifact versions and goal lifecycle; every write into
+`output/` -- merges, repairs, imports -- goes through `KernelArtifactPublisher` (there is no other route). `GoalPlannerService` still decides which goals to work on.
 Neo4j and GoalStack receive the committed goal status and are repaired from the journal on resume.
 
 The adaptive engine invokes the agents through `AgentCapability`. When the strategy selects evolution,
@@ -136,7 +136,7 @@ function and the model's first reply is a question, the reply to it is added to 
 answers again; that exchange is not a failed attempt, and only one is allowed per call (section 4, the log
 question).
 
-The planner and analysis system prompts end with the **capability manifest** (`SystemCapabilityManifest`): what
+The planner's system prompt ends with the **capability manifest** (`SystemCapabilityManifest`): what
 happens to the files an agent writes -- compiled before acceptance, a missing library declared, and before the goal
 is declared complete packaged, tested and started -- each line read from the switch of the check that does it
 (`BuildExecutor`, `PackageGate`, `TestRunGate`, `BootGate`, `LogConsultation`), so it cannot describe a check that
@@ -146,7 +146,6 @@ is to run or inspect something has no file to change.
 | Role | Class | What it decides |
 |---|---|---|
 | planner | `PlannerAgent` | splits the goal into subgoals, each with acceptance criteria; replans on request |
-| analysis | `AnalysisAgent` | classifies the current subgoal (executable, structural, hybrid), reads problems, may propose subgoals within its injection budget |
 | evolution | `EvolutionAgent` (`EvolutionBriefing` builds the request, `BuiltInEvolution` answers it) | proposes the change for the current subgoal |
 | evaluation | `EvaluationAgent` | judges the proposed change against the subgoal's criteria, with the heuristics' vote |
 | merge | `MergeAgent` | applies an accepted change and records it |
@@ -232,7 +231,7 @@ block that does not fit is left out whole and counted, never cut.
 
 **Context**
 
-- the analysis observations (`AnalysisObservationsPromptBlock`), the open problems (`ProblemContextPromptBlocks`,
+- the open problems (`ProblemContextPromptBlocks`,
   from `DefaultProblemDetector`), what the specification asks that the plan does not yet say
   (`SeedCoverageAnalyzer`), and earlier abandoned work on the same topic (`AbandonedGoalQueryService`).
 
@@ -435,7 +434,7 @@ body's hash, so an operator's hand edit is kept and reported as theirs. Line mar
 - **Duplicates.** `GoalConsolidationService` revisits the tree for near-duplicate active goals when the loop
   stagnates or the active-leaf count grows, using the one equivalence reviewer (`GoalAdoptionService`).
 - **Earlier work.** `AbandonedGoalQueryService` surfaces given-up clusters and orphaned merged files related to a
-  proposed subgoal, so the planner and analysis see prior work before proposing new.
+  proposed subgoal, so the planner sees prior work before proposing new.
 
 Closure asks whether every obligation the seed states is met (`SeedRequirements`); an obligation no criterion
 covers is still asked at the completion edge.

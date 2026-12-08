@@ -12,7 +12,6 @@ import com.walpro.autobuilder.persistence.FileContentStore;
 import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -38,16 +37,12 @@ import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
  */
 @Slf4j
 @Component
-@ConditionalOnExpression("${autobuilder.kernel.shadow-enabled:false} or ${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}")
 public class LegacyCandidateObserver {
     private static final String STORAGE_PATH = "meta/kernel-shadow";
 
     private final FileService files;
     private final RunIdentityService identity;
     private final com.fasterxml.jackson.databind.ObjectMapper json = KernelPersistenceJson.createMapper();
-
-    @Autowired(required = false)
-    private LegacyJournalPublication journalPublication;
 
     @Autowired(required = false)
     private LegacyProjectKernel projectKernel;
@@ -94,9 +89,6 @@ public class LegacyCandidateObserver {
             candidate.remove(deletion);
         }
 
-        if (journalPublication != null) {
-            journalPublication.reconcile(this, project, output, paths, legacyWriter(project));
-        }
         var current = publishedRevisions(project);
         var baseRevisions = new HashMap<String, ArtifactRevision>();
         for (String path : paths) {
@@ -204,14 +196,13 @@ public class LegacyCandidateObserver {
 
     private Map<ArtifactId, ArtifactRevision> publishedRevisions(UUID project)
             throws IOException {
-        if (projectKernel != null) return projectKernel.view().of(project).publishedRevisions();
-        return journalPublication == null ? Map.of() : journalPublication.currentRevisions(project);
+        return projectKernel == null ? Map.of() : projectKernel.view().of(project).publishedRevisions();
     }
 
     private ArtifactRevision usePublishedRevision(
             Map<ArtifactId, ArtifactRevision> current,
             ArtifactRevision captured, String path) throws IOException {
-        if (projectKernel == null && journalPublication == null) return captured;
+        if (projectKernel == null) return captured;
         var published = current.get(captured.reference().id());
         if (published == null || !published.content().equals(captured.content())) {
             throw new IOException("Published file differs from its journal revision at " + path);

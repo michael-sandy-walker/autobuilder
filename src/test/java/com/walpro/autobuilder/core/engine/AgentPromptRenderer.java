@@ -3,7 +3,6 @@ package com.walpro.autobuilder.core.engine;
 import com.walpro.autobuilder.core.lifecycle.BasicSignals;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.protocol.PromptTokenBudget;
-import com.walpro.autobuilder.protocol.analysis.AnalysisProtocolContract;
 import com.walpro.autobuilder.protocol.evaluation.EvaluationProtocolContract;
 import com.walpro.autobuilder.protocol.evolution.EvolutionProtocolContract;
 import com.walpro.autobuilder.protocol.interpretation.InterpretationProtocolContract;
@@ -44,7 +43,7 @@ public final class AgentPromptRenderer {
     private static final char SEP = '\u0001';
 
     public static final List<String> PROMPTS =
-            List.of("planner", "evolution", "evaluation", "analysis", "interpretation");
+            List.of("planner", "evolution", "evaluation", "interpretation");
 
     public static Map<String, String> renderAll(CycleContextData ctx) {
         Map<String, String> out = new LinkedHashMap<>();
@@ -53,7 +52,6 @@ public final class AgentPromptRenderer {
                 ctx, ctx.evaluationInterpretation(), useDivergent(ctx),
                 PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS));
         out.put("evaluation", EvaluationProtocolContract.getUserPrompt(ctx, 150));
-        out.put("analysis", AnalysisProtocolContract.getUserPrompt(ctx));
         out.put("interpretation", InterpretationProtocolContract.getUserPrompt(ctx, List.of()));
         return out;
     }

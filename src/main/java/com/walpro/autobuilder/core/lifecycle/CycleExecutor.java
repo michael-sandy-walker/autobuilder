@@ -147,7 +147,7 @@ public class CycleExecutor implements CheckpointableState {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.walpro.autobuilder.core.stuck.StuckLayer stuckLayer;
 
-    @Autowired(required = false)
+    @Autowired
     private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher kernelPublisher;
 
     @Autowired(required = false)
@@ -642,15 +642,13 @@ public class CycleExecutor implements CheckpointableState {
 
     private CycleContextData applyCompletion(CycleContextData ctx) {
         if (ctx == null) return null;
-        if (kernelPublisher != null) {
-            try {
-                if (kernelPublisher.hasUnverifiedPublication()) {
-                    log.warn("Skipping completion while publication needs verification or recovery");
-                    return ctx;
-                }
-            } catch (java.io.IOException e) {
-                throw new java.io.UncheckedIOException("Cannot verify publication state before completion", e);
+        try {
+            if (kernelPublisher.hasUnverifiedPublication()) {
+                log.warn("Skipping completion while publication needs verification or recovery");
+                return ctx;
             }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException("Cannot verify publication state before completion", e);
         }
 
         // T1-DX: without the rolled-back hold, score-based closure promoted a subgoal whose code was just reverted

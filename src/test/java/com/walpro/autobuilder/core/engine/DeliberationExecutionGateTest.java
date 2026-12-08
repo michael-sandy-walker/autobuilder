@@ -16,9 +16,9 @@ class DeliberationExecutionGateTest {
     }
 
     @Test
-    void replan_allowsPlannerAndAnalysis() {
+    void replan_allowsThePlanner() {
         assertThat(gate.allows(DeliberationMode.REPLAN, "planner")).isTrue();
-        assertThat(gate.allows(DeliberationMode.REPLAN, "analysis")).isTrue();
+        assertThat(gate.allows(DeliberationMode.REPLAN, "analysis")).as("the analysis role is gone").isFalse();
     }
 
     @Test
@@ -35,7 +35,7 @@ class DeliberationExecutionGateTest {
 
     @Test
     void noop_allowsAllRoles() {
-        for (String role : new String[]{"planner", "evolution", "evaluation", "merge", "analysis"}) {
+        for (String role : new String[]{"planner", "evolution", "evaluation", "merge"}) {
             assertThat(gate.allows(DeliberationMode.UNDIRECTED, role)).isTrue();
         }
     }

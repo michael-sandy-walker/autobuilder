@@ -179,8 +179,7 @@ public final class SignalTrajectoryReplay {
                 new Spec("planner", BasicSignals.PLANNER_SIGNALS, 1.0),
                 new Spec("evolution", BasicSignals.EVOLUTION_SIGNALS, 3.0),
                 new Spec("evaluation", BasicSignals.EVALUATION_SIGNALS, 2.0),
-                new Spec("merge", BasicSignals.MERGE_SIGNALS, 4.0),
-                new Spec("analysis", BasicSignals.ANALYSIS_SIGNALS, 1.5))) {
+                new Spec("merge", BasicSignals.MERGE_SIGNALS, 4.0))) {
             UnaryOperator<CycleContextData> script =
                     roleScripts.getOrDefault(spec.role(), UnaryOperator.identity());
             agents.add(new ExecutionAgent() {

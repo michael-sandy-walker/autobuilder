@@ -3,6 +3,8 @@ package com.walpro.autobuilder.capability.adapter;
 import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
 import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.core.build.BuildToolProbeProperties;
+import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.goal.GoalEntity;
@@ -57,8 +59,19 @@ public final class JournalCandidateFixture {
     public LegacyMergeObserver mergeObserver() {
         var merges = new LegacyMergeObserver(files, observations);
         ReflectionTestUtils.setField(merges, "journalContributors", contributors);
-        ReflectionTestUtils.setField(merges, "journalPublication", new LegacyJournalPublication(files, kernel));
         return merges;
+    }
+
+    /** The fenced publisher over this journal: the only way a merge reaches the live tree. */
+    public KernelArtifactPublisher publisher() {
+        return new KernelArtifactPublisher(kernel, files, new FileRoleClassifier(new BuildToolProbeProperties()), contributors);
+    }
+
+    /** Gives a merge agent this journal's observer and publisher. */
+    public <T> T wire(T mergeAgent) {
+        ReflectionTestUtils.setField(mergeAgent, "kernelMergeObserver", mergeObserver());
+        ReflectionTestUtils.setField(mergeAgent, "kernelPublisher", publisher());
+        return mergeAgent;
     }
 
     /** Lets the collector select from this journal. */

@@ -171,11 +171,8 @@ public class TestRunGate {
     private DerivedTestAuthority derivedTestAuthority;
 
     @Setter
-    @Autowired(required = false)
+    @Autowired
     private StagedTestTree stagedTests;
-
-    @Value("${autobuilder.kernel.fenced-publication-enabled:false}")
-    private boolean isolateLiveSuite;
 
     /** T4-DY: the failing sets of this run's test runs, judged by the one recurrence rule. */
     private final com.walpro.autobuilder.core.stuck.Recurrence failingSets =
@@ -212,8 +209,7 @@ public class TestRunGate {
         return out;
     }
 
-    /** T4-CQ: when the last test run started; its reports are the ones written after this. */
-    private volatile long lastRunStartedAt = -1L;
+    /** The last suite run in a copy of the published tree, with the inputs it ran on. */
     private volatile RestoredSuite restoredSuite;
 
     private record RestoredSuite(Path live, CandidateRun run) {}
@@ -225,38 +221,14 @@ public class TestRunGate {
     }
 
     /**
-     * The last run's per-test report while it still describes the tree. Live runs use source
-     * timestamps. A report from staged restoration is valid while its verified input digests match.
+     * The last run's per-test report while it still describes the tree: valid while the published inputs match the
+     * digests it ran on.
      */
     public Optional<TestRunReport> freshReport() {
         var restored = restoredSuite;
-        if (restored != null) {
-            var suite = restored.run().suite();
-            return matchesRestoredInputs(restored.live(), suite) ? suite.report() : Optional.empty();
-        }
-        if (lastRunTimedOut) return Optional.empty(); // T6-T: the classes that finished are not the suite
-        long since = lastRunStartedAt;
-        if (since < 0) return Optional.empty();
-        Path out = Path.of(fileBasePath, "output");
-        // T4-EC: every module's sources, and every module's reports -- a multi-module build has no src/ or reports of
-        // its own at the root (ProjectLayout).
-        List<Path> sources = ProjectLayout.underEveryModule(out, "src");
-        if (sources.isEmpty()) return Optional.empty();
-        for (Path src : sources) {
-            try (Stream<Path> tree = Files.walk(src)) {
-                boolean changed = tree.filter(Files::isRegularFile).anyMatch(p -> {
-                    try {
-                        return Files.getLastModifiedTime(p).toMillis() > since;
-                    } catch (Exception e) {
-                        return true;
-                    }
-                });
-                if (changed) return Optional.empty();
-            } catch (Exception e) {
-                return Optional.empty();
-            }
-        }
-        return reportOf(out, since);
+        if (restored == null) return Optional.empty();
+        var suite = restored.run().suite();
+        return matchesRestoredInputs(restored.live(), suite) ? suite.report() : Optional.empty();
     }
 
     /**
@@ -313,7 +285,6 @@ public class TestRunGate {
         if (derivedTestAuthority != null && stagedTests != null) {
             var repairFailure = verifyDerivedRestoration(cycleId, testsRequired);
             if (repairFailure.isPresent()) {
-                lastRunStartedAt = -1;
                 lastRunTimedOut = false;
                 lastRunDidNotCompile = false;
                 lastUncompiled = null;
@@ -324,88 +295,7 @@ public class TestRunGate {
             var restored = restoredSuite;
             if (restored != null) return recordIsolatedSuite(cycleId, restored);
         }
-        if (isolateLiveSuite) return verifyPublishedSuiteInCopy(cycleId, testsRequired);
-        // T4-AN-2b: a test-required goal with no test sources must not pass on a vacuous build.
-        if (testsRequired && !testSourcesPresent()) {
-            log.info("T4-AN-2: goal requires automated tests but no test sources are present — blocking completion");
-            return Optional.of("the goal requires automated tests but none were authored "
-                    + "(no test sources found under src/test) — write the tests the goal calls for");
-        }
-        long startedAt = System.currentTimeMillis();
-        BuildOutcome outcome;
-        // T4-EO: a project's own tests start the project too (a context, a connection), so they get what every other
-        // start of it gets -- the services the operator said yes to, fresh, removed after. Field 2026-11-11: an imported
-        // project's suite failed on "Connection refused" at the closure, and the loop set about changing its tests.
-        try (var services = serviceContainers == null ? com.walpro.autobuilder.port.ServiceStarter.Running.none()
-                : serviceContainers.startFresh(java.nio.file.Path.of(buildExecutor.resolveWorkingDir(fileBasePath)))) {
-            if (services.failed()) {
-                log.warn("T4-EO: the services the project needs could not be started ({}) -- the test run says nothing "
-                        + "about the project, so the test gate abstains", services.why());
-                return Optional.empty();
-            }
-            // T4-EK: the tests kept beside a reverse-engineered project's criteria sit in the tree for this run only.
-            try (ClaimTests.Placed placed = claimTests == null ? ClaimTests.Placed.none()
-                    : claimTests.place(java.nio.file.Path.of(buildExecutor.resolveWorkingDir(fileBasePath)))) {
-                outcome = buildExecutor.execute(fileBasePath, cycleId, testCommand);
-                claimTestsOfLastRun = placed;
-            }
-        }
-        lastRunStartedAt = startedAt;
-        logTestRun(cycleId, outcome);
-        // T6-T: a suite that did not finish is not a passing one. Ladder-rows run 2026-10-06_11-50-45: a change made
-        // one test class loop forever; the run was cut at the timeout, read as "not failing", and the one class that
-        // had finished (3 run, 0 failed) was taken for the suite -- the change was merged as better, the closure
-        // "confirmed the full suite passes", and the final tree scored 2/29.
-        lastRunTimedOut = outcome.result() == BuildResult.TIMEOUT;
-        if (lastRunTimedOut) {
-            lastRunDidNotCompile = false;
-            String unfinished = suiteDidNotFinish(outcome.durationMs());
-            lastBlocker = unfinished;
-            log.info("T4-AN-2: {}", unfinished);
-            return Optional.of(unfinished);
-        }
-        lastUncompiled = null;
-        if (outcome.result() != BuildResult.COMPILE_ERROR) {
-            lastBlocker = null;
-            lastRunDidNotCompile = false;
-            // T4-DY: the suite passes -- an answer to tests that kept failing has done its work and ends. Only a run
-            // that passed says so; a skipped one observed nothing.
-            if (outcome.result() == BuildResult.COMPILE_OK) recordPassingSuite(cycleId);
-            return Optional.empty();
-        }
-        String plain = BuildErrorClassifier.ANSI_ESCAPE.matcher(
-                outcome.stderrTail() == null ? "" : outcome.stderrTail()).replaceAll("");
-        if (NO_TESTS.matcher(plain).find() && !plain.contains("<<< FAILURE!") && !plain.contains("<<< ERROR!")) {
-            log.info("T4-AN-2: test command failed but no tests ran — abstaining (not a test failure)");
-            return Optional.empty();
-        }
-        // T6-T: the tests did not compile, so none ran and no report exists: the compiler's errors are the
-        // whole fact. Ladder-rows run 2026-10-05_16-22-15: a changed record broke an existing test's
-        // constructor call, and for an hour every gate run said only "test suite failing" to a reader that
-        // then found no report and showed nothing -- the error first reached a prompt through packaging.
-        // The compiler names files by their absolute path; the base path may be relative (run 2026-10-05_18-34-29).
-        String root = Path.of(fileBasePath, "output").toAbsolutePath().normalize().toString();
-        String uncompiled = testsDoNotCompile(plain, root);
-        lastRunDidNotCompile = uncompiled != null;
-        lastUncompiled = uncompiled == null ? null : uncompiledFiles(outcome.errorFiles(), root);
-        if (uncompiled != null) {
-            lastBlocker = uncompiled;
-            log.info("T4-AN-2: {}", uncompiled);
-            return Optional.of(uncompiled);
-        }
-        String summary = summarise(plain);
-        observeFailingSuite(Path.of(fileBasePath, "output"));
-        // The stderr tail carries names + tally but rarely the failure's root cause (run 6,
-        // 2026-07-03: 'Errors: 4' reached the work item while 'No qualifying bean of type
-        // BookRepository' — the repairable fact — sat only in the per-test reports; the model
-        // churned blind to a T2-CB halt). Surface the deepest recorded cause per failing test.
-        List<String> causes = rootCausesFromReports();
-        if (!causes.isEmpty()) {
-            summary += "; root cause(s): " + String.join(" | ", causes);
-        }
-        summary += failingClaimTests();
-        lastBlocker = summary;
-        return Optional.of(summary);
+        return verifyPublishedSuiteInCopy(cycleId, testsRequired);
     }
 
     private void logTestRun(String cycleId, BuildOutcome outcome) {
@@ -448,7 +338,6 @@ public class TestRunGate {
     private Optional<String> recordIsolatedSuite(String cycleId, RestoredSuite restored) {
         var run = restored.run();
         var suite = run.suite();
-        lastRunStartedAt = -1;
         lastRunTimedOut = suite.build().result() == BuildResult.TIMEOUT;
         lastRunDidNotCompile = suite.blocker().filter(blocker -> blocker.startsWith(TESTS_DID_NOT_COMPILE)).isPresent();
         lastUncompiled = lastRunDidNotCompile ? suite.uncompiled() : null;
@@ -471,7 +360,6 @@ public class TestRunGate {
             workspace.clearBuildOutputs(stagedTests.roles());
             var run = runRestoredCandidate(workspace.directory(), cycleId, testsRequired, stagedTests.roles());
             if (run.suite().build().result() != BuildResult.SKIPPED && !matchesRestoredInputs(live, run.suite())) {
-                lastRunStartedAt = -1;
                 lastBlocker = "The test run could not be tied to the published inputs";
                 return Optional.of(lastBlocker);
             }
@@ -479,7 +367,6 @@ public class TestRunGate {
             restoredSuite = measured;
             return recordIsolatedSuite(cycleId, measured);
         } catch (java.io.IOException e) {
-            lastRunStartedAt = -1;
             lastBlocker = "The published suite could not be isolated: " + e.getMessage();
             return Optional.of(lastBlocker);
         }
@@ -723,10 +610,6 @@ public class TestRunGate {
      * T6-T: "the suite did not finish" with what is known of where: the test classes that wrote a report in this
      * run finished; the ones that did not are where a test hangs or loops.
      */
-    private String suiteDidNotFinish(long durationMs) {
-        return suiteDidNotFinish(Path.of(fileBasePath, "output"), lastRunStartedAt, durationMs);
-    }
-
     private String suiteDidNotFinish(Path out, long startedAt, long durationMs) {
         java.util.TreeSet<String> all = new java.util.TreeSet<>();
         for (Path tests : ProjectLayout.underEveryModule(out, "src/test/java")) {
@@ -992,10 +875,6 @@ public class TestRunGate {
      * no reports exist (e.g. the failure happened before any test ran) — never blocks on a read
      * error.
      */
-    private List<String> rootCausesFromReports() {
-        return rootCausesFromReports(Path.of(fileBasePath, "output"));
-    }
-
     private List<String> rootCausesFromReports(Path root) {
         List<String> causes = new ArrayList<>();
         for (Path reportDir : TEST_REPORT_DIRS.stream()
@@ -1079,10 +958,6 @@ public class TestRunGate {
     }
 
     /** True when at least one {@code .java} file lives under a {@code src/test} dir in the project. */
-    private boolean testSourcesPresent() {
-        return testSourcesPresent(Path.of(fileBasePath, "output"));
-    }
-
     private boolean testSourcesPresent(Path projectRoot) {
         if (!Files.isDirectory(projectRoot)) {
             return false;

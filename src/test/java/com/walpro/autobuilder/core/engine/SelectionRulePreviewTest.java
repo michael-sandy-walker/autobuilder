@@ -54,7 +54,6 @@ class SelectionRulePreviewTest {
             BasicSignals.SCORE_PLATEAU,
             BasicSignals.SUBGOAL_EXHAUSTED,
             BasicSignals.EVOLUTION_NOOP,
-            BasicSignals.POTENTIALLY_COMPLETE,
             BasicSignals.MISSING_SYMBOL,
             BasicSignals.PLANNING_THROTTLED
     );
@@ -63,21 +62,19 @@ class SelectionRulePreviewTest {
             "planner", BasicSignals.PLANNER_SIGNALS,
             "evolution", BasicSignals.EVOLUTION_SIGNALS,
             "evaluation", BasicSignals.EVALUATION_SIGNALS,
-            "merge", BasicSignals.MERGE_SIGNALS,
-            "analysis", BasicSignals.ANALYSIS_SIGNALS
+            "merge", BasicSignals.MERGE_SIGNALS
     );
 
     private static final Map<String, SignalType> ROLE_WINDOW = Map.of(
             "planner", BasicSignals.ROLE_PLANNER,
             "evolution", BasicSignals.ROLE_EVOLUTION,
             "evaluation", BasicSignals.ROLE_EVALUATION,
-            "merge", BasicSignals.ROLE_MERGE,
-            "analysis", BasicSignals.ROLE_ANALYSIS
+            "merge", BasicSignals.ROLE_MERGE
     );
 
-    /** ExecutionAgent default priorities with AnalysisAgent's 1.5 override. */
+    /** ExecutionAgent default priorities. */
     private static final Map<String, Double> BASE_PRIORITY = Map.of(
-            "planner", 1.0, "analysis", 1.5, "evaluation", 2.0, "evolution", 3.0, "merge", 4.0);
+            "planner", 1.0, "evaluation", 2.0, "evolution", 3.0, "merge", 4.0);
 
     private static final List<String> PIPELINE_ORDER =
             List.of("planner", "analysis", "evolution", "evaluation", "merge");

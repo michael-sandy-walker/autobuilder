@@ -1,6 +1,4 @@
 autobuilder:
-  kernel:
-    fenced-publication-enabled: true
   run:
     # T2-FH: the wall-clock budget the harness gives this run, in minutes. The convergence brake
     # reads it to tell "stop this waste" from "stop this run with 63 of its 90 minutes unspent".
@@ -152,12 +150,6 @@ autobuilder:
     roadmap: .claude-memory/roadmap.md
   log-consultation:
     enabled: true
-  # T4-ME: whether the analysis agent takes part in the cycle. Off by default since 2026-12-07: over 637 archived
-  # runs, 62% of the subgoals it injected were subsumed (scripts/analysis_followup_report.py). Briefly back on while
-  # runs ground on a dependency fault that turned out not to be analysis' (T1-HP). The agent and its signals stay;
-  # true brings it back.
-  analysis:
-    enabled: false
   # Offline neural TTS via Piper (rhasspy). Binary + voice model auto-download to
   # cache-dir on first start; subsequent runs use the cached copies. Frontend applies
   # reverb/delay on top via Web Audio API.

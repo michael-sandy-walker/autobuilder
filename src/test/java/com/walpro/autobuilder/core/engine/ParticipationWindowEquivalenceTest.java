@@ -44,6 +44,20 @@ class ParticipationWindowEquivalenceTest {
             "canon: stagnating",
             "same first pick; tail order now stated base-priority instead of sum coincidence");
 
+    /**
+     * The analysis role was removed (2026-12-09): the recorded walk-down is read without it -- dropped from the executed
+     * roles, and where it was the first pick the next recorded role takes its place. Nothing else may differ.
+     */
+    static String withoutTheAnalysisRole(String recorded) {
+        if (recorded == null) return null;
+        String[] f = recorded.split("\\|", -1);
+        List<String> roles = new ArrayList<>(List.of(f[3].split(",")));
+        roles.removeIf(r -> r.equals("analysis") || r.isEmpty());
+        f[3] = String.join(",", roles);
+        if (f[4].equals("analysis")) f[4] = roles.isEmpty() ? "" : roles.get(0);
+        return String.join("|", f);
+    }
+
     @Test
     void newSelectionPass_reproducesTheOldPathsRecordedWalkDown() throws Exception {
         assertThat(SelectionBaselineRecorder.BASELINE)
@@ -59,7 +73,7 @@ class ParticipationWindowEquivalenceTest {
 
         int compared = 0;
         for (FrozenStateFixtures.FrozenState fs : FrozenStateFixtures.all()) {
-            String recorded = baseline.get(fs.name());
+            String recorded = withoutTheAnalysisRole(baseline.get(fs.name()));
             if (recorded == null) continue;
             compared++;
             String now = SelectionBaselineRecorder.line(fs);

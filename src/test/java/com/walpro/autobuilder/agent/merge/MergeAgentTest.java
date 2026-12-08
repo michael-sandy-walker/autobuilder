@@ -256,21 +256,4 @@ class MergeAgentTest {
                 .hasCauseInstanceOf(IOException.class);
     }
 
-    @Test
-    void mergeCompletedBranch_withoutAMergeObserver_mergesNothingAndLeavesTheTreeAlone() throws Exception {
-        // T4-MH: a merge is staged and recorded before it is published; with nothing to record it, there is no
-        // other route -- in particular none that writes the live tree directly.
-        CycleContextData context = CycleContextData.builder()
-                .cycleName("cycle-1")
-                .outputPath("output")
-                .currentSubGoalId("sg-test")
-                .build()
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 1.0, 0.0, "test"));
-
-        CycleContextData result = agent.mergeCompletedBranch(context);
-
-        assertThat(result.merged()).isFalse();
-        assertThat(result.hasWindow("merge")).isFalse();
-        verifyNoInteractions(mergeProcessor, fileService, buildExecutor, compileProbeService);
-    }
 }

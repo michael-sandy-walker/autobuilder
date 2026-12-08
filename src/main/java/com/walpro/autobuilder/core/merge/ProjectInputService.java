@@ -117,7 +117,7 @@ public class ProjectInputService {
     private final ObjectProvider<SeedObligationsGenerator> generator;
     private final InputComparison comparison;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.beans.factory.annotation.Autowired
     private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher kernelPublisher;
 
     public ProjectInputService(GoalPlannerService goals, FileService files, AdoptionManifest manifest, TestRunGate testRunGate,
@@ -814,21 +814,14 @@ public class ProjectInputService {
     }
 
     /**
-     * T4-MH slice 16: an import's change to the project's files, as one step. With a project journal it is published
-     * through the fence (no build: the operator's keep decides an import); without one it is written as it always was.
+     * T4-MH slice 16: an import's change to the project's files, as one step, published through the fence (no build:
+     * the operator's keep decides an import). An import can arrive before the first cycle has opened the project's
+     * journal (a goal set after the start); opening it is idempotent, so it is opened here.
      */
     private void changeOutput(Map<String, String> writes, java.util.Set<String> deletions) throws IOException {
-        Path output = files.getRootDir().resolve("output");
-        if (kernelPublisher != null && kernelPublisher.hasJournal()) {
-            kernelPublisher.publishImport(output, writes, deletions);
-            return;
-        }
-        for (String p : deletions) Files.deleteIfExists(output.resolve(p));
-        for (Map.Entry<String, String> e : writes.entrySet()) {
-            Path p = output.resolve(e.getKey());
-            Files.createDirectories(p.getParent());
-            Files.writeString(p, e.getValue());
-        }
+        if (!kernelPublisher.hasJournal()) kernelPublisher.initialize(goals.getRootGoal(), goals.specification(), goals.getAllGoals());
+        if (!kernelPublisher.hasJournal()) throw new IllegalStateException("the project has no specified goal yet, so it has no journal to publish into");
+        kernelPublisher.publishImport(files.getRootDir().resolve("output"), writes, deletions);
     }
 
     /** T4-EI: the project's own files an import rewrote, one path a line; their text before it under {@link #RESTORE_DIR}. */

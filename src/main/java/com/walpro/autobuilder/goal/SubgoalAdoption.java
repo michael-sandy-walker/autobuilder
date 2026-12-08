@@ -19,10 +19,9 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Takes up the subgoals the planner and the analysis propose: drops the ones the plan already holds or keeps failing
- * at, adds the rest in the proposed order, and publishes the wave's criteria to the journal before returning (each
- * goal itself is admitted when it is created). The two proposers keep their own rules ({@link #adopt} and
- * {@link #adoptFromAnalysis}); the goals are written by one step.
+ * Takes up the subgoals the planner proposes: drops the ones the plan already holds or keeps failing at, adds the
+ * rest in the proposed order, and publishes the wave's criteria to the journal before returning (each goal itself is
+ * admitted when it is created).
  */
 @Slf4j
 @Component
@@ -37,10 +36,6 @@ public class SubgoalAdoption {
 
     /** T1-EI: reactivations without an intervening merge after which a given-up goal stays given up. */
     private static final int REHABILITATION_FAIL_CAP = 2;
-
-    /** The analysis' lines keep the analysis agent's logger name, as before the move, so run analysis finds them. */
-    private static final org.slf4j.Logger analysisLog =
-            org.slf4j.LoggerFactory.getLogger("com.walpro.autobuilder.agent.analysis.AnalysisAgent");
 
     private final GoalPlannerService goals;
     private final GoalSimilarityService similarity;
@@ -135,90 +130,6 @@ public class SubgoalAdoption {
         if (!adopted.isEmpty()) admit();
         return new Adoption(parentId, sanitized.size(), List.copyOf(adopted), List.copyOf(skipped),
                 List.copyOf(reactivated), Map.copyOf(matches));
-    }
-
-    /**
-     * Subgoals the analysis proposes under the current subgoal, as the grounded descriptions, in its order.
-     *
-     * @param parentGoalId     the current subgoal; nothing is adopted without one
-     * @param descriptions     the proposed descriptions
-     * @param criteria         acceptance criteria per description; a proposal without any is still adopted
-     * @param undefinedSymbols per description, the identifiers it cites that the output tree does not define
-     * @param cycleName        the cycle, for the given-up votes
-     */
-    public record AnalysisProposal(String parentGoalId, List<String> descriptions, Map<String, List<String>> criteria,
-                                   Map<String, Set<String>> undefinedSymbols, String cycleName) {}
-
-    /**
-     * Adopts what the analysis proposes, under its own rules: a budget per parent (its unmet criteria, at least one)
-     * and per session (T2-BW); only executable proposals; a proposal equivalent to any goal is dropped, and one
-     * matching a given-up goal casts a vote for it without reactivating it (T2-DO, T1-EI). The first adopted goal is
-     * made current only when the parent has no active child.
-     *
-     * @return the new goals, in the proposed order
-     */
-    public List<String> adoptFromAnalysis(AnalysisProposal proposal) {
-        String parentId = proposal.parentGoalId();
-        if (parentId == null || parentId.isBlank() || proposal.descriptions() == null) return List.of();
-
-        int alreadyInjected = goals.getGoalMetadataInt(parentId, "analysisInjectionCount");
-        int parentBudget = Math.max(1, goals.countUnmetCriteria(parentId));
-        if (parentBudget - alreadyInjected <= 0) {
-            analysisLog.info("AnalysisAgent: per-subgoal injection budget exhausted for {} ({}/{}) — skipping",
-                    parentId, alreadyInjected, parentBudget);
-            return List.of();
-        }
-        int sessionRemaining = goals.getGlobalAnalysisInjectionBudget();
-        if (sessionRemaining <= 0) {
-            analysisLog.info("AnalysisAgent: global injection budget exhausted — skipping");
-            return List.of();
-        }
-        int budget = Math.min(parentBudget - alreadyInjected, sessionRemaining);
-
-        // T2-DO: every goal, given-up ones included, so a proposal repeating a given-up sibling is caught.
-        List<GoalEntity> all = goals.getAllGoals();
-        boolean parentHasActiveChild = all.stream()
-                .anyMatch(g -> parentId.equals(g.getParentId()) && g.getStatus() == GoalStatus.ACTIVE);
-
-        List<String> adopted = new ArrayList<>();
-        for (String raw : proposal.descriptions()) {
-            if (adopted.size() >= budget) break;
-            if (raw == null || raw.isBlank()) continue;
-            String description = raw.trim();
-
-            GoalKindClassifier.GoalKind kind = kindClassifier.classify(description);
-            if (kind != GoalKindClassifier.GoalKind.EXECUTABLE) continue;
-
-            GoalEntity match = similarity.findEquivalent(description, all);
-            if (match != null) {
-                if (match.getStatus() == GoalStatus.GIVEN_UP) {
-                    int votes = goals.registerRehabilitationVote(match.getId(), proposal.cycleName());
-                    analysisLog.info("T2-DO/T1-EI: analysis-side dedup vote +1 for GIVEN_UP goalId={} (total={}, candidate='{}')",
-                            match.getId(), votes, description);
-                    if (behaviourLogger != null) {
-                        behaviourLogger.subgoalDedupVote(proposal.cycleName(), "analysis", match.getId(), "GIVEN_UP",
-                                description);
-                    }
-                } else {
-                    analysisLog.warn("AnalysisAgent skipped similar subgoal (match status={}): '{}'", match.getStatus(), description);
-                }
-                continue;
-            }
-
-            List<String> criteria = proposal.criteria() != null ? proposal.criteria().get(description) : null;
-            String id = add(parentId, description, !parentHasActiveChild && adopted.isEmpty(), "analysis", kind,
-                    criteria, proposal.undefinedSymbols());
-            if (criteria != null && !criteria.isEmpty()) {
-                analysisLog.info("AnalysisAgent stored {} acceptance criteria for subgoal [{}]", criteria.size(), id);
-            } else {
-                analysisLog.warn("AnalysisAgent injected subgoal [{}] with no acceptance criteria: '{}'", id, description);
-            }
-            goals.incrementGoalMetadataInt(parentId, "analysisInjectionCount");
-            goals.incrementTotalAnalysisInjections();
-            adopted.add(id);
-        }
-        if (!adopted.isEmpty()) admit();
-        return List.copyOf(adopted);
     }
 
     /** Adds one subgoal with its criteria and the identifiers it cites that do not exist yet (T2-DC). */

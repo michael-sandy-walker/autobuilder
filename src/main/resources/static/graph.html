@@ -932,12 +932,12 @@ function computeHalo(n) {
   if (!state.signalHalo) return 0;
   let boost = 0;
   if (n.id === state.currentSubGoalId) {
-    const roleSignals = ['ROLE_EVOLUTION','ROLE_EVALUATION','ROLE_MERGE','ROLE_PLANNER','ROLE_ANALYSIS',
+    const roleSignals = ['ROLE_EVOLUTION','ROLE_EVALUATION','ROLE_MERGE','ROLE_PLANNER',
                          'EVOLUTION_OCCURRED','REPETITION_DETECTED','SCORE_PLATEAU','LOW_CONFIDENCE','STAGNATION'];
     for (const s of roleSignals) boost += (state.signals[s] || 0) * 0.9;
   }
   if (n.type === 'GOAL') {
-    const rootSignals = ['REPLAN_REQUESTED','GOAL_EXHAUSTED','SYSTEM_PAUSED','POTENTIALLY_COMPLETE'];
+    const rootSignals = ['REPLAN_REQUESTED','GOAL_EXHAUSTED','SYSTEM_PAUSED'];
     for (const s of rootSignals) boost += (state.signals[s] || 0) * 1.2;
   }
   return Math.min(10, boost);
@@ -1775,12 +1775,12 @@ function renderSignalPanel() {
 }
 
 const KNOWN_SIGNAL_NAMES = [
-  'ROLE_PLANNER','ROLE_EVOLUTION','ROLE_EVALUATION','ROLE_MERGE','ROLE_ANALYSIS',
+  'ROLE_PLANNER','ROLE_EVOLUTION','ROLE_EVALUATION','ROLE_MERGE',
   'EVOLUTION_OCCURRED','EVOLUTION_FINGERPRINT_CHANGED','LOW_CONFIDENCE','STAGNATION',
   'DIVERGENCE_REQUEST','REPETITION_DETECTED',
   'REPLAN_REQUESTED','PLANNING_THROTTLED','SUBGOAL_SCOPE_MISMATCH',
   'SCOPE_OUT_OF_SCOPE','SCORE_PLATEAU','SUBGOAL_EXHAUSTED',
-  'GOAL_EXHAUSTED','SYSTEM_PAUSED','POTENTIALLY_COMPLETE',
+  'GOAL_EXHAUSTED','SYSTEM_PAUSED',
   'EVOLUTION_NOOP','BUILD_BROKEN','MISSING_SYMBOL','BUILD_FIX_LOCUS_STUCK',
 ];
 
@@ -2864,7 +2864,7 @@ window.MissionControl = (function () {
   // their signals rank them.
   const MODE_MEANING = {
     UNDIRECTED: 'No steering this cycle: agents run in the order their signals rank them.',
-    REPLAN: 'Steering toward the planner and analysis: the plan needs changing.',
+    REPLAN: 'Steering toward the planner: the plan needs changing.',
     EVALUATE: 'Steering toward evaluation of a pending change.',
     EVOLVE: 'Steering toward proposing a change.',
     MERGE: 'Steering toward merging an accepted change.',

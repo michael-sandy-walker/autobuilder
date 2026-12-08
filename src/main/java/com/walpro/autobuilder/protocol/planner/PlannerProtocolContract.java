@@ -360,10 +360,6 @@ Data must never be written to disk.
         // evaluator's feedbackMessage is already shown in the EVALUATION FEEDBACK block above, so
         // exclude it here — this block's added value for the planner is the heuristic rationales.
         String rejectionBlock = RejectionFeedbackPromptBlock.render(input, input.evaluationFeedback());
-        // T4-BX: relay the analysis agent's authored observations so the planner plans around what
-        // analysis found blocking (e.g. a missing required class) instead of re-queuing dead ends.
-        String analysisObservationsBlock = com.walpro.autobuilder.protocol.analysis
-                .AnalysisObservationsPromptBlock.render(input);
         // T2-DD: render BUILD FIX LOCUS STUCK when ≥2 consecutive rollbacks share the same
         // (errorKind, path). Triggers the planner's BUILD_FIX_DIVERGENCE_REQUIRED rule.
         String locusStuckBlock = renderLocusStuckBlock(input);
@@ -419,7 +415,6 @@ Data must never be written to disk.
             %s
             \s
             %s
-            %s
             --- LAST SCORE INTERPRETATION ---
             %s
 
@@ -461,7 +456,6 @@ Data must never be written to disk.
                 subgoalStatusBlock == null ? "" : subgoalStatusBlock + "\n",
                 input.evaluationFeedback() == null ? "(none)" : input.evaluationFeedback(),
                 rejectionBlock == null ? "" : rejectionBlock + "\n",
-                analysisObservationsBlock == null ? "" : analysisObservationsBlock + "\n",
                 interpretationBlock,
                 input.recommendation() == null ? "(none)" : input.recommendation(),
                 problemBlock,

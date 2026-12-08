@@ -209,8 +209,7 @@ public final class FrozenStateFixtures {
                 Signal.of(BasicSignals.ROLE_PLANNER, 1.2, 0.10, "cycle-start"),
                 Signal.of(BasicSignals.ROLE_EVOLUTION, 1.5, 0.10, "cycle-start"),
                 Signal.of(BasicSignals.ROLE_EVALUATION, 0.8, 0.10, "cycle-start"),
-                Signal.of(BasicSignals.ROLE_MERGE, 0.5, 0.10, "evaluation-accepted"),
-                Signal.of(BasicSignals.ROLE_ANALYSIS, 1.0, 0.10, "cycle-start"));
+                Signal.of(BasicSignals.ROLE_MERGE, 0.5, 0.10, "evaluation-accepted"));
     }
 
     // ---------------------------------------------------------------- log-derived

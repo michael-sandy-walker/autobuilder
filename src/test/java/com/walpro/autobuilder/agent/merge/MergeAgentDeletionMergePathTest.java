@@ -261,7 +261,7 @@ class MergeAgentDeletionMergePathTest {
                     mock(MergeActionRegistrar.class), goals, build,
                     new BlockerSubgoalInjector(goals, errors, files, classifier), rollback,
                     probe, errors, fragmentation, classifier);
-            ReflectionTestUtils.setField(agent, "kernelMergeObserver", journal.mergeObserver());
+            journal.wire(agent);
 
             var context = original.withCycleName("retry-" + attempt).withOutputPath("output").withMutationPath("mutations/original");
             assertThat(collector.hasAnyVariant(context)).isTrue();
@@ -298,7 +298,7 @@ class MergeAgentDeletionMergePathTest {
         var agent = new MergeAgent(files, collector, processor, tracker, registrar, goals, build,
                 new BlockerSubgoalInjector(goals, errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
-        ReflectionTestUtils.setField(agent, "kernelMergeObserver", journal.mergeObserver());
+        journal.wire(agent);
 
         String oldStore = "class BookStore {}";
         String oldRepo = "class BookRepository {}";
@@ -445,7 +445,7 @@ class MergeAgentDeletionMergePathTest {
                 mock(MergeActionRegistrar.class), goals, build,
                 new BlockerSubgoalInjector(goals, errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
-        ReflectionTestUtils.setField(agent, "kernelMergeObserver", journal.mergeObserver());
+        journal.wire(agent);
         var context = CycleContextData.builder().cycleName("cycle-publish").outputPath("output").currentSubGoalId("goal-1").build();
 
         assertThat(collector.hasAnyVariant(context)).isTrue();

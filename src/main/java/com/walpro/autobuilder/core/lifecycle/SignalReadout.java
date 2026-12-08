@@ -39,7 +39,7 @@ public record SignalReadout(String cycleId, List<Entry> entries, Map<SignalType,
 
     private static final Set<SignalType> WINDOWS = Set.of(
             BasicSignals.ROLE_PLANNER, BasicSignals.ROLE_EVOLUTION, BasicSignals.ROLE_EVALUATION,
-            BasicSignals.ROLE_MERGE, BasicSignals.ROLE_ANALYSIS);
+            BasicSignals.ROLE_MERGE);
 
     private static final Set<SignalType> DERIVED = Set.of(
             BasicSignals.BUILD_BROKEN, BasicSignals.TEST_REPAIR_FOCUS,
@@ -146,8 +146,7 @@ public record SignalReadout(String cycleId, List<Entry> entries, Map<SignalType,
     }
 
     /**
-     * The analysis prompt's SIGNALS block: NAME=strength pairs, strongest first, two decimals.
-     * Legacy: {@code AnalysisProtocolContract.signalsBlock}.
+     * NAME=strength pairs, strongest first, two decimals (the cycle's debug readout).
      */
     public String strengthLine() {
         if (raw == null || raw.isEmpty()) return "(none)";

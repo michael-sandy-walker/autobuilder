@@ -25,16 +25,52 @@ class TestRunGateTest {
 
     private final BuildExecutor buildExecutor = mock(BuildExecutor.class);
 
+    /** The project; its published tree is {@code output/}. The gate runs the suite in a copy of it. */
+    @org.junit.jupiter.api.io.TempDir
+    java.nio.file.Path base;
+
+    /** Stands for the copy's root in compiler output a stub writes: the compiler names files absolutely. */
+    private static final String ROOT = "{root}";
+
+    @org.junit.jupiter.api.BeforeEach
+    void publishedTree() throws java.io.IOException {
+        java.nio.file.Files.createDirectories(out());
+        java.nio.file.Files.writeString(out().resolve("pom.xml"), "<project/>");
+        org.mockito.Mockito.lenient().when(buildExecutor.resolveWorkingDir(base.toString())).thenReturn(out().toString());
+    }
+
+    private java.nio.file.Path out() {
+        return base.resolve("output");
+    }
+
     private TestRunGate gate(boolean enabled) {
         TestRunGate g = new TestRunGate(enabled, "mvn test", buildExecutor);
-        g.setFileBasePath("/tmp/project");
+        g.setFileBasePath(base.toString());
+        StagedTestTree staged = mock(StagedTestTree.class);
+        org.mockito.Mockito.lenient().when(staged.roles()).thenReturn(TestBuildToolRegistry.classifier());
+        g.setStagedTests(staged);
         return g;
     }
 
-    private void stubOutcome(BuildResult result, String tail) {
+    /** The suite's run in the copy: {@code answer} gets the copy's root. */
+    private void stubRun(java.util.function.Function<java.nio.file.Path, BuildOutcome> answer) {
         when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.execute(eq("/tmp/project"), any(), eq("mvn test")))
-                .thenReturn(new BuildOutcome(result, tail, 2000L, "mvn test", "c"));
+        when(buildExecutor.executeIn(anyString(), any(), eq("mvn test")))
+                .thenAnswer(call -> answer.apply(java.nio.file.Path.of(call.getArgument(0, String.class))));
+    }
+
+    private void stubOutcome(BuildResult result, String tail) {
+        stubRun(root -> new BuildOutcome(result, tail.replace(ROOT, root.toString()), 2000L, "mvn test", "c"));
+    }
+
+    private static java.nio.file.Path reports(java.nio.file.Path root) throws java.io.IOException {
+        return java.nio.file.Files.createDirectories(root.resolve("target/surefire-reports"));
+    }
+
+    /** A report file written during the run (after it started, as the reader requires). */
+    private static void report(java.nio.file.Path dir, String name, String text) throws java.io.IOException {
+        java.nio.file.Path f = java.nio.file.Files.writeString(dir.resolve(name), text);
+        java.nio.file.Files.setLastModifiedTime(f, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 1_000));
     }
 
     @Test
@@ -158,8 +194,7 @@ class TestRunGateTest {
         // T4-EO: tests start the project too; they get the services every other start of it gets.
         var containers = mock(com.walpro.autobuilder.core.services.ServiceContainers.class);
         var started = mock(com.walpro.autobuilder.core.services.ServiceContainers.Started.class);
-        when(buildExecutor.resolveWorkingDir("/tmp/project")).thenReturn("/tmp/project/output");
-        when(containers.startFresh(java.nio.file.Path.of("/tmp/project/output"))).thenReturn(started);
+        when(containers.startFresh(any())).thenReturn(started);
         stubOutcome(BuildResult.COMPILE_OK, "Tests run: 7, Failures: 0, Errors: 0, Skipped: 0");
         TestRunGate g = gate(true);
         g.setServiceContainers(containers);
@@ -167,22 +202,19 @@ class TestRunGateTest {
         assertThat(g.verifyTestsPass("cycle-1")).isEmpty();
 
         var order = org.mockito.Mockito.inOrder(containers, buildExecutor, started);
-        order.verify(containers).startFresh(java.nio.file.Path.of("/tmp/project/output"));
-        order.verify(buildExecutor).execute(eq("/tmp/project"), any(), eq("mvn test"));
+        order.verify(containers).startFresh(any());
+        order.verify(buildExecutor).executeIn(anyString(), any(), eq("mvn test"));
         order.verify(started).close();
     }
 
     @Test
-    void claimTestsSitInTheTreeForTheRunOnly(@org.junit.jupiter.api.io.TempDir java.nio.file.Path project) throws Exception {
-        ClaimTests tests = new ClaimTests(project.toString());
+    void claimTestsSitInTheTreeForTheRunOnly() throws Exception {
+        ClaimTests tests = new ClaimTests(base.toString());
         tests.write("org/x/EarnedK1Test.java", "class EarnedK1Test {}");
-        java.nio.file.Path tree = java.nio.file.Files.createDirectories(project.resolve("output"));
-        java.nio.file.Path placed = tree.resolve("src/test/java/org/x/EarnedK1Test.java");
-        when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.resolveWorkingDir("/tmp/project")).thenReturn(tree.toString());
+        java.nio.file.Path tree = out();
         boolean[] thereDuringTheRun = {false};
-        when(buildExecutor.execute(eq("/tmp/project"), any(), eq("mvn test"))).thenAnswer(call -> {
-            thereDuringTheRun[0] = java.nio.file.Files.exists(placed);
+        stubRun(root -> {
+            thereDuringTheRun[0] = java.nio.file.Files.exists(root.resolve("src/test/java/org/x/EarnedK1Test.java"));
             return new BuildOutcome(BuildResult.COMPILE_OK, "Tests run: 1, Failures: 0, Errors: 0, Skipped: 0", 10L, "mvn test", "c");
         });
         TestRunGate g = gate(true);
@@ -201,13 +233,12 @@ class TestRunGateTest {
         when(started.failed()).thenReturn(true);
         when(started.why()).thenReturn("port 3306 is already in use by something else");
         when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.resolveWorkingDir("/tmp/project")).thenReturn("/tmp/project/output");
         when(containers.startFresh(any())).thenReturn(started);
         TestRunGate g = gate(true);
         g.setServiceContainers(containers);
 
         assertThat(g.verifyTestsPass("cycle-1")).isEmpty();
-        verify(buildExecutor, never()).execute(anyString(), any(), anyString());
+        verify(buildExecutor, never()).executeIn(anyString(), any(), anyString());
     }
 
     @Test
@@ -249,12 +280,9 @@ class TestRunGateTest {
     }
 
     @Test
-    void failingSuite_deepestReportedCause_appendedToBlocker(@org.junit.jupiter.api.io.TempDir java.nio.file.Path base)
-            throws java.io.IOException {
+    void failingSuite_deepestReportedCause_appendedToBlocker() {
         // Run 6's repairable fact ('No qualifying bean of type BookRepository') lived only in the
         // per-test reports — the blocker must carry each failure chain's deepest cause, deduped.
-        java.nio.file.Path reports = base.resolve("output/target/surefire-reports");
-        java.nio.file.Files.createDirectories(reports);
         String trace = """
                 -------------------------------------------------------------------------------
                 Test set: com.example.library.model.BooksControllerTest
@@ -263,15 +291,17 @@ class TestRunGateTest {
                 Caused by: org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'bookController'
                 Caused by: org.springframework.beans.factory.NoSuchBeanDefinitionException: No qualifying bean of type 'com.example.library.model.BookRepository' available
                 """;
-        java.nio.file.Files.writeString(reports.resolve("com.example.library.model.BooksControllerTest.txt"), trace);
-        java.nio.file.Files.writeString(reports.resolve("com.example.library.model.MemberControllerTest.txt"), trace);
-
-        when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.execute(eq(base.toString()), any(), eq("mvn test")))
-                .thenReturn(new BuildOutcome(BuildResult.COMPILE_ERROR,
-                        "[ERROR] Tests run: 4, Failures: 0, Errors: 4, Skipped: 0", 2000L, "mvn test", "c"));
-        TestRunGate g = new TestRunGate(true, "mvn test", buildExecutor);
-        g.setFileBasePath(base.toString());
+        stubRun(root -> {
+            try {
+                report(reports(root), "com.example.library.model.BooksControllerTest.txt", trace);
+                report(reports(root), "com.example.library.model.MemberControllerTest.txt", trace);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            return new BuildOutcome(BuildResult.COMPILE_ERROR,
+                    "[ERROR] Tests run: 4, Failures: 0, Errors: 4, Skipped: 0", 2000L, "mvn test", "c");
+        });
+        TestRunGate g = gate(true);
 
         Optional<String> blocker = g.verifyTestsPass("c");
 
@@ -286,13 +316,10 @@ class TestRunGateTest {
     }
 
     @Test
-    void failingSuite_assertionMessage_carriesTheObservedValue(@org.junit.jupiter.api.io.TempDir java.nio.file.Path base)
-            throws java.io.IOException {
+    void failingSuite_assertionMessage_carriesTheObservedValue() {
         // T4-CQ structdiff run 3: an assertion failure has no 'Caused by:', so the observed value
         // ('but was: <...>') never reached the repair item and six tests were repaired blind.
-        java.nio.file.Path reports = base.resolve("output/target/surefire-reports");
-        java.nio.file.Files.createDirectories(reports);
-        java.nio.file.Files.writeString(reports.resolve("com.example.widget.WidgetParserTest.txt"), """
+        String text = """
                 -------------------------------------------------------------------------------
                 Test set: com.example.widget.WidgetParserTest
                 -------------------------------------------------------------------------------
@@ -303,13 +330,17 @@ class TestRunGateTest {
                 com.example.widget.WidgetParserTest.parseCountsParts -- Time elapsed: 0.01 s <<< FAILURE!
                 org.opentest4j.AssertionFailedError: expected: <3> but was: <4>
                 \tat org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
-                """);
-        when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.execute(eq(base.toString()), any(), eq("mvn test")))
-                .thenReturn(new BuildOutcome(BuildResult.COMPILE_ERROR,
-                        "[ERROR] Tests run: 2, Failures: 2, Errors: 0, Skipped: 0", 2000L, "mvn test", "c"));
-        TestRunGate g = new TestRunGate(true, "mvn test", buildExecutor);
-        g.setFileBasePath(base.toString());
+                """;
+        stubRun(root -> {
+            try {
+                report(reports(root), "com.example.widget.WidgetParserTest.txt", text);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            return new BuildOutcome(BuildResult.COMPILE_ERROR,
+                    "[ERROR] Tests run: 2, Failures: 2, Errors: 0, Skipped: 0", 2000L, "mvn test", "c");
+        });
+        TestRunGate g = gate(true);
 
         Optional<String> blocker = g.verifyTestsPass("c");
 
@@ -322,8 +353,7 @@ class TestRunGateTest {
     }
 
     @Test
-    void failingSuite_aParameterizedInvocation_carriesTheRowItRanWith(@org.junit.jupiter.api.io.TempDir java.nio.file.Path base)
-            throws java.io.IOException {
+    void failingSuite_aParameterizedInvocation_carriesTheRowItRanWith() throws java.io.IOException {
         // T4-EA receiver-questions A/B: "[10] failed: Expecting Optional to contain a value" reached
         // every prompt, and the row [10] ran with -- the fact the fix turned on -- reached none.
         java.nio.file.Path test = base.resolve("output/src/test/java/org/sample/quill/InkTest.java");
@@ -335,19 +365,20 @@ class TestRunGateTest {
                     void dries(String colour, String type, String note) {}
                 }
                 """.formatted("a long note ".repeat(30)));
-        java.nio.file.Path reports = base.resolve("output/target/surefire-reports");
-        java.nio.file.Files.createDirectories(reports);
-        java.nio.file.Files.writeString(reports.resolve("org.sample.quill.InkTest.txt"), """
-                Tests run: 2, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.1 s <<< FAILURE! -- in org.sample.quill.InkTest
-                org.sample.quill.InkTest.dries(String, String, String)[2] -- Time elapsed: 0.02 s <<< FAILURE!
-                java.lang.AssertionError: Expecting Optional to contain a value but it was empty.
-                """);
-        when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.execute(eq(base.toString()), any(), eq("mvn test")))
-                .thenReturn(new BuildOutcome(BuildResult.COMPILE_ERROR,
-                        "[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0", 2000L, "mvn test", "c"));
-        TestRunGate g = new TestRunGate(true, "mvn test", buildExecutor);
-        g.setFileBasePath(base.toString());
+        stubRun(root -> {
+            try {
+                report(reports(root), "org.sample.quill.InkTest.txt", """
+                        Tests run: 2, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.1 s <<< FAILURE! -- in org.sample.quill.InkTest
+                        org.sample.quill.InkTest.dries(String, String, String)[2] -- Time elapsed: 0.02 s <<< FAILURE!
+                        java.lang.AssertionError: Expecting Optional to contain a value but it was empty.
+                        """);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            return new BuildOutcome(BuildResult.COMPILE_ERROR,
+                    "[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0", 2000L, "mvn test", "c");
+        });
+        TestRunGate g = gate(true);
 
         String blocker = g.verifyTestsPass("c").orElseThrow();
 
@@ -371,21 +402,21 @@ class TestRunGateTest {
     }
 
     @Test
-    void aFailingRunIsReportedToTheStuckLayer(@org.junit.jupiter.api.io.TempDir java.nio.file.Path base) throws Exception {
-        java.nio.file.Path reports = base.resolve("output/target/surefire-reports");
-        java.nio.file.Files.createDirectories(reports);
-        java.nio.file.Files.createDirectories(base.resolve("output/src/main/java"));
-        when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.execute(eq(base.toString()), any(), eq("mvn test"))).thenAnswer(inv -> {
-            Thread.sleep(50); // file times come from a coarse clock; a real test run takes seconds
-            java.nio.file.Files.writeString(reports.resolve("TEST-org.ink.QuillTest.xml"),
-                    "<testsuite><testcase classname=\"org.ink.QuillTest\" name=\"dries\"><failure message=\"expected 3\"/></testcase></testsuite>");
+    void aFailingRunIsReportedToTheStuckLayer() throws Exception {
+        java.nio.file.Files.createDirectories(out().resolve("src/main/java"));
+        java.nio.file.Files.writeString(out().resolve("src/main/java/Quill.java"), "class Quill {}");
+        stubRun(root -> {
+            try {
+                report(reports(root), "TEST-org.ink.QuillTest.xml",
+                        "<testsuite><testcase classname=\"org.ink.QuillTest\" name=\"dries\"><failure message=\"expected 3\"/></testcase></testsuite>");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
             return new BuildOutcome(BuildResult.COMPILE_ERROR,
                     "org.ink.QuillTest.dries -- Time elapsed: 0.1 s <<< FAILURE!\n[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0",
                     2000L, "mvn test", "c");
         });
-        TestRunGate g = new TestRunGate(true, "mvn test", buildExecutor);
-        g.setFileBasePath(base.toString());
+        TestRunGate g = gate(true);
         com.walpro.autobuilder.core.stuck.StuckLayer layer = mock(com.walpro.autobuilder.core.stuck.StuckLayer.class);
         @SuppressWarnings("unchecked")
         org.springframework.beans.factory.ObjectProvider<com.walpro.autobuilder.core.stuck.StuckLayer> provider =
@@ -425,8 +456,9 @@ class TestRunGateTest {
         stubOutcome(BuildResult.TIMEOUT, "");
         assertThat(gate(true).verifyTestsPass("c")).hasValueSatisfying(b -> assertThat(b).startsWith("the suite did not finish"));
 
+        org.mockito.Mockito.clearInvocations(buildExecutor);
         assertThat(gate(false).verifyTestsPass("c")).isEmpty();
-        verify(buildExecutor, never()).execute(any(), any(), eq(null));
+        verify(buildExecutor, never()).executeIn(any(), any(), any());
     }
 
     // --- T4-AN-2b: unenforced-test-requirement guard ---------------------------------------- //
@@ -440,48 +472,41 @@ class TestRunGateTest {
     }
 
     @Test
-    void testsRequired_butNoTestSources_blocksWithoutEvenRunningTheSuite(@org.junit.jupiter.api.io.TempDir java.nio.file.Path base) throws Exception {
+    void testsRequired_butNoTestSources_blocksWithoutEvenRunningTheSuite() throws Exception {
         // Real main code, zero test sources — the 2026-06-22 vacuous-pass shape.
-        java.nio.file.Files.createDirectories(base.resolve("output/src/main/java/app"));
-        java.nio.file.Files.writeString(base.resolve("output/src/main/java/app/App.java"), "package app; class App {}");
+        java.nio.file.Files.createDirectories(out().resolve("src/main/java/app"));
+        java.nio.file.Files.writeString(out().resolve("src/main/java/app/App.java"), "package app; class App {}");
         when(buildExecutor.isEnabled()).thenReturn(true);
 
-        TestRunGate g = new TestRunGate(true, "mvn test", buildExecutor);
-        g.setFileBasePath(base.toString());
+        TestRunGate g = gate(true);
 
         Optional<String> blocker = g.verifyTestsPass("c", true);
 
         assertThat(blocker).isPresent();
         assertThat(blocker.get()).contains("requires automated tests").contains("none were authored");
         // The suite is never even invoked — the absence is decided on disk.
-        verify(buildExecutor, never()).execute(any(), any(), any());
+        verify(buildExecutor, never()).executeIn(any(), any(), any());
     }
 
     @Test
-    void testsRequired_withTestSourcesPresent_delegatesToSuite(@org.junit.jupiter.api.io.TempDir java.nio.file.Path base) throws Exception {
-        java.nio.file.Files.createDirectories(base.resolve("output/src/test/java/app"));
-        java.nio.file.Files.writeString(base.resolve("output/src/test/java/app/AppTest.java"), "package app; class AppTest {}");
-        when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.execute(eq(base.toString()), any(), eq("mvn test")))
-                .thenReturn(new BuildOutcome(BuildResult.COMPILE_OK, "Tests run: 4, Failures: 0, Errors: 0", 2000L, "mvn test", "c"));
+    void testsRequired_withTestSourcesPresent_delegatesToSuite() throws Exception {
+        java.nio.file.Files.createDirectories(out().resolve("src/test/java/app"));
+        java.nio.file.Files.writeString(out().resolve("src/test/java/app/AppTest.java"), "package app; class AppTest {}");
+        stubOutcome(BuildResult.COMPILE_OK, "Tests run: 4, Failures: 0, Errors: 0");
 
-        TestRunGate g = new TestRunGate(true, "mvn test", buildExecutor);
-        g.setFileBasePath(base.toString());
+        TestRunGate g = gate(true);
 
         // Tests exist and pass → no blocker (the guard does not fire when sources are present).
         assertThat(g.verifyTestsPass("c", true)).isEmpty();
-        verify(buildExecutor).execute(eq(base.toString()), any(), eq("mvn test"));
+        verify(buildExecutor).executeIn(anyString(), any(), eq("mvn test"));
     }
 
     @Test
-    void testsNotRequired_noTestSources_unchangedAbstain(@org.junit.jupiter.api.io.TempDir java.nio.file.Path base) {
+    void testsNotRequired_noTestSources_unchangedAbstain() {
         // Backward compatibility: when tests are optional, no-tests still abstains (vacuous OK).
-        when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.execute(eq(base.toString()), any(), eq("mvn test")))
-                .thenReturn(new BuildOutcome(BuildResult.COMPILE_OK, "", 2000L, "mvn test", "c"));
+        stubOutcome(BuildResult.COMPILE_OK, "");
 
-        TestRunGate g = new TestRunGate(true, "mvn test", buildExecutor);
-        g.setFileBasePath(base.toString());
+        TestRunGate g = gate(true);
 
         assertThat(g.verifyTestsPass("c", false)).isEmpty();
     }
@@ -494,11 +519,11 @@ class TestRunGateTest {
     void testsThatDoNotCompile_areReportedWithTheCompilersErrors_andKeptAsTheLastBlocker() {
         stubOutcome(BuildResult.COMPILE_ERROR, """
                 [ERROR] COMPILATION ERROR :
-                [ERROR] /tmp/project/output/src/test/java/zeta/InkwellTest.java:[22,16] constructor Inkwell in record zeta.Inkwell cannot be applied to given types;
+                [ERROR] {root}/src/test/java/zeta/InkwellTest.java:[22,16] constructor Inkwell in record zeta.Inkwell cannot be applied to given types;
                   required: java.lang.String,int,java.lang.Integer
                   found:    java.lang.String,int
                   reason: actual and formal argument lists differ in length
-                [ERROR] /tmp/project/output/src/test/java/zeta/NibTest.java:[9,5] cannot find symbol
+                [ERROR] {root}/src/test/java/zeta/NibTest.java:[9,5] cannot find symbol
                 [ERROR]   symbol:   method width(int)
                 [ERROR]   location: class zeta.Nib
                 [ERROR] Failed to execute goal org.example:compiler:testCompile (default-testCompile) on project quill: Compilation failure
@@ -512,7 +537,7 @@ class TestRunGateTest {
                         + " to given types; required: java.lang.String,int,java.lang.Integer; found: java.lang.String,int;"
                         + " reason: actual and formal argument lists differ in length")
                 .contains("src/test/java/zeta/NibTest.java:9: cannot find symbol; symbol: method width(int); location: class zeta.Nib")
-                .doesNotContain("/tmp/project/output/").doesNotContain("test suite failing");
+                .doesNotContain(base.toString()).doesNotContain("test suite failing");
         assertThat(g.lastBlocker()).contains(blocker);
     }
 
@@ -522,23 +547,10 @@ class TestRunGateTest {
         assertThat(TestRunGate.testsDoNotCompile("Tests run: 3, Failures: 1, Errors: 0\n[ERROR] /p/A.java:[1,1] x", "/p")).isNull();
         assertThat(TestRunGate.testsDoNotCompile("[ERROR] There are test failures.", "/p")).isNull();
     }
-    /** The compiler names files absolutely; a relative base path still yields project-relative files. */
-    @Test
-    void aRelativeBasePath_stillGivesProjectRelativeFiles() {
-        String abs = java.nio.file.Path.of("rel/quill/output").toAbsolutePath().normalize().toString();
-        when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.execute(eq("rel/quill"), any(), eq("mvn test"))).thenReturn(new BuildOutcome(BuildResult.COMPILE_ERROR,
-                "[ERROR] " + abs + "/src/test/java/zeta/NibTest.java:[9,5] cannot find symbol\n", 2000L, "mvn test", "c"));
-        TestRunGate g = new TestRunGate(true, "mvn test", buildExecutor);
-        g.setFileBasePath("rel/quill");
-
-        assertThat(g.verifyTestsPass("cycle-5").orElseThrow())
-                .contains("-- src/test/java/zeta/NibTest.java:9: cannot find symbol").doesNotContain(abs);
-    }
     /** T6-T: the tree's test state -- unknown, not compiling, ran -- and a candidate compared with it. */
     @Test
     void theTreesTestStateAndACandidateComparedWithIt() {
-        stubOutcome(BuildResult.COMPILE_ERROR, "[ERROR] /tmp/project/output/src/test/java/zeta/NibTest.java:[9,5] cannot find symbol\n");
+        stubOutcome(BuildResult.COMPILE_ERROR, "[ERROR] {root}/src/test/java/zeta/NibTest.java:[9,5] cannot find symbol\n");
         TestRunGate g = gate(true);
         assertThat(g.treeTests()).isEqualTo(TestRunGate.TreeTests.UNKNOWN);
         assertThat(g.compareWithTree(report("NibTest.widens")).verdict()).isEqualTo("UNKNOWN");
@@ -563,14 +575,13 @@ class TestRunGateTest {
      */
     @Test
     void testsThatStillDoNotCompile_areComparedByTheFilesThatDoNot_andAMergeHandsItsFilesToTheTree() {
-        String nib = "/tmp/project/output/src/test/java/zeta/NibTest.java";
-        String ink = "/tmp/project/output/src/test/java/zeta/InkwellTest.java";
-        String quill = "/tmp/project/output/src/test/java/zeta/QuillTest.java";
-        String main = "/tmp/project/output/src/main/java/zeta/Nib.java";
-        when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.execute(eq("/tmp/project"), any(), eq("mvn test"))).thenReturn(
-                uncompiled(nib, ink), uncompiled(nib), uncompiled(nib, quill), uncompiled(nib, ink), uncompiled(nib, main),
-                uncompiled(nib), uncompiled(nib));
+        String nib = "src/test/java/zeta/NibTest.java";
+        String ink = "src/test/java/zeta/InkwellTest.java";
+        String quill = "src/test/java/zeta/QuillTest.java";
+        String main = "src/main/java/zeta/Nib.java";
+        var runs = new java.util.ArrayDeque<String[]>(List.of(new String[] {nib, ink}, new String[] {nib},
+                new String[] {nib, quill}, new String[] {nib, ink}, new String[] {nib, main}, new String[] {nib}, new String[] {nib}));
+        stubRun(root -> uncompiled(root, runs.poll()));
         TestRunGate g = gate(true);
         assertThat(g.compareUncompiledWithTree().verdict()).as("tree unknown").isEqualTo("UNKNOWN");
 
@@ -598,10 +609,11 @@ class TestRunGateTest {
         assertThat(g.compareUncompiledWithTree().verdict()).isEqualTo("SAME");
     }
 
-    private static BuildOutcome uncompiled(String... files) {
+    private static BuildOutcome uncompiled(java.nio.file.Path root, String... files) {
         StringBuilder tail = new StringBuilder();
-        for (String f : files) tail.append("[ERROR] ").append(f).append(":[9,5] cannot find symbol\n");
-        return new BuildOutcome(BuildResult.COMPILE_ERROR, tail.toString(), 2000L, "mvn test", "c", List.of(files));
+        List<String> absolute = java.util.Arrays.stream(files).map(f -> root.resolve(f).toString()).toList();
+        for (String f : absolute) tail.append("[ERROR] ").append(f).append(":[9,5] cannot find symbol\n");
+        return new BuildOutcome(BuildResult.COMPILE_ERROR, tail.toString(), 2000L, "mvn test", "c", absolute);
     }
 
     private static TestRunReport report(String... tests) {
@@ -615,25 +627,21 @@ class TestRunGateTest {
      * finished class confirmed a suite that hung.
      */
     @Test
-    void aRunCutAtTheTimeoutIsAFailure_namingWhatNeverFinished_andItsPartialReportIsNotTheSuites(
-            @org.junit.jupiter.api.io.TempDir java.nio.file.Path base) throws Exception {
-        java.nio.file.Path tests = base.resolve("output/src/test/java/zeta");
+    void aRunCutAtTheTimeoutIsAFailure_namingWhatNeverFinished_andItsPartialReportIsNotTheSuites() throws Exception {
+        java.nio.file.Path tests = out().resolve("src/test/java/zeta");
         java.nio.file.Files.createDirectories(tests);
         java.nio.file.Files.writeString(tests.resolve("InkwellTest.java"), "class InkwellTest {}");
         java.nio.file.Files.writeString(tests.resolve("NibTest.java"), "class NibTest {}");
-        java.nio.file.Path reports = base.resolve("output/target/surefire-reports");
-        java.nio.file.Files.createDirectories(reports);
-        when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.execute(eq(base.toString()), any(), eq("mvn test"))).thenAnswer(inv -> {
-            java.nio.file.Path report = reports.resolve("zeta.InkwellTest.txt");
-            java.nio.file.Files.writeString(report,
-                    "Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.1 s -- in zeta.InkwellTest\n");
-            java.nio.file.Files.setLastModifiedTime(report,
-                    java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 1_000));
+        stubRun(root -> {
+            try {
+                report(reports(root), "zeta.InkwellTest.txt",
+                        "Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.1 s -- in zeta.InkwellTest\n");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
             return new BuildOutcome(BuildResult.TIMEOUT, "", 120_000L, "mvn test", "c");
         });
-        TestRunGate g = new TestRunGate(true, "mvn test", buildExecutor);
-        g.setFileBasePath(base.toString());
+        TestRunGate g = gate(true);
 
         String blocker = g.verifyTestsPass("cycle-6").orElseThrow();
 
@@ -649,10 +657,8 @@ class TestRunGateTest {
      * 40/40 and never closed: the gate read only the root's target/surefire-reports and so never had a report of the tree.
      */
     @Test
-    void aMultiModuleBuildsReportsAreReadFromEveryModule(@org.junit.jupiter.api.io.TempDir java.nio.file.Path base)
-            throws Exception {
-        java.nio.file.Path out = base.resolve("output");
-        java.nio.file.Files.createDirectories(out);
+    void aMultiModuleBuildsReportsAreReadFromEveryModule() throws Exception {
+        java.nio.file.Path out = out();
         java.nio.file.Files.writeString(out.resolve("pom.xml"),
                 "<project><packaging>pom</packaging><modules><module>wick</module><module>lamp</module></modules></project>");
         for (String m : new String[] {"wick", "lamp"}) {
@@ -662,21 +668,19 @@ class TestRunGateTest {
             java.nio.file.Files.setLastModifiedTime(out.resolve(m + "/src/test/java/zeta/" + m + "Test.java"),
                     java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() - 60_000));
         }
-        when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.execute(eq(base.toString()), any(), eq("mvn test"))).thenAnswer(inv -> {
-            for (String m : new String[] {"wick", "lamp"}) {
-                java.nio.file.Path reports = out.resolve(m + "/target/surefire-reports");
-                java.nio.file.Files.createDirectories(reports);
-                java.nio.file.Path xml = reports.resolve("TEST-zeta." + m + "Test.xml");
-                java.nio.file.Files.writeString(xml, "<testsuite name=\"zeta." + m + "Test\" tests=\"2\"><testcase classname=\"zeta."
-                        + m + "Test\" name=\"a\"/><testcase classname=\"zeta." + m + "Test\" name=\"b\"/></testsuite>");
-                java.nio.file.Files.setLastModifiedTime(xml,
-                        java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 1_000));
+        stubRun(root -> {
+            try {
+                for (String m : new String[] {"wick", "lamp"}) {
+                    java.nio.file.Path reports = java.nio.file.Files.createDirectories(root.resolve(m + "/target/surefire-reports"));
+                    report(reports, "TEST-zeta." + m + "Test.xml", "<testsuite name=\"zeta." + m + "Test\" tests=\"2\"><testcase classname=\"zeta."
+                            + m + "Test\" name=\"a\"/><testcase classname=\"zeta." + m + "Test\" name=\"b\"/></testsuite>");
+                }
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
             }
             return new BuildOutcome(BuildResult.COMPILE_OK, "", 1000L, "mvn test", "c");
         });
-        TestRunGate g = new TestRunGate(true, "mvn test", buildExecutor);
-        g.setFileBasePath(base.toString());
+        TestRunGate g = gate(true);
 
         g.verifyTestsPass("c");
 

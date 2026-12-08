@@ -135,10 +135,10 @@ public class AutobuilderService implements CheckpointableState {
     @lombok.Setter
     private com.walpro.autobuilder.core.build.StagedLineageRepair stagedLineageRepair;
 
-    @Autowired(required = false)
+    @Autowired
     private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher kernelPublisher;
 
-    @Autowired(required = false)
+    @Autowired
     private com.walpro.autobuilder.capability.adapter.LegacyProjectKernel projectKernel;
 
     /** T2-ES: the one home for injecting work items. Optional, as in every other caller. */
@@ -919,7 +919,7 @@ public class AutobuilderService implements CheckpointableState {
         // exactly as it was left (continueProject).
         boolean treeCleared = false;
         if (mode == StartMode.CONTINUE_LINEAGE) {
-            if (kernelPublisher != null && kernelPublisher.hasJournal()) {
+            if (kernelPublisher.hasJournal()) {
                 recoverJournal();
                 new com.walpro.autobuilder.goal.ResumeRegrounding(goalPlannerService).reground("Resumed kernel lineage");
             } else {
@@ -948,13 +948,11 @@ public class AutobuilderService implements CheckpointableState {
 
         // T3-BT: seed build system skeleton into output/ before cycle 1 so that mvn compile
         // succeeds on the first invocation and BUILD_FIX is not injected at session start.
-        if (kernelPublisher == null || !kernelPublisher.hasJournal()) {
+        if (!kernelPublisher.hasJournal()) {
             buildSystemBootstrap.seedBuildSystemIfNecessary();
         }
-        if (kernelPublisher != null) {
-            kernelPublisher.initialize(goalPlannerService.getRootGoal(), goalPlannerService.specification(),
-                    goalPlannerService.getAllGoals());
-        }
+        kernelPublisher.initialize(goalPlannerService.getRootGoal(), goalPlannerService.specification(),
+                goalPlannerService.getAllGoals());
     }
 
     /**
@@ -1084,12 +1082,10 @@ public class AutobuilderService implements CheckpointableState {
      */
     private GoalPlannerService.SubGoalRepair enterCycleBoundary() {
         openProjectJournal();
-        if (kernelPublisher != null) {
-            try {
-                if (kernelPublisher.hasJournal()) recoverJournal();
-            } catch (IOException e) {
-                throw new java.io.UncheckedIOException("The project must recover its journal projections before cycling", e);
-            }
+        try {
+            if (kernelPublisher.hasJournal()) recoverJournal();
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException("The project must recover its journal projections before cycling", e);
         }
         return goalPlannerService.repairCurrentSubGoalIfStale();
     }
@@ -1106,18 +1102,16 @@ public class AutobuilderService implements CheckpointableState {
 
     /**
      * Opens the project journal once the root goal has a specification. Startup opens it too; this covers a goal
-     * set after the start, and the opt-in journal without fenced publication, which opens only for an active root.
+     * set after the start.
      */
     private void openProjectJournal() {
         GoalEntity root = goalPlannerService.getRootGoal();
         String specification = goalPlannerService.specification();
-        if (projectKernel == null || root == null || specification == null || specification.isBlank()) return;
-        if (kernelPublisher == null && root.getStatus() != GoalStatus.ACTIVE) return;
+        if (root == null || specification == null || specification.isBlank()) return;
         try {
             projectKernel.open(root.getId(), specification, goalPlannerService.getAllGoals());
         } catch (IOException | RuntimeException e) {
-            if (kernelPublisher != null) throw new IllegalStateException("Cannot initialize the publication journal", e);
-            log.warn("Could not open the project kernel journal: {}", e.toString());
+            throw new IllegalStateException("Cannot initialize the publication journal", e);
         }
     }
 
@@ -1203,33 +1197,6 @@ public class AutobuilderService implements CheckpointableState {
                     pointOutsideACycle("the loop halted (" + context.pausedReason() + ")");
                 }
                 return;
-            }
-
-            // T2-D (redesigned 2026-06-11): the analysis agent's completion belief is a fact
-            // about the CURRENT SUBGOAL, not the root — pausing the whole system on it halted a
-            // healthy run at 60% spec coverage over a leaf that was indeed done ("Create Member
-            // entity", Member.java on disk, 12 goals still ACTIVE). Verify the belief against
-            // the output instead: confirmed → promote that subgoal; unconfirmed → drop the
-            // belief and keep cycling. Root-scoped completion stays with T2-DR/GOAL_FULFILLED.
-            if (context.hasStrongRequest(BasicSignals.POTENTIALLY_COMPLETE, 0.50)) {
-                String pcSubGoalId = context.currentSubGoalId();
-                context = context.consumeRequest(BasicSignals.POTENTIALLY_COMPLETE);
-                Map<Integer, Boolean> pcVerified = criteriaVerificationService != null && pcSubGoalId != null
-                        ? criteriaVerificationService.verifyAndRecord(context, pcSubGoalId)
-                        : Map.<Integer, Boolean>of();
-                if (!pcVerified.isEmpty() && pcVerified.values().stream().allMatch(Boolean::booleanValue)) {
-                    log.info("POTENTIALLY_COMPLETE confirmed by output verification ({} criteria) — promoting subgoal {} to FULFILLED.",
-                            pcVerified.size(), pcSubGoalId);
-                    bankVerifiedCriteria(pcSubGoalId, context, pcVerified);
-                    goalPlannerService.applyGoalProgress(pcSubGoalId, GoalProgressState.FULFILLED,
-                            "analysis completion belief confirmed by output verification");
-                } else {
-                    log.info("POTENTIALLY_COMPLETE not confirmed by output verification (subGoalId={}, verified={}) — continuing.",
-                            pcSubGoalId, pcVerified);
-                    if (!pcVerified.isEmpty() && pcSubGoalId != null) {
-                        bankVerifiedCriteria(pcSubGoalId, context, pcVerified);
-                    }
-                }
             }
 
             switch (context.cycleResultState()) {
@@ -1609,8 +1576,7 @@ public class AutobuilderService implements CheckpointableState {
         if (DerivedFacts.buildBroken(context)) {
             boolean anyAgentRan = context.evolutionOutcome() != null
                     || context.evaluationOutcome() != null
-                    || context.plannerOutcome() != null
-                    || context.analysisOutcome() != null;
+                    || context.plannerOutcome() != null;
             boolean zeroWork = !context.merged()
                     && context.mutationState() == null
                     && !context.rolledBackThisCycle()

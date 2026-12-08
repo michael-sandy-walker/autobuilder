@@ -51,7 +51,7 @@ public class ExecutionEligibilityExplainer {
         }
 
         // T1-DT: hard build-block — while COMPILE_ERROR is carried, only build-fix-related
-        // roles (analysis always; planner if no BUILD_FIX subgoal active; evolution/merge only
+        // roles (planner if no BUILD_FIX subgoal active; evolution/merge only
         // when current subgoal is BUILD_FIX) are eligible. Pre-empts all role-specific gating
         // below to ensure the system cannot advance feature work on a broken build.
         if (buildBlockGate != null && buildBlockGate.isActive(ctx)
@@ -210,54 +210,6 @@ public class ExecutionEligibilityExplainer {
             }
 
 
-            case "analysis" -> {
-                if (!ctx.hasWindowAtLeast("analysis", 0.10)) {
-                    blockers.add("missing strong ROLE_ANALYSIS (>=0.10)");
-                    return blockers;
-                }
-
-                GoalEntity sg = (ctx.currentSubGoalId() != null && !ctx.currentSubGoalId().isBlank())
-                        ? goalPlannerService.getGoalById(ctx.currentSubGoalId())
-                        : null;
-
-                String desc = sg != null ? sg.getDescription() : ctx.currentSubGoalDescription(); // TODO: think about better syncing or if we need to fields at all
-                if (desc == null || desc.isBlank()) {
-                    blockers.add("missing subgoal description");
-                    return blockers;
-                }
-
-                // T2-DE: when the build is broken, analysis is the diagnostic escape hatch and is
-                // unconditionally eligible regardless of subgoal kind or trigger signals. The COGNITIVE
-                // and trigger checks below only apply in the normal (non-broken-build) flow.
-                if (buildBlockGate != null && buildBlockGate.isActive(ctx)) {
-                    return blockers; // empty — analysis may run
-                }
-
-                GoalKindClassifier.GoalKind kind = sg != null
-                        ? kindClassifier.classify(sg)
-                        : kindClassifier.classify(desc);
-
-                boolean cognitive = kind == GoalKindClassifier.GoalKind.COGNITIVE
-                        || kind == GoalKindClassifier.GoalKind.HYBRID;
-
-                boolean replanRequested = ctx.hasStrongRequest(BasicSignals.REPLAN_REQUESTED, 0.10);
-
-                if (!cognitive && !replanRequested) {
-                    blockers.add("subgoal is not COGNITIVE/HYBRID and REPLAN_REQUESTED is absent");
-                    return blockers;
-                }
-
-                boolean triggered = ctx.hasOpenRequest(BasicSignals.LOW_CONFIDENCE)
-                        || ctx.hasOpenRequest(BasicSignals.STAGNATION)
-                        || ctx.hasStrongRequest(BasicSignals.REPLAN_REQUESTED, 0.10);
-
-                if (!triggered) {
-                    blockers.add("no trigger present (LOW_CONFIDENCE/STAGNATION/REPLAN_REQUESTED)");
-                }
-
-                return blockers;
-            }
-
             case "planner" -> {
                 if (DerivedFacts.scopeOutOfScope(ctx)) {
                     return blockers; // planner should be able to run
@@ -274,19 +226,6 @@ public class ExecutionEligibilityExplainer {
                         return blockers;
                     }
                     // REPLAN_REQUESTED >= 1.0 overrides PLANNING_THROTTLED
-                }
-
-                GoalEntity sg = goalPlannerService.getCurrentSubGoal();
-                if (sg != null && sg.getKind() == GoalKindClassifier.GoalKind.COGNITIVE) {
-                    boolean sameScope = Objects.equals(ctx.currentSubGoalId(), ctx.analysisScopeSubGoalId());
-                    boolean hasProposed = ctx.analysisOutcome() != null
-                            && ctx.analysisOutcome().proposedExecutableSubGoals() != null
-                            && !ctx.analysisOutcome().proposedExecutableSubGoals().isEmpty();
-
-                    if (sameScope && hasProposed) {
-                        blockers.add("analysis already proposed executable subgoals for this cognitive subgoal scope");
-                        return blockers;
-                    }
                 }
 
                 boolean hasSubGoal = ctx.currentSubGoalId() != null && !ctx.currentSubGoalId().isBlank();

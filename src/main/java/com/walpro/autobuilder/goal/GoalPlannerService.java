@@ -1397,19 +1397,6 @@ public class GoalPlannerService {
         return mergeCount > 0 && suppressedEvictions == 0;
     }
 
-    // T2-BW: session-level counter for total analysis injections; resets on service restart.
-    private int totalAnalysisInjectionsThisSession = 0;
-
-    /** T2-BW: Increments the session-level analysis injection counter. Called by AnalysisAgent after each inject. */
-    public void incrementTotalAnalysisInjections() {
-        totalAnalysisInjectionsThisSession++;
-    }
-
-    /** T2-BW: Returns the session-level total analysis injections so far. */
-    public int getTotalAnalysisInjectionsThisSession() {
-        return totalAnalysisInjectionsThisSession;
-    }
-
     /**
      * T1-DG: Loads the {@code planningRunId} from the root goal's metadata into
      * {@link #currentPlanningRunId} without advancing it. The counter is now advanced per planner
@@ -1449,34 +1436,6 @@ public class GoalPlannerService {
         }
         log.info("planningRunId advanced to {}", currentPlanningRunId);
         return currentPlanningRunId;
-    }
-
-    /**
-     * T2-BW: Tier-2 global session budget.
-     * {@code global_remaining = sum(unmetCriteria per ACTIVE subgoal)
-     *                         - totalAnalysisInjectionsThisSession
-     *                         - sum(allCriteria per GIVEN_UP subgoal)}
-     * Returns {@code max(0, computed)}.
-     */
-    public int getGlobalAnalysisInjectionBudget() {
-        int activeUnmet = goalMap.values().stream()
-                .filter(g -> g.getStatus() == GoalStatus.ACTIVE && g.getType() == GoalType.SUBGOAL)
-                .mapToInt(g -> countUnmetCriteria(g.getId()))
-                .sum();
-        // Only count GIVEN_UP goals from the current planning run — prior-session goals loaded
-        // from the graph have a lower planningRunId and must not drain the budget (T2-BW fix).
-        int givenUpTotal = goalMap.values().stream()
-                .filter(g -> g.getStatus() == GoalStatus.GIVEN_UP)
-                .filter(g -> {
-                    Object run = g.getMetadata().get("planningRunId");
-                    return run instanceof Number n && n.intValue() == currentPlanningRunId;
-                })
-                .mapToInt(g -> {
-                    Object raw = g.getMetadata().get("acceptanceCriteria");
-                    return raw instanceof List<?> l ? l.size() : 0;
-                })
-                .sum();
-        return Math.max(0, activeUnmet - totalAnalysisInjectionsThisSession - givenUpTotal);
     }
 
     /**
@@ -2159,11 +2118,6 @@ public class GoalPlannerService {
         if (rephrased) {
             subGoalMeta.put("normalizedFrom", description);
         }
-        // T1-CZ: tag analysis-spawned goals so exhaustParentIfStuck can exclude them
-        // from exhaustion accounting (they are augmentations, not primary work items).
-        if ("analysis".equals(role)) {
-            subGoalMeta.put("spawnedBy", "analysis");
-        }
         // The planner prompt instructs a "[BUILD_FIX]" description prefix but planner-created
         // subgoals never carried the metadata tag the rest of the system filters on
         // (BlockerSubgoalInjector stamps it only on its own injections) — observed 2026-06-11
@@ -2174,13 +2128,12 @@ public class GoalPlannerService {
         }
         // T2-EI (D1, origin-based required/extra classification): a subgoal is EXTRA when it is an
         // augmentation rather than a top-level requirement — nested under another subgoal (T1-CP
-        // replacement nesting, decompose-on-stuck), or analysis/graduation/residue spawned. EXTRA
+        // replacement nesting, decompose-on-stuck), or graduation/residue spawned. EXTRA
         // failures are absorbed at closure (do not doom the root) under depth-first; REQUIRED failures
         // still escalate. Build-fix and coverage-gap injections at root level stay REQUIRED (load-
         // bearing). Criteria-traceability-to-spec is the follow-up (T4-BT). See
         // [[project-t2ei-design-note]].
         boolean extraOrigin = !parentId.equals(rootGoalId)
-                || "analysis".equals(role)
                 || "graduation".equals(role)
                 || VERIFICATION_RESIDUE_ROLE.equals(role);
         subGoalMeta.put(SUBGOAL_ORIGIN_KEY, extraOrigin ? SUBGOAL_ORIGIN_EXTRA : SUBGOAL_ORIGIN_REQUIRED);
@@ -3528,11 +3481,7 @@ public class GoalPlannerService {
 
         List<GoalEntity> siblings = getSubGoals(parentId);
 
-        // T1-CZ: analysis-spawned children are augmentations, not primary work items — exclude
-        // them from exhaustion accounting so their failure cannot cascade to the parent.
-        List<GoalEntity> regularSiblings = siblings.stream()
-                .filter(s -> !"analysis".equals(s.getMetadata().get("spawnedBy")))
-                .toList();
+        List<GoalEntity> regularSiblings = siblings;
 
         long givenUpCount = regularSiblings.stream().filter(s -> s.getStatus() == GoalStatus.GIVEN_UP).count();
         long completedCount = regularSiblings.stream().filter(s -> s.getStatus() == GoalStatus.COMPLETED).count();

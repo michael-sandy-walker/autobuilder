@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.agent.analysis.scope;
+package com.walpro.autobuilder.analysis.scope;
 
 import com.walpro.autobuilder.port.ResponseParser;
 

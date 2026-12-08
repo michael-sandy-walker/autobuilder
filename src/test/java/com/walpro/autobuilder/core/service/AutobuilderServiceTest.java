@@ -96,6 +96,8 @@ class AutobuilderServiceTest {
         // @InjectMocks uses constructor injection and does not also inject the optional
         // @Setter field — wire it explicitly.
         autobuilderService.setCriteriaVerificationService(criteriaVerificationService);
+        org.springframework.test.util.ReflectionTestUtils.setField(autobuilderService, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(autobuilderService, "projectKernel", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.LegacyProjectKernel.class));
         org.mockito.Mockito.lenient().when(criteriaVerificationService.verifyAndRecord(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(java.util.Map.of());
@@ -686,67 +688,6 @@ class AutobuilderServiceTest {
     }
 
     @Test
-    void runAutobuilderCycle_whenPotentiallyComplete_confirmed_promotesSubgoalAndContinues() {
-        // T2-D redesign: the completion belief is subgoal-scoped. Verification confirms it →
-        // promote THAT subgoal and keep cycling; no system pause (2026-06-11 22:55 field case:
-        // a correct leaf-level belief paused a healthy run at 60% spec coverage).
-        CycleContextData ctx = CycleContextData.builder()
-                .cycleResultState(CycleResultState.CONTINUE)
-                .currentSubGoalId("sub-1")
-                .currentSubGoalDescription("Create Member entity class")
-                
-                .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.POTENTIALLY_COMPLETE, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.0)));
-        setStoredContext(ctx);
-        when(criteriaVerificationService.verifyAndRecord(any(), eq("sub-1")))
-                .thenReturn(java.util.Map.of(1, true));
-
-        CycleContextData prepared = emptyContext();
-        CycleContextData afterRun = emptyContext();
-        when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(prepared));
-        when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
-        when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
-
-        autobuilderService.runAutobuilderCycle();
-
-        verify(goalPlannerService).applyGoalProgress("sub-1", GoalProgressState.FULFILLED,
-                "analysis completion belief confirmed by output verification");
-        // Criteria-less goal: the verified description is declared as its criterion + banked.
-        verify(goalPlannerService).setAcceptanceCriteria("sub-1",
-                java.util.List.of("Create Member entity class"));
-        verify(goalPlannerService).saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true));
-        // The loop keeps running — no system pause.
-        verify(cycleExecutor).runCycle(prepared);
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(getStoredContext())).isFalse();
-    }
-
-    @Test
-    void runAutobuilderCycle_whenPotentiallyComplete_notConfirmed_dropsBeliefAndContinues() {
-        CycleContextData ctx = CycleContextData.builder()
-                .cycleResultState(CycleResultState.CONTINUE)
-                .currentSubGoalId("sub-1")
-                .currentSubGoalDescription("Create Member entity class")
-                
-                .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.POTENTIALLY_COMPLETE, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.0)));
-        setStoredContext(ctx);
-        when(criteriaVerificationService.verifyAndRecord(any(), eq("sub-1")))
-                .thenReturn(java.util.Map.of()); // no observation
-
-        CycleContextData prepared = emptyContext();
-        CycleContextData afterRun = emptyContext();
-        when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(prepared));
-        when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
-        when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
-
-        autobuilderService.runAutobuilderCycle();
-
-        verify(goalPlannerService, never()).applyGoalProgress(any(), eq(GoalProgressState.FULFILLED), any());
-        verify(cycleExecutor).runCycle(prepared);
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(getStoredContext())).isFalse();
-    }
-
-    @Test
     void runAutobuilderCycle_whenStagnatingWithNullSubgoal_skipsCircuitBreakerAndContinues() {
         // T1-BU: STAGNATING + null currentSubGoalId is a structural wait state (T1-AD recovery
         // gap — no agent can produce a merge). It must NOT count toward consecutiveStagnating
@@ -1169,41 +1110,6 @@ class AutobuilderServiceTest {
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
         for (int i = 0; i < 10; i++) {
-            autobuilderService.runAutobuilderCycle();
-        }
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(getStoredContext())).isFalse();
-    }
-
-    @Test
-    void t1eb_agentExecutionResetsCounter() {
-        // T1-EB: a cycle where any agent ran (even without a merge) resets the zero-work counter.
-        when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
-        when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
-
-        // 4 zero-work cycles
-        when(cycleExecutor.runCycle(any())).thenReturn(
-                CycleContextData.builder().build()
-                        .withBuildOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null)));
-        for (int i = 0; i < 4; i++) {
-            autobuilderService.runAutobuilderCycle();
-        }
-
-        // cycle where analysis ran — counter resets
-        com.walpro.autobuilder.agent.analysis.model.AnalysisOutcome analysisOutcome =
-                com.walpro.autobuilder.agent.analysis.model.AnalysisOutcome.empty("ran");
-        when(cycleExecutor.runCycle(any())).thenReturn(
-                CycleContextData.builder()
-                        
-                        .analysisOutcome(analysisOutcome)
-                        .build()
-                        .withBuildOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null)));
-        autobuilderService.runAutobuilderCycle();
-
-        // 4 more zero-work cycles — counter reset, still no halt
-        when(cycleExecutor.runCycle(any())).thenReturn(
-                CycleContextData.builder().build()
-                        .withBuildOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null)));
-        for (int i = 0; i < 4; i++) {
             autobuilderService.runAutobuilderCycle();
         }
         assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(getStoredContext())).isFalse();

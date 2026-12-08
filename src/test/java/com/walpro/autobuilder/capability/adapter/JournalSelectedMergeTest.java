@@ -99,7 +99,7 @@ class JournalSelectedMergeTest {
     }
 
     @Test
-    void aPublishedMergeAppliesItsCandidateWithoutCountingAnAttempt() throws Exception {
+    void aPublishedMergeVerifiesItsCandidateWithoutCountingAnAttempt() throws Exception {
         var fixture = fixture(BuildResult.COMPILE_OK);
         var afterRollback = context("merge-1").withLastRollback(new RolledBackReport(
                 "previous", List.of("DifferentFile.java"), "cannot find symbol", BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL));
@@ -107,7 +107,7 @@ class JournalSelectedMergeTest {
         assertThat(fixture.agent().mergeCompletedBranch(afterRollback).merged()).isTrue();
 
         var view = fixture.kernel().view();
-        assertThat(view.state().mutations().get(fixture.mutation()).status()).isEqualTo(MutationStatus.APPLIED);
+        assertThat(view.state().mutations().get(fixture.mutation()).status()).isEqualTo(MutationStatus.VERIFIED);
         assertThat(view.deferrals()).isEmpty();
         assertThat(project.resolve("output/Ledger.txt")).hasContent("candidate");
         assertThat(fixture.collector().hasAnyVariant(context("merge-after"))).isFalse();
@@ -174,35 +174,8 @@ class JournalSelectedMergeTest {
 
         assertThat(project.resolve("output/Ledger.txt")).hasContent("candidate");
         var view = fixture.kernel().view();
-        assertThat(view.state().mutations().get(fixture.mutation()).status()).isEqualTo(MutationStatus.APPLIED);
+        assertThat(view.state().mutations().get(fixture.mutation()).status()).isEqualTo(MutationStatus.VERIFIED);
         assertThat(view.deferrals()).isEmpty();
-    }
-
-    @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void aFailedWriteIsRetryableOnlyWhenTheBaselineIsRestored(boolean rollbackSucceeds) throws Exception {
-        var fixture = fixture(BuildResult.COMPILE_OK);
-        var liveFile = project.resolve("output/Ledger.txt");
-        doAnswer(call -> {
-            call.callRealMethod();
-            assertThat(liveFile).hasContent("candidate");
-            throw new IOException("live write failed");
-        }).when(fixture.files()).writeFile("output/Ledger.txt", "candidate");
-
-        if (rollbackSucceeds) {
-            assertThat(fixture.agent().mergeCompletedBranch(context("merge-1")).merged()).isFalse();
-            assertThat(liveFile).hasContent("baseline");
-        } else {
-            doThrow(new IOException("restore failed")).when(fixture.files()).writeFileResolved(liveFile, "baseline");
-            assertThatThrownBy(() -> fixture.agent().mergeCompletedBranch(context("merge-1")))
-                    .isInstanceOf(IOException.class).hasMessage("live write failed")
-                    .satisfies(error -> assertThat(error.getSuppressed()).singleElement()
-                            .satisfies(cause -> assertThat(cause).hasMessageContaining("Live inputs differ after failed publication")));
-            assertThat(liveFile).hasContent("candidate");
-        }
-        var view = fixture.kernel().view();
-        assertThat(view.state().mutations().get(fixture.mutation()).status()).isEqualTo(MutationStatus.ACCEPTED);
-        assertThat(view.deferrals()).containsEntry(fixture.mutation(), 1);
     }
 
     private static CycleContextData context(String cycle) {
@@ -245,7 +218,6 @@ class JournalSelectedMergeTest {
         var contributors = new LegacyJournalContributors(kernel);
         var merges = new LegacyMergeObserver(files, observations);
         ReflectionTestUtils.setField(merges, "journalContributors", contributors);
-        ReflectionTestUtils.setField(merges, "journalPublication", new LegacyJournalPublication(files, kernel));
 
         var snapshots = new MutationSnapshotService(files, mapper);
         var classifier = TestBuildToolRegistry.classifier();
@@ -270,6 +242,7 @@ class JournalSelectedMergeTest {
                 new BlockerSubgoalInjector(goals, errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
         ReflectionTestUtils.setField(agent, "kernelMergeObserver", merges);
+        ReflectionTestUtils.setField(agent, "kernelPublisher", new KernelArtifactPublisher(kernel, files, classifier, contributors));
         return new Fixture(kernel, collector, agent, processor, goals, files, new MutationId(candidate.id()));
     }
 

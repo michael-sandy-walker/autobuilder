@@ -19,7 +19,6 @@ import com.walpro.autobuilder.kernel.persistence.ArtifactStore;
 import com.walpro.autobuilder.kernel.state.KernelEventReducer;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.persistence.ProjectKernelStorage;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -38,7 +37,6 @@ import static com.walpro.autobuilder.capability.adapter.LegacyKernelIdentity.sco
 
 /** Opens the journal used by a live legacy project during kernel migration. */
 @Component
-@ConditionalOnExpression("${autobuilder.kernel.project-journal-enabled:false} or ${autobuilder.kernel.fenced-publication-enabled:false}")
 public class LegacyProjectKernel {
     private final FileService files;
     private final RunIdentityService identity;

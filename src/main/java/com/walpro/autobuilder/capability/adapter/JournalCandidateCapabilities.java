@@ -44,7 +44,6 @@ import com.walpro.autobuilder.persistence.FileEventJournal;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.util.HashingUtils;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -60,7 +59,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Binds installed candidate providers to journal admission and the existing evaluation path. */
 @Slf4j
 @Component
-@ConditionalOnProperty(name = "autobuilder.kernel.fenced-publication-enabled", havingValue = "true")
 public final class JournalCandidateCapabilities {
     private final LegacyProjectKernel project;
     private final LegacyCandidateObserver observations;

@@ -8,7 +8,6 @@ import java.util.UUID;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-import com.walpro.autobuilder.agent.analysis.model.AnalysisOutcome;
 import com.walpro.autobuilder.agent.evaluation.EvaluationInterpreter.InterpretationResult;
 import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
 import com.walpro.autobuilder.agent.evaluation.score.ScoringResult;
@@ -40,9 +39,11 @@ import lombok.With;
 
 @Builder(toBuilder = true)
 @With
-// T4-MC: fields removed because nothing wrote or read them; checkpoints and mutations/<cycle>/meta.json written
-// before the removal still carry them, and the application mapper fails on unknown properties.
-@JsonIgnoreProperties({"evaluationBias", "lastFitnessScores"})
+// T4-MC: fields removed because nothing wrote or read them, and (2026-12-09) the analysis role's fields; checkpoints
+// and mutations/<cycle>/meta.json written before the removal still carry them, and the application mapper fails on
+// unknown properties.
+@JsonIgnoreProperties({"evaluationBias", "lastFitnessScores", "analysisScopeGoalId", "analysisScopeSubGoalId",
+        "lastAnalysisScopeGoalId", "lastAnalysisScopeSubGoalId", "analysisOutcome", "lastAnalysisOutcome"})
 public record CycleContextData(
         String cycleName,
         String outputPath,
@@ -57,10 +58,6 @@ public record CycleContextData(
         String currentSubGoalDescription,
         String currentGoalId,
         String currentSubGoalId,
-        String analysisScopeGoalId,
-        String analysisScopeSubGoalId,
-        String lastAnalysisScopeGoalId,
-        String lastAnalysisScopeSubGoalId,
         List<GoalEntity> remainingGoals,
         List<GoalEntity> completedGoals,
         List<GoalEntity> abandonedGoals,
@@ -79,7 +76,6 @@ public record CycleContextData(
         EvolutionOutcome evolutionOutcome,
         EvaluationOutcome evaluationOutcome,
         PlannerOutcome plannerOutcome,
-        AnalysisOutcome analysisOutcome,
         String evaluationFeedback,
         InterpretationResult evaluationInterpretation,
         MutationAcceptanceState mutationState,
@@ -104,7 +100,6 @@ public record CycleContextData(
         EvolutionOutcome lastEvolutionOutcome,
         EvaluationOutcome lastEvaluationOutcome,
         PlannerOutcome lastPlannerOutcome,
-        AnalysisOutcome lastAnalysisOutcome,
         String lastAttemptId,
         // Same-cycle shadow telemetry is excluded from legacy snapshots and checkpoint fingerprints.
         @JsonIgnore UUID kernelCandidateObservationId,

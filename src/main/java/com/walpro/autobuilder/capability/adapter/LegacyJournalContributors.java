@@ -26,7 +26,6 @@ import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.model.SubgoalMetadata;
 import com.walpro.autobuilder.util.HashingUtils;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -48,7 +47,6 @@ import java.util.stream.Collectors;
 
 @Component
 @Slf4j
-@ConditionalOnExpression("(${autobuilder.kernel.project-journal-enabled:false} and ${autobuilder.kernel.shadow-enabled:false}) or ${autobuilder.kernel.fenced-publication-enabled:false}")
 public final class LegacyJournalContributors {
     private final LegacyProjectKernel project;
 

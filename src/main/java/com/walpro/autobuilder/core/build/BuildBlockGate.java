@@ -91,7 +91,6 @@ public class BuildBlockGate {
     public boolean isEligible(String role, CycleContextData ctx) {
         if (role == null) return false;
         return switch (role.toLowerCase()) {
-            case "analysis" -> true;
             case "planner" -> !blockerSubgoalInjector.hasActiveBuildFixSubgoal();
             // T1-EA: evaluation included so a BUILD_FIX cycle can run end-to-end
             // (evolve → evaluate → merge → build) without forfeiting a cycle waiting

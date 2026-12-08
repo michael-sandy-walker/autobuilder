@@ -89,6 +89,7 @@ class CycleExecutorSignalLifetimeWiringTest {
                 subgoalScopeGuard,
                 mutationSnapshotService
         );
+        org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class));
 
         behaviourLogger = mock(BehaviourLogger.class);
         cycleExecutor.setBehaviourLogger(behaviourLogger);

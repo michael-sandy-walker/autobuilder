@@ -25,6 +25,23 @@ public final class JournaledPublisherFixture {
         publisher = new KernelArtifactPublisher(kernel, files, roles, new LegacyJournalContributors(kernel));
     }
 
+    /**
+     * A publisher whose journal is not opened yet: the first caller that needs it opens it on the files then present
+     * (as {@code ProjectInputService} does), so a test may lay out files after its setup.
+     */
+    public static KernelArtifactPublisher unopened(FileService files) {
+        var roles = TestBuildToolRegistry.classifier();
+        var kernel = new LegacyProjectKernel(files, roles, new RunIdentityService(files, new ObjectMapper()),
+                new ProjectKernelStorage(files.getRootDir()));
+        return new KernelArtifactPublisher(kernel, files, roles, new LegacyJournalContributors(kernel));
+    }
+
+    /** A publisher over a journal opened on the files {@code files} has now, under a plain root goal. */
+    public static KernelArtifactPublisher openOn(FileService files) throws IOException {
+        return new JournaledPublisherFixture(files,
+                new GoalEntity("root", "Objective", "system", com.walpro.autobuilder.goal.GoalType.GOAL, null)).publisher;
+    }
+
     /** Each publication's status, in the order the journal holds them. */
     public List<IntegrationStatus> integrations() throws IOException {
         return kernel.view().state().integrations().values().stream().map(i -> i.status()).toList();

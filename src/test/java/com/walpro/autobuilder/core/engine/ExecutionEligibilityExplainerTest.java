@@ -8,7 +8,6 @@ import static org.mockito.Mockito.*;
 import java.util.List;
 import java.util.Map;
 
-import com.walpro.autobuilder.agent.analysis.model.AnalysisOutcome;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationMode;
 import com.walpro.autobuilder.core.deliberation.DeliberationResult;
@@ -366,88 +365,6 @@ class ExecutionEligibilityExplainerTest {
     }
 
     @Test
-    void analysis_missingRole_blocks() {
-        CycleContextData ctx = mock(CycleContextData.class);
-        when(ctx.hasWindowAtLeast(eq("analysis"), anyDouble())).thenReturn(false);
-
-        assertThat(explainer.canExecute("analysis", ctx)).isFalse();
-        assertThat(explainer.explainBlockers("analysis", ctx))
-                .contains("missing strong ROLE_ANALYSIS (>=0.10)");
-    }
-
-    @Test
-    void analysis_EXECUTABLE_blocks() {
-        CycleContextData ctx = mock(CycleContextData.class);
-        when(ctx.hasWindowAtLeast(eq("analysis"), anyDouble())).thenReturn(true);
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-
-        GoalEntity sg = mock(GoalEntity.class);
-        when(goalPlannerService.getGoalById("sg1")).thenReturn(sg);
-        when(sg.getDescription()).thenReturn("do stuff");
-        when(kindClassifier.classify(sg)).thenReturn(GoalKindClassifier.GoalKind.EXECUTABLE);
-        when(ctx.hasStrongRequest(eq(BasicSignals.REPLAN_REQUESTED), anyDouble())).thenReturn(false);
-
-        assertThat(explainer.canExecute("analysis", ctx)).isFalse();
-        assertThat(explainer.explainBlockers("analysis", ctx))
-                .contains("subgoal is not COGNITIVE/HYBRID and REPLAN_REQUESTED is absent");
-    }
-
-    @Test
-    void analysis_executableWithReplanRequested_allows() {
-        CycleContextData ctx = mock(CycleContextData.class);
-        when(ctx.hasWindowAtLeast(eq("analysis"), anyDouble())).thenReturn(true);
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-
-        GoalEntity sg = mock(GoalEntity.class);
-        when(goalPlannerService.getGoalById("sg1")).thenReturn(sg);
-        when(sg.getDescription()).thenReturn("fix the auth service");
-        when(kindClassifier.classify(sg)).thenReturn(GoalKindClassifier.GoalKind.EXECUTABLE);
-        when(ctx.hasStrongRequest(eq(BasicSignals.REPLAN_REQUESTED), anyDouble())).thenReturn(true);
-        when(ctx.hasOpenRequest(BasicSignals.LOW_CONFIDENCE)).thenReturn(false);
-        when(ctx.hasOpenRequest(BasicSignals.STAGNATION)).thenReturn(false);
-
-        assertThat(explainer.canExecute("analysis", ctx)).isTrue();
-        assertThat(explainer.explainBlockers("analysis", ctx)).isEmpty();
-    }
-
-    @Test
-    void analysis_cognitiveButNoTrigger_blocks() {
-        CycleContextData ctx = mock(CycleContextData.class);
-        when(ctx.hasWindowAtLeast(eq("analysis"), anyDouble())).thenReturn(true);
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-
-        GoalEntity sg = mock(GoalEntity.class);
-        when(goalPlannerService.getGoalById("sg1")).thenReturn(sg);
-        when(sg.getDescription()).thenReturn("think");
-        when(kindClassifier.classify(sg)).thenReturn(GoalKindClassifier.GoalKind.COGNITIVE);
-
-        when(ctx.hasOpenRequest(BasicSignals.LOW_CONFIDENCE)).thenReturn(false);
-        when(ctx.hasOpenRequest(BasicSignals.STAGNATION)).thenReturn(false);
-        when(ctx.hasStrongRequest(eq(BasicSignals.REPLAN_REQUESTED), anyDouble())).thenReturn(false);
-
-        assertThat(explainer.canExecute("analysis", ctx)).isFalse();
-        assertThat(explainer.explainBlockers("analysis", ctx))
-                .contains("no trigger present (LOW_CONFIDENCE/STAGNATION/REPLAN_REQUESTED)");
-    }
-
-    @Test
-    void analysis_cognitiveAndTriggered_ok_true() {
-        CycleContextData ctx = mock(CycleContextData.class);
-        when(ctx.hasWindowAtLeast(eq("analysis"), anyDouble())).thenReturn(true);
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-
-        GoalEntity sg = mock(GoalEntity.class);
-        when(goalPlannerService.getGoalById("sg1")).thenReturn(sg);
-        when(sg.getDescription()).thenReturn("think");
-        when(kindClassifier.classify(sg)).thenReturn(GoalKindClassifier.GoalKind.HYBRID);
-
-        when(ctx.hasOpenRequest(BasicSignals.LOW_CONFIDENCE)).thenReturn(true);
-
-        assertThat(explainer.explainBlockers("analysis", ctx)).isEmpty();
-        assertThat(explainer.canExecute("analysis", ctx)).isTrue();
-    }
-
-    @Test
     void planner_missingRole_blocks() {
         CycleContextData ctx = mock(CycleContextData.class);
         when(ctx.hasWindowAtLeast(eq("planner"), anyDouble())).thenReturn(false);
@@ -458,32 +375,10 @@ class ExecutionEligibilityExplainerTest {
     }
 
     @Test
-    void planner_cognitiveAlreadyProposed_blocks() {
-        CycleContextData ctx = mock(CycleContextData.class);
-
-        when(ctx.hasWindowAtLeast(eq("planner"), anyDouble())).thenReturn(true);
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-        when(ctx.analysisScopeSubGoalId()).thenReturn("sg1");
-
-        GoalEntity sg = mock(GoalEntity.class);
-        when(goalPlannerService.getCurrentSubGoal()).thenReturn(sg);
-        when(sg.getKind()).thenReturn(GoalKindClassifier.GoalKind.COGNITIVE);
-
-        AnalysisOutcome ao = mock(AnalysisOutcome.class);
-        when(ao.proposedExecutableSubGoals()).thenReturn(List.of("x"));
-        when(ctx.analysisOutcome()).thenReturn(ao);
-
-        assertThat(explainer.canExecute("planner", ctx)).isFalse();
-        assertThat(explainer.explainBlockers("planner", ctx))
-                .contains("analysis already proposed executable subgoals for this cognitive subgoal scope");
-    }
-
-    @Test
     void planner_noTrigger_blocks() {
         CycleContextData ctx = mock(CycleContextData.class);
 
         when(ctx.hasWindowAtLeast(eq("planner"), anyDouble())).thenReturn(true);
-        when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
 
         when(ctx.currentGoalId()).thenReturn("g1");
         when(ctx.currentSubGoalId()).thenReturn("sg1"); // hasSubGoal => noGoalState false
@@ -507,7 +402,6 @@ class ExecutionEligibilityExplainerTest {
         CycleContextData ctx = mock(CycleContextData.class);
 
         when(ctx.hasWindowAtLeast(eq("planner"), anyDouble())).thenReturn(true);
-        when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
 
         when(ctx.currentGoalId()).thenReturn("g1");
         when(ctx.currentSubGoalId()).thenReturn("g1"); // sitting on root
@@ -532,7 +426,6 @@ class ExecutionEligibilityExplainerTest {
         CycleContextData ctx = mock(CycleContextData.class);
 
         when(ctx.hasWindowAtLeast(eq("planner"), anyDouble())).thenReturn(true);
-        when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
 
         when(ctx.currentSubGoalId()).thenReturn("sg1"); // noGoalState false
         when(ctx.hasOpenRequest(BasicSignals.PLANNING_THROTTLED)).thenReturn(false);
@@ -615,42 +508,6 @@ class ExecutionEligibilityExplainerTest {
     }
 
     @Test
-    void analysis_missingDescription_blocks() {
-        CycleContextData ctx = mock(CycleContextData.class);
-
-        when(ctx.hasWindowAtLeast(eq("analysis"), anyDouble())).thenReturn(true);
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-
-        // sg exists but missing description
-        GoalEntity sg = mock(GoalEntity.class);
-        when(goalPlannerService.getGoalById("sg1")).thenReturn(sg);
-        when(sg.getDescription()).thenReturn("   ");
-
-        assertThat(explainer.canExecute("analysis", ctx)).isFalse();
-        assertThat(explainer.explainBlockers("analysis", ctx))
-                .contains("missing subgoal description");
-
-        verifyNoInteractions(kindClassifier);
-    }
-
-    @Test
-    void analysis_goalMissing_usesContextDescription() {
-        CycleContextData ctx = mock(CycleContextData.class);
-
-        when(ctx.hasWindowAtLeast(eq("analysis"), anyDouble())).thenReturn(true);
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-
-        when(goalPlannerService.getGoalById("sg1")).thenReturn(null);
-        when(ctx.currentSubGoalDescription()).thenReturn("think");
-
-        when(kindClassifier.classify("think")).thenReturn(GoalKindClassifier.GoalKind.COGNITIVE);
-        when(ctx.hasOpenRequest(BasicSignals.LOW_CONFIDENCE)).thenReturn(true);
-
-        assertThat(explainer.explainBlockers("analysis", ctx)).isEmpty();
-        assertThat(explainer.canExecute("analysis", ctx)).isTrue();
-    }
-
-    @Test
     void planner_throttled_blocks() {
         CycleContextData ctx = mock(CycleContextData.class);
 
@@ -675,7 +532,6 @@ class ExecutionEligibilityExplainerTest {
         when(ctx.hasStrongRequest(eq(BasicSignals.REPLAN_REQUESTED), anyDouble())).thenReturn(true);
 
         when(ctx.currentSubGoalId()).thenReturn("sg1"); // noGoalState false
-        when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(ctx.goalProgress()).thenReturn(GoalProgressState.PROGRESSING);
         when(ctx.hasOpenRequest(BasicSignals.STAGNATION)).thenReturn(false);
         when(ctx.deliberationResult()).thenReturn(null);
@@ -858,45 +714,6 @@ class ExecutionEligibilityExplainerTest {
     }
 
     @Test
-    void analysis_triggeredByStagnation_allows() {
-        CycleContextData ctx = mock(CycleContextData.class);
-
-        when(ctx.hasWindowAtLeast(eq("analysis"), anyDouble())).thenReturn(true);
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-
-        GoalEntity sg = mock(GoalEntity.class);
-        when(goalPlannerService.getGoalById("sg1")).thenReturn(sg);
-        when(sg.getDescription()).thenReturn("think");
-        when(kindClassifier.classify(sg)).thenReturn(GoalKindClassifier.GoalKind.COGNITIVE);
-
-        when(ctx.hasOpenRequest(BasicSignals.LOW_CONFIDENCE)).thenReturn(false);
-        when(ctx.hasOpenRequest(BasicSignals.STAGNATION)).thenReturn(true);
-
-        assertThat(explainer.explainBlockers("analysis", ctx)).isEmpty();
-        assertThat(explainer.canExecute("analysis", ctx)).isTrue();
-    }
-
-    @Test
-    void analysis_triggeredByReplanRequestedStrong_allows() {
-        CycleContextData ctx = mock(CycleContextData.class);
-
-        when(ctx.hasWindowAtLeast(eq("analysis"), anyDouble())).thenReturn(true);
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-
-        GoalEntity sg = mock(GoalEntity.class);
-        when(goalPlannerService.getGoalById("sg1")).thenReturn(sg);
-        when(sg.getDescription()).thenReturn("think");
-        when(kindClassifier.classify(sg)).thenReturn(GoalKindClassifier.GoalKind.HYBRID);
-
-        when(ctx.hasOpenRequest(BasicSignals.LOW_CONFIDENCE)).thenReturn(false);
-        when(ctx.hasOpenRequest(BasicSignals.STAGNATION)).thenReturn(false);
-        when(ctx.hasStrongRequest(eq(BasicSignals.REPLAN_REQUESTED), anyDouble())).thenReturn(true);
-
-        assertThat(explainer.explainBlockers("analysis", ctx)).isEmpty();
-        assertThat(explainer.canExecute("analysis", ctx)).isTrue();
-    }
-
-    @Test
     void needsInitialRootDecomposition_rootNull_false() {
         CycleContextData ctx = mock(CycleContextData.class);
         when(ctx.currentGoalId()).thenReturn("g1");
@@ -922,73 +739,6 @@ class ExecutionEligibilityExplainerTest {
 
     // ── T1-DT: build-block gate integration ──
 
-    // ── T2-DE: analysis is eligible when build is broken ──
-
-    @Test
-    void analysis_buildBroken_executableSubgoal_noTriggers_stillAllowed() {
-        // Root cause of the 20:02 deadlock: BUILD_FIX subgoal is EXECUTABLE, no REPLAN/STAGNATION
-        // present — the old code blocked analysis at the COGNITIVE/trigger check despite the build
-        // block gate explicitly allowing it. With T2-DE the bypass fires before those checks.
-        com.walpro.autobuilder.core.build.BuildBlockGate gate = mock(com.walpro.autobuilder.core.build.BuildBlockGate.class);
-        when(gate.isActive(any())).thenReturn(true);
-        when(gate.isEligible(eq("analysis"), any())).thenReturn(true);
-        explainer.setBuildBlockGate(gate);
-
-        CycleContextData ctx = mock(CycleContextData.class);
-        when(ctx.hasWindowAtLeast(eq("analysis"), anyDouble())).thenReturn(true);
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-
-        GoalEntity sg = mock(GoalEntity.class);
-        when(goalPlannerService.getGoalById("sg1")).thenReturn(sg);
-        when(sg.getDescription()).thenReturn("[BUILD_FIX] Fix compile error in Foo.java");
-
-        // Deliberately do NOT set up kindClassifier or trigger signals — the bypass must fire first.
-        assertThat(explainer.explainBlockers("analysis", ctx)).isEmpty();
-        assertThat(explainer.canExecute("analysis", ctx)).isTrue();
-        verifyNoInteractions(kindClassifier);
-    }
-
-    @Test
-    void analysis_buildBroken_missingDescription_stillBlocks() {
-        // Description check must still apply even under BUILD_BROKEN — analysis needs context to run.
-        com.walpro.autobuilder.core.build.BuildBlockGate gate = mock(com.walpro.autobuilder.core.build.BuildBlockGate.class);
-        when(gate.isActive(any())).thenReturn(true);
-        when(gate.isEligible(eq("analysis"), any())).thenReturn(true);
-        explainer.setBuildBlockGate(gate);
-
-        CycleContextData ctx = mock(CycleContextData.class);
-        when(ctx.hasWindowAtLeast(eq("analysis"), anyDouble())).thenReturn(true);
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-
-        GoalEntity sg = mock(GoalEntity.class);
-        when(goalPlannerService.getGoalById("sg1")).thenReturn(sg);
-        when(sg.getDescription()).thenReturn("   "); // blank
-
-        assertThat(explainer.canExecute("analysis", ctx)).isFalse();
-        assertThat(explainer.explainBlockers("analysis", ctx)).contains("missing subgoal description");
-    }
-
-    @Test
-    void analysis_buildNotBroken_executableSubgoal_stillBlockedByKindCheck() {
-        // When build is fine the original COGNITIVE/trigger gating must remain intact.
-        com.walpro.autobuilder.core.build.BuildBlockGate gate = mock(com.walpro.autobuilder.core.build.BuildBlockGate.class);
-        when(gate.isActive(any())).thenReturn(false);
-        explainer.setBuildBlockGate(gate);
-
-        CycleContextData ctx = mock(CycleContextData.class);
-        when(ctx.hasWindowAtLeast(eq("analysis"), anyDouble())).thenReturn(true);
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-
-        GoalEntity sg = mock(GoalEntity.class);
-        when(goalPlannerService.getGoalById("sg1")).thenReturn(sg);
-        when(sg.getDescription()).thenReturn("implement feature X");
-        when(kindClassifier.classify(sg)).thenReturn(GoalKindClassifier.GoalKind.EXECUTABLE);
-        when(ctx.hasStrongRequest(eq(BasicSignals.REPLAN_REQUESTED), anyDouble())).thenReturn(false);
-
-        assertThat(explainer.canExecute("analysis", ctx)).isFalse();
-        assertThat(explainer.explainBlockers("analysis", ctx))
-                .contains("subgoal is not COGNITIVE/HYBRID and REPLAN_REQUESTED is absent");
-    }
 
     @Test
     void buildBlocked_evolutionOnNonBuildFixSubgoal_blocksWithBuildBlockedReason() {
@@ -1001,18 +751,6 @@ class ExecutionEligibilityExplainerTest {
 
         assertThat(explainer.canExecute("evolution", ctx)).isFalse();
         assertThat(explainer.explainBlockers("evolution", ctx)).containsExactly("build_blocked");
-    }
-
-    @Test
-    void buildBlocked_analysisAlwaysAllowed() {
-        com.walpro.autobuilder.core.build.BuildBlockGate gate = mock(com.walpro.autobuilder.core.build.BuildBlockGate.class);
-        when(gate.isActive(any())).thenReturn(true);
-        when(gate.isEligible(eq("analysis"), any())).thenReturn(true);
-        explainer.setBuildBlockGate(gate);
-
-        CycleContextData ctx = mock(CycleContextData.class);
-        // Analysis still has its own role-specific gating, but the build-block gate must not contribute a blocker.
-        assertThat(explainer.explainBlockers("analysis", ctx)).doesNotContain("build_blocked");
     }
 
     @Test

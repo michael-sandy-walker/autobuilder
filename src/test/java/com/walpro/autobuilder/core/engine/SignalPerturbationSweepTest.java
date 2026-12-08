@@ -318,9 +318,9 @@ class SignalPerturbationSweepTest {
     }
 
     @Test
-    void buildBroken_boostsAnalysisAboveDepressedPlannerAndEvaluation() {
+    void buildBroken_depressesPlannerAndEvaluation() {
         Observation obs = observeNamed("canon: build-broken");
-        assertThat(obs.topRankedRole()).isEqualTo("analysis");
+        assertThat(obs.topRankedRole()).isNotIn("planner", "evaluation");
         assertThat(obs.blockersByRole().get("planner")).contains("build_blocked");
     }
 
@@ -344,6 +344,8 @@ class SignalPerturbationSweepTest {
     void logDerivedStates_observerPredictsProductionsFirstExecutedRoleAndMode() {
         for (FrozenState s : FrozenStateFixtures.logDerivedStates()) {
             if (s.name().startsWith("log-11") || s.name().startsWith("log-04")) continue;
+            // a cycle production gave to the analysis role (removed 2026-12-09) has no counterpart any more
+            if ("analysis".equals(s.recordedFirstSelected())) continue;
             Observation obs = FrozenCycleObserver.observe(s.ctx(), s.world());
             assertThat(obs.mode()).as(s.name() + " mode").isEqualTo(s.recordedMode());
             // The observer predicts the coin-flip set: eligible roles within one jitter of the top
@@ -437,27 +439,15 @@ class SignalPerturbationSweepTest {
 
     // ---------------------------------------------------------------- pinned prompt reach (3c)
 
-    /** Any strength change must reach the analysis prompt (NAME=strength render, 7a687f5) and
-     *  the interpretation prompt (full signal map render). */
+    /** Any strength change must reach the interpretation prompt (full signal map render). */
     @Test
-    void strengthChange_reachesAnalysisAndInterpretationPrompts() {
+    void strengthChange_reachesTheInterpretationPrompt() {
         FrozenState s = named("canon: missing-symbol-fresh");
         Map<String, String> base = AgentPromptRenderer.renderAll(s.ctx());
         Map<String, String> perturbed = AgentPromptRenderer.renderAll(
                 Perturbation.strength(BasicSignals.MISSING_SYMBOL, 2.0).apply().apply(s.ctx()));
         Map<String, AgentPromptRenderer.PromptDelta> deltas = AgentPromptRenderer.diff(base, perturbed);
-        assertThat(deltas).containsKeys("analysis", "interpretation");
-    }
-
-    @Test
-    void ablatedSignal_disappearsFromAnalysisPromptSignalsBlock() {
-        FrozenState s = named("canon: missing-symbol-fresh");
-        Map<String, String> base = AgentPromptRenderer.renderAll(s.ctx());
-        Map<String, String> perturbed = AgentPromptRenderer.renderAll(
-                Perturbation.ablate(BasicSignals.MISSING_SYMBOL).apply().apply(s.ctx()));
-        AgentPromptRenderer.PromptDelta analysis = AgentPromptRenderer.diff(base, perturbed).get("analysis");
-        assertThat(analysis).isNotNull();
-        assertThat(analysis.touchedBlocks()).anyMatch(b -> b.contains("SIGNALS"));
+        assertThat(deltas).containsKeys("interpretation");
     }
 
     /** DIVERGENCE_REQUEST's prompt reach is the divergent evolution path (via the agent's

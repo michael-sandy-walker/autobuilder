@@ -21,7 +21,6 @@ import com.walpro.autobuilder.kernel.event.authority.AuthorityGranted;
 import com.walpro.autobuilder.kernel.handler.goal.GoalCommandHandlers;
 import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
@@ -37,7 +36,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** The project's file journal as the goal use cases see it, with the goal actor provisioned on first use. */
 @Component
-@ConditionalOnProperty(name = "autobuilder.kernel.fenced-publication-enabled", havingValue = "true")
 public final class KernelProjectJournal implements ProjectJournal {
     private static final Permission DEFINE = new Permission("autobuilder", "define-project-goal");
 

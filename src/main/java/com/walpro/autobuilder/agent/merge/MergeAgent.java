@@ -123,10 +123,10 @@ public class MergeAgent implements ExecutionAgent {
     @Autowired(required = false)
     private TestRunGate testRunGate;
 
-    @Autowired(required = false)
+    @Autowired
     private LegacyMergeObserver kernelMergeObserver;
 
-    @Autowired(required = false)
+    @Autowired
     private KernelArtifactPublisher kernelPublisher;
 
     private static final String AGENT_ID = "StaticMergeAgent";
@@ -151,13 +151,6 @@ public class MergeAgent implements ExecutionAgent {
         }
 
         String cycleId = context.cycleName();
-        // T4-MH: a merge is staged in a copy of the tree and recorded before it is published; there is no route that
-        // writes the live tree directly. Without the observer that records it, nothing is merged.
-        if (kernelMergeObserver == null) {
-            log.warn("A merge is staged and recorded before publication, and no merge observer is configured; skipping merge");
-            return context.withMerged(false).revokeWindow("merge");
-        }
-
         // T4-MH: the project journal is the only selection -- the candidates it accepted and has not integrated.
         var journalSelection = fileVariantCollector.journalCandidates(context);
         var staged = new StagedMergeAttempt();
@@ -497,20 +490,12 @@ public class MergeAgent implements ExecutionAgent {
             } else if (buildOutcome.result() == BuildResult.COMPILE_OK) {
                 verifyInputs(fileService.resolveSecurePath(outputPath), baselineInputs,
                         "Published inputs changed while staging merge");
-                if (kernelPublisher == null
-                        && !kernelMergeObserver.recordJournalVerdicts(kernelStaged, stagedManifest)) {
-                    log.info("Leaving staged merge {} pending after journal verdicts changed", cycleId);
-                    return context.withMerged(false).revokeWindow("merge");
-                }
                 verifyInputs(Path.of(mergeTree), gateInputs, "Candidate inputs changed before publication");
                 verifyStagedChanges(rollbackPoint, outputPath, mergeTree, stagedWrites, deletedInMerge);
                 kernelMergeObserver.recordVerifiedInputs(kernelStaged, gateInputs, buildOutcome);
                 var verifiedTree = new KernelArtifactPublisher.VerifiedTree("merge", buildOutcome, baselineInputs,
                         gateInputs, stagedWrites, deletedInMerge);
                 publishStaged(staged, outputPath, rollbackPoint, verifiedTree, kernelStaged, stagedManifest);
-                if (kernelPublisher == null) {
-                    kernelMergeObserver.recordPublication(outputPath, kernelStaged, kernelRepaired, baselineInputs, gateInputs);
-                }
                 if (repairs != null) structuralTreeRepair.recordPublishedRelocations(repairs);
                 for (var entry : stagedResults.entrySet()) {
                     mergeProcessor.recordMerge(entry.getKey(), cycleId, entry.getValue());
@@ -633,11 +618,7 @@ public class MergeAgent implements ExecutionAgent {
                                LegacyMergeObserver.Manifest manifest) throws IOException {
         staged.publicationStarted = true;
         try {
-            if (kernelPublisher == null) {
-                mergeRollbackService.publishVerified(rollbackPoint, outputPath, fileService, tree.writes(), tree.deletions());
-            } else {
-                kernelPublisher.publishMerge(fileService.resolveSecurePath(outputPath), tree, observation, manifest);
-            }
+            kernelPublisher.publishMerge(fileService.resolveSecurePath(outputPath), tree, observation, manifest);
         } catch (IOException | RuntimeException failure) {
             try {
                 verifyInputs(fileService.resolveSecurePath(outputPath), tree.baseline(), "Live inputs differ after failed publication");

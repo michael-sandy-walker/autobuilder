@@ -62,27 +62,6 @@ public class RuleBasedDeliberationProposer implements DeliberationProposer {
             );
         }
 
-        if (context.analysisOutcome() != null
-                && context.analysisOutcome().proposedExecutableSubGoals() != null
-                && !context.analysisOutcome().proposedExecutableSubGoals().isEmpty()
-                && context.analysisScopeSubGoalId() != null
-                && context.analysisScopeSubGoalId().equals(context.currentSubGoalId())) {
-
-            // Analysis unlocked executable next steps -> prefer normal flow (not REPLAN).
-            ParticipationWindow evolution = ParticipationWindow.of("evolution", 1.0, 0.20, "DeliberationProposer");
-            return new DeliberationResult(
-                    DeliberationMode.UNDIRECTED,
-                    0.70,
-                    "Analysis produced executable subgoals for the current scope → proceed with execution flow.",
-                    List.of("analysis_proposed_executable=true"),
-                    List.of(),
-                    Map.of("action", "resume_execution"),
-                    List.of(),
-                    List.of(evolution)
-            );
-        }
-
-
         double repetition = strength(context, BasicSignals.REPETITION_DETECTED);
 
         // T2-AN: a single repetition detection is not sufficient to trigger REPLAN — the

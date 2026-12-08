@@ -4,11 +4,9 @@ import com.walpro.autobuilder.port.BuildTool;
 
 import com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher;
 import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
-import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.service.FileService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -20,16 +18,14 @@ import java.util.Map;
 /** Checks inherited-tree repairs before exposing them to the first cycle. */
 @Component
 @RequiredArgsConstructor
-@ConditionalOnExpression("${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}")
 public class StagedLineageRepair {
     private final FileService files;
     private final FileRoleClassifier roles;
     private final BuildTool builds;
     private final StructuralTreeRepair structuralRepair;
-    private final MergeRollbackService publisher;
     private final LegacyMergeObserver observer;
 
-    @Autowired(required = false)
+    @Autowired
     private KernelArtifactPublisher kernelPublisher;
 
     public void repair() throws IOException {
@@ -63,13 +59,8 @@ public class StagedLineageRepair {
             observer.recordVerifiedTreeRepair("lineage-resume", baseline, inputs, writes, deletions, build);
             if (!baseline.equals(CompileProbeWorkspace.inputDigests(live, roles))) return;
             for (var path : originals.keySet()) CompileProbeWorkspace.validatePath(live.toString(), path);
-            if (kernelPublisher == null) {
-                publisher.publishVerified(publisher.snapshot("lineage-resume-repair", originals, newPaths),
-                        live.toString(), files, writes, deletions);
-            } else {
-                kernelPublisher.publishRepair(live,
-                        new KernelArtifactPublisher.VerifiedTree("lineage-resume", build, baseline, inputs, writes, deletions));
-            }
+            kernelPublisher.publishRepair(live,
+                    new KernelArtifactPublisher.VerifiedTree("lineage-resume", build, baseline, inputs, writes, deletions));
             structuralRepair.recordPublishedRelocations(repairs);
         }
     }

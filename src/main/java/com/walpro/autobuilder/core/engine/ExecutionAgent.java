@@ -28,7 +28,6 @@ public interface ExecutionAgent {
             case "evaluation" -> 2.0;
             case "evolution" -> 3.0;
             case "merge" -> 4.0;
-            case "analysis" -> 5.0;
             default -> 0.0;
         };
     }

@@ -172,7 +172,7 @@ class MergeAgentRegistrationRepairMergePathTest {
                 fileService, collector, mergeProcessor, tracker, registrar, goalPlannerService,
                 buildExecutor, injector, rollback, probe, classifierAgent, fragmentation,
                 com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
-        ReflectionTestUtils.setField(agent, "kernelMergeObserver", journal.mergeObserver());
+        journal.wire(agent);
         // T4-DR: the repair now lives in its own home so the start-of-run pass can call it too.
         // Wired here with the REAL FileService, because what this test exists to prove is which
         // tree the repair reads -- mocking the read would mock the behaviour in question.

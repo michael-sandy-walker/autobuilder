@@ -379,8 +379,7 @@ public final class FrozenCycleObserver {
                 stub("planner", BasicSignals.PLANNER_SIGNALS, 1.0),
                 stub("evolution", BasicSignals.EVOLUTION_SIGNALS, 3.0),
                 stub("evaluation", BasicSignals.EVALUATION_SIGNALS, 2.0),
-                stub("merge", BasicSignals.MERGE_SIGNALS, 4.0),
-                stub("analysis", BasicSignals.ANALYSIS_SIGNALS, 1.5)
+                stub("merge", BasicSignals.MERGE_SIGNALS, 4.0)
         );
     }
 

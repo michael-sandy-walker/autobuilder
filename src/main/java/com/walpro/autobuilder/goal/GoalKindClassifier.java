@@ -50,19 +50,15 @@ public final class GoalKindClassifier {
 
     /**
      * Entity-aware classification. Priority order:
-     * 1. {@code analysisClassifiedKind} in metadata — set by AnalysisAgent, highest trust.
-     * 2. {@code goalKind} in metadata — cached LLM result from a previous cycle.
-     * 3. Keyword match — only trusted when cognitive markers are present.
-     * 4. LLM fallback — called when cog=false (keyword match is unreliable for broad verbs).
+     * 1. {@code goalKind} in metadata — cached LLM result from a previous cycle.
+     * 2. Keyword match — only trusted when cognitive markers are present.
+     * 3. LLM fallback — called when cog=false (keyword match is unreliable for broad verbs).
      *    Result cached in {@code goalKind} metadata key and persisted to graph.
      */
     public GoalKind classify(GoalEntity goal) {
         if (goal == null) return GoalKind.EXECUTABLE;
 
         Map<String, Object> meta = goal.getMetadata();
-
-        GoalKind fromAnalysis = parseKind(meta.get("analysisClassifiedKind"));
-        if (fromAnalysis != null) return fromAnalysis;
 
         GoalKind fromCache = parseKind(meta.get("goalKind"));
         if (fromCache != null) return fromCache;

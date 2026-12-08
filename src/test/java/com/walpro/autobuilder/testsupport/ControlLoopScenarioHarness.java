@@ -124,6 +124,8 @@ public final class ControlLoopScenarioHarness {
                 mock(com.walpro.autobuilder.core.init.RunIdentityService.class)
         );
         setField(service, "schedulerEnabled", true);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "projectKernel", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.LegacyProjectKernel.class));
 
         CriteriaVerificationService verifier = mock(CriteriaVerificationService.class);
         setField(service, "criteriaVerificationService", verifier);

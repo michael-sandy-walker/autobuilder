@@ -32,7 +32,7 @@ public class FileController {
 
     private final FileService fileService;
 
-    @Autowired(required = false)
+    @Autowired
     private KernelArtifactPublisher kernelPublisher;
 
     public FileController(FileService fileService) {
@@ -142,7 +142,7 @@ public class FileController {
     	}
 
     private void requireDirectWriteAllowed(String path) throws IOException {
-        if (kernelPublisher != null && kernelPublisher.ownsPublishedPath(path)) {
+        if (kernelPublisher.ownsPublishedPath(path)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Changes to published artifacts require a kernel integration");
         }
     }

@@ -74,6 +74,7 @@ class RewindServiceTest {
         when(planner.restoreGoalStateAsOf(any(), any(), any(), any()))
                 .thenReturn(new GoalPlannerService.RewindResult(2, 1, "s1"));
         rewind = new RewindService(fileService, mapper, checkpoints, manifest, log, planner, fingerprints, identity);
+        org.springframework.test.util.ReflectionTestUtils.setField(rewind, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class));
     }
 
     @Test

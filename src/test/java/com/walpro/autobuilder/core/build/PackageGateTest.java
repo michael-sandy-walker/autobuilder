@@ -249,6 +249,7 @@ class PackageGateTest {
     void livePackageBuildUsesAnEntryPointRepairOnlyAfterAFreshStagedArchive(boolean runnable) throws Exception {
         var gate = stagedGate();
         writeUnrunnableArtifact();
+        openJournal();
         var command = "mvn package -DskipTests";
         when(buildExecutor.executeIn(any(), eq("cycle"), eq(command))).thenAnswer(call -> {
             var workspace = Path.of(call.getArgument(0, String.class));
@@ -304,6 +305,7 @@ class PackageGateTest {
                 """;
         var pom = tempDir.resolve("pom.xml");
         Files.writeString(pom, original);
+        openJournal();
         when(buildExecutor.executeIn(any(), eq("closure"), any())).thenAnswer(call -> {
             var workspace = Path.of(call.getArgument(0, String.class));
             assertThat(Files.readString(pom)).isEqualTo(original);
@@ -327,9 +329,20 @@ class PackageGateTest {
         var files = new FileService(projectRoot.toString(), new ObjectMapper());
         var props = new BuildToolProbeProperties();
         props.setOutputDirectories(Map.of("maven", List.of("target")));
-        gate.setStagedPomRepair(new StagedPomRepair(files, new FileRoleClassifier(props), new ProtectedPaths(files),
-                new LegacyMergeObserver(files, new LegacyCandidateObserver(files))));
+        stagedRepair = new StagedPomRepair(files, new FileRoleClassifier(props), new ProtectedPaths(files),
+                new LegacyMergeObserver(files, new LegacyCandidateObserver(files)));
+        stagedFiles = files;
+        gate.setStagedPomRepair(stagedRepair);
         return gate;
+    }
+
+    private StagedPomRepair stagedRepair;
+    private FileService stagedFiles;
+
+    /** The project journal, opened on the tree the test laid out: a staged repair publishes through it. */
+    private void openJournal() throws java.io.IOException {
+        org.springframework.test.util.ReflectionTestUtils.setField(stagedRepair, "kernelPublisher",
+                com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture.openOn(stagedFiles));
     }
 
     @Test

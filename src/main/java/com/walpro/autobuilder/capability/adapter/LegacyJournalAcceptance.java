@@ -45,7 +45,6 @@ import com.walpro.autobuilder.kernel.state.KernelEventReducer;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
@@ -67,7 +66,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** Records a synchronous decision in the project journal during the acceptance migration. */
 @Component
-@ConditionalOnExpression("(${autobuilder.kernel.project-journal-enabled:false} and ${autobuilder.kernel.shadow-enabled:false}) or ${autobuilder.kernel.fenced-publication-enabled:false}")
 final class LegacyJournalAcceptance {
     private static final Permission ACCEPT = new Permission("autobuilder", "accept-observed-mutation");
     private static final CapabilityReference EVOLUTION = new CapabilityReference(

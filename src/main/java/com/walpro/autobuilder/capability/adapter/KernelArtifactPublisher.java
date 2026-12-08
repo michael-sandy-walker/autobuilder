@@ -72,7 +72,6 @@ import com.walpro.autobuilder.util.HashingUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
@@ -98,7 +97,8 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Publishes a tree that passed its staged gate and recovers abandoned reservations on reopen. */
 @Component
 @Slf4j
-@ConditionalOnProperty(name = "autobuilder.kernel.fenced-publication-enabled", havingValue = "true")
+@com.walpro.autobuilder.core.checkpoint.StateHolder(value = com.walpro.autobuilder.core.checkpoint.StateBucket.DERIVED_DO_NOT_RESTORE,
+        note = "the cycles whose verified mutation was already projected; an empty set only projects again")
 public final class KernelArtifactPublisher {
     private static final Permission EXECUTE = new Permission("autobuilder", "execute-publication");
     private static final Permission VERIFY = new Permission("autobuilder", "verify-publication");

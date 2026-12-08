@@ -64,6 +64,8 @@ class ControlLoopTerminationTest {
                 orchestrationSnapshotService,
                 org.mockito.Mockito.mock(com.walpro.autobuilder.core.init.RunIdentityService.class)
         );
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "projectKernel", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.LegacyProjectKernel.class));
         // The convergence brake is a pass-through unless a test exercises it explicitly.
         lenient().when(rootConvergenceTracker.track(any()))
                 .thenAnswer(inv -> inv.getArgument(0));

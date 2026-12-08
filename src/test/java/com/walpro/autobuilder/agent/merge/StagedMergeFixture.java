@@ -45,7 +45,7 @@ final class StagedMergeFixture {
                 new CycleMergeTracker(files, snapshots), registrar, goals, build,
                 new BlockerSubgoalInjector(goals, errors, files, classifier), rollback, probe, errors,
                 fragmentation, classifier);
-        ReflectionTestUtils.setField(agent, "kernelMergeObserver", journal.mergeObserver());
+        journal.wire(agent);
         return agent;
     }
 }

@@ -109,15 +109,18 @@ class AutobuilderServiceInheritedTreeRepairTest {
     }
 
     /** The staged repair as production wires it: the real analyzer and repair, a build that compiles. */
-    private static StagedLineageRepair stagedRepair(FileService fileService) {
+    private static StagedLineageRepair stagedRepair(FileService fileService) throws IOException {
         StructuralTreeRepair repair = new StructuralTreeRepair(fileService, mock(GoalPlannerService.class));
         repair.setWiringFactsAnalyzer(new WiringFactsAnalyzer());
         BuildExecutor build = mock(BuildExecutor.class);
         when(build.isEnabled()).thenReturn(true);
         when(build.executeIn(anyString(), anyString(), isNull())).thenAnswer(call -> new BuildOutcome(
                 BuildResult.COMPILE_OK, "", 1, "compile", call.getArgument(1)));
-        return new StagedLineageRepair(fileService, new FileRoleClassifier(new BuildToolProbeProperties()), build,
-                repair, new MergeRollbackService(), new LegacyMergeObserver(fileService, new LegacyCandidateObserver(fileService)));
+        StagedLineageRepair staged = new StagedLineageRepair(fileService, new FileRoleClassifier(new BuildToolProbeProperties()), build,
+                repair, new LegacyMergeObserver(fileService, new LegacyCandidateObserver(fileService)));
+        ReflectionTestUtils.setField(staged, "kernelPublisher",
+                com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture.openOn(fileService));
+        return staged;
     }
 
     /** Writes the shape the filing run inherited: a plain type, two annotated peers, a caller. */

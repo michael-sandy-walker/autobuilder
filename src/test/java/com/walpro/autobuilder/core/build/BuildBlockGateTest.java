@@ -59,12 +59,6 @@ class BuildBlockGateTest {
     }
 
     @Test
-    void isEligible_analysisAlwaysAllowedUnderBuildBlock() {
-        CycleContextData ctx = ctxWithCompileError();
-        assertThat(gate.isEligible("analysis", ctx)).isTrue();
-    }
-
-    @Test
     void isEligible_plannerAllowedWhenNoBuildFixSubgoal() {
         when(blockerSubgoalInjector.hasActiveBuildFixSubgoal()).thenReturn(false);
         assertThat(gate.isEligible("planner", ctxWithCompileError())).isTrue();

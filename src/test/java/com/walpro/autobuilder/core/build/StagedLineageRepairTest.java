@@ -51,8 +51,11 @@ class StagedLineageRepairTest {
                     "mvn compile", "lineage-resume-repair");
         });
         var observer = new LegacyMergeObserver(files, new LegacyCandidateObserver(files));
-        new StagedLineageRepair(files, new FileRoleClassifier(new BuildToolProbeProperties()), build, structural,
-                new MergeRollbackService(), observer).repair();
+        var repair = new StagedLineageRepair(files, new FileRoleClassifier(new BuildToolProbeProperties()), build, structural,
+                observer);
+        org.springframework.test.util.ReflectionTestUtils.setField(repair, "kernelPublisher",
+                com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture.openOn(files));
+        repair.repair();
         if (compiles) {
             assertThat(output.resolve("New.java")).hasContent("class Old {}");
             assertThat(output.resolve("Old.java")).doesNotExist();

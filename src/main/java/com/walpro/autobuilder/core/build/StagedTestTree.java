@@ -2,11 +2,9 @@ package com.walpro.autobuilder.core.build;
 
 import com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher;
 import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
-import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.service.FileService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -19,14 +17,12 @@ import java.util.Set;
 
 @Component
 @RequiredArgsConstructor
-@ConditionalOnExpression("${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}")
 class StagedTestTree {
     private final FileService files;
     private final FileRoleClassifier roles;
     private final LegacyMergeObserver observer;
-    private final MergeRollbackService publisher;
 
-    @Autowired(required = false)
+    @Autowired
     private KernelArtifactPublisher kernelPublisher;
 
     FileRoleClassifier roles() {
@@ -58,15 +54,12 @@ class StagedTestTree {
             if (inputs.equals(baseline)) return true;
 
             Map<String, String> writes = new LinkedHashMap<>();
-            Map<String, String> originals = new LinkedHashMap<>();
-            Set<String> additions = new LinkedHashSet<>();
             Set<String> deletions = new LinkedHashSet<>(baseline.keySet());
             deletions.removeAll(inputs.keySet());
             for (var entry : inputs.entrySet()) {
                 var path = entry.getKey();
                 if (entry.getValue().equals(baseline.get(path))) continue;
                 writes.put(path, Files.readString(tree.resolve(path)));
-                if (!baseline.containsKey(path)) additions.add(path);
             }
             var outcome = gate.verify(tree);
             if (outcome == null || Thread.currentThread().isInterrupted()) return false;
@@ -74,21 +67,14 @@ class StagedTestTree {
             if (!baseline.equals(CompileProbeWorkspace.inputDigests(live, roles))) return false;
             Set<String> touched = new LinkedHashSet<>(writes.keySet());
             touched.addAll(deletions);
-            for (var path : touched) {
-                CompileProbeWorkspace.validatePath(live.toString(), path);
-                originals.put(path, additions.contains(path) ? "" : Files.readString(live.resolve(path)));
-            }
+            for (var path : touched) CompileProbeWorkspace.validatePath(live.toString(), path);
             observer.recordVerifiedTreeRepair(rule, baseline, inputs, writes, deletions, outcome);
             if (!baseline.equals(CompileProbeWorkspace.inputDigests(live, roles))
                     || Thread.currentThread().isInterrupted()) return false;
             archive.apply(live);
             if (!baseline.equals(CompileProbeWorkspace.inputDigests(live, roles))) return false;
-            if (kernelPublisher == null) {
-                publisher.publishVerified(publisher.snapshot(cycle, originals, additions), live.toString(), files, writes, deletions);
-            } else {
-                kernelPublisher.publishRepair(live,
-                        new KernelArtifactPublisher.VerifiedTree(rule, outcome, baseline, inputs, writes, deletions));
-            }
+            kernelPublisher.publishRepair(live,
+                    new KernelArtifactPublisher.VerifiedTree(rule, outcome, baseline, inputs, writes, deletions));
             return true;
         }
     }

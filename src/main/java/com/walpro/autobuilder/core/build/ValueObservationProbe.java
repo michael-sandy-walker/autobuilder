@@ -65,9 +65,6 @@ public class ValueObservationProbe {
     @Setter
     private String fileBasePath;
 
-    @Value("${autobuilder.kernel.fenced-publication-enabled:false}")
-    private boolean isolateProbe;
-
     @Setter
     @Autowired(required = false)
     private ObservedBehaviour observedBehaviour;
@@ -92,15 +89,11 @@ public class ValueObservationProbe {
         if (unasserted == null || unasserted.isEmpty() || files == null || !buildExecutor.isEnabled()) return List.of();
         Path project = Path.of(fileBasePath, "output");
         List<Observation> out;
-        if (isolateProbe) {
-            try (var workspace = CompileProbeWorkspace.copy(Path.of(fileBasePath), project)) {
-                out = observeIn(unasserted, files, cycleId, workspace.directory());
-            } catch (IOException e) {
-                log.info("Could not isolate value observation: {}", e.getMessage());
-                return List.of();
-            }
-        } else {
-            out = observeIn(unasserted, files, cycleId, project);
+        try (var workspace = CompileProbeWorkspace.copy(Path.of(fileBasePath), project)) {
+            out = observeIn(unasserted, files, cycleId, workspace.directory());
+        } catch (IOException e) {
+            log.info("Could not isolate value observation: {}", e.getMessage());
+            return List.of();
         }
         if (observedBehaviour != null && !out.isEmpty()) {
             String digest = ObservedBehaviour.mainDigestOnDisk(project);
@@ -197,8 +190,7 @@ public class ValueObservationProbe {
             Files.writeString(probeFile, probeSource.get());
             String command = "mvn -q test -Dtest=" + fqcn + "#" + method
                     + " -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false";
-            if (isolateProbe) buildExecutor.executeIn(project.toString(), cycleId + "-observe", command);
-            else buildExecutor.execute(fileBasePath, cycleId + "-observe", command);
+            buildExecutor.executeIn(project.toString(), cycleId + "-observe", command);
             Optional<String> value = sentinelMismatch(reportDir.resolve("TEST-" + fqcn + ".xml"));
             value.ifPresent(v -> log.info("T4-CQ: observed {}.{} in {} -> {}", f.type(), f.method(), test, v));
             return value.map(v -> new Observation(f.type() + "." + f.method() + "(...)", test, v));

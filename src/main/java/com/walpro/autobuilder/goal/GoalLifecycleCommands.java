@@ -28,7 +28,6 @@ import com.walpro.autobuilder.kernel.domain.goal.GoalRelationshipType;
 import com.walpro.autobuilder.kernel.domain.ScopedId;
 import com.walpro.autobuilder.kernel.event.goal.GoalDispositionRecorded;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -51,7 +50,6 @@ import java.util.stream.Collectors;
  * a disposition. Each one is a kernel command; the kernel decides and the planner projects what it committed.
  */
 @Component
-@ConditionalOnProperty(name = "autobuilder.kernel.fenced-publication-enabled", havingValue = "true")
 public class GoalLifecycleCommands {
     private static final EvidenceType PUBLISHED_CHECK = new EvidenceType("autobuilder", "published-goal-check", 1);
     private static final CriterionType ACCEPTANCE = new CriterionType("autobuilder", "acceptance", 1);

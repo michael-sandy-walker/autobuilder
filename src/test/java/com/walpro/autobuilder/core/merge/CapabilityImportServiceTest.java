@@ -76,6 +76,8 @@ class CapabilityImportServiceTest {
         Files.writeString(p, text);
     }
 
+    private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher publisher;
+
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() throws Exception {
@@ -124,6 +126,8 @@ class CapabilityImportServiceTest {
         when(verifier.verifyWithTestRun(anyString(), any(), any())).thenReturn(Map.of());
         ObjectProvider<SeedObligationsGenerator> none = mock(ObjectProvider.class);
         inputs = new ProjectInputService(goals, files, new AdoptionManifest(files), gate, verifier, none, mock(InputComparison.class));
+        publisher = com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture.unopened(files);
+        org.springframework.test.util.ReflectionTestUtils.setField(inputs, "kernelPublisher", publisher);
         // Discovery answers ANSWER; the cut answers for whichever capability is taken as code.
         when(investigator.investigate(anyString(), eq(Map.of()), any(), anyInt(), anyString())).thenAnswer(call -> {
             String q = call.getArgument(0);
@@ -296,6 +300,7 @@ class CapabilityImportServiceTest {
         when(comparison.typesToUse(anyString(), anyString(), any())).thenReturn(List.of("LoanRepository"));
         ProjectInputService asking = new ProjectInputService(goals, files, new AdoptionManifest(files), mock(TestRunGate.class),
                 mock(CriteriaVerificationService.class), noGenerator(), comparison);
+        org.springframework.test.util.ReflectionTestUtils.setField(asking, "kernelPublisher", publisher);
         CapabilityImportService.Selection s = discovered();
         service.choose(s.id(), List.of(new Choice("c1", Mode.CODE, "A working part of the build.", false)));
 

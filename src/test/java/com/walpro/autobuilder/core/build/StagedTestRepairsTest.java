@@ -39,7 +39,9 @@ class StagedTestRepairsTest {
         var props = new BuildToolProbeProperties();
         props.setOutputDirectories(Map.of("maven", List.of("target")));
         staged = new StagedTestTree(files, new FileRoleClassifier(props),
-                new LegacyMergeObserver(files, new LegacyCandidateObserver(files)), new MergeRollbackService());
+                new LegacyMergeObserver(files, new LegacyCandidateObserver(files)));
+        org.springframework.test.util.ReflectionTestUtils.setField(staged, "kernelPublisher",
+                com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture.openOn(files));
     }
 
     @ParameterizedTest
@@ -109,6 +111,7 @@ class StagedTestRepairsTest {
     void passingRestorationUsesItsStagedReportUntilAPublishedInputChanges() throws Exception {
         var gate = restoringGate();
         var buildInput = Files.writeString(live.resolve("settings.txt"), "baseline input");
+        reopenJournal();
         when(builds.executeIn(anyString(), eq("cycle"), eq("test"))).thenAnswer(call -> {
             var tree = Path.of(call.getArgument(0, String.class));
             assertThat(tree.resolve(TEST)).hasContent("restored");
@@ -133,10 +136,11 @@ class StagedTestRepairsTest {
         Files.writeString(buildInput, "a different input");
         assertThat(gate.freshReport()).isEmpty();
 
-        when(builds.execute(project.toString(), "next", "test")).thenReturn(outcome(true, "test", ""));
+        // the next run is in a copy again: there is no other place the suite runs
+        when(builds.executeIn(anyString(), eq("next"), eq("test"))).thenReturn(outcome(true, "test", ""));
         assertThat(gate.verifyTestsPass("next", true)).isEmpty();
-        verify(builds).execute(project.toString(), "next", "test");
-        verify(builds, never()).executeIn(anyString(), eq("next"), anyString());
+        verify(builds).executeIn(anyString(), eq("next"), eq("test"));
+        verify(builds, never()).execute(anyString(), anyString(), anyString());
     }
 
     @Test
@@ -165,7 +169,6 @@ class StagedTestRepairsTest {
         var gate = new TestRunGate(true, "test", builds);
         gate.setFileBasePath(project.toString());
         gate.setStagedTests(staged);
-        org.springframework.test.util.ReflectionTestUtils.setField(gate, "isolateLiveSuite", true);
         var claims = new ClaimTests(project.toString());
         claims.write("ClaimTest.java", "kept test");
         gate.setClaimTests(claims);
@@ -180,6 +183,14 @@ class StagedTestRepairsTest {
         verify(builds).executeIn(anyString(), eq("cycle"), eq("test"));
         verify(builds, never()).execute(anyString(), anyString(), anyString());
         assertThat(live.resolve("src/test/java/ClaimTest.java")).doesNotExist();
+    }
+
+    /** The journal opened again on the tree as the test has now laid it out. */
+    private void reopenJournal() throws Exception {
+        org.springframework.util.FileSystemUtils.deleteRecursively(project.resolve("meta/kernel"));
+        org.springframework.test.util.ReflectionTestUtils.setField(staged, "kernelPublisher",
+                com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture.openOn(
+                        new com.walpro.autobuilder.core.service.FileService(project.toString(), new com.fasterxml.jackson.databind.ObjectMapper())));
     }
 
     private TestRunGate restoringGate() {

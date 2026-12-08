@@ -16,7 +16,6 @@ import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.util.HashingUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
@@ -38,16 +37,12 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Observes the combined merge result and its disposition at the legacy write boundary. */
 @Slf4j
 @Component
-@ConditionalOnExpression("${autobuilder.kernel.shadow-enabled:false} or ${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}")
 public class LegacyMergeObserver {
     private final FileService files;
     private final LegacyCandidateObserver observations;
 
     @Autowired(required = false)
     private LegacyJournalContributors journalContributors;
-
-    @Autowired(required = false)
-    private LegacyJournalPublication journalPublication;
 
     public LegacyMergeObserver(FileService files, LegacyCandidateObserver observations) {
         this.files = files;
@@ -119,32 +114,6 @@ public class LegacyMergeObserver {
         var directory = observations.storageDirectory();
         var verified = new VerifiedInputs(staged.id(), inputs, build, Instant.now());
         observations.writeObservation(directory.resolve("merge-verified-" + staged.id() + ".json"), verified);
-    }
-
-    /** Records the actual live bytes after the verified legacy publisher returns successfully. */
-    public void recordPublication(String outputPath, Staged staged, Repaired repaired,
-                                  Map<String, String> baseline, Map<String, String> verified) {
-        if (journalPublication == null) return;
-        var paths = repaired == null ? staged.paths() : repaired.paths();
-        try {
-            var matchFile = observations.storageDirectory().resolve("merge-kernel-contributors-" + staged.id() + ".json");
-            var matched = new HashMap<String, MutationId>();
-            if (Files.isRegularFile(matchFile)) {
-                var witness = KernelPersistenceJson.createMapper()
-                        .readValue(matchFile.toFile(), LegacyJournalContributors.Witness.class);
-                witness.matched().forEach((cycle, contribution) -> matched.put(cycle, contribution.mutation()));
-            }
-            journalPublication.record(observations, outputPath, staged, paths, baseline, verified, matched);
-        } catch (IOException | RuntimeException e) {
-            log.warn("Unable to record published revisions for merge {}: {}", staged.id(), e.toString());
-            try {
-                // The live write happened: let the journal follow it, leaving the contributors accepted on a stale base.
-                journalPublication.reconcile(observations, staged.project(), files.resolveSecurePath(outputPath).toRealPath(),
-                        paths, observations.legacyWriter(staged.project()));
-            } catch (IOException | RuntimeException again) {
-                log.warn("Unable to observe published files of merge {}: {}", staged.id(), again.toString());
-            }
-        }
     }
 
     public record Contribution(Map<String, ContentReference> writes, Set<String> deletions) {}

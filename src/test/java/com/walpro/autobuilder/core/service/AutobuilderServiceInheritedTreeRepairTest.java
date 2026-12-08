@@ -1,7 +1,16 @@
 package com.walpro.autobuilder.core.service;
 
 import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
+import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
+import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
+import com.walpro.autobuilder.core.build.BuildExecutor;
+import com.walpro.autobuilder.core.build.BuildOutcome;
+import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.core.build.BuildToolProbeProperties;
+import com.walpro.autobuilder.core.build.FileRoleClassifier;
+import com.walpro.autobuilder.core.build.StagedLineageRepair;
 import com.walpro.autobuilder.core.build.StructuralTreeRepair;
+import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.init.StartMode;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import org.junit.jupiter.api.DisplayName;
@@ -15,7 +24,9 @@ import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -33,7 +44,8 @@ import static org.mockito.Mockito.when;
  * minutes with ZERO merges — so the repair for that exact tree was never once entered.
  *
  * <p><b>What these tests do and do not cover.</b> They pin the mode gating and that the pass
- * really repairs a real tree through the real analyzer. They do NOT pin the ordering claim
+ * really repairs a real tree through the real analyzer -- staged: repaired in a copy, built there, then
+ * published (T4-MH; the direct write into {@code output/} is gone). They do NOT pin the ordering claim
  * ("before it spends a cycle on anything else") — that is structural, one line above
  * {@code runAutobuilderCycle()} in {@code init()}, and driving {@code init()} far enough to
  * observe it would need most of the start path stubbed. The ordering is demonstrated instead on
@@ -88,12 +100,24 @@ class AutobuilderServiceInheritedTreeRepairTest {
             "src/main/java/com/example/library/domain/repository/BookRepository.java";
 
     /** The service with only the collaborators this path touches; the constructor takes sixteen. */
-    private AutobuilderService serviceWith(FileService fileService, StructuralTreeRepair repair) {
+    private AutobuilderService serviceWith(FileService fileService, StagedLineageRepair repair) {
         AutobuilderService service = new AutobuilderService(null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null);
         ReflectionTestUtils.setField(service, "fileService", fileService);
-        service.setStructuralTreeRepair(repair);
+        service.setStagedLineageRepair(repair);
         return service;
+    }
+
+    /** The staged repair as production wires it: the real analyzer and repair, a build that compiles. */
+    private static StagedLineageRepair stagedRepair(FileService fileService) {
+        StructuralTreeRepair repair = new StructuralTreeRepair(fileService, mock(GoalPlannerService.class));
+        repair.setWiringFactsAnalyzer(new WiringFactsAnalyzer());
+        BuildExecutor build = mock(BuildExecutor.class);
+        when(build.isEnabled()).thenReturn(true);
+        when(build.executeIn(anyString(), anyString(), isNull())).thenAnswer(call -> new BuildOutcome(
+                BuildResult.COMPILE_OK, "", 1, "compile", call.getArgument(1)));
+        return new StagedLineageRepair(fileService, new FileRoleClassifier(new BuildToolProbeProperties()), build,
+                repair, new MergeRollbackService(), new LegacyMergeObserver(fileService, new LegacyCandidateObserver(fileService)));
     }
 
     /** Writes the shape the filing run inherited: a plain type, two annotated peers, a caller. */
@@ -119,12 +143,9 @@ class AutobuilderServiceInheritedTreeRepairTest {
     void aContinuedLineageRepairsTheTreeAsFound(@TempDir Path root) throws Exception {
         Path output = inheritedTree(root);
         FileService fileService = new FileService(root.toString(), new com.fasterxml.jackson.databind.ObjectMapper());
-        StructuralTreeRepair repair =
-                new StructuralTreeRepair(fileService, mock(GoalPlannerService.class));
-        repair.setWiringFactsAnalyzer(new WiringFactsAnalyzer());
 
         // No merge has happened and none ever will in this test -- which is the whole point.
-        serviceWith(fileService, repair).repairInheritedTree(StartMode.CONTINUE_LINEAGE);
+        serviceWith(fileService, stagedRepair(fileService)).repairInheritedTree(StartMode.CONTINUE_LINEAGE);
 
         assertThat(Files.readString(output.resolve(REPOSITORY_PATH)))
                 .as("the inherited unregistered type is registered before the first cycle")
@@ -140,11 +161,8 @@ class AutobuilderServiceInheritedTreeRepairTest {
         // the fixture already carried the annotation, this one would fail too.
         Path output = inheritedTree(root);
         FileService fileService = new FileService(root.toString(), new com.fasterxml.jackson.databind.ObjectMapper());
-        StructuralTreeRepair repair =
-                new StructuralTreeRepair(fileService, mock(GoalPlannerService.class));
-        repair.setWiringFactsAnalyzer(new WiringFactsAnalyzer());
 
-        serviceWith(fileService, repair).repairInheritedTree(StartMode.NEW_PROJECT);
+        serviceWith(fileService, stagedRepair(fileService)).repairInheritedTree(StartMode.NEW_PROJECT);
 
         assertThat(Files.readString(output.resolve(REPOSITORY_PATH)))
                 .as("nothing was inherited, so nothing was repaired")
@@ -152,57 +170,34 @@ class AutobuilderServiceInheritedTreeRepairTest {
     }
 
     @Test
-    @DisplayName("a new project has no inherited tree, so the pass does not run")
-    void aNewProjectIsNotRepaired() {
-        StructuralTreeRepair repair = mock(StructuralTreeRepair.class);
-        FileService fileService = mock(FileService.class);
-
-        serviceWith(fileService, repair).repairInheritedTree(StartMode.NEW_PROJECT);
-
-        verify(repair, never()).repairTree(anyString());
-    }
-
-    @Test
-    @DisplayName("an adopted codebase is not rewritten before anyone has asked for work")
-    void anAdoptedProjectIsNotRepaired() {
-        StructuralTreeRepair repair = mock(StructuralTreeRepair.class);
-        FileService fileService = mock(FileService.class);
-
-        serviceWith(fileService, repair).repairInheritedTree(StartMode.ADOPT_PROJECT);
+    @DisplayName("an adopted codebase and the resting mode are not repaired")
+    void anAdoptedProjectAndTheRestingModeAreNotRepaired() throws Exception {
+        StagedLineageRepair repair = mock(StagedLineageRepair.class);
 
         // T4-CQ: an adopted tree has no goal yet. Editing someone else's source before they have
         // asked for anything is an uninvited change, not a repair; the cold read reports instead.
-        verify(repair, never()).repairTree(anyString());
-    }
-
-    @Test
-    @DisplayName("the resting mode touches nothing, repairs included")
-    void theRestingModeIsNotRepaired() {
-        StructuralTreeRepair repair = mock(StructuralTreeRepair.class);
-
+        serviceWith(mock(FileService.class), repair).repairInheritedTree(StartMode.ADOPT_PROJECT);
         serviceWith(mock(FileService.class), repair).repairInheritedTree(StartMode.ASK);
 
-        verify(repair, never()).repairTree(anyString());
+        verify(repair, never()).repair();
     }
 
     @Test
     @DisplayName("a repair that cannot run does not stop the run from starting")
     void aFailingRepairDoesNotPreventTheRunFromStarting() throws Exception {
-        StructuralTreeRepair repair = mock(StructuralTreeRepair.class);
-        FileService fileService = mock(FileService.class);
-        when(fileService.resolveSecurePath("output")).thenReturn(Path.of("/nowhere/output"));
-        doThrow(new RuntimeException("tree unreadable")).when(repair).repairTree(anyString());
+        StagedLineageRepair repair = mock(StagedLineageRepair.class);
+        doThrow(new java.io.IOException("tree unreadable")).when(repair).repair();
 
-        AutobuilderService service = serviceWith(fileService, repair);
+        AutobuilderService service = serviceWith(mock(FileService.class), repair);
 
         assertThatCode(() -> service.repairInheritedTree(StartMode.CONTINUE_LINEAGE))
                 .doesNotThrowAnyException();
-        verify(repair, times(1)).repairTree(anyString());
+        verify(repair, times(1)).repair();
     }
 
     @Test
-    @DisplayName("with no repair collaborator the pass is a no-op rather than a failure")
-    void anAbsentCollaboratorIsTolerated() throws Exception {
+    @DisplayName("with no staged repair the pass is a no-op rather than a failure")
+    void anAbsentCollaboratorIsTolerated() {
         AutobuilderService service = serviceWith(mock(FileService.class), null);
 
         assertThatCode(() -> service.repairInheritedTree(StartMode.CONTINUE_LINEAGE))

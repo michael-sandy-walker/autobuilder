@@ -128,14 +128,11 @@ public class AutobuilderService implements CheckpointableState {
     private com.walpro.autobuilder.core.build.ProtectedPaths protectedPaths;
 
     /**
-     * T4-DR: the tree-property repairs, shared with the merge path. Applied once to the tree a
+     * T4-DR: the tree-property repairs, shared with the merge path, applied once -- staged -- to the tree a
      * CONTINUE_LINEAGE run is handed, because a merge is an event that run may never have.
      */
-    @Autowired(required = false)
-    @lombok.Setter
-    private com.walpro.autobuilder.core.build.StructuralTreeRepair structuralTreeRepair;
-
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @lombok.Setter
     private com.walpro.autobuilder.core.build.StagedLineageRepair stagedLineageRepair;
 
     @Autowired(required = false)
@@ -772,15 +769,12 @@ public class AutobuilderService implements CheckpointableState {
      * where an adopted tree's findings belong. {@code ASK} touches nothing by definition.
      */
     void repairInheritedTree(StartMode startedAs) {
-        if (structuralTreeRepair == null || startedAs != StartMode.CONTINUE_LINEAGE) return;
+        if (stagedLineageRepair == null || startedAs != StartMode.CONTINUE_LINEAGE) return;
         try {
-            // The same derivation the cycle context uses, so the pass and the cycles that follow
-            // it cannot disagree about which tree is the tree.
-            String outputPath = fileService.resolveSecurePath("output").toString();
             log.info("T4-DR: continuing a lineage — checking the tree as found for structural "
                     + "findings the loop can already repair, before the first cycle.");
+            // T4-MH: only staged -- repaired in a copy, built, then published; never written into output/ directly.
             if (stagedLineageRepair != null) stagedLineageRepair.repair();
-            else structuralTreeRepair.repairTree(outputPath);
         } catch (Exception e) {
             // Best-effort, exactly as on the merge path: a repair that cannot run must never stop
             // a run from starting.

@@ -4092,18 +4092,14 @@ public class GoalPlannerService {
      * says so. Returns true when the pom was changed — the caller then blocks closure for this
      * cycle, and the next package gate rebuilds against the repaired pom.
      *
-     * <p>Writes through the same {@code output/} path the injector uses, so the change is an
-     * ordinary artifact mutation that the existing snapshot and rollback machinery already sees.
+     * <p>The change is built and checked in a copy and published like any other staged repair (T4-MH).
      */
     boolean applyRunnablePackagingRepair() {
-        if (currentCycleContext == null || currentCycleContext.outputPath() == null) return false;
-        // T4-DO (routing, 2026-09-21): delegated so the WRITE has one home. This method used to
-        // read the pom out of the cycle context and write it itself; the boot gate now applies the
-        // same repair per cycle, and two copies of "which pom does this project need, and where
-        // does it get written" is the shape that produced the seven-gate closure bypass. The
-        // project on disk is what the package gate just built from and what it will rebuild from.
-        return com.walpro.autobuilder.core.build.RunnableJarGuarantee
-                .repairOnDisk(Path.of(currentCycleContext.outputPath()));
+        // T4-MH: the package gate's staged repair -- built and checked in a copy, then published; never a direct
+        // write into the live pom.
+        if (packageGate == null) return false;
+        return packageGate.declareEntryPointIfArchiveCannotRun(
+                currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge");
     }
 
     /**

@@ -141,36 +141,15 @@ class PackageGateTest {
     }
 
     @Test
-    void theRepairAppliesWithoutAnyBuild() throws Exception {
-        // T2-FK, the decoupling itself. The repair used to live inside the method that BUILDS, so
-        // it could only fire when something chose to package -- and its one per-cycle route
-        // abstains whenever the last compile probe failed, which is exactly the state an
-        // unrunnable archive lives in. On run 2026-09-21_14-29-16 that route ran ONCE in 24
-        // cycles while the loop narrated the defect 51 times over 27 minutes.
+    void withoutAStagedRepairTheLiveTreeIsNotWritten() throws Exception {
+        // T4-MH: the entry-point repair reaches the published tree only staged -- built and checked in a copy, then
+        // published (livePackageBuildUsesAnEntryPointRepairOnlyAfterAFreshStagedArchive). The direct write is gone.
         writeUnrunnableArtifact();
         PackageGate g = gateOverTempDir();
-
-        assertThat(g.declareEntryPointIfArchiveCannotRun()).isTrue();
-
-        assertThat(java.nio.file.Files.readString(tempDir.resolve("pom.xml")))
-                .contains("com.demo.Main");
-        // The point of the whole change: no build was run to get here.
-        verify(buildExecutor, never()).execute(any(), any(), any());
-    }
-
-    @Test
-    void theRepairIsIdempotent_soCallingItEveryCycleWritesOnce() throws Exception {
-        // It is now on the per-cycle path, so "already written and awaiting a rebuild" is the
-        // common case rather than an edge one: between the write and the next package the jar
-        // still carries no entry point, so every later caller asks against the same archive.
-        writeUnrunnableArtifact();
-        PackageGate g = gateOverTempDir();
-
-        assertThat(g.declareEntryPointIfArchiveCannotRun()).isTrue();
-        String afterFirst = java.nio.file.Files.readString(tempDir.resolve("pom.xml"));
 
         assertThat(g.declareEntryPointIfArchiveCannotRun()).isFalse();
-        assertThat(java.nio.file.Files.readString(tempDir.resolve("pom.xml"))).isEqualTo(afterFirst);
+        assertThat(java.nio.file.Files.readString(tempDir.resolve("pom.xml"))).isEqualTo("<project></project>");
+        verify(buildExecutor, never()).execute(any(), any(), any());
     }
 
     @Test
@@ -492,29 +471,6 @@ class PackageGateTest {
 
     @TempDir
     Path project;
-
-    /**
-     * The claim is not "the pom gets written" but "the build that follows uses it", so the pom is
-     * read AT THE MOMENT {@code execute} is called rather than afterwards. Written the other way
-     * round this passes even if the repair lands after the build, which is the mistiming that made
-     * the boot-gate placement wrong: the self-check packages and then boots, so a repair applied
-     * at the boot gate waits a whole 4-cycle interval for a build to consume it.
-     */
-    @Test
-    void theRepairIsAppliedBeforeTheBuildThatConsumesIt() throws Exception {
-        unlaunchableJarBesideOneEntryPoint();
-        AtomicReference<String> pomSeenByTheBuild = new AtomicReference<>();
-        when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.resolveWorkingDir(any())).thenReturn(project.toString());
-        when(buildExecutor.execute(any(), any(), any())).thenAnswer(inv -> {
-            pomSeenByTheBuild.set(Files.readString(project.resolve("pom.xml")));
-            return new BuildOutcome(BuildResult.COMPILE_OK, "", 900L, "mvn package -DskipTests", "c");
-        });
-
-        gate(true).verifyPackageable("c");
-
-        assertThat(pomSeenByTheBuild.get()).contains("<mainClass>com.example.cli.Main</mainClass>");
-    }
 
     /**
      * The case the repair must DECLINE. A library owes no entry point, and repairing one into it

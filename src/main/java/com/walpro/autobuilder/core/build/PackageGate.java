@@ -193,7 +193,8 @@ public class PackageGate {
             if (proposal.isEmpty() || !stagedPomRepair.apply(tree, proposal.get(), cycleId, "archive-entry-point",
                     packageCommand, workspace -> passesStagedPackaging(workspace, cycleId)
                             && RunnableJarGuarantee.builtRunnableArchive(workspace))) return false;
-        } else if (!RunnableJarGuarantee.repairOnDisk(tree)) {
+        } else if (!candidate || !RunnableJarGuarantee.repairOnDisk(tree)) {
+            // T4-MH: the live tree gets the repair only staged; a disposable candidate tree is repaired in place.
             return false;
         }
         log.info("T4-DO: the packaged artifact could not run — declared its entry point "

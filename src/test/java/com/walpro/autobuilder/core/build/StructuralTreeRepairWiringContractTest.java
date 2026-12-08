@@ -50,35 +50,28 @@ class StructuralTreeRepairWiringContractTest {
     }
 
     @Test
-    @DisplayName("both callers ask for the repair, so neither can be left holding null")
+    @DisplayName("both paths reach the repair, so neither can be left holding null")
     void everyCallerDeclaresAnInjectedField() {
-        for (Class<?> caller : List.of(MergeAgent.class, AutobuilderService.class)) {
-            List<Field> fields = new ArrayList<>();
-            for (Field f : caller.getDeclaredFields()) {
-                if (f.getType() == StructuralTreeRepair.class) fields.add(f);
-            }
-            assertThat(fields)
-                    .as("%s must hold the repair as a field; T4-DR's whole point is that BOTH the "
-                            + "merge path and the start-of-run pass reach the same code", caller.getSimpleName())
-                    .hasSize(1);
-            assertThat(fields.get(0).getAnnotation(Autowired.class))
-                    .as("%s's field is not @Autowired, so the context leaves it null and the "
-                            + "repairs silently stop — indistinguishable from a run with no findings",
-                            caller.getSimpleName())
-                    .isNotNull();
-        }
+        // The merge path holds the repair; the start-of-run pass reaches it through the staged lineage repair
+        // (T4-MH: the inherited tree is repaired only staged), which takes it in its constructor -- required.
+        assertThat(field(MergeAgent.class, StructuralTreeRepair.class).getAnnotation(Autowired.class))
+                .as("MergeAgent's field is not @Autowired, so the context leaves it null and the repairs silently "
+                        + "stop -- indistinguishable from a run with no findings")
+                .isNotNull();
+        assertThat(java.lang.reflect.Modifier.isFinal(field(StagedLineageRepair.class, StructuralTreeRepair.class)
+                .getModifiers())).as("a final field is a constructor argument, so the bean cannot exist without it")
+                .isTrue();
+        assertThat(field(AutobuilderService.class, StagedLineageRepair.class).getAnnotation(Autowired.class))
+                .as("the start-of-run pass must ask for the staged lineage repair").isNotNull();
     }
 
-    @Test
-    @DisplayName("the repair still exposes both tree-property repairs through its one entry point")
-    void theEntryPointCoversBothRepairs() throws Exception {
-        // If either is dropped from repairTree(), the start-of-run pass silently loses half its
-        // job while every caller still compiles.
-        assertThat(StructuralTreeRepair.class.getDeclaredMethod("repairTree", String.class))
-                .isNotNull();
-        assertThat(StructuralTreeRepair.class
-                .getDeclaredMethod("applyInjectedTypeRegistrationRepair", String.class)).isNotNull();
-        assertThat(StructuralTreeRepair.class
-                .getDeclaredMethod("applyPeerPlacementRelocation", String.class)).isNotNull();
+    private static Field field(Class<?> owner, Class<?> type) {
+        List<Field> fields = new ArrayList<>();
+        for (Field f : owner.getDeclaredFields()) {
+            if (f.getType() == type) fields.add(f);
+        }
+        assertThat(fields).as("%s must hold one %s", owner.getSimpleName(), type.getSimpleName()).hasSize(1);
+        return fields.get(0);
     }
+
 }

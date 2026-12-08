@@ -77,21 +77,9 @@ public class StructuralTreeRepair {
         this.wiringFactsAnalyzer = analyzer;
     }
 
-    /**
-     * Applies every tree-property repair to the tree at {@code outputPath}, in dependency order.
-     *
-     * <p>Self-gating throughout: each repair needs the project's own annotated peers to derive
-     * what it would add or where it would move, so a project that annotates nothing produces
-     * nothing and a tree that is empty produces nothing.
-     */
-    public void repairTree(String outputPath) {
-        applyInjectedTypeRegistrationRepair(outputPath);
-        applyPeerPlacementRelocation(outputPath);
-    }
-
     /** Repairs a disposable candidate and reports the original content of each affected path. */
     public StagedRepairs repairCandidate(CompileProbeWorkspace workspace) throws IOException {
-        var files = new RepairFiles(workspace.directory(), true);
+        var files = new RepairFiles(workspace.directory());
         var relocations = new ArrayList<PeerPlacementRelocation.Relocation>();
         if (wiringFactsAnalyzer != null) {
             applyRegistration(files);
@@ -113,24 +101,6 @@ public class StructuralTreeRepair {
         }
     }
 
-    /**
-     * Gives a type that must be supplied to a constructor the registration its package peers
-     * carry, when it has none.
-     *
-     * <p>Reads the tree from DISK rather than a cycle's source map, for the same reason the
-     * relocation does: the map is a cycle-start snapshot, and on the merge path a project only
-     * ever acquires an unregistered injected type from a merge, which lands after that snapshot is
-     * taken (T1-FX). On the start-of-run path there is no snapshot to be stale in the first place.
-     */
-    public void applyInjectedTypeRegistrationRepair(String outputPath) {
-        if (wiringFactsAnalyzer == null || outputPath == null) return;
-        try {
-            applyRegistration(new RepairFiles(Path.of(outputPath), false));
-        } catch (Exception e) {
-            log.warn("T3-CA: registration repair could not be applied — {}", e.toString());
-        }
-    }
-
     private void applyRegistration(RepairFiles tree) throws IOException {
         var sources = fileService.readFolderContentsResolved(tree.root);
         if (sources == null || sources.isEmpty()) return;
@@ -145,16 +115,6 @@ public class StructuralTreeRepair {
             log.warn("T3-CA: {} is injected but registered nowhere — added @{}, the registration the "
                             + "project's own code uses for such types. {}",
                     repair.typeName(), repair.annotation(), repair.path());
-        }
-    }
-
-    /** Moves a type that sits apart from the peers that name it, and re-points what named it. */
-    public void applyPeerPlacementRelocation(String outputPath) {
-        if (wiringFactsAnalyzer == null || outputPath == null) return;
-        try {
-            applyRelocations(new RepairFiles(Path.of(outputPath), false), this::recordRelocation);
-        } catch (Exception e) {
-            log.warn("T3-BZ: placement relocation could not be applied — {}", e.toString());
         }
     }
 
@@ -208,22 +168,20 @@ public class StructuralTreeRepair {
 
     private static final class RepairFiles {
         private final Path root;
-        private final boolean staged;
         private final Map<String, Optional<String>> original = new LinkedHashMap<>();
 
-        private RepairFiles(Path root, boolean staged) {
+        private RepairFiles(Path root) {
             this.root = root;
-            this.staged = staged;
         }
 
         private Path resolve(String path) throws IOException {
-            if (staged) CompileProbeWorkspace.validatePath(root.toString(), path);
+            CompileProbeWorkspace.validatePath(root.toString(), path);
             return root.resolve(path);
         }
 
         private Path beforeWrite(String path) throws IOException {
             var file = resolve(path);
-            if (staged && !original.containsKey(path)) {
+            if (!original.containsKey(path)) {
                 original.put(path, Files.exists(file) ? Optional.of(Files.readString(file)) : Optional.empty());
             }
             return file;

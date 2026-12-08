@@ -138,14 +138,12 @@ class StructuralTreeRepairSourceTest {
     void aTypeIntroducedByThisCycleIsRepairedInThisCycle(@TempDir Path root) throws Exception {
         Map<String, String> onDisk = peersOnly();
         onDisk.put(REPOSITORY_PATH, PLAIN_REPOSITORY);
-        writeTree(root, onDisk);
+        writeTree(root.resolve("output"), onDisk);
         stubDiskRead(root, onDisk);
 
         // The cycle-start snapshot holds only the peers — the merge is what introduced the
         // unregistered type, so the snapshot cannot name it and the repair must not depend on one.
-        repair.applyInjectedTypeRegistrationRepair(root.toString());
-
-        assertThat(Files.readString(root.resolve(REPOSITORY_PATH)))
+        assertThat(repairedInACopy(root))
                 .contains("@Repository")
                 .contains("import org.springframework.stereotype.Repository;");
     }
@@ -154,24 +152,31 @@ class StructuralTreeRepairSourceTest {
     void anUnreadableTreeRepairsNothingRatherThanFailingTheMerge(@TempDir Path root) throws Exception {
         Map<String, String> onDisk = peersOnly();
         onDisk.put(REPOSITORY_PATH, PLAIN_REPOSITORY);
-        writeTree(root, onDisk);
+        writeTree(root.resolve("output"), onDisk);
         org.mockito.Mockito.lenient().when(fileService.readFolderContentsResolved(any(Path.class)))
                 .thenThrow(new IOException("tree unreadable"));
 
-        repair.applyInjectedTypeRegistrationRepair(root.toString());
-
-        assertThat(Files.readString(root.resolve(REPOSITORY_PATH))).isEqualTo(PLAIN_REPOSITORY);
+        // The merge catches the failure and keeps its verified synthesis; the published tree is never touched.
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> repairedInACopy(root)).isInstanceOf(IOException.class);
+        assertThat(Files.readString(root.resolve("output").resolve(REPOSITORY_PATH))).isEqualTo(PLAIN_REPOSITORY);
     }
 
     @Test
     void aTreeThatRegistersEveryInjectedTypeIsUntouched(@TempDir Path root) throws Exception {
         Map<String, String> onDisk = peersOnly();
         onDisk.put(REPOSITORY_PATH, ANNOTATED_REPOSITORY);
-        writeTree(root, onDisk);
+        writeTree(root.resolve("output"), onDisk);
         stubDiskRead(root, onDisk);
 
-        repair.applyInjectedTypeRegistrationRepair(root.toString());
-
-        assertThat(Files.readString(root.resolve(REPOSITORY_PATH))).isEqualTo(ANNOTATED_REPOSITORY);
+        assertThat(repairedInACopy(root)).isEqualTo(ANNOTATED_REPOSITORY);
     }
+
+    /** The repair as the merge and the start-of-run pass run it: in a disposable copy of {@code root/output}. */
+    private String repairedInACopy(Path root) throws IOException {
+        try (var workspace = CompileProbeWorkspace.copy(root, root.resolve("output"))) {
+            repair.repairCandidate(workspace);
+            return Files.readString(workspace.directory().resolve(REPOSITORY_PATH));
+        }
+    }
+
 }

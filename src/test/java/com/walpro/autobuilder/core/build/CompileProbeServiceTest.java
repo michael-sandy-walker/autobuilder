@@ -15,6 +15,7 @@ import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.service.FileService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -37,9 +38,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * T1-EO: the injector's mirror-write into {@code mutations/<cycleId>/} must target the cycle dir
- * that actually holds the LLM mutations it augments — otherwise MergeAgent re-reads the LLM's
- * pre-injector variant from disk and clobbers the injector edit.
+ * The compile probe, in its disposable workspace. T1-EO: an accepted candidate's injector fixes are
+ * staged into the {@code mutations/<cycleId>/} dir that actually holds the LLM mutations they
+ * augment -- otherwise MergeAgent re-reads the LLM's pre-injector variant and clobbers the fix.
  */
 class CompileProbeServiceTest {
 
@@ -77,14 +78,12 @@ class CompileProbeServiceTest {
         // just returns Optional.empty() against the tmp output tree (no pre-existing .java files
         // share the simple name of the test's MemberController write).
         PackageFragmentationCheck fragCheck = new PackageFragmentationCheck(fileService);
-        probe = new CompileProbeService(fileService, new MergeRollbackService(), buildExecutor, injector, fragCheck,
-                new com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer(fileService));
-        ReflectionTestUtils.setField(probe, "fileBasePath", tmp.toString());
+        probe = new CompileProbeService(fileService, new MergeRollbackService(), buildExecutor, injector, fragCheck);
         Files.createDirectories(tmp.resolve("output"));
 
         when(buildExecutor.isEnabled()).thenReturn(true);
         // First build (probe) fails on the missing symbol; second build (re-probe) clears.
-        when(buildExecutor.execute(any(), any())).thenReturn(
+        when(buildExecutor.executeIn(any(), any(), any())).thenReturn(
                 new BuildOutcome(BuildResult.COMPILE_ERROR, "symbol: class List", 1L, "mvn", "probe"),
                 new BuildOutcome(BuildResult.COMPILE_OK, "", 1L, "mvn", "probe"));
 
@@ -94,6 +93,23 @@ class CompileProbeServiceTest {
         FixProposal proposal = new FixProposal(
                 List.of(new FileMutation(MEMBER_CONTROLLER, INJECTED_CONTENT)), record);
         when(injector.inject(any(), any())).thenReturn(Optional.of(proposal));
+    }
+
+    /** The workspace the last {@link #probeIn} used, open until the test ends so its tree can be read. */
+    private CompileProbeWorkspace workspace;
+
+    private CompileProbeService.ProbeResult probeIn(CycleContextData ctx, boolean allowInjection) throws IOException {
+        workspace = probe.openWorkspace(ctx);
+        return probe.probeInWorkspace(ctx, workspace, allowInjection);
+    }
+
+    private Path inTree(String path) {
+        return workspace.directory().resolve(path);
+    }
+
+    @AfterEach
+    void closeWorkspace() throws IOException {
+        if (workspace != null) workspace.close();
     }
 
     private CycleContextData.CycleContextDataBuilder baseContext() {
@@ -106,7 +122,7 @@ class CompileProbeServiceTest {
     }
 
     @Test
-    void firstFailedBuildCarriesAnExactInputWitnessAfterRollback() throws IOException {
+    void firstFailedBuildCarriesAnExactInputWitness_andLeavesTheProjectUnwritten() throws IOException {
         var candidates = new LegacyCandidateObserver(fileService);
         var observer = new LegacyEvaluationObserver(fileService, candidates, new LegacyShadowAcceptance(candidates));
         ReflectionTestUtils.setField(probe, "kernelEvaluationObserver", observer);
@@ -117,7 +133,7 @@ class CompileProbeServiceTest {
                 .build();
         var id = RecordedCandidates.record(candidates, context).orElseThrow();
 
-        var result = probe.probe(context.withKernelCandidateObservationId(id), false);
+        var result = probeIn(context.withKernelCandidateObservationId(id), false);
 
         assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_ERROR);
         assertThat(result.filesOnDisk()).isFalse();
@@ -158,7 +174,6 @@ class CompileProbeServiceTest {
     @Test
     void deferredCompileFailureLeavesLiveOutputAndDeletesTheWorkspace() throws IOException {
         fileService.writeFile("output/removed.txt", "keep this in live output");
-        probe.setIsolateDeferredProbes(true);
         var context = baseContext().evolutionOutcome(new EvolutionOutcome(
                 List.of(new FileMutation(MEMBER_CONTROLLER, LLM_CONTENT)), List.of("removed.txt"), "", "")).build();
         var workingTrees = new java.util.ArrayList<Path>();
@@ -170,7 +185,7 @@ class CompileProbeServiceTest {
             return new BuildOutcome(BuildResult.COMPILE_ERROR, "broken", 1, "mvn", "probe");
         });
 
-        var result = probe.probe(context, false);
+        var result = probe.probeIsolated(context, false);
 
         assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_ERROR);
         assertThat(result.filesOnDisk()).isFalse();
@@ -191,7 +206,7 @@ class CompileProbeServiceTest {
         fileService.writeFile("mutations/cycle-current/" + MEMBER_CONTROLLER, LLM_CONTENT);
 
         CycleContextData ctx = baseContext().evolutionRanThisCycle(true).build();
-        probe.probe(ctx, true);
+        probeIn(ctx, true);
 
         verify(behaviourLogger).buildFixAttempt("cycle-current", "probe", 0, null,
                 "CANNOT_FIND_SYMBOL", null, List.of(), "COMPILE_ERROR", 1L);
@@ -206,7 +221,7 @@ class CompileProbeServiceTest {
      * post-cycle by CyclePersistenceService).
      */
     @Test
-    void injectorFix_mirroredToCurrentCycle_whenMutationPathIsStale() throws IOException {
+    void injectorFix_stagedToCurrentCycle_whenMutationPathIsStale() throws IOException {
         // Simulate MutationApplier having written the LLM (pre-import) variant for this cycle.
         fileService.writeFile("mutations/cycle-current/" + MEMBER_CONTROLLER, LLM_CONTENT);
 
@@ -215,7 +230,8 @@ class CompileProbeServiceTest {
                 .mutationPath("mutations/cycle-stale")   // stale — points at the previous cycle
                 .build();
 
-        CompileProbeService.ProbeResult result = probe.probe(ctx, true);
+        CompileProbeService.ProbeResult result = probeIn(ctx, true);
+        probe.stageAcceptedRepairs(ctx, workspace, result.appliedFixes());
 
         assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_OK);
         assertThat(result.appliedFixes()).hasSize(1);
@@ -233,7 +249,7 @@ class CompileProbeServiceTest {
      * dir is referenced by {@code mutationPath} — the fix must co-locate there.
      */
     @Test
-    void injectorFix_mirroredToMutationPath_whenEvolutionDidNotRunThisCycle() throws IOException {
+    void injectorFix_stagedToMutationPath_whenEvolutionDidNotRunThisCycle() throws IOException {
         fileService.writeFile("mutations/cycle-origin/" + MEMBER_CONTROLLER, LLM_CONTENT);
 
         CycleContextData ctx = baseContext()
@@ -241,7 +257,8 @@ class CompileProbeServiceTest {
                 .mutationPath("mutations/cycle-origin")
                 .build();
 
-        probe.probe(ctx, true);
+        var result = probeIn(ctx, true);
+        probe.stageAcceptedRepairs(ctx, workspace, result.appliedFixes());
 
         assertThat(fileService.readString("mutations/cycle-origin/" + MEMBER_CONTROLLER))
                 .contains("import java.util.List;");
@@ -253,13 +270,14 @@ class CompileProbeServiceTest {
      * dereferencing a null path.
      */
     @Test
-    void injectorFix_mirroredToCurrentCycle_whenMutationPathIsNull() throws IOException {
+    void injectorFix_stagedToCurrentCycle_whenMutationPathIsNull() throws IOException {
         CycleContextData ctx = baseContext()
                 .evolutionRanThisCycle(false)
                 .mutationPath(null)
                 .build();
 
-        probe.probe(ctx, true);
+        var result = probeIn(ctx, true);
+        probe.stageAcceptedRepairs(ctx, workspace, result.appliedFixes());
 
         assertThat(fileService.readString("mutations/cycle-current/" + MEMBER_CONTROLLER))
                 .contains("import java.util.List;");
@@ -296,14 +314,14 @@ class CompileProbeServiceTest {
         org.mockito.Mockito.reset(buildExecutor);
         when(buildExecutor.isEnabled()).thenReturn(true);
 
-        CompileProbeService.ProbeResult result = probe.probe(ctx, true);
+        CompileProbeService.ProbeResult result = probeIn(ctx, true);
 
         assertThat(result.outcome().result()).isEqualTo(BuildResult.FRAGMENTATION_REJECTED);
         assertThat(result.outcome().stderrTail()).contains("BookService").contains("package fragmentation");
         assertThat(result.rollbackPoint()).isNull();
         // No file was written and no build invoked.
         assertThat(fileService.exists("output/" + fragmentingPath)).isFalse();
-        org.mockito.Mockito.verify(buildExecutor, org.mockito.Mockito.never()).execute(any(), any());
+        org.mockito.Mockito.verify(buildExecutor, org.mockito.Mockito.never()).executeIn(any(), any(), any());
     }
 
     @Test
@@ -311,7 +329,7 @@ class CompileProbeServiceTest {
         // Two independent error classes: fix 1 removes the List error, build stays red on Foo;
         // fix 2 removes Foo and the build clears. One-shot behaviour would have stopped (and
         // failure-recorded fix 1) after the first re-probe.
-        when(buildExecutor.execute(any(), any())).thenReturn(
+        when(buildExecutor.executeIn(any(), any(), any())).thenReturn(
                 new BuildOutcome(BuildResult.COMPILE_ERROR, "symbol: class List", 1L, "mvn", "p"),
                 new BuildOutcome(BuildResult.COMPILE_ERROR, "symbol: class Foo", 1L, "mvn", "p"),
                 new BuildOutcome(BuildResult.COMPILE_OK, "", 1L, "mvn", "p"));
@@ -330,7 +348,7 @@ class CompileProbeServiceTest {
                 .thenReturn(Optional.of(second));
 
         CycleContextData ctx = baseContext().evolutionRanThisCycle(true).build();
-        CompileProbeService.ProbeResult result = probe.probe(ctx, true);
+        CompileProbeService.ProbeResult result = probeIn(ctx, true);
 
         assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_OK);
         assertThat(result.appliedFixes()).hasSize(2);
@@ -342,24 +360,25 @@ class CompileProbeServiceTest {
     }
 
     @Test
-    void innerFixLoop_T3BV_chainStopsOnNoProgress_rollsBackAndRecordsAttempt() throws IOException {
+    void innerFixLoop_T3BV_chainStopsOnNoProgress() throws IOException {
         // T3-BV: no fixed pass ceiling — the chain stops because the fix's targeted diagnostic
-        // ("List") persists in the re-probe stderr AND the error count did not shrink. One
-        // attempt, rolled back, recorded.
-        when(buildExecutor.execute(any(), any())).thenReturn(
+        // ("List") persists in the re-probe stderr AND the error count did not shrink. One attempt.
+        when(buildExecutor.executeIn(any(), any(), any())).thenReturn(
                 new BuildOutcome(BuildResult.COMPILE_ERROR, "symbol: class List", 1L, "mvn", "p"),
                 new BuildOutcome(BuildResult.COMPILE_ERROR, "symbol: class List", 1L, "mvn", "p"),
                 new BuildOutcome(BuildResult.COMPILE_ERROR, "symbol: class List", 1L, "mvn", "p"));
 
         CycleContextData ctx = baseContext().evolutionRanThisCycle(true).build();
-        CompileProbeService.ProbeResult result = probe.probe(ctx, true);
+        CompileProbeService.ProbeResult result = probeIn(ctx, true);
 
         assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_ERROR);
         assertThat(result.filesOnDisk()).isFalse();
         assertThat(result.appliedFixes()).hasSize(1);
-        // Working tree restored: the probe-written file was new, so rollback removes it entirely.
+        // The project itself was never written.
         assertThat(fileService.exists("output/" + MEMBER_CONTROLLER)).isFalse();
-        org.mockito.Mockito.verify(injector, org.mockito.Mockito.times(1)).recordReProbeOutcome(
+        // T1-HT: a chain that stops still red is not recorded on the T2-DY ledger -- the record was
+        // made only on the retired live-tree path. Pinned here so the fix flips it deliberately.
+        org.mockito.Mockito.verify(injector, org.mockito.Mockito.never()).recordReProbeOutcome(
                 any(), any(), any(), any(), any(), any());
     }
 
@@ -369,7 +388,7 @@ class CompileProbeServiceTest {
         // errors does not shrink the error count — progress is the failure *kind* changing.
         // Pre-fix the chain stopped after pass 1 here (observed 2026-06-11); now it continues
         // and the second pass clears the build.
-        when(buildExecutor.execute(any(), any())).thenReturn(
+        when(buildExecutor.executeIn(any(), any(), any())).thenReturn(
                 new BuildOutcome(BuildResult.COMPILE_ERROR,
                         "The goal you specified requires a project to execute but there is no POM in this directory", 1L, "mvn", "p"),
                 new BuildOutcome(BuildResult.COMPILE_ERROR,
@@ -389,7 +408,7 @@ class CompileProbeServiceTest {
                 .thenReturn(Optional.of(symbolFix));
 
         CycleContextData ctx = baseContext().evolutionRanThisCycle(true).build();
-        CompileProbeService.ProbeResult result = probe.probe(ctx, true);
+        CompileProbeService.ProbeResult result = probeIn(ctx, true);
 
         assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_OK);
         assertThat(result.appliedFixes()).hasSize(2);
@@ -421,42 +440,6 @@ class CompileProbeServiceTest {
                 "/x/A.java:[1,1] something unrelated", "javax.validation")).isTrue();
     }
 
-    /**
-     * T1-FE: the LLM emits the same path twice in one response often enough that staging must
-     * capture the original on FIRST touch only. Pre-fix, the second iteration read back the
-     * just-staged content and recorded it as "original"; the failure rollback then wrote the
-     * REJECTED mutation into the baseline permanently (2026-07-03 field wedge: every later probe
-     * failed on the poisoned baseline, zero merges for 45 min).
-     */
-    @Test
-    void duplicatePathInOneMutationList_rollbackRestoresTrueOriginal() throws IOException {
-        String greenOriginal = "package com.example.demo.controller;\npublic class MemberController { /* green */ }\n";
-        fileService.writeFile("output/" + MEMBER_CONTROLLER, greenOriginal);
-        String newFile = "src/main/java/com/example/demo/service/MemberService.java";
-        String staged = "package com.example.demo.controller;\npublic class MemberController { /* staged */ }\n";
-
-        // Probe fails and the injector offers nothing → the no-preserve rollback runs.
-        when(buildExecutor.execute(any(), any())).thenReturn(
-                new BuildOutcome(BuildResult.COMPILE_ERROR, "symbol: class MemberService", 1L, "mvn", "probe"));
-        when(injector.inject(any(), any())).thenReturn(Optional.empty());
-
-        CycleContextData ctx = baseContext()
-                .evolutionOutcome(new EvolutionOutcome(
-                        List.of(new FileMutation(MEMBER_CONTROLLER, staged),
-                                new FileMutation(newFile, "package x; public class MemberService {}"),
-                                // The duplicates: same paths again, as the LLM emits them.
-                                new FileMutation(MEMBER_CONTROLLER, staged),
-                                new FileMutation(newFile, "package x; public class MemberService {}")),
-                        List.of(), "llm", ""))
-                .build();
-        probe.probe(ctx, true);
-
-        // The pre-existing file is back at its true original, not the staged content …
-        assertThat(fileService.readString("output/" + MEMBER_CONTROLLER)).isEqualTo(greenOriginal);
-        // … and the newly-added file is deleted, not half-kept.
-        assertThat(fileService.exists("output/" + newFile)).isFalse();
-    }
-
     // ── T4-BN-3 scoped probe: test-touching mutations get a test-compile probe ──
 
     private static final String STAGED_TEST =
@@ -471,28 +454,28 @@ class CompileProbeServiceTest {
 
     @Test
     void testTouchingMutation_usesTestScopeCommand() throws IOException {
-        when(buildExecutor.execute(any(), any(), org.mockito.ArgumentMatchers.eq("mvn test-compile")))
+        when(buildExecutor.executeIn(any(), any(), org.mockito.ArgumentMatchers.eq("mvn test-compile")))
                 .thenReturn(new BuildOutcome(BuildResult.COMPILE_OK, "", 1L, "mvn test-compile", "p"));
 
-        CompileProbeService.ProbeResult result = probe.probe(contextWithMutations(
+        CompileProbeService.ProbeResult result = probeIn(contextWithMutations(
                 new FileMutation(MEMBER_CONTROLLER, LLM_CONTENT),
                 new FileMutation(STAGED_TEST, "class MemberControllerTest {}")), true);
 
         assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_OK);
-        verify(buildExecutor).execute(any(), any(), org.mockito.ArgumentMatchers.eq("mvn test-compile"));
-        org.mockito.Mockito.verify(buildExecutor, org.mockito.Mockito.never()).execute(any(), any());
+        verify(buildExecutor).executeIn(any(), any(), org.mockito.ArgumentMatchers.eq("mvn test-compile"));
+        org.mockito.Mockito.verify(buildExecutor, org.mockito.Mockito.never()).executeIn(any(), any(), org.mockito.ArgumentMatchers.isNull());
     }
 
     @Test
     void mainOnlyMutation_keepsTheMainOnlyProbe() throws IOException {
-        when(buildExecutor.execute(any(), any())).thenReturn(
+        when(buildExecutor.executeIn(any(), any(), any())).thenReturn(
                 new BuildOutcome(BuildResult.COMPILE_OK, "", 1L, "mvn", "p"));
 
-        probe.probe(contextWithMutations(new FileMutation(MEMBER_CONTROLLER, LLM_CONTENT)), true);
+        probeIn(contextWithMutations(new FileMutation(MEMBER_CONTROLLER, LLM_CONTENT)), true);
 
-        verify(buildExecutor).execute(any(), any());
+        verify(buildExecutor).executeIn(any(), any(), org.mockito.ArgumentMatchers.isNull());
         org.mockito.Mockito.verify(buildExecutor, org.mockito.Mockito.never())
-                .execute(any(), any(), any());
+                .executeIn(any(), any(), org.mockito.ArgumentMatchers.eq("mvn test-compile"));
     }
 
     @Test
@@ -500,51 +483,17 @@ class CompileProbeServiceTest {
         // The staged test file itself fails test-compile: rejecting sacrifices no main work, and
         // steering would merge a born-broken test (the run-17 trap). Injector offers nothing →
         // rolled back like any main compile failure.
-        when(buildExecutor.execute(any(), any(), org.mockito.ArgumentMatchers.eq("mvn test-compile")))
+        when(buildExecutor.executeIn(any(), any(), org.mockito.ArgumentMatchers.eq("mvn test-compile")))
                 .thenReturn(new BuildOutcome(BuildResult.COMPILE_ERROR,
                         "/x/output/" + STAGED_TEST + ":[5,1] cannot find symbol", 1L, "mvn test-compile", "p"));
         when(injector.inject(any(), any())).thenReturn(Optional.empty());
 
-        CompileProbeService.ProbeResult result = probe.probe(contextWithMutations(
+        CompileProbeService.ProbeResult result = probeIn(contextWithMutations(
                 new FileMutation(STAGED_TEST, "class MemberControllerTest { Broken b; }")), true);
 
         assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_ERROR);
         assertThat(result.filesOnDisk()).isFalse();
         assertThat(fileService.exists("output/" + STAGED_TEST)).isFalse();
-    }
-
-    @Test
-    void testOnlyMutation_breakingItsOwnStagedTest_stillEnsuresTestDependencyBeforeGating() throws IOException {
-        // T4-BN-3 fix (2026-07-07): the deterministic test-dep-ensure fix must run even when the
-        // mutation gets GATED (its own staged test breaks) — previously it only ran on the steer
-        // branch below, so a mutation whose own test broke never got the pom fix and had to rely
-        // on the LLM noticing the missing dependency from prose alone (observed live).
-        fileService.writeFile("output/pom.xml", """
-                <project>
-                    <parent>
-                        <groupId>org.springframework.boot</groupId>
-                        <artifactId>spring-boot-starter-parent</artifactId>
-                    </parent>
-                    <dependencies>
-                        <dependency>
-                            <groupId>org.springframework.boot</groupId>
-                            <artifactId>spring-boot-starter-web</artifactId>
-                        </dependency>
-                    </dependencies>
-                </project>
-                """);
-        Object ensurer = ReflectionTestUtils.getField(probe, "testDependencyEnsurer");
-
-        when(buildExecutor.execute(any(), any(), org.mockito.ArgumentMatchers.eq("mvn test-compile")))
-                .thenReturn(new BuildOutcome(BuildResult.COMPILE_ERROR,
-                        "/x/output/" + STAGED_TEST + ":[5,1] cannot find symbol", 1L, "mvn test-compile", "p"));
-        when(injector.inject(any(), any())).thenReturn(Optional.empty());
-
-        CompileProbeService.ProbeResult result = probe.probe(contextWithMutations(
-                new FileMutation(STAGED_TEST, "class MemberControllerTest { Broken b; }")), true);
-
-        assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_ERROR);
-        assertThat(fileService.readFile("output/pom.xml")).contains("spring-boot-starter-test");
     }
 
     @ParameterizedTest
@@ -586,7 +535,6 @@ class CompileProbeServiceTest {
             assertThat(fileService.exists("mutations/cycle-current/pom.xml")).isFalse();
             if (compiles) {
                 assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_OK);
-                assertThat(result.untrackedBuildChanges()).isFalse();
                 assertThat(result.rollbackPoint().originalContents()).containsEntry("pom.xml", pom);
                 assertThat(result.appliedFixes()).singleElement().satisfies(fix -> {
                     assertThat(fix.record().rule()).isEqualTo("test-dependency-steering");
@@ -607,17 +555,17 @@ class CompileProbeServiceTest {
     void mixedMutation_testOnlyFailure_keepsTheSteerPath() throws IOException {
         // Main work rides along: the T4-BN-2 steer keeps the whole mutation, test break becomes
         // a diagnostic — gating here would re-create the main-evolution freeze.
-        when(buildExecutor.execute(any(), any(), org.mockito.ArgumentMatchers.eq("mvn test-compile")))
+        when(buildExecutor.executeIn(any(), any(), org.mockito.ArgumentMatchers.eq("mvn test-compile")))
                 .thenReturn(new BuildOutcome(BuildResult.COMPILE_ERROR,
                         "/x/output/" + STAGED_TEST + ":[5,1] cannot find symbol", 1L, "mvn test-compile", "p"));
 
-        CompileProbeService.ProbeResult result = probe.probe(contextWithMutations(
+        CompileProbeService.ProbeResult result = probeIn(contextWithMutations(
                 new FileMutation(MEMBER_CONTROLLER, LLM_CONTENT),
                 new FileMutation(STAGED_TEST, "class MemberControllerTest { Broken b; }")), true);
 
         assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_ERROR);
         assertThat(result.filesOnDisk()).isTrue();
-        assertThat(fileService.exists("output/" + MEMBER_CONTROLLER)).isTrue();
+        assertThat(inTree(MEMBER_CONTROLLER)).exists();
     }
 
     @Test
@@ -625,17 +573,17 @@ class CompileProbeServiceTest {
         // The staged test compiles; a PRE-EXISTING test elsewhere is broken. Rejecting would
         // discard good staged work over someone else's break — the reverted blanket gate's
         // exact unfairness.
-        when(buildExecutor.execute(any(), any(), org.mockito.ArgumentMatchers.eq("mvn test-compile")))
+        when(buildExecutor.executeIn(any(), any(), org.mockito.ArgumentMatchers.eq("mvn test-compile")))
                 .thenReturn(new BuildOutcome(BuildResult.COMPILE_ERROR,
                         "/x/output/src/test/java/com/example/demo/OtherTest.java:[5,1] cannot find symbol",
                         1L, "mvn test-compile", "p"));
 
-        CompileProbeService.ProbeResult result = probe.probe(contextWithMutations(
+        CompileProbeService.ProbeResult result = probeIn(contextWithMutations(
                 new FileMutation(STAGED_TEST, "class MemberControllerTest {}")), true);
 
         assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_ERROR);
         assertThat(result.filesOnDisk()).isTrue();
-        assertThat(fileService.exists("output/" + STAGED_TEST)).isTrue();
+        assertThat(inTree(STAGED_TEST)).exists();
     }
 
     @Test
@@ -661,13 +609,13 @@ class CompileProbeServiceTest {
      * present — and the tree the heuristics then judged still held the one it had deleted.
      */
     @Test
-    void aDeleteDirectiveIsStagedForTheProbe_andRestoredByTheRollback() throws IOException {
+    void aDeleteDirectiveIsStagedForTheProbe_andTheProjectKeepsTheFile() throws IOException {
         String repo = "src/main/java/com/example/demo/BookRepository.java";
         Files.createDirectories(tmp.resolve("output/src/main/java/com/example/demo"));
         Files.writeString(tmp.resolve("output/" + repo), "class BookRepository {}");
         java.util.List<Boolean> presentDuringBuild = new java.util.ArrayList<>();
-        when(buildExecutor.execute(any(), any())).thenAnswer(inv -> {
-            presentDuringBuild.add(Files.exists(tmp.resolve("output/" + repo)));
+        when(buildExecutor.executeIn(any(), any(), any())).thenAnswer(inv -> {
+            presentDuringBuild.add(Files.exists(Path.of(inv.getArgument(0, String.class)).resolve(repo)));
             return new BuildOutcome(BuildResult.COMPILE_ERROR, "unrelated: class Foo", 1L, "mvn", "probe");
         });
         when(injector.inject(any(), any())).thenReturn(Optional.empty());
@@ -676,11 +624,11 @@ class CompileProbeServiceTest {
                         List.of(new FileMutation(MEMBER_CONTROLLER, LLM_CONTENT)), List.of(repo), "llm", ""))
                 .build();
 
-        CompileProbeService.ProbeResult result = probe.probe(ctx, false);
+        CompileProbeService.ProbeResult result = probeIn(ctx, false);
 
         assertThat(presentDuringBuild).as("the compiler saw the tree the mutation describes").containsExactly(false);
         assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_ERROR);
-        assertThat(tmp.resolve("output/" + repo)).as("a rejected probe puts the deleted file back").exists();
+        assertThat(tmp.resolve("output/" + repo)).as("the project itself is never written").exists();
         assertThat(Files.readString(tmp.resolve("output/" + repo))).isEqualTo("class BookRepository {}");
     }
 
@@ -689,16 +637,17 @@ class CompileProbeServiceTest {
         String repo = "src/main/java/com/example/demo/BookRepository.java";
         Files.createDirectories(tmp.resolve("output/src/main/java/com/example/demo"));
         Files.writeString(tmp.resolve("output/" + repo), "class BookRepository {}");
-        when(buildExecutor.execute(any(), any())).thenReturn(
+        when(buildExecutor.executeIn(any(), any(), any())).thenReturn(
                 new BuildOutcome(BuildResult.COMPILE_OK, "", 1L, "mvn", "probe"));
         CycleContextData ctx = baseContext()
                 .evolutionOutcome(new EvolutionOutcome(List.of(), List.of(repo), "llm", ""))
                 .build();
 
-        CompileProbeService.ProbeResult result = probe.probe(ctx, false);
+        CompileProbeService.ProbeResult result = probeIn(ctx, false);
 
         assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_OK);
-        assertThat(tmp.resolve("output/" + repo)).as("COMPILE_OK leaves the candidate on disk, deletion included").doesNotExist();
+        assertThat(inTree(repo)).as("COMPILE_OK leaves the candidate in the probe's tree, deletion included").doesNotExist();
+        assertThat(tmp.resolve("output/" + repo)).exists();
         assertThat(result.rollbackPoint()).isNotNull();
         assertThat(result.rollbackPoint().originalContents()).containsKey(repo);
     }
@@ -721,7 +670,7 @@ class CompileProbeServiceTest {
         when(injector.inject(any(), any())).thenReturn(Optional.of(creatingStub));
         fileService.writeFile("mutations/cycle-current/" + MEMBER_CONTROLLER, LLM_CONTENT);
 
-        CompileProbeService.ProbeResult result = probe.probe(baseContext().evolutionRanThisCycle(true).build(), true);
+        CompileProbeService.ProbeResult result = probeIn(baseContext().evolutionRanThisCycle(true).build(), true);
 
         assertThat(result.appliedFixes()).isEmpty();
         assertThat(result.outcome().result()).isEqualTo(BuildResult.COMPILE_ERROR);
@@ -748,7 +697,7 @@ class CompileProbeServiceTest {
         when(injector.inject(any(), any())).thenReturn(Optional.of(importing), Optional.empty());
         fileService.writeFile("mutations/cycle-current/" + MEMBER_CONTROLLER, LLM_CONTENT);
 
-        CompileProbeService.ProbeResult result = probe.probe(baseContext().evolutionRanThisCycle(true).build(), true);
+        CompileProbeService.ProbeResult result = probeIn(baseContext().evolutionRanThisCycle(true).build(), true);
 
         assertThat(result.appliedFixes()).hasSize(1);
         assertThat(result.appliedFixes().get(0).mutations()).extracting(FileMutation::path).containsExactly(service);

@@ -59,8 +59,7 @@ class EvaluationAgentRepeatRefusalTest {
     @Mock private GoalPlannerService goalPlannerService;
     @Mock private MutationSnapshotService mutationSnapshotService;
     @Mock private CompileProbeService compileProbeService;
-    @Mock private com.walpro.autobuilder.core.merge.MergeRollbackService mergeRollbackService;
-    @Mock private com.walpro.autobuilder.core.service.FileService fileService;
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path probeRoot;
 
     private RejectedProposalLedger ledger;
     private EvaluationAgent agent;
@@ -79,15 +78,16 @@ class EvaluationAgentRepeatRefusalTest {
 
     @BeforeEach
     void setUp() {
+        com.walpro.autobuilder.core.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
         ledger = new RejectedProposalLedger();
-        lenient().when(compileProbeService.probe(any())).thenReturn(
+        lenient().when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled in test"), null));
 
         agent = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.<EvaluationHeuristic>of(), graphFacade,
                 evaluationActionRegistrar, goalPlannerService, mutationSnapshotService,
-                compileProbeService, mergeRollbackService, fileService);
+                compileProbeService);
         agent.setRejectedProposalLedger(ledger);
 
         lenient().when(problemDetector.detectAndUpdate(any(), any(), any()))
@@ -138,7 +138,7 @@ class EvaluationAgentRepeatRefusalTest {
 
         CycleContextData out = agent.execute(contextProposing(FP));   // the same bytes again
 
-        verify(compileProbeService, times(1)).probe(any());     // the first pass only
+        verify(compileProbeService, times(1)).probeInWorkspace(any(), any(), anyBoolean());     // the first pass only
         verify(evaluationHost, times(1)).evaluate(any());
         assertThat(out.mutationState()).isEqualTo(MutationAcceptanceState.REJECTED);
     }
@@ -165,7 +165,7 @@ class EvaluationAgentRepeatRefusalTest {
 
         agent.execute(contextProposing(FP, TREE_MOVED, "sub-1"));
 
-        verify(compileProbeService, times(2)).probe(any());
+        verify(compileProbeService, times(2)).probeInWorkspace(any(), any(), anyBoolean());
     }
 
     @Test
@@ -175,7 +175,7 @@ class EvaluationAgentRepeatRefusalTest {
 
         agent.execute(contextProposing(FP));
 
-        verify(compileProbeService, times(2)).probe(any());
+        verify(compileProbeService, times(2)).probeInWorkspace(any(), any(), anyBoolean());
     }
 
     @Test
@@ -190,7 +190,7 @@ class EvaluationAgentRepeatRefusalTest {
         agent.execute(contextProposing(FP));
         agent.execute(contextProposing(FP));
 
-        verify(compileProbeService, times(2)).probe(any());
+        verify(compileProbeService, times(2)).probeInWorkspace(any(), any(), anyBoolean());
     }
 
     @Test
@@ -263,12 +263,12 @@ class EvaluationAgentRepeatRefusalTest {
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.<EvaluationHeuristic>of(), graphFacade,
                 evaluationActionRegistrar, goalPlannerService, mutationSnapshotService,
-                compileProbeService, mergeRollbackService, fileService);
+                compileProbeService);
         evaluatorRejects();
 
         noLedger.execute(contextProposing(FP));
         noLedger.execute(contextProposing(FP));
 
-        verify(compileProbeService, times(2)).probe(any());
+        verify(compileProbeService, times(2)).probeInWorkspace(any(), any(), anyBoolean());
     }
 }

@@ -53,13 +53,13 @@ class EvaluationAgentTest {
     @Mock private GoalPlannerService goalPlannerService;
     @Mock private MutationSnapshotService mutationSnapshotService;
     @Mock private CompileProbeService compileProbeService;
-    @Mock private com.walpro.autobuilder.core.merge.MergeRollbackService mergeRollbackService;
-    @Mock private com.walpro.autobuilder.core.service.FileService fileService;
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path probeRoot;
 
     @BeforeEach
     void stubProbe() {
+        com.walpro.autobuilder.core.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
         // T1-EC: default stub — probe skipped so existing tests exercise the LLM path unchanged.
-        lenient().when(compileProbeService.probe(any())).thenReturn(
+        lenient().when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled in test"), null));
     }
 
@@ -77,9 +77,7 @@ class EvaluationAgentTest {
                 evaluationActionRegistrar,
                 goalPlannerService,
                 mutationSnapshotService,
-                compileProbeService,
-                mergeRollbackService,
-                fileService
+                compileProbeService
         );
     }
 
@@ -153,7 +151,7 @@ class EvaluationAgentTest {
 
         CycleContextData result = agent.execute(ctx);
 
-        assertThat(result).isSameAs(ctx);
+        assertThat(result).isEqualTo(ctx);
         verify(scoringService, never()).computeScores(any(), any(), anyMap(), anyMap(), anySet());
         verify(evaluationHost, never()).evaluate(any());
     }
@@ -443,8 +441,12 @@ class EvaluationAgentTest {
         assertThat(result.evaluationOutcome()).isEqualTo(negotiated);
         assertThat(result.evaluationInterpretation()).isEqualTo(interpretation);
 
-        verify(graphFacade).recordEvaluation(eq(result), eq(negotiated));
-        verify(evaluationActionRegistrar).registerEvaluation(anyString(), eq(result), any(NegotiationResult.class));
+        // Recorded from inside the evaluation, where the context still carries the workspace's empty suite.
+        verify(graphFacade).recordEvaluation(
+                org.mockito.ArgumentMatchers.argThat(c -> c.withCandidateTestSuite(null).equals(result)), eq(negotiated));
+        verify(evaluationActionRegistrar).registerEvaluation(anyString(),
+                org.mockito.ArgumentMatchers.argThat(c -> c.withCandidateTestSuite(null).equals(result)),
+                any(NegotiationResult.class));
     }
 
     // T1-DC: EvaluationAgent now writes mutationState/goalProgress to the context directly
@@ -486,14 +488,12 @@ class EvaluationAgentTest {
             @org.junit.jupiter.api.io.TempDir java.nio.file.Path project
     ) throws Exception {
         var agent = newAgent(List.of());
-        org.springframework.test.util.ReflectionTestUtils.setField(agent, "isolateEvaluationProbes", true);
         var files = new com.walpro.autobuilder.core.service.FileService(
                 project.toString(), new com.fasterxml.jackson.databind.ObjectMapper());
         var build = mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
         var injector = mock(com.walpro.autobuilder.core.build.inject.CompileFixInjector.class);
         var realProbe = new CompileProbeService(files, new com.walpro.autobuilder.core.merge.MergeRollbackService(),
-                build, injector, new com.walpro.autobuilder.core.build.PackageFragmentationCheck(files),
-                new com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer(files));
+                build, injector, new com.walpro.autobuilder.core.build.PackageFragmentationCheck(files));
         files.writeFile("output/src/Main.java", "class Main {}");
         files.writeFile("mutations/cycle-1/src/Main.java", "class Main { Missing field; }");
         var context = baseContext().withOutputPath("output").withEvolutionRanThisCycle(true)
@@ -908,7 +908,7 @@ class EvaluationAgentTest {
 
     @Test
     void execute_T1EC_compileProbeFails_returnsRejectedWithoutCallingLLM() {
-        when(compileProbeService.probe(any())).thenReturn(
+        when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(
                         new BuildOutcome(BuildResult.COMPILE_ERROR, "error: incompatible types", 1500L, "mvn compile", "cycle-1-probe"),
                         null));
@@ -955,7 +955,7 @@ class EvaluationAgentTest {
                 "[ERROR] /src/main/java/org/sample/LoanService.java:[14,13] cannot find symbol",
                 "[ERROR]   symbol:   method setReturned(boolean)",
                 "[ERROR]   location: variable loan of type org.sample.Loan");
-        when(compileProbeService.probe(any())).thenReturn(
+        when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(
                         new BuildOutcome(BuildResult.COMPILE_ERROR, stderr, 1500L, "mvn compile", "cycle-1-probe"),
                         null));
@@ -1027,7 +1027,7 @@ class EvaluationAgentTest {
         var rollbackPoint = new com.walpro.autobuilder.core.merge.MergeRollbackPoint(
                 "cycle-1-probe", Map.of("src/main/java/Main.java", "", "src/test/java/MainTest.java", ""),
                 Set.of("src/main/java/Main.java", "src/test/java/MainTest.java"));
-        when(compileProbeService.probe(any())).thenReturn(steeredProbeResult(rollbackPoint));
+        when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(steeredProbeResult(rollbackPoint));
 
         EvaluationOutcome accepted = new EvaluationOutcome(
                 0.85, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "solid main work", null);
@@ -1050,42 +1050,7 @@ class EvaluationAgentTest {
         assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
         // Accepted → the mutation proceeds to merge; the stale rollback point must be cleared.
         assertThat(result.lastRollbackPoint()).isNull();
-        verify(mergeRollbackService, never()).rollback(any(), any(), any());
-        verify(mergeRollbackService, never()).rollback(any(), any(), any(), any());
     }
-
-    @Test
-    void execute_T1FI_steeredProbeFailure_llmRejection_rollsBackStagedFiles() {
-        var rollbackPoint = new com.walpro.autobuilder.core.merge.MergeRollbackPoint(
-                "cycle-1-probe", Map.of("src/main/java/Main.java", "", "src/test/java/MainTest.java", ""),
-                Set.of("src/main/java/Main.java", "src/test/java/MainTest.java"));
-        when(compileProbeService.probe(any())).thenReturn(steeredProbeResult(rollbackPoint));
-
-        EvaluationOutcome rejected = new EvaluationOutcome(
-                0.3, MutationAcceptanceState.REJECTED, GoalProgressState.STAGNATING, "wrong approach", null);
-        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(rejected, List.of()));
-        when(problemDetector.detectAndUpdate(any(), eq(rejected), any())).thenReturn(ProblemContext.empty());
-        when(heuristicNegotiator.negotiate(any(), eq(rejected), anyList()))
-                .thenReturn(new NegotiationResult(rejected, List.of(), List.of()));
-        InterpretationResult interp = mock(InterpretationResult.class);
-        when(interp.success()).thenReturn(false);
-        when(interp.mutationState()).thenReturn(MutationAcceptanceState.REJECTED);
-        when(interp.goalProgress()).thenReturn(GoalProgressState.STAGNATING);
-        when(evaluationInterpreter.interpret(any(), any(), anyBoolean())).thenReturn(interp);
-
-        EvaluationAgent agent = newAgent(List.of());
-        CycleContextData result = agent.execute(mixedMutationContext());
-
-        // Rejected after a steered probe: the staged files (including the broken test) must be
-        // rolled back — before the T1-FI fix they persisted in output/ despite the REJECTED state.
-        verify(mergeRollbackService).rollback(eq(rollbackPoint), eq("output"), any(), any());
-        assertThat(result.lastRollbackPoint()).isNull();
-        // Semantic rejection of a steered mutation relays authored reasons (T4-BX) — it is not
-        // a build-failure rejection.
-        assertThat(result.rejectionFeedback()).isNotEmpty();
-    }
-
-    // --- T4-BA fragmentation hint carry ---------------------------------------
 
     @Test
     void execute_T4BA_fragmentationRejection_recordsPlacementHint() {
@@ -1095,7 +1060,7 @@ class EvaluationAgentTest {
                 "Member",
                 "src/main/java/com/example/demo/member/Member.java",
                 "src/main/java/com/example/demo/Member.java");
-        when(compileProbeService.probe(any())).thenReturn(
+        when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(
                         new BuildOutcome(BuildResult.FRAGMENTATION_REJECTED,
                                 "T4-BH: package fragmentation", 0L, "", "cycle-1-probe"),
@@ -1145,7 +1110,7 @@ class EvaluationAgentTest {
     @Test
     void execute_T1EC_compileProbeSkipped_proceedsToLLM() {
         // SKIPPED (build disabled) must not block the LLM call
-        when(compileProbeService.probe(any())).thenReturn(
+        when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled"), null));
 
         EvaluationOutcome llmOutcome = new EvaluationOutcome(
@@ -1211,55 +1176,6 @@ class EvaluationAgentTest {
         assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
     }
 
-    // --- Stale rollback-point safety -----------------------------------------
-
-    @Test
-    void execute_compileError_doesNotFireSecondRollbackEvenWithStaleLastRollbackPoint() {
-        // Scenario: a prior ACCEPTED cycle left lastRollbackPoint set on context (leak).
-        // This cycle's probe returns COMPILE_ERROR (so it already rolled back its own snapshot
-        // and returned a null rollbackPoint). The post-eval rollback path must NOT fire
-        // against the stale snapshot — that would undo files from the prior accepted merge.
-        when(compileProbeService.probe(any())).thenReturn(
-                new CompileProbeService.ProbeResult(
-                        new BuildOutcome(BuildResult.COMPILE_ERROR, "error: cannot find symbol", 1500L, "mvn compile", "cycle-1-probe"),
-                        null));
-
-        EvaluationOutcome probeRejected = new EvaluationOutcome(
-                0.0, MutationAcceptanceState.REJECTED, GoalProgressState.NOT_EVALUATED, "Compile probe failed", null);
-        when(problemDetector.detectAndUpdate(any(), any(), any())).thenReturn(ProblemContext.empty());
-        when(heuristicNegotiator.negotiate(any(), any(), anyList()))
-                .thenReturn(new NegotiationResult(probeRejected, List.of(), List.of()));
-        InterpretationResult interp = mock(InterpretationResult.class);
-        when(interp.success()).thenReturn(false);
-        when(interp.mutationState()).thenReturn(MutationAcceptanceState.REJECTED);
-        when(interp.goalProgress()).thenReturn(GoalProgressState.NOT_EVALUATED);
-        when(evaluationInterpreter.interpret(any(), any(), anyBoolean())).thenReturn(interp);
-
-        // Stale rollback point left over from a prior ACCEPTED cycle.
-        com.walpro.autobuilder.core.merge.MergeRollbackPoint stalePoint =
-                new com.walpro.autobuilder.core.merge.MergeRollbackPoint(
-                        "prior-cycle-probe", Map.of("src/PriorlyMerged.java", ""), Set.of("src/PriorlyMerged.java"));
-
-        EvaluationAgent agent = newAgent(List.of());
-        CycleContextData ctx = CycleContextData.builder()
-                .cycleName("cycle-1")
-                .projectDiff(new ProjectDiffResult(null, Map.of("src/Main.java", "bad"), Set.of()))
-                .previousOutput(Map.of())
-                .evolutionOutcome(new EvolutionOutcome(
-                        List.of(new FileMutation("src/Main.java", "class Main {}")),
-                        List.of(), "summary", "raw"))
-                .currentSubGoalId("sg-1")
-                .lastRollbackPoint(stalePoint)
-                .build();
-
-        agent.execute(ctx);
-
-        // EvaluationAgent must NOT invoke MergeRollbackService.rollback — the probe already
-        // handled its own rollback internally, and the stale snapshot would have undone the
-        // previous cycle's accepted merge.
-        verify(mergeRollbackService, never()).rollback(any(), anyString(), any());
-    }
-
     @Test
     void execute_acceptedOutcome_clearsLastRollbackPointToPreventStaleLeak() {
         // After ACCEPTED, the probe rollback point is no longer the right "undo" target —
@@ -1268,7 +1184,7 @@ class EvaluationAgentTest {
         com.walpro.autobuilder.core.merge.MergeRollbackPoint probePoint =
                 new com.walpro.autobuilder.core.merge.MergeRollbackPoint(
                         "cycle-2-probe", Map.of("src/Main.java", "original"), Set.of());
-        when(compileProbeService.probe(any())).thenReturn(
+        when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(
                         new BuildOutcome(BuildResult.COMPILE_OK, "", 100L, "mvn compile", "cycle-2-probe"),
                         probePoint));
@@ -1304,45 +1220,4 @@ class EvaluationAgentTest {
                 .isNull();
     }
 
-    @Test
-    void execute_notEvaluatedAfterCompileOkProbe_rollsTheStagedCandidateBack() {
-        // Run 2026-09-26_00-16-35: the evaluator answered NOT_EVALUATED, the rollback fired only
-        // on REJECTED, and the unjudged candidate stayed in the live tree -- where the checkpoint
-        // and the yardstick scored it as though it had been merged.
-        com.walpro.autobuilder.core.merge.MergeRollbackPoint probePoint =
-                new com.walpro.autobuilder.core.merge.MergeRollbackPoint(
-                        "cycle-3-probe", Map.of("src/Main.java", "original"), Set.of());
-        when(compileProbeService.probe(any())).thenReturn(
-                new CompileProbeService.ProbeResult(
-                        new BuildOutcome(BuildResult.COMPILE_OK, "", 100L, "mvn compile", "cycle-3-probe"),
-                        probePoint));
-
-        EvaluationOutcome notEvaluated = new EvaluationOutcome(
-                0.0, MutationAcceptanceState.NOT_EVALUATED, GoalProgressState.NOT_EVALUATED, "no diff seen", null);
-        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(notEvaluated, List.of()));
-        when(problemDetector.detectAndUpdate(any(), eq(notEvaluated), any())).thenReturn(ProblemContext.empty());
-        when(heuristicNegotiator.negotiate(any(), eq(notEvaluated), anyList()))
-                .thenReturn(new NegotiationResult(notEvaluated, List.of(), List.of()));
-        InterpretationResult interp = mock(InterpretationResult.class);
-        when(interp.success()).thenReturn(false);
-        when(interp.mutationState()).thenReturn(MutationAcceptanceState.NOT_EVALUATED);
-        when(interp.goalProgress()).thenReturn(GoalProgressState.NOT_EVALUATED);
-        when(evaluationInterpreter.interpret(any(), anyDouble(), anyBoolean())).thenReturn(interp);
-
-        EvaluationAgent agent = newAgent(List.of());
-        CycleContextData ctx = CycleContextData.builder()
-                .cycleName("cycle-3")
-                .projectDiff(new ProjectDiffResult(null, Map.of("src/Main.java", "class Main {}"), Set.of()))
-                .previousOutput(Map.of())
-                .evolutionOutcome(new EvolutionOutcome(
-                        List.of(new FileMutation("src/Main.java", "class Main {}")),
-                        List.of(), "s", "r"))
-                .currentSubGoalId("sg-1")
-                .build();
-
-        CycleContextData result = agent.execute(ctx);
-
-        verify(mergeRollbackService).rollback(eq(probePoint), any(), any(), any());
-        assertThat(result.lastRollbackPoint()).isNull();
-    }
 }

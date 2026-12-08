@@ -202,8 +202,6 @@ class LegacyEvaluationObserverTest {
                 LegacyEvaluationObserver.Observation.class);
         assertThat(report.candidateId()).isEqualTo(derived.id());
 
-        var untracked = new ProbeResult(build, rollback, fixes, null, null, true);
-        assertThat(observer.afterReprobe(original, revised, untracked)).isEmpty();
         Files.writeString(project.resolve("output/helper.txt"), "changed after build");
         assertThat(observer.afterReprobe(original, revised, probe)).isEmpty();
         assertThat(observer.record(derived, revised, probe, model, List.of(),

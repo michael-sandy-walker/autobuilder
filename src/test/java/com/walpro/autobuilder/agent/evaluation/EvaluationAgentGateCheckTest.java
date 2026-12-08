@@ -59,8 +59,7 @@ class EvaluationAgentGateCheckTest {
     @Mock private GoalPlannerService goalPlannerService;
     @Mock private MutationSnapshotService mutationSnapshotService;
     @Mock private CompileProbeService compileProbeService;
-    @Mock private MergeRollbackService mergeRollbackService;
-    @Mock private FileService fileService;
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path probeRoot;
     @Mock private PackageGate packageGate;
     @Mock private BootGate bootGate;
     @Mock private TestRunGate testRunGate;
@@ -69,14 +68,26 @@ class EvaluationAgentGateCheckTest {
 
     @BeforeEach
     void setUp() {
+        com.walpro.autobuilder.core.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
         agent = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.of(), graphFacade, evaluationActionRegistrar,
-                goalPlannerService, mutationSnapshotService, compileProbeService,
-                mergeRollbackService, fileService);
+                goalPlannerService, mutationSnapshotService, compileProbeService);
         agent.setPackageGate(packageGate);
         agent.setBootGate(bootGate);
         agent.setTestRunGate(testRunGate);
+    }
+
+    private com.walpro.autobuilder.core.build.CompileProbeWorkspace workspace() {
+        try {
+            return com.walpro.autobuilder.core.build.ProbeWorkspaces.empty(probeRoot);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private static PackageGate.PackageObservation packaged(Optional<String> blocker) {
+        return new PackageGate.PackageObservation(BuildResult.COMPILE_OK, blocker, false);
     }
 
     private static CycleContextData contextOnBlocker(String subGoalId, BuildResult probeResult) {
@@ -103,14 +114,14 @@ class EvaluationAgentGateCheckTest {
     void packagingBornBlocker_gatePasses_keepsRejectionAndGoalProgress() {
         when(goalPlannerService.getGoalMetadataString("goal-blocker", BlockerTypes.ORIGINATING_GATE_KEY))
                 .thenReturn(BlockerTypes.GATE_PACKAGE);
-        when(packageGate.verifyPackageable("cycle-t4cc")).thenReturn(Optional.empty());
+        when(packageGate.observePackageableIn(any(), eq("cycle-t4cc"))).thenReturn(packaged(Optional.empty()));
         CycleContextData ctx = contextOnBlocker("goal-blocker", BuildResult.COMPILE_OK);
         EvaluationOutcome rejected = hallucinatedRejection();
 
-        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected);
+        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected, workspace());
 
         assertThat(result).isSameAs(rejected);
-        verify(packageGate).verifyPackageable("cycle-t4cc");
+        verify(packageGate).observePackageableIn(any(), eq("cycle-t4cc"));
     }
 
     /** T6-T: the gate's pass records the item's criteria as met, so a model's unmet mark cannot veto its closure. */
@@ -130,12 +141,12 @@ class EvaluationAgentGateCheckTest {
     void gateStillFailing_keepsTheReject_butCarriesTheGateOutputAsTheReason() {
         when(goalPlannerService.getGoalMetadataString("goal-blocker", BlockerTypes.ORIGINATING_GATE_KEY))
                 .thenReturn(BlockerTypes.GATE_PACKAGE);
-        when(packageGate.verifyPackageable("cycle-t4cc"))
-                .thenReturn(Optional.of("[ERROR] Unable to find main class"));
+        when(packageGate.observePackageableIn(any(), eq("cycle-t4cc")))
+                .thenReturn(packaged(Optional.of("[ERROR] Unable to find main class")));
         CycleContextData ctx = contextOnBlocker("goal-blocker", BuildResult.COMPILE_OK);
         EvaluationOutcome rejected = hallucinatedRejection();
 
-        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected);
+        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected, workspace());
 
         assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.REJECTED);
         assertThat(result.feedbackMessage())
@@ -154,7 +165,7 @@ class EvaluationAgentGateCheckTest {
                         MutationAcceptanceState.REJECTED, GoalProgressState.STAGNATING, "parallel store introduced")),
                 List.of());
 
-        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, withCritical, rejected);
+        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, withCritical, rejected, workspace());
 
         assertThat(result).isSameAs(rejected);
         verifyNoInteractions(packageGate, bootGate, testRunGate);
@@ -167,7 +178,7 @@ class EvaluationAgentGateCheckTest {
         CycleContextData ctx = contextOnBlocker("goal-plain", BuildResult.COMPILE_OK);
         EvaluationOutcome rejected = hallucinatedRejection();
 
-        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected);
+        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected, workspace());
 
         assertThat(result).isSameAs(rejected);
         verifyNoInteractions(packageGate, bootGate, testRunGate);
@@ -180,7 +191,7 @@ class EvaluationAgentGateCheckTest {
         CycleContextData ctx = contextOnBlocker("goal-blocker", BuildResult.COMPILE_ERROR);
         EvaluationOutcome rejected = hallucinatedRejection();
 
-        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected);
+        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected, workspace());
 
         assertThat(result).isSameAs(rejected);
         verifyNoInteractions(packageGate, bootGate, testRunGate);
@@ -194,7 +205,7 @@ class EvaluationAgentGateCheckTest {
         EvaluationOutcome accepted = new EvaluationOutcome(0.8, MutationAcceptanceState.ACCEPTED,
                 GoalProgressState.PROGRESSING, "ok", null);
 
-        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(accepted), accepted);
+        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(accepted), accepted, workspace());
 
         assertThat(result).isSameAs(accepted);
         verifyNoInteractions(packageGate, bootGate, testRunGate);
@@ -214,15 +225,18 @@ class EvaluationAgentGateCheckTest {
         // criterion_probe_runs=0 throughout, including the run that ended at a verified 23/23.
         List<String> requirements = List.of("GET /books returns HTTP 200 with a JSON array");
         when(goalPlannerService.specBoundBehaviouralCriteria()).thenReturn(requirements);
-        when(bootGate.verifyBootsAndServes(eq("cycle-t4cc"), any(), any())).thenReturn(Optional.empty());
+        when(packageGate.isLive()).thenReturn(true);
+        when(packageGate.observePackageableIn(any(), eq("cycle-t4cc"))).thenReturn(packaged(Optional.empty()));
+        when(bootGate.observeBootsAndServesIn(any(), eq("cycle-t4cc"), any(), any())).thenReturn(
+                new BootGate.BootObservation(true, List.of(), List.of(), 0L, Optional.empty()));
         CycleContextData ctx = contextOnBlocker("goal-boot", BuildResult.COMPILE_OK);
         EvaluationOutcome rejected = hallucinatedRejection();
 
-        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected);
+        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected, workspace());
 
         assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
-        verify(bootGate).verifyBootsAndServes(
-                "cycle-t4cc", "Evolve the app; expose GET /books", requirements);
+        verify(bootGate).observeBootsAndServesIn(
+                any(), eq("cycle-t4cc"), eq("Evolve the app; expose GET /books"), eq(requirements));
     }
 
     @Test
@@ -233,7 +247,7 @@ class EvaluationAgentGateCheckTest {
         CycleContextData ctx = contextOnBlocker("goal-blocker", BuildResult.COMPILE_OK);
         EvaluationOutcome rejected = hallucinatedRejection();
 
-        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected);
+        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected, workspace());
 
         assertThat(result).isSameAs(rejected);
     }
@@ -246,12 +260,12 @@ class EvaluationAgentGateCheckTest {
         root.setDescription("plain spec");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
         { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
-        when(testRunGate.verifyTestsPass(eq("cycle-t4cc"), anyBoolean()))
+        when(testRunGate.runOnCandidate(any(), eq("cycle-t4cc"), anyBoolean()))
                 .thenThrow(new IllegalStateException("gate exploded"));
         CycleContextData ctx = contextOnBlocker("goal-test", BuildResult.COMPILE_OK);
         EvaluationOutcome rejected = hallucinatedRejection();
 
-        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected);
+        EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected, workspace());
 
         assertThat(result).isSameAs(rejected);
     }

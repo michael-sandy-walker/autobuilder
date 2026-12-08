@@ -12,7 +12,6 @@ import com.walpro.autobuilder.core.build.BuildErrorClassifier;
 import com.walpro.autobuilder.core.build.CompileProbeService;
 import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
 import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
-import com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
@@ -167,7 +166,7 @@ class MergeAgentRegistrationRepairMergePathTest {
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(fileService);
         var probe = new CompileProbeService(fileService, rollback, buildExecutor, mock(CompileFixInjector.class),
-                fragmentation, new TestDependencyEnsurer(fileService));
+                fragmentation);
         MergeAgent agent = new MergeAgent(
                 fileService, collector, mergeProcessor, tracker, registrar, goalPlannerService,
                 buildExecutor, injector, rollback, snapshotService, probe, classifierAgent, fragmentation,

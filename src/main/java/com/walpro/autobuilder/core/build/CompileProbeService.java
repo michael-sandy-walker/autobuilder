@@ -30,15 +30,20 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * T1-EC: tentative-merge probe. Writes the proposed mutation files to {@code output/} and runs
- * the configured build command. On COMPILE_OK the files stay on disk so the LLM evaluator (and
- * later, MergeAgent's commit phase) sees real on-disk state without a redundant write+compile
- * round-trip. On COMPILE_FAIL the files are rolled back to their pre-probe content so the
- * working tree is clean for the next attempt.
+ * T1-EC: the compile probe. Writes the proposed files into a disposable copy of the project
+ * ({@link CompileProbeWorkspace}) and runs the configured build there; a failure may be repaired
+ * (the test dependency, the {@link CompileFixInjector} chain) and built again in the same copy.
+ * The project itself is never written: what an accepted candidate needs beyond its own files
+ * reaches the merge through {@link #stageAcceptedRepairs}.
  *
  * <p>Cheap-before-expensive: a local {@code mvn compile} is far cheaper than an LLM evaluation
  * call. Running the compile first lets us reject mutations that don't compile without ever
- * paying for an LLM call — and avoids an entire wasted merge-and-rollback cycle.
+ * paying for an LLM call.
+ *
+ * <p>T4-MI (2026-12-08): the probe used to write into {@code output/} itself and roll back on a
+ * failure. Unreached in the field since fenced publication became the default (2026-12-04) and
+ * every merge is staged (T4-MH); removed with what only it did -- keeping injector-created types
+ * after a failed chain (T2-EZ) and recording failed chains on the T2-DY ledger (T1-HT).
  */
 @Slf4j
 @Component
@@ -61,14 +66,6 @@ public class CompileProbeService {
     private final BuildExecutor buildExecutor;
     private final CompileFixInjector compileFixInjector;
     private final PackageFragmentationCheck packageFragmentationCheck;
-    private final TestDependencyEnsurer testDependencyEnsurer;
-
-    @Setter
-    @Value("${autobuilder.build.isolate-deferred-probes:false}")
-    private boolean isolateDeferredProbes;
-
-    @Value("${file.base-path:}")
-    private String fileBasePath;
 
     /**
      * T4-BN-3 (scoped probe): build command used when the staged mutation ITSELF touches test
@@ -97,18 +94,13 @@ public class CompileProbeService {
 
     /**
      * Outcome of one probe call. {@code appliedFixes} carries any deterministic compile fixes the
-     * injector applied during this call (empty when none). On the re-probe path, the rollback point
-     * is {@code null} if the second build still failed (files already rolled back), or set to the
-     * extended snapshot covering both LLM and injector files when the second build cleared.
+     * injector applied during this call (empty when none). {@code rollbackPoint} holds what the
+     * probe's tree held at the candidate's paths before they were written; it is set when the
+     * candidate's files stand in that tree (a clean build, or a steered test-only failure) and is
+     * what the kernel's candidate observation compares the tree against.
      */
     public record ProbeResult(BuildOutcome outcome, MergeRollbackPoint rollbackPoint, List<FixProposal> appliedFixes,
-                              PackageFragmentationCheck.Conflict fragmentationConflict, UUID kernelBuildCandidateId,
-                              boolean untrackedBuildChanges) {
-        public ProbeResult(BuildOutcome outcome, MergeRollbackPoint rollbackPoint, List<FixProposal> appliedFixes,
-                           PackageFragmentationCheck.Conflict fragmentationConflict, UUID kernelBuildCandidateId) {
-            this(outcome, rollbackPoint, appliedFixes, fragmentationConflict, kernelBuildCandidateId, false);
-        }
-
+                              PackageFragmentationCheck.Conflict fragmentationConflict, UUID kernelBuildCandidateId) {
         public ProbeResult(BuildOutcome outcome, MergeRollbackPoint rollbackPoint, List<FixProposal> appliedFixes,
                            PackageFragmentationCheck.Conflict fragmentationConflict) {
             this(outcome, rollbackPoint, appliedFixes, fragmentationConflict, null);
@@ -129,36 +121,7 @@ public class CompileProbeService {
     }
 
     /**
-     * Probes whether the proposed mutation in {@code context} compiles.
-     *
-     * <p>Returns:
-     * <ul>
-     *   <li>{@link BuildResult#SKIPPED} (no rollback point) when the build executor is disabled
-     *       or there are no files to probe — caller should proceed as if no probe ran.</li>
-     *   <li>{@link BuildResult#COMPILE_OK} (rollback point set) — files are on disk and ready
-     *       for evaluation/merge. Caller is responsible for either keeping them (on accept) or
-     *       passing the rollback point back to {@link #rollback} (on reject).</li>
-     *   <li>{@link BuildResult#COMPILE_ERROR} (no rollback point — already restored) — files
-     *       were rolled back to their pre-probe content. Caller should treat as REJECTED.</li>
-     * </ul>
-     */
-    public ProbeResult probe(CycleContextData context) {
-        return probe(context, true);
-    }
-
-    /**
-     * Probe with explicit injector control. Pass {@code allowInjection = false} from contexts
-     * where the injector must not fire — notably MergeAgent's deferred-mutation re-probe, where
-     * a fix would leak into the current cycle and the deferred mutation should be rejected
-     * cleanly rather than masked.
-     */
-    public ProbeResult probe(CycleContextData context, boolean allowInjection) {
-        return !allowInjection && isolateDeferredProbes
-                ? probeIsolated(context, false) : probe(context, allowInjection, false);
-    }
-
-    /**
-     * Compiles the candidate and any injector edits in a disposable output copy.
+     * Compiles the candidate and any injector edits in a disposable copy of the project.
      * Returns the build outcome and proposed fixes after disposing of that copy.
      */
     public ProbeResult probeIsolated(CycleContextData context, boolean allowInjection) {
@@ -168,7 +131,7 @@ public class CompileProbeService {
         try (var workspace = openWorkspace(context)) {
             var result = probeInWorkspace(context, workspace, allowInjection);
             return new ProbeResult(result.outcome(), null, result.appliedFixes(),
-                    result.fragmentationConflict(), result.kernelBuildCandidateId(), result.untrackedBuildChanges());
+                    result.fragmentationConflict(), result.kernelBuildCandidateId());
         } catch (IOException | RuntimeException e) {
             log.warn("Isolated compile probe could not run for {}: {}", context.cycleName(), e.toString());
             return new ProbeResult(BuildOutcome.skipped("isolated workspace could not be probed"), null);
@@ -183,7 +146,7 @@ public class CompileProbeService {
     public ProbeResult probeInWorkspace(
             CycleContextData context, CompileProbeWorkspace workspace, boolean allowInjection
     ) {
-        return probe(context.withOutputPath(workspace.directory().toString()), allowInjection, true);
+        return probe(context.withOutputPath(workspace.directory().toString()), allowInjection);
     }
 
     /** Mirrors accepted repairs to the mutation staging area for the same-cycle merge. */
@@ -216,7 +179,7 @@ public class CompileProbeService {
                 ? "mutations/" + context.cycleName() : context.mutationPath();
     }
 
-    private ProbeResult probe(CycleContextData context, boolean allowInjection, boolean isolated) {
+    private ProbeResult probe(CycleContextData context, boolean allowInjection) {
         if (!buildExecutor.isEnabled()) {
             return new ProbeResult(BuildOutcome.skipped("build executor disabled"), null);
         }
@@ -272,7 +235,7 @@ public class CompileProbeService {
         try {
             for (FileMutation mutation : mutations) {
                 if (mutation == null || mutation.path() == null || mutation.content() == null) continue;
-                if (isolated) CompileProbeWorkspace.validatePath(outputPath, mutation.path());
+                CompileProbeWorkspace.validatePath(outputPath, mutation.path());
                 String relPath = outputPath + "/" + mutation.path();
                 // T1-FE: capture the original only on FIRST touch — the LLM emits the same path
                 // twice in one response often enough that the second iteration would otherwise
@@ -302,7 +265,7 @@ public class CompileProbeService {
             // judged with both present.
             for (String deleted : deletions) {
                 if (deleted == null || deleted.isBlank()) continue;
-                if (isolated) CompileProbeWorkspace.validatePath(outputPath, deleted);
+                CompileProbeWorkspace.validatePath(outputPath, deleted);
                 String relPath = outputPath + "/" + deleted;
                 if (!fileService.exists(relPath)) continue;
                 if (!originalContents.containsKey(deleted)) {
@@ -312,11 +275,6 @@ public class CompileProbeService {
             }
         } catch (IOException e) {
             log.warn("T1-EC: probe write failed: {}", e.getMessage());
-            // Best-effort restore of any files we managed to write before the IOException.
-            MergeRollbackPoint partial = mergeRollbackService.snapshot(cycleId, originalContents, newlyAddedPaths);
-            if (!isolated) {
-                try { mergeRollbackService.rollback(partial, outputPath, fileService); } catch (Exception ignored) {}
-            }
             return new ProbeResult(BuildOutcome.skipped("probe write failed: " + e.getMessage()), null);
         }
 
@@ -331,7 +289,7 @@ public class CompileProbeService {
         String probeCommand = touchesTestSources ? testScopeCommand : null;
         UUID kernelBuildCandidateId = kernelEvaluationObserver == null
                 ? null : kernelEvaluationObserver.matchBuildInput(context);
-        BuildOutcome outcome = executeProbe(outputPath, cycleId, probeCommand, isolated);
+        BuildOutcome outcome = buildExecutor.executeIn(outputPath, cycleId, probeCommand);
         log.info("T1-EC: probe result={} ({} files written{}{})", outcome.result(), originalContents.size(),
                 deletions.isEmpty() ? "" : ", " + deletions.size() + " deleted",
                 touchesTestSources ? ", test-scoped probe" : "");
@@ -341,7 +299,6 @@ public class CompileProbeService {
         // STEER, not GATE. Keep the mutation on disk (like COMPILE_OK) so main evolution proceeds and
         // tests can iterate; the outcome still carries the test stderr, which BuildResultPromptBlock
         // surfaces next cycle. The completion-edge gates are the backstop that tests really pass.
-        boolean untrackedBuildChanges = false;
         if (outcome.result() == BuildResult.COMPILE_ERROR
                 && TestOnlyCompileFailure.isTestOnly(outcome)) {
             // T4-BN-3 deterministic slice: the dominant test-only break is missing test deps
@@ -352,15 +309,13 @@ public class CompileProbeService {
             // only ran on the steer branch, so a mutation whose OWN staged test broke (the gate
             // branch) never got the deterministic fix and had to rely on the LLM noticing and
             // fixing the missing dependency from prose alone (observed live 2026-07-07).
-            if (isolated && allowInjection) {
+            if (allowInjection) {
                 var repaired = tryStagedTestDependencyRepair(context, outcome, outputPath, cycleId, probeCommand,
                         originalContents, newlyAddedPaths);
                 if (repaired != null) {
                     observeResidual(context, repaired.outcome(), repaired.appliedFixes(), proposedFiles);
                     return repaired;
                 }
-            } else if (!isolated) {
-                untrackedBuildChanges = testDependencyEnsurer.ensure();
             }
 
             // T4-BN-3: a mutation consisting ONLY of test sources that themselves fail to compile
@@ -373,7 +328,7 @@ public class CompileProbeService {
             if (!stagedTestSourceBroken) {
                 log.info("T4-BN-2: probe failure is TEST-ONLY (main compiles) — keeping mutation, surfacing as steering");
                 observeResidual(context, outcome, List.of(), proposedFiles);
-                return new ProbeResult(outcome, rollbackPoint, List.of(), null, null, untrackedBuildChanges);
+                return new ProbeResult(outcome, rollbackPoint, List.of(), null, null);
             }
             log.info("T4-BN-3: test-only mutation breaks its own staged test sources — gating instead of steering");
         }
@@ -381,7 +336,7 @@ public class CompileProbeService {
         if (outcome.result() == BuildResult.COMPILE_ERROR) {
             ProbeResult injected = allowInjection
                     ? tryInjectAndReProbe(context, outcome, outputPath, cycleId, originalContents, newlyAddedPaths,
-                            probeCommand, proposedFiles.keySet(), isolated)
+                            probeCommand)
                     : null;
             if (injected != null) {
                 // T2-EF: feed the run-level recurring-defect tracker with the POST-inner-loop
@@ -389,17 +344,13 @@ public class CompileProbeService {
                 // the dominant defect, and a green re-probe records its fixes as standing knowledge.
                 observeResidual(context, injected.outcome(), injected.appliedFixes(), proposedFiles);
                 return new ProbeResult(injected.outcome(), injected.rollbackPoint(), injected.appliedFixes(),
-                        injected.fragmentationConflict(), injected.kernelBuildCandidateId(), untrackedBuildChanges);
-            }
-            // No fix or fix-write failed — restore so the working tree is clean for the next attempt.
-            if (!isolated) {
-                mergeRollbackService.rollback(rollbackPoint, outputPath, fileService);
+                        injected.fragmentationConflict(), injected.kernelBuildCandidateId());
             }
             observeResidual(context, outcome, List.of(), proposedFiles);
-            return new ProbeResult(outcome, null, List.of(), null, kernelBuildCandidateId, untrackedBuildChanges);
+            return new ProbeResult(outcome, null, List.of(), null, kernelBuildCandidateId);
         }
 
-        // COMPILE_OK (or TIMEOUT/SKIPPED): leave files on disk; caller decides what to do next.
+        // COMPILE_OK (or TIMEOUT/SKIPPED): the candidate's files stand in the probe's tree.
         observeResidual(context, outcome, List.of(), proposedFiles);
         return new ProbeResult(outcome, rollbackPoint, List.of());
     }
@@ -429,7 +380,7 @@ public class CompileProbeService {
         var proposal = new FixProposal(List.of(new FileMutation(path, after.get())), record);
         try {
             fileService.writeFile(target, after.get());
-            var rebuilt = executeProbe(tree, cycleId, command, true);
+            var rebuilt = buildExecutor.executeIn(tree, cycleId, command);
             emitBuildFixAttempt(context.cycleName(), "inner-loop", 1, proposal, rebuilt);
             if (rebuilt.result() == BuildResult.COMPILE_OK) {
                 original.putIfAbsent(path, before);
@@ -444,14 +395,6 @@ public class CompileProbeService {
         } catch (IOException e) {
             throw new java.io.UncheckedIOException("Could not discard staged dependency repair", e);
         }
-    }
-
-    private BuildOutcome executeProbe(String outputPath, String cycleId, String command, boolean isolated) {
-        if (isolated) {
-            return buildExecutor.executeIn(outputPath, cycleId, command);
-        }
-        return command == null ? buildExecutor.execute(fileBasePath, cycleId)
-                : buildExecutor.execute(fileBasePath, cycleId, command);
     }
 
     /** True for a path under a {@code src/test} source tree (separator-tolerant). */
@@ -499,8 +442,7 @@ public class CompileProbeService {
 
     /**
      * T4-AN-6: inner build-fix chaining loop. Asks {@link CompileFixInjector} for a deterministic
-     * fix, writes it to {@code output/} and {@code mutations/<cycleId>/} (so MergeAgent and
-     * persistence see it), re-runs the build — and, while the build is still red and the chain
+     * fix, writes it into the probe's tree, re-runs the build — and, while the build is still red and the chain
      * makes progress with writes it has not made before, repeats
      * against the <i>new</i> stderr. With several independent error classes present no single
      * fix can turn the build green (observed 2026-06-10: missing BookService + missing local
@@ -512,10 +454,10 @@ public class CompileProbeService {
      * <ul>
      *   <li>{@code COMPILE_OK} {@link ProbeResult} with extended rollback + applied fixes when
      *       the chain clears the build.</li>
-     *   <li>{@code COMPILE_ERROR} {@link ProbeResult} with files already rolled back and all
-     *       applied fixes recorded — caller knows what was tried.</li>
+     *   <li>{@code COMPILE_ERROR} {@link ProbeResult} with all applied fixes recorded — caller
+     *       knows what was tried.</li>
      *   <li>{@code null} when no fix was produced at all or the first write failed — caller
-     *       falls back to the original rollback-and-reject path.</li>
+     *       rejects on the first failure.</li>
      * </ul>
      */
     private ProbeResult tryInjectAndReProbe(CycleContextData context,
@@ -524,22 +466,9 @@ public class CompileProbeService {
                                             String cycleId,
                                             Map<String, String> originalContents,
                                             Set<String> newlyAddedPaths,
-                                            String probeCommand,
-                                            Set<String> llmStagedPaths,
-                                            boolean isolated) {
-        // T1-EO: directory holding the LLM mutations this injector fix augments. When evolution
-        // ran this cycle the mutations live in mutations/<cycleId>/; otherwise they were carried
-        // over from a prior cycle and live at context.mutationPath(). This mirrors
-        // MutationSnapshotService.persistMutationState's resolution. context.mutationPath() is
-        // only refreshed post-cycle by CyclePersistenceService, so within an evolution cycle it
-        // still points at the PREVIOUS cycle — trusting it unconditionally mirrors the fix into
-        // the wrong dir, and MergeAgent then re-reads the LLM's pre-injector variant from disk
-        // and clobbers the injector edit (observed 2026-05-21: symbol-import fix lost on merge).
-        String mutationDir = resolveMutationDirectory(context);
-
+                                            String probeCommand) {
         List<FixProposal> applied = new ArrayList<>();
-        // (proposal, the outcome of the re-probe right after it) — recorded post-rollback on the
-        // failure path so the T2-DY ledger digests match what the next cycle reads from disk.
+        // (proposal, the outcome of the re-probe right after it) — recorded on the ledger when the chain clears.
         List<Map.Entry<FixProposal, BuildOutcome>> attempts = new ArrayList<>();
         BuildOutcome currentOutcome = firstOutcome;
         MergeRollbackPoint extendedRollback = null;
@@ -574,7 +503,7 @@ public class CompileProbeService {
             try {
                 for (FileMutation m : proposal.mutations()) {
                     if (m == null || m.path() == null || m.content() == null) continue;
-                    if (isolated) CompileProbeWorkspace.validatePath(outputPath, m.path());
+                    CompileProbeWorkspace.validatePath(outputPath, m.path());
                     String relPath = outputPath + "/" + m.path();
                     // Capture original for rollback only the first time we touch a path this cycle.
                     if (!originalContents.containsKey(m.path())) {
@@ -586,11 +515,6 @@ public class CompileProbeService {
                     String content = protectedPaths != null
                             ? protectedPaths.preserve("the compile-fix injector", m.path(), m.content()) : m.content();
                     fileService.writeFileResolved(fileService.resolveSecurePath(relPath), content);
-                    // Mirror into the cycle's mutation dir so MergeAgent picks the file up alongside
-                    // the LLM-produced mutations and the meta.json provenance can reference it.
-                    if (!isolated) {
-                        fileService.writeFile(mutationDir + "/" + m.path(), content);
-                    }
                 }
             } catch (IOException e) {
                 log.warn("CompileFixInjector: write failed: {}", e.getMessage());
@@ -601,7 +525,7 @@ public class CompileProbeService {
             extendedRollback = mergeRollbackService.snapshot(cycleId, originalContents, newlyAddedPaths);
             // Re-probe with the same command as the initial probe — a test-scoped probe whose fix
             // is re-checked main-only would go green while the staged test source is still broken.
-            BuildOutcome secondOutcome = executeProbe(outputPath, cycleId, probeCommand, isolated);
+            BuildOutcome secondOutcome = buildExecutor.executeIn(outputPath, cycleId, probeCommand);
             log.info("CompileFixInjector: re-probe after rule={} result={} (pass {})",
                     proposal.record().rule(), secondOutcome.result(), pass + 1);
             emitBuildFixAttempt(context.cycleName(), "inner-loop", pass + 1, proposal, secondOutcome);
@@ -637,132 +561,7 @@ public class CompileProbeService {
         }
 
         if (applied.isEmpty()) return null;
-        if (isolated) return new ProbeResult(currentOutcome, null, applied);
-
-        // Chain stopped (no proposal or no progress), build still failing — restore working tree and
-        // return the last (most informative) outcome with applied-fix provenance so the
-        // evaluator/planner can see what was tried.
-        //
-        // T2-EZ: the LLM's own files go, but an injector-created type whose own compile diagnostic
-        // cleared is partial progress the tree should keep. Measured over 26 field runs: of 185
-        // skeletons the injector created, 175 were discarded here and 169 of those had provably
-        // removed the diagnostic they targeted — so the "they did not green the build, therefore
-        // they did not help" reading is wrong, and 43.6% of (run, token) pairs were then re-derived
-        // in a later cycle to be discarded again, up to the T2-EN cap of 6.
-        Set<String> preserved = selectPreservableInjectorFiles(
-                applied, llmStagedPaths, newlyAddedPaths, currentOutcome, outputPath);
-        mergeRollbackService.rollback(extendedRollback, outputPath, fileService, preserved);
-        notePreservation(applied, llmStagedPaths, newlyAddedPaths, preserved);
-        // T2-DY: record AFTER the rollback so the ledger snapshots the stable post-rollback content
-        // (the original bytes the proposals reacted to) rather than the failed applied content. The
-        // ledger keys blacklist invalidation off this digest, so it must match what the next cycle's
-        // shouldSkip will read from disk — otherwise the blacklist self-clears on the rollback.
-        for (Map.Entry<FixProposal, BuildOutcome> a : attempts) {
-            recordReProbeSafely(a.getKey(), a.getValue(), outputPath, context,
-                    createdFilesCarryingDiagnostics(a.getKey(), llmStagedPaths, newlyAddedPaths, currentOutcome));
-        }
         return new ProbeResult(currentOutcome, null, applied);
-    }
-
-    /**
-     * T2-EZ: of the files this probe's injector chain wrote, which should survive a rollback that
-     * happens while the build is still red?
-     *
-     * <p>Four conditions, each earning its place:
-     * <ul>
-     *   <li><b>The injector created it, not the LLM.</b> A path the staged mutation also writes is
-     *       the work being rejected; keeping it would merge by the back door.</li>
-     *   <li><b>It did not exist before this probe.</b> An edit to a pre-existing file (a
-     *       {@code symbol-import} adding a line to the LLM's controller) is a modification of
-     *       rejected content, not a new type, and must be restored.</li>
-     *   <li><b>Its own targeted diagnostic is gone from the FINAL stderr</b>, not merely from the
-     *       re-probe right after it. The final output is the strictest available evidence that the
-     *       type is genuinely resolved at the end of the chain, and it is the same test
-     *       ({@link #fixTargetCleared}) the chain-progress rule and the T2-DY ledger already use —
-     *       so a wrong-package or hallucinated skeleton, whose diagnostic persists, still goes.</li>
-     *   <li><b>Keeping it would not fragment the tree.</b> Checked against the listing the tree
-     *       will have after the rollback, because every candidate is still on disk at this moment.
-     *       Candidates are checked against each other too: one chain has been observed creating the
-     *       same exception type under two packages, and dropping both is the safe answer.</li>
-     * </ul>
-     *
-     * <p>The T2-DY ledger is unaffected by construction: {@code recordReProbeSafely} already runs
-     * after the rollback, so the digest it stores is whatever the next cycle will actually read —
-     * preserved content included. And a preserved type stops appearing in the next build's errors
-     * at all, so the resolver is never asked to re-derive it.
-     */
-    private Set<String> selectPreservableInjectorFiles(List<FixProposal> applied,
-                                                       Set<String> llmStagedPaths,
-                                                       Set<String> newlyAddedPaths,
-                                                       BuildOutcome finalOutcome,
-                                                       String outputPath) {
-        if (applied == null || applied.isEmpty()) return Set.of();
-
-        Map<String, String> candidates = new LinkedHashMap<>();
-        for (FixProposal proposal : applied) {
-            if (!fixTargetCleared(proposal, finalOutcome == null ? "" : finalOutcome.stderrTail())) continue;
-            for (FileMutation m : proposal.mutations()) {
-                if (m == null || m.path() == null) continue;
-                if (llmStagedPaths != null && llmStagedPaths.contains(m.path())) continue;
-                if (!newlyAddedPaths.contains(m.path())) continue;
-                candidates.put(m.path(), m.content() == null ? "" : m.content());
-            }
-        }
-        // T1-GE: a created file that is itself the location of a diagnostic in the final output
-        // did not clear a defect, it moved one — the skeleton that removed "cannot find symbol
-        // MemberRepository" by importing a package the project never declared is the observed case.
-        // Keeping it would leave the live tree carrying a defect no later probe of a mutation
-        // compiles, because every mutation that writes that path stages its own copy over it.
-        for (String path : BuildStderrLines.pathsCarryingDiagnostics(
-                new ArrayList<>(candidates.keySet()), finalOutcome == null ? "" : finalOutcome.stderrTail())) {
-            log.info("T2-EZ: not preserving {} — the final build reports a diagnostic located in it", path);
-            candidates.remove(path);
-        }
-        if (candidates.isEmpty()) return Set.of();
-
-        List<String> surviving;
-        try {
-            surviving = new ArrayList<>(fileService.listAllRelativeFilePathsUnder(outputPath));
-        } catch (IOException e) {
-            log.warn("T2-EZ: could not scan output tree — preserving nothing this probe: {}", e.getMessage());
-            return Set.of();
-        }
-        // The tree as it will be once the rollback has run: everything created by this probe and
-        // NOT preserved is about to be deleted, so it must not count as an existing declaration.
-        surviving.removeIf(p -> newlyAddedPaths.contains(p) && !candidates.containsKey(p));
-        for (PackageFragmentationCheck.Conflict c : packageFragmentationCheck.findAllAgainst(candidates, surviving)) {
-            log.info("T2-EZ: not preserving {} — {} already exists at {}",
-                    c.candidatePath(), c.simpleName(), c.existingPath());
-            candidates.remove(c.candidatePath());
-        }
-        return new LinkedHashSet<>(candidates.keySet());
-    }
-
-    /**
-     * T2-EZ: records both sides of the trade on the run-level ledger — how many injector-created
-     * files this probe produced and how many survived. Recording only the second would let the
-     * mechanism read as a free win while hiding whether the loop still re-derives what it discards.
-     */
-    private void notePreservation(List<FixProposal> applied, Set<String> llmStagedPaths,
-                                  Set<String> newlyAddedPaths, Set<String> preserved) {
-        Set<String> created = new LinkedHashSet<>();
-        for (FixProposal proposal : applied) {
-            for (FileMutation m : proposal.mutations()) {
-                if (m == null || m.path() == null) continue;
-                if (llmStagedPaths != null && llmStagedPaths.contains(m.path())) continue;
-                if (!newlyAddedPaths.contains(m.path())) continue;
-                created.add(m.path());
-            }
-        }
-        if (created.isEmpty()) return;
-        compileFixInjector.noteInjectorFileOutcome(created.size(), preserved.size());
-        if (preserved.isEmpty()) {
-            log.info("T2-EZ: build still red — discarded all {} injector-created file(s); none cleared its "
-                    + "own diagnostic or all would fragment the tree", created.size());
-        } else {
-            log.info("T2-EZ: build still red — preserving {} of {} injector-created file(s) whose own "
-                    + "diagnostic cleared: {}", preserved.size(), created.size(), preserved);
-        }
     }
 
     /**
@@ -850,40 +649,13 @@ public class CompileProbeService {
         return diagnosticLines > 0 ? (int) diagnosticLines : 1;
     }
 
-    /**
-     * T1-GE: the files {@code proposal} created (not the LLM's, not pre-existing) that a diagnostic
-     * in {@code finalOutcome} is located in. Judged against the chain's FINAL output rather than
-     * the re-probe right after the proposal, so a skeleton referencing a type a later pass creates
-     * is not charged with a diagnostic that pass then cleared.
-     */
-    static List<String> createdFilesCarryingDiagnostics(FixProposal proposal, Set<String> llmStagedPaths,
-                                                        Set<String> newlyAddedPaths, BuildOutcome finalOutcome) {
-        if (proposal == null || finalOutcome == null || finalOutcome.result() != BuildResult.COMPILE_ERROR) {
-            return List.of();
-        }
-        List<String> created = new ArrayList<>();
-        for (FileMutation m : proposal.mutations()) {
-            if (m == null || m.path() == null) continue;
-            if (llmStagedPaths != null && llmStagedPaths.contains(m.path())) continue;
-            if (newlyAddedPaths == null || !newlyAddedPaths.contains(m.path())) continue;
-            created.add(m.path());
-        }
-        return BuildStderrLines.pathsCarryingDiagnostics(created, finalOutcome.stderrTail());
-    }
-
     /** T2-DY: records the re-probe outcome on the ledger, swallowing ledger failures. */
     private void recordReProbeSafely(FixProposal proposal, BuildOutcome reProbeOutcome,
                                      String outputPath, CycleContextData context) {
-        recordReProbeSafely(proposal, reProbeOutcome, outputPath, context, List.of());
-    }
-
-    private void recordReProbeSafely(FixProposal proposal, BuildOutcome reProbeOutcome,
-                                     String outputPath, CycleContextData context,
-                                     List<String> createdFilesCarryingDiagnostics) {
         try {
             boolean runLevelCapped = compileFixInjector.recordReProbeOutcome(proposal,
                     reProbeOutcome.result(), reProbeOutcome.stderrTail(), outputPath, context.cycleName(),
-                    createdFilesCarryingDiagnostics);
+                    List.of());
             // T2-EN: the same (rule, token) fix has now been re-derived across the cap's worth
             // of cycles without ever landing — hand the recurrence to the T2-EF redirect channel
             // so the planner is told to create the missing type for real, instead of the injector
@@ -895,11 +667,5 @@ public class CompileProbeService {
         } catch (RuntimeException e) {
             log.debug("T2-DY: ledger recordAttempt failed: {}", e.getMessage());
         }
-    }
-
-    /** Restores files to the snapshot captured by {@link #probe}. Used on LLM rejection after a successful compile. */
-    public void rollback(MergeRollbackPoint rollbackPoint, String outputPath) {
-        if (rollbackPoint == null) return;
-        mergeRollbackService.rollback(rollbackPoint, outputPath, fileService);
     }
 }

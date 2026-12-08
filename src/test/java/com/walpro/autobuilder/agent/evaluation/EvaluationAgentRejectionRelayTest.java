@@ -65,8 +65,7 @@ class EvaluationAgentRejectionRelayTest {
     @Mock private GoalPlannerService goalPlannerService;
     @Mock private MutationSnapshotService mutationSnapshotService;
     @Mock private CompileProbeService compileProbeService;
-    @Mock private MergeRollbackService mergeRollbackService;
-    @Mock private FileService fileService;
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path probeRoot;
     @Mock private MergeRollbackPoint rollbackPoint;
 
     private EvaluationAgent agent;
@@ -78,11 +77,11 @@ class EvaluationAgentRejectionRelayTest {
 
     @BeforeEach
     void setUp() {
+        com.walpro.autobuilder.core.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
         agent = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.of(), graphFacade, evaluationActionRegistrar,
-                goalPlannerService, mutationSnapshotService, compileProbeService,
-                mergeRollbackService, fileService);
+                goalPlannerService, mutationSnapshotService, compileProbeService);
     }
 
     private CycleContextData contextWithACandidate() {
@@ -96,7 +95,7 @@ class EvaluationAgentRejectionRelayTest {
 
     /** COMPILE_OK with a rollback point — {@code filesOnDisk()} is {@code rollbackPoint != null}. */
     private void probeCompilesCleanly() {
-        when(compileProbeService.probe(any())).thenReturn(new CompileProbeService.ProbeResult(
+        when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(new CompileProbeService.ProbeResult(
                 new BuildOutcome(BuildResult.COMPILE_OK, "", 0L, "", "cycle-t1ga"), rollbackPoint));
     }
 
@@ -159,7 +158,7 @@ class EvaluationAgentRejectionRelayTest {
      */
     @Test
     void buildFailureRejection_relaysNothing_becauseTheDiagnosticsTravelSeparately() {
-        when(compileProbeService.probe(any())).thenReturn(new CompileProbeService.ProbeResult(
+        when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(new CompileProbeService.ProbeResult(
                 new BuildOutcome(BuildResult.COMPILE_ERROR, "cannot find symbol", 0L, "", "cycle-t1ga"), null));
         scoringAndProblemsAreUneventful();
         when(heuristicNegotiator.negotiate(any(), any(), any())).thenAnswer(inv -> {
@@ -189,7 +188,7 @@ class EvaluationAgentRejectionRelayTest {
      */
     @Test
     void buildFailure_stillRelaysAHeuristicFindingAboutSomethingElse() {
-        when(compileProbeService.probe(any())).thenReturn(new CompileProbeService.ProbeResult(
+        when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(new CompileProbeService.ProbeResult(
                 new BuildOutcome(BuildResult.COMPILE_ERROR, "cannot find symbol: NoSuchElementException",
                         0L, "", "cycle-t1ga"), null));
         scoringAndProblemsAreUneventful();

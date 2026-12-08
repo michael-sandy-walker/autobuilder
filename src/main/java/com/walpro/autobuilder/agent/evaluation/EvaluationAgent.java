@@ -26,11 +26,8 @@ import com.walpro.autobuilder.core.build.inject.FixProposal;
 import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
 import com.walpro.autobuilder.core.build.inject.WellKnownPackageRegistry;
 import com.walpro.autobuilder.core.engine.ExecutionAgent;
-import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
-import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.merge.PackageFragmentationReport;
 import com.walpro.autobuilder.core.mutation.BlockerExtractor;
-import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.core.lifecycle.BasicSignals;
 import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
@@ -93,8 +90,6 @@ public class EvaluationAgent implements ExecutionAgent {
 
     /** T1-EC: compile the tentative merge before the LLM call; rollback on LLM rejection. */
     private final CompileProbeService compileProbeService;
-    private final MergeRollbackService mergeRollbackService;
-    private final FileService fileService;
 
     /** T5-H: optional behaviour trace logger. */
     @Setter
@@ -172,13 +167,15 @@ public class EvaluationAgent implements ExecutionAgent {
     @Autowired(required = false)
     private com.walpro.autobuilder.core.service.merge.FileVariantCollector mergeCandidates;
 
-    @Value("#{${autobuilder.build.isolate-evaluation-probes:false} or ${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
-    private boolean isolateEvaluationProbes;
-
+    /**
+     * Every candidate is probed and judged in a disposable copy of the project (T4-MI, 2026-12-08: the live-tree
+     * path was retired; it had been unreached since fenced publication became the default).
+     */
     @Override
     public CycleContextData execute(CycleContextData context) {
-        if (!isolateEvaluationProbes || context.projectDiff() == null) {
-            return evaluate(context, null);
+        if (context.projectDiff() == null) {
+            log.warn("EvaluationExecutionAgent projectDiff is null.");
+            return context;
         }
 
         CompileProbeWorkspace workspace;
@@ -205,10 +202,6 @@ public class EvaluationAgent implements ExecutionAgent {
 
     private CycleContextData evaluate(CycleContextData context, CompileProbeWorkspace workspace) {
         ProjectDiffResult diff = context.projectDiff();
-        if (diff == null) {
-            log.warn("EvaluationExecutionAgent projectDiff is null.");
-            return context;
-        }
 
         Map<String, String> changedFiles = diff.changedFiles();
         Set<String> deletedPaths = diff.deletedPaths();
@@ -342,19 +335,16 @@ public class EvaluationAgent implements ExecutionAgent {
             return applyRepeatRefusal(context, currentFingerprint, repeatRefusal);
         }
 
-        // T1-EC: tentative-merge compile probe gates the LLM call. mvn compile is a local
-        // process call; the LLM is a remote API call — cheap-before-expensive. On COMPILE_OK
-        // the files stay on disk so the eventual MergeAgent commit sees real state. On
-        // COMPILE_ERROR the probe restored the working tree; we short-circuit to REJECTED
-        // without paying for an LLM call.
+        // T1-EC: the compile probe gates the LLM call. mvn compile is a local process call; the
+        // LLM is a remote API call — cheap-before-expensive. On COMPILE_ERROR we short-circuit to
+        // REJECTED without paying for an LLM call.
         CompileProbeService.ProbeResult probeResult = null;
         LegacyCandidateObserver.Observation kernelCandidate = null;
         if (!fingerprintUnchanged) {
             if (kernelEvaluationObserver != null) {
                 kernelCandidate = kernelEvaluationObserver.beforeProbe(context).orElse(null);
             }
-            probeResult = workspace == null ? compileProbeService.probe(context)
-                    : compileProbeService.probeInWorkspace(context, workspace, true);
+            probeResult = compileProbeService.probeInWorkspace(context, workspace, true);
             // T4-BD: thread the probe outcome onto context so downstream consumers
             // (BuildResultPromptBlock fallback, CompileDiagnosticPromptBlock,
             // MissingMemberPromptBlock) read structured data instead of string-matching a
@@ -367,27 +357,14 @@ public class EvaluationAgent implements ExecutionAgent {
                 log.info("EvaluationAgent T1-EC: compile probe failed — skipping LLM call, returning REJECTED");
             } else if (probeResult.outcome().result() == BuildResult.COMPILE_ERROR) {
                 // T1-FI: the probe STEERED — a test-only compile failure on a mixed mutation keeps
-                // the files on disk by design (T4-BN-2/T4-BN-3 scoped probe) so the main work is
-                // not sacrificed over a test break. That is not a gate rejection: treat it like
-                // COMPILE_OK — remember the rollback point and let the normal LLM evaluation
-                // decide. Short-circuiting to REJECTED here left the staged files (good main +
-                // broken test) live in output/ while every downstream consumer believed they were
-                // rolled back — unmerged, unrecorded, invisible (run 21, 2026-07-07: fired 6×,
-                // the broken tests accumulated until the final package failure).
+                // the files in the probe's tree by design (T4-BN-2/T4-BN-3 scoped probe) so the main
+                // work is not sacrificed over a test break. That is not a gate rejection: treat it
+                // like COMPILE_OK and let the normal LLM evaluation decide.
                 log.info("EvaluationAgent T1-FI: probe steered a test-only failure (files kept on disk) — proceeding to LLM evaluation");
-                if (workspace == null) {
-                    context = context.withLastRollbackPoint(probeResult.rollbackPoint());
-                }
             } else if (probeResult.outcome().result() == BuildResult.FRAGMENTATION_REJECTED) {
                 // T4-BH: the probe-time package-fragmentation gate refused the write set before
                 // any file landed on disk. No LLM call, no merge.
                 log.info("EvaluationAgent T4-BH: probe rejected mutation for package fragmentation — skipping LLM call, returning REJECTED");
-            } else if (probeResult.filesOnDisk()) {
-                // COMPILE_OK with files staged on disk — remember the rollback point so we
-                // can restore if the LLM rejects.
-                if (workspace == null) {
-                    context = context.withLastRollbackPoint(probeResult.rollbackPoint());
-                }
             }
             // CompileFixInjector ran inside probe(): fold any applied fixes back into context so
             // the evaluator/planner prompts see the injector-added files in the diff, meta.json
@@ -446,7 +423,7 @@ public class EvaluationAgent implements ExecutionAgent {
             // deliberately skips (default-package target, ambiguous double-write, restage path).
             context = recordFragmentationObservation(context, probeResult);
         } else {
-            if (workspace != null && testRunGate != null && declaredTestSuite != null
+            if (testRunGate != null && declaredTestSuite != null
                     && declaredTestSuite.isDeclared() && probeResult != null && probeResult.filesOnDisk()) {
                 context = context.withCandidateTestSuite(testRunGate.runOnCandidate(
                         workspace.directory(), context.cycleName() + "-eval-tests", false));
@@ -522,12 +499,9 @@ public class EvaluationAgent implements ExecutionAgent {
         finalOutcome = testProgress.outcome();
         boolean progressAccepted = finalOutcome != preProgressOutcome;
 
-        if (workspace != null && probeResult != null
+        if (probeResult != null
                 && finalOutcome.mutationState() == MutationAcceptanceState.ACCEPTED) {
             try {
-                if (probeResult.untrackedBuildChanges()) {
-                    throw new IOException("the candidate build made repairs outside the recorded proposal");
-                }
                 compileProbeService.stageAcceptedRepairs(context, workspace, probeResult.appliedFixes());
             } catch (IOException e) {
                 finalOutcome = new EvaluationOutcome(finalOutcome.score(), MutationAcceptanceState.REJECTED,
@@ -692,45 +666,6 @@ public class EvaluationAgent implements ExecutionAgent {
                     .withLastRollbackPoint(null);
         }
 
-        // T1-EC: the probe wrote files to output/ and left them staged. If the LLM has now
-        // rejected them, roll back to the pre-probe state so the working tree reflects the
-        // last-accepted mutation, not the rejected one.
-        //
-        // Any verdict but ACCEPTED, not only REJECTED: only an accepted candidate is ever merged,
-        // so a NOT_EVALUATED one staged here is never judged again and never leaves. Run
-        // 2026-09-26_00-16-35 ended with a candidate the evaluator had marked NOT_EVALUATED still
-        // in the live tree; the per-cycle checkpoint captured it, and early_stop and the final
-        // yardstick scored it 277/277 for a run that had merged nothing.
-        //
-        // Guarded on probeResult.filesOnDisk(): the probe leaves files staged (and returns a
-        // non-null rollbackPoint) on COMPILE_OK and on a STEERED test-only COMPILE_ERROR (T1-FI).
-        // On a gate-path COMPILE_ERROR the probe has already rolled back internally and returns
-        // null. Firing this branch without the filesOnDisk gate would either be a no-op or, if
-        // context.lastRollbackPoint() leaked from a prior cycle, would undo files ACCEPTED earlier.
-        if (workspace == null && result.mutationState() != MutationAcceptanceState.ACCEPTED
-                && probeResult != null
-                && probeResult.filesOnDisk()
-                && context.lastRollbackPoint() != null) {
-            MergeRollbackPoint rollbackPoint = context.lastRollbackPoint();
-            // T4-AQ-rollback-fix: the mutation compiled clean and is being undone because the LLM
-            // evaluation rejected it — NOT because the build broke. Preserve the compile-fix
-            // injector's deterministic infrastructure (a bootstrapped pom.xml, skeletons): it made
-            // the build green and is not the evaluated LLM work, so reverting it just strands the
-            // project (re-bootstrap then gets T2-DY-blacklisted → wedge on "no POM").
-            //
-            // T4-CQ: only what the injector ADDED beside the candidate. A fix that edited one of the
-            // model's own staged files (DeclaredAccessorResolver rewriting getType() in a new test)
-            // is part of the rejected candidate: preserving it left rejected, failing tests in the
-            // tree -- run 2026-09-25_03-54-52 logged "rolled back 0 paths (preserved 1
-            // injector-created file(s))" five times and ended with two failing tests nothing merged.
-            // The probe's own rollback already excludes staged paths (selectPreservableInjectorFiles).
-            java.util.Set<String> injectorPaths = preservableInjectorPaths(context);
-            mergeRollbackService.rollback(rollbackPoint, context.outputPath(), fileService, injectorPaths);
-            log.info("EvaluationAgent T1-EC: {} after compile-OK probe — rolling back {} staged files, preserving injector-created infrastructure",
-                    result.mutationState(), rollbackPoint.originalContents().size());
-            context = context.withLastRollbackPoint(null);
-        }
-
         // T1-DI: persist mutationState to meta.json now so FileVariantCollector can find
         // ACCEPTED variants within the same cycle (meta-step path). Without this,
         // CycleExecutor.persistEvaluationResultToMeta runs post-cycle — too late for the
@@ -750,7 +685,7 @@ public class EvaluationAgent implements ExecutionAgent {
     }
 
     private CycleContextData inWorkspace(CycleContextData context, CompileProbeWorkspace workspace) {
-        return workspace == null ? context : context.withOutputPath(workspace.directory().toString());
+        return context.withOutputPath(workspace.directory().toString());
     }
 
     private void persistMutationStateToMeta(CycleContextData ctx) {
@@ -869,8 +804,8 @@ public class EvaluationAgent implements ExecutionAgent {
      */
     EvaluationOutcome applyOriginatingGateCheck(CycleContextData context,
                                                 NegotiationResult negotiationResult,
-                                                EvaluationOutcome outcome) {
-        return applyOriginatingGateCheck(context, negotiationResult, outcome, null, null).outcome();
+                                                EvaluationOutcome outcome, CompileProbeWorkspace workspace) {
+        return applyOriginatingGateCheck(context, negotiationResult, outcome, workspace, null).outcome();
     }
 
     private OriginatingGateCheck applyOriginatingGateCheck(CycleContextData context,
@@ -895,7 +830,7 @@ public class EvaluationAgent implements ExecutionAgent {
         if (probe == null || probe.result() != BuildResult.COMPILE_OK) {
             return unchanged;
         }
-        boolean matched = workspace != null && candidate != null && kernelEvaluationObserver != null
+        boolean matched = candidate != null && kernelEvaluationObserver != null
                 && kernelEvaluationObserver.matchesStagedCandidate(candidate, inWorkspace(context, workspace));
         var run = runOriginatingGate(gate, context, workspace, matched);
         if (run == null) {
@@ -1008,7 +943,6 @@ public class EvaluationAgent implements ExecutionAgent {
             switch (gate) {
                 case BlockerTypes.GATE_PACKAGE -> {
                     if (packageGate == null) return null;
-                    if (workspace == null) return GateRun.unverified(packageGate.verifyPackageable(cycleId));
                     var packaging = packageGate.observePackageableIn(workspace.directory(), cycleId);
                     boolean witnessed = matched && !packaging.repairedInput()
                             && (packaging.buildResult() == BuildResult.COMPILE_OK
@@ -1028,35 +962,29 @@ public class EvaluationAgent implements ExecutionAgent {
                     // skipped on every one of them: nine runs, criterion_probe_runs=0 throughout,
                     // including the run that ended at a verified 23/23 without the loop ever being
                     // able to tell it apart from the 19/23 it had happily declared complete.
-                    if (workspace != null) {
-                        if (packageGate == null || !packageGate.isLive()) return null;
-                        var inputs = originGateInputs(workspace, matched);
-                        var packaging = packageGate.observePackageableIn(workspace.directory(), cycleId);
-                        if (packaging.blocker().isPresent()) return GateRun.unverified(packaging.blocker());
-                        var criteria = goalPlannerService.specBoundBehaviouralCriteria();
-                        var launch = bootGate.observeBootsAndServesIn(workspace.directory(), cycleId,
-                                root != null ? goalPlannerService.specification() : "", criteria);
-                        var failure = launch.refutation().map(refutation -> refutation.description());
-                        if (failure.isEmpty() && !launch.launchedAndServed()) return null;
+                    if (packageGate == null || !packageGate.isLive()) return null;
+                    var inputs = originGateInputs(workspace, matched);
+                    var packaging = packageGate.observePackageableIn(workspace.directory(), cycleId);
+                    if (packaging.blocker().isPresent()) return GateRun.unverified(packaging.blocker());
+                    var criteria = goalPlannerService.specBoundBehaviouralCriteria();
+                    var launch = bootGate.observeBootsAndServesIn(workspace.directory(), cycleId,
+                            root != null ? goalPlannerService.specification() : "", criteria);
+                    var failure = launch.refutation().map(refutation -> refutation.description());
+                    if (failure.isEmpty() && !launch.launchedAndServed()) return null;
 
-                        var measurement = new BootMeasurement(packaging, launch, criteria);
-                        boolean witnessed = !inputs.isEmpty() && !packaging.repairedInput()
-                                && packaging.buildResult() == BuildResult.COMPILE_OK
-                                && inputs.equals(CompileProbeWorkspace.inputDigests(workspace.directory(), gateFileRoles));
-                        var status = !witnessed ? GateStatus.UNVERIFIED : failure.isPresent() ? GateStatus.FAILED
-                                : measurement.passed() ? GateStatus.PASSED : GateStatus.UNVERIFIED;
-                        return new GateRun(failure, status, witnessed ? inputs : Map.of(), measurement, null);
-                    }
-                    return GateRun.unverified(bootGate.verifyBootsAndServes(cycleId,
-                            root != null ? goalPlannerService.specification() : "",
-                            goalPlannerService.specBoundBehaviouralCriteria()));
+                    var measurement = new BootMeasurement(packaging, launch, criteria);
+                    boolean witnessed = !inputs.isEmpty() && !packaging.repairedInput()
+                            && packaging.buildResult() == BuildResult.COMPILE_OK
+                            && inputs.equals(CompileProbeWorkspace.inputDigests(workspace.directory(), gateFileRoles));
+                    var status = !witnessed ? GateStatus.UNVERIFIED : failure.isPresent() ? GateStatus.FAILED
+                            : measurement.passed() ? GateStatus.PASSED : GateStatus.UNVERIFIED;
+                    return new GateRun(failure, status, witnessed ? inputs : Map.of(), measurement, null);
                 }
                 case BlockerTypes.GATE_TEST -> {
                     if (testRunGate == null) return null;
                     GoalEntity root = goalPlannerService.getRootGoal();
                     boolean testsRequired = root != null
                             && com.walpro.autobuilder.core.build.TestRunGate.specRequiresTests(goalPlannerService.specification());
-                    if (workspace == null) return GateRun.unverified(testRunGate.verifyTestsPass(cycleId, testsRequired));
                     var inputs = originGateInputs(workspace, matched);
                     var candidate = inputs.isEmpty() ? testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired)
                             : testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired, gateFileRoles);
@@ -1617,20 +1545,6 @@ public class EvaluationAgent implements ExecutionAgent {
      * the same provenance). Injector mutations override LLM mutations on the same path because the
      * injector wrote the file last on disk.
      */
-    /** The injector's paths an evaluation rollback keeps: those it added beside the model's own staged files. */
-    static java.util.Set<String> preservableInjectorPaths(CycleContextData context) {
-        java.util.Set<String> llmStaged = context.evolutionOutcome() == null
-                || context.evolutionOutcome().addedOrChangedFiles() == null ? java.util.Set.of()
-                : context.evolutionOutcome().addedOrChangedFiles().stream()
-                        .filter(java.util.Objects::nonNull).map(m -> m.path())
-                        .filter(java.util.Objects::nonNull)
-                        .collect(java.util.stream.Collectors.toSet());
-        return context.injectorFixes().stream()
-                .flatMap(f -> f.touchedPaths().stream())
-                .filter(path -> !llmStaged.contains(path))
-                .collect(java.util.stream.Collectors.toSet());
-    }
-
     /** The project diff with each injector-fixed file's content as it now is on disk. */
     static CycleContextData withInjectedFilesInDiff(CycleContextData context, List<FixProposal> appliedFixes) {
         var diff = context.projectDiff();

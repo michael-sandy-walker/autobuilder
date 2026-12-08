@@ -102,7 +102,7 @@ public class LegacyEvaluationObserver {
     public Optional<LegacyCandidateObserver.Observation> afterReprobe(
             LegacyCandidateObserver.Observation original, CycleContextData context, ProbeResult probe
     ) {
-        if (probe.untrackedBuildChanges() || probe.outcome().result() != BuildResult.COMPILE_OK) {
+        if (probe.outcome().result() != BuildResult.COMPILE_OK) {
             return Optional.empty();
         }
         try {
@@ -155,7 +155,6 @@ public class LegacyEvaluationObserver {
         if (probe == null || probe.outcome() == null || probe.outcome().result() == BuildResult.SKIPPED) {
             return CoverageReason.NO_FRESH_PROBE;
         }
-        if (probe.untrackedBuildChanges()) return CoverageReason.UNTRACKED_BUILD_CHANGES;
         if (candidate == null) {
             if (context.kernelCandidateObservationId() == null) return CoverageReason.NO_CAPTURED_CANDIDATE;
             return probe.appliedFixes().isEmpty() ? CoverageReason.CANDIDATE_UNMATCHED : CoverageReason.REPROBE_UNMATCHED;
@@ -166,7 +165,6 @@ public class LegacyEvaluationObserver {
     public enum CoverageReason {
         EVIDENCE_RECORDED,
         NO_FRESH_PROBE,
-        UNTRACKED_BUILD_CHANGES,
         NO_CAPTURED_CANDIDATE,
         CANDIDATE_UNMATCHED,
         REPROBE_UNMATCHED,
@@ -194,7 +192,7 @@ public class LegacyEvaluationObserver {
             EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict,
             TestRunGate.Delta testDelta, OriginatingGateObservation originatingGate
     ) {
-        if (probe == null || probe.untrackedBuildChanges() || probe.outcome() == null) {
+        if (probe == null || probe.outcome() == null) {
             return Optional.empty();
         }
         UUID expectedOrigin = probe.appliedFixes().isEmpty() ? candidate.id() : candidate.priorCandidateId();

@@ -9,7 +9,6 @@ import com.walpro.autobuilder.core.build.CompileProbeService;
 import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
 import com.walpro.autobuilder.core.build.TestBuildToolRegistry;
 import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
-import com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.core.service.FileService;
@@ -41,8 +40,7 @@ final class StagedMergeFixture {
                 com.walpro.autobuilder.core.build.BuildErrorClassifier.classify(call.getArgument(0)));
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(files);
-        var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation,
-                new TestDependencyEnsurer(files));
+        var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
         var agent = new MergeAgent(files, new FileVariantCollector(files, snapshots, classifier), processor,
                 new CycleMergeTracker(files, snapshots), registrar, goals, build,
                 new BlockerSubgoalInjector(goals, errors, files, classifier), rollback, snapshots, probe, errors,

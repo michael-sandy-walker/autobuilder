@@ -12,25 +12,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * T4-CQ: a rejected candidate is rolled back whole. The injector's own additions (a bootstrapped
- * pom, a skeleton) are kept; a fix that edited one of the model's staged files goes with them.
+ * T4-CQ: an injector fix to one of the model's staged files is part of the candidate the evaluator is shown.
  */
 class EvaluationAgentInjectorPreservationTest {
-
-    @Test
-    void aFixToTheModelsOwnFileIsNotPreserved_anAddedFileIs() {
-        CycleContextData ctx = CycleContextData.builder()
-                .evolutionOutcome(new EvolutionOutcome(
-                        List.of(new FileMutation("src/test/java/shop/GadgetTest.java", "class GadgetTest {}")),
-                        List.of(), "s", "r"))
-                .injectorFixes(List.of(
-                        new InjectorFixRecord("declared-accessor:getKind", Kind.CANNOT_FIND_SYMBOL, "getKind",
-                                List.of("src/test/java/shop/GadgetTest.java"), "rewrote"),
-                        new InjectorFixRecord("bootstrap-pom", Kind.MISSING_POM, "", List.of("pom.xml"), "added")))
-                .build();
-
-        assertThat(EvaluationAgent.preservableInjectorPaths(ctx)).containsExactly("pom.xml");
-    }
 
     @Test
     void anInjectorFixToAStagedFileIsWhatTheEvaluatorIsShown() {

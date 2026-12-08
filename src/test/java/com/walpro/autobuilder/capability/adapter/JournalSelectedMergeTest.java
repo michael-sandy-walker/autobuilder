@@ -12,7 +12,6 @@ import com.walpro.autobuilder.core.build.CompileProbeService;
 import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
 import com.walpro.autobuilder.core.build.TestBuildToolRegistry;
 import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
-import com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.merge.RolledBackReport;
@@ -263,8 +262,7 @@ class JournalSelectedMergeTest {
                 .thenAnswer(call -> MergeResult.asMerged(call.getArgument(1), "candidate", Set.of("cycle")));
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(files);
-        var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation,
-                new TestDependencyEnsurer(files));
+        var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
         var goals = mock(GoalPlannerService.class);
         var errors = mock(BuildErrorClassifierAgent.class);
         when(errors.classify(anyString())).thenAnswer(call -> BuildErrorClassifier.classify(call.getArgument(0)));

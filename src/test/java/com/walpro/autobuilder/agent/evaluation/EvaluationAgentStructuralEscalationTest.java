@@ -64,8 +64,7 @@ class EvaluationAgentStructuralEscalationTest {
     @Mock private GoalPlannerService goalPlannerService;
     @Mock private MutationSnapshotService mutationSnapshotService;
     @Mock private CompileProbeService compileProbeService;
-    @Mock private com.walpro.autobuilder.core.merge.MergeRollbackService mergeRollbackService;
-    @Mock private com.walpro.autobuilder.core.service.FileService fileService;
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path probeRoot;
     @Mock private BlockerSubgoalInjector blockerSubgoalInjector;
 
     private EvaluationAgent agent;
@@ -77,14 +76,15 @@ class EvaluationAgentStructuralEscalationTest {
 
     @BeforeEach
     void setUp() {
-        lenient().when(compileProbeService.probe(any())).thenReturn(
+        com.walpro.autobuilder.core.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
+        lenient().when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled in test"), null));
 
         agent = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.<EvaluationHeuristic>of(), graphFacade,
                 evaluationActionRegistrar, goalPlannerService, mutationSnapshotService,
-                compileProbeService, mergeRollbackService, fileService);
+                compileProbeService);
         agent.setBlockerSubgoalInjector(blockerSubgoalInjector);
         lenient().when(blockerSubgoalInjector.injectStructuralDefectRedirection(anyString(), anyString(), any(), anyInt()))
                 .thenReturn(BlockerSubgoalInjector.StructuralDefectEscalation.injected("goal-injected"));

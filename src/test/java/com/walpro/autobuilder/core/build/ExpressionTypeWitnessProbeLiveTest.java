@@ -11,7 +11,6 @@ import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.service.FileService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -52,13 +51,11 @@ class ExpressionTypeWitnessProbeLiveTest {
                 staticAgent, mock(com.walpro.autobuilder.core.build.inject.SymbolImportLookupService.class),
                 mock(com.walpro.autobuilder.core.build.inject.WellKnownPackageRegistry.class));
         CompileProbeService probe = new CompileProbeService(fileService, new MergeRollbackService(), maven, injector,
-                new PackageFragmentationCheck(fileService),
-                new com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer(fileService));
-        ReflectionTestUtils.setField(probe, "fileBasePath", base.toString());
+                new PackageFragmentationCheck(fileService));
         CycleContextData context = CycleContextData.builder().cycleName("cycle-replay").outputPath(fileService.resolveSecurePath("output").toString())
                 .evolutionRanThisCycle(true).evolutionOutcome(new EvolutionOutcome(files, List.of(), "llm", "")).build();
 
-        CompileProbeService.ProbeResult result = probe.probe(context, true);
+        CompileProbeService.ProbeResult result = probe.probeIsolated(context, true);
 
         System.out.println("T2-FF probe: " + result.outcome().result() + " fixes=" + result.appliedFixes());
         assertThat(result.appliedFixes()).extracting(f -> f.record().rule()).contains("expression-type-witness");

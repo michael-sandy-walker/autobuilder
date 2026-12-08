@@ -94,10 +94,8 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
 
     @Mock
     private CompileProbeService compileProbeService;
-    @Mock
-    private com.walpro.autobuilder.core.merge.MergeRollbackService mergeRollbackService;
-    @Mock
-    private com.walpro.autobuilder.core.service.FileService fileService;
+
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path probeRoot;
 
     @Test
     void runCycle_executesEvolutionAndevaluationAdapters_andUpdatesContext() throws Exception {
@@ -114,7 +112,8 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
 
         // If you have an EvaluationExecutionAgent in your refactor, use it here.
         // Replace ctor args with the ones you actually have.
-        lenient().when(compileProbeService.probe(any())).thenReturn(
+        com.walpro.autobuilder.core.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
+        lenient().when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled in test"), null));
         var evalExecAgent = new EvaluationAgent(
                 evaluationHost,
@@ -127,9 +126,7 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
                 evaluationActionRegistrar,
                 goalPlannerService,
                 mutationSnapshotService,
-                compileProbeService,
-                mergeRollbackService,
-                fileService
+                compileProbeService
         );
 
         AdaptiveExecutionEngine engine = new AdaptiveExecutionEngine(
@@ -281,7 +278,8 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
                 new com.walpro.autobuilder.protocol.PromptTokenBudget()
         );
 
-        lenient().when(compileProbeService.probe(any())).thenReturn(
+        com.walpro.autobuilder.core.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
+        lenient().when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled in test"), null));
         EvaluationAgent evalAgent = new EvaluationAgent(
                 evaluationHost,
@@ -294,9 +292,7 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
                 evaluationActionRegistrar,
                 goalPlannerService,
                 mutationSnapshotService,
-                compileProbeService,
-                mergeRollbackService,
-                fileService
+                compileProbeService
         );
 
         ExecutionAgent mergeAgent = mock(ExecutionAgent.class);

@@ -7,7 +7,6 @@ import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeService;
 import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
 import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
-import com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer;
 import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.persistence.FileContentStore;
@@ -264,8 +263,7 @@ class MergeAgentDeletionMergePathTest {
             var errors = mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
             var rollback = new MergeRollbackService();
             var fragmentation = new PackageFragmentationCheck(files);
-            var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation,
-                    new TestDependencyEnsurer(files));
+            var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
             var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(files, snapshots),
                     mock(MergeActionRegistrar.class), goals, build,
                     new BlockerSubgoalInjector(goals, errors, files, classifier), rollback, snapshots,
@@ -306,8 +304,7 @@ class MergeAgentDeletionMergePathTest {
         when(build.isEnabled()).thenReturn(true);
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(files);
-        var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation,
-                new TestDependencyEnsurer(files));
+        var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
         var registrar = mock(MergeActionRegistrar.class);
         var agent = new MergeAgent(files, collector, processor, tracker, registrar, goals, build,
                 new BlockerSubgoalInjector(goals, errors, files, classifier), rollback, snapshots,
@@ -456,8 +453,7 @@ class MergeAgentDeletionMergePathTest {
         });
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(files);
-        var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation,
-                new TestDependencyEnsurer(files));
+        var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
         var processor = mock(MergeProcessor.class);
         var goals = mock(GoalPlannerService.class);
         var errors = mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);

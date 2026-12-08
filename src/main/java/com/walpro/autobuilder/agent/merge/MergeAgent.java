@@ -830,12 +830,6 @@ public class MergeAgent implements ExecutionAgent {
             mutationSnapshotService.markMutationRejected(deferredCycleId);
             return true;
         }
-
-        // COMPILE_OK leaves files on disk — roll back so the actual merge runs against the
-        // original output state and produces normal merge semantics.
-        if (probe.rollbackPoint() != null) {
-            compileProbeService.rollback(probe.rollbackPoint(), context.outputPath());
-        }
         return false;
     }
 

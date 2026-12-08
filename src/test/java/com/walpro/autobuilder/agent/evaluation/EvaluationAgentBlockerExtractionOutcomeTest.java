@@ -56,14 +56,14 @@ class EvaluationAgentBlockerExtractionOutcomeTest {
     @Mock private GoalPlannerService goalPlannerService;
     @Mock private MutationSnapshotService mutationSnapshotService;
     @Mock private CompileProbeService compileProbeService;
-    @Mock private MergeRollbackService mergeRollbackService;
-    @Mock private FileService fileService;
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path probeRoot;
     @Mock private BehaviourLogger behaviourLogger;
 
     private EvaluationAgent agent;
 
     @BeforeEach
     void setUp() {
+        com.walpro.autobuilder.core.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
         agent = new EvaluationAgent(
                 evaluationHost,
                 scoringService,
@@ -75,9 +75,7 @@ class EvaluationAgentBlockerExtractionOutcomeTest {
                 evaluationActionRegistrar,
                 goalPlannerService,
                 mutationSnapshotService,
-                compileProbeService,
-                mergeRollbackService,
-                fileService
+                compileProbeService
         );
         agent.setBehaviourLogger(behaviourLogger);
     }

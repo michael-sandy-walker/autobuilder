@@ -57,8 +57,7 @@ class EvaluationAgentTestProgressTest {
     @Mock private GoalPlannerService goalPlannerService;
     @Mock private MutationSnapshotService mutationSnapshotService;
     @Mock private CompileProbeService compileProbeService;
-    @Mock private MergeRollbackService mergeRollbackService;
-    @Mock private FileService fileService;
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path probeRoot;
     @Mock private TestRunGate testRunGate;
     @Mock private DeclaredTestSuite declared;
 
@@ -71,11 +70,11 @@ class EvaluationAgentTestProgressTest {
 
     @BeforeEach
     void setUp() {
+        com.walpro.autobuilder.core.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
         agent = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.of(), graphFacade, evaluationActionRegistrar,
-                goalPlannerService, mutationSnapshotService, compileProbeService,
-                mergeRollbackService, fileService);
+                goalPlannerService, mutationSnapshotService, compileProbeService);
         agent.setTestRunGate(testRunGate);
         agent.setDeclaredTestSuite(declared);
         lenient().when(testRunGate.isLive()).thenReturn(true);

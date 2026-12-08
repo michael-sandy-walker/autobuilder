@@ -18,7 +18,7 @@ Restamp a line the day you re-check it against its file.
 - `tier_definitions.md` — tier meanings. (reviewed 2026-09-08)
 ## Meta / Process (YOU+ME work, not the product)
 - `meta_process.md` — how YOU+ME divide/sequence/staff work; "Model" = which Claude runs a session; M-H: reviews of Autobuilder's decisions, recommendations, nudges (every session watches: SessionStart hook + `scripts/nudges.py --wait`); a verdict on a draft judges the checker (2026-11-26). (reviewed 2026-11-26)
-- `refactoring_notes.md` -- review findings per class, not a queue; BEFORE changing a class, read its entry and fold in what fits the ticket. (reviewed 2026-12-07)
+- `refactoring_notes.md` -- review findings per class, not a queue; BEFORE changing a class, read its entry and fold in what fits the ticket. (reviewed 2026-12-08)
 ## Project insights
 Direction and orientation:
 - `project_kernel_model_branch.md`: kernel work stays on branch `kernel-model`, nothing to main (2026-12-03); design + review in its docs/. (reviewed 2026-12-07)

@@ -1238,7 +1238,7 @@ public class BootGate {
             return Optional.empty();
         } finally {
             if (process != null && process.isAlive()) {
-                process.destroyForcibly();
+                ProcessTree.destroyForcibly(process);
             }
         }
     }
@@ -1284,7 +1284,7 @@ public class BootGate {
             Thread reader = runOutputReader(process.getInputStream(), out, null);
             Thread errorReader = runOutputReader(process.getErrorStream(), out, err);
             if (!process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
-                process.destroyForcibly();
+                ProcessTree.destroyForcibly(process);
                 reader.join(1000);
                 errorReader.join(1000);
                 synchronized (out) {
@@ -1297,11 +1297,11 @@ public class BootGate {
                 return Optional.of(new Ended(process.exitValue(), out.toString(), null, err.toString()));
             }
         } catch (IOException e) {
-            if (process != null) process.destroyForcibly();
+            if (process != null) ProcessTree.destroyForcibly(process);
             return Optional.of(new Ended(null, null, "NOT_STARTED"));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            if (process != null) process.destroyForcibly();
+            if (process != null) ProcessTree.destroyForcibly(process);
             return Optional.of(new Ended(null, null, "INTERRUPTED"));
         }
     }
@@ -1376,14 +1376,7 @@ public class BootGate {
 
         /** Ends the process at once and removes the services started for it. */
         void stop() {
-            if (process.isAlive()) {
-                process.destroyForcibly();
-                try {
-                    process.waitFor(5, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-            }
+            if (process.isAlive()) ProcessTree.destroyForcibly(process);
             services.close();
         }
     }
@@ -1523,13 +1516,7 @@ public class BootGate {
 
         @Override
         public void close() {
-            process.destroy();
-            try {
-                if (!process.waitFor(10, TimeUnit.SECONDS)) process.destroyForcibly();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                process.destroyForcibly();
-            }
+            ProcessTree.stop(process, 10_000);
             try {
                 services.close();
             } catch (Exception e) {

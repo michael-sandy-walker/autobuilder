@@ -199,7 +199,7 @@ public class BuildExecutor {
 
             boolean finished = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS);
             if (!finished) {
-                process.destroyForcibly();
+                ProcessTree.destroyForcibly(process);
                 outputCapture.join(1000);
                 long elapsed = System.currentTimeMillis() - start;
                 String tail = stderrWindow.render();
@@ -221,7 +221,7 @@ public class BuildExecutor {
                 Thread.currentThread().interrupt();
             }
             if (process != null && process.isAlive()) {
-                process.destroyForcibly();
+                ProcessTree.destroyForcibly(process);
             }
             long elapsed = System.currentTimeMillis() - start;
             log.warn("BuildExecutor: invocation failed: {}", e.getMessage());

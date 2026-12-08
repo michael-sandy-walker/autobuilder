@@ -233,4 +233,64 @@ class BuildExecutorTest {
         assertThat(executor.executeIn(tree.toString(), "c1", "test -f marker.txt").result())
                 .isEqualTo(BuildResult.COMPILE_OK);
     }
+
+    // -- T4-MI slice 4: a stopped build leaves nothing running -----------------------------------------------------
+
+    /** A build that starts a child of its own and waits on another: the shape of a build tool forking test JVMs. */
+    private static void processTree(Path dir, String marker) throws Exception {
+        java.nio.file.Files.writeString(dir.resolve("tree.sh"), "sleep " + marker + " &\nsleep " + marker + "\n");
+    }
+
+    /** The processes still running a {@code sleep <marker>} -- anything a stopped build left behind. */
+    private static List<ProcessHandle> leftOver(String marker) {
+        return ProcessHandle.allProcesses()
+                .filter(ProcessHandle::isAlive)
+                .filter(p -> p.info().arguments().map(a -> List.of(a).contains(marker)).orElse(false))
+                .toList();
+    }
+
+    private static void awaitNone(String marker) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 5_000;
+        while (!leftOver(marker).isEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(50);
+    }
+
+    @Test
+    void aBuildPastItsTimeout_isStoppedWithEveryProcessItStarted(@TempDir Path tree) throws Exception {
+        String marker = "4711";
+        processTree(tree, marker);
+        BuildExecutor executor = new BuildExecutor(true, "sh tree.sh", 1_000, null);
+
+        long start = System.currentTimeMillis();
+        BuildOutcome outcome = executor.executeIn(tree.toString(), "c1", null);
+
+        assertThat(outcome.result()).isEqualTo(BuildResult.TIMEOUT);
+        assertThat(System.currentTimeMillis() - start).isLessThan(10_000);
+        awaitNone(marker);
+        assertThat(leftOver(marker)).as("processes the timed-out build started").isEmpty();
+    }
+
+    @Test
+    void aBuildWhoseCallerIsInterrupted_endsAtOnce_withEveryProcessItStarted(@TempDir Path tree) throws Exception {
+        String marker = "4712";
+        processTree(tree, marker);
+        BuildExecutor executor = new BuildExecutor(true, "sh tree.sh", 60_000, null);
+        var outcome = new java.util.concurrent.atomic.AtomicReference<BuildOutcome>();
+        var stillInterrupted = new java.util.concurrent.atomic.AtomicBoolean();
+        Thread caller = new Thread(() -> {
+            outcome.set(executor.executeIn(tree.toString(), "c1", null));
+            stillInterrupted.set(Thread.currentThread().isInterrupted());
+        });
+
+        caller.start();
+        long deadline = System.currentTimeMillis() + 5_000;
+        while (leftOver(marker).size() < 2 && System.currentTimeMillis() < deadline) Thread.sleep(20);
+        caller.interrupt();
+        caller.join(10_000);
+
+        assertThat(caller.isAlive()).as("the build returns when its caller is interrupted").isFalse();
+        assertThat(outcome.get().result()).isEqualTo(BuildResult.SKIPPED);
+        assertThat(stillInterrupted.get()).as("the interrupt is kept for the caller").isTrue();
+        awaitNone(marker);
+        assertThat(leftOver(marker)).as("processes the cancelled build started").isEmpty();
+    }
 }

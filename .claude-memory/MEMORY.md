@@ -9,7 +9,7 @@ Restamp a line the day you re-check it against its file.
 - The product queue (WHAT gets built): `.claude-memory/roadmap.md` (or `python3 scripts/next_work.py`); `roadmap-overview.md` = thin index, `tier_definitions.md` = tiers.
 - The development-process axis (HOW a session picks, proves, hands off): `.claude-memory/meta_process.md` (`M-` history; all of it since `.planning/` was cut 2026-09-08).
 ## Project and key facts
-- Spring Boot 3.3 / Java 21 loop evolving a target (`file.base-path`) toward a goal with LLMs; Neo4j graph, H2 JPA. `AutobuilderService` → `CycleExecutor` → `AdaptiveExecutionEngine` → 5 agents → `GoalPlannerService` + graph
+- Spring Boot 3.3 / Java 21 loop evolving a target (`file.base-path`) toward a goal with LLMs; Neo4j graph, H2 JPA. `AutobuilderService` → `CycleExecutor` → `AdaptiveExecutionEngine` → 4 agents → `GoalPlannerService` + graph
 - Build `mvn clean install`, test `mvn test -Dtest=C#m`; targets `data/<name>/`, runs pick by `PREFLIGHT_TARGET=x`; goal stack `meta/GoalStack.json`; profiles `test`, `dev-local`, `dev-auto`, `fast`
 - **`.claude-memory/` IS the loading memory** — checkout/branch/cherry-pick touching it mutates live memory; commit first. Tiers T1 correctness .. T6 harness
 ## Roadmap
@@ -90,7 +90,7 @@ How to work:
 - `feedback_process_apart_from_product.md`: how we work lives in meta_process.md + process/, never src/ or tickets. (reviewed 2026-09-27)
 - `feedback_tickets_direct_loop_as_toy_cases.md`: implement tickets directly; loop measured on VERSIONED toy cases. (reviewed 2026-09-27)
 - `feedback_design_for_the_class_not_the_case.md`: enumerate abstract kinds, one pipeline + adapters; toy cases only measure; offer name SETS. (reviewed 2026-11-09)
-- `feedback_switch_off_before_deleting_a_role.md`: "delete the role" is not removing its signals/engine rules/prompt blocks; offer the switch-off first, confirm the extent (2026-12-07). (reviewed 2026-12-07)
+- `feedback_switch_off_before_deleting_a_role.md`: "delete the role" is not removing its signals/engine rules/prompt blocks; ask the extent first (2026-12-07: switched off; 2026-12-09: "everything it touches" -- the analysis role is gone). (reviewed 2026-12-09)
 - `feedback_when_a_guard_needs_a_guard_simplify.md`: a guard for a guard = propose the simpler cut (mostly deletion); twice in T4-EK. (reviewed 2026-11-10)
 - `feedback_local_means_no_call_cost.md`: token cost is free; wall-clock, context and memory are not. (reviewed 2026-09-27)
 - `feedback_never_edit_a_running_script.md`: never edit preflight.sh or its inputs mid-run (git ops count). (reviewed 2026-09-24)

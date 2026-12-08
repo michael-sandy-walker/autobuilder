@@ -11,7 +11,14 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-08 (Opus 5.5, session of 2026-12-08 evening) -- T4-ME CLOSED; T4-MH: JOURNAL-ONLY MERGE SELECTION, UNSTAGED WRITERS RETIRED -- START HERE
+## 2026-12-09 (Opus 5.5, session of 2026-12-08/09) -- T4-MH CLOSED (IMPORTS FENCED, FIELD-HELD); SWITCH REMOVED; ANALYSIS ROLE REMOVED -- START HERE
+
+- **Branch `kernel-model`.** Code head `716a1fd9`. Last full suite: 4,991 tests, 0 failures, 32 skipped. No run live.
+- **T4-MH slice 16 (`a67aabc5`, user: option 1):** imports publish through the fence as gate `project-import` (no build; the operator's keep decides). Field check preflight `2026-12-08_21-56-29` (firestarter, 40 min): shelfkit in + cancelled, clitarget kept, all VERIFIED, journal = disk. Run itself 14/23 at deadline from a parent-less pom (`-parameters` missing) -> **T2-FS filed** (the response body naming the cause never reaches the loop). **T4-MH CLOSED** (user: "close it"); second artifact type moved unchanged to **T4-MQ (deferred)** (user: "Keep the DoD").
+- **`716a1fd9` (user: "Remove the switch for good" + "Also, remove the analysis role" / "Everything it touches"):** `fenced-publication-enabled` and every direct-write fallback gone (incl. `LegacyJournalPublication`, TestRunGate's live run); analysis agent, protocol, signals, context fields, rules, budget, prompt blocks gone. Notes on T4-MN and T4-ME. `CLAUDE.md` edited locally (it is gitignored).
+- **NEXT (open):** no field run yet on `716a1fd9` (both removals change the live loop: analysis was off by default, but the build-block ordering, the gates' role sets and the test gate's run path changed) -- a short firestarter run needs the user's go. T2-FS (status-only runtime failures). Field watches: T1-HV, T2-FQ, T1-HQ/T1-HR. Run tickets: T1-HX, T1-HO.
+
+## 2026-12-08 (Opus 5.5, session of 2026-12-08 evening) -- T4-ME CLOSED; T4-MH: JOURNAL-ONLY MERGE SELECTION, UNSTAGED WRITERS RETIRED
 
 - **Branch `kernel-model`.** Code head `a67aabc5`. Last full suite: 5,065 tests, 0 failures, 32 skipped. No run live.
 - **`498880f3` (user: "Go"):** the project journal is the merge's only selection; the `meta.json` scan, the T1-EH deferred re-probe and `CycleExecutor.legacyMergeRequested` are gone. Fixed beside it: a fragmentation-refused candidate is rejected in the journal (was re-selected every merge). Tests on a real journal via `JournalCandidateFixture`.

@@ -292,10 +292,17 @@ public class LegacyEvaluationObserver {
             requiredCriteria = List.copyOf(requiredCriteria);
         }
 
+        /**
+         * The candidate packaged as it is, launched, served and had nothing refuted -- the claim a boot-gate item makes.
+         * T4-MG (2026-12-08, at the user's word): every required criterion observed passing is no longer demanded. Some
+         * can never be observed (shapes no probe can ask, criteria mis-read from the specification), so a fix for a
+         * boot-gate item could never be accepted through its gate: cycle-1796737681730 packaged clean, served, refuted
+         * nothing, observed 16 of 23 and was refused. A criterion a look did judge and found wrong still refutes the
+         * launch ({@code servesCleanly}). {@code requiredCriteria} stays in the record as what was asked.
+         */
         public boolean passed() {
             return packaging.buildResult() == BuildResult.COMPILE_OK && packaging.blocker().isEmpty()
-                    && !packaging.repairedInput() && launch.servesCleanly()
-                    && launch.criteriaObservedPassing().containsAll(requiredCriteria);
+                    && !packaging.repairedInput() && launch.servesCleanly();
         }
     }
 

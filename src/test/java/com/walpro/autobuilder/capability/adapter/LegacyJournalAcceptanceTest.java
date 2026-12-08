@@ -399,8 +399,10 @@ class LegacyJournalAcceptanceTest {
                 new com.walpro.autobuilder.core.build.PackageGate.PackageObservation(
                         BuildResult.COMPILE_OK, java.util.Optional.empty(), false),
                 new com.walpro.autobuilder.core.build.BootGate.BootObservation(
-                        true, passes ? List.of("ledger serves") : List.of(), List.of(), 1, java.util.Optional.empty()),
-                List.of("ledger serves")) : null;
+                        true, passes ? List.of("ledger serves") : List.of(), List.of(), 1,
+                        passes ? java.util.Optional.empty() : java.util.Optional.of(new com.walpro.autobuilder.goal.ClaimRefutation(
+                                "the ledger does not answer", List.of("ledger serves")))),
+                List.of("ledger serves", "a criterion no probe can ask")) : null;
         var suite = gate.equals("test-gate") ? new com.walpro.autobuilder.core.build.TestRunGate.CandidateSuite(
                 original.build(), java.util.Optional.of(new com.walpro.autobuilder.core.build.TestRunReport(
                         1, 0, 0, passes ? 0 : 1, List.of(), Map.of())), java.util.Optional.empty(), java.util.Set.of(),

@@ -16,7 +16,8 @@
 
 ---
 
-## Tier 1 — Correctness (187)
+## Tier 1 — Correctness (188)
+- [>] `T1-HS` -- the evaluator mostly scores a candidate without the current subgoal's acceptance criteria (after the T4-M refactoring)
 - [~] `T1-HR` -- a replan the goal service triggers mid-cycle renders the context the cycle began with
 - [~] `T1-HQ` -- after the planner fulfils the current subgoal it nests the response's new subgoals under it, and T4-FK re-opens it
 - [ ] `T1-HO` -- after a merge, open items it may have satisfied stay ACTIVE until each becomes current (investigate first)

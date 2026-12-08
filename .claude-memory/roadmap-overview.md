@@ -211,7 +211,7 @@
 
 ## Tier 2 — Steering quality (141)
 - [x] `T2-FR` -- The mutation heuristic vetoes a package MOVE of the Spring Boot entry point as a CRITICAL "Core entry point deletion", because it only sees the old path in the deleted set and never checks that the same class was re-added at a new path.; filed 2026-12-07 by Autobuilder, not yet reviewed
-- [~] `T2-FP` -- every spec route answers 404 and the boot gate judges each criterion alone; one shared failure never stated as one
+- [x] `T2-FP` -- every spec route answers 404 and the boot gate judges each criterion alone; one shared failure never stated as one
 - [ ] `T2-FQ` -- after the fix and a clean gate the planner adopted the obsolete fix and spec rules returned as subgoals (run grew at 23/23)
 
 - [r] `T2-FO` -- Loop ignores explicit 'in-memory' requirement, creating unresolvable Spring Bean dependencies; filed 2026-11-22 by Autobuilder, not yet reviewed

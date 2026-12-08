@@ -11,7 +11,15 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-08 (Opus 5.5, session of 2026-12-08 morning) -- T4-MI AND T4-MG CLOSED; T1-HU, T2-FP CLOSED; T1-HV, T2-FQ BUILT (FIELD WATCH) -- START HERE
+## 2026-12-08 (Opus 5.5, session of 2026-12-08 evening) -- T4-ME CLOSED; T4-MH: JOURNAL-ONLY MERGE SELECTION, UNSTAGED WRITERS RETIRED -- START HERE
+
+- **Branch `kernel-model`.** Code head `68fa56d9`. Last full suite: 5,065 tests, 0 failures, 32 skipped. No run live.
+- **`498880f3` (user: "Go"):** the project journal is the merge's only selection; the `meta.json` scan, the T1-EH deferred re-probe and `CycleExecutor.legacyMergeRequested` are gone. Fixed beside it: a fragmentation-refused candidate is rejected in the journal (was re-selected every merge). Tests on a real journal via `JournalCandidateFixture`.
+- **T4-ME CLOSED (`893c00c8`):** merge role closed; analysis out of scope at the user's word ("But analysis is not relevant, anymore") -- code and signals stay, off.
+- **`68fa56d9`:** the closure's test-dependency fix and the derived-test restoration reach a tree only staged; the direct writers into `output/` and the `stageMerges` / `stageRestoration` switches removed.
+- **NEXT (open):** a short firestarter field run on `68fa56d9` (no field check yet of either change; asked the user, not started). T4-MH still: typed artifact handlers, imports through integration, a second artifact type. Field watches: T1-HV, T2-FQ, T1-HQ/T1-HR. Run tickets: T1-HX (replay), T1-HO (investigate).
+
+## 2026-12-08 (Opus 5.5, session of 2026-12-08 morning) -- T4-MI AND T4-MG CLOSED; T1-HU, T2-FP CLOSED; T1-HV, T2-FQ BUILT (FIELD WATCH)
 
 - **Branch `kernel-model`.** Code head `2ff25f5e`. Last full suite: 5,083 tests, 0 failures, 32 skipped. No run live.
 - **T4-MI before T4-MG:** T4-MG depends on T4-MI. The trace (compile, test, package, boot; two routes -- evaluation in a workspace copy, closure/self-check on the published tree for package and boot) and the proposed slice order are on the ticket (notes `124593f9`).

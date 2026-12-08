@@ -20,7 +20,8 @@ metadata:
 - **Field runs on `b55fb2b9` (slices 1-2):** `2026-12-08_13-40-31` deadline 12/23 -- Spring Boot assembled library by library (`spring-web`, no server), the app exited for 17 min, the model's two starter-web poms rejected for "Source option 5" (seen before in 23/23 runs); `2026-12-08_14-37-45` 23/23 at 10 min, then the deadline: T1-HV (a criterion naming a concrete id is refused as unmapped; also ended 11-04 and 11-05 runs). No sign of the slices in either (22 + workspace probes, no staging errors; T2-FP had no opportunity). Autobuilder filed T1-HU (unreviewed) from run 1.
 - **Slice 3 not built:** the closure route's package/boot writes only `target/`, which the fence ignores; moving it to a copy would stale three readers of the published archive; nothing reads the attribution yet. Recommended to fold into T4-MG; the user's answer is pending.
 - **Then (user: "Fold slice 3 into T4-MG, then fix T1-HV"):** slice 3 recorded on T4-MG (`997403f7`); T1-HV built (`c21e22fa`, `[~]` until a field run meets a concrete-id criterion). Suite 5,067 / 0 / 32.
-- **NEXT:** T4-MI slice 4 (build runner cancellation/cleanup tests), then T4-MI closes and T4-MG starts. Review Autobuilder's T1-HU (unreviewed). A field run would watch T1-HV and T2-FP. Older: T1-HO, T1-HQ/T1-HR watches, T2-FQ (T4-MG's case).
+- **Slice 4 built (`dcfe72bb`):** `ProcessTree` -- a timed-out or cancelled build, and the boot gate's launches, now end every process they started (the old code left the children running). Suite 5,069 / 0 / 32.
+- **NEXT:** the user's word on closing T4-MI (DoD reading on the ticket; typed tool ports not built, no second implementation); then T4-MG. Review Autobuilder's T1-HU (unreviewed). A field run would watch T1-HV and T2-FP. Older: T1-HO, T1-HQ/T1-HR watches, T2-FQ (T4-MG's case).
 
 ## 2026-12-08 (Opus 5.5, session of 2026-12-08 night) -- T4-ME: FOUR ROLES CLOSED, MERGE SYNTHESIS TYPED; T4-MH: MERGE'S DIRECT WRITER RETIRED, T1-HL CLOSED
 

@@ -11,7 +11,16 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-07 (Opus 5.5, second session of 2026-12-07) -- T4-ME EVOLUTION ROLE CLOSED (built-in is an installed provider, field run held); RUN TICKETS T1-HL/T2-FP/T2-FQ/T2-FR OPEN -- START HERE
+## 2026-12-08 (Opus 5.5, session of 2026-12-07/08) -- ANALYSIS OFF BY DEFAULT; SIX RUN FAULTS FIXED; FIRESTARTER GOAL_FULFILLED 23/23 IN 14 MIN -- START HERE
+
+- **Branch `kernel-model`.** Code head `39d2a770` (+ notes). Last full suite: 5,092 tests, 0 failures, 32 skipped. No run live.
+- **Analysis:** the user asked whether it is useful; `scripts/analysis_followup_report.py` over 637 archived runs: 62% of its 1,978 injected subgoals SUBSUMED, findings named files evolution already touched (300 of 10,572 new). Whole-run A/B stopped (most runs never execute analysis). A full deletion of the role was started and DISCARDED at the user's word ("far too invasive ... the signals get removed") -> `autobuilder.analysis.enabled: false` by default, code and signals kept ([[feedback-switch-off-before-deleting-a-role]]). T4-ME analysis migration and its plumbing fixes wait unless it is switched back on.
+- **Run faults fixed tonight (each with a test failing on the old code):** T1-HM entry-point scans read the starting tree (closed); T1-HN journal refused a boot-gate item the gate showed fixed (closed); T1-HP compile-fix rules read `output/` while the probe compiles in a workspace (`bd7f64d2`/`af17b681` regression -- the user: "Before the kernel-model work, there was not such a big problem") (closed); T2-FR a move counted as a deletion, widened to any file (closed); T1-HQ new subgoals nested under a subgoal the planner had just fulfilled, T1-HR a mid-cycle replan rendered the cycle's starting context (both `[~]`, no field opportunity yet). T1-HO filed, investigate first.
+- **Field run `2026-12-08_00-56-22`** (firestarter v3, analysis off, `39d2a770`): GOAL_FULFILLED at 14 min, smoke 23/23 (preserved 23/23), Spring Boot added from the local repository while the remote index failed.
+- **Watch:** the remote Maven index fails often (2.5 s timeout); the local repository is now the working route.
+- **NEXT:** the user chooses: T1-HO (investigate), the older run tickets (T1-HL, T2-FP, T2-FQ), or back to T4-ME (next role after evolution).
+
+## 2026-12-07 (Opus 5.5, second session of 2026-12-07) -- T4-ME EVOLUTION ROLE CLOSED (built-in is an installed provider, field run held); RUN TICKETS T1-HL/T2-FP/T2-FQ/T2-FR OPEN
 
 - **Branch `kernel-model`.** Code head `a01376c8`. Last full suite: 5,081 tests, 0 failures, 32 skipped. No run live.
 - **Built (T4-ME, evolution role):** `c20cac18` a repaired candidate is the repair's own proposal (author `compile-repair`, parent attempt = the original's); `3289b0d7` problem keywords print sorted (prompts differed between JVMs) + `EvolutionPromptCorpusCheck`; `2a9ab7a7` contract v2 with evidence sections, `EvolutionLLMAdapter` split into `EvolutionBriefing` (host) and `BuiltInEvolution` (provider), prompts byte-identical over 1,598 comparisons.

@@ -46,7 +46,7 @@ import static org.mockito.Mockito.verify;
 @ExtendWith(MockitoExtension.class)
 class EvaluationAgentBlockerExtractionOutcomeTest {
 
-    @Mock private EvaluationLLMAdapter evaluationAdapter;
+    @Mock private EvaluationHost evaluationHost;
     @Mock private com.walpro.autobuilder.agent.evaluation.score.ScoringService scoringService;
     @Mock private EvaluationInterpreter evaluationInterpreter;
     @Mock private ProblemDetector problemDetector;
@@ -65,7 +65,7 @@ class EvaluationAgentBlockerExtractionOutcomeTest {
     @BeforeEach
     void setUp() {
         agent = new EvaluationAgent(
-                evaluationAdapter,
+                evaluationHost,
                 scoringService,
                 evaluationInterpreter,
                 problemDetector,

@@ -54,7 +54,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class EvaluationAgentStructuralEscalationTest {
 
-    @Mock private EvaluationLLMAdapter evaluationAdapter;
+    @Mock private EvaluationHost evaluationHost;
     @Mock(answer = org.mockito.Answers.RETURNS_DEEP_STUBS) private ScoringService scoringService;
     @Mock private EvaluationInterpreter evaluationInterpreter;
     @Mock private ProblemDetector problemDetector;
@@ -81,7 +81,7 @@ class EvaluationAgentStructuralEscalationTest {
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled in test"), null));
 
         agent = new EvaluationAgent(
-                evaluationAdapter, scoringService, evaluationInterpreter, problemDetector,
+                evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.<EvaluationHeuristic>of(), graphFacade,
                 evaluationActionRegistrar, goalPlannerService, mutationSnapshotService,
                 compileProbeService, mergeRollbackService, fileService);
@@ -111,7 +111,7 @@ class EvaluationAgentStructuralEscalationTest {
 
         EvaluationOutcome rejected = new EvaluationOutcome(0.4, MutationAcceptanceState.REJECTED,
                 GoalProgressState.STAGNATING, rationale, null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(rejected, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(rejected, List.of()));
         when(heuristicNegotiator.negotiate(any(), any(), any()))
                 .thenReturn(new NegotiationResult(rejected, List.of(finding), List.of(finding)));
 
@@ -207,7 +207,7 @@ class EvaluationAgentStructuralEscalationTest {
 
         EvaluationOutcome rejected = new EvaluationOutcome(0.4, MutationAcceptanceState.REJECTED,
                 GoalProgressState.STAGNATING, "score regressed", null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(rejected, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(rejected, List.of()));
         when(heuristicNegotiator.negotiate(any(), any(), any()))
                 .thenReturn(new NegotiationResult(rejected, List.of(plain), List.of(plain)));
 

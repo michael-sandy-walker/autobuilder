@@ -47,7 +47,7 @@ import static org.mockito.Mockito.lenient;
 @ExtendWith(MockitoExtension.class)
 class EvaluationAgentTestProgressTest {
 
-    @Mock private EvaluationLLMAdapter evaluationAdapter;
+    @Mock private EvaluationHost evaluationHost;
     @Mock private ScoringService scoringService;
     @Mock private EvaluationInterpreter evaluationInterpreter;
     @Mock private ProblemDetector problemDetector;
@@ -72,7 +72,7 @@ class EvaluationAgentTestProgressTest {
     @BeforeEach
     void setUp() {
         agent = new EvaluationAgent(
-                evaluationAdapter, scoringService, evaluationInterpreter, problemDetector,
+                evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.of(), graphFacade, evaluationActionRegistrar,
                 goalPlannerService, mutationSnapshotService, compileProbeService,
                 mergeRollbackService, fileService);

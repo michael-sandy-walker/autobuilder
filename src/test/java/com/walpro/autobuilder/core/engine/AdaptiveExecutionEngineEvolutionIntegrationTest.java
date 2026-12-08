@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.engine;
 
 import com.walpro.autobuilder.agent.evaluation.EvaluationAgent;
 import com.walpro.autobuilder.agent.evaluation.EvaluationInterpreter;
-import com.walpro.autobuilder.agent.evaluation.EvaluationLLMAdapter;
+import com.walpro.autobuilder.agent.evaluation.EvaluationHost;
 import com.walpro.autobuilder.agent.evaluation.ParsedEvaluation;
 import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
 import com.walpro.autobuilder.agent.evaluation.score.ScoringService;
@@ -62,7 +62,7 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
     @Mock private ProjectDiffService projectDiffService;
     @Mock private EvolutionGraphService evolutionGraphService;
 
-    @Mock private EvaluationLLMAdapter evaluationAdapter;
+    @Mock private EvaluationHost evaluationHost;
 
     @Mock(answer = Answers.RETURNS_DEEP_STUBS)
     private ScoringService scoringService;
@@ -117,7 +117,7 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
         lenient().when(compileProbeService.probe(any())).thenReturn(
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled in test"), null));
         var evalExecAgent = new EvaluationAgent(
-                evaluationAdapter,
+                evaluationHost,
                 scoringService,
                 evaluationInterpreter,
                 problemDetector,
@@ -188,7 +188,7 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
                 "Looks good.",
                 null
         );
-        when(evaluationAdapter.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(evalOutcome, java.util.List.of()));
+        when(evaluationHost.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(evalOutcome, java.util.List.of()));
 
         when(heuristicNegotiator.negotiate(any(CycleContextData.class), any(EvaluationOutcome.class), any()))
                 .thenAnswer(inv -> new NegotiationResult(inv.getArgument(1, EvaluationOutcome.class), List.of(), List.of()));
@@ -214,7 +214,7 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
 
         // --- assert: both subsystems were invoked ----------------------------------
         assertThat(script.times(false)).isPositive();
-        verify(evaluationAdapter, atLeastOnce()).evaluate(any(CycleContextData.class));
+        verify(evaluationHost, atLeastOnce()).evaluate(any(CycleContextData.class));
 
         assertThat(result).isNotNull();
         assertThat(result.evolutionOutcome()).isEqualTo(evolutionOutcome);
@@ -284,7 +284,7 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
         lenient().when(compileProbeService.probe(any())).thenReturn(
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled in test"), null));
         EvaluationAgent evalAgent = new EvaluationAgent(
-                evaluationAdapter,
+                evaluationHost,
                 scoringService,
                 evaluationInterpreter,
                 problemDetector,
@@ -341,7 +341,7 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
 
         EvaluationOutcome evalOutcome = new EvaluationOutcome(
                 0.85, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "ok", null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(evalOutcome, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(evalOutcome, List.of()));
         when(heuristicNegotiator.negotiate(any(), any(), any()))
                 .thenAnswer(inv -> new NegotiationResult(inv.getArgument(1, EvaluationOutcome.class), List.of(), List.of()));
         EvaluationInterpreter.InterpretationResult interp = mock(EvaluationInterpreter.InterpretationResult.class);

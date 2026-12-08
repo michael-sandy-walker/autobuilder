@@ -49,7 +49,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class EvaluationAgentRepeatRefusalTest {
 
-    @Mock private EvaluationLLMAdapter evaluationAdapter;
+    @Mock private EvaluationHost evaluationHost;
     @Mock(answer = org.mockito.Answers.RETURNS_DEEP_STUBS) private ScoringService scoringService;
     @Mock private EvaluationInterpreter evaluationInterpreter;
     @Mock private ProblemDetector problemDetector;
@@ -84,7 +84,7 @@ class EvaluationAgentRepeatRefusalTest {
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled in test"), null));
 
         agent = new EvaluationAgent(
-                evaluationAdapter, scoringService, evaluationInterpreter, problemDetector,
+                evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.<EvaluationHeuristic>of(), graphFacade,
                 evaluationActionRegistrar, goalPlannerService, mutationSnapshotService,
                 compileProbeService, mergeRollbackService, fileService);
@@ -110,7 +110,7 @@ class EvaluationAgentRepeatRefusalTest {
     private void evaluatorRejects() {
         EvaluationOutcome rejected = new EvaluationOutcome(0.1, MutationAcceptanceState.REJECTED,
                 GoalProgressState.STAGNATING, REASON, null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(rejected, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(rejected, List.of()));
         when(heuristicNegotiator.negotiate(any(), any(), any()))
                 .thenReturn(new NegotiationResult(rejected, List.of(), List.of()));
         interpretationSays(MutationAcceptanceState.REJECTED, GoalProgressState.STAGNATING);
@@ -139,7 +139,7 @@ class EvaluationAgentRepeatRefusalTest {
         CycleContextData out = agent.execute(contextProposing(FP));   // the same bytes again
 
         verify(compileProbeService, times(1)).probe(any());     // the first pass only
-        verify(evaluationAdapter, times(1)).evaluate(any());
+        verify(evaluationHost, times(1)).evaluate(any());
         assertThat(out.mutationState()).isEqualTo(MutationAcceptanceState.REJECTED);
     }
 
@@ -182,7 +182,7 @@ class EvaluationAgentRepeatRefusalTest {
     void anAcceptedProposalLeavesNoVerdictToRepeatAgainst() {
         EvaluationOutcome accepted = new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED,
                 GoalProgressState.PROGRESSING, "ok", null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(accepted, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(accepted, List.of()));
         when(heuristicNegotiator.negotiate(any(), any(), any()))
                 .thenReturn(new NegotiationResult(accepted, List.of(), List.of()));
         interpretationSays(MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING);
@@ -260,7 +260,7 @@ class EvaluationAgentRepeatRefusalTest {
     @Test
     void withoutTheLedgerTheAgentBehavesExactlyAsBefore() {
         EvaluationAgent noLedger = new EvaluationAgent(
-                evaluationAdapter, scoringService, evaluationInterpreter, problemDetector,
+                evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.<EvaluationHeuristic>of(), graphFacade,
                 evaluationActionRegistrar, goalPlannerService, mutationSnapshotService,
                 compileProbeService, mergeRollbackService, fileService);

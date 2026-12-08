@@ -42,7 +42,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class EvaluationAgentTest {
 
-    @Mock private EvaluationLLMAdapter evaluationAdapter;
+    @Mock private EvaluationHost evaluationHost;
     @Mock(answer = org.mockito.Answers.RETURNS_DEEP_STUBS) private ScoringService scoringService;
     @Mock private EvaluationInterpreter evaluationInterpreter;
     @Mock private ProblemDetector problemDetector;
@@ -67,7 +67,7 @@ class EvaluationAgentTest {
 
     private EvaluationAgent newAgent(List<EvaluationHeuristic> heuristics) {
         return new EvaluationAgent(
-                evaluationAdapter,
+                evaluationHost,
                 scoringService,
                 evaluationInterpreter,
                 problemDetector,
@@ -112,7 +112,7 @@ class EvaluationAgentTest {
                 null
         );
 
-        when(evaluationAdapter.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(raw, List.of()));
+        when(evaluationHost.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(raw, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
 
         // negotiation returns final outcome (often equals raw)
@@ -155,7 +155,7 @@ class EvaluationAgentTest {
 
         assertThat(result).isSameAs(ctx);
         verify(scoringService, never()).computeScores(any(), any(), anyMap(), anyMap(), anySet());
-        verify(evaluationAdapter, never()).evaluate(any());
+        verify(evaluationHost, never()).evaluate(any());
     }
 
     @Test
@@ -181,7 +181,7 @@ class EvaluationAgentTest {
         CycleContextData result = agent.execute(ctx);
 
         assertThat(result.lastEvaluatedEvolutionFingerprint()).isEqualTo("fp-identical-rewrite");
-        verify(evaluationAdapter, never()).evaluate(any());
+        verify(evaluationHost, never()).evaluate(any());
     }
 
     @Test
@@ -206,7 +206,7 @@ class EvaluationAgentTest {
 
         EvaluationOutcome raw = new EvaluationOutcome(
                 0.7, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "ok", null);
-        when(evaluationAdapter.evaluate(any(CycleContextData.class)))
+        when(evaluationHost.evaluate(any(CycleContextData.class)))
                 .thenReturn(new ParsedEvaluation(raw, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
@@ -217,7 +217,7 @@ class EvaluationAgentTest {
 
         agent.execute(ctx);
 
-        verify(evaluationAdapter).evaluate(any(CycleContextData.class));
+        verify(evaluationHost).evaluate(any(CycleContextData.class));
     }
 
     @Test
@@ -237,7 +237,7 @@ class EvaluationAgentTest {
                 null
         );
 
-        when(evaluationAdapter.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(raw, List.of()));
+        when(evaluationHost.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(raw, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(raw), anyList())).thenReturn(new NegotiationResult(raw, List.of(), List.of()));
 
@@ -276,7 +276,7 @@ class EvaluationAgentTest {
         );
 
         List<String> assessments = List.of("[1] \u2713 criterion one", "[2] \u2717 criterion two \u2014 not done");
-        when(evaluationAdapter.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(raw, assessments));
+        when(evaluationHost.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(raw, assessments));
         when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(raw), anyList())).thenReturn(new NegotiationResult(raw, List.of(), List.of()));
 
@@ -302,7 +302,7 @@ class EvaluationAgentTest {
         EvaluationOutcome raw = new EvaluationOutcome(
                 0.4, MutationAcceptanceState.REJECTED, GoalProgressState.PROGRESSING, "rejected", null);
 
-        when(evaluationAdapter.evaluate(any(CycleContextData.class)))
+        when(evaluationHost.evaluate(any(CycleContextData.class)))
                 .thenReturn(new ParsedEvaluation(raw, List.of())); // LLM omits CriteriaCheck
         when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
@@ -334,7 +334,7 @@ class EvaluationAgentTest {
                 GoalProgressState.PROGRESSING, "partial", null);
 
         List<String> assessments = List.of("[1] \u2717 criterion one \u2014 regressed", "[2] \u2713 criterion two");
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(raw, assessments));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(raw, assessments));
         when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
                 .thenReturn(new NegotiationResult(raw, List.of(), List.of()));
@@ -361,7 +361,7 @@ class EvaluationAgentTest {
                 GoalProgressState.PROGRESSING, "ok", null);
 
         List<String> assessments = List.of("[1] \u2713 criterion one", "[2] \u2717 criterion two \u2014 missing");
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(raw, assessments));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(raw, assessments));
         when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
                 .thenReturn(new NegotiationResult(raw, List.of(), List.of()));
@@ -391,7 +391,7 @@ class EvaluationAgentTest {
                 GoalProgressState.PROGRESSING, "partial", null);
 
         List<String> assessments = List.of("[1] \u2713 criterion one", "[2] \u2717 criterion two \u2014 missing");
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(raw, assessments));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(raw, assessments));
         when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
                 .thenReturn(new NegotiationResult(raw, List.of(), List.of()));
@@ -430,7 +430,7 @@ class EvaluationAgentTest {
                 null
         );
 
-        when(evaluationAdapter.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(raw, List.of()));
+        when(evaluationHost.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(raw, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(raw), anyList())).thenReturn(new NegotiationResult(negotiated, List.of(), List.of()));
 
@@ -463,7 +463,7 @@ class EvaluationAgentTest {
         EvaluationOutcome negotiated = new EvaluationOutcome(
                 0.88, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "final", null);
 
-        when(evaluationAdapter.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(raw, List.of()));
+        when(evaluationHost.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(raw, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
                 .thenReturn(new NegotiationResult(negotiated, List.of(), List.of()));
@@ -527,7 +527,7 @@ class EvaluationAgentTest {
 
         var accepted = new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED,
                 GoalProgressState.PROGRESSING, "accepted", null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(accepted, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(accepted, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(accepted), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(accepted), anyList()))
                 .thenReturn(new NegotiationResult(accepted, List.of(), List.of()));
@@ -562,7 +562,7 @@ class EvaluationAgentTest {
         EvaluationOutcome negotiated = new EvaluationOutcome(
                 0.4, MutationAcceptanceState.REJECTED, GoalProgressState.STAGNATING, "final", null);
 
-        when(evaluationAdapter.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(raw, List.of()));
+        when(evaluationHost.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(raw, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
                 .thenReturn(new NegotiationResult(negotiated, List.of(), List.of()));
@@ -598,7 +598,7 @@ class EvaluationAgentTest {
         EvaluationOutcome raw = new EvaluationOutcome(
                 0.85, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "ok", null);
 
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(raw, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(raw, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
                 .thenReturn(new NegotiationResult(raw, List.of(), List.of()));
@@ -628,7 +628,7 @@ class EvaluationAgentTest {
         EvaluationOutcome raw = new EvaluationOutcome(
                 0.3, MutationAcceptanceState.REJECTED, GoalProgressState.STAGNATING, "bad", null);
 
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(raw, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(raw, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
                 .thenReturn(new NegotiationResult(raw, List.of(), List.of()));
@@ -660,7 +660,7 @@ class EvaluationAgentTest {
         EvaluationOutcome raw = new EvaluationOutcome(
                 0.85, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "ok", null);
 
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(raw, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(raw, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
                 .thenReturn(new NegotiationResult(raw, List.of(), List.of()));
@@ -699,7 +699,7 @@ class EvaluationAgentTest {
 
         EvaluationOutcome fresh = new EvaluationOutcome(
                 0.82, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "fresh", null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(fresh, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(fresh, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(fresh), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(fresh), anyList()))
                 .thenReturn(new NegotiationResult(fresh, List.of(), List.of()));
@@ -713,7 +713,7 @@ class EvaluationAgentTest {
         CycleContextData result = agent.execute(ctx);
 
         // Fresh LLM call happened (not the reuse path).
-        verify(evaluationAdapter, times(1)).evaluate(any());
+        verify(evaluationHost, times(1)).evaluate(any());
         // Retry counter incremented from 0 to 1 — still under cap, no REPLAN.
         assertThat(result.evaluatorRepeatRetries()).isEqualTo(1);
         assertThat(result.hasOpenRequest(com.walpro.autobuilder.core.lifecycle.BasicSignals.REPLAN_REQUESTED)).isFalse();
@@ -751,7 +751,7 @@ class EvaluationAgentTest {
         CycleContextData result = agent.execute(ctx);
 
         // No fresh LLM call — prior outcome was reused.
-        verify(evaluationAdapter, never()).evaluate(any());
+        verify(evaluationHost, never()).evaluate(any());
         // Retry counter not incremented when criteria are already all banked.
         assertThat(result.evaluatorRepeatRetries()).isEqualTo(0);
     }
@@ -779,7 +779,7 @@ class EvaluationAgentTest {
 
         EvaluationOutcome fresh = new EvaluationOutcome(
                 0.7, MutationAcceptanceState.REJECTED, GoalProgressState.STAGNATING, "still partial", null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(fresh, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(fresh, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(fresh), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(fresh), anyList()))
                 .thenReturn(new NegotiationResult(fresh, List.of(), List.of()));
@@ -829,7 +829,7 @@ class EvaluationAgentTest {
 
         EvaluationOutcome fresh = new EvaluationOutcome(
                 0.7, MutationAcceptanceState.REJECTED, GoalProgressState.STAGNATING, "partial", null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(fresh, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(fresh, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(fresh), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(fresh), anyList()))
                 .thenReturn(new NegotiationResult(fresh, List.of(), List.of()));
@@ -884,7 +884,7 @@ class EvaluationAgentTest {
 
         EvaluationOutcome fresh = new EvaluationOutcome(
                 0.25, MutationAcceptanceState.REJECTED, GoalProgressState.STAGNATING, "still broken", null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(fresh, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(fresh, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(fresh), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(fresh), anyList()))
                 .thenReturn(new NegotiationResult(fresh, List.of(), List.of()));
@@ -938,7 +938,7 @@ class EvaluationAgentTest {
 
         CycleContextData result = agent.execute(ctx);
 
-        verify(evaluationAdapter, never()).evaluate(any());
+        verify(evaluationHost, never()).evaluate(any());
         assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.REJECTED);
         assertThat(result.criteriaAssessments()).isNotNull();
     }
@@ -988,7 +988,7 @@ class EvaluationAgentTest {
         CycleContextData result = agent.execute(ctx);
 
         assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.REJECTED);
-        verify(evaluationAdapter, never()).evaluate(any());
+        verify(evaluationHost, never()).evaluate(any());
         assertThat(result.lastProbeOutcome()).isNotNull();
         assertThat(result.lastProbeOutcome().stderrTail()).contains("setReturned(boolean)");
         String block = com.walpro.autobuilder.protocol.evolution.MissingMemberPromptBlock.render(result);
@@ -1031,7 +1031,7 @@ class EvaluationAgentTest {
 
         EvaluationOutcome accepted = new EvaluationOutcome(
                 0.85, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "solid main work", null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(accepted, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(accepted, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(accepted), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(accepted), anyList()))
                 .thenReturn(new NegotiationResult(accepted, List.of(), List.of()));
@@ -1046,7 +1046,7 @@ class EvaluationAgentTest {
 
         // The steer path must reach the LLM — the gate short-circuit would leave the staged
         // files live in output/ while reporting REJECTED (the run-21 silent-persistence state).
-        verify(evaluationAdapter).evaluate(any());
+        verify(evaluationHost).evaluate(any());
         assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
         // Accepted → the mutation proceeds to merge; the stale rollback point must be cleared.
         assertThat(result.lastRollbackPoint()).isNull();
@@ -1063,7 +1063,7 @@ class EvaluationAgentTest {
 
         EvaluationOutcome rejected = new EvaluationOutcome(
                 0.3, MutationAcceptanceState.REJECTED, GoalProgressState.STAGNATING, "wrong approach", null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(rejected, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(rejected, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(rejected), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(rejected), anyList()))
                 .thenReturn(new NegotiationResult(rejected, List.of(), List.of()));
@@ -1128,7 +1128,7 @@ class EvaluationAgentTest {
         CycleContextData result = agent.execute(ctx);
 
         // No LLM call on a fragmentation rejection.
-        verify(evaluationAdapter, never()).evaluate(any());
+        verify(evaluationHost, never()).evaluate(any());
         assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.REJECTED);
         // The relocation conflict is recorded + flagged so ContextLineageTracker carries it to
         // the next cycle's planner/evolution prompt.
@@ -1150,7 +1150,7 @@ class EvaluationAgentTest {
 
         EvaluationOutcome llmOutcome = new EvaluationOutcome(
                 0.80, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "looks good", null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(llmOutcome, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(llmOutcome, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(llmOutcome), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(llmOutcome), anyList()))
                 .thenReturn(new NegotiationResult(llmOutcome, List.of(), List.of()));
@@ -1173,7 +1173,7 @@ class EvaluationAgentTest {
 
         CycleContextData result = agent.execute(ctx);
 
-        verify(evaluationAdapter).evaluate(any());
+        verify(evaluationHost).evaluate(any());
         assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
     }
 
@@ -1185,7 +1185,7 @@ class EvaluationAgentTest {
 
         EvaluationOutcome raw = new EvaluationOutcome(
                 0.86, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "ok", null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(raw, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(raw, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
                 .thenReturn(new NegotiationResult(raw, List.of(), List.of()));
@@ -1275,7 +1275,7 @@ class EvaluationAgentTest {
 
         EvaluationOutcome accepted = new EvaluationOutcome(
                 0.85, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "ok", null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(accepted, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(accepted, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(accepted), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(accepted), anyList()))
                 .thenReturn(new NegotiationResult(accepted, List.of(), List.of()));
@@ -1319,7 +1319,7 @@ class EvaluationAgentTest {
 
         EvaluationOutcome notEvaluated = new EvaluationOutcome(
                 0.0, MutationAcceptanceState.NOT_EVALUATED, GoalProgressState.NOT_EVALUATED, "no diff seen", null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(notEvaluated, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(notEvaluated, List.of()));
         when(problemDetector.detectAndUpdate(any(), eq(notEvaluated), any())).thenReturn(ProblemContext.empty());
         when(heuristicNegotiator.negotiate(any(), eq(notEvaluated), anyList()))
                 .thenReturn(new NegotiationResult(notEvaluated, List.of(), List.of()));

@@ -30,7 +30,7 @@ import org.springframework.test.util.ReflectionTestUtils;
  * eval ({@link com.walpro.autobuilder.agent.evaluation.CompletionVerifierPrecisionEvalTest}) never
  * renders {@link EvaluationProtocolContract} — the verifier builds its own prompt — so it cannot
  * gate wording changes to the EVALUATION agent's prompt. This eval does: it renders the REAL
- * evaluation prompt (same system + user composition as {@code EvaluationLLMAdapter}) over the
+ * evaluation prompt (same system + user composition as {@code EvaluationHost}) over the
  * labelled hollow/real corpus, sends it to the local model at the production temperature (0.0),
  * parses with the REAL {@link EvaluationResponseParser}, and records the DECISIONS — score,
  * MutationAcceptanceState, GoalProgressState, per-criterion ✓/✗ marks — one row per case, to

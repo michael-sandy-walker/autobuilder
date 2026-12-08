@@ -78,7 +78,7 @@ public class EvaluationAgent implements ExecutionAgent {
     @Autowired(required = false)
     private FileRoleClassifier gateFileRoles;
 
-    private final EvaluationLLMAdapter evaluationAdapter;
+    private final EvaluationHost evaluationHost;
     private final ScoringService scoringService;
     private final EvaluationInterpreter evaluationInterpreter;
     private final ProblemDetector problemDetector;
@@ -451,7 +451,7 @@ public class EvaluationAgent implements ExecutionAgent {
                 context = context.withCandidateTestSuite(testRunGate.runOnCandidate(
                         workspace.directory(), context.cycleName() + "-eval-tests", false));
             }
-            ParsedEvaluation parsed = evaluationAdapter.evaluate(context);
+            ParsedEvaluation parsed = evaluationHost.evaluate(context);
             rawOutcome = parsed.outcome();
             evaluatorWritten = rawOutcome;
             // Always update criteriaAssessments so stale ✓ data from a prior accepted cycle

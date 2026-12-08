@@ -55,7 +55,7 @@ import static org.mockito.Mockito.when;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class EvaluationAgentRejectionRelayTest {
 
-    @Mock private EvaluationLLMAdapter evaluationAdapter;
+    @Mock private EvaluationHost evaluationHost;
     @Mock private ScoringService scoringService;
     @Mock private EvaluationInterpreter evaluationInterpreter;
     @Mock private ProblemDetector problemDetector;
@@ -79,7 +79,7 @@ class EvaluationAgentRejectionRelayTest {
     @BeforeEach
     void setUp() {
         agent = new EvaluationAgent(
-                evaluationAdapter, scoringService, evaluationInterpreter, problemDetector,
+                evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.of(), graphFacade, evaluationActionRegistrar,
                 goalPlannerService, mutationSnapshotService, compileProbeService,
                 mergeRollbackService, fileService);
@@ -103,7 +103,7 @@ class EvaluationAgentRejectionRelayTest {
     private void llmAccepts() {
         EvaluationOutcome llm = new EvaluationOutcome(0.82, MutationAcceptanceState.ACCEPTED,
                 GoalProgressState.PROGRESSING, "looks fine to me", null);
-        when(evaluationAdapter.evaluate(any())).thenReturn(new ParsedEvaluation(llm, List.of()));
+        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(llm, List.of()));
     }
 
     /** A deterministic heuristic overrules the LLM at CRITICAL — the run's exact shape. */

@@ -27,16 +27,17 @@ import com.walpro.autobuilder.model.MutationAcceptanceState;
 import com.walpro.autobuilder.protocol.evaluation.EvaluationResponseParser;
 
 @ExtendWith(MockitoExtension.class)
-class EvaluationLLMAdapterTest {
+/** T4-ME evaluation role: the host briefs an evaluator it can swap, and reads its typed answer back. */
+class EvaluationHostTest {
 
     @Mock private LLMClient llmClient;
     @Mock private LLMAgentProtocolInvoker protocolInvoker;
 
-    private EvaluationLLMAdapter adapter;
+    private EvaluationHost adapter;
 
     @BeforeEach
     void setup() {
-        adapter = new EvaluationLLMAdapter(llmClient, protocolInvoker);
+        adapter = new EvaluationHost(new BuiltInEvaluator(llmClient, protocolInvoker));
     }
 
     @Test
@@ -130,5 +131,88 @@ class EvaluationLLMAdapterTest {
         assertThat(parsed.outcome().feedbackMessage().toLowerCase())
                 .contains("did not follow")
                 .contains("protocol");
+    }
+
+    /** An evaluator a test writes: it answers with what it is given and keeps the requests it was asked. */
+    private static final class ScriptedEvaluator implements com.walpro.autobuilder.capability.api.EvaluationCapability {
+        final java.util.List<Request> asked = new java.util.ArrayList<>();
+        final Answer answer;
+        final Set<com.walpro.autobuilder.kernel.domain.capability.CapabilityContract> contracts;
+
+        ScriptedEvaluator(Answer answer, Set<com.walpro.autobuilder.kernel.domain.capability.CapabilityContract> contracts) {
+            this.answer = answer;
+            this.contracts = contracts;
+        }
+
+        @Override
+        public com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor descriptor() {
+            return new com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor(
+                    new com.walpro.autobuilder.kernel.domain.capability.CapabilityReference(
+                            new com.walpro.autobuilder.kernel.domain.capability.CapabilityId("test", "evaluator"),
+                            new com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion("1")),
+                    "scripted evaluator", Set.of(), Set.of(), contracts, Set.of());
+        }
+
+        @Override
+        public com.walpro.autobuilder.kernel.domain.capability.CapabilityResult<Answer> execute(
+                Request request, com.walpro.autobuilder.capability.api.ExecutionContext context) {
+            asked.add(request);
+            return new com.walpro.autobuilder.kernel.domain.capability.CapabilityResult.Success<>(answer, java.util.List.of(), Map.of());
+        }
+    }
+
+    @Test
+    void aSwappedEvaluatorIsAskedWithTheCyclesPromptAndItsAssessmentIsWeighed() {
+        var assessment = new com.walpro.autobuilder.capability.api.EvaluationCapability.Assessment(0.7,
+                com.walpro.autobuilder.capability.api.EvaluationCapability.Acceptance.ACCEPTED,
+                com.walpro.autobuilder.capability.api.EvaluationCapability.Progress.FULFILLED,
+                "done", "next", java.util.List.of("[1] \u2713 a"), "raw");
+        var evaluator = new ScriptedEvaluator(assessment,
+                Set.of(com.walpro.autobuilder.capability.api.EvaluationCapability.CONTRACT));
+        CycleContextData context = CycleContextData.builder()
+                .cycleName("cycle-3")
+                .projectDiff(new ProjectDiffResult(null, Map.of("X.java", "changed"), Set.of()))
+                .currentGoalDescription("root")
+                .currentSubGoalDescription("Add X")
+                .currentSubGoalCriteria(java.util.List.of("a"))
+                .build();
+
+        ParsedEvaluation parsed = new EvaluationHost(evaluator).evaluate(context);
+
+        var request = evaluator.asked.get(0);
+        assertThat(request.goal()).isEqualTo("Add X");
+        assertThat(request.criteria()).containsExactly("a");
+        assertThat(request.cycle()).isEqualTo("cycle-3");
+        assertThat(EvaluationHost.prompt(request.evidence()))
+                .isEqualTo(com.walpro.autobuilder.protocol.evaluation.EvaluationProtocolContract.getUserPrompt(context, 0));
+        assertThat(parsed.outcome()).isEqualTo(new EvaluationOutcome(0.7, MutationAcceptanceState.ACCEPTED,
+                GoalProgressState.FULFILLED, "done", "next"));
+        assertThat(parsed.criteriaAssessments()).containsExactly("[1] \u2713 a");
+    }
+
+    @Test
+    void anEvaluatorThatDoesNotAnswerTheEvaluationContractIsRefused() {
+        var other = new ScriptedEvaluator(null,
+                Set.of(com.walpro.autobuilder.capability.api.PlanningCapability.CONTRACT));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new EvaluationHost(other))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("does not answer the evaluation contract");
+    }
+
+    @Test
+    void anEvaluatorCannotChangeWhatItWasAskedOrWhatItAnswered() {
+        var criteria = new java.util.ArrayList<>(java.util.List.of("a"));
+        var request = new com.walpro.autobuilder.capability.api.EvaluationCapability.Request("g", criteria,
+                java.util.List.of(), "c");
+        criteria.add("b");
+        assertThat(request.criteria()).containsExactly("a");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> request.criteria().add("c"))
+                .isInstanceOf(UnsupportedOperationException.class);
+        var checks = new java.util.ArrayList<>(java.util.List.of("[1] x"));
+        var assessment = new com.walpro.autobuilder.capability.api.EvaluationCapability.Assessment(null, null, null,
+                null, null, checks, null);
+        checks.add("[2] y");
+        assertThat(assessment.criteriaChecks()).containsExactly("[1] x");
     }
 }

@@ -49,7 +49,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class EvaluationAgentGateCheckTest {
 
-    @Mock private EvaluationLLMAdapter evaluationAdapter;
+    @Mock private EvaluationHost evaluationHost;
     @Mock private ScoringService scoringService;
     @Mock private EvaluationInterpreter evaluationInterpreter;
     @Mock private ProblemDetector problemDetector;
@@ -70,7 +70,7 @@ class EvaluationAgentGateCheckTest {
     @BeforeEach
     void setUp() {
         agent = new EvaluationAgent(
-                evaluationAdapter, scoringService, evaluationInterpreter, problemDetector,
+                evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.of(), graphFacade, evaluationActionRegistrar,
                 goalPlannerService, mutationSnapshotService, compileProbeService,
                 mergeRollbackService, fileService);

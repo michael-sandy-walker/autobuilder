@@ -28,7 +28,8 @@ metadata:
 - **T1-HU reviewed and closed (`291087e4`):** mechanism right, harm overstated (the build already rejected it; the veto replaced the relayed reason); the heuristic abstains on an unbuilt, unassessed candidate.
 - **T2-FQ cause named** (on the ticket): the planner planned from the rejected candidate's advice (stand-alone RECOMMENDATION block), its problem (critical-delete), and stale analysis observations; the restated rules came from AnalysisAgent (now off). Fix direction (a)-(c) with DoD proposed -- **awaiting the user's word** before building (it is a prompt change).
 - **T2-FQ (a)-(c) built at the user's word (`0e914867`); field run `2026-12-08_19-33-18`: GOAL_FULFILLED 12.4 min, 23/23**; the planner saw the last look in all 3 calls and planned forward; (a)/(b) had no opportunity (no rejection); T4-MG gap 3 met in the field (NO_FRESH_PROBE -> NOT_EVALUATED).
-- **NEXT:** T4-MG: the closure route's package/boot attribution; the adoption rule (refuse a goal whose defect the newest look no longer shows) now has its input (c). Older: T1-HO, T1-HQ/T1-HR watches, T2-FQ (T4-MG's case).
+- **T4-MG continued:** the adoption rule NOT built (its own case mixes structural and route criteria; no structural test separates an obsolete repair from new work; re-entry on the ticket); the closure route tied to its published inputs without a copy (a clean look closes a goal only on the inputs it was made on). Suite 5,084 / 0 / 32.
+- **NEXT:** T4-MG's remaining Work: separating staging/observations from model assessments; retiring a MutationAcceptanceState reader (plan slice 25). A field run to watch the closure attribution. Older: T1-HO, T1-HQ/T1-HR watches, T2-FQ (T4-MG's case).
 
 ## 2026-12-08 (Opus 5.5, session of 2026-12-08 night) -- T4-ME: FOUR ROLES CLOSED, MERGE SYNTHESIS TYPED; T4-MH: MERGE'S DIRECT WRITER RETIRED, T1-HL CLOSED
 

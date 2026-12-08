@@ -11,7 +11,7 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-08 (Opus 5.5, session of 2026-12-08 morning) -- T4-MI CLOSED (BOOT, COMPILE PROBE, PROCESS TREES, PORTS); T1-HV FIXED -- START HERE
+## 2026-12-08 (Opus 5.5, session of 2026-12-08 morning) -- T4-MI AND T4-MG CLOSED; T1-HU, T2-FP CLOSED; T1-HV, T2-FQ BUILT (FIELD WATCH) -- START HERE
 
 - **Branch `kernel-model`.** Code head `2ff25f5e`. Last full suite: 5,083 tests, 0 failures, 32 skipped. No run live.
 - **T4-MI before T4-MG:** T4-MG depends on T4-MI. The trace (compile, test, package, boot; two routes -- evaluation in a workspace copy, closure/self-check on the published tree for package and boot) and the proposed slice order are on the ticket (notes `124593f9`).
@@ -29,7 +29,8 @@ metadata:
 - **T2-FQ cause named** (on the ticket): the planner planned from the rejected candidate's advice (stand-alone RECOMMENDATION block), its problem (critical-delete), and stale analysis observations; the restated rules came from AnalysisAgent (now off). Fix direction (a)-(c) with DoD proposed -- **awaiting the user's word** before building (it is a prompt change).
 - **T2-FQ (a)-(c) built at the user's word (`0e914867`); field run `2026-12-08_19-33-18`: GOAL_FULFILLED 12.4 min, 23/23**; the planner saw the last look in all 3 calls and planned forward; (a)/(b) had no opportunity (no rejection); T4-MG gap 3 met in the field (NO_FRESH_PROBE -> NOT_EVALUATED).
 - **T4-MG continued:** the adoption rule NOT built (its own case mixes structural and route criteria; no structural test separates an obsolete repair from new work; re-entry on the ticket); the closure route tied to its published inputs without a copy (a clean look closes a goal only on the inputs it was made on). Suite 5,084 / 0 / 32.
-- **NEXT:** T4-MG's remaining Work: separating staging/observations from model assessments; retiring a MutationAcceptanceState reader (plan slice 25). A field run to watch the closure attribution. Older: T1-HO, T1-HQ/T1-HR watches, T2-FQ (T4-MG's case).
+- **T4-MG CLOSED** (DoD reading: one test per item, `3f99b6af`); field run `2026-12-08_20-22-00` (`76fa1534`): GOAL_FULFILLED 9.2 min, 23/23, a boot item closed on a clean look tied to the published inputs. Handed to T4-MH: the merge's legacy `meta.json` selection (only without the journal).
+- **NEXT (open):** T4-MH's remaining work (the legacy merge selection -- the user decides whether the journal becomes the only selection; `RootClosure`/`DerivedTests` staging switches); T2-FQ field watch; T1-HV field watch. Today's firestarter v3 runs on `3f37f798` / `0e914867` / `76fa1534`: 10.5 / 12.4 / 9.2 min, all 23/23. Older: T1-HO, T1-HQ/T1-HR watches, T2-FQ (T4-MG's case).
 
 ## 2026-12-08 (Opus 5.5, session of 2026-12-08 night) -- T4-ME: FOUR ROLES CLOSED, MERGE SYNTHESIS TYPED; T4-MH: MERGE'S DIRECT WRITER RETIRED, T1-HL CLOSED
 

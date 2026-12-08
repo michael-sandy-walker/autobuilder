@@ -596,6 +596,7 @@
 - [ ] `T4-MN` -- Deliver the basic modular monolith and retire migrated legacy paths
 - [ ] `T4-MO` -- Complete governed development of new capabilities
 - [ ] `T4-MP` -- Govern changes to architecture contracts
+- [>] `T4-MQ` -- A second artifact type through the one decision boundary (deferred until a second kind of artifact needs its own handling)
 
 ## Tier 5 — Quality / observability (58)
 

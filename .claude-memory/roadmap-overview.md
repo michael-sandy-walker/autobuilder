@@ -585,7 +585,7 @@
 - [ ] `T4-ME` -- Give agents and coordinators narrow capability contracts
 - [ ] `T4-MF` -- Extract adaptive selection as the default strategy
 - [x] `T4-MI` -- Separate verification, execution tools and technology adapters
-- [ ] `T4-MG` -- Make evaluation and acceptance one decision pipeline
+- [~] `T4-MG` -- Make evaluation and acceptance one decision pipeline
 - [ ] `T4-MH` -- Finish artifact, merge, repair and import boundaries
 - [ ] `T4-MJ` -- Define durable state, data migrations and projections
 - [ ] `T4-MK` -- Bound knowledge, memory, provenance and discovery

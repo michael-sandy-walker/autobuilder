@@ -758,6 +758,20 @@ class BootGateTest {
                 .contains("MissingController").contains("com.example.app");
     }
 
+    /** T2-FQ (c): a look at the published tree is kept as the newest observation of the running application. */
+    @Test
+    void aLookAtThePublishedTree_isKeptForThePlanner() throws Exception {
+        packagedArtifact();
+        var looks = new ObservedBehaviour();
+        BootGate gate = gate(true, probeServerCommand(), "", 30_000);
+        gate.setObservedBehaviour(looks);
+
+        assertThat(gate.verifyBootsAndServes("c", "Build a REST service exposing the GET /items endpoint.")).isEmpty();
+
+        assertThat(looks.lastLookBlock(ObservedBehaviour.mainDigestOnDisk(tempDir), java.time.Instant.now()))
+                .contains("it served, and nothing the specification states was refuted.");
+    }
+
     @Test
     void servingArtifact_allSpecEndpointsLive_passes_viaPortEnvVarHandoff() throws Exception {
         // Port handed over via environment variable only (the command template carries no {port}),

@@ -51,6 +51,11 @@ public class PlannerHost {
     @Autowired(required = false)
     private PromptTokenBudget promptTokenBudget;
 
+    /** T2-FQ (c): the newest look at the running application; optional in narrow tests. */
+    @Autowired(required = false)
+    @lombok.Setter
+    private com.walpro.autobuilder.core.build.ObservedBehaviour observedBehaviour;
+
     public PlannerHost(PlannerGraphFacade graphFacade, PlannerActionRegistrar plannerActionRegistrar,
                        PlanningCapability planner, SymbolGroundingService groundingService,
                        SystemCapabilityManifest capabilityManifest) {
@@ -87,6 +92,12 @@ public class PlannerHost {
                     - PromptTokenBudget.estimateTokens(PlannerProtocolContract.systemPrompt(capabilityManifest) + work));
             String briefing = briefingSource.block(BriefingSource.aboutOf(refreshed), headroom);
             if (briefing != null) sections.add(new PlanningCapability.Section("briefing", briefing));
+        }
+        // T2-FQ (c): what the running application was last seen to do, while the code it describes is the code now.
+        if (observedBehaviour != null && refreshed.outputPath() != null) {
+            String look = observedBehaviour.lastLookBlock(com.walpro.autobuilder.core.build.ObservedBehaviour
+                    .mainDigestOnDisk(java.nio.file.Path.of(refreshed.outputPath())), Instant.now());
+            if (look != null) sections.add(new PlanningCapability.Section("last-look", look));
         }
         return new PlanningCapability.Request(refreshed.currentGoalDescription(),
                 refreshed.currentSubGoalDescription(), sections, refreshed.cycleName());

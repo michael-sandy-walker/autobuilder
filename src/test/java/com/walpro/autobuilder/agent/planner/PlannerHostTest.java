@@ -182,4 +182,24 @@ class PlannerHostTest {
         verify(registrar).registerPlannerAction(eq("PlannerAlpha"), eq(input), eq(outcome));
         verify(graphFacade).recordPlanning(eq(input), eq(outcome));
     }
+
+    @Test
+    void thePlannerIsShownTheLastLookAtTheRunningApplication(@org.junit.jupiter.api.io.TempDir java.nio.file.Path output)
+            throws Exception {
+        var file = output.resolve("src/main/java/LibraryApplication.java");
+        java.nio.file.Files.createDirectories(file.getParent());
+        java.nio.file.Files.writeString(file, "class LibraryApplication {}");
+        var looks = new com.walpro.autobuilder.core.build.ObservedBehaviour();
+        looks.lookedAtRunningApplication("it served, and nothing the specification states was refuted.",
+                com.walpro.autobuilder.core.build.ObservedBehaviour.mainDigestOnDisk(output));
+        var planner = new ScriptedPlanner(request -> new PlanningCapability.NothingToPlan("done", "Message: done"));
+        var host = host(planner);
+        host.setObservedBehaviour(looks);
+
+        host.plan(cycle().withOutputPath(output.toString()));
+
+        var sections = planner.asked.get(0).evidence();
+        assertThat(sections).extracting(PlanningCapability.Section::name).containsExactly("work", "last-look");
+        assertThat(PlannerHost.prompt(sections)).contains("it served, and nothing the specification states was refuted.");
+    }
 }

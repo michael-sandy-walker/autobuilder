@@ -499,6 +499,55 @@ class EvaluationAgentTest {
                 any(), anyBoolean());
     }
 
+    /**
+     * T2-FQ (a), run 2026-12-07_16-51-43: the rejected move's evaluator recommended "Restore LibraryApplication.java
+     * immediately"; kept stand-alone it read to the planner as the tree's state. After a verdict that is not an
+     * acceptance the recommendation is not kept -- it travels, framed, in the rejection reasons.
+     */
+    @Test
+    void aRefusedCandidatesAdvice_isNotLeftAsTheRecommendation_butTravelsAsARejectionReason() {
+        EvaluationOutcome raw = new EvaluationOutcome(0.05, MutationAcceptanceState.REJECTED, GoalProgressState.STAGNATING,
+                "Critical regression: Deletion of the Spring Boot entry point", "Restore LibraryApplication.java immediately.");
+        when(evaluationHost.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(raw, List.of()));
+        when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
+        when(heuristicNegotiator.negotiate(any(), eq(raw), anyList())).thenReturn(new NegotiationResult(raw, List.of(), List.of()));
+        when(evaluationInterpreter.interpret(any(), any(), anyBoolean())).thenAnswer(call -> {
+            EvaluationOutcome o = call.getArgument(0);
+            return new InterpretationResult(o.score(), 0.0, 0.0, false, o.mutationState(), false, o.goalProgress());
+        });
+
+        CycleContextData result = newAgent(List.of()).execute(baseContext().toBuilder()
+                .currentGoalId("goal-123").recommendation("advice from an earlier cycle").build());
+
+        assertThat(result.recommendation()).isNull();
+        assertThat(result.rejectionFeedback()).anySatisfy(r -> assertThat(r).contains("Restore LibraryApplication.java"));
+    }
+
+    /** T2-FQ (b): the problems a candidate's own findings opened are resolved with a candidate that was not merged. */
+    @Test
+    void theProblemsARejectedCandidateOpened_areResolvedWithIt() {
+        var earlier = problem("p-earlier", "cycle-0", "source:heuristic");
+        var fromCandidate = problem("p-critical-delete", "cycle-1", "source:heuristic");
+        var fromOutcome = problem("p-eval", "cycle-1", "source:evaluation");
+        var before = new ProblemContext(List.of(earlier), List.of());
+        var now = new ProblemContext(List.of(earlier, fromCandidate, fromOutcome), List.of());
+
+        var after = EvaluationAgent.withoutCandidateFindings(now, before, "cycle-1");
+
+        assertThat(after.open()).extracting(com.walpro.autobuilder.analysis.problem.ProblemEntry::id)
+                .containsExactlyInAnyOrder("p-earlier", "p-eval");
+        assertThat(after.resolved()).extracting(com.walpro.autobuilder.analysis.problem.ProblemEntry::id)
+                .contains("p-critical-delete");
+    }
+
+    private static com.walpro.autobuilder.analysis.problem.ProblemEntry problem(String id, String cycle, String source) {
+        return new com.walpro.autobuilder.analysis.problem.ProblemEntry(id,
+                com.walpro.autobuilder.analysis.problem.ProblemStatus.OPEN,
+                com.walpro.autobuilder.analysis.problem.ProblemSeverity.BLOCKER, "Heuristic: critical-delete", "d",
+                Set.of("critical-delete", source), "goal-123", null, cycle, cycle,
+                java.time.Instant.now(), java.time.Instant.now(), List.of(), List.of());
+    }
+
     @Test
     void aJournalAcceptance_isTheVerdict() {
         var journal = new com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.JournalVerdict(true, List.of());

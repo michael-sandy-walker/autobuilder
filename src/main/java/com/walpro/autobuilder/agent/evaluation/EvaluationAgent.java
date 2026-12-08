@@ -593,8 +593,20 @@ public class EvaluationAgent implements ExecutionAgent {
                 .withMutationState(result.mutationState())
                 .withGoalProgress(result.goalProgress())
                 .withEvaluationFeedback(finalOutcome.feedbackMessage())
-                .withRecommendation(finalOutcome.recommendation())
+                // T2-FQ (a): the evaluator's advice describes the project only when the candidate became part of
+                // it; on any other verdict it is advice about an attempt, and travels -- framed as such -- in the
+                // rejection reasons below. Kept stand-alone it read to the planner as the state of the tree: run
+                // 2026-12-07_16-51-43 adopted "Restore LibraryApplication.java" for a file the tree never lost.
+                .withRecommendation(accepted ? finalOutcome.recommendation() : null)
                 .withLastEvaluatedEvolutionFingerprint(context.lastEvolutionFingerprint());
+        if (!accepted) {
+            // T2-FQ (b): what the heuristics found in this candidate's own diff is a fact about the candidate. A
+            // candidate that was not merged leaves the tree as it was, so the problems this evaluation opened from
+            // those findings are resolved with it -- the rejected move's 'critical-delete' on LibraryApplication.java
+            // reached the planner as an open problem of the tree.
+            context = context.withProblemContext(withoutCandidateFindings(
+                    context.problemContext(), context.previousProblemContext(), context.cycleName()));
+        }
 
         // T4-BX: relay the authored reasons for a SEMANTIC rejection to the next cycle so the
         // evolution agent (which today receives none of them) and the planner learn what NOT to do.
@@ -721,6 +733,20 @@ public class EvaluationAgent implements ExecutionAgent {
         return new EvaluationOutcome(proposal.score(), state, proposal.goalProgress(),
                 message + " (the evaluation's own read: " + truncate(proposal.feedbackMessage(), 220) + ")",
                 proposal.recommendation());
+    }
+
+    /** T2-FQ (b): the heuristic problems first opened by this cycle's candidate, resolved with the candidate. */
+    static com.walpro.autobuilder.analysis.problem.ProblemContext withoutCandidateFindings(
+            com.walpro.autobuilder.analysis.problem.ProblemContext now,
+            com.walpro.autobuilder.analysis.problem.ProblemContext before, String cycle) {
+        if (now == null) return null;
+        java.util.Set<String> openBefore = new java.util.HashSet<>();
+        if (before != null && before.open() != null) {
+            for (var p : before.open()) if (p != null) openBefore.add(p.id());
+        }
+        return now.resolveIf(p -> !openBefore.contains(p.id()) && cycle != null && cycle.equals(p.firstSeenCycleId())
+                        && p.keywords() != null && p.keywords().contains("source:heuristic"),
+                "found in a candidate that was not merged -- the tree never held it");
     }
 
     private CycleContextData inWorkspace(CycleContextData context, CompileProbeWorkspace workspace) {

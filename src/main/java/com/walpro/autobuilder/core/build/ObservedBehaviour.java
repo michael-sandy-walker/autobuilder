@@ -70,6 +70,33 @@ public class ObservedBehaviour {
         log.info("T4-CQ: observed behaviour -- {}: {}", where, msg);
     }
 
+    /**
+     * T2-FQ (c): the last look at the published project running -- built, started and asked what the specification
+     * states -- as of the code whose digest is {@code mainDigest}. One look is kept: the newest is the evidence.
+     */
+    private Look lastLook;
+
+    record Look(java.time.Instant at, String what, String mainDigest) {}
+
+    public synchronized void lookedAtRunningApplication(String what, String mainDigest) {
+        if (what == null || mainDigest == null) return;
+        lastLook = new Look(java.time.Instant.now(), what, mainDigest);
+    }
+
+    /**
+     * The block for a planning prompt, or null when no look describes the code as it is now. Run 2026-12-07_16-51-43:
+     * the boot gate saw the fixed application serve at 17:16:04; nothing told the planner, and at 17:18 it adopted a
+     * repair for the defect that look no longer showed.
+     */
+    public synchronized String lastLookBlock(String currentMainDigest, java.time.Instant now) {
+        if (lastLook == null || currentMainDigest == null || !lastLook.mainDigest().equals(currentMainDigest)) return null;
+        long minutes = Math.max(0, java.time.Duration.between(lastLook.at(), now).toMinutes());
+        return "--- THE RUNNING APPLICATION, AS LAST OBSERVED ---\n"
+                + "The project as it is now was built, started and asked what the specification states, "
+                + (minutes == 0 ? "less than a minute ago" : minutes + " min ago") + ": " + lastLook.what() + "\n"
+                + "Plan against this observation: a subgoal that repairs a defect it no longer shows is work already done.\n";
+    }
+
     /** The block for an evolution prompt, or null when nothing observed still describes the code. */
     public synchronized String promptBlock(String currentMainDigest) {
         if (currentMainDigest == null) return null;

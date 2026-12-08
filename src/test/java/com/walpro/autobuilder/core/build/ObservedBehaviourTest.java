@@ -66,4 +66,23 @@ class ObservedBehaviourTest {
 
         assertThat(ledger.promptBlock(digest)).isNull();
     }
+
+    /**
+     * T2-FQ (c), run 2026-12-07_16-51-43: the boot gate saw the fixed application serve at 17:16:04 and the planner
+     * was not told; the newest look is shown while the code it describes is the code now, and not after it changed.
+     */
+    @Test
+    void theLastLookAtTheRunningApplication_isShownWhileItsCodeIsCurrent() throws Exception {
+        ObservedBehaviour ledger = new ObservedBehaviour();
+        String fixed = main("@SpringBootApplication(scanBasePackages = \"com.example.library\") class LibraryApplication {}");
+
+        ledger.lookedAtRunningApplication("it served, and nothing the specification states was refuted.", fixed);
+
+        assertThat(ledger.lastLookBlock(fixed, java.time.Instant.now().plusSeconds(150)))
+                .contains("THE RUNNING APPLICATION, AS LAST OBSERVED").contains("2 min ago")
+                .contains("it served, and nothing the specification states was refuted.");
+        String changed = main("class LibraryApplication {}");
+        assertThat(ledger.lastLookBlock(changed, java.time.Instant.now())).isNull();
+        assertThat(new ObservedBehaviour().lastLookBlock(fixed, java.time.Instant.now())).isNull();
+    }
 }

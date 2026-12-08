@@ -291,6 +291,24 @@ public class BootGate {
         }
     }
 
+    /** T2-FQ (c): what the newest look at the published project saw, for the planner; optional in narrow tests. */
+    @Setter
+    @Autowired(required = false)
+    private ObservedBehaviour observedBehaviour;
+
+    private void recordLookAtPublishedTree(Evidence evidence, Optional<ClaimRefutation> refutation) {
+        if (observedBehaviour == null || fileBasePath == null) return;
+        if (!evidence.launchedAndServed && refutation.isEmpty()) return;   // nothing was looked at
+        String what = refutation.map(r -> "it was refuted -- " + truncatedLook(r.description()))
+                .orElse("it served, and nothing the specification states was refuted.");
+        observedBehaviour.lookedAtRunningApplication(what,
+                ObservedBehaviour.mainDigestOnDisk(Path.of(buildExecutor.resolveWorkingDir(fileBasePath))));
+    }
+
+    private static String truncatedLook(String text) {
+        return text == null ? "" : text.length() <= 400 ? text : text.substring(0, 400) + "...";
+    }
+
     /** Collects what the launch established; see {@link BootObservation}. */
     private static final class Evidence {
         private boolean launchedAndServed;
@@ -433,6 +451,7 @@ public class BootGate {
         Optional<ClaimRefutation> refutation =
                 verifyBootsAndServesTimed(cycleId, specText, behaviouralCriteria,
                         allowModelFallback, evidence, tree);
+        if (tree == null) recordLookAtPublishedTree(evidence, refutation);
         // The launch evidence is kept as observed: servesCleanly() asks for the refutation as well, and
         // servesWithCriteriaOwnedElsewhere() reads a criterion refutation as the other claim it is.
         return new BootObservation(evidence.launchedAndServed,

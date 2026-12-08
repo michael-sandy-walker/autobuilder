@@ -41,6 +41,36 @@ class ScoreRegressionHeuristicTest {
         assertThat(opinion.rationale()).contains("drop");
     }
 
+    /**
+     * T1-HU (run 2026-12-08_13-40-31, 14:01:31): the compile probe failed, the evaluation's stand-in outcome carried
+     * score 0.0, and this heuristic read it as a drop from 0.79 -- a 0.95 "Severe score drop" that became the only
+     * reason relayed to the next prompt. A candidate that did not build has no score to compare.
+     */
+    @Test
+    void aCandidateThatDidNotBuild_hasNoScoreToRegress_andIsNotCalledADrop() {
+        CycleContextData ctx = CycleContextData.builder().lastAcceptedSubgoalScore(0.79).build()
+                .withLastProbeOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(
+                        com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, "bad return type", 1L, "mvn", "p"));
+        EvaluationOutcome standIn = new EvaluationOutcome(0.0, MutationAcceptanceState.REJECTED,
+                GoalProgressState.NOT_EVALUATED, "Compile probe failed", null);
+
+        HeuristicOpinion opinion = heuristic.evaluate(ctx, standIn);
+
+        assertThat(opinion.confidence()).isZero();
+        assertThat(opinion.rationale()).doesNotContain("drop");
+    }
+
+    @Test
+    void aTestOnlyBuildFailureTheModelScored_keepsItsRegressionCheck() {
+        CycleContextData ctx = CycleContextData.builder().lastAcceptedSubgoalScore(0.79).build()
+                .withLastProbeOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(
+                        com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, "test source", 1L, "mvn", "p"));
+        EvaluationOutcome assessed = new EvaluationOutcome(0.40, MutationAcceptanceState.ACCEPTED,
+                GoalProgressState.PROGRESSING, "the model scored it", null);
+
+        assertThat(heuristic.evaluate(ctx, assessed).mutationState()).isEqualTo(MutationAcceptanceState.REJECTED);
+    }
+
     // ── Graduated thresholds (new behaviour) ─────────────────────────────────
 
     @Test

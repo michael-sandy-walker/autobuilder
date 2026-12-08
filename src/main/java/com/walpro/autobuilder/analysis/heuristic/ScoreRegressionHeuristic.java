@@ -38,6 +38,21 @@ public class ScoreRegressionHeuristic implements EvaluationHeuristic {
             );
         }
 
+        // T1-HU: a candidate that did not build was never assessed; the evaluation's stand-in outcome carries score 0.0
+        // and no goal progress. Read as a score it was a drop from the last accepted one -- a 0.95 "Severe score drop"
+        // that became the only reason relayed after a compile failure (run 2026-12-08_13-40-31). A build failure the
+        // model went on to score (a steered test-only failure) has progress of its own and keeps the check.
+        if (outcome.goalProgress() == GoalProgressState.NOT_EVALUATED && input.lastProbeOutcome() != null
+                && input.lastProbeOutcome().result() != com.walpro.autobuilder.core.build.BuildResult.COMPILE_OK) {
+            return HeuristicOpinion.of(
+                    NAME,
+                    0.0,
+                    outcome.mutationState(),
+                    outcome.goalProgress(),
+                    "The candidate did not build -- no score to compare"
+            );
+        }
+
         // T2-CE: use the per-subgoal accepted baseline instead of the global lastScore.
         // lastAcceptedSubgoalScore is null on the first mutation for any subgoal (no prior
         // accepted evaluation in the graph), which correctly triggers abstain below.

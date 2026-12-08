@@ -26,7 +26,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.walpro.autobuilder.agent.planner.PlannerAgent;
-import com.walpro.autobuilder.agent.planner.PlannerLLMAdapter;
+import com.walpro.autobuilder.agent.planner.PlannerHost;
 import com.walpro.autobuilder.agent.planner.model.PlannerOutcome;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
@@ -55,7 +55,7 @@ import com.walpro.autobuilder.protocol.planner.PlannerProtocolContract;
 @ExtendWith(MockitoExtension.class)
 class GivenUpCascadeDeadlockReplayTest {
 
-    @Mock private PlannerLLMAdapter plannerAdapter;
+    @Mock private PlannerHost plannerHost;
     @Mock private GoalPlannerService goalPlannerService;
     @Mock private GoalSimilarityService similarityService;
     @Mock private SymbolGroundingService groundingService;
@@ -71,7 +71,7 @@ class GivenUpCascadeDeadlockReplayTest {
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
 
-        planner = new PlannerAgent(plannerAdapter, goalPlannerService,
+        planner = new PlannerAgent(plannerHost, goalPlannerService,
                 new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService,
                         org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalKindClassifier.class)),
                 groundingService, abandonedGoalQueryService);
@@ -137,7 +137,7 @@ class GivenUpCascadeDeadlockReplayTest {
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.updated()).thenReturn(true);
         when(outcome.newGoals()).thenReturn(List.of(proposal));
-        when(plannerAdapter.plan(any(CycleContextData.class))).thenReturn(outcome);
+        when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
 
         when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of(proposal));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of(loansCluster.getDescription()));

@@ -33,7 +33,7 @@ import com.walpro.autobuilder.model.MutationAcceptanceState;
 @ExtendWith(MockitoExtension.class)
 class PlannerAgentTest {
 
-    @Mock private PlannerLLMAdapter plannerAdapter;
+    @Mock private PlannerHost plannerHost;
     @Mock private GoalPlannerService goalPlannerService;
     @Mock private GoalSimilarityService similarityService;
     @Mock private SymbolGroundingService groundingService;
@@ -50,7 +50,7 @@ class PlannerAgentTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
-        agent = new PlannerAgent(plannerAdapter, goalPlannerService,
+        agent = new PlannerAgent(plannerHost, goalPlannerService,
                 new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService,
                         org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalKindClassifier.class)), groundingService, abandonedGoalQueryService);
     }
@@ -87,7 +87,7 @@ class PlannerAgentTest {
         lenient().when(outcome.goalsToRemove()).thenReturn(goalsToRemove);
         lenient().when(outcome.message()).thenReturn("m");
         lenient().when(outcome.goalCriteria()).thenReturn(Map.of());
-        when(plannerAdapter.plan(any(CycleContextData.class))).thenReturn(outcome);
+        when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
         when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of(proposed));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(graphDescriptions);
         when(goalPlannerService.getAllGoals()).thenReturn(allGoals);
@@ -175,7 +175,7 @@ class PlannerAgentTest {
         lenient().when(outcome.goalsToRemove()).thenReturn(List.of("g-done"));
         lenient().when(outcome.message()).thenReturn("m");
         lenient().when(outcome.goalCriteria()).thenReturn(Map.of());
-        when(plannerAdapter.plan(any(CycleContextData.class))).thenReturn(outcome);
+        when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
         lenient().when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of());
         lenient().when(goalPlannerService.getAllGoals()).thenReturn(List.of(done));
         lenient().when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(done));
@@ -244,7 +244,7 @@ class PlannerAgentTest {
         when(outcome.message()).thenReturn("message");
         when(outcome.goalCriteria()).thenReturn(Map.of("First goal", List.of("Returns HTTP 201")));
 
-        when(plannerAdapter.plan(any(CycleContextData.class))).thenReturn(outcome);
+        when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
 
         when(goalPlannerService.sanitizeProposedSubGoals(anyList()))
                 .thenReturn(List.of("First goal", "Duplicate goal"));
@@ -275,7 +275,7 @@ class PlannerAgentTest {
         verify(similarityService).isDuplicate(eq("First goal"), anyList());
         verify(similarityService).isDuplicate(eq("Duplicate goal"), anyList());
 
-        verify(plannerAdapter).evolveGraph(any(CycleContextData.class), eq(outcome));
+        verify(plannerHost).evolveGraph(any(CycleContextData.class), eq(outcome));
 
         // Replan atomicity: the prune-then-inject region must be bracketed so
         // autoCompleteRootIfSatisfied defers while the active set is transiently empty.
@@ -298,7 +298,7 @@ class PlannerAgentTest {
                 "Nested 1", List.of("criterion 1"),
                 "Nested 2", List.of("criterion 2")));
 
-        when(plannerAdapter.plan(any(CycleContextData.class))).thenReturn(outcome);
+        when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
 
         when(goalPlannerService.sanitizeProposedSubGoals(anyList()))
                 .thenReturn(List.of("Nested 1", "Nested 2"));
@@ -330,7 +330,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.updated()).thenReturn(false);
-        when(plannerAdapter.plan(any(CycleContextData.class))).thenReturn(outcome);
+        when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
 
         // refreshGoalState stubs
         when(goalPlannerService.getRootGoal()).thenReturn(null);
@@ -344,7 +344,7 @@ class PlannerAgentTest {
         verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), any(), eq("planner"), isNull());
         verify(similarityService, never()).isDuplicate(anyString());
 
-        verify(plannerAdapter).evolveGraph(any(CycleContextData.class), eq(outcome));
+        verify(plannerHost).evolveGraph(any(CycleContextData.class), eq(outcome));
     }
 
     /**
@@ -361,7 +361,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.updated()).thenReturn(false);
-        when(plannerAdapter.plan(any(CycleContextData.class))).thenReturn(outcome);
+        when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
 
         GoalEntity now = new GoalEntity("now", "the build-fix subgoal", null, null, "root-1");
         now.getMetadata().put("acceptanceCriteria", List.of("Create X.java", "Create Y.java", "it compiles"));
@@ -391,7 +391,7 @@ class PlannerAgentTest {
         when(outcome.message()).thenReturn("replan");
         when(outcome.goalCriteria()).thenReturn(Map.of("New goal", List.of("criterion")));
 
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
         when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("New goal"));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
         when(similarityService.isDuplicate(eq("New goal"), anyList())).thenReturn(false);
@@ -418,7 +418,7 @@ class PlannerAgentTest {
                 .build()
                 .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.PLANNING_THROTTLED, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.1)));
 
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         // refreshGoalState stubs
         when(goalPlannerService.getRootGoal()).thenReturn(null);
@@ -432,7 +432,7 @@ class PlannerAgentTest {
         verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), any(), eq("planner"), isNull());
         verify(similarityService, never()).isDuplicate(anyString());
 
-        verify(plannerAdapter).evolveGraph(any(CycleContextData.class), eq(outcome));
+        verify(plannerHost).evolveGraph(any(CycleContextData.class), eq(outcome));
         verify(goalPlannerService, never()).sanitizeProposedSubGoals(anyList());
         assertThat(updated.plannerOutcome()).isSameAs(outcome);
         assertThat(updated.lastPlannerOutcome()).isSameAs(outcome);
@@ -463,7 +463,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.updated()).thenReturn(false);
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         CycleContextData updated = agent.execute(ctx);
 
@@ -491,7 +491,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.updated()).thenReturn(false);
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         CycleContextData updated = agent.execute(ctx);
 
@@ -506,7 +506,7 @@ class PlannerAgentTest {
 
         agent.planInto(CycleContextData.builder().build(), parentId);
 
-        verify(plannerAdapter, never()).plan(any());
+        verify(plannerHost, never()).plan(any());
         verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), any(), eq("planner"), isNull());
     }
 
@@ -536,7 +536,7 @@ class PlannerAgentTest {
         when(outcome.updated()).thenReturn(true);
         when(outcome.newGoals()).thenReturn(List.of("Integration tests"));
         when(outcome.goalCriteria()).thenReturn(Map.of("Integration tests", List.of("tests pass")));
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
         when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("Integration tests"));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
         when(similarityService.isDuplicate(eq("Integration tests"), anyList())).thenReturn(false);
@@ -572,12 +572,12 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.updated()).thenReturn(false);
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         agent.planInto(null, parentId);
 
         ArgumentCaptor<CycleContextData> captor = ArgumentCaptor.forClass(CycleContextData.class);
-        verify(plannerAdapter).plan(captor.capture());
+        verify(plannerHost).plan(captor.capture());
 
         CycleContextData planningCtx = captor.getValue();
         assertThat(planningCtx.currentGoalId()).isEqualTo("root-1");
@@ -620,7 +620,7 @@ class PlannerAgentTest {
                 "Goal A", List.of("criterion A"),
                 "Goal B", List.of("criterion B")));
 
-        when(plannerAdapter.plan(any(CycleContextData.class))).thenReturn(outcome);
+        when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
 
         when(goalPlannerService.sanitizeProposedSubGoals(anyList()))
                 .thenReturn(List.of("Goal A", "Goal dup", "Goal B"));
@@ -637,7 +637,7 @@ class PlannerAgentTest {
 
         verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Goal dup"), anyBoolean(), any(), eq("planner"), isNull());
 
-        verify(plannerAdapter).evolveGraph(any(CycleContextData.class), eq(outcome));
+        verify(plannerHost).evolveGraph(any(CycleContextData.class), eq(outcome));
     }
 
     @Test
@@ -662,7 +662,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.updated()).thenReturn(false);
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         // ctx contains "wrong" scope fields
         CycleContextData ctx = CycleContextData.builder()
@@ -675,7 +675,7 @@ class PlannerAgentTest {
         agent.planInto(ctx, parentId);
 
         ArgumentCaptor<CycleContextData> captor = ArgumentCaptor.forClass(CycleContextData.class);
-        verify(plannerAdapter).plan(captor.capture());
+        verify(plannerHost).plan(captor.capture());
 
         CycleContextData planningCtx = captor.getValue();
         assertThat(planningCtx.currentGoalId()).isEqualTo("root-1");
@@ -695,7 +695,7 @@ class PlannerAgentTest {
                 .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.PLANNING_THROTTLED, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.1)));
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         // refreshGoalState would change descriptions if root/current exist
         GoalEntity root = mock(GoalEntity.class);
@@ -710,7 +710,7 @@ class PlannerAgentTest {
         CycleContextData updated = agent.execute(ctx);
 
         ArgumentCaptor<CycleContextData> captor = ArgumentCaptor.forClass(CycleContextData.class);
-        verify(plannerAdapter).evolveGraph(captor.capture(), eq(outcome));
+        verify(plannerHost).evolveGraph(captor.capture(), eq(outcome));
 
         // should be the refreshed planning context (not original)
         assertThat(captor.getValue()).isSameAs(updated);
@@ -739,7 +739,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
 //        when(outcome.updated()).thenReturn(false);
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         CycleContextData ctx = CycleContextData.builder()
                 .currentGoalId("WRONG")
@@ -749,7 +749,7 @@ class PlannerAgentTest {
         agent.planInto(ctx, parentId);
 
         ArgumentCaptor<CycleContextData> captor = ArgumentCaptor.forClass(CycleContextData.class);
-        verify(plannerAdapter).plan(captor.capture());
+        verify(plannerHost).plan(captor.capture());
 
         CycleContextData planningCtx = captor.getValue();
         assertThat(planningCtx.currentGoalId()).isEqualTo("root-1"); // overwritten
@@ -773,7 +773,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.updated()).thenReturn(false);
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         CycleContextData ctx = CycleContextData.builder()
                 .currentSubGoalId(currentSubId)
@@ -803,7 +803,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.updated()).thenReturn(false);
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         CycleContextData ctx = CycleContextData.builder()
                 .currentGoalId("root-1")  // needed to bypass ensureFallbackGoalState
@@ -832,7 +832,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.updated()).thenReturn(false);
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         CycleContextData ctx = CycleContextData.builder()
                 .currentSubGoalId(currentSubId)
@@ -855,7 +855,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of("Obsolete goal"));
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         // First call: before removal; second call: after marking given up the current is no longer given up
         GoalEntity currentAfterRemoval = mock(GoalEntity.class);
@@ -882,7 +882,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of("goal-abc-123")); // ID, not description
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         GoalEntity currentAfterRemoval = mock(GoalEntity.class);
         when(currentAfterRemoval.getStatus()).thenReturn(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
@@ -904,7 +904,7 @@ class PlannerAgentTest {
     void execute_whenGoalToRemoveNotFound_logsWarnAndSkips() {
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of("Nonexistent goal"));
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         GoalEntity unrelated = mock(GoalEntity.class);
         when(unrelated.getDescription()).thenReturn("Something else");
@@ -940,7 +940,7 @@ class PlannerAgentTest {
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.updated()).thenReturn(true);
         when(outcome.newGoals()).thenReturn(List.of("Implement POST /books"));
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         when(goalPlannerService.getRootGoal()).thenReturn(root);
 
@@ -977,7 +977,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of("Current goal"));
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         when(goalPlannerService.getRemainingGoals())
                 .thenReturn(List.of(givenUpGoal))  // before removal (for matching)
@@ -1012,7 +1012,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of("Old goal"));
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         // First call: inside processRemovals (for matching) → givenUpGoal still listed
         // Second call: inside processRemovals (advancement stream) → nextGoal
@@ -1055,7 +1055,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of("Old goal"));
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         // First call: inside processRemovals (for matching) → givenUpGoal still listed
         // Second call: inside processRemovals (advancement stream) → nextGoal
@@ -1098,7 +1098,7 @@ class PlannerAgentTest {
         // only first goal has criteria
         when(outcome.goalCriteria()).thenReturn(Map.of("Subgoal with criteria", List.of("Returns HTTP 200")));
 
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
         when(goalPlannerService.sanitizeProposedSubGoals(anyList()))
                 .thenReturn(List.of("Subgoal with criteria", "Subgoal no criteria"));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
@@ -1133,7 +1133,7 @@ class PlannerAgentTest {
         when(outcome.newGoals()).thenReturn(List.of("Fresh replacement"));
         when(outcome.goalCriteria()).thenReturn(Map.of("Fresh replacement", List.of("GET /items returns 200")));
         when(outcome.message()).thenReturn("Replaced stagnant goal");
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         // first call: processRemovals match loop; second: advancement stream (empty → all given up);
         // third: remainingCount check after removals
@@ -1190,7 +1190,7 @@ class PlannerAgentTest {
         when(outcome.newGoals()).thenReturn(List.of("Implement GET /books"));
         when(outcome.goalCriteria()).thenReturn(Map.of("Implement GET /books", List.of("GET /books returns 200")));
         when(outcome.message()).thenReturn("Next endpoint");
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(fulfilled)).thenReturn(List.of()).thenReturn(List.of());
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(fulfilled);
         GoalEntity root = mock(GoalEntity.class);
@@ -1234,7 +1234,7 @@ class PlannerAgentTest {
         when(outcome.newGoals()).thenReturn(List.of("Has criteria", "No criteria"));
         when(outcome.goalCriteria()).thenReturn(Map.of("Has criteria", List.of("* GET /items returns 200")));
 
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
         when(goalPlannerService.sanitizeProposedSubGoals(anyList()))
                 .thenReturn(List.of("Has criteria", "No criteria"));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
@@ -1264,7 +1264,7 @@ class PlannerAgentTest {
         when(outcome.newGoals()).thenReturn(List.of("Fresh replacement"));
         when(outcome.goalCriteria()).thenReturn(Map.of("Fresh replacement", List.of("GET /items returns 200")));
         when(outcome.message()).thenReturn("Replaced stagnant goal");
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         when(goalPlannerService.getRemainingGoals())
                 .thenReturn(List.of(givenUpGoal))
@@ -1307,7 +1307,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of());
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(activeGoal));
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(activeGoal);
@@ -1343,7 +1343,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of("Target goal"));
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         GoalEntity current = mock(GoalEntity.class);
         when(current.getStatus()).thenReturn(GoalStatus.ACTIVE);
@@ -1376,7 +1376,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of("Target goal"));
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         GoalEntity givenUp = mock(GoalEntity.class);
         when(givenUp.getStatus()).thenReturn(GoalStatus.GIVEN_UP);
@@ -1410,7 +1410,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of("Target goal"));
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         GoalEntity givenUp = mock(GoalEntity.class);
         when(givenUp.getStatus()).thenReturn(GoalStatus.GIVEN_UP);
@@ -1439,7 +1439,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of("Target goal"));
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         GoalEntity givenUp = mock(GoalEntity.class);
         when(givenUp.getStatus()).thenReturn(GoalStatus.GIVEN_UP);
@@ -1470,7 +1470,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of("Target goal"));
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         GoalEntity givenUp = mock(GoalEntity.class);
         when(givenUp.getStatus()).thenReturn(GoalStatus.GIVEN_UP);
@@ -1501,7 +1501,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of("Target goal"));
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         GoalEntity givenUp = mock(GoalEntity.class);
         when(givenUp.getStatus()).thenReturn(GoalStatus.GIVEN_UP);
@@ -1543,7 +1543,7 @@ class PlannerAgentTest {
         when(outcome.newGoals()).thenReturn(List.of("Add Maven POM file"));
         when(outcome.goalCriteria()).thenReturn(Map.of(
                 "Add Maven POM file", List.of("Project root contains pom.xml")));
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         when(goalPlannerService.sanitizeProposedSubGoals(anyList()))
                 .thenReturn(List.of("Add Maven POM file"));
@@ -1581,7 +1581,7 @@ class PlannerAgentTest {
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of()); // no removals
-        when(plannerAdapter.plan(any())).thenReturn(outcome);
+        when(plannerHost.plan(any())).thenReturn(outcome);
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(existing));
         when(goalPlannerService.getRootGoal()).thenReturn(null);

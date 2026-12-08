@@ -136,11 +136,15 @@ and its pass-2 replay.
 
 ## Concern: readers of `output/` on the isolated probe path (T1-HP class)
 
+Classes: `CompileProbeService` -- `src/main/java/com/walpro/autobuilder/core/build/CompileProbeService.java`; `StagedLineageRepair` -- `src/main/java/com/walpro/autobuilder/core/build/StagedLineageRepair.java`; `SymbolGroundingService` -- `src/main/java/com/walpro/autobuilder/core/grounding/SymbolGroundingService.java`
+
 Context: T1-HP (2026-12-08). Since `bd7f64d2`/`af17b681` evaluation's compile probe compiles in a workspace and hands
 the rules `context.outputPath()`; three compile-fix rules read the hard-coded `output/` and missed the candidate.
-They are fixed. Not checked: `core/build/StagedLineageRepair` and other callers of
-`SymbolGroundingService.definedSymbolsInOutput` that run inside the probe. Suggested: grep each `"output"` reader
-reachable from `CompileProbeService.probe` and give it the probe's tree.
+They are fixed.
+
+- 2026-12-08 -- not checked: `StagedLineageRepair` and other callers of
+  `SymbolGroundingService.definedSymbolsInOutput` that run inside the probe. Suggested: grep each `"output"` reader
+  reachable from `CompileProbeService.probe` and give it the probe's tree.
 
 ## Concern: analysis finding severities never match the filter that forwards them
 

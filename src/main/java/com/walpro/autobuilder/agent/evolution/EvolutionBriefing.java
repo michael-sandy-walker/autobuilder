@@ -89,7 +89,7 @@ public class EvolutionBriefing {
     /** The request for this cycle's evolution; the joined evidence sections are the model's user prompt. */
     public CandidateCapability.Request brief(CycleContextData context, boolean divergent) {
         // T1-EM: re-ground [UNDEFINED]/[NOT YET PRESENT] markers in goal descriptions against
-        // current output state before rendering -- same pattern as PlannerLLMAdapter /
+        // current output state before rendering -- same pattern as PlannerHost /
         // AnalysisLLMAdapter. Without this, the evolution prompt can carry stale markers and
         // encourage re-creating files that already exist on disk.
         CycleContextData refreshed = withTestRunNow(groundingService.refreshGoalAnnotations(context));

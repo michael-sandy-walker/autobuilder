@@ -35,7 +35,7 @@ public class AnalysisLLMAdapter {
     private final SymbolGroundingService groundingService;
 
     public AnalysisOutcome analyze(CycleContextData context) {
-        // Re-ground goal-description markers before rendering — see PlannerLLMAdapter.plan for rationale.
+        // Re-ground goal-description markers before rendering — see PlannerHost.brief for rationale.
         CycleContextData refreshed = groundingService.refreshGoalAnnotations(context);
         String systemPrompt = AnalysisProtocolContract.getSystemPrompt()
                 + "\n\n" + capabilityManifest.render();

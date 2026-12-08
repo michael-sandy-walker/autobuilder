@@ -78,7 +78,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                 : mapper.convertValue(state, Snapshot.class).consecutiveEmptyBacklogInjectionsWithoutMerge();
     }
 
-    private final PlannerLLMAdapter plannerAdapter;
+    private final PlannerHost plannerHost;
     private final GoalPlannerService goalPlannerService;
     private final SubgoalAdoption subgoalAdoption;
     private final SymbolGroundingService groundingService;
@@ -136,7 +136,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                     .withBestMatchSubGoalId(null);
         }
 
-        PlannerOutcome rawOutcome = plannerAdapter.plan(context);
+        PlannerOutcome rawOutcome = plannerHost.plan(context);
         // T2-DC: rewrite hallucinated paths/symbols before they propagate into goal injection.
         Grounded grounded = applyGrounding(rawOutcome);
         PlannerOutcome outcome = grounded.outcome();
@@ -151,7 +151,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                     .withLastPlannerOutcome(outcome);
 
             // record planner attempt/outcome, but do not inject goals TODO: still to test if this holds
-            plannerAdapter.evolveGraph(refreshed, outcome);
+            plannerHost.evolveGraph(refreshed, outcome);
             return refreshed;
         }
         // A REPLAN_REQUESTED override bypasses the throttle for this cycle only —
@@ -266,7 +266,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                 injection = NOTHING_ADOPTED;
             }
 
-            plannerAdapter.evolveGraph(context, outcome);
+            plannerHost.evolveGraph(context, outcome);
 
             // T1-EI: apply any LLM-driven #SubGoalReactivate before refreshGoalState so the freshly
             // ACTIVE subgoal can be promoted to current.
@@ -389,7 +389,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                 .withRemainingGoals(goalPlannerService.getRemainingGoals())
                 .withCompletedGoals(goalPlannerService.getCompletedGoals());
 
-        PlannerOutcome rawOutcome = plannerAdapter.plan(planningContext);
+        PlannerOutcome rawOutcome = plannerHost.plan(planningContext);
         // T2-DC: ground citations once at the outcome level. Cannot emit MISSING_SYMBOL onto
         // the live cycle context from this callback (planInto returns int, not a context); log
         // undefined symbols so they're visible — execute() will re-emit on the next cycle if
@@ -411,7 +411,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         // >0 = goals injected successfully
         if (!outcome.updated()) {
             log.warn("Planner did not produce new subgoals for {}", parentGoalId);
-            plannerAdapter.evolveGraph(planningContext, outcome);
+            plannerHost.evolveGraph(planningContext, outcome);
             return -1;
         }
 
@@ -419,11 +419,11 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                 List.of(), false, ctx != null ? ctx.cycleName() : null);
         if (adoption.considered() == 0) {
             log.warn("Planner produced no non-trivial subgoals for {} after sanitization", parentGoalId);
-            plannerAdapter.evolveGraph(planningContext, outcome);
+            plannerHost.evolveGraph(planningContext, outcome);
             return -1;
         }
 
-        plannerAdapter.evolveGraph(planningContext, outcome);
+        plannerHost.evolveGraph(planningContext, outcome);
 
         // T5-I: one wave applied — tallies for the promotion-time re-plan callback.
         if (behaviourLogger != null) {

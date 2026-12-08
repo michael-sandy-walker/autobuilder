@@ -313,6 +313,11 @@ Data must never be written to disk.
         return "You are a goal planning agent.\n\n" + asPromptBlock();
     }
 
+    /** The planner's instructions with what the loop can check, as the planning model is asked them. */
+    public static String systemPrompt(com.walpro.autobuilder.config.SystemCapabilityManifest manifest) {
+        return getSystemPrompt() + "\n\n" + manifest.render();
+    }
+
     public static String getUserPrompt(CycleContextData input) {
         StringBuilder sb = new StringBuilder();
 

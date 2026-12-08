@@ -303,13 +303,72 @@ public class BootGate {
          * from 76 to 6 on one slow boot in run 2026-09-23_02-48-06.
          */
         private long criterionProbeMs;
+        /** T2-FP: every answer the application gave this look. */
+        private final RouteAnswers answers = new RouteAnswers();
 
         /** Record one criterion that was exercised and held, in both the shapes callers read. */
         private void passed(String criterionText, String claim) {
             if (criterionText != null) passingCriteria.add(criterionText);
             if (claim != null) passingClaims.add(claim);
         }
+
+        /** T2-FP: a look on which the application refused everything observed nothing passing. */
+        private void forgetPasses() {
+            passingCriteria.clear();
+            passingClaims.clear();
+        }
     }
+
+    /**
+     * T2-FP: every answer the running application gave one look, route by route. Read together they can say what no
+     * single answer says: that the application gave every route the same refusal, whatever was sent.
+     */
+    static final class RouteAnswers {
+        private record Answer(int status, boolean withBody) {
+        }
+
+        private final Map<String, List<Answer>> byRoute = new java.util.LinkedHashMap<>();
+
+        void answered(String method, String path, int status, boolean withBody) {
+            byRoute.computeIfAbsent(method + " " + path, k -> new ArrayList<>()).add(new Answer(status, withBody));
+        }
+
+        /** The routes asked, as {@code METHOD path}, in the order they were first asked. */
+        Set<String> routes() {
+            return byRoute.keySet();
+        }
+
+        /**
+         * The status every request was answered with, when the answers say only that: at least two routes asked, every
+         * answer the same status of 400 or above, and at least one request sent without a body -- so the refusal is
+         * not about a body this side derived.
+         */
+        OptionalInt sharedRefusal() {
+            if (byRoute.size() < 2) return OptionalInt.empty();
+            List<Answer> all = byRoute.values().stream().flatMap(List::stream).toList();
+            int status = all.get(0).status();
+            boolean same = all.stream().allMatch(a -> a.status() == status);
+            boolean bodiless = all.stream().anyMatch(a -> !a.withBody());
+            return status >= 400 && same && bodiless ? OptionalInt.of(status) : OptionalInt.empty();
+        }
+    }
+
+    /** T2-FP: the one sentence for an application that refused every request of a look with the same status. */
+    private static String refusesEverything(int status, Set<String> routes, Path workingDir, Deque<String> outputTail) {
+        List<String> named = routes.stream().limit(MAX_ROUTES_NAMED).toList();
+        String asked = String.join(", ", named)
+                + (routes.size() > named.size() ? " and " + (routes.size() - named.size()) + " more" : "");
+        String sentence = status == 404
+                ? "the application runs, but none of the routes asked of it is reachable: " + asked
+                        + " all answered 404, whatever was sent"
+                : "the application runs, but it refuses every route asked of it: " + asked
+                        + " all answered " + status + ", whatever was sent";
+        // T4-EH: the one cause of a 404 the sources answer directly.
+        String cause = status == 404 ? unscannedHandlerCause(workingDir).map(c -> " -- " + c).orElse("") : "";
+        return sentence + cause + " -- " + summariseOutput(outputTail);
+    }
+
+    private static final int MAX_ROUTES_NAMED = 8;
 
     /**
      * T4-DW: run the gate and report what it established as well as what it refuted.
@@ -439,39 +498,19 @@ public class BootGate {
                                               List<String> behaviouralCriteria,
                                               boolean allowModelFallback,
                                               Evidence evidence) {
-        int port;
-        try (ServerSocket socket = new ServerSocket(0)) {
-            port = socket.getLocalPort();
-        } catch (IOException e) {
-            log.warn("T4-BV: could not allocate a local port ({}) — abstaining", e.getMessage());
+        Start start = start(artifact);
+        if (start.started() == null) {
+            // The environment, not the artifact: abstain.
+            log.warn("T4-BV: {} -- abstaining", start.why());
             return Optional.empty();
         }
-        List<String> command = buildCommand(artifact, port);
-        if (command.isEmpty()) {
-            return Optional.empty();
-        }
-        var services = startServices(artifact.getParent().getParent());
-        if (services.failed()) {
-            // The environment, not the artifact: abstain, as for a port that could not be allocated.
-            log.warn("T4-EN: the services the project needs could not be started ({}) -- abstaining", services.why());
-            return Optional.empty();
-        }
-        Process process = null;
+        Started started = start.started();
+        Process process = started.process();
+        Deque<String> outputTail = started.output();
+        Thread drainer = started.drainer();
+        HttpClient client = started.client();
+        int port = started.port();
         try {
-            ProcessBuilder pb = new ProcessBuilder(command)
-                    .directory(artifact.getParent().getParent().toFile())
-                    .redirectErrorStream(true);
-            if (portEnvVar != null && !portEnvVar.isBlank()) {
-                pb.environment().put(portEnvVar.trim(), String.valueOf(port));
-            }
-            process = pb.start();
-            Deque<String> outputTail = new ArrayDeque<>();
-            Thread drainer = drainerThread(process.getInputStream(), outputTail);
-            drainer.start();
-
-            HttpClient client = HttpClient.newBuilder()
-                    .connectTimeout(Duration.ofMillis(Math.min(requestTimeoutMs, 1000)))
-                    .build();
             boolean serving = awaitHttpReadiness(process, client, port);
 
             if (!process.isAlive()) {
@@ -601,7 +640,7 @@ public class BootGate {
             Set<Endpoint> specStated = specBehaviourQuery == null
                     ? Set.of() : specBehaviourQuery.statedBehaviours(specText).keySet();
             List<String> endpointFailures = probeDeclaredEndpoints(
-                    client, port, declared, workingDir, specStated);
+                    client, port, declared, workingDir, specStated, evidence.answers);
             if (!endpointFailures.isEmpty()) {
                 // T1-FJ (2026-07-07 run 22): a bare status code ("GET /loans answers 500") is not
                 // actionable — the actual cause (e.g. "Ensure that the compiler uses the
@@ -631,6 +670,19 @@ public class BootGate {
             List<ProbeFailure> criterionFailures = probeBehaviouralCriteria(allowModelFallback,
                     client, port, specText, behaviouralCriteria, workingDir, evidence);
             evidence.criterionProbeMs += System.currentTimeMillis() - probeStart;
+            // T2-FP: the answers are read together before any one of them is judged. When every request of this look
+            // got the same refusal, whatever was sent, the application refuses everything -- one fact about it, stated
+            // once. No criterion is judged on such a look: one that expected that very status did not pass either.
+            if (!endpointFailures.isEmpty() || !criterionFailures.isEmpty()) {
+                OptionalInt shared = evidence.answers.sharedRefusal();
+                if (shared.isPresent()) {
+                    evidence.forgetPasses();
+                    log.info("T2-FP: every request of this look was answered {} ({} routes) -- stated as one item",
+                            shared.getAsInt(), evidence.answers.routes().size());
+                    return Optional.of(ClaimRefutation.unattributed(
+                            refusesEverything(shared.getAsInt(), evidence.answers.routes(), workingDir, outputTail)));
+                }
+            }
             // T4-DW: the process started, answered HTTP, and every endpoint the specification
             // names was probed without a failure. This is the one path in this method that
             // establishes the claim a boot-gate work item makes, so it is the one path that may
@@ -669,22 +721,11 @@ public class BootGate {
                         endpointFailures.isEmpty() ? attributedCriteria(criterionFailures) : List.of()));
             }
             return Optional.empty();
-        } catch (IOException e) {
-            log.warn("T4-BV: could not launch '{}' ({}) — abstaining", String.join(" ", command), e.getMessage());
-            return Optional.empty();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return Optional.empty();
         } finally {
-            if (process != null && process.isAlive()) {
-                process.destroyForcibly();
-                try {
-                    process.waitFor(5, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-            }
-            services.close();
+            started.stop();
         }
     }
 
@@ -1304,49 +1345,81 @@ public class BootGate {
         Path dir = workingDir.toAbsolutePath().normalize();
         Optional<Path> artifact = findPackagedArtifact(dir);
         if (artifact.isEmpty()) return new ServeAttempt(Optional.empty(), "no packaged program was found to start");
+        String prefix = coldReadService == null ? "" : coldReadService.servedPrefix(dir).orElse("");
+        Start start = start(artifact.get());
+        if (start.started() == null) return new ServeAttempt(Optional.empty(), start.why());
+        Started started = start.started();
+        try {
+            if (!awaitHttpReadiness(started.process(), started.client(), started.port())) {
+                boolean exited = !started.process().isAlive();
+                String why = (exited ? "it stopped while starting: " : "it did not become ready to serve: ")
+                        + startFailure(new ArrayList<>(started.output()));
+                log.info("T4-EK: {} -- {}", artifact.get(), why);
+                started.stop();
+                return new ServeAttempt(Optional.empty(), why);
+            }
+            return new ServeAttempt(Optional.of(new Served(started.process(), started.client(), started.port(), prefix,
+                    requestTimeoutMs, started.services())), null);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            started.stop();
+            return new ServeAttempt(Optional.empty(), "interrupted while starting");
+        }
+    }
+
+    /**
+     * An artifact's process as it was started: what it prints (its newest lines, read as they come), and the client
+     * and port it is asked on. One start for the gate's own look and for {@link #serveOrWhy}.
+     */
+    private record Started(Process process, Deque<String> output, Thread drainer, HttpClient client, int port,
+                           com.walpro.autobuilder.core.services.ServiceContainers.Started services) {
+
+        /** Ends the process at once and removes the services started for it. */
+        void stop() {
+            if (process.isAlive()) {
+                process.destroyForcibly();
+                try {
+                    process.waitFor(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            services.close();
+        }
+    }
+
+    /** A started artifact, or why none was started -- always the environment's reason, never the artifact's. */
+    private record Start(Started started, String why) {
+    }
+
+    /** Starts the packaged artifact on a free port, with the services it needs; does not wait for it to answer. */
+    private Start start(Path artifact) {
         int port;
         try (ServerSocket socket = new ServerSocket(0)) {
             port = socket.getLocalPort();
         } catch (IOException e) {
-            return new ServeAttempt(Optional.empty(), "no free port to start it on");
+            return new Start(null, "no free port to start it on (" + e.getMessage() + ")");
         }
-        List<String> command = buildCommand(artifact.get(), port);
-        if (command.isEmpty()) return new ServeAttempt(Optional.empty(), "no command to start it with");
-        String prefix = coldReadService == null ? "" : coldReadService.servedPrefix(dir).orElse("");
-        var services = startServices(artifact.get().getParent().getParent());
-        if (services.failed()) return new ServeAttempt(Optional.empty(), "the services it needs could not be started: " + services.why());
-        Process process = null;
+        List<String> command = buildCommand(artifact, port);
+        if (command.isEmpty()) return new Start(null, "no command to start it with");
+        Path home = artifact.getParent().getParent();
+        var services = startServices(home);
+        if (services.failed()) return new Start(null, "the services it needs could not be started: " + services.why());
         try {
-            ProcessBuilder pb = new ProcessBuilder(command)
-                    .directory(artifact.get().getParent().getParent().toFile())
-                    .redirectErrorStream(true);
+            ProcessBuilder pb = new ProcessBuilder(command).directory(home.toFile()).redirectErrorStream(true);
             if (portEnvVar != null && !portEnvVar.isBlank()) {
                 pb.environment().put(portEnvVar.trim(), String.valueOf(port));
             }
-            process = pb.start();
-            Deque<String> tail = new ArrayDeque<>();
-            drainerThread(process.getInputStream(), tail).start();
+            Process process = pb.start();
+            Deque<String> output = new ArrayDeque<>();
+            Thread drainer = drainerThread(process.getInputStream(), output);
+            drainer.start();
             HttpClient client = HttpClient.newBuilder()
                     .connectTimeout(Duration.ofMillis(Math.min(requestTimeoutMs, 1000))).build();
-            if (!awaitHttpReadiness(process, client, port)) {
-                boolean exited = !process.isAlive();
-                process.destroyForcibly();
-                String why = (exited ? "it stopped while starting: " : "it did not become ready to serve: ")
-                        + startFailure(new ArrayList<>(tail));
-                log.info("T4-EK: {} -- {}", artifact.get(), why);
-                services.close();
-                return new ServeAttempt(Optional.empty(), why);
-            }
-            return new ServeAttempt(Optional.of(new Served(process, client, port, prefix, requestTimeoutMs, services)), null);
+            return new Start(new Started(process, output, drainer, client, port, services), null);
         } catch (IOException e) {
-            if (process != null) process.destroyForcibly();
             services.close();
-            return new ServeAttempt(Optional.empty(), "it could not be started: " + e.getMessage());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            if (process != null) process.destroyForcibly();
-            services.close();
-            return new ServeAttempt(Optional.empty(), "interrupted while starting");
+            return new Start(null, "it could not be started: " + e.getMessage());
         }
     }
 
@@ -1410,7 +1483,7 @@ public class BootGate {
         public Response send(List<CriterionProbeSynthesizer.ProbeRequest> sequence) {
             if (!process.isAlive()) return new Response(null, null, "PROCESS_EXITED");
             SequenceOutcome o = executeSequence(client, (s, r) -> s.request(port, prefix, requestTimeoutMs, r), sequence,
-                    formPages, prefix);
+                    formPages, prefix, null);
             return new Response(o.status(), o.body(), o.abstain() == null ? null : o.abstain().name(), o.location(), o.sent());
         }
 
@@ -1511,7 +1584,7 @@ public class BootGate {
      */
     private List<String> probeDeclaredEndpoints(HttpClient client, int port,
                                                 Set<Endpoint> declared, Path workingDir,
-                                                Set<Endpoint> specStatesStatusFor) {
+                                                Set<Endpoint> specStatesStatusFor, RouteAnswers answers) {
         List<String> failures = new ArrayList<>();
         boolean scanCauseNamed = false;
         for (Endpoint endpoint : declared) {
@@ -1528,6 +1601,7 @@ public class BootGate {
                 try {
                     HttpResponse<Void> response = client.send(
                             request(port, endpoint.path()), HttpResponse.BodyHandlers.discarding());
+                    answers.answered("GET", endpoint.path(), response.statusCode(), false);
                     if (response.statusCode() == 404) {
                         String failure = endpoint + " answers 404 — the mapping is not reachable in the running application";
                         // T4-EH: the bare 404 left the 2026-11-03 firestarter run 75 minutes on
@@ -1562,6 +1636,7 @@ public class BootGate {
                     try {
                         HttpResponse<Void> response = client.send(
                                 postRequest(port, endpoint.path(), body), HttpResponse.BodyHandlers.discarding());
+                        answers.answered("POST", endpoint.path(), response.statusCode(), true);
                         if (response.statusCode() >= 500) {
                             failures.add(endpoint + " answers " + response.statusCode()
                                     + " when exercised with body " + body);
@@ -1649,7 +1724,7 @@ public class BootGate {
             Optional<CriterionExercises.Stored> stored = criterionExercises == null ? Optional.empty()
                     : criterionExercises.of(criterion).filter(x -> "service-style".equals(x.kind()));
             if (stored.isPresent()) {
-                SequenceOutcome observed = executeSequence(client, port, stored.get().requests());
+                SequenceOutcome observed = executeSequence(client, port, stored.get().requests(), evidence.answers);
                 if (!observed.isObserved()) {
                     unobserved.merge(observed.abstain(), 1, Integer::sum);
                     continue;
@@ -1688,7 +1763,7 @@ public class BootGate {
                 unprobeableByStatus.merge(assertion.expectedStatus(), 1, Integer::sum);
                 continue;
             }
-            SequenceOutcome observed = executeSequence(client, port, sequence.get());
+            SequenceOutcome observed = executeSequence(client, port, sequence.get(), evidence.answers);
             if (!observed.isObserved()) {
                 unobserved.merge(observed.abstain(), 1, Integer::sum);  // no observation, no opinion
                 continue;
@@ -1743,7 +1818,7 @@ public class BootGate {
                             new CriterionProbeSynthesizer.ProbeRequest(
                                     asserted.method(), asserted.path(), minimal.get());
                     retry.set(retry.size() - 1, reduced);
-                    SequenceOutcome second = executeSequence(client, port, retry);
+                    SequenceOutcome second = executeSequence(client, port, retry, evidence.answers);
                     // An unobserved retry proves nothing, so the first answer stands.
                     if (second.isObserved()) {
                         log.info("T1-FV: {} was refused with {}; resent as {} and got {} — "
@@ -1825,8 +1900,9 @@ public class BootGate {
      * observation was made — a partial sequence proves nothing about the criterion.
      */
     private SequenceOutcome executeSequence(HttpClient client, int port,
-                                            List<CriterionProbeSynthesizer.ProbeRequest> sequence) {
-        return executeSequence(client, (s, r) -> s.request(port, servedPrefix, requestTimeoutMs, r), sequence, null, servedPrefix);
+                                            List<CriterionProbeSynthesizer.ProbeRequest> sequence, RouteAnswers answers) {
+        return executeSequence(client, (s, r) -> s.request(port, servedPrefix, requestTimeoutMs, r), sequence, null, servedPrefix,
+                answers);
     }
 
     /**
@@ -1837,7 +1913,8 @@ public class BootGate {
     private static SequenceOutcome executeSequence(HttpClient client,
                                                    java.util.function.BiFunction<ProbeSession, CriterionProbeSynthesizer.ProbeRequest, HttpRequest> toRequest,
                                                    List<CriterionProbeSynthesizer.ProbeRequest> sequence,
-                                                   Map<String, String> formPages, String prefix) {
+                                                   Map<String, String> formPages, String prefix,
+                                                   RouteAnswers answers) {
         int status = -1;
         String location = null;
         ProbeSession session = new ProbeSession(formPages);
@@ -1866,7 +1943,9 @@ public class BootGate {
                 if (page.isPresent()) {
                     CriterionProbeSynthesizer.ProbeRequest fetch = new CriterionProbeSynthesizer.ProbeRequest("GET", page.get(), null);
                     HttpRequest get = toRequest.apply(session, fetch);
-                    session.answered(get, client.send(get, HttpResponse.BodyHandlers.ofString()));
+                    var fetched = client.send(get, HttpResponse.BodyHandlers.ofString());
+                    session.answered(get, fetched);
+                    if (answers != null) answers.answered("GET", fetch.path(), fetched.statusCode(), false);
                     wentOut.add(fetch);
                     inserted++;
                 }
@@ -1876,6 +1955,9 @@ public class BootGate {
                 HttpResponse<String> response = client.send(sent, HttpResponse.BodyHandlers.ofString());
                 session.answered(sent, response);
                 status = response.statusCode();
+                if (answers != null) {
+                    answers.answered(resolved.get().method(), resolved.get().path(), status, resolved.get().body() != null);
+                }
                 location = ProbeSession.location(response);
                 bodies.add(response.body());
                 // A SETUP request that was refused means the state the asserted request needs was

@@ -192,6 +192,56 @@ class EndpointSurfaceQueryTest {
         assertThat(query.isBuilt(lend, Map.of("C.java", ungrounded))).isEmpty();
     }
 
+    /**
+     * T1-HV: field run 2026-12-08_14-37-45 -- a subgoal's criteria named concrete ids ("GET /books/999999999 returns
+     * HTTP 404") and the structural check compared them literally with the mapped {@code /books/{id}}: the subgoal,
+     * all five criteria passing, was refused nine times and the run ended at the deadline. A mapped variable serves
+     * any one segment, as the routing does; a path no mapping can serve is still refused.
+     */
+    @Test
+    void aCriterionNamingAConcreteId_isServedByTheMappedVariable() {
+        Map<String, String> output = Map.of(
+                "BookController.java", """
+                        package a;
+                        import org.springframework.web.bind.annotation.*;
+                        @RestController
+                        @RequestMapping("/books")
+                        public class BookController {
+                            @GetMapping("/{id}") public String get(@PathVariable Long id) { return ""; }
+                        }
+                        """,
+                "MemberController.java", """
+                        package a;
+                        import org.springframework.web.bind.annotation.*;
+                        @RestController
+                        @RequestMapping("/members")
+                        public class MemberController {
+                            @GetMapping("/{id}") public String get(@PathVariable Long id) { return ""; }
+                        }
+                        """,
+                "LoanController.java", """
+                        package a;
+                        import org.springframework.web.bind.annotation.*;
+                        @RestController
+                        @RequestMapping("/loans")
+                        public class LoanController {
+                            @PostMapping("/{id}/return") public String ret(@PathVariable Long id) { return ""; }
+                        }
+                        """);
+        for (String criterion : List.of(
+                "GET /books/999999999 returns HTTP 404 with JSON body {\"message\":\"...\"}",
+                "GET /members/999999999 returns HTTP 404 with JSON body {\"message\":\"...\"}",
+                "POST /loans/999999999/return returns HTTP 404 with JSON body {\"message\":\"...\"}")) {
+            assertThat(query.declaredInSpec(criterion)).isNotEmpty()
+                    .allSatisfy(endpoint -> assertThat(query.isBuilt(endpoint, output)).as(criterion).contains(true));
+        }
+        assertThat(query.isBuilt(new Endpoint("GET", "/books/1/reviews"), output)).contains(false);
+        assertThat(query.isBuilt(new Endpoint("GET", "/authors/1"), output)).contains(false);
+        assertThat(query.isBuilt(new Endpoint("DELETE", "/books/1"), output)).contains(false);
+        assertThat(query.missingEndpoints("Expose GET /books/42 and GET /authors/7.", output))
+                .containsExactly(new Endpoint("GET", "/authors/7"));
+    }
+
     @Test
     void normalizePath_handlesVariablesQueryStringsAndSlashes() {
         assertThat(EndpointPaths.normalizePath("/loans?memberId=42")).isEqualTo("/loans");

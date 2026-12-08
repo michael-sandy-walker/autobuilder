@@ -66,6 +66,24 @@ public final class EndpointPaths {
      * lower-cases, replaces every path variable with {@code {}}, drops the trailing slash.
      * Returns null for blank/unusable input. Also consumed by T4-BT.
      */
+    /**
+     * T1-HV: whether a route the code maps serves the path asked, both normalized: the same segments, where a variable
+     * of the mapping ({@code {}}) stands for any one segment -- as the routing does. A criterion names a concrete id
+     * ({@code /books/999999999}) where the code maps {@code /books/{id}}; compared as strings they never met, and a
+     * subgoal whose criteria all passed was refused as unmapped until the run's deadline (2026-12-08_14-37-45).
+     */
+    public static boolean serves(String mapped, String asked) {
+        if (mapped == null || asked == null) return false;
+        if (mapped.equals(asked)) return true;
+        String[] m = mapped.split("/", -1);
+        String[] a = asked.split("/", -1);
+        if (m.length != a.length) return false;
+        for (int i = 0; i < m.length; i++) {
+            if (!m[i].equals(a[i]) && !"{}".equals(m[i])) return false;
+        }
+        return true;
+    }
+
     public static String normalizePath(String raw) {
         if (raw == null) return null;
         String p = raw.trim();

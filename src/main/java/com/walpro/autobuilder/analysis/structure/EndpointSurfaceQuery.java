@@ -106,10 +106,13 @@ public class EndpointSurfaceQuery {
         if (endpoint == null || outputFiles == null || outputFiles.isEmpty()) return Optional.empty();
         Optional<Set<Endpoint>> built = builtInOutput(outputFiles);
         if (built.isEmpty()) return Optional.empty();
-        boolean covered = built.get().stream().anyMatch(have ->
-                have.path().equals(endpoint.path())
-                        && (ANY_VERB.equals(have.verb()) || have.verb().equals(endpoint.verb())));
-        return Optional.of(covered);
+        return Optional.of(served(built.get(), endpoint));
+    }
+
+    /** Whether one of the mapped routes serves {@code want}: its verb (or any verb) and its path (T1-HV). */
+    private static boolean served(Set<Endpoint> built, Endpoint want) {
+        return built.stream().anyMatch(have -> EndpointPaths.serves(have.path(), want.path())
+                && (ANY_VERB.equals(have.verb()) || have.verb().equals(want.verb())));
     }
 
     /** The raw missing set; see {@link #missingEndpointWorkItems}. */
@@ -127,10 +130,7 @@ public class EndpointSurfaceQuery {
         }
         List<Endpoint> missing = new ArrayList<>();
         for (Endpoint want : declared) {
-            boolean covered = built.get().stream().anyMatch(have ->
-                    have.path().equals(want.path())
-                            && (ANY_VERB.equals(have.verb()) || have.verb().equals(want.verb())));
-            if (!covered) missing.add(want);
+            if (!served(built.get(), want)) missing.add(want);
         }
         return missing;
     }

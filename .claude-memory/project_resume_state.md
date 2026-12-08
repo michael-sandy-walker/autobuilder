@@ -22,7 +22,8 @@ metadata:
 - **Then (user: "Fold slice 3 into T4-MG, then fix T1-HV"):** slice 3 recorded on T4-MG (`997403f7`); T1-HV built (`c21e22fa`, `[~]` until a field run meets a concrete-id criterion). Suite 5,067 / 0 / 32.
 - **Slice 4 built (`dcfe72bb`):** `ProcessTree` -- a timed-out or cancelled build, and the boot gate's launches, now end every process they started (the old code left the children running). Suite 5,069 / 0 / 32.
 - **Ports built (user: "Also create those interfaces"), `b50ef97c`; T4-MI CLOSED:** package `port` -- `ModelPort`, `ResponseParser<T>`, `BuildTool`, `ProjectSymbols`, `ServiceStarter`; callers using only the port hold it (28 model callers, 5 parser, 7 build-tool holders, ...); `PortsTest` swaps hand-written implementations. Suite 5,072 / 0 / 32.
-- **NEXT:** T4-MG (evaluation and acceptance as one decision; carries the closure route's package/boot attribution). Review Autobuilder's T1-HU (unreviewed). A field run would watch T1-HV and T2-FP. Older: T1-HO, T1-HQ/T1-HR watches, T2-FQ (T4-MG's case).
+- **T4-MG started:** trace (`0ac63957`): the journal overturned 11 of 133 evaluated acceptances since 2026-12-04 after half the cycle had read the evaluation's verdict. Slice 1 (`d8c6dbed`): one verdict decided before its readers; REPROBE_UNMATCHED fixed; an unbuilt candidate is NOT_EVALUATED. Suite 5,076 / 0 / 32.
+- **NEXT:** the user's word on gap 1 (the journal's boot-gate rule demands every spec criterion observed; keep, or accept a witnessed pass that served and refuted nothing). Then a field run (watches T4-MG slice 1, T1-HV, T2-FP). Review Autobuilder's T1-HU. Older: T1-HO, T1-HQ/T1-HR watches, T2-FQ (T4-MG's case).
 
 ## 2026-12-08 (Opus 5.5, session of 2026-12-08 night) -- T4-ME: FOUR ROLES CLOSED, MERGE SYNTHESIS TYPED; T4-MH: MERGE'S DIRECT WRITER RETIRED, T1-HL CLOSED
 

@@ -18,6 +18,7 @@
 
 ## Tier 1 — Correctness (188)
 - [>] `T1-HS` -- the evaluator mostly scores a candidate without the current subgoal's acceptance criteria (after the T4-M refactoring)
+- [ ] `T1-HT` -- a compile-fix chain that stops still red is not recorded on the fix ledger (lost with the live-tree probe; measure first)
 - [~] `T1-HR` -- a replan the goal service triggers mid-cycle renders the context the cycle began with
 - [~] `T1-HQ` -- after the planner fulfils the current subgoal it nests the response's new subgoals under it, and T4-FK re-opens it
 - [ ] `T1-HO` -- after a merge, open items it may have satisfied stay ACTIVE until each becomes current (investigate first)
@@ -208,7 +209,7 @@
 
 ## Tier 2 — Steering quality (141)
 - [x] `T2-FR` -- The mutation heuristic vetoes a package MOVE of the Spring Boot entry point as a CRITICAL "Core entry point deletion", because it only sees the old path in the deleted set and never checks that the same class was re-added at a new path.; filed 2026-12-07 by Autobuilder, not yet reviewed
-- [ ] `T2-FP` -- every spec route answers 404 and the boot gate judges each criterion alone; one shared failure never stated as one
+- [~] `T2-FP` -- every spec route answers 404 and the boot gate judges each criterion alone; one shared failure never stated as one
 - [ ] `T2-FQ` -- after the fix and a clean gate the planner adopted the obsolete fix and spec rules returned as subgoals (run grew at 23/23)
 
 - [r] `T2-FO` -- Loop ignores explicit 'in-memory' requirement, creating unresolvable Spring Bean dependencies; filed 2026-11-22 by Autobuilder, not yet reviewed

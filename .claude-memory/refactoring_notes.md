@@ -145,6 +145,14 @@ They are fixed.
 - 2026-12-08 -- not checked: `StagedLineageRepair` and other callers of
   `SymbolGroundingService.definedSymbolsInOutput` that run inside the probe. Suggested: grep each `"output"` reader
   reachable from `CompileProbeService.probe` and give it the probe's tree.
+- 2026-12-08 -- (T4-MI slice 2) the probe now runs only in a workspace, so every rule it calls sees the
+  workspace as `context.outputPath()`; the open question above is unchanged. Left behind by the retirement,
+  to remove when their area is next touched: `CycleContextData.lastRollbackPoint` (always null now; kept because
+  stored checkpoints carry it; `StagedTestFailureHeuristic` still reads it), `EvaluationAgent`'s
+  `withLastRollbackPoint(null)` calls, `ProbeResult.rollbackPoint` (now only "the candidate's files stand in the
+  probe's tree" plus the originals the kernel observation compares -- a name for that would read better),
+  `FixAttemptLedger.noteInjectorFileOutcome` and the `created`/`preserved` halves of its `Readout` (always 0 since
+  T2-EZ went), `BuildStderrLines.pathsCarryingDiagnostics` (no caller but its test; T1-HT may want it).
 
 ## Concern: analysis finding severities never match the filter that forwards them
 

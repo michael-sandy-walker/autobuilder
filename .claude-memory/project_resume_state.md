@@ -11,12 +11,13 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-08 (Opus 5.5, session of 2026-12-08 morning) -- T4-MI TRACED; SLICE 1 (BOOT) BUILT WITH T2-FP -- START HERE
+## 2026-12-08 (Opus 5.5, session of 2026-12-08 morning) -- T4-MI TRACED; SLICES 1 (BOOT, T2-FP) AND 2 (COMPILE PROBE) BUILT -- START HERE
 
 - **Branch `kernel-model`.** Code head `2ff25f5e`. Last full suite: 5,083 tests, 0 failures, 32 skipped. No run live.
 - **T4-MI before T4-MG:** T4-MG depends on T4-MI. The trace (compile, test, package, boot; two routes -- evaluation in a workspace copy, closure/self-check on the published tree for package and boot) and the proposed slice order are on the ticket (notes `124593f9`).
 - **Slice 1 built (user: "Yes"):** the boot gate starts an artifact one way (`BootGate.start`, shared with the cold read's `serveOrWhy`); each look keeps every answer (`RouteAnswers`); T2-FP's rule: failures found + every request on >= 2 routes got one status >= 400 + one request without a body -> one unattributed item (scan fact for 404), no criterion judged. Replay `BootGateSharedRefusalReplayTest` (the run's tree was not kept; sources laid out as the 17:14 scan sentence says). T2-FP `[~]` until a field run meets the case.
-- **NEXT:** T4-MI slice 2 (compile probe: staging/rollback apart from the judgment, each repair a step with its own result), then 3 (closure-route package and boot in a copy; field run), 4 (build runner cancellation/cleanup tests). Older: T1-HO, T1-HQ/T1-HR watches, T2-FQ (T4-MG's case).
+- **Slice 2 built (user: "Do as recommended"), code `82d35b3c`:** the compile probe's live-tree path was unreached since 2026-12-04 (fenced default) -> retired; the probe and evaluation run only in a workspace; T2-EZ deleted; the T2-DY record of a red chain (also live-only) filed as T1-HT (measure first). Suite 5,066 / 0 failures / 32 skipped.
+- **NEXT:** T4-MI slice 3 (closure-route package and boot in a copy; field run), 4 (build runner cancellation/cleanup tests). No field run yet on slices 1-2. Older: T1-HO, T1-HQ/T1-HR watches, T2-FQ (T4-MG's case).
 
 ## 2026-12-08 (Opus 5.5, session of 2026-12-08 night) -- T4-ME: FOUR ROLES CLOSED, MERGE SYNTHESIS TYPED; T4-MH: MERGE'S DIRECT WRITER RETIRED, T1-HL CLOSED
 

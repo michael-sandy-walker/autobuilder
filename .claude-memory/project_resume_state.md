@@ -11,7 +11,14 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-08 (Opus 5.5, session of 2026-12-08 night) -- T4-ME: FOUR ROLES CLOSED, MERGE SYNTHESIS TYPED; T4-MH: MERGE'S DIRECT WRITER RETIRED, T1-HL CLOSED -- START HERE
+## 2026-12-08 (Opus 5.5, session of 2026-12-08 morning) -- T4-MI TRACED; SLICE 1 (BOOT) BUILT WITH T2-FP -- START HERE
+
+- **Branch `kernel-model`.** Code head `2ff25f5e`. Last full suite: 5,083 tests, 0 failures, 32 skipped. No run live.
+- **T4-MI before T4-MG:** T4-MG depends on T4-MI. The trace (compile, test, package, boot; two routes -- evaluation in a workspace copy, closure/self-check on the published tree for package and boot) and the proposed slice order are on the ticket (notes `124593f9`).
+- **Slice 1 built (user: "Yes"):** the boot gate starts an artifact one way (`BootGate.start`, shared with the cold read's `serveOrWhy`); each look keeps every answer (`RouteAnswers`); T2-FP's rule: failures found + every request on >= 2 routes got one status >= 400 + one request without a body -> one unattributed item (scan fact for 404), no criterion judged. Replay `BootGateSharedRefusalReplayTest` (the run's tree was not kept; sources laid out as the 17:14 scan sentence says). T2-FP `[~]` until a field run meets the case.
+- **NEXT:** T4-MI slice 2 (compile probe: staging/rollback apart from the judgment, each repair a step with its own result), then 3 (closure-route package and boot in a copy; field run), 4 (build runner cancellation/cleanup tests). Older: T1-HO, T1-HQ/T1-HR watches, T2-FQ (T4-MG's case).
+
+## 2026-12-08 (Opus 5.5, session of 2026-12-08 night) -- T4-ME: FOUR ROLES CLOSED, MERGE SYNTHESIS TYPED; T4-MH: MERGE'S DIRECT WRITER RETIRED, T1-HL CLOSED
 
 - **Branch `kernel-model`.** Code head `a8309581` (+ notes `9d8fd6a6`). Last full suite: 5,079 tests, 0 failures, 32 skipped (fewer than before: 35 tests of the retired unstaged merge internals deleted). No run live.
 - **T4-ME, one pattern per role:** a typed `capability/api/*Capability` (request with evidence as named text sections, sealed answer), a `BuiltIn*` provider (the model call, reads no `CycleContextData`), a `*Host` (renamed `*LLMAdapter`: briefs from the cycle, asks, reads the answer back into the old outcome type, refuses a provider without the contract). Each checked by restoring the old adapter from git and replaying 796-803 stored cycle states (`data/*/checkpoints/*/context.json`): 0 prompt or outcome differences. Closed: evolution (earlier), planner, evaluation, interpretation. Merge: `MergeCapability` for the synthesis call (ran once in 647 archived runs -- I advised against it, the user chose it); the rest of merge is T4-MH's. Analysis waits while off.

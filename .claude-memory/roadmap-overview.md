@@ -16,9 +16,11 @@
 
 ---
 
-## Tier 1 — Correctness (188)
+## Tier 1 — Correctness (191)
+- [ ] `T1-HU` -- ScoreRegressionHeuristic fires a CRITICAL 0.95 "Severe score drop" veto on a 0.00 score (a failed-build / NOT_EVALUATED state) instead of abstaining, blocking a valid fix; filed 2026-12-08 by Autobuilder, not yet reviewed
 - [>] `T1-HS` -- the evaluator mostly scores a candidate without the current subgoal's acceptance criteria (after the T4-M refactoring)
 - [ ] `T1-HT` -- a compile-fix chain that stops still red is not recorded on the fix ledger (lost with the live-tree probe; measure first)
+- [ ] `T1-HV` -- a criterion naming a concrete id (`/books/999999999`) is refused as an unmapped endpoint; an all-passing subgoal never closes
 - [~] `T1-HR` -- a replan the goal service triggers mid-cycle renders the context the cycle began with
 - [~] `T1-HQ` -- after the planner fulfils the current subgoal it nests the response's new subgoals under it, and T4-FK re-opens it
 - [ ] `T1-HO` -- after a merge, open items it may have satisfied stay ACTIVE until each becomes current (investigate first)

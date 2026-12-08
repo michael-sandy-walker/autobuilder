@@ -8,7 +8,7 @@ import com.walpro.autobuilder.agent.interpretation.model.InterpretationOutcome;
 import com.walpro.autobuilder.core.lifecycle.BasicSignals;
 import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
 
-public class InterpretationResponseParser {
+public class InterpretationResponseParser implements com.walpro.autobuilder.port.ResponseParser<InterpretationOutcome> {
 
     public InterpretationOutcome parse(String content) {
         if (content == null || content.isBlank()) {

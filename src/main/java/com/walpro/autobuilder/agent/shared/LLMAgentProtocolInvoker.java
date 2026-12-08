@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.agent.shared;
 
-import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
 import org.springframework.stereotype.Component;
@@ -33,7 +34,7 @@ public class LLMAgentProtocolInvoker {
     private final java.util.Map<String, String> lastMismatch = new java.util.concurrent.ConcurrentHashMap<>();
 
     public <T> LLMResponseResult<T> callWithValidation(
-            LLMClient llmClient,
+            ModelPort llmClient,
             String systemPrompt,
             String userPrompt,
             Predicate<String> isValidResponse,
@@ -49,7 +50,7 @@ public class LLMAgentProtocolInvoker {
      * format did not match -- so the second attempt had nothing to correct against.
      */
     public <T> LLMResponseResult<T> callWithValidation(
-            LLMClient llmClient,
+            ModelPort llmClient,
             String systemPrompt,
             String userPrompt,
             Predicate<String> isValidResponse,
@@ -67,7 +68,7 @@ public class LLMAgentProtocolInvoker {
      * exchange is not counted as a failed attempt. At most one question per call.
      */
     public <T> LLMResponseResult<T> callWithValidation(
-            LLMClient llmClient,
+            ModelPort llmClient,
             String systemPrompt,
             String userPrompt,
             Predicate<String> isValidResponse,

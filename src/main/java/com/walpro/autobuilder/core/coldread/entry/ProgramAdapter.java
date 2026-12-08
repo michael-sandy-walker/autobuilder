@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.coldread.entry;
 
+import com.walpro.autobuilder.port.BuildTool;
+
 import com.github.javaparser.JavaParser;
 import com.github.javaparser.ParserConfiguration;
 import com.github.javaparser.ast.CompilationUnit;
@@ -8,7 +10,6 @@ import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
 import com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery;
 import com.walpro.autobuilder.core.build.BootGate;
-import com.walpro.autobuilder.core.build.BuildExecutor;
 import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.coldread.ClaimProposer.Claim;
 import com.walpro.autobuilder.core.coldread.ColdRead;
@@ -41,12 +42,12 @@ public class ProgramAdapter implements EntryAdapter {
     private static final String MAIN = "src/main/java/";
 
     private final EndpointSurfaceQuery surface = new EndpointSurfaceQuery();
-    private final BuildExecutor buildExecutor;
+    private final BuildTool buildExecutor;
     private final BootGate bootGate;
     private final String packageCommand;
     private final long runTimeoutMs;
 
-    public ProgramAdapter(BuildExecutor buildExecutor, BootGate bootGate,
+    public ProgramAdapter(BuildTool buildExecutor, BootGate bootGate,
                           // The command that packages a variant, the package gate's own.
                           @Value("${autobuilder.build.package-gate.command:mvn package -DskipTests}") String packageCommand,
                           // How long one command-style run may take before it is stopped and counts as not observed.

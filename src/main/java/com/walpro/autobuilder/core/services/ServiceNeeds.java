@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.core.services;
 
-import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.client.LlmCallContext;
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
@@ -58,7 +59,7 @@ public class ServiceNeeds {
     private final IntPredicate answers;
 
     @Autowired
-    public ServiceNeeds(LLMClient llmClient) {
+    public ServiceNeeds(ModelPort llmClient) {
         this(prompt -> ask(llmClient, prompt), ServiceContainers::answers);
     }
 
@@ -345,7 +346,7 @@ public class ServiceNeeds {
         return s.length() <= MAX_LINE ? s : s.substring(0, MAX_LINE) + "...";
     }
 
-    private static String ask(LLMClient client, String prompt) {
+    private static String ask(ModelPort client, String prompt) {
         try (var scope = LlmCallContext.scope("service-needs", "services")) {
             ResponseEntity<ChatResponse> r = client.ask(List.of(
                     new Message("system", "You say which container to start for a service a software project needs, "

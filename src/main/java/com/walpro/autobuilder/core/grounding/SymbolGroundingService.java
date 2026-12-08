@@ -32,7 +32,7 @@ import java.util.stream.Stream;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class SymbolGroundingService {
+public class SymbolGroundingService implements com.walpro.autobuilder.port.ProjectSymbols {
 
     public static final String PATH_MISSING_SUFFIX = " [NOT YET PRESENT]";
     public static final String SYMBOL_MISSING_SUFFIX = " [UNDEFINED]";

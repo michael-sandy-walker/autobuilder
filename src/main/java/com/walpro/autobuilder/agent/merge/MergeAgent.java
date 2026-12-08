@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.agent.merge;
 
+import com.walpro.autobuilder.port.BuildTool;
+
 import com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher;
 import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
@@ -9,7 +11,6 @@ import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
 import com.walpro.autobuilder.core.build.BuildErrorClassifierAgent;
-import com.walpro.autobuilder.core.build.BuildExecutor;
 import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.build.BuildStderrLines;
@@ -96,7 +97,7 @@ public class MergeAgent implements ExecutionAgent {
     private final CycleMergeTracker cycleMergeTracker;
     private final MergeActionRegistrar mergeActionRegistrar;
     private final GoalPlannerService goalPlannerService;
-    private final BuildExecutor buildExecutor;
+    private final BuildTool buildExecutor;
     private final BlockerSubgoalInjector blockerSubgoalInjector;
 
     private final MergeRollbackService mergeRollbackService;

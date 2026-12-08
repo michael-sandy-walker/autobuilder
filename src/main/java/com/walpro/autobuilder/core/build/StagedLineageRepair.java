@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.build;
 
+import com.walpro.autobuilder.port.BuildTool;
+
 import com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher;
 import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
@@ -22,7 +24,7 @@ import java.util.Map;
 public class StagedLineageRepair {
     private final FileService files;
     private final FileRoleClassifier roles;
-    private final BuildExecutor builds;
+    private final BuildTool builds;
     private final StructuralTreeRepair structuralRepair;
     private final MergeRollbackService publisher;
     private final LegacyMergeObserver observer;

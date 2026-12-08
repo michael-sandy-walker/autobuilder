@@ -114,10 +114,10 @@ public class BootGate {
      */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.services.ServiceContainers serviceContainers;
+    private com.walpro.autobuilder.port.ServiceStarter serviceContainers;
 
-    private com.walpro.autobuilder.core.services.ServiceContainers.Started startServices(Path tree) {
-        return serviceContainers == null ? com.walpro.autobuilder.core.services.ServiceContainers.Started.none()
+    private com.walpro.autobuilder.port.ServiceStarter.Running startServices(Path tree) {
+        return serviceContainers == null ? com.walpro.autobuilder.port.ServiceStarter.Running.none()
                 : serviceContainers.startFresh(tree);
     }
 
@@ -1372,7 +1372,7 @@ public class BootGate {
      * and port it is asked on. One start for the gate's own look and for {@link #serveOrWhy}.
      */
     private record Started(Process process, Deque<String> output, Thread drainer, HttpClient client, int port,
-                           com.walpro.autobuilder.core.services.ServiceContainers.Started services) {
+                           com.walpro.autobuilder.port.ServiceStarter.Running services) {
 
         /** Ends the process at once and removes the services started for it. */
         void stop() {

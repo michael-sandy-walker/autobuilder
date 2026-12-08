@@ -1,12 +1,13 @@
 package com.walpro.autobuilder.agent.evolution;
 
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.agent.shared.LLMResponseResult;
 import com.walpro.autobuilder.capability.api.CandidateCapability;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
-import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.core.build.PackageConsolidationService;
 import com.walpro.autobuilder.kernel.domain.capability.CandidateWrite;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor;
@@ -39,7 +40,7 @@ import java.util.function.Function;
 @RequiredArgsConstructor
 public class BuiltInEvolution implements CandidateCapability {
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
     private final LLMAgentProtocolInvoker llmAgentProtocolInvoker;
     private final PackageConsolidationService packageConsolidationService;
     private final PromptTokenBudget promptTokenBudget;

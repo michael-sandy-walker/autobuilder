@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.core.coldread;
 
-import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.client.LlmCallContext;
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
@@ -71,10 +72,10 @@ public class SeedRefiner {
     static final String ALL = "All uses";
     static final int OBSERVED_CHARS = 300;
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
     private final boolean enabled;
 
-    public SeedRefiner(LLMClient llmClient,
+    public SeedRefiner(ModelPort llmClient,
                        // Whether a reverse-engineered seed is arranged by how the project is used and worded from what was observed, before the operator sees it (T4-EQ).
                        @Value("${autobuilder.reverse-engineering.seed-refinement.enabled:true}") boolean enabled) {
         this.llmClient = llmClient;

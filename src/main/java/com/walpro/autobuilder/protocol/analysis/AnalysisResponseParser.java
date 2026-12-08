@@ -8,7 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-public final class AnalysisResponseParser {
+public final class AnalysisResponseParser implements com.walpro.autobuilder.port.ResponseParser<AnalysisOutcome> {
 
     public AnalysisOutcome parse(String raw) {
         if (raw == null || raw.isBlank()) {

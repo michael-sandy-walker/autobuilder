@@ -1,11 +1,14 @@
 package com.walpro.autobuilder.agent.analysis;
 
+import com.walpro.autobuilder.port.ResponseParser;
+
+import com.walpro.autobuilder.port.ModelPort;
+
 import java.util.function.Function;
 
 import com.walpro.autobuilder.agent.analysis.model.AnalysisOutcome;
 import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.agent.shared.LLMResponseResult;
-import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.config.SystemCapabilityManifest;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
@@ -25,10 +28,10 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class AnalysisLLMAdapter {
 
-    private final AnalysisResponseParser parser = new AnalysisResponseParser();
+    private final ResponseParser<AnalysisOutcome> parser = new AnalysisResponseParser();
     private final GraphQueryRequestParser queryParser = new GraphQueryRequestParser();
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
     private final LLMAgentProtocolInvoker protocolInvoker;
     private final GraphQueryService graphQueryService;
     private final SystemCapabilityManifest capabilityManifest;

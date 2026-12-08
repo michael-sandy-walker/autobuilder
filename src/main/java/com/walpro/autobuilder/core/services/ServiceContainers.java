@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
  */
 @Slf4j
 @Component
-public class ServiceContainers {
+public class ServiceContainers implements com.walpro.autobuilder.port.ServiceStarter {
 
     static final String LABEL = "autobuilder.project";
 
@@ -49,7 +49,7 @@ public class ServiceContainers {
     }
 
     /** The services of one program start; closing removes them. {@code why} says why they could not be started. */
-    public static final class Started implements AutoCloseable {
+    public static final class Started implements com.walpro.autobuilder.port.ServiceStarter.Running {
         static final Started NONE = new Started(null, List.of(), null);
 
         public static Started none() { return NONE; }

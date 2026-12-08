@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.core.merge;
 
-import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
 import lombok.RequiredArgsConstructor;
@@ -59,7 +60,7 @@ public class InputComparison {
     private static final Pattern SAME = Pattern.compile("(?m)^\\s*SAME:\\s*(\\S+)");
     private static final Pattern DIFFERENCE = Pattern.compile("(?m)^\\s*DIFFERENCE:\\s*(.+?)\\s*\\|\\s*RECEIVING:\\s*(.+?)\\s*\\|\\s*OTHER:\\s*(.+?)\\s*$");
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
 
     public record Difference(String what, String receiving, String other) {
     }

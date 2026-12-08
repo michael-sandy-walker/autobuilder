@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.goal;
 
-import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.client.LlmCallContext;
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
@@ -68,7 +69,7 @@ public class SeedObligationsGenerator {
     /** What the marker itself means, for a gate line the model wrote without its claim. */
     static final String TEST_GATE_CLAIM = "The project's own test suite passes.";
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
     private final FileService fileService;
 
     /**

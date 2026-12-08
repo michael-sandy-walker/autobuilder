@@ -1,10 +1,13 @@
 package com.walpro.autobuilder.agent.analysis.scope;
 
+import com.walpro.autobuilder.port.ResponseParser;
+
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.analysis.scope.ScopeAssessment;
 import com.walpro.autobuilder.analysis.scope.ScopeFit;
 import com.walpro.autobuilder.analysis.scope.SubgoalScopeReviewer;
-import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.protocol.scope.SubgoalScopePromptBuilder;
@@ -25,10 +28,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class LLMSubgoalScopeReviewer implements SubgoalScopeReviewer {
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
     private final LLMAgentProtocolInvoker invoker;
 
-    private final SubgoalScopeResponseParser parser = new SubgoalScopeResponseParser();
+    private final ResponseParser<ScopeAssessment> parser = new SubgoalScopeResponseParser();
 
     @Override
     public ScopeAssessment assess(CycleContextData ctx, List<GoalEntity> remainingGoals, List<GoalEntity> completedGoals) {

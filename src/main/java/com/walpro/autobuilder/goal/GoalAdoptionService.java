@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.goal;
 
-import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
 import lombok.RequiredArgsConstructor;
@@ -59,7 +60,7 @@ public class GoalAdoptionService {
             Answer strictly in the requested format with no extra commentary.
             """;
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
     private final GoalSimilarityService goalSimilarityService;
 
     /** A reviewer match together with the confidence the LLM reported for it. */

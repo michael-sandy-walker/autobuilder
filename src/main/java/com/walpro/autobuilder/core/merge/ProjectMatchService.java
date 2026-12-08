@@ -1,8 +1,9 @@
 package com.walpro.autobuilder.core.merge;
 
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
 import lombok.RequiredArgsConstructor;
@@ -48,7 +49,7 @@ public class ProjectMatchService {
     private static final Pattern REASON = Pattern.compile("(?m)^\\s*REASON:\\s*(.+)$");
     private static final Pattern NUMBERED = Pattern.compile("(?m)^\\s*(\\d+)\\.\\s*(SAME|RELATED|DIFFERENT)\\s+(UNIFY|ADAPT_ONE|KEEP_BOTH)\\b(.*)$");
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
 
     /** A pair's decision: what it is, what to do with it, who said so, and why. */
     public record Decision(ProjectMatcher.Kind kind, String a, String b, ProjectMatcher.Level level, double overlap,

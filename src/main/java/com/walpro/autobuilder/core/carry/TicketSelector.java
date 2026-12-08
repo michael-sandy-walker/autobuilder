@@ -1,8 +1,9 @@
 package com.walpro.autobuilder.core.carry;
 
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.client.LlmCallContext;
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
@@ -116,10 +117,10 @@ public class TicketSelector {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Pattern OBJECT = Pattern.compile("\\{.*\\}", Pattern.DOTALL);
 
-    private final LLMClient llm;
+    private final ModelPort llm;
 
     @Autowired
-    public TicketSelector(LLMClient llm) {
+    public TicketSelector(ModelPort llm) {
         this.llm = llm;
     }
 

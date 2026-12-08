@@ -1,5 +1,9 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.port.BuildTool;
+
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.javaparser.ast.CompilationUnit;
@@ -9,11 +13,9 @@ import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.stmt.BlockStmt;
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.analysis.structure.JavaSources;
-import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.client.LlmCallContext;
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
-import com.walpro.autobuilder.core.build.BuildExecutor;
 import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.DerivedTestAuthority;
 import com.walpro.autobuilder.core.build.DerivedTestsFile;
@@ -168,7 +170,7 @@ public class DerivedTests implements DerivedTestAuthority {
 
     private static final Pattern HEADER = Pattern.compile("^```\\w*\\s*\\[([^\\]]+)\\]\\s*$");
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
     private final FileService files;
 
     /** Runs a tree's tests: the loop's own build executor and test command, in a tree of the spikes. */
@@ -248,13 +250,13 @@ public class DerivedTests implements DerivedTestAuthority {
 
     private final List<String> notes = new ArrayList<>();
 
-    public DerivedTests(LLMClient llmClient, FileService files) {
+    public DerivedTests(ModelPort llmClient, FileService files) {
         this.llmClient = llmClient;
         this.files = files;
     }
 
     @Autowired(required = false)
-    void wireBuilds(BuildExecutor buildExecutor,
+    void wireBuilds(BuildTool buildExecutor,
                     @Value("${autobuilder.build.test-gate.command:mvn test}") String testCommand) {
         this.bench = new BuildBench(buildExecutor, testCommand);
     }
@@ -1186,11 +1188,11 @@ public class DerivedTests implements DerivedTestAuthority {
 
     /** The loop's own build executor and test command, run in a spike's tree; reports read as the test gate reads them. */
     public static final class BuildBench implements Bench {
-        private final BuildExecutor builds;
+        private final BuildTool builds;
         private final String command;
 
         /** T4-EK: also runs reverse engineering's library-style claims, on a tree of its own. */
-        public BuildBench(BuildExecutor builds, String command) {
+        public BuildBench(BuildTool builds, String command) {
             this.builds = builds;
             this.command = command;
         }

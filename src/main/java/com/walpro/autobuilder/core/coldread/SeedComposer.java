@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.core.coldread;
 
-import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.client.LlmCallContext;
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
@@ -50,9 +51,9 @@ public class SeedComposer {
     private static final Pattern README_CITED = Pattern.compile("^\\s*-\\s*(.+?)\\s*\\[\\s*(r\\d+(?:\\s*,\\s*r\\d+)*)\\s*]\\s*$");
     static final String NOT_SHOWN = "Not shown by any claim:";
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
 
-    public SeedComposer(LLMClient llmClient) {
+    public SeedComposer(ModelPort llmClient) {
         this.llmClient = llmClient;
     }
 

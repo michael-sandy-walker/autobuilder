@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.merge.session;
 
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.merge.ProjectMatchService;
@@ -103,7 +105,7 @@ public class MergeSessionService {
 
     /** T4-EC slice 3: the model that answers a prompt operation; optional -- without it a refine is refused. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.client.LLMClient llmClient;
+    private ModelPort llmClient;
 
     /** What a refine produced: the graph, and the id of the super node the model proposed. */
     public record Refined(Graph graph, String nodeId) {

@@ -1,9 +1,10 @@
 package com.walpro.autobuilder.agent.evaluation;
 
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.core.checkpoint.StateBucket;
 import com.walpro.autobuilder.core.checkpoint.StateHolder;
 
-import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
 import lombok.RequiredArgsConstructor;
@@ -67,7 +68,7 @@ public class CriteriaGroundingService {
             strictly in the requested format with no extra commentary.
             """;
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
 
     /** In-memory result cache keyed by (specification digest, criterion text). */
     private final Map<String, Boolean> cache = new ConcurrentHashMap<>();

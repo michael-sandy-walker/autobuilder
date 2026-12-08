@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.build;
 
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.analysis.structure.EndpointPaths;
 
 import com.walpro.autobuilder.core.checkpoint.StateBucket;
@@ -104,7 +106,7 @@ public class CriterionProbeSynthesizer {
             - Emit nothing but the numbered lines.
             """;
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
 
     /**
      * Whether a criterion the deterministic path cannot construct may fall back to a model call.

@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.core.investigate;
 
-import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.client.LlmCallContext;
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
@@ -97,10 +98,10 @@ public class LogInvestigator {
     private static final Pattern PROBE = Pattern.compile("#Probe\\s+(\\w+)\\s+(.+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern ANSWER = Pattern.compile("#Answer\\s*(.*)", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
 
     @Autowired
-    public LogInvestigator(LLMClient llmClient) {
+    public LogInvestigator(ModelPort llmClient) {
         this.llmClient = llmClient;
     }
 

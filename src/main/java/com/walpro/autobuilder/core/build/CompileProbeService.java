@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.build;
 
+import com.walpro.autobuilder.port.BuildTool;
+
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
@@ -63,7 +65,7 @@ public class CompileProbeService {
     @Autowired(required = false)
     private LegacyEvaluationObserver kernelEvaluationObserver;
 
-    private final BuildExecutor buildExecutor;
+    private final BuildTool buildExecutor;
     private final CompileFixInjector compileFixInjector;
     private final PackageFragmentationCheck packageFragmentationCheck;
 

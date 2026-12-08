@@ -1,7 +1,8 @@
 package com.walpro.autobuilder.config;
 
+import com.walpro.autobuilder.port.BuildTool;
+
 import com.walpro.autobuilder.core.build.BootGate;
-import com.walpro.autobuilder.core.build.BuildExecutor;
 import com.walpro.autobuilder.core.build.PackageGate;
 import com.walpro.autobuilder.core.build.TestRunGate;
 import com.walpro.autobuilder.core.checkpoint.StateBucket;
@@ -27,13 +28,13 @@ import java.util.List;
         note = "rebuilt from configuration at startup")
 public class SystemCapabilityManifest {
 
-    private final BuildExecutor buildExecutor;
+    private final BuildTool buildExecutor;
     private final PackageGate packageGate;
     private final TestRunGate testRunGate;
     private final BootGate bootGate;
     private final LogConsultation logConsultation;
 
-    public SystemCapabilityManifest(BuildExecutor buildExecutor, PackageGate packageGate,
+    public SystemCapabilityManifest(BuildTool buildExecutor, PackageGate packageGate,
                                     TestRunGate testRunGate, BootGate bootGate, LogConsultation logConsultation) {
         this.buildExecutor = buildExecutor;
         this.packageGate = packageGate;

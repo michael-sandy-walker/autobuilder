@@ -11,7 +11,7 @@ import com.walpro.autobuilder.agent.planner.model.PlannerOutcome;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-public class PlannerResponseParser {
+public class PlannerResponseParser implements com.walpro.autobuilder.port.ResponseParser<PlannerOutcome> {
 
     // Matches "goal-<uuid>: <description>" — the format PlannerProtocolContract renders in the goal list.
     // When the LLM copies this format into #SubGoalRemove entries we extract just the ID for reliable matching.

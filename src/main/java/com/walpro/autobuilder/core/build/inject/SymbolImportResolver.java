@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.build.inject;
 
+import com.walpro.autobuilder.port.ProjectSymbols;
+
 import com.github.javaparser.JavaParser;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.ImportDeclaration;
@@ -59,7 +61,7 @@ public class SymbolImportResolver implements CompileFixResolver {
 
     private final FileService fileService;
     private final SymbolImportLookupService lookupService;
-    private final SymbolGroundingService groundingService;
+    private final ProjectSymbols groundingService;
     private final WellKnownPackageRegistry registry;
     private final PackageDiscoveryService discoveryService;
     private final BomManagedVersionsService bomManagedVersions;

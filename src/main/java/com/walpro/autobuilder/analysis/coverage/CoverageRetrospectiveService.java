@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.analysis.coverage;
 
-import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
 import com.walpro.autobuilder.goal.GoalEntity;
@@ -38,7 +39,7 @@ public class CoverageRetrospectiveService {
             Be concise and focus only on functionally significant gaps — do not invent new features beyond what the root goal states.
             """;
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
 
     /**
      * Calls the LLM to identify features in {@code rootDescription} that are not covered

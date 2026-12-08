@@ -2,7 +2,7 @@ package com.walpro.autobuilder.protocol.merge;
 
 import com.walpro.autobuilder.agent.merge.model.MergeOutcome;
 
-public class MergeResponseParser {
+public class MergeResponseParser implements com.walpro.autobuilder.port.ResponseParser<MergeOutcome> {
 
     public MergeOutcome parse(String content) {
         try {

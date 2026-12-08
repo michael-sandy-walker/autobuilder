@@ -1,11 +1,12 @@
 package com.walpro.autobuilder.core.build;
 
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.core.checkpoint.StateBucket;
 import com.walpro.autobuilder.core.checkpoint.StateHolder;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
@@ -81,7 +82,7 @@ public class BuildErrorClassifierAgent {
                 category confidence is worse than honest UNKNOWN.
             """;
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
     private final LlmCircuitBreaker circuitBreaker;
     private final ConcurrentHashMap<String, BuildErrorClassifier.Classification> cache = new ConcurrentHashMap<>();
 
@@ -91,7 +92,7 @@ public class BuildErrorClassifierAgent {
     @Autowired(required = false)
     private BehaviourLogger behaviourLogger;
 
-    public BuildErrorClassifierAgent(LLMClient llmClient, LlmCircuitBreaker circuitBreaker) {
+    public BuildErrorClassifierAgent(ModelPort llmClient, LlmCircuitBreaker circuitBreaker) {
         this.llmClient = llmClient;
         this.circuitBreaker = circuitBreaker;
     }

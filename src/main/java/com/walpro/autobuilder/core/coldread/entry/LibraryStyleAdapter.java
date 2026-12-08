@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.coldread.entry;
 
+import com.walpro.autobuilder.port.BuildTool;
+
 import com.github.javaparser.JavaParser;
 import com.github.javaparser.ParserConfiguration;
 import com.github.javaparser.ast.CompilationUnit;
@@ -7,7 +9,6 @@ import com.github.javaparser.ast.Modifier;
 import com.github.javaparser.ast.Node;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
-import com.walpro.autobuilder.core.build.BuildExecutor;
 import com.walpro.autobuilder.core.coldread.ClaimProposer.Claim;
 import com.walpro.autobuilder.core.coldread.ColdRead;
 import com.walpro.autobuilder.core.coldread.ReverseEngineeringService.Call;
@@ -71,7 +72,7 @@ public class LibraryStyleAdapter implements EntryAdapter {
     static final String ASSERTIONS = "the static methods of org.junit.jupiter.api.Assertions (assertEquals, assertTrue, "
             + "assertFalse, assertThrows, ...), already imported";
 
-    public LibraryStyleAdapter(BuildExecutor buildExecutor,
+    public LibraryStyleAdapter(BuildTool buildExecutor,
                                // The command that runs the project's tests (the test gate's own).
                                @Value("${autobuilder.build.test-gate.command:mvn test}") String testCommand,
                                // What the build file must declare for the claim template to run.

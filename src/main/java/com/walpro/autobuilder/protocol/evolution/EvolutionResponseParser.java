@@ -10,7 +10,7 @@ import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-public class EvolutionResponseParser {
+public class EvolutionResponseParser implements com.walpro.autobuilder.port.ResponseParser<EvolutionOutcome> {
 
     private static final Pattern CODE_BLOCK_PATTERN = Pattern.compile("(?ms)```(\\w+) \\[(.+?)\\](.+?)" + com.walpro.autobuilder.protocol.FencedBlocks.CLOSING_FENCE);
     private static final Pattern DELETE_PATTERN = Pattern.compile("#Delete \\[(.+?)]");

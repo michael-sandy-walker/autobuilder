@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public class EvaluationResponseParser {
+public class EvaluationResponseParser implements com.walpro.autobuilder.port.ResponseParser<EvaluationOutcome> {
 
     private static final Pattern SCORE_PATTERN =
             Pattern.compile("(?i)^score:\\s*([0-9]*\\.?[0-9]+)");

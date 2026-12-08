@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.goal;
 
-import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.client.dto.Message;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +31,7 @@ public final class GoalKindClassifier {
             "create", "delete", "introduce class", "add logging", "add test"
     );
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
     private final GoalGraphService goalGraphService;
 
     /**

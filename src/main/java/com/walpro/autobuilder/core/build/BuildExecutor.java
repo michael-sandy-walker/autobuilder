@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Component
 @StateHolder(value = StateBucket.DERIVED_DO_NOT_RESTORE,
         note = "a one-shot environment probe flag")
-public class BuildExecutor {
+public class BuildExecutor implements com.walpro.autobuilder.port.BuildTool {
 
     private final boolean enabled;
     private final String command;

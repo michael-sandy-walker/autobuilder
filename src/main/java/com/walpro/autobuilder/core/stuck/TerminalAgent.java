@@ -1,8 +1,9 @@
 package com.walpro.autobuilder.core.stuck;
 
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.client.LlmCallContext;
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
@@ -49,7 +50,7 @@ public class TerminalAgent {
             + " Reply with JSON only.";
 
     @Autowired(required = false)
-    private LLMClient llmClient;
+    private ModelPort llmClient;
 
     @Autowired(required = false)
     private TerminalAgentRecorder recorder;

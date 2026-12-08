@@ -1,11 +1,14 @@
 package com.walpro.autobuilder.agent.interpretation;
 
+import com.walpro.autobuilder.port.ResponseParser;
+
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.agent.interpretation.model.InterpretationOutcome;
 import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.agent.shared.LLMResponseResult;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.InterpretationCapability;
-import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityId;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
@@ -31,10 +34,10 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class BuiltInInterpreter implements InterpretationCapability {
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
     private final LLMAgentProtocolInvoker protocolInvoker;
 
-    private final InterpretationResponseParser parser = new InterpretationResponseParser();
+    private final ResponseParser<InterpretationOutcome> parser = new InterpretationResponseParser();
 
     @Override
     public CapabilityDescriptor descriptor() {

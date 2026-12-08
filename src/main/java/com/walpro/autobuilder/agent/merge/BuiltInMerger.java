@@ -1,9 +1,12 @@
 package com.walpro.autobuilder.agent.merge;
 
+import com.walpro.autobuilder.port.ResponseParser;
+
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.agent.merge.model.MergeOutcome;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.MergeCapability;
-import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor;
@@ -32,8 +35,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class BuiltInMerger implements MergeCapability {
 
-    private final LLMClient llmClient;
-    private final MergeResponseParser parser = new MergeResponseParser();
+    private final ModelPort llmClient;
+    private final ResponseParser<MergeOutcome> parser = new MergeResponseParser();
 
     @Override
     public CapabilityDescriptor descriptor() {

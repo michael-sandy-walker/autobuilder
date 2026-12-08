@@ -7,7 +7,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class SubgoalScopeResponseParser {
+public class SubgoalScopeResponseParser implements com.walpro.autobuilder.port.ResponseParser<ScopeAssessment> {
 
     private static final Pattern FIT = Pattern.compile("(?im)^\\s*Fit\\s*:\\s*(IN_SCOPE|PARTIAL|OUT_OF_SCOPE)\\s*$");
     private static final Pattern CONF = Pattern.compile("(?im)^\\s*Confidence\\s*:\\s*([0-9]+(?:[\\.,][0-9]+)?)\\s*$");

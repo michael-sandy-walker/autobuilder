@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.client;
 
+import com.walpro.autobuilder.port.ModelPort;
+
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +24,7 @@ import java.util.List;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class LLMClient {
+public class LLMClient implements ModelPort {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final int CONNECT_TIMEOUT_MS = 5_000;

@@ -1,8 +1,9 @@
 package com.walpro.autobuilder.core.build.inject;
 
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
 import com.walpro.autobuilder.client.dto.ChatResponse;
 import com.walpro.autobuilder.client.dto.Message;
@@ -53,7 +54,7 @@ public class LlmSymbolImportLookupService implements SymbolImportLookupService {
               - If you are uncertain, return NONE. False positives are worse than false negatives.
             """;
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
     private final LlmCircuitBreaker circuitBreaker;
     private final SymbolImportCache cache;
 

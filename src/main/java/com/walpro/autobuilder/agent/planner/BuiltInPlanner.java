@@ -1,11 +1,14 @@
 package com.walpro.autobuilder.agent.planner;
 
+import com.walpro.autobuilder.port.ResponseParser;
+
+import com.walpro.autobuilder.port.ModelPort;
+
 import com.walpro.autobuilder.agent.planner.model.PlannerOutcome;
 import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.agent.shared.LLMResponseResult;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.PlanningCapability;
-import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.config.SystemCapabilityManifest;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityId;
@@ -32,11 +35,11 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class BuiltInPlanner implements PlanningCapability {
 
-    private final LLMClient llmClient;
+    private final ModelPort llmClient;
     private final LLMAgentProtocolInvoker llmAgentProtocolInvoker;
     private final SystemCapabilityManifest capabilityManifest;
 
-    private final PlannerResponseParser parser = new PlannerResponseParser();
+    private final ResponseParser<PlannerOutcome> parser = new PlannerResponseParser();
 
     @Override
     public CapabilityDescriptor descriptor() {

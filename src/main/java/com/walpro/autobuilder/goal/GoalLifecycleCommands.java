@@ -151,8 +151,25 @@ public class GoalLifecycleCommands {
         return close(plannerId, rationale, "Confirmed against published inputs", check);
     }
 
+    /** T4-MG: whether {@code inputs} are the published inputs now -- what an earlier observation can be evidence for. */
+    public boolean arePublishedInputs(Map<String, String> inputs) throws IOException {
+        if (inputs == null || inputs.isEmpty()) return false;
+        var committed = journal.committed().orElse(null);
+        return committed != null && inputs.equals(journal.publishedTree(committed).inputDigests());
+    }
+
     /** As above, with what confirmed the criteria stated in each evidence record ({@code basis}: criterion). */
     public Optional<String> close(String plannerId, String rationale, String basis,
+                                  BiPredicate<List<String>, Map<String, String>> check) throws IOException {
+        return close(plannerId, rationale, basis, null, check);
+    }
+
+    /**
+     * As above, for evidence observed earlier on the published tree (T4-MG): {@code observedOn} names the inputs the
+     * observation was made on, and the goal closes only when they are the published inputs it is closed on. A look at
+     * another revision -- or one tied to no inputs -- is not evidence for this one.
+     */
+    public Optional<String> close(String plannerId, String rationale, String basis, Map<String, String> observedOn,
                                   BiPredicate<List<String>, Map<String, String>> check) throws IOException {
         var before = journal.committed().orElse(null);
         if (before == null) return Optional.of("The project has no journal");
@@ -163,6 +180,9 @@ public class GoalLifecycleCommands {
         var criteria = goal.requiredCriteria();
         if (criteria.isEmpty()) return Optional.of("Goal has no completion criteria");
         var published = journal.publishedTree(before);
+        if (observedOn != null && (observedOn.isEmpty() || !observedOn.equals(published.inputDigests()))) {
+            return Optional.of("The observation was not made on the published inputs");
+        }
         if (!check.test(criteria.stream().map(CompletionCriterion::description).toList(), published.contents())) {
             return Optional.of("The published-tree check did not confirm every required criterion");
         }

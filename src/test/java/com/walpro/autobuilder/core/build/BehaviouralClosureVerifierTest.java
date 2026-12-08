@@ -228,6 +228,31 @@ class BehaviouralClosureVerifierTest {
         verify(bootGate, never()).observeBootsAndServes(anyString(), any(), any(), anyBoolean());
     }
 
+    /** T4-MG: a clean look is evidence for the published inputs it was made on, and for none if they changed during it. */
+    @Test
+    void aCleanLookCarriesThePublishedInputsItWasMadeOn(@org.junit.jupiter.api.io.TempDir java.nio.file.Path project)
+            throws Exception {
+        var files = new com.walpro.autobuilder.core.service.FileService(project.toString(),
+                new com.fasterxml.jackson.databind.ObjectMapper());
+        files.writeFile("output/src/main/java/App.java", "class App {}");
+        var roles = new FileRoleClassifier(new BuildToolProbeProperties());
+        verifier.setFiles(files);
+        verifier.setRoles(roles);
+        var published = CompileProbeWorkspace.inputDigests(files.resolveSecurePath("output"), roles);
+        when(bootGate.observeBootsAndServes(anyString(), isNull(), eq(List.of()), eq(false)))
+                .thenReturn(observation(true, Optional.empty()));
+
+        var recheck = verifier.recheckObservedDefect("goal-1", DEFECT, null);
+        assertThat(recheck.servedCleanly()).isTrue();
+        assertThat(recheck.observedInputs()).isEqualTo(published).isNotEmpty();
+
+        when(bootGate.observeBootsAndServes(anyString(), isNull(), eq(List.of()), eq(false))).thenAnswer(call -> {
+            files.writeFile("output/src/main/java/App.java", "class App { int changedDuringTheLook; }");
+            return observation(true, Optional.empty());
+        });
+        assertThat(verifier.recheckObservedDefect("goal-1", DEFECT, null).observedInputs()).isEmpty();
+    }
+
     private static BootGate.BootObservation observation(boolean served, Optional<ClaimRefutation> refutation) {
         return new BootGate.BootObservation(served, List.of(), List.of(), 0L, refutation);
     }

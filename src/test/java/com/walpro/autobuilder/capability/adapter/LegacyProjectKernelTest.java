@@ -541,6 +541,8 @@ class LegacyProjectKernelTest {
                 .thenReturn(CriteriaVerificationService.CompletionVerification.blocked("not confirmed", List.of(defect)));
         planner.setCriteriaVerificationService(verifier);
         boolean[] servesCleanly = {false};
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, String>[] lookedOn = new java.util.Map[]{publishedInputs(files)};
         planner.setClosureClaimVerifier(new com.walpro.autobuilder.goal.ClosureClaimVerifier() {
             @Override
             public java.util.Optional<com.walpro.autobuilder.goal.ClaimRefutation> refute(String goalId,
@@ -550,7 +552,7 @@ class LegacyProjectKernelTest {
 
             @Override
             public DefectRecheck recheckObservedDefect(String goalId, String observed, String spec) {
-                return new DefectRecheck(java.util.Optional.empty(), servesCleanly[0]);
+                return new DefectRecheck(java.util.Optional.empty(), servesCleanly[0], lookedOn[0]);
             }
         });
         planner.resetInitialGoal("root", "Serve the library");
@@ -566,13 +568,29 @@ class LegacyProjectKernelTest {
         planner.applyGoalProgress("gate", GoalProgressState.FULFILLED, "score-based closure");
         assertThat(planner.getGoalById("gate").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
 
-        // The application was seen to serve cleanly: that observation closes the item, without the model.
+        // T4-MG: a clean look made on other inputs than the published ones is no evidence for them.
         servesCleanly[0] = true;
+        lookedOn[0] = java.util.Map.of("App.txt", "a digest of something else");
+        planner.applyGoalProgress("gate", GoalProgressState.FULFILLED, "score-based closure");
+        assertThat(planner.getGoalById("gate").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+
+        // The application was seen to serve cleanly on the published inputs: that observation closes the item.
+        lookedOn[0] = publishedInputs(files);
         planner.applyGoalProgress("gate", GoalProgressState.FULFILLED, "score-based closure");
         assertThat(planner.getGoalById("gate").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
         assertThat(kernelStatus("gate")).isEqualTo(GoalStatus.FULFILLED);
-        org.mockito.Mockito.verify(verifier, org.mockito.Mockito.times(1))
+        org.mockito.Mockito.verify(verifier, org.mockito.Mockito.times(2))
                 .verifySecondOpinion(anyString(), anyList(), anyMap());
+    }
+
+    private static java.util.Map<String, String> publishedInputs(FileService files) {
+        try {
+            return com.walpro.autobuilder.core.build.CompileProbeWorkspace.inputDigests(files.resolveSecurePath("output"),
+                    new com.walpro.autobuilder.core.build.FileRoleClassifier(
+                            new com.walpro.autobuilder.core.build.BuildToolProbeProperties()));
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     @Test

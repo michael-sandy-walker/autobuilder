@@ -90,8 +90,20 @@ public interface ClosureClaimVerifier {
      * @param servedCleanly the application was seen to start and serve every endpoint the specification names, with
      *                      nothing refuted (T1-HN: positive evidence; "not reproduced" alone also covers a launch
      *                      that abstained)
+     * @param observedInputs the published inputs the clean observation was made on (T4-MG: a digest per input file,
+     *                       the same before and after the look); empty when the look could not be tied to them, and a
+     *                       clean observation tied to no inputs closes nothing
      */
-    record DefectRecheck(Optional<ClaimRefutation> reproduced, boolean servedCleanly) {
+    record DefectRecheck(Optional<ClaimRefutation> reproduced, boolean servedCleanly,
+                         java.util.Map<String, String> observedInputs) {
+        public DefectRecheck {
+            observedInputs = observedInputs == null ? java.util.Map.of() : java.util.Map.copyOf(observedInputs);
+        }
+
+        public DefectRecheck(Optional<ClaimRefutation> reproduced, boolean servedCleanly) {
+            this(reproduced, servedCleanly, java.util.Map.of());
+        }
+
         public static DefectRecheck unobserved() {
             return new DefectRecheck(Optional.empty(), false);
         }

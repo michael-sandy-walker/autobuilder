@@ -3224,11 +3224,15 @@ public class GoalPlannerService {
         // it was raised for, which a reading of the files cannot confirm. When its closure re-check has just seen the
         // application serve cleanly, that observation is the evidence (run 2026-12-07_22-58-07: a fixed 404 item
         // stayed open after a clean boot because the model could not confirm the defect's wording).
-        if (closureClaims.consumeServedCleanly(goal.getId()) && declaredCriteria(goal).isEmpty()) {
+        var servedOn = closureClaims.consumeServedCleanly(goal.getId());
+        // T4-MG: the clean look is evidence only for the inputs it was made on; on any other it is like an abstained
+        // look, and the ordinary check below decides.
+        if (servedOn.isPresent() && declaredCriteria(goal).isEmpty() && publishedOn(servedOn.get())) {
             try {
                 publishGoalDefinitions();
                 return journalGoals.close(goal.getId(), resolution,
-                        "Observed: the application served every endpoint the specification names", (criteria, files) -> true);
+                        "Observed: the application served every endpoint the specification names", servedOn.get(),
+                        (criteria, files) -> true);
             } catch (IOException | RuntimeException e) {
                 return Optional.of(e.toString());
             }
@@ -3242,6 +3246,15 @@ public class GoalPlannerService {
             });
         } catch (IOException | RuntimeException e) {
             return Optional.of(e.toString());
+        }
+    }
+
+    private boolean publishedOn(Map<String, String> inputs) {
+        try {
+            return journalGoals.arePublishedInputs(inputs);
+        } catch (IOException | RuntimeException e) {
+            log.debug("T4-MG: published inputs unreadable: {}", e.toString());
+            return false;
         }
     }
 

@@ -164,11 +164,17 @@ public class BehaviouralClosureVerifier implements ClosureClaimVerifier {
     public DefectRecheck recheckObservedDefect(String goalId, String observedDefect, String specText) {
         if (observedDefect == null || observedDefect.isBlank()) return DefectRecheck.unobserved();
         String checkId = "closure-" + goalId;
+        var inputsBefore = publishedInputs();
         if (packageGate.verifyPackageable(checkId).isPresent()) {
             log.info("T2-ET: cannot re-observe {} — the artifact is not packageable", goalId);
             return DefectRecheck.unobserved();
         }
         BootGate.BootObservation now = bootGate.observeBootsAndServes(checkId, specText, List.of(), false);
+        // T4-MG: the look is evidence for the inputs it was made on -- the same before the package build and after the
+        // launch; a tree that changed in between ties it to none.
+        var inputsAfter = publishedInputs();
+        var observedOn = inputsBefore.isEmpty() || !inputsBefore.equals(inputsAfter)
+                ? java.util.Map.<String, String>of() : inputsBefore;
         Optional<ClaimRefutation> seen = now.refutation();
         if (seen.isPresent() && observedDefect.strip().equals(seen.get().description().strip())) {
             log.warn("T2-ET: {} was about to be closed while the defect it was raised for is still"
@@ -178,7 +184,27 @@ public class BehaviouralClosureVerifier implements ClosureClaimVerifier {
         log.info("T2-ET: {} — the defect it was raised for is no longer observed ({})", goalId,
                 seen.isPresent() ? "a different one is" : now.servesCleanly() ? "the application serves cleanly"
                         : "the launch abstained");
-        return new DefectRecheck(Optional.empty(), now.servesCleanly());
+        return new DefectRecheck(Optional.empty(), now.servesCleanly(), observedOn);
     }
+
+    /** T4-MG: the published tree's input digests, as the journal reads them; empty when they cannot be read. */
+    private java.util.Map<String, String> publishedInputs() {
+        if (files == null || roles == null) return java.util.Map.of();
+        try {
+            return CompileProbeWorkspace.inputDigests(files.resolveSecurePath("output"), roles);
+        } catch (java.io.IOException | RuntimeException e) {
+            log.debug("T4-MG: published inputs unreadable for the closure look: {}", e.toString());
+            return java.util.Map.of();
+        }
+    }
+
+    /** T4-MG: to read the published inputs a closure look is made on; optional in narrow tests. */
+    @lombok.Setter
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.walpro.autobuilder.core.service.FileService files;
+
+    @lombok.Setter
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private FileRoleClassifier roles;
 
 }

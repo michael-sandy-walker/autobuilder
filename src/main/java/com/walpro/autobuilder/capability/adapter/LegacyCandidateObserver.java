@@ -130,12 +130,21 @@ public class LegacyCandidateObserver {
         }
         var paths = new TreeSet<>(diff.changedFiles().keySet());
         paths.addAll(diff.deletedPaths());
-        if (!paths.equals(rollback.originalContents().keySet())) {
+        if (!rollback.originalContents().keySet().containsAll(paths)) {
             return Optional.empty();
         }
         var output = files.resolveSecurePath(context.outputPath()).toRealPath();
         if (!output.startsWith(files.getRootDir().toRealPath())) {
             return Optional.empty();
+        }
+        // T4-MG: the probe may rewrite a path byte for byte as it was (an evolution re-emitting an unchanged file); that
+        // is no change. Any other path it wrote outside the diff is one the diff does not show, so nothing is matched.
+        for (var written : rollback.originalContents().entrySet()) {
+            if (paths.contains(written.getKey())) continue;
+            var actual = readFile(output, written.getKey());
+            boolean unchanged = rollback.newlyAddedPaths().contains(written.getKey()) ? actual.isEmpty()
+                    : actual.isPresent() && Arrays.equals(actual.get(), written.getValue().getBytes(UTF_8));
+            if (!unchanged) return Optional.empty();
         }
 
         var directory = storageDirectory();

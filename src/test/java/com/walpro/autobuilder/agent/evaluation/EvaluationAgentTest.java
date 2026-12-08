@@ -449,6 +449,80 @@ class EvaluationAgentTest {
                 any(NegotiationResult.class));
     }
 
+    // -- T4-MG: one verdict -------------------------------------------------------------------------------------
+
+    /** The evaluation proposes ACCEPTED on a built candidate; the merge follows the journal, and the journal says no. */
+    private CycleContextData evaluatedUnderJournal(EvaluationAgent agent, CompileProbeService.ProbeResult probe,
+                                                   com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.JournalVerdict journal) {
+        EvaluationOutcome raw = new EvaluationOutcome(
+                0.87, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "the model accepts", null);
+        when(evaluationHost.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(raw, List.of()));
+        when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
+        when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
+                .thenReturn(new NegotiationResult(raw, List.of(), List.of()));
+        when(evaluationInterpreter.interpret(any(), any(), anyBoolean())).thenAnswer(call -> {
+            EvaluationOutcome o = call.getArgument(0);
+            return new InterpretationResult(o.score(), 0.0, 0.0, o.mutationState() == MutationAcceptanceState.ACCEPTED,
+                    o.mutationState(), false, o.goalProgress());
+        });
+        when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(probe);
+        var observer = mock(com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.class);
+        when(observer.recordDecision(any(), any(), any(), any(), anyList(), any(), any(), any())).thenReturn(journal);
+        var merge = mock(com.walpro.autobuilder.core.service.merge.FileVariantCollector.class);
+        when(merge.selectsJournalCandidates()).thenReturn(true);
+        org.springframework.test.util.ReflectionTestUtils.setField(agent, "kernelEvaluationObserver", observer);
+        org.springframework.test.util.ReflectionTestUtils.setField(agent, "mergeCandidates", merge);
+        return agent.execute(baseContext().toBuilder().currentGoalId("goal-123").build());
+    }
+
+    private static CompileProbeService.ProbeResult built() {
+        return new CompileProbeService.ProbeResult(new BuildOutcome(BuildResult.COMPILE_OK, "", 1L, "mvn", "p"),
+                new com.walpro.autobuilder.core.merge.MergeRollbackPoint("p", Map.of("src/Main.java", "before"), Set.of()));
+    }
+
+    @Test
+    void aJournalRefusal_isTheVerdictEveryReaderSees_notOnlyTheMerge() {
+        var journal = new com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.JournalVerdict(
+                false, List.of("Recorded votes and gate evidence do not support acceptance"));
+
+        CycleContextData result = evaluatedUnderJournal(newAgent(List.of()), built(), journal);
+
+        assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.REJECTED);
+        assertThat(result.evaluationOutcome().mutationState()).isEqualTo(MutationAcceptanceState.REJECTED);
+        assertThat(result.evaluationInterpretation().mutationState())
+                .as("the interpretation is made of the verdict, not of the proposal").isEqualTo(MutationAcceptanceState.REJECTED);
+        assertThat(result.hasWindow("merge")).isFalse();
+        assertThat(result.rejectionFeedback()).as("the refusal is relayed like any rejection")
+                .anySatisfy(reason -> assertThat(reason).contains("do not support acceptance"));
+        verify(evaluationInterpreter, never()).interpret(
+                org.mockito.ArgumentMatchers.argThat(o -> o.mutationState() == MutationAcceptanceState.ACCEPTED),
+                any(), anyBoolean());
+    }
+
+    @Test
+    void aJournalAcceptance_isTheVerdict() {
+        var journal = new com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.JournalVerdict(true, List.of());
+
+        CycleContextData result = evaluatedUnderJournal(newAgent(List.of()), built(), journal);
+
+        assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
+        assertThat(result.hasWindow("merge")).isTrue();
+        assertThat(result.rejectionFeedback()).isNullOrEmpty();
+    }
+
+    @Test
+    void nothingBuilt_isNoVerdictOnACandidate_neitherAcceptedNorARejectionToRelay() {
+        var journal = new com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.JournalVerdict(
+                false, List.of("no evidence could be recorded for the candidate (NO_FRESH_PROBE)"));
+
+        CycleContextData result = evaluatedUnderJournal(newAgent(List.of()),
+                new CompileProbeService.ProbeResult(BuildOutcome.skipped("no changed files"), null), journal);
+
+        assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.NOT_EVALUATED);
+        assertThat(result.hasWindow("merge")).isFalse();
+        assertThat(result.rejectionFeedback()).isNullOrEmpty();
+    }
+
     // T1-DC: EvaluationAgent now writes mutationState/goalProgress to the context directly
     // and emits ROLE_MERGE on ACCEPTED, so same-cycle agents (planner, merge) see fresh state.
 

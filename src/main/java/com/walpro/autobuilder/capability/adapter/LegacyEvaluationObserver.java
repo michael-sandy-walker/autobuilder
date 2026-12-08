@@ -124,7 +124,17 @@ public class LegacyEvaluationObserver {
     }
 
     /** Records the comparison coverage of each completed evaluation, including missing evidence. */
-    public boolean recordDecision(
+    /**
+     * T4-MG: the journal's answer on a candidate, and why when it is no: the violations it stated, or the reason no
+     * evidence could be recorded for it.
+     */
+    public record JournalVerdict(boolean accepted, List<String> reasons) {
+        public JournalVerdict {
+            reasons = List.copyOf(reasons);
+        }
+    }
+
+    public JournalVerdict recordDecision(
             LegacyCandidateObserver.Observation candidate, CycleContextData context, ProbeResult probe,
             EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict,
             TestRunGate.Delta testDelta, OriginatingGateObservation originatingGate
@@ -144,7 +154,11 @@ public class LegacyEvaluationObserver {
         } catch (IOException | RuntimeException e) {
             log.warn("Unable to capture kernel comparison coverage for cycle {}: {}", context.cycleName(), e.toString());
         }
-        return recorded.map(RecordedEvaluation::journalAccepted).orElse(false);
+        if (recorded.isEmpty()) {
+            return new JournalVerdict(false, List.of("no evidence could be recorded for the candidate ("
+                    + coverageReason(candidate, context, probe, Optional.empty()) + ")"));
+        }
+        return new JournalVerdict(recorded.get().journalAccepted(), recorded.get().refusal());
     }
 
     private CoverageReason coverageReason(
@@ -185,7 +199,7 @@ public class LegacyEvaluationObserver {
                 .map(RecordedEvaluation::id);
     }
 
-    private record RecordedEvaluation(UUID id, boolean journalAccepted) {}
+    private record RecordedEvaluation(UUID id, boolean journalAccepted, List<String> refusal) {}
 
     private Optional<RecordedEvaluation> record(
             LegacyCandidateObserver.Observation candidate, CycleContextData context, ProbeResult probe,
@@ -226,15 +240,19 @@ public class LegacyEvaluationObserver {
             candidates.writeObservation(report, observation);
             if (comparison != null) comparison.compare(candidate, observation, report);
             boolean journalAccepted = false;
+            List<String> refusal = List.of("the project journal is not recording decisions");
             if (journalAcceptance != null) {
                 try {
-                    journalAccepted = journalAcceptance.record(candidate, report)
-                            instanceof SubmissionResult.Committed;
+                    var submitted = journalAcceptance.record(candidate, report);
+                    journalAccepted = submitted instanceof SubmissionResult.Committed;
+                    refusal = submitted instanceof SubmissionResult.Denied denied
+                            ? denied.rejection().violations().stream().map(v -> v.message()).toList() : List.of();
                 } catch (IOException | RuntimeException e) {
                     log.warn("Unable to record project journal decision for {}: {}", candidate.id(), e.toString());
+                    refusal = List.of("the decision could not be recorded: " + e.getMessage());
                 }
             }
-            return Optional.of(new RecordedEvaluation(observation.id(), journalAccepted));
+            return Optional.of(new RecordedEvaluation(observation.id(), journalAccepted, refusal));
         } catch (IOException | RuntimeException e) {
             log.warn("Unable to capture kernel evaluation for cycle {}: {}", context.cycleName(), e.toString());
             return Optional.empty();

@@ -489,21 +489,18 @@ public class EvaluationAgent implements ExecutionAgent {
         finalOutcome = originatingGate.outcome();
         boolean gateAccepted = finalOutcome != preGateOutcome
                 && finalOutcome.mutationState() == MutationAcceptanceState.ACCEPTED;
-        if (gateAccepted) {
-            // T6-T: a gate-raised item's criteria state the gate's claim; the gate's pass is their measurement, and
-            // a model's unmet mark must not veto the closure the gate decided.
-            context = criteriaMetByGate(context);
-        }
         EvaluationOutcome preProgressOutcome = finalOutcome;
         var testProgress = measureTestProgress(context, negotiationResult, finalOutcome);
         finalOutcome = testProgress.outcome();
         boolean progressAccepted = finalOutcome != preProgressOutcome;
 
+        boolean stagedForMerge = true;
         if (probeResult != null
                 && finalOutcome.mutationState() == MutationAcceptanceState.ACCEPTED) {
             try {
                 compileProbeService.stageAcceptedRepairs(context, workspace, probeResult.appliedFixes());
             } catch (IOException e) {
+                stagedForMerge = false;
                 finalOutcome = new EvaluationOutcome(finalOutcome.score(), MutationAcceptanceState.REJECTED,
                         GoalProgressState.NOT_EVALUATED, "Isolated candidate could not be staged for merge: " + e.getMessage(),
                         finalOutcome.recommendation());
@@ -536,6 +533,25 @@ public class EvaluationAgent implements ExecutionAgent {
             // T1-GA: the rejection event is emitted further down, at the point where the relay
             // decision is made, so it can carry WHY the authored reasons did or did not travel.
             // Emitting it here could only record the reason, never the disposition.
+        }
+
+        // T4-MG: ONE verdict, decided here, before anything reads it. Up to this point the evaluation has gathered
+        // evidence (the model's assessment, the heuristic votes, the originating gate, the test delta, the staging of
+        // repairs) and proposed a verdict; where the merge follows the project journal, the journal decides from that
+        // recorded evidence and its answer is the verdict every reader below sees. Until 2026-12-08 the journal decided
+        // AFTER the relay, the ledger, the signals, the interpretation and the gate's criteria mark had read the
+        // proposal: 11 of 133 cycles in the runs since 2026-12-04 were accepted by the evaluation, refused by the journal
+        // and recorded as accepted everywhere but the merge.
+        boolean gateAcceptedProposal = gateAccepted;
+        finalOutcome = decide(context, workspace, probeResult, stagedForMerge ? kernelCandidate : null,
+                evaluatorWritten, negotiationResult, finalOutcome, testProgress, originatingGate);
+        boolean accepted = finalOutcome.mutationState() == MutationAcceptanceState.ACCEPTED;
+        gateAccepted = gateAcceptedProposal && accepted;
+        negotiationResult = new NegotiationResult(finalOutcome, negotiationResult.criticalOpinions(), negotiationResult.allOpinions());
+        if (gateAccepted) {
+            // T6-T: a gate-raised item's criteria state the gate's claim; the gate's pass is their measurement, and
+            // a model's unmet mark must not veto the closure the gate decided -- once the candidate is accepted.
+            context = criteriaMetByGate(context);
         }
 
         // IMPORTANT: this is now the canonical "context score"
@@ -640,26 +656,13 @@ public class EvaluationAgent implements ExecutionAgent {
             }
         }
 
-        boolean journalAccepted = kernelEvaluationObserver != null
-                && kernelEvaluationObserver.recordDecision(kernelCandidate, inWorkspace(context, workspace), probeResult,
-                evaluatorWritten, negotiationResult.allOpinions(), result.mutationState(), testProgress.delta(),
-                originatingGate.observation());
-        boolean journalDriven = mergeCandidates != null && mergeCandidates.selectsJournalCandidates();
-        if (journalDriven && mergeCandidates.usesFencedPublication()) {
-            var state = journalAccepted ? MutationAcceptanceState.ACCEPTED : MutationAcceptanceState.REJECTED;
-            finalOutcome = new EvaluationOutcome(finalOutcome.score(), state, finalOutcome.goalProgress(),
-                    finalOutcome.feedbackMessage(), finalOutcome.recommendation());
-            negotiationResult = new NegotiationResult(finalOutcome, negotiationResult.criticalOpinions(), negotiationResult.allOpinions());
-            context = context.withMutationState(state).withEvaluationOutcome(finalOutcome).withLastEvaluationOutcome(finalOutcome);
-        }
-
         // T1-DC: emit ROLE_MERGE on ACCEPTED so the merge agent in the signal-driven loop
         // can run inline this cycle, before the planner can disturb the active subgoal pointer.
         // Also clear the probe rollback point: a snapshot only describes the pre-probe state, so
         // it is no longer the right "undo" target once the merge is about to commit. Without this
         // clear, the next REJECTED cycle's rollback path could fire against this stale snapshot
         // and undo files that were ACCEPTED in this cycle.
-        if (journalDriven ? journalAccepted : result.mutationState() == MutationAcceptanceState.ACCEPTED) {
+        if (accepted) {
             // T4-BZ-4: same-cycle merge window (decay-equivalent 1.0 → validity 1, dies at tick).
             context = context.grantWindow(
                             com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 1.0, 1.0, "evaluation-accepted"))
@@ -682,6 +685,42 @@ public class EvaluationAgent implements ExecutionAgent {
         evaluationActionRegistrar.registerEvaluation(AGENT_ID, context, negotiationResult);
 
         return context;
+    }
+
+    /**
+     * T4-MG: the one verdict on the candidate. The evaluation's proposal is recorded with its evidence; where the merge
+     * follows the project journal, the journal's answer is the verdict -- REJECTED with the journal's reasons, or
+     * NOT_EVALUATED when nothing was built to judge (an evaluation without a probe build, e.g. a carried-over candidate
+     * re-assessed to bank its criteria, is no candidate the journal can admit, and no rejection either). Without the
+     * journal the proposal stands and the record is a shadow.
+     */
+    private EvaluationOutcome decide(CycleContextData context, CompileProbeWorkspace workspace,
+                                     CompileProbeService.ProbeResult probeResult,
+                                     LegacyCandidateObserver.Observation candidate, EvaluationOutcome evaluatorWritten,
+                                     NegotiationResult negotiation, EvaluationOutcome proposal,
+                                     TestProgress testProgress, OriginatingGateCheck originatingGate) {
+        var journal = kernelEvaluationObserver == null ? null : kernelEvaluationObserver.recordDecision(candidate,
+                inWorkspace(context, workspace), probeResult, evaluatorWritten, negotiation.allOpinions(),
+                proposal.mutationState(), testProgress.delta(), originatingGate.observation());
+        if (mergeCandidates == null || !mergeCandidates.selectsJournalCandidates()) return proposal;
+        if (journal != null && journal.accepted()) {
+            return proposal.mutationState() == MutationAcceptanceState.ACCEPTED ? proposal
+                    : new EvaluationOutcome(proposal.score(), MutationAcceptanceState.ACCEPTED, proposal.goalProgress(),
+                    proposal.feedbackMessage(), proposal.recommendation());
+        }
+        boolean built = probeResult != null && probeResult.outcome() != null
+                && probeResult.outcome().result() != BuildResult.SKIPPED;
+        var state = built ? MutationAcceptanceState.REJECTED : MutationAcceptanceState.NOT_EVALUATED;
+        if (proposal.mutationState() == state) return proposal;
+        String why = journal == null || journal.reasons().isEmpty() ? "no decision was recorded"
+                : String.join("; ", journal.reasons());
+        log.info("T4-MG: the evaluation proposed {}, the project journal's verdict is {} -- {}",
+                proposal.mutationState(), state, why);
+        String message = built ? "The project journal did not accept the candidate: " + why
+                : "Nothing was built to judge (" + why + "); no verdict on a candidate";
+        return new EvaluationOutcome(proposal.score(), state, proposal.goalProgress(),
+                message + " (the evaluation's own read: " + truncate(proposal.feedbackMessage(), 220) + ")",
+                proposal.recommendation());
     }
 
     private CycleContextData inWorkspace(CycleContextData context, CompileProbeWorkspace workspace) {

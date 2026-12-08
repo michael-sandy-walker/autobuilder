@@ -208,6 +208,32 @@ class LegacyEvaluationObserverTest {
                 MutationAcceptanceState.ACCEPTED, null)).isEmpty();
     }
 
+    /**
+     * T4-MG: field run 2026-12-08_14-37-45, cycle-1796737936010 -- the evolution rewrote 14 files, five of them byte for
+     * byte as they were, so the candidate changes 9. The probe's rollback point holds all 14; the re-probe match asked
+     * the two path sets to be equal, matched nothing, recorded no evidence, and the journal refused a repaired
+     * candidate the model scored 0.87 ({@code REPROBE_UNMATCHED}). A path the probe rewrote unchanged is no change.
+     */
+    @Test
+    void aRepairedCandidateMatchesWhenTheProbeAlsoRewroteFilesUnchanged() throws Exception {
+        Files.writeString(project.resolve("output/same.txt"), "same");
+        var original = observer.beforeProbe(context).orElseThrow();
+        Files.writeString(project.resolve("output/file.txt"), "repaired");
+        var revised = context.withProjectDiff(new ProjectDiffResult(null, Map.of("file.txt", "repaired"), Set.of()));
+        var rollback = new MergeRollbackPoint("cycle-1-probe",
+                Map.of("file.txt", "before", "same.txt", "same"), Set.of());
+        var fixes = List.of(new FixProposal(List.of(new FileMutation("file.txt", "repaired")),
+                new InjectorFixRecord("test-repair", Kind.CANNOT_FIND_SYMBOL, "Helper", List.of("file.txt"), "test fix")));
+        var probe = new ProbeResult(build, rollback, fixes);
+
+        var derived = observer.afterReprobe(original, revised, probe).orElseThrow();
+        assertThat(derived.changes().changes()).hasSize(1);
+
+        Files.writeString(project.resolve("output/same.txt"), "edited behind the diff");
+        assertThat(observer.afterReprobe(original, revised, probe))
+                .as("a rewritten path that differs from its original is a change the diff does not show").isEmpty();
+    }
+
     @Test
     void replaysAWeightedRejectionEvenWhenTheRecordedLegacyVerdictWasAccepted() throws Exception {
         var candidate = observer.beforeProbe(context).orElseThrow();

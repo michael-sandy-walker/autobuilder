@@ -333,8 +333,12 @@ public class MergeAgent implements ExecutionAgent {
             // shared PackageFragmentationCheck — same invariant, single home. The broken
             // T4-BA `!fileExistsInOutput` ordering was removed: it never fired in production
             // because the probe leaves files on disk before MergeAgent runs.
-            Optional<PackageFragmentationCheck.Conflict> conflict =
-                    packageFragmentationCheck.check(Map.of(path, ""), mergeTree);
+            // T1-HL / T4-MH: the check reads the change set, not the path alone -- a contributor that writes
+            // the type here and deletes it where it was is moving it, and the tree it describes holds it once.
+            Set<String> variantOrigins = new LinkedHashSet<>();
+            for (FileVariant v : variants) variantOrigins.add(v.originCycleId());
+            Optional<PackageFragmentationCheck.Conflict> conflict = packageFragmentationCheck.check(Map.of(path, ""),
+                    mergeTree, deletionsAsked(context, variantOrigins, workspace != null, journalSelection).keySet());
             if (conflict.isPresent()) {
                 PackageFragmentationCheck.Conflict c = conflict.get();
                 log.warn("T4-BH: package fragmentation — type {} already exists at {}; "
@@ -1045,31 +1049,7 @@ public class MergeAgent implements ExecutionAgent {
                                        Map<String, Set<String>> contributingDeletions,
                                        Map<String, LegacyJournalContributors.Pending> journalSelection)
             throws IOException {
-        Map<String, Set<String>> asked = new LinkedHashMap<>();
-        EvolutionOutcome own = context.evolutionOutcome();
-        if (!staged && own != null && own.deletedFiles() != null) {
-            addDeletionRequests(asked, own.deletedFiles(), context.cycleName());
-        }
-        for (String cycle : contributingCycles) {
-            if (cycle == null || cycle.isBlank() || !staged && cycle.equals(context.cycleName())) continue;
-            if (journalSelection != null) {
-                var proposal = journalSelection.get(cycle);
-                if (proposal != null) addDeletionRequests(asked, List.copyOf(proposal.deletions()), cycle);
-                continue;
-            }
-            try {
-                CycleContextData meta = mutationSnapshotService.readMutationMeta("mutations/" + cycle + "/meta.json");
-                if (staged && (meta == null || meta.merged() || meta.mutationState() != MutationAcceptanceState.ACCEPTED)) {
-                    throw new IOException("Merge contribution is no longer accepted: " + cycle);
-                }
-                if (meta != null && meta.evolutionOutcome() != null && meta.evolutionOutcome().deletedFiles() != null) {
-                    addDeletionRequests(asked, meta.evolutionOutcome().deletedFiles(), cycle);
-                }
-            } catch (IOException | RuntimeException e) {
-                if (staged) throw e;
-                log.debug("merge: no recorded delete list for contributing cycle {}: {}", cycle, e.getMessage());
-            }
-        }
+        Map<String, Set<String>> asked = deletionsAsked(context, contributingCycles, staged, journalSelection);
         Set<String> deleted = new LinkedHashSet<>();
         for (var entry : asked.entrySet()) {
             String path = entry.getKey();
@@ -1101,6 +1081,42 @@ public class MergeAgent implements ExecutionAgent {
             log.info("merge: deleted {} path(s) the mutation asked to remove: {}", deleted.size(), deleted);
         }
         return deleted;
+    }
+
+    /**
+     * The paths the given contributing cycles ask the merge to delete, each with the cycles that ask: from the
+     * journal's proposals, or from each cycle's recorded mutation (and, unstaged, this cycle's own outcome).
+     */
+    private Map<String, Set<String>> deletionsAsked(CycleContextData context, Set<String> contributingCycles,
+                                                    boolean staged,
+                                                    Map<String, LegacyJournalContributors.Pending> journalSelection)
+            throws IOException {
+        Map<String, Set<String>> asked = new LinkedHashMap<>();
+        EvolutionOutcome own = context.evolutionOutcome();
+        if (!staged && own != null && own.deletedFiles() != null) {
+            addDeletionRequests(asked, own.deletedFiles(), context.cycleName());
+        }
+        for (String cycle : contributingCycles) {
+            if (cycle == null || cycle.isBlank() || !staged && cycle.equals(context.cycleName())) continue;
+            if (journalSelection != null) {
+                var proposal = journalSelection.get(cycle);
+                if (proposal != null) addDeletionRequests(asked, List.copyOf(proposal.deletions()), cycle);
+                continue;
+            }
+            try {
+                CycleContextData meta = mutationSnapshotService.readMutationMeta("mutations/" + cycle + "/meta.json");
+                if (staged && (meta == null || meta.merged() || meta.mutationState() != MutationAcceptanceState.ACCEPTED)) {
+                    throw new IOException("Merge contribution is no longer accepted: " + cycle);
+                }
+                if (meta != null && meta.evolutionOutcome() != null && meta.evolutionOutcome().deletedFiles() != null) {
+                    addDeletionRequests(asked, meta.evolutionOutcome().deletedFiles(), cycle);
+                }
+            } catch (IOException | RuntimeException e) {
+                if (staged) throw e;
+                log.debug("merge: no recorded delete list for contributing cycle {}: {}", cycle, e.getMessage());
+            }
+        }
+        return asked;
     }
 
     private void addDeletionRequests(Map<String, Set<String>> requests, List<String> paths, String cycle) {

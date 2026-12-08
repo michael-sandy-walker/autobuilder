@@ -88,7 +88,7 @@ class MergeAgentTest {
         // T4-BH: default the shared check to "no fragmentation" so existing tests not exercising
         // the guard keep their original behaviour. Tests asserting the guard fires set their own
         // when(...).thenReturn(Optional.of(...)) override.
-        org.mockito.Mockito.lenient().when(packageFragmentationCheck.check(anyMap(), anyString()))
+        org.mockito.Mockito.lenient().when(packageFragmentationCheck.check(anyMap(), anyString(), org.mockito.ArgumentMatchers.anyCollection()))
                 .thenReturn(java.util.Optional.empty());
         BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, buildErrorClassifierAgent, fileService, com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
         agent = new MergeAgent(
@@ -1653,7 +1653,7 @@ class MergeAgentTest {
         when(fileVariantCollector.collect(eq(fragmentingPath), anyList(), any()))
                 .thenReturn(List.of(new FileVariant("class Foo {}", Set.of(), originCycleId, 0.9)));
         when(fileService.exists(anyString())).thenReturn(false);
-        when(packageFragmentationCheck.check(anyMap(), eq("output")))
+        when(packageFragmentationCheck.check(anyMap(), eq("output"), org.mockito.ArgumentMatchers.anyCollection()))
                 .thenReturn(java.util.Optional.of(
                         new com.walpro.autobuilder.core.build.PackageFragmentationCheck.Conflict(
                                 "Foo", fragmentingPath, existingPath)));

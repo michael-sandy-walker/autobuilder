@@ -72,6 +72,90 @@ class MergeAgentDeletionMergePathTest {
     private static final String STORE_PATH = "src/main/java/com/example/library/domain/store/BookStore.java";
     private static final String REPO_PATH = "src/main/java/com/example/library/domain/repository/BookRepository.java";
 
+    private static final String OLD_APP = "src/main/java/com/example/library/domain/LibraryApplication.java";
+    private static final String NEW_APP = "src/main/java/com/example/library/LibraryApplication.java";
+
+    /** T1-HL: the merge of one accepted mutation, against a tree that holds the type at its old package. */
+    private CycleContextData mergeAMoveOfTheApplication(boolean deletesTheOldFile, FileService fileService,
+                                                        MutationSnapshotService snapshotService) throws Exception {
+        FileVariantCollector collector = new FileVariantCollector(
+                fileService, snapshotService, com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+        MergeProcessor mergeProcessor = mock(MergeProcessor.class);
+        var classifierAgent = mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
+        var buildExecutor = mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
+        when(buildExecutor.isEnabled()).thenReturn(true);
+        when(buildExecutor.execute(any(), anyString()))
+                .thenReturn(new BuildOutcome(BuildResult.COMPILE_OK, "", 10L, "compile", "cycle-merge"));
+        GoalPlannerService goalPlannerService = mock(GoalPlannerService.class);
+        MergeAgent agent = new MergeAgent(
+                fileService, collector, mergeProcessor, new CycleMergeTracker(fileService, snapshotService),
+                mock(MergeActionRegistrar.class), goalPlannerService, buildExecutor,
+                new BlockerSubgoalInjector(goalPlannerService, classifierAgent, fileService,
+                        com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier()),
+                new MergeRollbackService(), snapshotService,
+                mock(com.walpro.autobuilder.core.build.CompileProbeService.class), classifierAgent,
+                new PackageFragmentationCheck(fileService),
+                com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+
+        String app = "package com.example.library;\n@SpringBootApplication public class LibraryApplication {}";
+        fileService.writeFileResolved(fileService.resolveSecurePath("output/" + OLD_APP),
+                "package com.example.library.domain;\npublic class LibraryApplication {}");
+        fileService.writeFileResolved(fileService.resolveSecurePath("mutations/cycle-a/" + NEW_APP), app);
+        List<String> deletes = deletesTheOldFile ? List.of(OLD_APP) : List.of();
+        snapshotService.writeMutationMeta(CycleContextData.builder()
+                .cycleName("cycle-a").outputPath("output").currentSubGoalId("goal-1")
+                .currentSubGoalDescription("Move the application to the base package")
+                .mutationState(MutationAcceptanceState.ACCEPTED).merged(false)
+                .evolutionOutcome(new EvolutionOutcome(List.of(new FileMutation(NEW_APP, app)), deletes, "llm", ""))
+                .build());
+        when(mergeProcessor.process(anyString(), anyString(), anyList(), anyBoolean(), any()))
+                .thenAnswer(inv -> {
+                    FileVariant v = ((List<FileVariant>) inv.getArgument(2)).get(0);
+                    return MergeResult.asMerged("", v.content(), Set.of(v.originCycleId()));
+                });
+        CycleContextData ctx = CycleContextData.builder()
+                .cycleName("cycle-merge").outputPath(fileService.resolveSecurePath("output").toString())
+                .currentSubGoalId("goal-1")
+                .build()
+                .withMergeTrace(new MergeTrace(new ArrayList<>(), new HashMap<>(), new HashMap<>()))
+                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 1.0, 0.0, "test"));
+        return agent.mergeCompletedBranch(ctx);
+    }
+
+    @Test
+    @DisplayName("T1-HL: a mutation that writes a type at its new package and deletes it at the old one is a move, and merges")
+    void aMoveOfATypeMerges() throws Exception {
+        ObjectMapper om = new ObjectMapper().findAndRegisterModules();
+        FileService fileService = new FileService(tempDir.toString(), om);
+        fileService.ensureDefaultFolders();
+        MutationSnapshotService snapshotService = new MutationSnapshotService(fileService, om);
+
+        CycleContextData after = mergeAMoveOfTheApplication(true, fileService, snapshotService);
+
+        assertThat(after.packageFragmentation()).as("no fragmentation reported for a move").isNull();
+        assertThat(fileService.exists("output/" + NEW_APP)).isTrue();
+        assertThat(fileService.exists("output/" + OLD_APP)).isFalse();
+        assertThat(after.merged()).isTrue();
+    }
+
+    @Test
+    @DisplayName("T1-HL: the same write without the deletion is a fragment, and is still rejected")
+    void aFragmentIsStillRejected() throws Exception {
+        ObjectMapper om = new ObjectMapper().findAndRegisterModules();
+        FileService fileService = new FileService(tempDir.toString(), om);
+        fileService.ensureDefaultFolders();
+        MutationSnapshotService snapshotService = new MutationSnapshotService(fileService, om);
+
+        CycleContextData after = mergeAMoveOfTheApplication(false, fileService, snapshotService);
+
+        assertThat(after.packageFragmentation()).isNotNull();
+        assertThat(after.packageFragmentation().conflicts()).hasSize(1);
+        assertThat(fileService.exists("output/" + NEW_APP)).isFalse();
+        assertThat(fileService.exists("output/" + OLD_APP)).isTrue();
+        assertThat(snapshotService.readMutationMeta("mutations/cycle-a/meta.json").mutationState())
+                .isEqualTo(MutationAcceptanceState.REJECTED);
+    }
+
     @Test
     @DisplayName("a merged mutation's delete directive removes the file, and the gate's rollback restores it")
     void theDeleteDirectiveIsAppliedAtMerge() throws Exception {

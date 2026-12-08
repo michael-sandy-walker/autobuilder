@@ -30,7 +30,7 @@ class DefaultInterpretationAgentTest {
     private AgentGraphService agentGraphService;
 
     @Mock
-    private InterpretationLLMAdapter llmAdapter;
+    private InterpretationHost interpretationHost;
 
     @InjectMocks
     private DefaultInterpretationAgent agent;
@@ -41,7 +41,7 @@ class DefaultInterpretationAgentTest {
 
         assertThat(result.status()).isEqualTo("NOOP");
         verify(agentGraphService, never()).findRecentArtifactsForGoal(any(), any(), eq(12));
-        verify(llmAdapter, never()).interpret(any(), any());
+        verify(interpretationHost, never()).interpret(any(), any());
     }
 
     @Test
@@ -53,7 +53,7 @@ class DefaultInterpretationAgentTest {
 
         assertThat(agent.interpret(nullGoal).status()).isEqualTo("NOOP");
         assertThat(agent.interpret(blankGoal).status()).isEqualTo("NOOP");
-        verify(llmAdapter, never()).interpret(any(), any());
+        verify(interpretationHost, never()).interpret(any(), any());
     }
 
     @Test
@@ -67,7 +67,7 @@ class DefaultInterpretationAgentTest {
 
         assertThat(result.status()).isEqualTo("NOOP");
         verify(agentGraphService, never()).findRecentArtifactsForGoal(any(), any(), eq(12));
-        verify(llmAdapter, never()).interpret(any(), any());
+        verify(interpretationHost, never()).interpret(any(), any());
     }
 
     @Test
@@ -86,7 +86,7 @@ class DefaultInterpretationAgentTest {
 
         when(agentGraphService.findRecentArtifactsForGoal(eq("goal-1"), any(), eq(12)))
                 .thenReturn(artifacts);
-        when(llmAdapter.interpret(any(), any())).thenReturn(expected);
+        when(interpretationHost.interpret(any(), any())).thenReturn(expected);
 
         InterpretationOutcome result = agent.interpret(ctx);
 
@@ -98,7 +98,7 @@ class DefaultInterpretationAgentTest {
                 "planner_outcome", "evaluation_payload", "merge_payload",
                 "deliberation_summary", "interpretation_summary"
         );
-        verify(llmAdapter).interpret(any(), any());
+        verify(interpretationHost).interpret(any(), any());
     }
 
     @Test
@@ -124,7 +124,7 @@ class DefaultInterpretationAgentTest {
                 "APPLIED", "Pattern detected.", "", List.of(replanSignal, lowConfSignal, stagnationSignal));
 
         when(agentGraphService.findRecentArtifactsForGoal(eq("goal-1"), any(), eq(12))).thenReturn(artifacts);
-        when(llmAdapter.interpret(any(), any())).thenReturn(llmOutcome);
+        when(interpretationHost.interpret(any(), any())).thenReturn(llmOutcome);
 
         InterpretationOutcome result = agent.interpret(ctx);
 
@@ -154,7 +154,7 @@ class DefaultInterpretationAgentTest {
                 "APPLIED", "Pattern detected.", "", List.of(replanSignal));
 
         when(agentGraphService.findRecentArtifactsForGoal(eq("goal-1"), any(), eq(12))).thenReturn(artifacts);
-        when(llmAdapter.interpret(any(), any())).thenReturn(llmOutcome);
+        when(interpretationHost.interpret(any(), any())).thenReturn(llmOutcome);
 
         InterpretationOutcome result = agent.interpret(ctx);
 

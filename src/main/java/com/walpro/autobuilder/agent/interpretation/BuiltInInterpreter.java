@@ -1,0 +1,70 @@
+package com.walpro.autobuilder.agent.interpretation;
+
+import com.walpro.autobuilder.agent.interpretation.model.InterpretationOutcome;
+import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
+import com.walpro.autobuilder.agent.shared.LLMResponseResult;
+import com.walpro.autobuilder.capability.api.ExecutionContext;
+import com.walpro.autobuilder.capability.api.InterpretationCapability;
+import com.walpro.autobuilder.client.LLMClient;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityId;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityType;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion;
+import com.walpro.autobuilder.protocol.interpretation.InterpretationProtocolContract;
+import com.walpro.autobuilder.protocol.interpretation.InterpretationResponseParser;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Autobuilder's own interpreter: the interpretation model, asked with the request's evidence sections. It reads
+ * nothing of the cycle and enqueues nothing; what it answers is an {@link InterpretationCapability.Answer}.
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class BuiltInInterpreter implements InterpretationCapability {
+
+    private final LLMClient llmClient;
+    private final LLMAgentProtocolInvoker protocolInvoker;
+
+    private final InterpretationResponseParser parser = new InterpretationResponseParser();
+
+    @Override
+    public CapabilityDescriptor descriptor() {
+        return new CapabilityDescriptor(new CapabilityReference(new CapabilityId("autobuilder", "interpretation"),
+                new CapabilityVersion("1")), "Autobuilder's interpretation model",
+                Set.of(new CapabilityType("autobuilder", "interpretation", 1)), Set.of(), Set.of(CONTRACT), Set.of());
+    }
+
+    @Override
+    public CapabilityResult<Answer> execute(Request request, ExecutionContext context) {
+        LLMResponseResult<InterpretationOutcome> result = protocolInvoker.callWithValidation(
+                llmClient,
+                InterpretationProtocolContract.getSystemPrompt(),
+                InterpretationHost.prompt(request.evidence()),
+                InterpretationProtocolContract::isValidResponse,
+                parser::parse);
+        if (!result.success()) {
+            log.warn("InterpretationAgent received invalid LLM response. Reason: {}. Content:\n{}",
+                    result.failureReason(), result.rawContent() != null ? result.rawContent() : "[null]");
+            return success(new Unusable(result.failureReason(), result.rawContent()));
+        }
+        InterpretationOutcome outcome = result.outcome();
+        log.debug("InterpretationAgent LLM call succeeded. Status={}, requests={}", outcome.status(), outcome.proposedRequests());
+        return success(new Advice(outcome.status(), outcome.summary(), outcome.directives(),
+                outcome.proposedRequests() == null ? List.of() : outcome.proposedRequests().stream()
+                        .map(requested -> Proposal.valueOf(requested.kind().name())).toList(),
+                result.rawContent()));
+    }
+
+    private static CapabilityResult<Answer> success(Answer answer) {
+        return new CapabilityResult.Success<>(answer, List.of(), Map.of());
+    }
+}

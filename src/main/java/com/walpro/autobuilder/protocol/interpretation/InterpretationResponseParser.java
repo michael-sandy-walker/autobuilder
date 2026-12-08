@@ -41,18 +41,22 @@ public class InterpretationResponseParser {
                 .map(String::trim)
                 .filter(l -> l.toLowerCase(Locale.ROOT).startsWith("signal:"))
                 .map(l -> l.substring("signal:".length()).trim().toUpperCase(Locale.ROOT))
-                .forEach(name -> {
-                    if (name.equals("REPLAN_REQUESTED")) {
-                        requests.add(ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 0.8, "interpretation",
-                                ChannelRequest.horizonFromDecay(0.8, 0.05)));
-                    } else if (name.equals("LOW_CONFIDENCE")) {
-                        requests.add(ChannelRequest.of(BasicSignals.LOW_CONFIDENCE, 0.7, "interpretation",
-                                ChannelRequest.horizonFromDecay(0.7, 0.10)));
-                    } else if (name.equals("DIVERGENCE_REQUEST")) {
-                        requests.add(ChannelRequest.of(BasicSignals.DIVERGENCE_REQUEST, 0.7, "interpretation",
-                                ChannelRequest.horizonFromDecay(0.7, 0.10)));
-                    }
-                });
+                .map(InterpretationResponseParser::requestFor)
+                .filter(java.util.Objects::nonNull)
+                .forEach(requests::add);
         return requests;
+    }
+
+    /** The request a named signal enqueues, with the urgency and horizon interpretation gives it; null for any other name. */
+    public static ChannelRequest requestFor(String name) {
+        return switch (name) {
+            case "REPLAN_REQUESTED" -> ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 0.8, "interpretation",
+                    ChannelRequest.horizonFromDecay(0.8, 0.05));
+            case "LOW_CONFIDENCE" -> ChannelRequest.of(BasicSignals.LOW_CONFIDENCE, 0.7, "interpretation",
+                    ChannelRequest.horizonFromDecay(0.7, 0.10));
+            case "DIVERGENCE_REQUEST" -> ChannelRequest.of(BasicSignals.DIVERGENCE_REQUEST, 0.7, "interpretation",
+                    ChannelRequest.horizonFromDecay(0.7, 0.10));
+            default -> null;
+        };
     }
 }

@@ -25,7 +25,7 @@ public class DefaultInterpretationAgent implements InterpretationAgent {
     private static final int MIN_HISTORY_DEPTH_FOR_PATTERN_SIGNALS = 3;
 
     private final AgentGraphService agentGraphService;
-    private final InterpretationLLMAdapter llmAdapter;
+    private final InterpretationHost interpretationHost;
 
     @Override
     public InterpretationOutcome interpret(CycleContextData context) {
@@ -50,7 +50,7 @@ public class DefaultInterpretationAgent implements InterpretationAgent {
                 12
         );
 
-        InterpretationOutcome outcome = llmAdapter.interpret(context, recent);
+        InterpretationOutcome outcome = interpretationHost.interpret(context, recent);
         return suppressPatternSignalsIfSparseHistory(outcome, recent);
     }
 

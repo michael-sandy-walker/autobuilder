@@ -25,7 +25,9 @@ metadata:
 - **T4-MG started:** trace (`0ac63957`): the journal overturned 11 of 133 evaluated acceptances since 2026-12-04 after half the cycle had read the evaluation's verdict. Slice 1 (`d8c6dbed`): one verdict decided before its readers; REPROBE_UNMATCHED fixed; an unbuilt candidate is NOT_EVALUATED. Suite 5,076 / 0 / 32.
 - **Gap 1 relaxed at the user's word (`3f37f798`):** a witnessed boot-gate pass that served and refuted nothing supports acceptance; NOT_EVALUATED kept for both "abstained" and "nothing to judge" (no reader distinguishes).
 - **Field run `2026-12-08_18-25-19` (`3f37f798`): GOAL_FULFILLED at 10.5 min, 23/23**; journal accepted all 8 evaluated candidates with evidence (no overturn); T2-FP fired once and is CLOSED; T1-HV no opportunity.
-- **NEXT:** T4-MG's remaining Work (staging/observations apart from assessments; the closure route's package/boot attribution; T2-FQ's "a plan answers current evidence" adoption rule). Review Autobuilder's T1-HU. Older: T1-HO, T1-HQ/T1-HR watches, T2-FQ (T4-MG's case).
+- **T1-HU reviewed and closed (`291087e4`):** mechanism right, harm overstated (the build already rejected it; the veto replaced the relayed reason); the heuristic abstains on an unbuilt, unassessed candidate.
+- **T2-FQ cause named** (on the ticket): the planner planned from the rejected candidate's advice (stand-alone RECOMMENDATION block), its problem (critical-delete), and stale analysis observations; the restated rules came from AnalysisAgent (now off). Fix direction (a)-(c) with DoD proposed -- **awaiting the user's word** before building (it is a prompt change).
+- **NEXT:** the user's word on T2-FQ's direction; then the closure route's package/boot attribution (T4-MG). Older: T1-HO, T1-HQ/T1-HR watches, T2-FQ (T4-MG's case).
 
 ## 2026-12-08 (Opus 5.5, session of 2026-12-08 night) -- T4-ME: FOUR ROLES CLOSED, MERGE SYNTHESIS TYPED; T4-MH: MERGE'S DIRECT WRITER RETIRED, T1-HL CLOSED
 

@@ -62,7 +62,7 @@ class CycleMergeTrackerIT {
                 ));
 
         // Act
-        CycleContextData result = tracker.markCyclesAsMerged(root);
+        CycleContextData result = tracker.markCyclesAsMerged(root, root.mergeTrace().mergedCycles());
 
         // Assert: returned context now merged=true (because it marked at least one)
         assertThat(result.merged()).isTrue();
@@ -105,7 +105,7 @@ class CycleMergeTrackerIT {
                         new HashMap<>()
                 ));
 
-        CycleContextData result = tracker.markCyclesAsMerged(root);
+        CycleContextData result = tracker.markCyclesAsMerged(root, root.mergeTrace().mergedCycles());
 
         assertThat(result.merged()).isTrue(); // cycle-ok should still get marked
 

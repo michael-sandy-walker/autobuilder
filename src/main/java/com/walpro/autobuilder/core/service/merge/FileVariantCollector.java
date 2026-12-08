@@ -32,9 +32,6 @@ public class FileVariantCollector {
     private final MutationSnapshotService mutationSnapshotService;
     private final FileRoleClassifier fileRoleClassifier;
 
-    @Value("#{${autobuilder.kernel.stage-merges:false} or ${autobuilder.kernel.fenced-publication-enabled:false}}")
-    private boolean stageMerges;
-
     @Value("${autobuilder.kernel.require-merge-verdicts:false}")
     private boolean requireJournalVerdicts;
 
@@ -53,7 +50,7 @@ public class FileVariantCollector {
     }
 
     public Map<String, LegacyJournalContributors.Pending> journalCandidates(CycleContextData context) {
-        if (!stageMerges || journalContributors == null) return Map.of();
+        if (journalContributors == null) return Map.of();
         try {
             var output = fileService.resolveSecurePath(context.outputPath());
             var root = fileService.getRootDir();
@@ -183,7 +180,7 @@ public class FileVariantCollector {
 
     public boolean hasAnyVariant(CycleContextData context) throws IOException {
         if (selectsJournalCandidates()) return !journalCandidates(context).isEmpty();
-        if (stageMerges && !acceptedDeletionOnly(context).isEmpty()) return true;
+        if (!acceptedDeletionOnly(context).isEmpty()) return true;
         Set<String> paths = getAllVariantPaths(context);
         if (paths == null || paths.isEmpty()) {
             return false;

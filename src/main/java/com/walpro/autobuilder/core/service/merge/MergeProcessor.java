@@ -24,12 +24,6 @@ public class MergeProcessor {
     private final MergeGraphFacade mergeGraphFacade;
     private final MergeGraphService mergeGraphService;
 
-    public MergeResult process(String path, String baseContent, List<FileVariant> variants, boolean fileExistsInOutput, CycleContextData context) {
-        var result = synthesize(path, baseContent, variants, fileExistsInOutput, context);
-        recordMerge(path, context.cycleName(), result);
-        return result;
-    }
-
     public MergeResult synthesize(String path, String baseContent, List<FileVariant> variants, boolean fileExistsInOutput, CycleContextData context) {
         if (variants.isEmpty()) {
             log.debug("No variants to merge for {}", path);

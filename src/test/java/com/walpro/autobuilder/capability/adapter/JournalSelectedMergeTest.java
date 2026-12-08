@@ -251,7 +251,6 @@ class JournalSelectedMergeTest {
         var snapshots = new MutationSnapshotService(files, mapper);
         var classifier = TestBuildToolRegistry.classifier();
         var collector = new FileVariantCollector(files, snapshots, classifier);
-        ReflectionTestUtils.setField(collector, "stageMerges", true);
         ReflectionTestUtils.setField(collector, "requireJournalVerdicts", true);
         ReflectionTestUtils.setField(collector, "journalContributors", contributors);
 
@@ -273,7 +272,6 @@ class JournalSelectedMergeTest {
                 mock(MergeActionRegistrar.class), goals, build,
                 new BlockerSubgoalInjector(goals, errors, files, classifier), rollback, snapshots,
                 probe, errors, fragmentation, classifier);
-        ReflectionTestUtils.setField(agent, "stageMerges", true);
         ReflectionTestUtils.setField(agent, "kernelMergeObserver", merges);
         return new Fixture(kernel, collector, agent, processor, goals, files, new MutationId(candidate.id()));
     }

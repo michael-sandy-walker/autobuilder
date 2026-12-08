@@ -55,7 +55,12 @@ class MergeAgentIT {
         com.walpro.autobuilder.core.build.BuildErrorClassifierAgent classifierAgent =
                 mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
         BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, classifierAgent, fileService, com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
-        MergeAgent agent = new MergeAgent(fileService, collector, mergeProcessor, tracker, mergeActionRegistrar, goalPlannerService, buildExecutor, blockerSubgoalInjector, new MergeRollbackService(), snapshotService, mock(com.walpro.autobuilder.core.build.CompileProbeService.class), classifierAgent, new com.walpro.autobuilder.core.build.PackageFragmentationCheck(fileService), com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+        org.mockito.Mockito.when(buildExecutor.isEnabled()).thenReturn(true);
+        org.mockito.Mockito.when(buildExecutor.executeIn(anyString(), anyString(), org.mockito.ArgumentMatchers.isNull()))
+                .thenAnswer(call -> new com.walpro.autobuilder.core.build.BuildOutcome(
+                        com.walpro.autobuilder.core.build.BuildResult.COMPILE_OK, "", 1L, "compile", call.getArgument(1)));
+        MergeAgent agent = StagedMergeFixture.agent(fileService, snapshotService, mergeProcessor, buildExecutor,
+                goalPlannerService, mergeActionRegistrar);
 
         // Prepare mutation cycles that contain the same file variant
         // cycle-a and cycle-b both have a.txt, both have meta.json with valid subgoal
@@ -71,7 +76,7 @@ class MergeAgentIT {
                 .withMergeTrace(new MergeTrace(new ArrayList<>(), new HashMap<>(), new HashMap<>()))
                 .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 1.0, 0.0, "test"));
 
-        when(mergeProcessor.process(
+        when(mergeProcessor.synthesize(
                 eq("a.txt"),
                 eq(""),
                 anyList(),

@@ -58,7 +58,12 @@ class MergeAgentAdoptionIT {
         com.walpro.autobuilder.core.build.BuildErrorClassifierAgent classifierAgent =
                 mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
         BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, classifierAgent, fileService, com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
-        MergeAgent agent = new MergeAgent(fileService, collector, mergeProcessor, tracker, mergeActionRegistrar, goalPlannerService, buildExecutor, blockerSubgoalInjector, new MergeRollbackService(), snapshotService, mock(com.walpro.autobuilder.core.build.CompileProbeService.class), classifierAgent, new com.walpro.autobuilder.core.build.PackageFragmentationCheck(fileService), com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+        when(buildExecutor.isEnabled()).thenReturn(true);
+        when(buildExecutor.executeIn(anyString(), anyString(), isNull()))
+                .thenAnswer(call -> new com.walpro.autobuilder.core.build.BuildOutcome(
+                        com.walpro.autobuilder.core.build.BuildResult.COMPILE_OK, "", 1L, "compile", call.getArgument(1)));
+        MergeAgent agent = StagedMergeFixture.agent(fileService, snapshotService, mergeProcessor, buildExecutor,
+                goalPlannerService, mergeActionRegistrar);
 
         // Prepare exactly one mutation cycle with exactly one variant file
         writeMutation(fileService, snapshotService, "cycle-a", "newfile.txt", "variant-a");
@@ -76,7 +81,7 @@ class MergeAgentAdoptionIT {
         // (FileService.exists(rel) checks relative paths; output/newfile.txt does not exist here)
         assertThat(fileService.exists("output/newfile.txt")).isFalse();
 
-        when(mergeProcessor.process(
+        when(mergeProcessor.synthesize(
                 eq("newfile.txt"),
                 eq(""),
                 anyList(),

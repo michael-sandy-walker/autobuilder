@@ -51,11 +51,6 @@ public class CycleMergeTracker {
         return context;
     }
 
-    public CycleContextData markCyclesAsMerged(CycleContextData context) {
-        if (context.mergeTrace() == null) return context;
-        return markCyclesAsMerged(context, context.mergeTrace().mergedCycles());
-    }
-
     public CycleContextData markCyclesAsMerged(CycleContextData context, Collection<String> publishedCycles) {
         for (String cycleId : publishedCycles) {
             try {

@@ -45,7 +45,7 @@ class MergeProcessorTest {
     void process_returnsSkipped_whenNoVariants() {
         CycleContextData ctx = CycleContextData.builder().cycleName("cycle-x").outputPath("o").build();
 
-        MergeResult result = processor.process("pom.xml", "base", List.of(), false, ctx);
+        MergeResult result = synthesizeAndRecord("pom.xml", "base", List.of(), false, ctx);
 
         assertThat(result.skipped()).isTrue();
         assertThat(result.wasSuccessful()).isFalse();
@@ -59,7 +59,7 @@ class MergeProcessorTest {
 
         FileVariant v = new FileVariant("content-1", Set.of(), "cycle-1", null);
 
-        MergeResult result = processor.process("a.txt", "", List.of(v), false, ctx);
+        MergeResult result = synthesizeAndRecord("a.txt", "", List.of(v), false, ctx);
 
         assertThat(result.adopted()).isTrue();
         assertThat(result.merged()).isFalse();
@@ -87,7 +87,7 @@ class MergeProcessorTest {
 
         FileVariant v = new FileVariant("new-content", Set.of(), "cycle-1", 0.77);
 
-        MergeResult result = processor.process("a.txt", "old-content", List.of(v), true, ctx);
+        MergeResult result = synthesizeAndRecord("a.txt", "old-content", List.of(v), true, ctx);
 
         assertThat(result.adopted()).isTrue();
         assertThat(result.wasSuccessful()).isTrue();
@@ -113,7 +113,7 @@ class MergeProcessorTest {
         when(mergeHost.merge(eq("pom.xml"), eq("base"), eq(List.of(v1, v2, v3)), eq(ctx)))
                 .thenReturn(outcome);
 
-        MergeResult result = processor.process("pom.xml", "base", List.of(v1, v2, v3), true, ctx);
+        MergeResult result = synthesizeAndRecord("pom.xml", "base", List.of(v1, v2, v3), true, ctx);
 
         assertThat(result.merged()).isTrue();
         assertThat(result.adopted()).isFalse();
@@ -147,11 +147,19 @@ class MergeProcessorTest {
         when(mergeHost.merge(eq("pom.xml"), eq("base"), eq(List.of(v1, v2)), eq(ctx)))
                 .thenReturn(outcome);
 
-        MergeResult result = processor.process("pom.xml", "base", List.of(v1, v2), true, ctx);
+        MergeResult result = synthesizeAndRecord("pom.xml", "base", List.of(v1, v2), true, ctx);
 
         assertThat(result.failed()).isTrue();
         assertThat(result.wasSuccessful()).isFalse();
 
         verifyNoInteractions(mergeGraphFacade, mergeGraphService);
+    }
+
+    /** What a published merge does with the processor: synthesize the file, then record what was merged. */
+    private MergeResult synthesizeAndRecord(String path, String base, List<FileVariant> variants, boolean exists,
+                                            CycleContextData ctx) {
+        MergeResult result = processor.synthesize(path, base, variants, exists, ctx);
+        processor.recordMerge(path, ctx.cycleName(), result);
+        return result;
     }
 }

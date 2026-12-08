@@ -306,7 +306,6 @@ class LegacyJournalAcceptanceTest {
                 new ObjectMapper());
         var collector = new com.walpro.autobuilder.core.service.merge.FileVariantCollector(fixture.files(), snapshots, roles);
         org.springframework.test.util.ReflectionTestUtils.setField(collector, "requireJournalVerdicts", true);
-        org.springframework.test.util.ReflectionTestUtils.setField(collector, "stageMerges", true);
         org.springframework.test.util.ReflectionTestUtils.setField(collector, "journalContributors", projection);
         var context = com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
                 .cycleName("later-cycle").outputPath("output").build();

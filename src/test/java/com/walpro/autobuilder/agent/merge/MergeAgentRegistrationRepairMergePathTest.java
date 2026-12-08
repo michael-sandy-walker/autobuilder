@@ -110,7 +110,7 @@ class MergeAgentRegistrationRepairMergePathTest {
     private static final String REPO_PATH =
             "src/main/java/com/example/library/domain/repository/BookRepository.java";
 
-    enum MergeMode { LEGACY, STAGED, STAGED_REPAIR_FAILS, STAGED_REPAIR_CHANGES_BUILD_INPUT, JOURNAL_REQUIRED }
+    enum MergeMode { STAGED, STAGED_REPAIR_FAILS, STAGED_REPAIR_CHANGES_BUILD_INPUT, JOURNAL_REQUIRED }
 
     @ParameterizedTest
     @EnumSource(MergeMode.class)
@@ -137,9 +137,7 @@ class MergeAgentRegistrationRepairMergePathTest {
         com.walpro.autobuilder.core.build.BuildExecutor buildExecutor =
                 mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
         when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.execute(any(), anyString())).thenReturn(
-                new BuildOutcome(BuildResult.COMPILE_OK, "", 10L, "compile", "cycle-merge"));
-        String currentCycle = mode == MergeMode.LEGACY ? "cycle-merge" : "cycle-a";
+        String currentCycle = "cycle-a";
         when(buildExecutor.executeIn(anyString(), eq(currentCycle), isNull())).thenAnswer(call -> {
             var tree = Path.of(call.getArgument(0, String.class));
             assertThat(tempDir.resolve("output").resolve(REPO_PATH)).doesNotExist();
@@ -174,11 +172,8 @@ class MergeAgentRegistrationRepairMergePathTest {
                 fileService, collector, mergeProcessor, tracker, registrar, goalPlannerService,
                 buildExecutor, injector, rollback, snapshotService, probe, classifierAgent, fragmentation,
                 com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
-        if (mode != MergeMode.LEGACY) {
-            ReflectionTestUtils.setField(agent, "stageMerges", true);
-            ReflectionTestUtils.setField(agent, "kernelMergeObserver",
-                    new LegacyMergeObserver(fileService, new LegacyCandidateObserver(fileService)));
-        }
+        ReflectionTestUtils.setField(agent, "kernelMergeObserver",
+                new LegacyMergeObserver(fileService, new LegacyCandidateObserver(fileService)));
         if (mode == MergeMode.JOURNAL_REQUIRED) {
             ReflectionTestUtils.setField(collector, "requireJournalVerdicts", true);
         }
@@ -201,12 +196,6 @@ class MergeAgentRegistrationRepairMergePathTest {
         writeMutation(fileService, snapshotService, "cycle-a",
                 "src/main/java/com/example/library/web/BookController.java", CONTROLLER);
 
-        when(mergeProcessor.process(anyString(), anyString(), anyList(), anyBoolean(), any()))
-                .thenAnswer(inv -> {
-                    List<FileVariant> variants = inv.getArgument(2);
-                    FileVariant v = variants.get(0);
-                    return MergeResult.asMerged("", v.content(), java.util.Set.of(v.originCycleId()));
-                });
         when(mergeProcessor.synthesize(anyString(), anyString(), anyList(), anyBoolean(), any()))
                 .thenAnswer(inv -> {
                     List<FileVariant> variants = inv.getArgument(2);
@@ -240,9 +229,7 @@ class MergeAgentRegistrationRepairMergePathTest {
             return;
         }
 
-        if (mode != MergeMode.LEGACY) {
-            verify(buildExecutor).executeIn(anyString(), eq(currentCycle + "-merge-repair"), isNull());
-        }
+        verify(buildExecutor).executeIn(anyString(), eq(currentCycle + "-merge-repair"), isNull());
         if (mode == MergeMode.STAGED_REPAIR_FAILS || mode == MergeMode.STAGED_REPAIR_CHANGES_BUILD_INPUT) {
             assertThat(result.merged()).isTrue();
             assertThat(result.rolledBackThisCycle()).isFalse();

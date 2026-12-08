@@ -118,19 +118,6 @@ class CycleMergeTrackerTest {
     // -----------------------------
 
     @Test
-    void markCyclesAsMerged_noops_whenNoMergeTrace() {
-        CycleContextData context = CycleContextData.builder()
-                .cycleName("cycle-root")
-                .outputPath("output")
-                .build(); // mergeTrace null
-
-        CycleContextData result = tracker.markCyclesAsMerged(context);
-
-        assertThat(result).isSameAs(context);
-        verifyNoInteractions(fileService, mutationSnapshotService);
-    }
-
-    @Test
     void markCyclesAsMerged_marksUnmergedCycles_andSetsReturnedContextMerged() throws Exception {
         String rootCycle = "cycle-root";
         String c1 = "cycle-1";
@@ -163,7 +150,7 @@ class CycleMergeTrackerTest {
         when(mutationSnapshotService.writeMutationMeta(any(CycleContextData.class)))
                 .thenAnswer(inv -> inv.getArgument(0)); // we only care that it's called with merged=true
 
-        CycleContextData result = tracker.markCyclesAsMerged(context);
+        CycleContextData result = tracker.markCyclesAsMerged(context, context.mergeTrace().mergedCycles());
 
         // should write only for ctx1 (was not merged)
         verify(mutationSnapshotService).writeMutationMeta(argThat(c -> c.cycleName().equals(c1) && c.merged()));
@@ -196,7 +183,7 @@ class CycleMergeTrackerTest {
         when(mutationSnapshotService.writeMutationMeta(any(CycleContextData.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
 
-        CycleContextData result = tracker.markCyclesAsMerged(context);
+        CycleContextData result = tracker.markCyclesAsMerged(context, context.mergeTrace().mergedCycles());
 
         verify(mutationSnapshotService).writeMutationMeta(argThat(c -> c.cycleName().equals(rootCycle) && c.merged()));
         assertThat(result.merged()).isTrue();
@@ -232,7 +219,7 @@ class CycleMergeTrackerTest {
         when(mutationSnapshotService.writeMutationMeta(any(CycleContextData.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
 
-        CycleContextData result = tracker.markCyclesAsMerged(context);
+        CycleContextData result = tracker.markCyclesAsMerged(context, context.mergeTrace().mergedCycles());
 
         // should still mark ok cycle
         verify(mutationSnapshotService).writeMutationMeta(argThat(c -> c.cycleName().equals(ok) && c.merged()));

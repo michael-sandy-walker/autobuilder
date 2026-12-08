@@ -13,8 +13,8 @@ Restamp a line the day you re-check it against its file.
 - Build `mvn clean install`, test `mvn test -Dtest=C#m`; targets `data/<name>/`, runs pick by `PREFLIGHT_TARGET=x`; goal stack `meta/GoalStack.json`; profiles `test`, `dev-local`, `dev-auto`, `fast`
 - **`.claude-memory/` IS the loading memory** — checkout/branch/cherry-pick touching it mutates live memory; commit first. Tiers T1 correctness .. T6 harness
 ## Roadmap
-- `roadmap-overview.md` — thin per-ticket index by tier. (reviewed 2026-12-07)
-- `roadmap.md` — backlog and ticket bodies (source of truth). (reviewed 2026-12-07)
+- `roadmap-overview.md` — thin per-ticket index by tier. (reviewed 2026-12-08)
+- `roadmap.md` — backlog and ticket bodies (source of truth). (reviewed 2026-12-08)
 - `tier_definitions.md` — tier meanings. (reviewed 2026-09-08)
 ## Meta / Process (YOU+ME work, not the product)
 - `meta_process.md` — how YOU+ME divide/sequence/staff work; "Model" = which Claude runs a session; M-H: reviews of Autobuilder's decisions, recommendations, nudges (every session watches: SessionStart hook + `scripts/nudges.py --wait`); a verdict on a draft judges the checker (2026-11-26). (reviewed 2026-11-26)

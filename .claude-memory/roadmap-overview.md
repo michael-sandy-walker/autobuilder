@@ -213,6 +213,7 @@
 
 ## Tier 2 — Steering quality (141)
 - [x] `T2-FR` -- The mutation heuristic vetoes a package MOVE of the Spring Boot entry point as a CRITICAL "Core entry point deletion", because it only sees the old path in the deleted set and never checks that the same class was re-added at a new path.; filed 2026-12-07 by Autobuilder, not yet reviewed
+- [ ] `T2-FS` -- a criterion the running application fails is relayed with its status only; the response body naming the cause never reaches the loop
 - [x] `T2-FP` -- every spec route answers 404 and the boot gate judges each criterion alone; one shared failure never stated as one
 - [~] `T2-FQ` -- after the fix and a clean gate the planner adopted the obsolete fix and spec rules returned as subgoals (run grew at 23/23)
 
@@ -588,7 +589,7 @@
 - [ ] `T4-MF` -- Extract adaptive selection as the default strategy
 - [x] `T4-MI` -- Separate verification, execution tools and technology adapters
 - [x] `T4-MG` -- Make evaluation and acceptance one decision pipeline
-- [ ] `T4-MH` -- Finish artifact, merge, repair and import boundaries
+- [x] `T4-MH` -- Finish artifact, merge, repair and import boundaries
 - [ ] `T4-MJ` -- Define durable state, data migrations and projections
 - [ ] `T4-MK` -- Bound knowledge, memory, provenance and discovery
 - [ ] `T4-ML` -- Route interfaces and Observatory through project-scoped application services

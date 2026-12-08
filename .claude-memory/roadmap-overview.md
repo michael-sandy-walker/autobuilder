@@ -584,7 +584,7 @@
 - [x] `T4-MB` -- Separate the kernel and version its boundary contracts
 - [x] `T4-MC` -- Give run, cycle and attempt coordination explicit owners
 - [x] `T4-MD` -- Separate goal operations, planning and closure
-- [ ] `T4-ME` -- Give agents and coordinators narrow capability contracts
+- [x] `T4-ME` -- Give agents and coordinators narrow capability contracts
 - [ ] `T4-MF` -- Extract adaptive selection as the default strategy
 - [x] `T4-MI` -- Separate verification, execution tools and technology adapters
 - [x] `T4-MG` -- Make evaluation and acceptance one decision pipeline

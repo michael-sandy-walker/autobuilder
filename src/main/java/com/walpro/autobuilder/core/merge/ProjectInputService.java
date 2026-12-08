@@ -133,7 +133,6 @@ public class ProjectInputService {
     }
 
     public synchronized Report bring(Request r) throws IOException {
-        requireLegacyArtifactWrites();
         if (r.intent() == null || r.intent().isBlank()) throw new IllegalArgumentException("an input needs an intent");
         if (goals.getRootGoal() == null) throw new IllegalStateException("there is no project to bring this into yet");
         try {
@@ -164,14 +163,11 @@ public class ProjectInputService {
 
         Files.createDirectories(output);
         manifest.recordIfAbsent();   // the project as it stood, before the input's files are in it
-        for (Map.Entry<String, String> e : landing.files().entrySet()) {
-            Path p = output.resolve(e.getKey());
-            Files.createDirectories(p.getParent());
-            Files.writeString(p, e.getValue());
-        }
+        Map<String, String> writes = new LinkedHashMap<>(landing.files());
         if (r.runs() && landing.module() != null) {
-            Files.writeString(output.resolve(com.walpro.autobuilder.core.build.ProjectLayout.RUN_MODULE_FILE), landing.module() + "\n");
+            writes.put(com.walpro.autobuilder.core.build.ProjectLayout.RUN_MODULE_FILE, landing.module() + "\n");
         }
+        changeOutput(writes, java.util.Set.of());
         manifest.addFiles(landing.placed());
         for (String p : landing.placed()) {
             // The text its declarations are kept against.
@@ -403,7 +399,6 @@ public class ProjectInputService {
         }
         InputEvent open = goals.purpose().event(id);
         if (open == null || !open.open()) throw new IllegalArgumentException("no open conflict: " + id);
-        if (open.heldPath() != null && !InputEvent.FOR_RECEIVING.equals(decision)) requireLegacyArtifactWrites();
         boolean difference = open.heldLine() == null && open.heldPath() == null;
         if (InputEvent.FOR_OWN.equals(decision)) {
             // a base belongs to an own merge of a file both projects have; anywhere else there is nothing to start from
@@ -414,13 +409,16 @@ public class ProjectInputService {
         List<String> replaces = !difference ? List.of()
                 : InputEvent.FOR_INPUT.equals(decision) ? comparison.stating(goals.statedRules(), d)
                 : comparison.contradicting(InputComparison.BROUGHT, broughtLines(open.inputId()), open.subject(), open.receiving());
+        if (InputEvent.FOR_INPUT.equals(decision) && open.heldPath() != null) {
+            // the held copy takes the receiving file's place before the decision is recorded: a refused publication
+            // leaves the conflict open
+            Path to = files.getRootDir().resolve("output").resolve(open.subject());
+            if (Files.isRegularFile(to)) keepOriginal(open.inputId(), open.subject(), Files.readString(to));
+            changeOutput(Map.of(open.subject(), Files.readString(files.getRootDir().resolve(open.heldPath()))), java.util.Set.of());
+        }
         InputEvent decided = goals.purpose().decide(open, decision, by, replaces, null, suggested);
         if (InputEvent.FOR_INPUT.equals(decision)) {
-            if (open.heldPath() != null) {
-                Path to = files.getRootDir().resolve("output").resolve(open.subject());
-                if (Files.isRegularFile(to)) keepOriginal(open.inputId(), open.subject(), Files.readString(to));
-                Files.copy(files.getRootDir().resolve(open.heldPath()), to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            } else if (difference) {
+            if (difference) {
                 String line = open.subject() + ": " + open.other();
                 InputEntry input = goals.purpose().ledger().entries().stream().filter(e -> e.id().equals(open.inputId())).findFirst().orElseThrow();
                 addRequirement(input, line);
@@ -770,7 +768,6 @@ public class ProjectInputService {
      * import, the project is rewound.
      */
     public synchronized InputEvent cancel(String inputId, String by) throws IOException {
-        requireLegacyArtifactWrites();
         InputEntry input = goals.purpose().ledger().entries().stream().filter(e -> e.id().equals(inputId)).findFirst().orElse(null);
         if (input == null) throw new IllegalArgumentException("no such input: " + inputId);
         if (goals.purpose().ledger().withdrawn(inputId)) throw new IllegalArgumentException("already cancelled: " + inputId);
@@ -782,17 +779,15 @@ public class ProjectInputService {
         List<String> placed = files.exists(dir + "/placed.txt")
                 ? files.readFile(dir + "/placed.txt").lines().filter(l -> !l.isBlank()).toList() : List.of();
         Path output = files.getRootDir().resolve("output");
+        Map<String, String> writes = new LinkedHashMap<>();
         String module = null;
         for (String p : placed) {
-            Files.deleteIfExists(output.resolve(p));
-            Path baseline = files.getRootDir().resolve(ProtectedPaths.BASELINE_DIR).resolve(p);
-            Files.deleteIfExists(baseline);
             if (p.endsWith("/pom.xml")) module = p.substring(0, p.indexOf('/'));
         }
         if (module != null) {
             Path pom = output.resolve("pom.xml");
             if (Files.isRegularFile(pom)) {
-                Files.writeString(pom, Files.readString(pom).replaceAll("\\s*<module>" + java.util.regex.Pattern.quote(module) + "</module>", ""));
+                writes.put("pom.xml", Files.readString(pom).replaceAll("\\s*<module>" + java.util.regex.Pattern.quote(module) + "</module>", ""));
             }
         }
         // T4-EI: what the project had before the import rewrote it -- the landing's build changes, a held file decided for
@@ -800,10 +795,14 @@ public class ProjectInputService {
         int restored = 0;
         if (files.exists(dir + RESTORE_FILE)) {
             for (String p : files.readFile(dir + RESTORE_FILE).lines().filter(l -> !l.isBlank()).toList()) {
-                Files.writeString(output.resolve(p), files.readFile(dir + RESTORE_DIR + p));
+                writes.put(p, files.readFile(dir + RESTORE_DIR + p));
                 restored++;
             }
         }
+        java.util.Set<String> deletions = new java.util.LinkedHashSet<>(placed);
+        deletions.removeAll(writes.keySet());
+        changeOutput(writes, deletions);
+        for (String p : placed) Files.deleteIfExists(files.getRootDir().resolve(ProtectedPaths.BASELINE_DIR).resolve(p));
         // T4-EI: a source kept to be read while its capability is adapted leaves with the import.
         Path reference = files.getRootDir().resolve(dir + REFERENCE_DIR);
         if (Files.isDirectory(reference)) org.springframework.util.FileSystemUtils.deleteRecursively(reference);
@@ -814,9 +813,21 @@ public class ProjectInputService {
         return event;
     }
 
-    private void requireLegacyArtifactWrites() throws IOException {
+    /**
+     * T4-MH slice 16: an import's change to the project's files, as one step. With a project journal it is published
+     * through the fence (no build: the operator's keep decides an import); without one it is written as it always was.
+     */
+    private void changeOutput(Map<String, String> writes, java.util.Set<String> deletions) throws IOException {
+        Path output = files.getRootDir().resolve("output");
         if (kernelPublisher != null && kernelPublisher.hasJournal()) {
-            throw new IllegalStateException("File-changing project imports require a kernel integration");
+            kernelPublisher.publishImport(output, writes, deletions);
+            return;
+        }
+        for (String p : deletions) Files.deleteIfExists(output.resolve(p));
+        for (Map.Entry<String, String> e : writes.entrySet()) {
+            Path p = output.resolve(e.getKey());
+            Files.createDirectories(p.getParent());
+            Files.writeString(p, e.getValue());
         }
     }
 

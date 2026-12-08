@@ -215,6 +215,41 @@ class ProjectInputServiceTest {
         assertThat(Files.readString(base.resolve("output/src/main/java/org/warp/Coil.java"))).isEqualTo(coil);
     }
 
+    /**
+     * T4-MH slice 16: with the project journal on (the default since 2026-12-04) an import was refused outright. Now the
+     * landing, a held file decided for the input, and the cancellation each publish through the fence, without a build
+     * (the operator's keep decides an import), and the journal ends holding exactly the files on disk.
+     */
+    @Test
+    void withTheJournalOn_anImportLandsIsDecidedAndCancelsThroughThePublisher() throws IOException {
+        var journaled = new com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture(files, goals.getRootGoal());
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", journaled.publisher);
+        String pom = Files.readString(base.resolve("output/pom.xml"));
+        String coil = Files.readString(base.resolve("output/src/main/java/org/warp/Coil.java"));
+        write(brought.resolve("output/pom.xml"), "<project><modelVersion>4.0.0</modelVersion><groupId>k</groupId><artifactId>knot</artifactId>"
+                + "<version>1</version><dependencies><dependency><groupId>org.rope</groupId><artifactId>rope</artifactId>"
+                + "<version>2</version></dependency></dependencies></project>");
+        write(brought.resolve("output/src/main/java/org/warp/Coil.java"), "package org.warp;\npublic class Coil { int turns; }\n");
+
+        ProjectInputService.Report r = bring();
+        assertThat(base.resolve("output/src/main/java/org/knot/Knot.java")).exists();
+        assertThat(Files.readString(base.resolve("output/pom.xml"))).contains("org.rope");
+        String held = goals.purpose().openConflicts().stream().filter(e -> e.heldPath() != null).findFirst().orElseThrow().id();
+        service.decide(held, com.walpro.autobuilder.goal.purpose.InputEvent.FOR_INPUT, "operator");
+        assertThat(Files.readString(base.resolve("output/src/main/java/org/warp/Coil.java"))).contains("turns");
+        service.cancel(r.inputId(), "operator");
+
+        assertThat(base.resolve("output/src/main/java/org/knot/Knot.java")).doesNotExist();
+        assertThat(Files.readString(base.resolve("output/pom.xml"))).isEqualTo(pom);
+        assertThat(Files.readString(base.resolve("output/src/main/java/org/warp/Coil.java"))).isEqualTo(coil);
+        assertThat(journaled.integrations()).as("landing, decision, cancellation")
+                .containsExactly(com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus.VERIFIED,
+                        com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus.VERIFIED,
+                        com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus.VERIFIED);
+        assertThat(journaled.published()).isEqualTo(com.walpro.autobuilder.core.build.CompileProbeWorkspace.inputDigests(
+                base.resolve("output"), com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier()));
+    }
+
     /** T4-EG: a kept import is the project -- it cannot be taken out (user: taking out was for the pending stage only). */
     @Test
     void aKeptImportCannotBeTakenOut() throws IOException {

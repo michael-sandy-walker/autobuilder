@@ -161,6 +161,31 @@ public final class KernelArtifactPublisher {
         });
     }
 
+    /** The gate an import publishes under: it lands without a build, pending until the operator keeps it. */
+    public static final String IMPORT_GATE = "project-import";
+
+    /**
+     * T4-MH slice 16: an import's change to the project's files -- landing it, placing a held file decided for it, or
+     * cancelling it. An import has always landed without a build: it is pending until the operator keeps it, and that
+     * keep is the decision, so the publication records that no build was run instead of requiring one. It is fenced and
+     * journaled like any other, so an interrupted one is restored on reopen.
+     */
+    public void publishImport(Path output, Map<String, String> writes, Set<String> deletions) throws IOException {
+        var journal = project.journal();
+        journal.withWriteLock(() -> {
+            var baseline = CompileProbeWorkspace.inputDigests(output, roles);
+            var removed = deletions.stream().filter(baseline::containsKey).collect(Collectors.toUnmodifiableSet());
+            var inputs = new HashMap<>(baseline);
+            removed.forEach(inputs::remove);
+            writes.forEach((path, text) -> inputs.put(path, HashingUtils.hashBytesSha256(text.getBytes(UTF_8))));
+            if (inputs.equals(baseline)) return null;
+            var unbuilt = BuildOutcome.skipped("an import lands without a build; keeping it is the operator's decision");
+            new Transaction(journal, output).publish(IntegrationId.random(),
+                    new VerifiedTree(IMPORT_GATE, unbuilt, baseline, inputs, writes, removed), Set.of());
+            return null;
+        });
+    }
+
     public boolean hasJournal() throws IOException {
         return !project.journal().readAfter(0, 1).isEmpty();
     }
@@ -389,9 +414,13 @@ public final class KernelArtifactPublisher {
 
         private StagedBuild stagedProof(IntegrationProposal proposal, KernelSnapshot snapshot) throws IOException {
             var build = readEvidence(proposal.id(), proposal.supportingEvidence(), snapshot, STAGED, proposal.changes(), StagedBuild.class);
-            if (!build.changes().equals(proposal.changes()) || !(build.build().result() == BuildResult.COMPILE_OK
-                    || proposal.standaloneRepair() && build.gate().equals("derived-test-restoration")
-                    && build.build().result() == BuildResult.COMPILE_ERROR)) {
+            var result = build.build().result();
+            // Two standalone publications carry no passing build by design: a derived-test restoration (the tests it
+            // restores are what fails to compile) and an import (the operator's keep decides it).
+            boolean unbuiltByDesign = proposal.standaloneRepair()
+                    && (build.gate().equals("derived-test-restoration") && result == BuildResult.COMPILE_ERROR
+                    || build.gate().equals(IMPORT_GATE) && result == BuildResult.SKIPPED);
+            if (!build.changes().equals(proposal.changes()) || !(result == BuildResult.COMPILE_OK || unbuiltByDesign)) {
                 throw new IOException("The staged gate did not approve these changes");
             }
             return build;

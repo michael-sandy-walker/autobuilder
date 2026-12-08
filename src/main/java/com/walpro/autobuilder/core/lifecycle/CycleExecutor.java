@@ -744,10 +744,8 @@ public class CycleExecutor implements CheckpointableState {
             return ctx;
         }
 
-        boolean requested = journalVariants != null && journalVariants.selectsJournalCandidates()
-                ? !journalVariants.journalCandidates(ctx).isEmpty()
-                : legacyMergeRequested(ctx);
-        if (!requested) return ctx;
+        // T4-MH: the merge is asked for when the project journal holds a candidate it accepted and has not integrated.
+        if (journalVariants == null || journalVariants.journalCandidates(ctx).isEmpty()) return ctx;
 
         // T4-BZ-4: same-cycle window — decay-equivalent 1.0 gives validity 1, so the grant
         // dies at the window tick and never bleeds into the next cycle (the old full-decay 1:1).
@@ -756,13 +754,6 @@ public class CycleExecutor implements CheckpointableState {
                 : ctx.grantWindow(ParticipationWindow.of("merge", 1.0, 1.0, "accepted-mutation"));
 
         return adaptiveExecutionEngine.tryExecuteRole("merge", withMerge);
-    }
-
-    private boolean legacyMergeRequested(CycleContextData ctx) {
-        boolean carried = ctx.lastEvolutionFingerprint() != null
-                && Objects.equals(ctx.lastEvolutionFingerprint(), ctx.lastEvaluatedEvolutionFingerprint());
-        return ctx.hasWindow("merge") || carried
-                || ctx.evolutionRanThisCycle() && ctx.mutationState() == MutationAcceptanceState.ACCEPTED;
     }
 
     private CycleContextData syncContextFromGoals(CycleContextData ctx) {

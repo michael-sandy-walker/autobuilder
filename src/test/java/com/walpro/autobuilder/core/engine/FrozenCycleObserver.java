@@ -404,17 +404,13 @@ public final class FrozenCycleObserver {
         lenient().when(goals.allCriteriaDefinedAndBanked(anyString())).thenReturn(world.allCriteriaBanked());
 
         FileVariantCollector variants = mock(FileVariantCollector.class, withSettings().lenient());
-        try {
-            lenient().when(variants.hasAnyVariant(any())).thenAnswer(inv -> {
-                if (world.hasAnyVariant()) return true;
-                if (!world.variantsTrackAcceptance()) return false;
-                CycleContextData ctx = inv.getArgument(0);
-                return ctx != null && !ctx.merged()
-                        && ctx.mutationState() == com.walpro.autobuilder.model.MutationAcceptanceState.ACCEPTED;
-            });
-        } catch (java.io.IOException e) {
-            throw new IllegalStateException(e); // unreachable: stubbing a mock cannot throw
-        }
+        lenient().when(variants.hasAnyVariant(any())).thenAnswer(inv -> {
+            if (world.hasAnyVariant()) return true;
+            if (!world.variantsTrackAcceptance()) return false;
+            CycleContextData ctx = inv.getArgument(0);
+            return ctx != null && !ctx.merged()
+                    && ctx.mutationState() == com.walpro.autobuilder.model.MutationAcceptanceState.ACCEPTED;
+        });
 
         OrchestrationSnapshotService snapshots =
                 mock(OrchestrationSnapshotService.class, withSettings().lenient());

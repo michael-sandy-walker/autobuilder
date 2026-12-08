@@ -300,12 +300,7 @@ class LegacyJournalAcceptanceTest {
         new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
         var reopened = legacyKernel(fixture.files());
         var projection = new LegacyJournalContributors(reopened);
-        var roles = new com.walpro.autobuilder.core.build.FileRoleClassifier(
-                new com.walpro.autobuilder.core.build.BuildToolProbeProperties());
-        var snapshots = new com.walpro.autobuilder.core.persistence.MutationSnapshotService(fixture.files(),
-                new ObjectMapper());
-        var collector = new com.walpro.autobuilder.core.service.merge.FileVariantCollector(fixture.files(), snapshots, roles);
-        org.springframework.test.util.ReflectionTestUtils.setField(collector, "requireJournalVerdicts", true);
+        var collector = new com.walpro.autobuilder.core.service.merge.FileVariantCollector(fixture.files());
         org.springframework.test.util.ReflectionTestUtils.setField(collector, "journalContributors", projection);
         var context = com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
                 .cycleName("later-cycle").outputPath("output").build();

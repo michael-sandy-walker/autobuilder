@@ -17,6 +17,7 @@ import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
+import com.walpro.autobuilder.capability.adapter.JournalCandidateFixture;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.core.service.merge.MergeProcessor;
 import com.walpro.autobuilder.core.service.merge.MergeResult;
@@ -61,8 +62,8 @@ import static org.mockito.Mockito.when;
  * The merge walks the mutation directories, which hold only what was written, so a delete
  * directive had no variant to merge and was never applied (found 2026-09-14: the model removed
  * one of two parallel stores, the loop compiled, judged and would have merged the tree with both).
- * The delete list lives in the cycle's {@code meta.json} and in the live context; the merge must
- * honour it, and the build gate's rollback must be able to put the file back.
+ * The delete list is part of the candidate the journal holds; the merge must honour it, and a failed
+ * gate must leave the live tree as it was.
  */
 class MergeAgentDeletionMergePathTest {
 
@@ -111,21 +112,15 @@ class MergeAgentDeletionMergePathTest {
 
     /** T1-HL: the merge of one accepted mutation, against a tree that holds the type at its old package. */
     private CycleContextData mergeAMoveOfTheApplication(boolean deletesTheOldFile, FileService fileService,
-                                                        MutationSnapshotService snapshotService) throws Exception {
+                                                        MutationSnapshotService snapshotService,
+                                                        JournalCandidateFixture journal) throws Exception {
         MergeAgent agent = StagedMergeFixture.agent(fileService, snapshotService, adoptingTheOnlyVersion(),
                 build("cycle-merge", BuildResult.COMPILE_OK, new ArrayList<>()), mock(GoalPlannerService.class),
-                mock(MergeActionRegistrar.class));
+                mock(MergeActionRegistrar.class), journal);
         String app = "package com.example.library;\n@SpringBootApplication public class LibraryApplication {}";
         fileService.writeFileResolved(fileService.resolveSecurePath("output/" + OLD_APP),
                 "package com.example.library.domain;\npublic class LibraryApplication {}");
-        fileService.writeFileResolved(fileService.resolveSecurePath("mutations/cycle-a/" + NEW_APP), app);
-        List<String> deletes = deletesTheOldFile ? List.of(OLD_APP) : List.of();
-        snapshotService.writeMutationMeta(CycleContextData.builder()
-                .cycleName("cycle-a").outputPath("output").currentSubGoalId("goal-1")
-                .currentSubGoalDescription("Move the application to the base package")
-                .mutationState(MutationAcceptanceState.ACCEPTED).merged(false)
-                .evolutionOutcome(new EvolutionOutcome(List.of(new FileMutation(NEW_APP, app)), deletes, "llm", ""))
-                .build());
+        journal.accept("cycle-a", Map.of(NEW_APP, app), deletesTheOldFile ? Set.of(OLD_APP) : Set.of());
         return agent.mergeCompletedBranch(mergeCycle(fileService, Map.of()));
     }
 
@@ -137,7 +132,8 @@ class MergeAgentDeletionMergePathTest {
         fileService.ensureDefaultFolders();
         MutationSnapshotService snapshotService = new MutationSnapshotService(fileService, om);
 
-        CycleContextData after = mergeAMoveOfTheApplication(true, fileService, snapshotService);
+        CycleContextData after = mergeAMoveOfTheApplication(true, fileService, snapshotService,
+                JournalCandidateFixture.open(fileService));
 
         assertThat(after.packageFragmentation()).as("no fragmentation reported for a move").isNull();
         assertThat(fileService.exists("output/" + NEW_APP)).isTrue();
@@ -153,28 +149,22 @@ class MergeAgentDeletionMergePathTest {
         fileService.ensureDefaultFolders();
         MutationSnapshotService snapshotService = new MutationSnapshotService(fileService, om);
 
-        CycleContextData after = mergeAMoveOfTheApplication(false, fileService, snapshotService);
+        var journal = JournalCandidateFixture.open(fileService);
+        CycleContextData after = mergeAMoveOfTheApplication(false, fileService, snapshotService, journal);
 
         assertThat(after.packageFragmentation()).isNotNull();
         assertThat(after.packageFragmentation().conflicts()).hasSize(1);
         assertThat(fileService.exists("output/" + NEW_APP)).isFalse();
         assertThat(fileService.exists("output/" + OLD_APP)).isTrue();
-        assertThat(snapshotService.readMutationMeta("mutations/cycle-a/meta.json").mutationState())
-                .isEqualTo(MutationAcceptanceState.REJECTED);
+        assertThat(journal.selecting(new FileVariantCollector(fileService)).hasAnyVariant(after))
+                .as("the rejected fragment is not selected again").isFalse();
     }
 
-    /** The accepted mutation of both deletion tests: one written file, one deletion, recorded in its meta.json. */
-    private static void writeTheStoreMutation(FileService fileService, MutationSnapshotService snapshotService)
+    /** The accepted candidate of both deletion tests: one written file, one deletion, recorded in the journal. */
+    private static void writeTheStoreMutation(FileService fileService, JournalCandidateFixture journal)
             throws IOException {
         fileService.writeFileResolved(fileService.resolveSecurePath("output/" + REPO_PATH), "class BookRepository {}");
-        fileService.writeFileResolved(fileService.resolveSecurePath("mutations/cycle-a/" + STORE_PATH), "class BookStore {}");
-        snapshotService.writeMutationMeta(CycleContextData.builder()
-                .cycleName("cycle-a").outputPath("output").currentSubGoalId("goal-1")
-                .currentSubGoalDescription("Unify the store")
-                .mutationState(MutationAcceptanceState.ACCEPTED).merged(false)
-                .evolutionOutcome(new EvolutionOutcome(
-                        List.of(new FileMutation(STORE_PATH, "class BookStore {}")), List.of(REPO_PATH), "llm", ""))
-                .build());
+        journal.accept("cycle-a", Map.of(STORE_PATH, "class BookStore {}"), Set.of(REPO_PATH));
     }
 
     @Test
@@ -187,15 +177,16 @@ class MergeAgentDeletionMergePathTest {
         List<Path> gateTrees = new ArrayList<>();
         List<Boolean> repoPresentDuringGate = new ArrayList<>();
         var build = build("cycle-merge", BuildResult.COMPILE_OK, gateTrees);
+        var journal = JournalCandidateFixture.open(fileService);
         MergeAgent agent = StagedMergeFixture.agent(fileService, snapshotService, adoptingTheOnlyVersion(), build,
-                mock(GoalPlannerService.class), mock(MergeActionRegistrar.class));
+                mock(GoalPlannerService.class), mock(MergeActionRegistrar.class), journal);
         when(build.executeIn(anyString(), eq("cycle-merge"), isNull())).thenAnswer(inv -> {
             Path tree = Path.of(inv.getArgument(0, String.class));
             repoPresentDuringGate.add(Files.exists(tree.resolve(REPO_PATH)));
             assertThat(tempDir.resolve("output").resolve(REPO_PATH)).as("the live tree is untouched during the gate").exists();
             return new BuildOutcome(BuildResult.COMPILE_OK, "", 10L, "compile", "cycle-merge");
         });
-        writeTheStoreMutation(fileService, snapshotService);
+        writeTheStoreMutation(fileService, journal);
 
         CycleContextData after = agent.mergeCompletedBranch(mergeCycle(fileService, Map.of(REPO_PATH, "class BookRepository {}")));
 
@@ -214,10 +205,11 @@ class MergeAgentDeletionMergePathTest {
         FileService fileService = new FileService(tempDir.toString(), om);
         fileService.ensureDefaultFolders();
         MutationSnapshotService snapshotService = new MutationSnapshotService(fileService, om);
+        var journal = JournalCandidateFixture.open(fileService);
         MergeAgent agent = StagedMergeFixture.agent(fileService, snapshotService, adoptingTheOnlyVersion(),
                 build("cycle-merge", BuildResult.COMPILE_ERROR, new ArrayList<>()), mock(GoalPlannerService.class),
-                mock(MergeActionRegistrar.class));
-        writeTheStoreMutation(fileService, snapshotService);
+                mock(MergeActionRegistrar.class), journal);
+        writeTheStoreMutation(fileService, journal);
 
         CycleContextData after = agent.mergeCompletedBranch(mergeCycle(fileService, Map.of(REPO_PATH, "class BookRepository {}")));
 
@@ -225,8 +217,8 @@ class MergeAgentDeletionMergePathTest {
         assertThat(after.merged()).isFalse();
         assertThat(fileService.exists("output/" + REPO_PATH)).as("the deleted file is still in the live tree").isTrue();
         assertThat(fileService.exists("output/" + STORE_PATH)).as("the added file never reached the live tree").isFalse();
-        assertThat(snapshotService.readMutationMeta("mutations/cycle-a/meta.json").mutationState())
-                .isEqualTo(MutationAcceptanceState.REJECTED);
+        assertThat(journal.selecting(new FileVariantCollector(fileService)).hasAnyVariant(after))
+                .as("the rejected candidate is not selected again").isFalse();
     }
 
     enum Gate { PASS, FAIL, TIMEOUT, INTERRUPTED, CHANGED_STAGE, CHANGED_BUILD_INPUT, CHANGED_LIVE_BASELINE }
@@ -235,12 +227,13 @@ class MergeAgentDeletionMergePathTest {
 
     @ParameterizedTest
     @EnumSource(RetryFailure.class)
-    void legacyStagingRetiresUnpublishedCandidatesAcrossReopens(RetryFailure failure) throws Exception {
+    void stagingRetiresUnpublishedCandidatesAcrossReopens(RetryFailure failure) throws Exception {
         var mapper = new ObjectMapper().findAndRegisterModules();
         var files = new FileService(tempDir.toString(), mapper);
         files.ensureDefaultFolders();
         files.writeFile("output/" + STORE_PATH, "baseline");
-        var original = writeAcceptedVariant(files, new MutationSnapshotService(files, mapper),
+        var journal = JournalCandidateFixture.open(files);
+        var original = writeAcceptedVariant(files, new MutationSnapshotService(files, mapper), journal,
                 "original", "candidate", List.of());
         var build = mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
         when(build.isEnabled()).thenReturn(failure != RetryFailure.DISABLED_BUILD);
@@ -258,7 +251,7 @@ class MergeAgentDeletionMergePathTest {
         for (int attempt = 1; attempt <= 3; attempt++) {
             var snapshots = new MutationSnapshotService(files, mapper);
             var classifier = com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier();
-            var collector = new FileVariantCollector(files, snapshots, classifier);
+            var collector = journal.selecting(new FileVariantCollector(files));
             var goals = mock(GoalPlannerService.class);
             var errors = mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
             var rollback = new MergeRollbackService();
@@ -266,20 +259,15 @@ class MergeAgentDeletionMergePathTest {
             var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
             var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(files, snapshots),
                     mock(MergeActionRegistrar.class), goals, build,
-                    new BlockerSubgoalInjector(goals, errors, files, classifier), rollback, snapshots,
+                    new BlockerSubgoalInjector(goals, errors, files, classifier), rollback,
                     probe, errors, fragmentation, classifier);
-            ReflectionTestUtils.setField(agent, "kernelMergeObserver", new LegacyMergeObserver(files, new LegacyCandidateObserver(files)));
+            ReflectionTestUtils.setField(agent, "kernelMergeObserver", journal.mergeObserver());
 
             var context = original.withCycleName("retry-" + attempt).withOutputPath("output").withMutationPath("mutations/original");
             assertThat(collector.hasAnyVariant(context)).isTrue();
             var result = agent.mergeCompletedBranch(context);
             assertThat(result.merged()).isFalse();
-            var verdict = attempt == 3 ? MutationAcceptanceState.REJECTED : MutationAcceptanceState.ACCEPTED;
-            assertThat(result.mutationState()).isEqualTo(verdict);
             snapshots.persistMutationState(context, null); // a late legacy write cannot resurrect an exhausted candidate
-            var saved = snapshots.readMutationMeta("mutations/original/meta.json");
-            assertThat(saved.stagedMergeAttempts()).isEqualTo(attempt);
-            assertThat(saved.mutationState()).isEqualTo(verdict);
             assertThat(collector.hasAnyVariant(context)).isEqualTo(attempt < 3);
         }
         assertThat(tempDir.resolve("output").resolve(STORE_PATH)).hasContent("baseline");
@@ -294,7 +282,8 @@ class MergeAgentDeletionMergePathTest {
         var snapshots = new MutationSnapshotService(files, mapper);
         var tracker = new CycleMergeTracker(files, snapshots);
         var classifier = com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier();
-        var collector = new FileVariantCollector(files, snapshots, classifier);
+        var journal = JournalCandidateFixture.open(files);
+        var collector = journal.selecting(new FileVariantCollector(files));
         var processor = mock(MergeProcessor.class);
         var goals = mock(GoalPlannerService.class);
         var errors = mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
@@ -307,10 +296,9 @@ class MergeAgentDeletionMergePathTest {
         var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
         var registrar = mock(MergeActionRegistrar.class);
         var agent = new MergeAgent(files, collector, processor, tracker, registrar, goals, build,
-                new BlockerSubgoalInjector(goals, errors, files, classifier), rollback, snapshots,
+                new BlockerSubgoalInjector(goals, errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
-        ReflectionTestUtils.setField(agent, "kernelMergeObserver",
-                new LegacyMergeObserver(files, new LegacyCandidateObserver(files)));
+        ReflectionTestUtils.setField(agent, "kernelMergeObserver", journal.mergeObserver());
 
         String oldStore = "class BookStore {}";
         String oldRepo = "class BookRepository {}";
@@ -318,19 +306,13 @@ class MergeAgentDeletionMergePathTest {
         files.writeFile("output/" + STORE_PATH, oldStore);
         files.writeFile("output/" + REPO_PATH, oldRepo);
         files.writeFile("output/settings.txt", "project setting");
-        var deferred = writeAcceptedVariant(files, snapshots, "cycle-deferred", "class BookStore { int first; }", List.of(REPO_PATH));
-        var current = writeAcceptedVariant(files, snapshots, "cycle-current", "class BookStore { int second; }", List.of());
+        var deferred = writeAcceptedVariant(files, snapshots, journal, "cycle-deferred", "class BookStore { int first; }", List.of(REPO_PATH));
+        var current = writeAcceptedVariant(files, snapshots, journal, "cycle-current", "class BookStore { int second; }", List.of());
 
         when(processor.synthesize(eq(STORE_PATH), eq(oldStore), anyList(), eq(true), any())).thenAnswer(call -> {
             List<FileVariant> variants = call.getArgument(2);
             assertThat(variants).extracting(FileVariant::originCycleId).containsExactlyInAnyOrder(deferred.cycleName(), current.cycleName());
             return MergeResult.asMerged(oldStore, synthesis, Set.of(deferred.cycleName(), current.cycleName()));
-        });
-        when(build.executeIn(anyString(), eq("cycle-current-probe"), isNull())).thenAnswer(call -> {
-            assertThat(files.readFile("output/" + STORE_PATH)).isEqualTo(oldStore);
-            Path tree = Path.of(call.getArgument(0, String.class));
-            assertThat(tree.resolve(REPO_PATH)).doesNotExist();
-            return new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle-current-probe");
         });
         when(build.executeIn(anyString(), eq("cycle-current"), isNull())).thenAnswer(call -> {
             Path tree = Path.of(call.getArgument(0, String.class));
@@ -357,8 +339,7 @@ class MergeAgentDeletionMergePathTest {
             case FAIL -> assertThat(agent.mergeCompletedBranch(context).rolledBackThisCycle()).isTrue();
             case TIMEOUT -> {
                 assertThat(agent.mergeCompletedBranch(context).merged()).isFalse();
-                assertThat(snapshots.readMutationMeta("mutations/cycle-deferred/meta.json").mutationState())
-                        .isEqualTo(MutationAcceptanceState.ACCEPTED);
+                assertThat(collector.journalCandidates(context)).containsKey(deferred.cycleName());
             }
             case INTERRUPTED -> {
                 try {
@@ -372,7 +353,6 @@ class MergeAgentDeletionMergePathTest {
         }
 
         verify(build, never()).execute(any(), anyString());
-        verify(build).executeIn(anyString(), eq("cycle-current-probe"), isNull());
         if (gate == Gate.PASS) {
             assertThat(files.readFile("output/" + STORE_PATH)).isEqualTo(synthesis);
             assertThat(tempDir.resolve("output/" + REPO_PATH)).doesNotExist();
@@ -417,7 +397,8 @@ class MergeAgentDeletionMergePathTest {
     }
 
     private CycleContextData writeAcceptedVariant(FileService files, MutationSnapshotService snapshots,
-                                                   String cycle, String source, List<String> deletions) throws IOException {
+                                                   JournalCandidateFixture journal, String cycle, String source,
+                                                   List<String> deletions) throws IOException {
         files.writeFile("mutations/" + cycle + "/" + STORE_PATH, source);
         var context = CycleContextData.builder().cycleName(cycle).outputPath("output").currentSubGoalId("goal-1")
                 .currentSubGoalDescription("Unify the store")
@@ -425,6 +406,7 @@ class MergeAgentDeletionMergePathTest {
                 .evolutionOutcome(new EvolutionOutcome(List.of(new FileMutation(STORE_PATH, source)), deletions, "proposal", ""))
                 .build();
         snapshots.writeMutationMeta(context);
+        journal.accept(cycle, Map.of(STORE_PATH, source), Set.copyOf(deletions));
         return context;
     }
 
@@ -441,8 +423,10 @@ class MergeAgentDeletionMergePathTest {
                 .mutationState(MutationAcceptanceState.ACCEPTED)
                 .evolutionOutcome(new EvolutionOutcome(List.of(), List.of(REPO_PATH), "delete", ""))
                 .build());
+        var journal = JournalCandidateFixture.open(files);
+        journal.accept(origin, Map.of(), Set.of(REPO_PATH));
         var classifier = com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier();
-        var collector = new FileVariantCollector(files, snapshots, classifier);
+        var collector = journal.selecting(new FileVariantCollector(files));
         var build = mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
         when(build.isEnabled()).thenReturn(true);
         when(build.executeIn(anyString(), anyString(), isNull())).thenAnswer(call -> {
@@ -459,15 +443,14 @@ class MergeAgentDeletionMergePathTest {
         var errors = mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
         var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(files, snapshots),
                 mock(MergeActionRegistrar.class), goals, build,
-                new BlockerSubgoalInjector(goals, errors, files, classifier), rollback, snapshots,
+                new BlockerSubgoalInjector(goals, errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
-        ReflectionTestUtils.setField(agent, "kernelMergeObserver", new LegacyMergeObserver(files, new LegacyCandidateObserver(files)));
+        ReflectionTestUtils.setField(agent, "kernelMergeObserver", journal.mergeObserver());
         var context = CycleContextData.builder().cycleName("cycle-publish").outputPath("output").currentSubGoalId("goal-1").build();
 
         assertThat(collector.hasAnyVariant(context)).isTrue();
         assertThat(agent.mergeCompletedBranch(context).merged()).isTrue();
 
-        verify(build).executeIn(anyString(), eq("cycle-publish-probe"), isNull());
         verify(build).executeIn(anyString(), eq("cycle-publish"), isNull());
         verify(processor, never()).synthesize(any(), any(), anyList(), anyBoolean(), any());
         assertThat(tempDir.resolve("output").resolve(REPO_PATH)).doesNotExist();

@@ -211,33 +211,6 @@ class CycleExecutorTest {
     }
 
     @Test
-    void runCycle_whenAcceptedAndFingerprintsMatch_executesMerge_evenWithoutEvolutionOccurredSignal() {
-        // Regression: accepted-not-merged deadlock. EVOLUTION_OCCURRED decays away after the cycle
-        // where evaluation ran, but the fingerprint equality tells us the accepted evaluation is
-        // still for the latest (unmerged) evolution. Auto-merge must fire to clear the gate.
-        stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
-        stubIdentityPipeline();
-
-        when(emptyDiffDetector.detect(any())).thenAnswer(inv -> {
-            CycleContextData ctx = inv.getArgument(0, CycleContextData.class);
-            return ctx.withMutationState(MutationAcceptanceState.ACCEPTED);
-            // no EVOLUTION_OCCURRED — simulates a cycle after the signal decayed
-        });
-
-        when(adaptiveExecutionEngine.tryExecuteRole(eq("merge"), any()))
-                .thenAnswer(inv -> inv.getArgument(1, CycleContextData.class));
-
-        // fingerprints match: latest evolution was accepted but not yet merged
-        CycleContextData ctx = baseContext("cycle-1")
-                .withLastEvolutionFingerprint("fp-abc")
-                .withLastEvaluatedEvolutionFingerprint("fp-abc");
-
-        cycleExecutor.runCycle(ctx);
-
-        verify(adaptiveExecutionEngine).tryExecuteRole(eq("merge"), any());
-    }
-
-    @Test
     void runCycle_whenAcceptedAndFingerprintsMismatch_doesNotExecuteMerge() {
         // Fingerprints differ = evaluation is for an older evolution; do not auto-merge stale state.
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
@@ -261,6 +234,7 @@ class CycleExecutorTest {
     void runCycle_whenAcceptedAndEvolutionOccurred_executesMerge_andInjectsRoleMergeIfMissing() {
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
         stubIdentityPipeline();
+        journalHoldsACandidate();
 
         when(emptyDiffDetector.detect(any())).thenAnswer(inv -> {
             CycleContextData ctx = inv.getArgument(0, CycleContextData.class);
@@ -286,6 +260,16 @@ class CycleExecutorTest {
         assertThat(mergeWindow.validForCycles()).isEqualTo(1);
     }
 
+    /** T4-MH: the merge is asked for when the project journal holds an accepted, unintegrated candidate. */
+    private void journalHoldsACandidate() {
+        var collector = mock(com.walpro.autobuilder.core.service.merge.FileVariantCollector.class);
+        var pending = new com.walpro.autobuilder.capability.adapter.LegacyJournalContributors.Pending(
+                com.walpro.autobuilder.kernel.domain.mutation.MutationId.random(), null,
+                java.util.Map.of("Ledger.txt", "journal content"), java.util.Set.of());
+        when(collector.journalCandidates(any())).thenReturn(java.util.Map.of("cycle-1", pending));
+        org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "journalVariants", collector);
+    }
+
     @Test
     void runCycleSchedulesACarriedJournalProposalWithoutALegacyVerdictOrWindow() {
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
@@ -295,7 +279,6 @@ class CycleExecutorTest {
                 com.walpro.autobuilder.kernel.domain.mutation.MutationId.random(), null,
                 java.util.Map.of("Ledger.txt", "journal content"), java.util.Set.of());
         when(collector.journalCandidates(any())).thenReturn(java.util.Map.of("previous-cycle", carried));
-        when(collector.selectsJournalCandidates()).thenReturn(true);
         org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "journalVariants", collector);
         when(adaptiveExecutionEngine.tryExecuteRole(eq("merge"), any()))
                 .thenAnswer(inv -> inv.getArgument(1, CycleContextData.class));
@@ -313,6 +296,7 @@ class CycleExecutorTest {
     void runCycle_whenAcceptedAndMergeAlreadyRequested_executesMerge_evenWithoutEvolutionOccurred() {
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
         stubIdentityPipeline();
+        journalHoldsACandidate();
 
         when(emptyDiffDetector.detect(any())).thenAnswer(inv -> {
             CycleContextData ctx = inv.getArgument(0, CycleContextData.class);
@@ -694,6 +678,7 @@ class CycleExecutorTest {
     void runCycle_whenAcceptedAndMergeAlreadyRequested_preservesExistingMergeSignalOnDelegation() {
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
         stubIdentityPipeline();
+        journalHoldsACandidate();
 
         ParticipationWindow existingMerge = ParticipationWindow.of("merge", 0.42, 0.17, "pre-request");
 

@@ -714,7 +714,7 @@ public class EvaluationAgent implements ExecutionAgent {
         var journal = kernelEvaluationObserver == null ? null : kernelEvaluationObserver.recordDecision(candidate,
                 inWorkspace(context, workspace), probeResult, evaluatorWritten, negotiation.allOpinions(),
                 proposal.mutationState(), testProgress.delta(), originatingGate.observation());
-        if (mergeCandidates == null || !mergeCandidates.selectsJournalCandidates()) return proposal;
+        if (mergeCandidates == null) return proposal;
         if (journal != null && journal.accepted()) {
             return proposal.mutationState() == MutationAcceptanceState.ACCEPTED ? proposal
                     : new EvaluationOutcome(proposal.score(), MutationAcceptanceState.ACCEPTED, proposal.goalProgress(),

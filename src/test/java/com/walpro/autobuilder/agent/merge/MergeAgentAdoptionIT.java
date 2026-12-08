@@ -11,7 +11,7 @@ import com.walpro.autobuilder.core.lifecycle.Signal;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
-import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
+import com.walpro.autobuilder.capability.adapter.JournalCandidateFixture;
 import com.walpro.autobuilder.core.service.merge.MergeProcessor;
 import com.walpro.autobuilder.core.service.merge.MergeResult;
 import com.walpro.autobuilder.goal.GoalPlannerService;
@@ -45,7 +45,7 @@ class MergeAgentAdoptionIT {
         fileService.ensureDefaultFolders();
 
         MutationSnapshotService snapshotService = new MutationSnapshotService(fileService, om);
-        FileVariantCollector collector = new FileVariantCollector(fileService, snapshotService, com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+        JournalCandidateFixture journal = JournalCandidateFixture.open(fileService);
         CycleMergeTracker tracker = new CycleMergeTracker(fileService, snapshotService);
 
         // Mock merge processor and registrar: force adoption behavior deterministically
@@ -63,10 +63,10 @@ class MergeAgentAdoptionIT {
                 .thenAnswer(call -> new com.walpro.autobuilder.core.build.BuildOutcome(
                         com.walpro.autobuilder.core.build.BuildResult.COMPILE_OK, "", 1L, "compile", call.getArgument(1)));
         MergeAgent agent = StagedMergeFixture.agent(fileService, snapshotService, mergeProcessor, buildExecutor,
-                goalPlannerService, mergeActionRegistrar);
+                goalPlannerService, mergeActionRegistrar, journal);
 
         // Prepare exactly one mutation cycle with exactly one variant file
-        writeMutation(fileService, snapshotService, "cycle-a", "newfile.txt", "variant-a");
+        writeMutation(fileService, snapshotService, journal, "cycle-a", "newfile.txt", "variant-a");
 
         // Root context for the "current merge cycle" includes merge trace
         CycleContextData ctx = CycleContextData.builder()
@@ -120,6 +120,7 @@ class MergeAgentAdoptionIT {
     private static void writeMutation(
             FileService fileService,
             MutationSnapshotService snapshotService,
+            JournalCandidateFixture journal,
             String cycleId,
             String relPath,
             String content
@@ -137,5 +138,6 @@ class MergeAgentAdoptionIT {
                 .build();
 
         snapshotService.writeMutationMeta(meta);
+        journal.accept(cycleId, java.util.Map.of(relPath, content));
     }
 }

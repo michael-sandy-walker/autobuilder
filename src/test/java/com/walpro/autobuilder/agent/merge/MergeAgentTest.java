@@ -101,7 +101,6 @@ class MergeAgentTest {
                 buildExecutor,
                 blockerSubgoalInjector,
                 new MergeRollbackService(),
-                mutationSnapshotService,
                 compileProbeService,
                 buildErrorClassifierAgent,
                 packageFragmentationCheck,
@@ -195,28 +194,6 @@ class MergeAgentTest {
     }
 
     @Test
-    void mergeCompletedBranch_skipsWhenCycleAlreadyMerged() throws Exception {
-        CycleContextData context = CycleContextData.builder()
-                .cycleName("cycle-1")
-                .outputPath("output")
-                .currentSubGoalId("sg-test")
-                .build();
-
-        when(cycleMergeTracker.isAlreadyMerged("cycle-1")).thenReturn(true);
-
-        CycleContextData result = agent.mergeCompletedBranch(context);
-
-        // Returns original context and does nothing else
-        assertThat(result).isSameAs(context);
-
-        verify(cycleMergeTracker).isAlreadyMerged("cycle-1");
-        verify(fileVariantCollector).selectsJournalCandidates();
-        verifyNoMoreInteractions(fileVariantCollector);
-        verifyNoInteractions(mergeProcessor, fileService);
-        verify(cycleMergeTracker, never()).markCyclesAsMerged(any(), any());
-    }
-
-    @Test
     void execute_delegatesToMergeCompletedBranch_andWrapsIOException() throws Exception {
         CycleContextData context = CycleContextData.builder()
                 .cycleName("cycle-io")
@@ -236,7 +213,6 @@ class MergeAgentTest {
                 buildExecutor,
                 inj,
                 rollbackSvc,
-                mutationSnapshotService,
                 compileProbeService,
                 buildErrorClassifierAgent,
                 packageFragmentationCheck,
@@ -265,7 +241,6 @@ class MergeAgentTest {
                 buildExecutor,
                 inj,
                 rollbackSvc,
-                mutationSnapshotService,
                 compileProbeService,
                 buildErrorClassifierAgent,
                 packageFragmentationCheck,
@@ -291,7 +266,6 @@ class MergeAgentTest {
                 .currentSubGoalId("sg-test")
                 .build()
                 .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 1.0, 0.0, "test"));
-        when(cycleMergeTracker.isAlreadyMerged("cycle-1")).thenReturn(false);
 
         CycleContextData result = agent.mergeCompletedBranch(context);
 

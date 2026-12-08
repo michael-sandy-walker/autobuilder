@@ -17,6 +17,7 @@ import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
+import com.walpro.autobuilder.capability.adapter.JournalCandidateFixture;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.core.service.merge.MergeProcessor;
 import com.walpro.autobuilder.core.service.merge.MergeResult;
@@ -109,7 +110,8 @@ class MergeAgentRegistrationRepairMergePathTest {
     private static final String REPO_PATH =
             "src/main/java/com/example/library/domain/repository/BookRepository.java";
 
-    enum MergeMode { STAGED, STAGED_REPAIR_FAILS, STAGED_REPAIR_CHANGES_BUILD_INPUT, JOURNAL_REQUIRED }
+    /** META_ONLY: the candidate has only an accepted {@code meta.json}, no journal verdict -- the merge must not take it. */
+    enum MergeMode { STAGED, STAGED_REPAIR_FAILS, STAGED_REPAIR_CHANGES_BUILD_INPUT, META_ONLY }
 
     @ParameterizedTest
     @EnumSource(MergeMode.class)
@@ -119,9 +121,8 @@ class MergeAgentRegistrationRepairMergePathTest {
         fileService.ensureDefaultFolders();
 
         MutationSnapshotService snapshotService = new MutationSnapshotService(fileService, om);
-        FileVariantCollector collector = new FileVariantCollector(
-                fileService, snapshotService,
-                com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+        var journal = JournalCandidateFixture.open(fileService);
+        FileVariantCollector collector = journal.selecting(new FileVariantCollector(fileService));
         CycleMergeTracker tracker = new CycleMergeTracker(fileService, snapshotService);
 
         MergeProcessor mergeProcessor = mock(MergeProcessor.class);
@@ -169,13 +170,9 @@ class MergeAgentRegistrationRepairMergePathTest {
                 fragmentation);
         MergeAgent agent = new MergeAgent(
                 fileService, collector, mergeProcessor, tracker, registrar, goalPlannerService,
-                buildExecutor, injector, rollback, snapshotService, probe, classifierAgent, fragmentation,
+                buildExecutor, injector, rollback, probe, classifierAgent, fragmentation,
                 com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
-        ReflectionTestUtils.setField(agent, "kernelMergeObserver",
-                new LegacyMergeObserver(fileService, new LegacyCandidateObserver(fileService)));
-        if (mode == MergeMode.JOURNAL_REQUIRED) {
-            ReflectionTestUtils.setField(collector, "requireJournalVerdicts", true);
-        }
+        ReflectionTestUtils.setField(agent, "kernelMergeObserver", journal.mergeObserver());
         // T4-DR: the repair now lives in its own home so the start-of-run pass can call it too.
         // Wired here with the REAL FileService, because what this test exists to prove is which
         // tree the repair reads -- mocking the read would mock the behaviour in question.
@@ -194,6 +191,12 @@ class MergeAgentRegistrationRepairMergePathTest {
                 "src/main/java/com/example/library/domain/repository/LoanRepository.java", LOAN_REPOSITORY);
         writeMutation(fileService, snapshotService, "cycle-a",
                 "src/main/java/com/example/library/web/BookController.java", CONTROLLER);
+        if (mode != MergeMode.META_ONLY) {
+            journal.accept("cycle-a", Map.of(REPO_PATH, PLAIN_BOOK_REPOSITORY,
+                    "src/main/java/com/example/library/domain/repository/MemberRepository.java", MEMBER_REPOSITORY,
+                    "src/main/java/com/example/library/domain/repository/LoanRepository.java", LOAN_REPOSITORY,
+                    "src/main/java/com/example/library/web/BookController.java", CONTROLLER));
+        }
 
         when(mergeProcessor.synthesize(anyString(), anyString(), anyList(), anyBoolean(), any()))
                 .thenAnswer(inv -> {
@@ -220,7 +223,7 @@ class MergeAgentRegistrationRepairMergePathTest {
 
         var result = agent.mergeCompletedBranch(ctx);
 
-        if (mode == MergeMode.JOURNAL_REQUIRED) {
+        if (mode == MergeMode.META_ONLY) {
             assertThat(result.merged()).isFalse();
             assertThat(tempDir.resolve("output").resolve(REPO_PATH)).doesNotExist();
             verify(buildExecutor, never()).executeIn(anyString(), eq(currentCycle), isNull());

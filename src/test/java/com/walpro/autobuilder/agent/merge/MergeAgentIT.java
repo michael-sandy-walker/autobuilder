@@ -9,7 +9,7 @@ import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
-import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
+import com.walpro.autobuilder.capability.adapter.JournalCandidateFixture;
 import com.walpro.autobuilder.core.service.merge.MergeProcessor;
 import com.walpro.autobuilder.core.service.merge.MergeResult;
 import com.walpro.autobuilder.goal.GoalPlannerService;
@@ -42,7 +42,7 @@ class MergeAgentIT {
         fileService.ensureDefaultFolders();
 
         MutationSnapshotService snapshotService = new MutationSnapshotService(fileService, om);
-        FileVariantCollector collector = new FileVariantCollector(fileService, snapshotService, com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+        JournalCandidateFixture journal = JournalCandidateFixture.open(fileService);
         CycleMergeTracker tracker = new CycleMergeTracker(fileService, snapshotService);
 
         // Mock merge processor and registrar (keeps IT deterministic)
@@ -60,12 +60,12 @@ class MergeAgentIT {
                 .thenAnswer(call -> new com.walpro.autobuilder.core.build.BuildOutcome(
                         com.walpro.autobuilder.core.build.BuildResult.COMPILE_OK, "", 1L, "compile", call.getArgument(1)));
         MergeAgent agent = StagedMergeFixture.agent(fileService, snapshotService, mergeProcessor, buildExecutor,
-                goalPlannerService, mergeActionRegistrar);
+                goalPlannerService, mergeActionRegistrar, journal);
 
         // Prepare mutation cycles that contain the same file variant
         // cycle-a and cycle-b both have a.txt, both have meta.json with valid subgoal
-        writeMutation(fileService, snapshotService, "cycle-a", "a.txt", "variant-a");
-        writeMutation(fileService, snapshotService, "cycle-b", "a.txt", "variant-b");
+        writeMutation(fileService, snapshotService, journal, "cycle-a", "a.txt", "variant-a");
+        writeMutation(fileService, snapshotService, journal, "cycle-b", "a.txt", "variant-b");
 
         // Root context for the "current merge cycle"
         CycleContextData ctx = CycleContextData.builder()
@@ -116,6 +116,7 @@ class MergeAgentIT {
     private static void writeMutation(
             FileService fileService,
             MutationSnapshotService snapshotService,
+            JournalCandidateFixture journal,
             String cycleId,
             String relPath,
             String content
@@ -135,5 +136,6 @@ class MergeAgentIT {
                 .build();
 
         snapshotService.writeMutationMeta(meta);
+        journal.accept(cycleId, java.util.Map.of(relPath, content));
     }
 }

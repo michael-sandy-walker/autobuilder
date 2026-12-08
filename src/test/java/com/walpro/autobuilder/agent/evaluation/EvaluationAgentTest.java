@@ -469,7 +469,6 @@ class EvaluationAgentTest {
         var observer = mock(com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.class);
         when(observer.recordDecision(any(), any(), any(), any(), anyList(), any(), any(), any())).thenReturn(journal);
         var merge = mock(com.walpro.autobuilder.core.service.merge.FileVariantCollector.class);
-        when(merge.selectsJournalCandidates()).thenReturn(true);
         org.springframework.test.util.ReflectionTestUtils.setField(agent, "kernelEvaluationObserver", observer);
         org.springframework.test.util.ReflectionTestUtils.setField(agent, "mergeCandidates", merge);
         return agent.execute(baseContext().toBuilder().currentGoalId("goal-123").build());

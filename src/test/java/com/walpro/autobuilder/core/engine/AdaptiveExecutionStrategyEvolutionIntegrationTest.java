@@ -51,10 +51,10 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
- * Integration-ish test for AdaptiveExecutionEngine using agents.
+ * Integration-ish test for AdaptiveExecutionStrategy using agents.
  */
 @ExtendWith(MockitoExtension.class)
-class AdaptiveExecutionEngineEvolutionIntegrationTest {
+class AdaptiveExecutionStrategyEvolutionIntegrationTest {
 
     private final EvolutionScript script = new EvolutionScript();
     @Mock private MutationApplier mutationApplier;
@@ -129,12 +129,8 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
                 compileProbeService
         );
 
-        AdaptiveExecutionEngine engine = new AdaptiveExecutionEngine(
-                List.of(evoExecAgent, evalExecAgent),
-                deliberationService,
-                deliberationExecutionGate,
-                executionEligibilityExplainer
-        );
+        ExecutionEngine engine = new ExecutionEngine(List.of(evoExecAgent, evalExecAgent),
+                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer), executionEligibilityExplainer);
 
         // --- context ---------------------------------------------------------------
         ProjectDiffResult initialDiff = new ProjectDiffResult(
@@ -238,12 +234,8 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
                 new com.walpro.autobuilder.protocol.PromptTokenBudget()
         ));
 
-        AdaptiveExecutionEngine engine = new AdaptiveExecutionEngine(
-                List.of(evoExecAgent),
-                deliberationService,
-                deliberationExecutionGate,
-                executionEligibilityExplainer
-        );
+        ExecutionEngine engine = new ExecutionEngine(List.of(evoExecAgent),
+                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer), executionEligibilityExplainer);
 
         CycleContextData context = CycleContextData.builder()
                 .cycleName("cycle-1")
@@ -300,12 +292,8 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
         when(mergeAgent.execute(any())).thenAnswer(inv ->
                 inv.<CycleContextData>getArgument(0).withMerged(true));
 
-        AdaptiveExecutionEngine engine = new AdaptiveExecutionEngine(
-                List.of(evoAgent, evalAgent, mergeAgent),
-                deliberationService,
-                deliberationExecutionGate,
-                executionEligibilityExplainer
-        );
+        ExecutionEngine engine = new ExecutionEngine(List.of(evoAgent, evalAgent, mergeAgent),
+                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer), executionEligibilityExplainer);
 
         ProjectDiffResult diff = new ProjectDiffResult(null, Map.of("src/App.java", "changed"), Set.of());
 
@@ -376,12 +364,8 @@ class AdaptiveExecutionEngineEvolutionIntegrationTest {
         when(evalAgent.role()).thenReturn("evaluation");
         when(evalAgent.execute(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        AdaptiveExecutionEngine engine = new AdaptiveExecutionEngine(
-                List.of(evoAgent, evalAgent),
-                deliberationService,
-                deliberationExecutionGate,
-                executionEligibilityExplainer
-        );
+        ExecutionEngine engine = new ExecutionEngine(List.of(evoAgent, evalAgent),
+                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer), executionEligibilityExplainer);
 
         // ROLE_EVALUATION >> ROLE_EVOLUTION so evaluation always ranks first and gets blocked first.
         CycleContextData context = CycleContextData.builder()

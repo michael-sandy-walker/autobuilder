@@ -170,7 +170,7 @@ class SignalReadoutEquivalenceTest {
         return String.format("%s", signals != null ? signals : "(none)");
     }
 
-    /** Legacy AdaptiveExecutionEngine.extractSignalSnapshot. */
+    /** Legacy AdaptiveExecutionStrategy.extractSignalSnapshot. */
     private static Map<String, Double> legacyExtractSignalSnapshot(Map<SignalType, Signal> signals) {
         Map<String, Double> out = new HashMap<>();
         if (signals == null || signals.isEmpty()) {

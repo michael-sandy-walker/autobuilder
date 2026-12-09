@@ -25,7 +25,8 @@ import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.build.BuildToolProbeProperties;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
-import com.walpro.autobuilder.core.engine.AdaptiveExecutionEngine;
+import com.walpro.autobuilder.core.engine.ExecutionEngine;
+import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 import com.walpro.autobuilder.core.engine.DeliberationExecutionGate;
 import com.walpro.autobuilder.core.engine.ExecutionEligibilityExplainer;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
@@ -411,7 +412,7 @@ class JournalCandidateCapabilitiesTest {
         return runtime;
     }
 
-    private AdaptiveExecutionEngine engine(FileService files, JournalCandidateCapabilities runtime) throws Exception {
+    private ExecutionEngine engine(FileService files, JournalCandidateCapabilities runtime) throws Exception {
         var script = new EvolutionScript().answers(new EvolutionOutcome(List.of(), List.of(), "legacy fallback", ""));
         var agent = new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph, new MutationApplier(files, mock(MutationSnapshotService.class)),
                 mock(FingerprintService.class), mock(ProjectDiffService.class), mock(EvolutionGraphService.class),
@@ -419,8 +420,8 @@ class JournalCandidateCapabilitiesTest {
         ReflectionTestUtils.setField(agent, "candidateCapabilities", runtime);
         var eligibility = mock(ExecutionEligibilityExplainer.class);
         when(eligibility.canExecute(eq("evolution"), any())).thenReturn(true);
-        return new AdaptiveExecutionEngine(List.of(agent), mock(DeliberationService.class),
-                mock(DeliberationExecutionGate.class), eligibility);
+        return new ExecutionEngine(List.of(agent),
+                new AdaptiveExecutionStrategy(mock(DeliberationService.class), mock(DeliberationExecutionGate.class), eligibility), eligibility);
     }
 
     private CycleContextData cycle(String name) {

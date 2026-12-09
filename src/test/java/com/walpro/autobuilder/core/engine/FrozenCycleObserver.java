@@ -40,7 +40,7 @@ import static org.mockito.Mockito.withSettings;
  * Recomputes every deterministic decision the signal layer drives for a single frozen
  * {@link CycleContextData} — deliberation mode (real {@link RuleBasedDeliberationProposer} +
  * {@link DefaultDeliberationValidator}), gate-allowed roles, the full fitness ranking (via the
- * real {@link AdaptiveExecutionEngine} — deterministic by construction since T4-BZ-4, captured through the
+ * real {@link AdaptiveExecutionStrategy} — deterministic by construction since T4-BZ-4, captured through the
  * BehaviourLogger callback before any agent executes), per-role eligibility (real
  * {@link ExecutionEligibilityExplainer} against a configurable {@link StubbedServices} service backdrop),
  * and per-entry remaining-validity horizons.
@@ -282,12 +282,13 @@ public final class FrozenCycleObserver {
         lenient().when(neverEligible.canExecute(any(), any())).thenReturn(false);
         lenient().when(neverEligible.explainBlockers(any(), any())).thenReturn(List.of("observer-stub"));
 
-        AdaptiveExecutionEngine engine = new AdaptiveExecutionEngine(
-                stubAgents(), deliberation, new DeliberationExecutionGate(), neverEligible);
-        engine.setBehaviourLogger(logger);
+        AdaptiveExecutionStrategy strategy =
+                new AdaptiveExecutionStrategy(deliberation, new DeliberationExecutionGate(), neverEligible);
+        strategy.setBehaviourLogger(logger);
         if (world.buildBlockActive()) {
-            engine.setBuildBlockGate(mock(BuildBlockGate.class, withSettings().lenient()));
+            strategy.setBuildBlockGate(mock(BuildBlockGate.class, withSettings().lenient()));
         }
+        ExecutionEngine engine = new ExecutionEngine(stubAgents(), strategy, neverEligible);
         engine.runCycle(state);
 
         List<BehaviourEvent.AgentRanking> ranked = captured.stream()

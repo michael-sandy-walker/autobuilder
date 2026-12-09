@@ -79,7 +79,9 @@ guard, merge bookkeeping, criteria banking (`flushPendingCriteriaIfNotRolledBack
 brakes of section 9. `ContextLineageTracker` decides which context fields survive into the next cycle and for
 how long.
 
-`AdaptiveExecutionEngine` runs the cycle itself, as an explicit selection pass:
+`ExecutionEngine` runs the cycle with the configured `ExecutionStrategy` (`autobuilder.engine.strategy`, default
+`adaptive`) and is the one place a role is run: only an agent of this run, through its capability contract, its
+model calls attributed to the role. The default, `AdaptiveExecutionStrategy`, is an explicit selection pass:
 
 1. **Halt** -- a pause or a terminal fact ends the pass before it starts.
 2. **Candidates** -- `DeliberationService` decides which roles may run in this cycle (rule-based, no model call;

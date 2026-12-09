@@ -102,7 +102,7 @@ public class BuildBlockGate {
 
     /**
      * T1-DT: if no active BUILD_FIX subgoal exists while the build is broken, inject one now.
-     * Called by {@code AdaptiveExecutionEngine} before agent ranking so at least one eligible
+     * Called by {@code AdaptiveExecutionStrategy} before agent ranking so at least one eligible
      * role (evolution/merge against the new BUILD_FIX subgoal) exists in the same cycle.
      * <p>
      * T1-DZ: source can be the real current {@code BuildOutcome.COMPILE_ERROR} OR a synthetic

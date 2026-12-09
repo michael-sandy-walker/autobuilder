@@ -5,7 +5,8 @@ import com.walpro.autobuilder.analysis.pattern.EmptyDiffDetector;
 import com.walpro.autobuilder.analysis.pattern.ScopeThrashSignalAnalyzer;
 import com.walpro.autobuilder.analysis.problem.GoalCompletionDecider;
 import com.walpro.autobuilder.analysis.scope.SubgoalScopeGuard;
-import com.walpro.autobuilder.core.engine.AdaptiveExecutionEngine;
+import com.walpro.autobuilder.core.engine.ExecutionEngine;
+import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 import com.walpro.autobuilder.core.interpretation.InterpretationService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.goal.AttemptIds;
@@ -35,7 +36,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class CycleExecutorTest {
 
-    @Mock private AdaptiveExecutionEngine adaptiveExecutionEngine;
+    @Mock private ExecutionEngine adaptiveExecutionEngine;
     @Mock private GoalPlannerService goalPlannerService;
     @Mock private SubGoalFulfillmentHeuristic subGoalFulfillmentHeuristic;
     @Mock private InterpretationService interpretationService;

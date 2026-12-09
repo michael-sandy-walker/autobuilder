@@ -28,7 +28,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * T4-BZ-4: explicit selection pass (the Q-a rule, checked 27/28 against the frozen-state
+ * The default {@link ExecutionStrategy} (T4-MF): the selection the loop has always run, moved here unchanged from
+ * the engine so another strategy can take its place.
+ *
+ * <p>T4-BZ-4: explicit selection pass (the Q-a rule, checked 27/28 against the frozen-state
  * library before it was built):
  * <ol>
  *   <li>halt — pause/terminal facts end the pass before it starts (I1);</li>
@@ -49,7 +52,7 @@ import java.util.Set;
  */
 @Slf4j
 @RequiredArgsConstructor
-public class AdaptiveExecutionEngine {
+public class AdaptiveExecutionStrategy implements ExecutionStrategy {
 
     /** Boost of the re-grant a progressing role's window receives (old SUCCESS_REINFORCE 1:1). */
     private static final double SUCCESS_REGRANT_BOOST = 1.0;
@@ -57,9 +60,6 @@ public class AdaptiveExecutionEngine {
     /** Q-a tie-break: the pipeline order. Stated rule, not arithmetic accident. */
     private static final List<String> PIPELINE_ORDER =
             List.of("planner", "evolution", "evaluation", "merge");
-
-    private final List<ExecutionAgent> executionAgents;
-    private final AgentCapabilityExecutor capabilityExecutor = new AgentCapabilityExecutor();
 
     private final DeliberationService deliberationService;
     private final DeliberationExecutionGate deliberationGate;
@@ -80,7 +80,8 @@ public class AdaptiveExecutionEngine {
     @Autowired(required = false)
     private com.walpro.autobuilder.core.tuning.TuningParameterStore tuningParameterStore;
 
-    public CycleContextData runCycle(CycleContextData context) {
+    @Override
+    public CycleContextData runCycle(CycleContextData context, ExecutionEngine roles) {
         // T1-DL: skip deliberation entirely if a halt signal is already present
         if (DerivedFacts.goalExhausted(context) || DerivedFacts.systemPaused(context)) {
             log.info("Skipping deliberation: halt signal already present in context (GOAL_EXHAUSTED/SYSTEM_PAUSED).");
@@ -115,7 +116,7 @@ public class AdaptiveExecutionEngine {
         }
 
         // 1) Selection ordering per the Q-a rule
-        List<ExecutionAgent> eligibleByMode = executionAgents.stream()
+        List<ExecutionAgent> eligibleByMode = roles.agents().stream()
                 .filter(a -> deliberationGate.allows(mode, a.role()))
                 .toList();
 
@@ -183,11 +184,7 @@ public class AdaptiveExecutionEngine {
             if (behaviourLogger != null) behaviourLogger.agentSelected(context.cycleName(), role,
                     rankValues.getOrDefault(role, 0.0));
             CycleContextData before = context;
-            // T5-R: tag every LLM call this agent (and its sub-services) makes with the role + cycle,
-            // so token usage is attributed. Scope closes even if execute throws.
-            try (var ignored = com.walpro.autobuilder.client.LlmCallContext.scope(role, context.cycleName())) {
-                context = capabilityExecutor.execute(agent, context);
-            }
+            context = roles.run(agent, context);
 
             context = hasProgressed(before, context)
                     ? regrantWindow(context, role)
@@ -206,11 +203,7 @@ public class AdaptiveExecutionEngine {
             log.info("Second-pass: role={} now eligible after earlier agents updated context", role);
             if (behaviourLogger != null) behaviourLogger.agentSelected(context.cycleName(), role, 0.0);
             CycleContextData before = context;
-            // Same attribution as the first pass: without it every call this pass made was logged
-            // as "unknown" (the last 2 of 78 in run 2026-09-23_23-41-31, both evaluations).
-            try (var ignored = com.walpro.autobuilder.client.LlmCallContext.scope(role, context.cycleName())) {
-                context = capabilityExecutor.execute(agent, context);
-            }
+            context = roles.run(agent, context);
             context = hasProgressed(before, context)
                     ? regrantWindow(context, role)
                     : context.shrinkWindow(role);
@@ -324,23 +317,6 @@ public class AdaptiveExecutionEngine {
     private Map<String, Double> extractSignalSnapshot(CycleContextData ctx) {
         // T4-BZ-1: the snapshot payload renders through the readout surface.
         return SignalReadout.of(ctx).snapshot();
-    }
-
-    public CycleContextData tryExecuteRole(String role, CycleContextData context) {
-        if (context == null || role == null) return context;
-
-        ExecutionAgent agent = executionAgents.stream()
-                .filter(a -> a.role() != null && a.role().equalsIgnoreCase(role))
-                .findFirst()
-                .orElse(null);
-
-        if (agent == null) return context;
-
-        if (!executionEligibilityExplainer.canExecute(agent.role(), context)) return context;
-
-        // respect “one execution per role per cycle” only inside runCycle;
-        // this helper is intentionally “imperative”.
-        return capabilityExecutor.execute(agent, context);
     }
 
     /**

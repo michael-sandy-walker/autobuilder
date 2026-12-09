@@ -16,19 +16,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-class AdaptiveExecutionEngineTest {
+class AdaptiveExecutionStrategyTest {
 
     private final DeliberationService deliberationService = mock(DeliberationService.class);
     private final ExecutionEligibilityExplainer executionEligibilityExplainer = mock(ExecutionEligibilityExplainer.class);
     private final DeliberationExecutionGate deliberationExecutionGate = new DeliberationExecutionGate();
 
-    private AdaptiveExecutionEngine newEngine(List<ExecutionAgent> agents) {
-        return new AdaptiveExecutionEngine(
-                agents,
-                deliberationService,
-                deliberationExecutionGate,
-                executionEligibilityExplainer
-        );
+    private ExecutionEngine newEngine(List<ExecutionAgent> agents) {
+        return new ExecutionEngine(agents,
+                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer), executionEligibilityExplainer);
     }
 
     @Test
@@ -58,7 +54,7 @@ class AdaptiveExecutionEngineTest {
         when(blocked.role()).thenReturn("evolution");
         when(executionEligibilityExplainer.canExecute(eq("evolution"), any())).thenReturn(false);
 
-        AdaptiveExecutionEngine engine = newEngine(List.of(runnable, blocked));
+        ExecutionEngine engine = newEngine(List.of(runnable, blocked));
 
         CycleContextData out = engine.runCycle(ctx);
 
@@ -80,7 +76,7 @@ class AdaptiveExecutionEngineTest {
         PlannerAgent agent = mock(PlannerAgent.class);
         when(agent.role()).thenReturn("planner");
 
-        AdaptiveExecutionEngine engine = newEngine(List.of(agent));
+        ExecutionEngine engine = newEngine(List.of(agent));
 
         CycleContextData out = engine.runCycle(ctx);
 
@@ -122,7 +118,7 @@ class AdaptiveExecutionEngineTest {
         when(evolution.execute(any())).thenAnswer(inv -> inv.<CycleContextData>getArgument(0));
         when(executionEligibilityExplainer.canExecute(eq("evolution"), any())).thenReturn(true);
 
-        AdaptiveExecutionEngine engine = newEngine(List.of(planner, evolution));
+        ExecutionEngine engine = newEngine(List.of(planner, evolution));
 
         var inOrder = inOrder(evolution, planner);
         engine.runCycle(ctx);
@@ -143,7 +139,7 @@ class AdaptiveExecutionEngineTest {
         PlannerAgent agent = mock(PlannerAgent.class);
         when(agent.role()).thenReturn("planner");
 
-        AdaptiveExecutionEngine engine = newEngine(List.of(agent));
+        ExecutionEngine engine = newEngine(List.of(agent));
 
         CycleContextData out = engine.runCycle(ctx);
 

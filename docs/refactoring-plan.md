@@ -18,7 +18,7 @@ The kernel currently provides durable decisions for mutation acceptance, artifac
 |---|---|---|
 | Kernel and public contracts | Domain rules and states, authoritative project decisions, grants, invariants, committed events, replay and defined storage ports | `kernel/domain`, `kernel/command`, `kernel/handler`, `KernelSubmissionService`, `kernel/persistence` |
 | Runtime and orchestration | Project/run lifecycle, cycles, attempt scheduling, command submission, deadlines, cancellation, recovery coordination | `AutobuilderService`, `CycleExecutor`, `CycleContextCoordinator`, `RunIdentityService`, `core/checkpoint` |
-| Cognition and strategies | Deliberation, goals to pursue, selection, progress assessment, learning, tuning and planning policies | `core/deliberation`, `AdaptiveExecutionEngine`, `GoalPlannerService`, `core/stuck`, `core/tuning`, `core/interpretation` |
+| Cognition and strategies | Deliberation, goals to pursue, selection, progress assessment, learning, tuning and planning policies | `core/deliberation`, `AdaptiveExecutionStrategy`, `GoalPlannerService`, `core/stuck`, `core/tuning`, `core/interpretation` |
 | Capabilities | Planning and analysis proposals, evolution candidates, evaluation and verification evidence, integration proposals, and discovery results | `agent`, `capability`, `analysis`, `protocol`, `core/build`, `core/grounding` |
 | Artifacts and publishing | Versioned representations, validation and synthesis, published content materialization and readback | `CandidateManifestCapture`, `core/merge`, `FileVariantCollector`, `FencedTreePublisher`, `KernelArtifactPublisher`, repair and import paths |
 | Knowledge and projections | Query models, run history, provenance, references, semantic retrieval and read-side presentation data | `graph`, `memory`, `core/coldread`, `core/investigate`, `core/briefing`, `core/decisions`, `core/retention` |
@@ -109,11 +109,11 @@ T4-ME closes these roles independently. The input and result columns describe th
 
 | Role | Typed input → result | Normal production caller | CycleContextData dependency at provider boundary (`2c6dcb75`) | Regression case |
 |---|---|---|---|---|
-| Planner | Goal scope, criteria and planning context → proposed subgoals and criteria | AdaptiveExecutionEngine → AgentCapabilityExecutor → PlannerAgent | AgentCapability passes the whole context | Slice 09 duplicate adoption and ordering · T4-MD |
-| Analysis | Scoped project snapshot and question → findings with provenance | AdaptiveExecutionEngine → AgentCapabilityExecutor → AnalysisAgent | AgentCapability passes the whole context | Slice 14 next-cycle observation and provenance |
-| Evolution | Goal, attempt and artifact revision → candidate changes | AdaptiveExecutionEngine → AgentCapabilityExecutor → EvolutionAgent | Built-in dispatch uses the whole context. The installed-provider route uses CandidateCapability | Slice 04 scope, base revision, candidate bytes and attempt attribution |
-| Evaluation | Candidate revision, goal criteria and observations → attributable assessments | AdaptiveExecutionEngine → AgentCapabilityExecutor → EvaluationAgent | AgentCapability passes the whole context | Slice 10 verdict and refusal with intact published bytes · T4-MG |
-| Merge | Admitted contributor revisions and target base → integration proposal and synthesis evidence | AdaptiveExecutionEngine → AgentCapabilityExecutor → MergeAgent | AgentCapability passes the whole context | Slice 13 contributor identity and interrupted-publication recovery · T4-MH |
+| Planner | Goal scope, criteria and planning context → proposed subgoals and criteria | ExecutionEngine → AgentCapabilityExecutor → PlannerAgent | AgentCapability passes the whole context | Slice 09 duplicate adoption and ordering · T4-MD |
+| Analysis | Scoped project snapshot and question → findings with provenance | ExecutionEngine → AgentCapabilityExecutor → AnalysisAgent | AgentCapability passes the whole context | Slice 14 next-cycle observation and provenance |
+| Evolution | Goal, attempt and artifact revision → candidate changes | ExecutionEngine → AgentCapabilityExecutor → EvolutionAgent | Built-in dispatch uses the whole context. The installed-provider route uses CandidateCapability | Slice 04 scope, base revision, candidate bytes and attempt attribution |
+| Evaluation | Candidate revision, goal criteria and observations → attributable assessments | ExecutionEngine → AgentCapabilityExecutor → EvaluationAgent | AgentCapability passes the whole context | Slice 10 verdict and refusal with intact published bytes · T4-MG |
+| Merge | Admitted contributor revisions and target base → integration proposal and synthesis evidence | ExecutionEngine → AgentCapabilityExecutor → MergeAgent | AgentCapability passes the whole context | Slice 13 contributor identity and interrupted-publication recovery · T4-MH |
 | Interpretation | Cycle observations and referenced evidence → advice with provenance | CycleExecutor → InterpretationService.interpret | Direct call takes and returns the shared cycle context | Slice 14 advice reaches the next cycle with equivalent provenance |
 
 ### Cycle context lifetimes
@@ -142,7 +142,7 @@ T4-MC inventory of `CycleContextData`, regenerated with `python3 scripts/cycle_c
 | `score` | EvaluationAgent | T4-MG |
 | `lastScore` | EvaluationAgent | T4-MG |
 | `scoringResult` | EvaluationAgent | T4-MG |
-| `deliberationResult` | AdaptiveExecutionEngine | T4-MF |
+| `deliberationResult` | AdaptiveExecutionStrategy | T4-MF |
 | `lastGoalProgressApplication` | CycleExecutor | T4-MD |
 | `problemContext` | EvaluationAgent | T4-MG |
 | `previousProblemContext` | EvaluationAgent | T4-MG |

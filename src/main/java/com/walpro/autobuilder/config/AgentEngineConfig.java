@@ -1,11 +1,14 @@
 package com.walpro.autobuilder.config;
 
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
-import com.walpro.autobuilder.core.engine.AdaptiveExecutionEngine;
+import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 import com.walpro.autobuilder.core.engine.DeliberationExecutionGate;
 import com.walpro.autobuilder.core.engine.ExecutionAgent;
 import com.walpro.autobuilder.core.engine.ExecutionEligibilityExplainer;
+import com.walpro.autobuilder.core.engine.ExecutionEngine;
+import com.walpro.autobuilder.core.engine.ExecutionStrategy;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -16,16 +19,31 @@ import java.util.List;
 public class AgentEngineConfig {
 
     /**
-     * The engine runs every {@link ExecutionAgent} bean there is; the log names the agents a run had.
+     * T4-MF: the default strategy. Another {@link ExecutionStrategy} is chosen by name with
+     * {@code autobuilder.engine.strategy}, its bean conditional on that name as this one is on "adaptive".
      */
     @Bean
-    public AdaptiveExecutionEngine adaptiveExecutionEngine(
-            List<ExecutionAgent> executionAgents,
+    @ConditionalOnProperty(name = "autobuilder.engine.strategy", havingValue = "adaptive", matchIfMissing = true)
+    public AdaptiveExecutionStrategy adaptiveExecutionStrategy(
             DeliberationService deliberationService,
             DeliberationExecutionGate deliberationExecutionGate,
             ExecutionEligibilityExplainer executionEligibilityExplainer
     ) {
-        log.info("Execution agents: {}", executionAgents.stream().map(ExecutionAgent::role).sorted().toList());
-        return new AdaptiveExecutionEngine(executionAgents, deliberationService, deliberationExecutionGate, executionEligibilityExplainer);
+        return new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer);
+    }
+
+    /**
+     * The engine runs every {@link ExecutionAgent} bean there is; the log names the agents a run had and the
+     * strategy that chooses among them.
+     */
+    @Bean
+    public ExecutionEngine executionEngine(
+            List<ExecutionAgent> executionAgents,
+            ExecutionStrategy executionStrategy,
+            ExecutionEligibilityExplainer executionEligibilityExplainer
+    ) {
+        log.info("Execution agents: {}; strategy: {}", executionAgents.stream().map(ExecutionAgent::role).sorted().toList(),
+                executionStrategy.getClass().getSimpleName());
+        return new ExecutionEngine(executionAgents, executionStrategy, executionEligibilityExplainer);
     }
 }

@@ -10,7 +10,7 @@ import com.walpro.autobuilder.analysis.pattern.ScopeThrashSignalAnalyzer;
 import com.walpro.autobuilder.analysis.problem.GoalCompletionDecider;
 import com.walpro.autobuilder.analysis.scope.SubgoalScopeGuard;
 import com.walpro.autobuilder.controller.goal.GoalStateEventPublisher;
-import com.walpro.autobuilder.core.engine.AdaptiveExecutionEngine;
+import com.walpro.autobuilder.core.engine.ExecutionEngine;
 import com.walpro.autobuilder.core.interpretation.InterpretationService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.goal.AttemptIds;
@@ -37,7 +37,7 @@ import org.springframework.stereotype.Component;
         note = "the livelock detector's per-subgoal streak decides when a replan is forced")
 public class CycleExecutor implements CheckpointableState {
 
-    private final AdaptiveExecutionEngine adaptiveExecutionEngine;
+    private final ExecutionEngine executionEngine;
     private final GoalPlannerService goalPlannerService;
 
     /** T4-CY: mid-run behavioural observation — optional so unit tests need no stub. */
@@ -211,7 +211,7 @@ public class CycleExecutor implements CheckpointableState {
             return context;
         }
 
-        context = adaptiveExecutionEngine.runCycle(context);
+        context = executionEngine.runCycle(context);
 
         context = subgoalScopeGuard.guard(context);
 
@@ -751,7 +751,7 @@ public class CycleExecutor implements CheckpointableState {
                 ? ctx
                 : ctx.grantWindow(ParticipationWindow.of("merge", 1.0, 1.0, "accepted-mutation"));
 
-        return adaptiveExecutionEngine.tryExecuteRole("merge", withMerge);
+        return executionEngine.tryExecuteRole("merge", withMerge);
     }
 
     private CycleContextData syncContextFromGoals(CycleContextData ctx) {

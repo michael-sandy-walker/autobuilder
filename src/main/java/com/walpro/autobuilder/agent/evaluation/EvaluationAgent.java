@@ -584,7 +584,7 @@ public class EvaluationAgent implements ExecutionAgent {
         // T1-DC: write mutationState/goalProgress here so same-cycle agents (planner, merge,
         // analysis) in the signal-driven loop see the up-to-date state instead of stale
         // pre-cycle values. This was previously deferred to CycleExecutor.applyEvaluationInterpretationIfPresent
-        // which runs after adaptiveExecutionEngine.runCycle() returns — making T1-DA's guard
+        // which runs after executionEngine.runCycle() returns — making T1-DA's guard
         // structurally unreachable and starving the signal-driven merge agent of ROLE_MERGE.
         context = context
                 .withEvaluationOutcome(finalOutcome)

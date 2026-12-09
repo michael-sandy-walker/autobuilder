@@ -43,7 +43,7 @@ Autobuilder is an **autonomous self-improvement loop**: it reads a target projec
 
 ### Control Loop
 
-`AutobuilderService` (scheduled; `autobuilder.scheduler.inter-cycle-delay-ms` between cycles) → `CycleExecutor.runCycle()` → `AdaptiveExecutionEngine.runCycle()`
+`AutobuilderService` (scheduled; `autobuilder.scheduler.inter-cycle-delay-ms` between cycles) → `CycleExecutor.runCycle()` → `ExecutionEngine.runCycle()` → the `ExecutionStrategy` (default `AdaptiveExecutionStrategy`)
 
 Each cycle:
 1. **Deliberation** — `DeliberationService` derives a `DeliberationMode` and signal adjustments (rule-based, no LLM call)

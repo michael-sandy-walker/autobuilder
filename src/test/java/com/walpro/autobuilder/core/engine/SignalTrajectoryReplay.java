@@ -109,11 +109,9 @@ public final class SignalTrajectoryReplay {
             return new DeliberationDecision(inv.getArgument(0), dr);
         });
 
-        AdaptiveExecutionEngine engine = new AdaptiveExecutionEngine(
-                scriptedAgents(roleScripts, executedThisCycle),
-                deliberation,
-                new DeliberationExecutionGate(),
-                FrozenCycleObserver.realExplainer(world));
+        ExecutionEligibilityExplainer eligibility = FrozenCycleObserver.realExplainer(world);
+        ExecutionEngine engine = new ExecutionEngine(scriptedAgents(roleScripts, executedThisCycle),
+                new AdaptiveExecutionStrategy(deliberation, new DeliberationExecutionGate(), eligibility), eligibility);
 
         List<CyclePoint> points = new ArrayList<>();
         CycleContextData ctx = start;

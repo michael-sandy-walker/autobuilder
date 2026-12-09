@@ -45,7 +45,7 @@
  * if the run stopped before observation finished.
  *
  * <ul>
- *   <li>Keep agent selection in {@code AdaptiveExecutionEngine}. Adapt planning
+ *   <li>Keep agent selection in the execution strategy ({@code AdaptiveExecutionStrategy} by default). Adapt planning
  *       proposals from {@code PlannerAgent} and lifecycle operations in
  *       {@code GoalPlannerService} into explicit goal commands. Preserve the
  *       legacy rules for subgoal ordering and promotion when deciding which

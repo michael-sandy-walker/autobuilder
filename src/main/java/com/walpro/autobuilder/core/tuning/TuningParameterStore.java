@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * - score.plateau-override-floor      (SubGoalFulfillmentHeuristic)
  * - signal-decay.role-analysis.seed   (CycleStartSignalSeeder — birth decay authority)
  * - signal-decay.role-planner.seed    (CycleStartSignalSeeder)
- * - signal-decay.reinforce-default    (AdaptiveExecutionEngine — the ratchet floor:
+ * - signal-decay.reinforce-default    (AdaptiveExecutionStrategy — the ratchet floor:
  *   Signal.reinforce keeps the MINIMUM decay, so this and the seed values are the effective
  *   per-role decay; later re-emissions with larger constants are min'd away)
  *

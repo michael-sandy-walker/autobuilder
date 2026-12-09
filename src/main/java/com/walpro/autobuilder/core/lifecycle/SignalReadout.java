@@ -166,7 +166,7 @@ public record SignalReadout(String cycleId, List<Entry> entries, Map<SignalType,
 
     /**
      * The {@code signal_snapshot} behaviour-event payload: name → strength.
-     * Legacy: {@code AdaptiveExecutionEngine.extractSignalSnapshot} (HashMap, same iteration
+     * Legacy: {@code AdaptiveExecutionStrategy.extractSignalSnapshot} (HashMap, same iteration
      * order for identical contents — keeps the serialized event byte-stable).
      */
     public Map<String, Double> snapshot() {

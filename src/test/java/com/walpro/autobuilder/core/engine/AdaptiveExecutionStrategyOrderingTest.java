@@ -18,12 +18,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class AdaptiveExecutionEngineOrderingTest {
+class AdaptiveExecutionStrategyOrderingTest {
 
     @Test
     void runCycle_ordersAgentsBySignalFitness_evolutionPlanner() {
         List<String> executionOrder = new ArrayList<>();
-        AdaptiveExecutionEngine engine = newEngine(executionOrder);
+        ExecutionEngine engine = newEngine(executionOrder);
 
         CycleContextData ctx = CycleContextData.builder().build()
                 .withCurrentGoalId("1")
@@ -39,7 +39,7 @@ class AdaptiveExecutionEngineOrderingTest {
     @Test
     void runCycle_ordersAgentsBySignalFitness_plannerEvolution() {
         List<String> executionOrder = new ArrayList<>();
-        AdaptiveExecutionEngine engine = newEngine(executionOrder);
+        ExecutionEngine engine = newEngine(executionOrder);
 
         CycleContextData ctx = CycleContextData.builder().build()
                 .withCurrentGoalId("1")
@@ -52,7 +52,7 @@ class AdaptiveExecutionEngineOrderingTest {
         assertThat(executionOrder).containsExactly("planner", "evolution");
     }
 
-    private static AdaptiveExecutionEngine newEngine(List<String> executionOrder) {
+    private static ExecutionEngine newEngine(List<String> executionOrder) {
         ExecutionAgent evolutionAgent = newExecutionAgent(
                 "evolution",
                 Set.of(BasicSignals.ROLE_EVOLUTION),
@@ -77,12 +77,8 @@ class AdaptiveExecutionEngineOrderingTest {
                         DeliberationResult.noop("test")
                 ));
 
-        return new AdaptiveExecutionEngine(
-                List.of(evolutionAgent, plannerAgent),
-                deliberationService,
-                gate,
-                executionEligibilityExplainer
-        );
+        return new ExecutionEngine(List.of(evolutionAgent, plannerAgent),
+                new AdaptiveExecutionStrategy(deliberationService, gate, executionEligibilityExplainer), executionEligibilityExplainer);
     }
 
     private static ExecutionAgent newExecutionAgent(
@@ -152,12 +148,8 @@ class AdaptiveExecutionEngineOrderingTest {
         when(deliberationService.deliberate(any(CycleContextData.class)))
                 .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0), DeliberationResult.noop("test")));
 
-        AdaptiveExecutionEngine engine = new AdaptiveExecutionEngine(
-                List.of(evolutionAgent, plannerAgent),
-                deliberationService,
-                gate,
-                executionEligibilityExplainer
-        );
+        ExecutionEngine engine = new ExecutionEngine(List.of(evolutionAgent, plannerAgent),
+                new AdaptiveExecutionStrategy(deliberationService, gate, executionEligibilityExplainer), executionEligibilityExplainer);
 
         CycleContextData ctx = CycleContextData.builder().build()
                 .withCurrentGoalId("1")
@@ -201,12 +193,8 @@ class AdaptiveExecutionEngineOrderingTest {
                 .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0),
                         com.walpro.autobuilder.core.deliberation.DeliberationResult.noop("test")));
 
-        AdaptiveExecutionEngine engine = new AdaptiveExecutionEngine(
-                List.of(haltingPlanner, evolutionAgent),
-                deliberationService,
-                new DeliberationExecutionGate(),
-                executionEligibilityExplainer
-        );
+        ExecutionEngine engine = new ExecutionEngine(List.of(haltingPlanner, evolutionAgent),
+                new AdaptiveExecutionStrategy(deliberationService, new DeliberationExecutionGate(), executionEligibilityExplainer), executionEligibilityExplainer);
 
         CycleContextData ctx = CycleContextData.builder().build()
                 .withCurrentGoalId("1")

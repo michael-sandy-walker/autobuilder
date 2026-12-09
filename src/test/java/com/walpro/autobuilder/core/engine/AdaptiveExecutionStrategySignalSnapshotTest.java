@@ -25,7 +25,7 @@ import static org.mockito.Mockito.when;
  * (see project_t4bo_design_note.md): a signal that changes as a side effect of an agent running
  * must never be misread as having "caused" that agent's selection.
  */
-class AdaptiveExecutionEngineSignalSnapshotTest {
+class AdaptiveExecutionStrategySignalSnapshotTest {
 
     @Test
     void runCycle_emitsSignalSnapshot_beforeAnyAgentExecutes_withThePreExecutionSignalMap() {
@@ -51,13 +51,10 @@ class AdaptiveExecutionEngineSignalSnapshotTest {
             }
         };
 
-        AdaptiveExecutionEngine engine = new AdaptiveExecutionEngine(
-                List.of(evolutionAgent),
-                deliberationService,
-                new DeliberationExecutionGate(),
-                executionEligibilityExplainer
-        );
-        engine.setBehaviourLogger(behaviourLogger);
+        AdaptiveExecutionStrategy strategy = new AdaptiveExecutionStrategy(
+                deliberationService, new DeliberationExecutionGate(), executionEligibilityExplainer);
+        strategy.setBehaviourLogger(behaviourLogger);
+        ExecutionEngine engine = new ExecutionEngine(List.of(evolutionAgent), strategy, executionEligibilityExplainer);
 
         CycleContextData ctx = CycleContextData.builder().build()
                 .withCurrentGoalId("1")

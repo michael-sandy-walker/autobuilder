@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
  * state is absorbed into the window on the first write (migration bridge). The old
  * weak-signal exploration nudge was deleted with the fitness arithmetic (jitter's sibling).
  */
-class AdaptiveExecutionEngineSignalDynamicsTest {
+class AdaptiveExecutionStrategySignalDynamicsTest {
 
     @Mock
     DeliberationService deliberationService;
@@ -61,12 +61,8 @@ class AdaptiveExecutionEngineSignalDynamicsTest {
             }
         };
 
-        AdaptiveExecutionEngine engine = new AdaptiveExecutionEngine(
-                List.of(idleAgent),
-                deliberationService,
-                deliberationExecutionGate,
-                executionEligibilityExplainer
-        );
+        ExecutionEngine engine = new ExecutionEngine(List.of(idleAgent),
+                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer), executionEligibilityExplainer);
 
         when(deliberationService.deliberate(any(CycleContextData.class)))
                 .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0), DeliberationResult.noop("test")));
@@ -102,12 +98,8 @@ class AdaptiveExecutionEngineSignalDynamicsTest {
             }
         };
 
-        AdaptiveExecutionEngine engine = new AdaptiveExecutionEngine(
-                List.of(progressAgent),
-                deliberationService,
-                deliberationExecutionGate,
-                executionEligibilityExplainer
-        );
+        ExecutionEngine engine = new ExecutionEngine(List.of(progressAgent),
+                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer), executionEligibilityExplainer);
 
         when(deliberationService.deliberate(any(CycleContextData.class)))
                 .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0), DeliberationResult.noop("test")));

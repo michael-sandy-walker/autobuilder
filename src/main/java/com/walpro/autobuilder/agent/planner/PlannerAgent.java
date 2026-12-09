@@ -605,7 +605,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
     /**
      * T1-EI: process #SubGoalReactivate ids the LLM emitted. Reactivates each goal via the
      * existing {@link GoalPlannerService#reactivateGoal(String)} path; unknown ids are logged
-     * and ignored. Clears any pending rehabilitation vote state on the reactivated goal.
+     * and ignored. Clears any pending reproposal count on the reactivated goal.
      */
     private CycleContextData applyExplicitReactivations(PlannerOutcome outcome, CycleContextData context) {
         if (outcome == null) return context;
@@ -620,8 +620,8 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
             }
             log.info("T1-EI: #SubGoalReactivate flipped {} goal(s) back to ACTIVE (target={})",
                     flipped.size(), id);
-            goalPlannerService.clearRehabilitationVotes(id);
-            goalPlannerService.incrementGoalMetadataInt(id, "rehabilitationCount");
+            goalPlannerService.clearReproposals(id);
+            goalPlannerService.incrementGoalMetadataInt(id, "reactivations");
         }
         return context;
     }

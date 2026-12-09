@@ -529,6 +529,18 @@ public class GoalPlannerService {
         // from those in previous runs loaded from the graph.
         initPlanningRunId();
 
+        // T4-MJ: a goal stored under the counters' earlier names keeps its counts.
+        for (GoalEntity goal : goalMap.values()) {
+            if (goal.getMetadata() == null) continue;
+            boolean renamed = false;
+            for (var key : COUNTER_KEYS_BEFORE_2026_12_09.entrySet()) {
+                if (!goal.getMetadata().containsKey(key.getKey())) continue;
+                goal.getMetadata().putIfAbsent(key.getValue(), goal.getMetadata().remove(key.getKey()));
+                renamed = true;
+            }
+            if (renamed) goalGraphService.save(goal);
+        }
+
         // T4-EC slice 1: a root that predates the input ledger gets its seed entry from its text.
         GoalEntity loadedRoot = getRootGoal();
         if (loadedRoot != null) purpose().ensureFor(loadedRoot.getDescription());
@@ -745,35 +757,35 @@ public class GoalPlannerService {
     }
 
     /**
-     * T1-EI: rehabilitation vote — increments {@code rehabilitationVotes} on a GIVEN_UP goal
-     * at most once per cycle (de-duped on {@code rehabilitationVoteLastCycle}). Returns the
+     * T1-EI: reproposal — increments {@code reproposals} on a GIVEN_UP goal
+     * at most once per cycle (de-duped on {@code lastReproposedCycle}). Returns the
      * new vote count after applying the increment.
      */
-    public int registerRehabilitationVote(String goalId, String cycleName) {
+    public int countReproposal(String goalId, String cycleName) {
         if (goalId == null) return 0;
         GoalEntity g = goalMap.get(goalId);
         if (g == null) return 0;
-        Object lastCycle = g.getMetadata().get("rehabilitationVoteLastCycle");
+        Object lastCycle = g.getMetadata().get("lastReproposedCycle");
         if (cycleName != null && cycleName.equals(lastCycle)) {
-            return getGoalMetadataInt(g, "rehabilitationVotes");
+            return getGoalMetadataInt(g, "reproposals");
         }
-        int current = getGoalMetadataInt(g, "rehabilitationVotes");
+        int current = getGoalMetadataInt(g, "reproposals");
         int next = current + 1;
-        g.getMetadata().put("rehabilitationVotes", next);
+        g.getMetadata().put("reproposals", next);
         if (cycleName != null) {
-            g.getMetadata().put("rehabilitationVoteLastCycle", cycleName);
+            g.getMetadata().put("lastReproposedCycle", cycleName);
         }
         saveGoalMetadata(g);
         return next;
     }
 
-    /** T1-EI: clear rehabilitation-vote state after a reactivation (or other reset path). */
-    public void clearRehabilitationVotes(String goalId) {
+    /** T1-EI: clear reproposal count after a reactivation (or other reset path). */
+    public void clearReproposals(String goalId) {
         if (goalId == null) return;
         GoalEntity g = goalMap.get(goalId);
         if (g == null) return;
-        g.getMetadata().remove("rehabilitationVotes");
-        g.getMetadata().remove("rehabilitationVoteLastCycle");
+        g.getMetadata().remove("reproposals");
+        g.getMetadata().remove("lastReproposedCycle");
         saveGoalMetadata(g);
     }
 
@@ -1376,7 +1388,7 @@ public class GoalPlannerService {
     /**
      * T1-CF: Returns true when all acceptance criteria for the given subgoal have been
      * cumulatively satisfied (every criterion in the pass-status map is true).
-     * Falls back to {@code mergeCount > 0 && consecutiveSuppressedEvictions == 0} for
+     * Falls back to {@code mergeCount > 0 && postponedGiveUps == 0} for
      * subgoals with no defined criteria.
      */
     public boolean areCriteriaCumulativelySatisfied(String goalId) {
@@ -1391,10 +1403,10 @@ public class GoalPlannerService {
             }
             return true;
         }
-        // No defined criteria — proxy: at least one merge occurred with no outstanding suppressed evictions
+        // No defined criteria — proxy: at least one merge occurred with no postponed give-ups
         int mergeCount = getGoalMetadataInt(goal, "mergeCount");
-        int suppressedEvictions = getGoalMetadataInt(goal, "consecutiveSuppressedEvictions");
-        return mergeCount > 0 && suppressedEvictions == 0;
+        int postponedGiveUps = getGoalMetadataInt(goal, POSTPONED_GIVE_UPS_KEY);
+        return mergeCount > 0 && postponedGiveUps == 0;
     }
 
     /**
@@ -2182,6 +2194,22 @@ public class GoalPlannerService {
             throw new IllegalStateException("The journal refused new goal " + id, e);
         }
     }
+
+    /**
+     * T1-AR, T1-BY: how often a subgoal's give-up was postponed because its cycle merged -- counted over the goal's
+     * life, never reset.
+     */
+    public static final String POSTPONED_GIVE_UPS_KEY = "postponedGiveUps";
+
+    /**
+     * T4-MJ: the names these counters were stored under before 2026-12-09, read once on load. The first claimed a
+     * reset it never had; the others were legal words for planning counts.
+     */
+    private static final Map<String, String> COUNTER_KEYS_BEFORE_2026_12_09 = Map.of(
+            "consecutiveSuppressedEvictions", POSTPONED_GIVE_UPS_KEY,
+            "rehabilitationVotes", "reproposals",
+            "rehabilitationVoteLastCycle", "lastReproposedCycle",
+            "rehabilitationCount", "reactivations");
 
     /** Role stamped on residue subgoals created by {@link #rescopeResidueSubGoal}. */
     public static final String VERIFICATION_RESIDUE_ROLE = "verification-residue";
@@ -3397,14 +3425,14 @@ public class GoalPlannerService {
             }
             goalGraphService.save(g); // properties-only update of status + resolution
             // T1-CA + T1-EJ: cascade GIVEN_UP to direct ACTIVE children, but skip merge-bearing
-            // descendants — children with mergeCount > 0 and no outstanding suppressed evictions
+            // descendants — children with mergeCount > 0 and no postponed give-ups
             // carry real merged work and must not be silently wiped. They may still exhaust
             // naturally via the per-parent exhaustion path. Mirrors the isMergeBearingProtected
             // criterion at line ~374.
             for (GoalEntity child : getSubGoals(id)) {
                 if (child.getStatus() != GoalStatus.ACTIVE) continue;
                 if (GoalRetirement.keepsMergedWork(child.getMergeCount(),
-                        getGoalMetadataInt(child, "consecutiveSuppressedEvictions"))) {
+                        getGoalMetadataInt(child, POSTPONED_GIVE_UPS_KEY))) {
                     // T1-EK: reparent merge-bearing protected children so the loop can still reach them.
                     String adopted = adoptStrandedChild(child, id, resolution);
                     log.info("markGoalGivenUp cascade: goalId={} PROTECTED (mergeCount={}, parent={}) — adopted to ancestorId={}",

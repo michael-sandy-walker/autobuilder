@@ -623,7 +623,7 @@ class AutobuilderServiceTest {
     }
 
     @Test
-    void runAutobuilderCycle_whenSubgoalExhaustedButMerged_suppressesEviction() {
+    void runAutobuilderCycle_whenSubgoalExhaustedButMerged_postponesTheGiveUp() {
         // T1-AR Fix 2 / T1-BY: SUBGOAL_EXHAUSTED + merged=true + suppressedCount below cap → do NOT give up
         CycleContextData exhaustedCtx = CycleContextData.builder()
                 .cycleResultState(CycleResultState.SUBGOAL_EXHAUSTED)
@@ -634,7 +634,7 @@ class AutobuilderServiceTest {
                 .build();
         setStoredContext(exhaustedCtx);
 
-        when(goalPlannerService.getGoalMetadataInt("sub-1", "consecutiveSuppressedEvictions")).thenReturn(0);
+        when(goalPlannerService.getGoalMetadataInt("sub-1", GoalPlannerService.POSTPONED_GIVE_UPS_KEY)).thenReturn(0);
 
         CycleContextData prepared = emptyContext();
         CycleContextData afterRun = emptyContext();
@@ -647,7 +647,7 @@ class AutobuilderServiceTest {
         // Must NOT call applyGoalProgress with GIVEN_UP
         verify(goalPlannerService, never()).applyGoalProgress(any(), eq(GoalProgressState.GIVEN_UP));
         // Must increment the suppression counter
-        verify(goalPlannerService).incrementGoalMetadataInt("sub-1", "consecutiveSuppressedEvictions");
+        verify(goalPlannerService).incrementGoalMetadataInt("sub-1", GoalPlannerService.POSTPONED_GIVE_UPS_KEY);
         // Cycle must still run (not halted)
         verify(cycleExecutor).runCycle(prepared);
         // SUBGOAL_EXHAUSTED signal should be cleared from the context passed to prepare
@@ -657,9 +657,9 @@ class AutobuilderServiceTest {
     }
 
     @Test
-    void runAutobuilderCycle_whenSubgoalExhaustedButMerged_allowsEvictionAfterSuppressionCap() {
-        // T1-BY: SUBGOAL_EXHAUSTED + merged=true but consecutiveSuppressedEvictions >= MAX (3)
-        // → cap exceeded, eviction must proceed despite the merge.
+    void runAutobuilderCycle_whenSubgoalExhaustedButMerged_givesUpAfterThePostponementCap() {
+        // T1-BY: SUBGOAL_EXHAUSTED + merged=true but postponedGiveUps >= MAX (3)
+        // → cap exceeded, the give-up must proceed despite the merge.
         CycleContextData exhaustedCtx = CycleContextData.builder()
                 .cycleResultState(CycleResultState.SUBGOAL_EXHAUSTED)
                 .currentGoalId("root-1")
@@ -669,7 +669,7 @@ class AutobuilderServiceTest {
                 .build();
         setStoredContext(exhaustedCtx);
 
-        when(goalPlannerService.getGoalMetadataInt("sub-1", "consecutiveSuppressedEvictions")).thenReturn(3);
+        when(goalPlannerService.getGoalMetadataInt("sub-1", GoalPlannerService.POSTPONED_GIVE_UPS_KEY)).thenReturn(3);
 
         CycleContextData prepared = emptyContext();
         CycleContextData afterRun = emptyContext();
@@ -682,7 +682,7 @@ class AutobuilderServiceTest {
         // Suppression cap exceeded — subgoal must be given up
         verify(goalPlannerService).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
         // Counter must NOT be incremented further
-        verify(goalPlannerService, never()).incrementGoalMetadataInt("sub-1", "consecutiveSuppressedEvictions");
+        verify(goalPlannerService, never()).incrementGoalMetadataInt("sub-1", GoalPlannerService.POSTPONED_GIVE_UPS_KEY);
         // Cycle still runs
         verify(cycleExecutor).runCycle(prepared);
     }

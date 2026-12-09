@@ -369,7 +369,7 @@ Data must never be written to disk.
         String injectorFixesBlock = renderInjectorFixesBlock(input);
         // T2-DL: surface related GIVEN_UP clusters + orphaned merged files so the planner
         // extends prior work or reactivates abandoned subgoals rather than re-proposing
-        // verbatim. Pairs with T1-EI's rehabilitation path.
+        // verbatim. Pairs with T1-EI's reactivation path.
         String relatedAbandonedBlock = RelatedAbandonedWorkBlock.render(
                 input, RelatedAbandonedWorkBlock.Audience.PLANNER);
         // T4-DA: the specification clauses no work item articulates. The planner is the agent

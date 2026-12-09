@@ -18,8 +18,8 @@ public final class GoalRetirement {
      * T1-CA, T1-EJ: an active child of a given-up goal that merged work, with no merge of it suppressed since, keeps
      * that work: it is re-parented rather than given up with its parent.
      */
-    public static boolean keepsMergedWork(int mergeCount, int suppressedEvictions) {
-        return mergeCount > 0 && suppressedEvictions == 0;
+    public static boolean keepsMergedWork(int mergeCount, int postponedGiveUps) {
+        return mergeCount > 0 && postponedGiveUps == 0;
     }
 
     /**

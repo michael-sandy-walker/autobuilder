@@ -74,11 +74,11 @@ class PlannerAgentGoalReactivationTest {
         PlannerOutcome outcome = outcomeProposing("Implement loans endpoints");
         when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
         stubBlockingDedup("Implement loans endpoints", givenUpMatch);
-        when(goalPlannerService.registerRehabilitationVote(eq("g-loans"), eq("cycle-1"))).thenReturn(1);
+        when(goalPlannerService.countReproposal(eq("g-loans"), eq("cycle-1"))).thenReturn(1);
 
         CycleContextData updated = agent.execute(ctx);
 
-        verify(goalPlannerService).registerRehabilitationVote("g-loans", "cycle-1");
+        verify(goalPlannerService).countReproposal("g-loans", "cycle-1");
         verify(goalPlannerService, never()).reactivateGoal(anyString());
         assertThat(updated.skippedProposalMatches()).containsEntry(
                 "Implement loans endpoints", "g-loans");
@@ -92,21 +92,21 @@ class PlannerAgentGoalReactivationTest {
         PlannerOutcome outcome = outcomeProposing("Implement loans endpoints");
         when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
         stubBlockingDedup("Implement loans endpoints", givenUpMatch);
-        when(goalPlannerService.registerRehabilitationVote(eq("g-loans"), eq("cycle-3"))).thenReturn(2);
+        when(goalPlannerService.countReproposal(eq("g-loans"), eq("cycle-3"))).thenReturn(2);
         when(goalPlannerService.reactivateGoal("g-loans")).thenReturn(List.of("g-loans"));
 
         agent.execute(ctx);
 
         verify(goalPlannerService).reactivateGoal("g-loans");
-        verify(goalPlannerService).clearRehabilitationVotes("g-loans");
-        verify(goalPlannerService).incrementGoalMetadataInt("g-loans", "rehabilitationCount");
+        verify(goalPlannerService).clearReproposals("g-loans");
+        verify(goalPlannerService).incrementGoalMetadataInt("g-loans", "reactivations");
     }
 
     @Test
     void failCapReached_doesNotReactivate() {
         CycleContextData ctx = ctxNoSubgoal("cycle-9");
         GoalEntity givenUpMatch = givenUp("g-loans", "Implement loans endpoints");
-        givenUpMatch.getMetadata().put("rehabilitationCount", 2);
+        givenUpMatch.getMetadata().put("reactivations", 2);
 
         PlannerOutcome outcome = outcomeProposing("Implement loans endpoints");
         when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
@@ -115,8 +115,8 @@ class PlannerAgentGoalReactivationTest {
         CycleContextData updated = agent.execute(ctx);
 
         verify(goalPlannerService, never()).reactivateGoal(anyString());
-        verify(goalPlannerService, never()).registerRehabilitationVote(anyString(), anyString());
-        verify(goalPlannerService).clearRehabilitationVotes("g-loans");
+        verify(goalPlannerService, never()).countReproposal(anyString(), anyString());
+        verify(goalPlannerService).clearReproposals("g-loans");
     }
 
     @Test
@@ -136,8 +136,8 @@ class PlannerAgentGoalReactivationTest {
         agent.execute(ctx);
 
         verify(goalPlannerService).reactivateGoal("g-explicit");
-        verify(goalPlannerService).clearRehabilitationVotes("g-explicit");
-        verify(goalPlannerService).incrementGoalMetadataInt("g-explicit", "rehabilitationCount");
+        verify(goalPlannerService).clearReproposals("g-explicit");
+        verify(goalPlannerService).incrementGoalMetadataInt("g-explicit", "reactivations");
     }
 
     // --- helpers -------------------------------------------------------------
@@ -169,8 +169,8 @@ class PlannerAgentGoalReactivationTest {
         when(similarityService.isDuplicate(eq(description), anyList())).thenReturn(true);
         when(goalPlannerService.getAllGoals()).thenReturn(List.of(givenUpMatch));
         when(similarityService.findGivenUpMatch(eq(description), anyList())).thenReturn(givenUpMatch);
-        when(goalPlannerService.getGoalMetadataInt(eq(givenUpMatch), eq("rehabilitationCount")))
-                .thenReturn(toInt(givenUpMatch.getMetadata().get("rehabilitationCount")));
+        when(goalPlannerService.getGoalMetadataInt(eq(givenUpMatch), eq("reactivations")))
+                .thenReturn(toInt(givenUpMatch.getMetadata().get("reactivations")));
 
         stubRefreshGoalState(null);
     }

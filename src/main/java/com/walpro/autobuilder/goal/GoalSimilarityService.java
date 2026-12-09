@@ -52,9 +52,9 @@ public class GoalSimilarityService {
      * T2-DO: returns the highest-similarity goal entity matching {@code candidate} (above
      * {@link #SIMILARITY_THRESHOLD}) across ALL provided goals regardless of status, or
      * {@code null} when no match exists. Use when callers need to surface the match's status
-     * to decide between blocking silently (ACTIVE/COMPLETED) and registering a rehabilitation
+     * to decide between blocking silently (ACTIVE/COMPLETED) and counting a reproposal
      * vote (GIVEN_UP). The status-narrow variant {@link #findGivenUpMatch(String, List)} stays
-     * available for the existing planner rehabilitation path.
+     * available for the existing planner reactivation path.
      */
     public GoalEntity findEquivalent(String candidate, List<GoalEntity> allGoals) {
         if (candidate == null || allGoals == null || allGoals.isEmpty()) return null;
@@ -78,7 +78,7 @@ public class GoalSimilarityService {
     /**
      * T1-EI: returns the highest-similarity GIVEN_UP goal entity matching {@code candidate}
      * (above {@link #SIMILARITY_THRESHOLD}), or {@code null} when no match exists. Used by
-     * the rehabilitation-vote counter so a dedup-blocked proposal can be attributed to the
+     * the reproposal counter so a dedup-blocked proposal can be attributed to the
      * specific abandoned goal it conflicts with.
      */
     public GoalEntity findGivenUpMatch(String candidate, List<GoalEntity> givenUpGoals) {

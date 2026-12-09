@@ -32,10 +32,10 @@ public class SubgoalAdoption {
     private static final int GIVEN_UP_RETRY_LIMIT = GoalSimilarityService.GIVEN_UP_RETRY_LIMIT;
 
     /** T1-EI: distinct cycles of matching proposals before a given-up goal is reactivated. */
-    private static final int REHABILITATION_VOTE_THRESHOLD = 2;
+    private static final int REPROPOSALS_BEFORE_REACTIVATION = 2;
 
-    /** T1-EI: reactivations without an intervening merge after which a given-up goal stays given up. */
-    private static final int REHABILITATION_FAIL_CAP = 2;
+    /** T1-EI: reactivations after which a given-up goal stays given up -- counted over the goal's life, never reset. */
+    private static final int MAX_REACTIVATIONS = 2;
 
     private final GoalPlannerService goals;
     private final GoalSimilarityService similarity;
@@ -73,11 +73,11 @@ public class SubgoalAdoption {
     }
 
     /**
-     * Adopts a proposal. With {@code voteForGivenUpMatches}, a skipped proposal that matches a given-up goal votes to
+     * Adopts a proposal. With {@code countReproposalOfGivenUpMatches}, a skipped proposal that matches a given-up goal votes to
      * reactivate it (T1-EI). {@code retiredThisResponse} names goals the same planner response retired, which do not
      * block their replacements (T2-EU).
      */
-    public Adoption adopt(Proposal proposal, List<String> retiredThisResponse, boolean voteForGivenUpMatches,
+    public Adoption adopt(Proposal proposal, List<String> retiredThisResponse, boolean countReproposalOfGivenUpMatches,
                           String cycleName) {
         String parentId = proposal.parentGoalId() != null ? proposal.parentGoalId()
                 : goals.getRootGoal() != null ? goals.getRootGoal().getId() : null;
@@ -102,8 +102,8 @@ public class SubgoalAdoption {
                     log.warn("Skipped unachievable subgoal ({}/{} prior given-up attempts): '{}'",
                             givenUp, GIVEN_UP_RETRY_LIMIT, description);
                 }
-                if (voteForGivenUpMatches) {
-                    String matched = voteForGivenUpMatch(description, cycleName, reactivated);
+                if (countReproposalOfGivenUpMatches) {
+                    String matched = countReproposalOfGivenUpMatch(description, cycleName, reactivated);
                     if (matched != null) matches.put(description, matched);
                 }
                 skipped.add(description);
@@ -189,27 +189,27 @@ public class SubgoalAdoption {
      *
      * @return the matched goal's id, or null when nothing matched
      */
-    private String voteForGivenUpMatch(String candidate, String cycleName, List<String> reactivated) {
+    private String countReproposalOfGivenUpMatch(String candidate, String cycleName, List<String> reactivated) {
         if (candidate == null || candidate.isBlank()) return null;
         List<GoalEntity> givenUp = goals.getAllGoals().stream().filter(g -> g.getStatus() == GoalStatus.GIVEN_UP).toList();
         if (givenUp.isEmpty()) return null;
         GoalEntity match = similarity.findGivenUpMatch(candidate, givenUp);
         if (match == null) return null;
 
-        if (goals.getGoalMetadataInt(match, "rehabilitationCount") >= REHABILITATION_FAIL_CAP) {
-            log.warn("T1-EI: rehabilitation fail-cap reached for goalId={} — IRREDUCIBLE_GAP", match.getId());
-            goals.clearRehabilitationVotes(match.getId());
+        if (goals.getGoalMetadataInt(match, "reactivations") >= MAX_REACTIVATIONS) {
+            log.warn("T1-EI: reactivation cap reached for goalId={} — IRREDUCIBLE_GAP", match.getId());
+            goals.clearReproposals(match.getId());
             return match.getId();
         }
-        int votes = goals.registerRehabilitationVote(match.getId(), cycleName);
-        log.info("T1-EI: rehabilitation vote +1 for goalId={} (total={}, candidate='{}')", match.getId(), votes, candidate);
-        if (votes < REHABILITATION_VOTE_THRESHOLD) return match.getId();
+        int votes = goals.countReproposal(match.getId(), cycleName);
+        log.info("T1-EI: reproposal +1 for goalId={} (total={}, candidate='{}')", match.getId(), votes, candidate);
+        if (votes < REPROPOSALS_BEFORE_REACTIVATION) return match.getId();
 
-        log.info("T1-EI: vote threshold reached for goalId={} — reactivating", match.getId());
+        log.info("T1-EI: reproposal count reached for goalId={} — reactivating", match.getId());
         boolean flipped = !goals.reactivateGoal(match.getId()).isEmpty();
-        goals.clearRehabilitationVotes(match.getId());
+        goals.clearReproposals(match.getId());
         if (flipped) {
-            goals.incrementGoalMetadataInt(match.getId(), "rehabilitationCount");
+            goals.incrementGoalMetadataInt(match.getId(), "reactivations");
             reactivated.add(match.getId());
         }
         return match.getId();

@@ -467,7 +467,7 @@ public sealed interface BehaviourEvent {
 
     /**
      * T2-DO: emitted when a candidate subgoal description is blocked because it matches a
-     * GIVEN_UP sibling, and a rehabilitation vote was registered against the matched goal.
+     * GIVEN_UP sibling, and a reproposal was counted against the matched goal.
      * {@code source} identifies the injecting agent (e.g. {@code "analysis"}, {@code "planner"}).
      */
     record SubgoalDedupVote(

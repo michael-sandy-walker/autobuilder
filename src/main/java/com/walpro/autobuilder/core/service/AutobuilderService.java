@@ -306,10 +306,10 @@ public class AutobuilderService implements CheckpointableState {
 
     /**
      * T1-BY: cap on how many consecutive times the T1-BP merge-suppression can fire for the
-     * same subgoal without allowing eviction. Prevents immortal-subgoal deadlocks when a
+     * same subgoal without giving it up. Prevents immortal-subgoal deadlocks when a
      * subgoal keeps producing accepted-but-plateau merges indefinitely.
      */
-    private static final int MAX_SUPPRESSED_EVICTIONS = 3;
+    private static final int MAX_POSTPONED_GIVE_UPS = 3;
 
     // How many subgoals in a row may be exhausted without a merge before the run ends GOAL_EXHAUSTED.
     @Value("${autobuilder.goal.max-consecutive-subgoal-exhaustions:5}")
@@ -1231,19 +1231,19 @@ public class AutobuilderService implements CheckpointableState {
 
                     // T1-AR Fix 2: a subgoal that produced a successful merge in the just-completed
                     // cycle must not be given up. Clear the exhaustion signal and continue.
-                    // T1-BY: cap suppression at MAX_SUPPRESSED_EVICTIONS to prevent a plateau-merging
-                    // subgoal from becoming immortal. After the cap is hit, allow eviction to proceed.
+                    // T1-BY: cap postponement at MAX_POSTPONED_GIVE_UPS to prevent a plateau-merging
+                    // subgoal from becoming immortal. After the cap is hit, let the give-up proceed.
                     if (context.merged()) {
-                        int suppressedCount = goalPlannerService.getGoalMetadataInt(subGoalId, "consecutiveSuppressedEvictions");
-                        if (suppressedCount < MAX_SUPPRESSED_EVICTIONS) {
-                            log.info("SUBGOAL_EXHAUSTED but merge occurred — suppressing eviction (count={}/{}) for subGoalId={}.",
-                                    suppressedCount + 1, MAX_SUPPRESSED_EVICTIONS, subGoalId);
-                            goalPlannerService.incrementGoalMetadataInt(subGoalId, "consecutiveSuppressedEvictions");
+                        int suppressedCount = goalPlannerService.getGoalMetadataInt(subGoalId, GoalPlannerService.POSTPONED_GIVE_UPS_KEY);
+                        if (suppressedCount < MAX_POSTPONED_GIVE_UPS) {
+                            log.info("SUBGOAL_EXHAUSTED but merge occurred — postponing the give-up (count={}/{}) for subGoalId={}.",
+                                    suppressedCount + 1, MAX_POSTPONED_GIVE_UPS, subGoalId);
+                            goalPlannerService.incrementGoalMetadataInt(subGoalId, GoalPlannerService.POSTPONED_GIVE_UPS_KEY);
                             context = context.consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED);
                             break;
                         }
-                        log.warn("SUBGOAL_EXHAUSTED + merge occurred but suppression cap reached ({}/{}) — allowing eviction for subGoalId={}.",
-                                suppressedCount, MAX_SUPPRESSED_EVICTIONS, subGoalId);
+                        log.warn("SUBGOAL_EXHAUSTED + merge occurred but postponement cap reached ({}/{}) — giving it up for subGoalId={}.",
+                                suppressedCount, MAX_POSTPONED_GIVE_UPS, subGoalId);
                     }
 
                     // T1-AR Fix 1: when all subgoals are already given up (currentSubGoalId=null),
@@ -1603,7 +1603,7 @@ public class AutobuilderService implements CheckpointableState {
 
         // T1-EI: planner-output-truncated backstop. When the planner emitted proposals that
         // were all dedup-blocked (skipped > 0, injected == 0) and no merge occurred, the
-        // session is in the rehabilitation spiral. After N such cycles, pause for review.
+        // session is in the reactivation spiral. After N such cycles, pause for review.
         boolean plannerEmptyOutput = context.plannerOutcome() != null
                 && context.plannerOutcome().updated()
                 && context.skippedGoals() != null

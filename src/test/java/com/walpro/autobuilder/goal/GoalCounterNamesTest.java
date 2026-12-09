@@ -1,0 +1,53 @@
+package com.walpro.autobuilder.goal;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.walpro.autobuilder.config.GoalPlannerConfigProperties;
+import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.graph.goal.GoalGraphService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+
+/**
+ * T4-MJ: four per-goal counters were renamed on 2026-12-09 -- one claimed a reset it never had, the others used legal
+ * words for planning counts. A project stored before keeps its counts under the new names when it is loaded again.
+ */
+class GoalCounterNamesTest {
+
+    @TempDir
+    Path project;
+
+    private GoalPlannerService planner() throws Exception {
+        var planner = new GoalPlannerService(new FileService(project.toString(), new ObjectMapper()),
+                mock(GoalGraphService.class), new GoalPlannerConfigProperties());
+        planner.init();
+        return planner;
+    }
+
+    @Test
+    void countsStoredUnderTheEarlierNamesAreReadUnderTheNewOnes() throws Exception {
+        var stored = planner();
+        stored.resetInitialGoal("root", "Keep a balanced ledger");
+        stored.addSubGoal("parser", "Parse ledger entries", false, "root");
+        var metadata = stored.getGoalById("parser").getMetadata();
+        metadata.put("consecutiveSuppressedEvictions", 2);
+        metadata.put("rehabilitationVotes", 1);
+        metadata.put("rehabilitationVoteLastCycle", "cycle-7");
+        metadata.put("rehabilitationCount", 1);
+        stored.persist();
+
+        var loaded = planner().getGoalById("parser");
+
+        assertThat(loaded.getMetadata())
+                .containsEntry(GoalPlannerService.POSTPONED_GIVE_UPS_KEY, 2)
+                .containsEntry("reproposals", 1)
+                .containsEntry("lastReproposedCycle", "cycle-7")
+                .containsEntry("reactivations", 1)
+                .doesNotContainKeys("consecutiveSuppressedEvictions", "rehabilitationVotes",
+                        "rehabilitationVoteLastCycle", "rehabilitationCount");
+    }
+}

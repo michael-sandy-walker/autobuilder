@@ -1091,12 +1091,13 @@ public class AutobuilderService implements CheckpointableState {
     }
 
     /**
-     * T4-KJ, T4-KK: finish or roll back an interrupted publication, publish the plan's goal definitions,
-     * then restore the journal's goal view, which also brings back any goal a changed definition reopened.
+     * T4-KJ, T4-KK: finish or roll back an interrupted publication, import any goal the journal does not hold yet,
+     * then restore the goal view from the journal (T4-MJ: the journal is the source of the goals it holds), which
+     * also brings back any goal a changed definition reopened.
      */
     private void recoverJournal() throws IOException {
         kernelPublisher.recover();
-        goalPlannerService.publishGoalDefinitions();
+        goalPlannerService.importGoalsTheJournalLacks();
         goalPlannerService.recoverJournalGoals();
     }
 

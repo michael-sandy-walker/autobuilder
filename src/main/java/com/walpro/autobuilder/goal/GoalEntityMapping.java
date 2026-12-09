@@ -73,6 +73,41 @@ public final class GoalEntityMapping {
     }
 
     /**
+     * T4-MJ: puts a committed goal's wording, declared criteria and kind (required or optional) onto the planner's
+     * goal, as the journal has them. The journal judges a goal that declares no criteria on its objective, so a
+     * criteria list that is only the objective means none were declared.
+     *
+     * @return whether the planner's goal changed
+     */
+    public static boolean applyCommittedDefinition(GoalEntity goal, GoalLifecycleCommands.CommittedGoal published) {
+        if (goal.getMetadata() == null) goal.setMetadata(new java.util.HashMap<>());
+        boolean changed = false;
+        if (published.description() != null && !published.description().equals(goal.getDescription())
+                && !(goal.getDescription() == null || goal.getDescription().isBlank())) {
+            goal.setDescription(published.description());
+            changed = true;
+        }
+        var declared = published.criteria().equals(List.of(published.description())) ? List.<String>of() : published.criteria();
+        Object stored = goal.getMetadata().get("acceptanceCriteria");
+        var current = stored instanceof java.util.Collection<?> values
+                ? values.stream().filter(String.class::isInstance).map(String.class::cast).filter(t -> !t.isBlank()).distinct().toList()
+                : List.<String>of();
+        if (!declared.equals(current)) {
+            if (declared.isEmpty()) goal.getMetadata().remove("acceptanceCriteria");
+            else goal.getMetadata().put("acceptanceCriteria", new java.util.ArrayList<>(declared));
+            changed = true;
+        }
+        if (goal.getParentId() != null) {
+            var origin = published.optional() ? GoalPlannerService.SUBGOAL_ORIGIN_EXTRA : GoalPlannerService.SUBGOAL_ORIGIN_REQUIRED;
+            if (!origin.equals(goal.getMetadata().get(GoalPlannerService.SUBGOAL_ORIGIN_KEY))) {
+                goal.getMetadata().put(GoalPlannerService.SUBGOAL_ORIGIN_KEY, origin);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /**
      * Puts a committed goal's status, the time it was decided and its rationale onto the planner's goal, as the
      * journal has them. A goal that reopens loses its criteria bank: reopened work earns its closure again.
      *

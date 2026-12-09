@@ -2039,12 +2039,15 @@ public class GoalPlannerService {
     public void addEarnedGoal(String id, String description, String parentId, List<String> criteria, String resolution) {
         addSubGoal(id, description, false, parentId, "reverse-engineering", null);
         GoalEntity g = goalMap.get(id);
+        var before = DefinitionState.of(g);
         List<String> kept = criteria.stream().filter(c -> c != null && !c.isBlank()).toList();
         g.getMetadata().put("acceptanceCriteria", new ArrayList<>(kept));
         Map<String, String> binding = new HashMap<>();
         for (int i = 1; i <= kept.size(); i++) binding.put(String.valueOf(i), "SPEC");
         g.getMetadata().put("criteriaBinding", binding);
         g.getMetadata().put("earnedBy", "reverse-engineering");
+        // T4-MJ: the journal is the source of a goal's criteria; admitted now, or the next recovery takes them back.
+        admitDefinitionChange(List.of(before));
         persist();
         try {
             goalGraphService.save(g);
@@ -3229,7 +3232,23 @@ public class GoalPlannerService {
 
     private final Set<String> pendingGoalGraphProjections = new HashSet<>();
 
-    /** Repairs the graph and GoalStack view after a committed decision or an interrupted projection. */
+    /**
+     * T4-MJ: the journal is the source of every goal it holds; a goal it does not hold yet -- an older project's, the
+     * first time its journal opens -- is imported once. A goal the journal already holds is never written back from
+     * here: a view behind the journal (an interrupted projection) would overwrite the committed definition.
+     */
+    public synchronized void importGoalsTheJournalLacks() throws IOException {
+        if (journalGoals == null) return;
+        var held = journalGoals.committedGoals(goalMap.values()).stream()
+                .map(GoalLifecycleCommands.CommittedGoal::source).collect(java.util.stream.Collectors.toSet());
+        var lacking = goalMap.values().stream().filter(goal -> !held.contains(goal.getId())).toList();
+        if (!lacking.isEmpty()) journalGoals.define(lacking);
+    }
+
+    /**
+     * Repairs the graph and GoalStack view from the journal after a committed decision or an interrupted projection:
+     * each goal's wording, declared criteria, kind, parent and status are the journal's (T4-MJ).
+     */
     public synchronized void recoverJournalGoals() throws IOException {
         if (journalGoals == null) return;
         var goals = journalGoals.committedGoals(goalMap.values());
@@ -3249,6 +3268,8 @@ public class GoalPlannerService {
                 goalMap.put(published.source(), goal);
                 pendingGoalGraphProjections.add(published.source());
             }
+            if (GoalEntityMapping.applyCommittedDefinition(goal, published)) pendingGoalGraphProjections.add(published.source());
+            if (moveUnderCommittedParent(goal, published.parent())) pendingGoalGraphProjections.add(published.source());
             if (GoalEntityMapping.applyCommittedStatus(goal, published)) pendingGoalGraphProjections.add(published.source());
         }
 
@@ -3267,6 +3288,17 @@ public class GoalPlannerService {
         }
         if (changed) persist();
         pendingGoalGraphProjections.clear();
+    }
+
+    /** T4-MJ: puts the goal under the parent the journal records; whether it moved. */
+    private boolean moveUnderCommittedParent(GoalEntity goal, String parentId) {
+        if (parentId == null || parentId.equals(goal.getParentId()) || !goalMap.containsKey(parentId)) return false;
+        GoalEntity previous = goal.getParentId() == null ? null : goalMap.get(goal.getParentId());
+        if (previous != null) previous.getSubGoals().removeIf(child -> child.getId().equals(goal.getId()));
+        GoalEntity parent = goalMap.get(parentId);
+        if (parent.getSubGoals().stream().noneMatch(child -> child.getId().equals(goal.getId()))) parent.getSubGoals().add(goal);
+        goal.setParentId(parentId);
+        return true;
     }
 
     /**
@@ -3423,6 +3455,8 @@ public class GoalPlannerService {
         meta.put("adoptionPlanningRunId", currentPlanningRunId);
         // Re-stamp planningRunId so isStaleOrphan no longer flags the adopted child.
         meta.put("planningRunId", currentPlanningRunId);
+        // T4-MJ: the journal is the source of a goal's parent; admitted now, or the next recovery moves it back.
+        admitDefinitionChange(List.of(DefinitionState.of(child)));
 
         try {
             goalGraphService.save(child);

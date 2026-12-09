@@ -187,7 +187,7 @@ class ControlLoopTerminationTest {
 
         InOrder order = inOrder(publisher, goalPlannerService, contextCoordinator, cycleExecutor);
         order.verify(publisher).recover();
-        order.verify(goalPlannerService).publishGoalDefinitions();
+        order.verify(goalPlannerService).importGoalsTheJournalLacks();
         order.verify(goalPlannerService).recoverJournalGoals();
         order.verify(goalPlannerService).repairCurrentSubGoalIfStale();
         order.verify(contextCoordinator).prepareRuntimeContext(any());

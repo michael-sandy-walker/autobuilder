@@ -403,6 +403,66 @@ class LegacyProjectKernelTest {
     }
 
     @Test
+    void aViewBehindTheJournalTakesTheJournalsDefinitionsAndIsNeverWrittenBackIntoIt() throws Exception {
+        // T4-MJ: the journal is the source of the goals it holds. A GoalStack saved before a definition change stands
+        // in for a projection the change never reached (an interrupted write). The boundary used to publish the
+        // planner's definitions first, which wrote that stale view back over the committed change.
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var planner = planner(files, goalCommands(kernel));
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        planner.addSubGoal("parser", "Parse ledger entries", false, "root");
+        planner.setAcceptanceCriteria("parser", List.of("Entries are parsed"));
+        kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
+        var staleView = Files.readString(project.resolve("meta/GoalStack.json"));
+
+        planner.updateDescription("parser", "Parse ledger entries and their dates");
+        planner.setAcceptanceCriteria("parser", List.of("Entries are parsed", "Dates are parsed"));
+        Files.writeString(project.resolve("meta/GoalStack.json"), staleView);
+
+        var commands = goalCommands(newKernel());
+        var restarted = planner(files, commands);
+        assertThat(restarted.getGoalById("parser").getDescription()).isEqualTo("Parse ledger entries");
+        restarted.importGoalsTheJournalLacks();
+        restarted.recoverJournalGoals();
+
+        var parser = restarted.getGoalById("parser");
+        assertThat(parser.getDescription()).isEqualTo("Parse ledger entries and their dates");
+        assertThat(parser.getMetadata().get("acceptanceCriteria")).isEqualTo(List.of("Entries are parsed", "Dates are parsed"));
+        var committed = commands.committedGoal("parser", restarted.getAllGoals()).orElseThrow();
+        assertThat(committed.description()).isEqualTo("Parse ledger entries and their dates");
+        assertThat(committed.criteria()).containsExactly("Entries are parsed", "Dates are parsed");
+        assertThat(Files.readString(project.resolve("meta/GoalStack.json"))).contains("Dates are parsed");
+    }
+
+    @Test
+    void aGoalOnlyTheViewHoldsIsImportedIntoTheJournalOnce() throws Exception {
+        // T4-MJ: an older project's goals reach the journal the first time it opens; after that, nothing is written
+        // into the journal from the view.
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var planner = planner(files, goalCommands(kernel));
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
+        var commands = goalCommands(newKernel());
+        var restarted = planner(files, commands);
+        var legacy = new GoalEntity("legacy-report", "Report the balance", "planner", GoalType.SUBGOAL, "root");
+        restarted.getRootGoal().getSubGoals().add(legacy);
+        @SuppressWarnings("unchecked")
+        var map = (java.util.Map<String, GoalEntity>) ReflectionTestUtils.getField(restarted, "goalMap");
+        map.put(legacy.getId(), legacy);
+
+        assertThat(commands.committedGoal("legacy-report", restarted.getAllGoals())).isEmpty();
+        restarted.importGoalsTheJournalLacks();
+        assertThat(commands.committedGoal("legacy-report", restarted.getAllGoals())).isPresent();
+        long events = Files.size(project.resolve("meta/kernel/project-events.json"));
+        restarted.importGoalsTheJournalLacks();
+        assertThat(Files.size(project.resolve("meta/kernel/project-events.json"))).isEqualTo(events);
+    }
+
+    @Test
     void aRevisedPlanReopensItsFulfilledGoalWhenTheDefinitionsArePublished() throws Exception {
         var files = new FileService(project.toString(), new ObjectMapper());
         files.writeFile("output/Ledger.txt", "published");

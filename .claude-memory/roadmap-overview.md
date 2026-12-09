@@ -17,7 +17,7 @@
 ---
 
 ## Tier 1 — Correctness (194)
-- [ ] `T1-HZ` -- the compile repair's minimal pom compiles without parameter names; unreplaced, every path variable answers 400
+- [~] `T1-HZ` -- the compile repair's minimal pom compiles without parameter names; unreplaced, every path variable answers 400
 - [ ] `T1-HY` -- The closure gate re-boots the artifact on every closure attempt and re-derives the same "GET /loans answers 500" refutation even after the LoanController fix that targets that endpoint is accepted, so the same refusal repeats 8 times (00:50:48-00:59:09) before the defect finally clears at 01:02:02.; filed 2026-12-09 by Autobuilder, not yet reviewed
 - [r] `T1-HW` -- Root closure completes the goal on the subgoal ledger's "all criteria banked" state even though the final mutation that was to implement the endpoints was REJECTED and rolled back, so the root is marked COMPLETED and the loop returns GOAL_FULFILLED with nothing kept in the project.; filed 2026-12-08 by Autobuilder, not yet reviewed
 - [ ] `T1-HX` -- the ticket checker keeps a draft whose state claim the run's yardstick contradicts; the investigator blames a path without showing it ran

@@ -119,6 +119,27 @@ class BootstrapPomResolverTest {
         assertThat(pom).doesNotContain("spring");
     }
 
+    @Test
+    void parameterNamesAreKeptInTheClassFiles_withOrWithoutAnEntryPoint() {
+        // T1-HZ, run 2026-12-08_21-56-29: the run kept this pom's shape to the end, its classes had no
+        // parameter names, and every request with a path variable answered 400. A compiler setting, so
+        // it belongs here whatever the target is.
+        String withoutMain = resolver.resolve(cls(Kind.MISSING_POM), null, null, ctx(Map.of(
+                        "src/main/java/a/A.java", "package a;\npublic class A {}\n")))
+                .orElseThrow().mutations().get(0).content();
+        String withMain = resolver.resolve(cls(Kind.MISSING_POM), null, null, ctx(Map.of(
+                        "src/main/java/a/A.java",
+                        "package a;\npublic class A { public static void main(String[] args) {} }\n")))
+                .orElseThrow().mutations().get(0).content();
+
+        for (String pom : List.of(withoutMain, withMain)) {
+            assertThat(pom).contains("<artifactId>maven-compiler-plugin</artifactId>")
+                    .contains("<arg>-parameters</arg>");
+            assertThat(pom.indexOf("<build>")).isEqualTo(pom.lastIndexOf("<build>"));
+        }
+        assertThat(withMain).contains("<mainClass>a.A</mainClass>");
+    }
+
     // ── unchanged contract ───────────────────────────────────────────────────
 
     @Test

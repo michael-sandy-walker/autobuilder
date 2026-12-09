@@ -38,7 +38,8 @@ import java.util.regex.Pattern;
  * coordinates from the base package the sources already declare; the compiler release from the
  * running JVM (a measurable environmental fact, not an ecosystem opinion); and a jar manifest
  * entry only when exactly one class declares {@code public static void main} — which is what
- * makes the artifact runnable for a CLI, a desktop app or a service alike.
+ * makes the artifact runnable for a CLI, a desktop app or a service alike. Parameter names are kept in the class
+ * files (T1-HZ), a compiler setting and not a framework's.
  *
  * <p><b>What it deliberately does NOT do:</b> add dependencies. It cannot know which artifacts the
  * imports need, and it does not have to — a missing package raises
@@ -85,16 +86,29 @@ public class BootstrapPomResolver implements CompileFixResolver {
         pom.append("    <dependencies>\n");
         pom.append("        <!-- Declare exactly the artifacts this project's own code imports. -->\n");
         pom.append("    </dependencies>\n");
+        pom.append("\n    <build>\n        <plugins>\n");
+        // T1-HZ: keep parameter names in the class files (the Java compiler's own -parameters). Code that reads a
+        // parameter by its name at run time fails without them, and nothing in a build that compiles says so: run
+        // 2026-12-08_21-56-29 kept this pom's shape to the end and answered 400 to every request with a path
+        // variable. compilerArgs rather than the newer `parameters` switch: see source/target above.
+        pom.append("            <plugin>\n");
+        pom.append("                <groupId>org.apache.maven.plugins</groupId>\n");
+        pom.append("                <artifactId>maven-compiler-plugin</artifactId>\n");
+        pom.append("                <configuration>\n                    <compilerArgs>\n");
+        pom.append("                        <arg>-parameters</arg>\n");
+        pom.append("                    </compilerArgs>\n                </configuration>\n");
+        pom.append("            </plugin>\n");
         if (mainClass != null) {
-            pom.append("\n    <build>\n        <plugins>\n            <plugin>\n");
+            pom.append("            <plugin>\n");
             pom.append("                <groupId>org.apache.maven.plugins</groupId>\n");
             pom.append("                <artifactId>maven-jar-plugin</artifactId>\n");
             pom.append("                <configuration>\n                    <archive>\n");
             pom.append("                        <manifest>\n                            <mainClass>")
                .append(mainClass).append("</mainClass>\n                        </manifest>\n");
             pom.append("                    </archive>\n                </configuration>\n");
-            pom.append("            </plugin>\n        </plugins>\n    </build>\n");
+            pom.append("            </plugin>\n");
         }
+        pom.append("        </plugins>\n    </build>\n");
         pom.append("</project>\n");
         return pom.toString();
     }

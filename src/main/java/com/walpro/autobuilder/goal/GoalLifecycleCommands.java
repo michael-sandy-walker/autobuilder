@@ -100,7 +100,8 @@ public class GoalLifecycleCommands {
         // A goal that declares no criteria is judged on its objective.
         if (criteria.isEmpty()) criteria.add(criterion(goal.id(), goal.specification().objective(), previousCriteria));
         var definition = new Goal(goal.id(), goal.parentGoalId(), goal.specification(), goal.constraints(), criteria,
-                previous == null ? com.walpro.autobuilder.kernel.domain.goal.GoalStatus.ACTIVE : previous.status());
+                previous == null ? com.walpro.autobuilder.kernel.domain.goal.GoalStatus.ACTIVE : previous.status(),
+                GoalEntityMapping.planning(legacy));
         // Early fenced imports encoded a subsumed goal as CANCELLED and OPTIONAL.
         var kind = previous != null && previous.status() == com.walpro.autobuilder.kernel.domain.goal.GoalStatus.CANCELLED
                 && goal.status() == com.walpro.autobuilder.kernel.domain.goal.GoalStatus.SUBSUMED
@@ -257,7 +258,8 @@ public class GoalLifecycleCommands {
      * @param decidedAt when its status last changed, or null when it never changed
      */
     public record CommittedGoal(String source, String parent, boolean root, String description, List<String> criteria,
-                                boolean optional, GoalStatus status, Instant decidedAt, String rationale) {}
+                                boolean optional, GoalStatus status, Instant decidedAt, String rationale,
+                                com.walpro.autobuilder.kernel.domain.goal.GoalPlanning planning) {}
 
     /** One committed goal, by the planner's id; empty when the journal does not hold it. */
     public Optional<CommittedGoal> committedGoal(String source, Collection<GoalEntity> loaded) throws IOException {
@@ -287,7 +289,7 @@ public class GoalLifecycleCommands {
                     id.equals(committed.rootGoalId()), goal.specification().objective(),
                     goal.completionCriteria().stream().map(CompletionCriterion::description).toList(), optional,
                     GoalEntityMapping.plannerStatus(goal.status()), change == null ? null : change.at(),
-                    change == null ? null : change.reason()));
+                    change == null ? null : change.reason(), goal.planning()));
         });
         return List.copyOf(result);
     }

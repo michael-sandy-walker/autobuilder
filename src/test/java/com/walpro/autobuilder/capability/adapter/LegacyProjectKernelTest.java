@@ -437,6 +437,67 @@ class LegacyProjectKernelTest {
     }
 
     @Test
+    void aGoalsPlanningIsTheJournalsAndARestartedViewTakesItBack() throws Exception {
+        // T4-MJ: a work item's gate, set directly on the goal, reaches the journal through the planner's metadata
+        // save, before the views; a view that missed it gets it back from the journal.
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var planner = planner(files, goalCommands(kernel));
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        planner.addSubGoal("parser", "Parse ledger entries", false, "root");
+        kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
+        var staleView = Files.readString(project.resolve("meta/GoalStack.json"));
+
+        planner.setGoalMetadataString("parser", com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY, "boot-gate");
+        planner.setPlanRationale("root", "parse before reporting");
+        Files.writeString(project.resolve("meta/GoalStack.json"), staleView);
+
+        var commands = goalCommands(newKernel());
+        var committed = commands.committedGoal("parser", planner.getAllGoals()).orElseThrow().planning();
+        assertThat(committed.workItem().originatingGate()).isEqualTo("boot-gate");
+        assertThat(commands.committedGoal("root", planner.getAllGoals()).orElseThrow().planning().rationale())
+                .isEqualTo("parse before reporting");
+
+        var restarted = planner(files, commands);
+        assertThat(restarted.getGoalById("parser").getMetadata())
+                .doesNotContainKey(com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY);
+        restarted.importGoalsTheJournalLacks();
+        restarted.recoverJournalGoals();
+        assertThat(restarted.getGoalById("parser").getMetadata())
+                .containsEntry(com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY, "boot-gate");
+        assertThat(restarted.getGoalById("root").getMetadata()).containsEntry("planRationale", "parse before reporting");
+    }
+
+    @Test
+    void aJournalWrittenBeforeGoalsHadPlanningTakesTheViewsPlanningOnce() throws Exception {
+        // T4-MJ: a goal the journal recorded under envelope schema 1 has no planning there; its view's planning is
+        // imported once, after which the journal is its source like any other part of the definition.
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var planner = planner(files, goalCommands(kernel));
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        planner.addSubGoal("parser", "Parse ledger entries", false, "root");
+        kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
+        var journalFile = project.resolve("meta/kernel/project-events.json");
+        var schemaOne = Files.readString(journalFile).replaceAll("\"schemaVersion\"\\s*:\\s*2", "\"schemaVersion\" : 1")
+                .replaceAll(",\\s*\"planning\"\\s*:\\s*\\{[^{}]*(\\{[^{}]*\\}[^{}]*)*\\}", "");
+        Files.writeString(journalFile, schemaOne);
+        assertThat(schemaOne).contains("\"schemaVersion\" : 1").doesNotContain("\"schemaVersion\" : 2")
+                .doesNotContain("\"planning\"");
+
+        var commands = goalCommands(newKernel());
+        assertThat(commands.committedGoal("parser", planner.getAllGoals()).orElseThrow().planning())
+                .isEqualTo(com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.NONE);
+        var restarted = planner(files, commands);
+        restarted.getGoalById("parser").getMetadata().put("inputId", "input-1");
+        restarted.importGoalsTheJournalLacks();
+        assertThat(commands.committedGoal("parser", restarted.getAllGoals()).orElseThrow().planning().inputId())
+                .isEqualTo("input-1");
+    }
+
+    @Test
     void aGoalOnlyTheViewHoldsIsImportedIntoTheJournalOnce() throws Exception {
         // T4-MJ: an older project's goals reach the journal the first time it opens; after that, nothing is written
         // into the journal from the view.

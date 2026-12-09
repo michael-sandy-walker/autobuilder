@@ -9,13 +9,22 @@ public record Goal(
         GoalSpecification specification,
         List<GoalConstraint> constraints,
         List<CompletionCriterion> completionCriteria,
-        GoalStatus status
+        GoalStatus status,
+        GoalPlanning planning
 ) {
 
     public Goal {
         constraints = List.copyOf(constraints);
         completionCriteria =
                 List.copyOf(completionCriteria);
+        // T4-MJ: an event written before the field existed (envelope schema 1) records no planning.
+        if (planning == null) planning = GoalPlanning.NONE;
+    }
+
+    /** A goal with no planning recorded. */
+    public Goal(GoalId id, Optional<GoalId> parentGoalId, GoalSpecification specification,
+                List<GoalConstraint> constraints, List<CompletionCriterion> completionCriteria, GoalStatus status) {
+        this(id, parentGoalId, specification, constraints, completionCriteria, status, GoalPlanning.NONE);
     }
 
     public Goal withStatus(GoalStatus newStatus) {
@@ -25,7 +34,8 @@ public record Goal(
                 specification,
                 constraints,
                 completionCriteria,
-                newStatus
+                newStatus,
+                planning
         );
     }
 

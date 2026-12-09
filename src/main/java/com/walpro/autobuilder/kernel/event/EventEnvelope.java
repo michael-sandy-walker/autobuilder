@@ -22,8 +22,14 @@ public record EventEnvelope(
         Instant occurredAt,
         DomainEvent payload
 ) {
-    /** The only envelope schema this build writes and reads. A journal from a newer build is refused, not guessed at. */
-    public static final int CURRENT_SCHEMA_VERSION = 1;
+    /**
+     * The envelope schema this build writes. 2 (2026-12-09, T4-MJ): a goal definition carries its planning; a schema 1
+     * event reads with none. A journal from a newer build is refused, not guessed at.
+     */
+    public static final int CURRENT_SCHEMA_VERSION = 2;
+
+    /** The oldest envelope schema this build still reads. */
+    public static final int OLDEST_READ_SCHEMA_VERSION = 1;
 
     /** Creates an envelope for a new event emitted by this build. */
     public static EventEnvelope current(EventId eventId, UUID commandId, UUID correlationId,
@@ -35,9 +41,10 @@ public record EventEnvelope(
 
     /** Refuses an event whose schema this build does not read, naming what was found and where. */
     public void requireSupportedSchema() {
-        if (schemaVersion != CURRENT_SCHEMA_VERSION) {
+        if (schemaVersion < OLDEST_READ_SCHEMA_VERSION || schemaVersion > CURRENT_SCHEMA_VERSION) {
             throw new IllegalStateException("Unsupported event schema version " + schemaVersion + " for " + eventType
-                    + " at sequence " + sequence + "; this build reads version " + CURRENT_SCHEMA_VERSION);
+                    + " at sequence " + sequence + "; this build reads versions " + OLDEST_READ_SCHEMA_VERSION + " to "
+                    + CURRENT_SCHEMA_VERSION);
         }
     }
 }

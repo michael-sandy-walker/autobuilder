@@ -3,11 +3,16 @@ package com.walpro.autobuilder.goal;
 import com.walpro.autobuilder.kernel.domain.ScopedId;
 import com.walpro.autobuilder.kernel.domain.goal.Goal;
 import com.walpro.autobuilder.kernel.domain.goal.GoalId;
+import com.walpro.autobuilder.kernel.domain.goal.GoalPlanning;
 import com.walpro.autobuilder.kernel.domain.goal.GoalRelationshipType;
 import com.walpro.autobuilder.kernel.domain.goal.GoalSpecification;
 import com.walpro.autobuilder.kernel.event.goal.GoalDispositionRecorded;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -72,6 +77,84 @@ public final class GoalEntityMapping {
         };
     }
 
+    // T4-MJ: the planner's metadata keys that hold a goal's planning (GoalPlanning), each read and written only here.
+    private static final String INPUT_ID = "inputId";
+    private static final String SOURCE_GOAL_ID = "sourceGoalId";
+    private static final String EARNED_BY = "earnedBy";
+    private static final String PLAN_RATIONALE = "planRationale";
+    private static final String UNDEFINED_SYMBOLS = "undefinedSymbols";
+    private static final String CRITERIA_BINDING = "criteriaBinding";
+    private static final String ORIGINATING_GATE = com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY;
+    private static final String CLAIM = com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_KEY;
+    private static final String CLAIMED_CRITERIA = com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_CRITERIA_KEY;
+    private static final String BLOCKER_TYPE = com.walpro.autobuilder.core.build.BlockerTypes.METADATA_KEY;
+    private static final String INTENT_CHECK = com.walpro.autobuilder.core.merge.IntentCheck.WORK_ITEM_KEY;
+
+    /**
+     * T4-MJ: every metadata key that is part of a goal's definition -- its criteria, its kind, and its planning. A
+     * change to one of these is admitted to the journal when it is made.
+     */
+    static final List<String> DEFINITION_KEYS = List.of("acceptanceCriteria", GoalPlannerService.SUBGOAL_ORIGIN_KEY,
+            INPUT_ID, SOURCE_GOAL_ID, EARNED_BY, PLAN_RATIONALE, UNDEFINED_SYMBOLS, CRITERIA_BINDING, ORIGINATING_GATE,
+            CLAIM, CLAIMED_CRITERIA, BLOCKER_TYPE, INTENT_CHECK, SubsumptionReason.METADATA_KEY,
+            GoalPlannerService.LET_GO_KEY);
+
+    /** T4-MJ: the planning the planner's goal records, read from its metadata. */
+    public static GoalPlanning planning(GoalEntity goal) {
+        Map<String, Object> m = goal.getMetadata() == null ? Map.of() : goal.getMetadata();
+        GoalPlanning.WorkItem workItem = null;
+        if (text(m, ORIGINATING_GATE) != null || text(m, CLAIM) != null || !texts(m, CLAIMED_CRITERIA).isEmpty()
+                || text(m, BLOCKER_TYPE) != null || "true".equals(text(m, INTENT_CHECK))) {
+            workItem = new GoalPlanning.WorkItem(text(m, ORIGINATING_GATE), text(m, CLAIM), texts(m, CLAIMED_CRITERIA),
+                    text(m, BLOCKER_TYPE), "true".equals(text(m, INTENT_CHECK)));
+        }
+        String symbols = text(m, UNDEFINED_SYMBOLS);
+        var binding = new LinkedHashMap<String, String>();
+        if (m.get(CRITERIA_BINDING) instanceof Map<?, ?> stored) {
+            stored.forEach((k, v) -> { if (k != null && v != null) binding.put(k.toString(), v.toString()); });
+        }
+        return new GoalPlanning(text(m, INPUT_ID), text(m, SOURCE_GOAL_ID), text(m, EARNED_BY), text(m, PLAN_RATIONALE),
+                symbols == null || symbols.isBlank() ? List.of() : List.of(symbols.split(",")), binding, workItem,
+                text(m, SubsumptionReason.METADATA_KEY), Boolean.TRUE.equals(m.get(GoalPlannerService.LET_GO_KEY)));
+    }
+
+    /** T4-MJ: writes {@code planning} into the planner's goal metadata; whether anything changed. */
+    static boolean applyPlanning(GoalEntity goal, GoalPlanning planning) {
+        if (planning(goal).equals(planning)) return false;
+        if (goal.getMetadata() == null) goal.setMetadata(new HashMap<>());
+        Map<String, Object> m = goal.getMetadata();
+        put(m, INPUT_ID, planning.inputId());
+        put(m, SOURCE_GOAL_ID, planning.sourceGoalId());
+        put(m, EARNED_BY, planning.earnedBy());
+        put(m, PLAN_RATIONALE, planning.rationale());
+        put(m, UNDEFINED_SYMBOLS, planning.undefinedSymbols().isEmpty() ? null : String.join(",", planning.undefinedSymbols()));
+        put(m, CRITERIA_BINDING, planning.criteriaBinding().isEmpty() ? null : new HashMap<>(planning.criteriaBinding()));
+        var item = planning.workItem();
+        put(m, ORIGINATING_GATE, item == null ? null : item.originatingGate());
+        put(m, CLAIM, item == null ? null : item.claim());
+        put(m, CLAIMED_CRITERIA, item == null || item.claimedCriteria().isEmpty() ? null : new ArrayList<>(item.claimedCriteria()));
+        put(m, BLOCKER_TYPE, item == null ? null : item.blockerType());
+        put(m, INTENT_CHECK, item != null && item.intentCheck() ? "true" : null);
+        put(m, SubsumptionReason.METADATA_KEY, planning.subsumptionReason());
+        put(m, GoalPlannerService.LET_GO_KEY, planning.letGoWithObjectiveMet() ? Boolean.TRUE : null);
+        return true;
+    }
+
+    private static String text(Map<String, Object> m, String key) {
+        Object value = m.get(key);
+        return value == null ? null : value.toString();
+    }
+
+    private static List<String> texts(Map<String, Object> m, String key) {
+        return m.get(key) instanceof java.util.Collection<?> values
+                ? values.stream().filter(java.util.Objects::nonNull).map(Object::toString).toList() : List.of();
+    }
+
+    private static void put(Map<String, Object> m, String key, Object value) {
+        if (value == null) m.remove(key);
+        else m.put(key, value);
+    }
+
     /**
      * T4-MJ: puts a committed goal's wording, declared criteria and kind (required or optional) onto the planner's
      * goal, as the journal has them. The journal judges a goal that declares no criteria on its objective, so a
@@ -97,6 +180,7 @@ public final class GoalEntityMapping {
             else goal.getMetadata().put("acceptanceCriteria", new java.util.ArrayList<>(declared));
             changed = true;
         }
+        if (applyPlanning(goal, published.planning())) changed = true;
         if (goal.getParentId() != null) {
             var origin = published.optional() ? GoalPlannerService.SUBGOAL_ORIGIN_EXTRA : GoalPlannerService.SUBGOAL_ORIGIN_REQUIRED;
             if (!origin.equals(goal.getMetadata().get(GoalPlannerService.SUBGOAL_ORIGIN_KEY))) {

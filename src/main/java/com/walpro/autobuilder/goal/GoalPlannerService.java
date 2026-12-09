@@ -569,6 +569,9 @@ public class GoalPlannerService {
     /** Persists metadata-only changes already applied to the entity object. */
     public void saveGoalMetadata(GoalEntity goal) {
         if (goal == null) return;
+        // T4-MJ: a definition key set directly on the goal (a work item's gate, a criteria binding) reaches the
+        // journal here, before the views; an unchanged definition submits nothing.
+        if (journalGoals != null && goalMap.containsKey(goal.getId())) admitDefinitionChange(List.of(DefinitionState.of(goal)));
         goalGraphService.save(goal);
         publishTreePersisted();   // T5-BO: criteria met, merge count, description -- the view shows them all
     }
@@ -2415,7 +2418,9 @@ public class GoalPlannerService {
                 binding.put(String.valueOf(e.getKey()), e.getValue() ? "SPEC" : "AUTHORED");
             }
         }
+        var beforeBinding = DefinitionState.of(g);
         g.getMetadata().put("criteriaBinding", binding);
+        admitDefinitionChange(List.of(beforeBinding));
         long authored = binding.values().stream().filter("AUTHORED"::equals).count();
         if (authored > 0) {
             log.info("criteria-grounding: goal [{}] — {} of {} criterion(s) stamped AUTHORED (advisory; cannot block closure or burn budget)",
@@ -2662,7 +2667,9 @@ public class GoalPlannerService {
         if (rationale == null || rationale.isBlank()) return;
         GoalEntity g = goalMap.get(goalId);
         if (g == null) return;
+        var before = DefinitionState.of(g);
         g.getMetadata().put("planRationale", rationale);
+        admitDefinitionChange(List.of(before));
         persist();
         try {
             goalGraphService.save(g);
@@ -3002,6 +3009,7 @@ public class GoalPlannerService {
                 : null;
 
         boolean journaled = recordGoalDisposition(g, kind, followUp, resolution);
+        var beforeReason = DefinitionState.of(g);
         markGoalStatus(goalId, gx -> {
             if (!journaled) {
                 gx.setResolutionIfAbsent(resolution);
@@ -3013,6 +3021,7 @@ public class GoalPlannerService {
             }
             return null;
         });
+        if (subsumptionReason != null) admitDefinitionChange(List.of(beforeReason));
         goalGraphService.save(g);
         log.info("transitionGoal: goalId={} -> SUBSUMED (reason={}, resolution='{}')",
                 goalId, subsumptionReason, resolution);
@@ -3137,24 +3146,26 @@ public class GoalPlannerService {
     }
 
     /** What a goal's definition in the journal is made of, kept to undo a change the journal refuses. */
-    record DefinitionState(GoalEntity goal, String description, Object criteria, Object binding) {
+    /** A goal's definition as it was before a change: its wording and every definition key (T4-MJ). */
+    record DefinitionState(GoalEntity goal, String description, Map<String, Object> keys) {
         static DefinitionState of(GoalEntity goal) {
             var metadata = goal.getMetadata();
-            return new DefinitionState(goal, goal.getDescription(),
-                    metadata == null ? null : metadata.get("acceptanceCriteria"),
-                    metadata == null ? null : metadata.get("criteriaBinding"));
+            var keys = new HashMap<String, Object>();
+            if (metadata != null) {
+                for (String key : GoalEntityMapping.DEFINITION_KEYS) {
+                    if (metadata.containsKey(key)) keys.put(key, metadata.get(key));
+                }
+            }
+            return new DefinitionState(goal, goal.getDescription(), keys);
         }
 
         void restore() {
             goal.setDescription(description);
             if (goal.getMetadata() == null) return;
-            restore("acceptanceCriteria", criteria);
-            restore("criteriaBinding", binding);
-        }
-
-        private void restore(String key, Object value) {
-            if (value == null) goal.getMetadata().remove(key);
-            else goal.getMetadata().put(key, value);
+            for (String key : GoalEntityMapping.DEFINITION_KEYS) {
+                if (keys.containsKey(key)) goal.getMetadata().put(key, keys.get(key));
+                else goal.getMetadata().remove(key);
+            }
         }
     }
 
@@ -3267,9 +3278,12 @@ public class GoalPlannerService {
      */
     public synchronized void importGoalsTheJournalLacks() throws IOException {
         if (journalGoals == null) return;
-        var held = journalGoals.committedGoals(goalMap.values()).stream()
-                .map(GoalLifecycleCommands.CommittedGoal::source).collect(java.util.stream.Collectors.toSet());
-        var lacking = goalMap.values().stream().filter(goal -> !held.contains(goal.getId())).toList();
+        var held = new HashMap<String, GoalLifecycleCommands.CommittedGoal>();
+        for (var committed : journalGoals.committedGoals(goalMap.values())) held.put(committed.source(), committed);
+        // A goal the journal recorded before it held planning (envelope schema 1) takes the view's planning once.
+        var lacking = goalMap.values().stream().filter(goal -> !held.containsKey(goal.getId())
+                || held.get(goal.getId()).planning().equals(com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.NONE)
+                && !GoalEntityMapping.planning(goal).equals(com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.NONE)).toList();
         if (!lacking.isEmpty()) journalGoals.define(lacking);
     }
 
@@ -4478,7 +4492,9 @@ public class GoalPlannerService {
                                 // review reopened the very item it had let go (it is the gap's exact twin); the loop ground
                                 // on it until stopped. The mark keeps the review from reopening it (injectCoverageGaps).
                                 objectiveMetClosure.stalledOnUnchangedTree(acceptanceCriteriaOf(g));
+                                var beforeLetGo = DefinitionState.of(g);
                                 g.getMetadata().put(LET_GO_KEY, Boolean.TRUE);
+                                admitDefinitionChange(List.of(beforeLetGo));
                                 log.warn("T6-T: criteria-gate work item [{}] let go -- the objective is met by the project's own"
                                         + " tests and the same criteria are refused again and again: {}", goalId, check.unconfirmed().get());
                             }

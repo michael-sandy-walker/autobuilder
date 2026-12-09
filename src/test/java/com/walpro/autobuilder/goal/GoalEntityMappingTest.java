@@ -28,11 +28,44 @@ class GoalEntityMappingTest {
     }
 
     @Test
+    void aGoalsPlanningRoundTripsThroughTheJournalsFormIntoTheMetadataItsReadersExpect() {
+        // T4-MJ: the journal is the source of a goal's planning; the planner's metadata is its view, read by code that
+        // expects these exact shapes (a comma-joined symbol list, the string "true", a Boolean let-go mark).
+        var source = new GoalEntity("loans", "Lend books", "planner", GoalType.SUBGOAL, "root");
+        var m = source.getMetadata();
+        m.put("inputId", "input-2");
+        m.put("sourceGoalId", "goal-from-other-project");
+        m.put("earnedBy", "reverse-engineering");
+        m.put("planRationale", "loans after books and members");
+        m.put("undefinedSymbols", "LoanService,LoanRepository");
+        m.put("criteriaBinding", new java.util.HashMap<>(java.util.Map.of("1", "SPEC", "2", "AUTHORED")));
+        m.put(com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY, "boot-gate");
+        m.put(com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_KEY, "criterion");
+        m.put(com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_CRITERIA_KEY, java.util.List.of("GET /loans returns 200"));
+        m.put(com.walpro.autobuilder.core.build.BlockerTypes.METADATA_KEY, "BUILD_FIX");
+        m.put(com.walpro.autobuilder.core.merge.IntentCheck.WORK_ITEM_KEY, "true");
+        m.put(SubsumptionReason.METADATA_KEY, "COVERED");
+        m.put(GoalPlannerService.LET_GO_KEY, Boolean.TRUE);
+
+        var planning = GoalEntityMapping.planning(source);
+        var target = new GoalEntity("loans", "Lend books", "planner", GoalType.SUBGOAL, "root");
+
+        assertThat(GoalEntityMapping.applyPlanning(target, planning)).isTrue();
+        assertThat(GoalEntityMapping.planning(target)).isEqualTo(planning);
+        assertThat(target.getMetadata()).isEqualTo(source.getMetadata());
+        assertThat(GoalEntityMapping.applyPlanning(target, planning)).as("already as committed").isFalse();
+        assertThat(GoalEntityMapping.applyPlanning(target,
+                com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.NONE)).isTrue();
+        assertThat(target.getMetadata()).isEmpty();
+    }
+
+    @Test
     void aCommittedStatusIsPutOnThePlannersGoalAndAReopenedGoalLosesItsBank() {
         var goal = new GoalEntity("debits", "Record debits", "planner", GoalType.SUBGOAL, "root");
         var decided = java.time.Instant.parse("2026-12-07T10:00:00Z");
         var fulfilled = new GoalLifecycleCommands.CommittedGoal("debits", "root", false, "Record debits",
-                java.util.List.of("Records a debit"), false, GoalStatus.COMPLETED, decided, "debit observed");
+                java.util.List.of("Records a debit"), false, GoalStatus.COMPLETED, decided, "debit observed",
+                com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.NONE);
 
         assertThat(GoalEntityMapping.applyCommittedStatus(goal, fulfilled)).isTrue();
         assertThat(goal.getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -42,7 +75,8 @@ class GoalEntityMappingTest {
 
         goal.getMetadata().put("criteriaPassStatus", java.util.Map.of("1", true));
         var reopened = new GoalLifecycleCommands.CommittedGoal("debits", "root", false, "Record debits",
-                java.util.List.of("Records a debit"), false, GoalStatus.ACTIVE, decided.plusSeconds(60), "reopened");
+                java.util.List.of("Records a debit"), false, GoalStatus.ACTIVE, decided.plusSeconds(60), "reopened",
+                com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.NONE);
 
         assertThat(GoalEntityMapping.applyCommittedStatus(goal, reopened)).isTrue();
         assertThat(goal.getStatus()).isEqualTo(GoalStatus.ACTIVE);

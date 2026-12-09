@@ -1740,7 +1740,8 @@ public class BootGate {
                 if (observed.status() != stored.get().expected()) {
                     failures.add(ProbeFailure.of(criterion, "\"" + criterion + "\" -- its stored exercise "
                             + stored.get().requests() + " expects " + stored.get().expected()
-                            + ", but the running application answered " + observed.status()));
+                            + ", but the running application answered " + observed.status()
+                            + whatTheAnswerSaid(observed.body())));
                 } else if (evidence != null) {
                     evidence.passed(criterion, "stored exercise answered " + observed.status());
                 }
@@ -1840,7 +1841,7 @@ public class BootGate {
                 failures.add(ProbeFailure.of(assertion.criterionText(),
                         "\"" + assertion.criterionText() + "\" — " + assertion.describe()
                         + ", but the running application answered " + observed.status()
-                        + " to " + judged));
+                        + " to " + judged + whatTheAnswerSaid(observed.body())));
             } else if (evidence != null) {
                 // T4-DW: reached only after a completed sequence whose final status matched, so
                 // this list holds criteria the artifact was actually asked and answered. Every
@@ -1890,6 +1891,26 @@ public class BootGate {
     static final int MAX_MODEL_FALLBACKS_PER_SWEEP = 5;
 
     /** The final status, or the reason there is none. Exactly one field is set. */
+    /** T2-FS: the longest excerpt of an answer's body a failure carries. */
+    static final int ANSWER_EXCERPT_CHARS = 300;
+    private static final java.util.regex.Pattern DATE_TIME = java.util.regex.Pattern.compile(
+            "\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:?\\d{2})?");
+
+    /**
+     * T2-FS: what a failing answer said, for the failure text. The status alone left the loop guessing at a cause the
+     * answer named (run 2026-12-08_21-56-29: ten minutes on a 400 whose body said parameter names were not compiled
+     * in). Markup and runs of whitespace are folded, and a date-time is blanked: it differs on every answer, and the
+     * same defect must read as the same sentence each time it is seen (T2-ET). Empty when there is nothing to say.
+     */
+    static String whatTheAnswerSaid(String body) {
+        if (body == null) return "";
+        String text = body.replaceAll("<[^>]{0,200}>", " ");
+        text = DATE_TIME.matcher(text).replaceAll("<time>").replaceAll("\\s+", " ").strip();
+        if (text.isEmpty()) return "";
+        if (text.length() > ANSWER_EXCERPT_CHARS) text = text.substring(0, ANSWER_EXCERPT_CHARS) + "...";
+        return ", which said: " + text;
+    }
+
     record SequenceOutcome(Integer status, Unobserved abstain, String body, String location,
                            List<CriterionProbeSynthesizer.ProbeRequest> sent) {
         SequenceOutcome(Integer status, Unobserved abstain, String body, String location) { this(status, abstain, body, location, null); }

@@ -980,6 +980,26 @@ class BootGateTest {
     }
 
     @Test
+    void aFailedCriterionCarriesWhatTheAnswerSaid() throws Exception {
+        // T2-FS, run 2026-12-08_21-56-29: every GET by id answered 400 with a body naming the
+        // cause (parameter names not compiled in), and the loop was told the status only, so it
+        // worked the wrong items to the deadline. The answer's own words are the cheapest
+        // authority on why it failed; a value that changes per answer (the time) is not, and
+        // would make one persisting defect read as a new one on every look.
+        packagedArtifact();
+        Optional<String> blocker = gateProbing(List.of(
+                new CriterionProbeSynthesizer.ProbeRequest("GET", "/explained/7", null)))
+                .verifyBootsAndServes("c", "Build a REST service exposing GET /explained/{id}.",
+                        List.of("GET /explained/{id} returns HTTP 404 when absent"));
+
+        assertThat(blocker).isPresent();
+        assertThat(blocker.get())
+                .contains("answered 400")
+                .contains("Name for argument of type [java.lang.Long] not specified")
+                .doesNotContainPattern("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}");
+    }
+
+    @Test
     void aProbeBodyTheApplicationRefusesAbstainsRatherThanReportingAContradiction() throws Exception {
         // /carts answers 400 to a POST. The criterion claims 201, so this LOOKS like the strongest
         // possible contradiction — and it is precisely the one that must not be reported. The body

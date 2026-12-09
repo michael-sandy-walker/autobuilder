@@ -22,7 +22,12 @@ public final class ResumeRegrounding {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same line. */
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalPlannerService.class);
 
-    /** The per-subgoal state a run keeps on the entity and the next run must not inherit. */
+    /**
+     * The per-subgoal state a run keeps on the entity and the next run must not inherit. T4-MJ: run-scoped working
+     * state by design -- not part of a goal's definition and not journaled (the journal's criterion assessments,
+     * recorded at closure against the published versions, are the evidence a closure rests on); its owner is the
+     * planner's own record of the goal (GoalStack), and this list is where a new run lets it go.
+     */
     private static final List<String> RUN_SCOPED_KEYS =
             List.of("criteriaPassStatus", "subgoalRequests", "criteriaFailStreak");
 

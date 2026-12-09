@@ -269,10 +269,7 @@ class PurposeServiceTest {
         return p;
     }
 
+    /** The goal configuration; the input ledger reads the graph only when its file is gone, whatever it says. */
     private static final class GoalPlannerConfigPropertiesStub extends com.walpro.autobuilder.config.GoalPlannerConfigProperties {
-        @Override
-        public boolean isSyncFromGraph() {
-            return true;
-        }
     }
 }

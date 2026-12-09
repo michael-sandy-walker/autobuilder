@@ -1,0 +1,63 @@
+package com.walpro.autobuilder.goal;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.walpro.autobuilder.config.GoalPlannerConfigProperties;
+import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.graph.goal.GoalGraphService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * T4-MJ: the planner loads its tree from its own record, GoalStack; the journal is applied at the first cycle
+ * boundary. The graph is history, read only for a project whose GoalStack is gone.
+ */
+class GoalTreeLoadTest {
+
+    @TempDir
+    Path project;
+
+    private GoalPlannerService planner(GoalGraphService graph) throws Exception {
+        var planner = new GoalPlannerService(new FileService(project.toString(), new ObjectMapper()), graph,
+                new GoalPlannerConfigProperties());
+        planner.init();
+        return planner;
+    }
+
+    @Test
+    void aProjectWithAGoalStackLoadsItAndNeverReadsTheGraph() throws Exception {
+        var stored = planner(mock(GoalGraphService.class));
+        stored.resetInitialGoal("root", "Keep a balanced ledger");
+        stored.addSubGoal("parser", "Parse ledger entries", false, "root");
+
+        var graph = mock(GoalGraphService.class);
+        var loaded = planner(graph);
+
+        assertThat(loaded.getGoalById("parser")).isNotNull();
+        verify(graph, never()).findAll();
+    }
+
+    @Test
+    void aProjectWhoseGoalStackIsGoneIsReadFromTheGraphAndItsGoalStackWrittenAgain() throws Exception {
+        var root = new GoalEntity("root", "Keep a balanced ledger", "system", GoalType.GOAL, null);
+        var parser = new GoalEntity("parser", "Parse ledger entries", "planner", GoalType.SUBGOAL, "root");
+        root.getSubGoals().add(parser);
+        var graph = mock(GoalGraphService.class);
+        when(graph.findAll()).thenReturn(List.of(root, parser));
+
+        var loaded = planner(graph);
+
+        assertThat(loaded.getRootGoal().getId()).isEqualTo("root");
+        assertThat(loaded.getGoalById("parser")).isNotNull();
+        assertThat(Files.readString(project.resolve("meta/GoalStack.json"))).contains("Parse ledger entries");
+    }
+}

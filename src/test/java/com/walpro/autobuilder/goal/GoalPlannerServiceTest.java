@@ -37,7 +37,6 @@ class GoalPlannerServiceTest {
         goalGraphService = mock(GoalGraphService.class);
         config = mock(GoalPlannerConfigProperties.class);
 
-        when(config.isSyncFromGraph()).thenReturn(false);
         when(config.isMigrateToGraph()).thenReturn(false);
 
         doNothing().when(goalGraphService).setState(anyString(), any());

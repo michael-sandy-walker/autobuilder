@@ -78,7 +78,7 @@ public class PurposeService implements CheckpointableState {
     @Autowired
     public PurposeService(FileService fileService, ObjectProvider<InputGraphService> graph,
                           ObjectProvider<RunIdentityService> runIdentity, GoalPlannerConfigProperties config) {
-        this(fileService, graph.getIfAvailable(), runIdentity.getIfAvailable(), config != null && config.isSyncFromGraph());
+        this(fileService, graph.getIfAvailable(), runIdentity.getIfAvailable(), true);
     }
 
     private PurposeService(FileService fileService, InputGraphService graph, RunIdentityService runIdentity,

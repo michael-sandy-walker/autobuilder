@@ -78,13 +78,13 @@ Each agent has a corresponding **protocol contract** (`protocol.<role>.*Protocol
 ### Goal System
 
 `GoalPlannerService` manages a hierarchical goal tree persisted in two places:
-- **Primary**: Neo4j graph (via `GoalGraphService`)
-- **Derived snapshot**: `meta/GoalStack.json` under `file.base-path`
+- **Source of truth**: the project journal (`meta/kernel/project-events.json`) for every goal it holds -- definition, criteria, planning, status (T4-MJ)
+- **The planner's own record**: `meta/GoalStack.json` -- tree order, the current pointer, run-scoped working state; loaded at startup, then the journal is applied
+- **History and a view**: the Neo4j graph (via `GoalGraphService`), read only when `GoalStack.json` is gone
 
 Goals have type `GOAL` (root) or `SUBGOAL`, and status `ACTIVE / COMPLETED / GIVEN_UP`. `currentSubGoalId` tracks which leaf the system is currently working on. Subgoal promotion (`promoteCurrentSubGoal`) advances to the next sibling or ancestor when a subgoal is fulfilled.
 
 Config toggles in `application.yml`:
-- `autobuilder.goal.sync-from-graph: true` — load goal state from Neo4j on startup (production default)
 - `autobuilder.goal.migrate-to-graph: true` — push JSON state to Neo4j (used in tests)
 
 ### Heuristics and Evaluation

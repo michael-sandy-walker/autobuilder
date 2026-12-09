@@ -259,17 +259,14 @@ final class ClosureClaims {
         return new GoalProgressApplicationResult(goalId, false, planner.currentSubGoalId, planner.currentSubGoalId, false);
     }
 
-    /** Logs the refusal and records the contradiction on the goal, for both completion paths. */
+    /**
+     * Logs the refusal and records it (behaviour event, stuck ledger), for both completion paths. T4-MJ: the
+     * contradiction is no longer also stored on the goal -- nothing read it there.
+     */
     void recordRefutedClosure(String goalId, ClaimRefutation refutation) {
         String contradiction = refutation.description();
         log.warn("T4-CU: refusing to close {} — the running artifact contradicts its own acceptance"
                 + " criteria: {}", goalId, contradiction);
-        planner.markGoalStatus(goalId, gx -> {
-            gx.getMetadata().put("closureRefutedBy", contradiction);
-            return null;
-        });
-        GoalEntity g = planner.goalMap.get(goalId);
-        if (g != null) planner.goalGraphService.save(g);
         planner.recordClosureRefusal("T4-CU", goalId, contradiction,
                 refutation.refutedCriteria());
     }

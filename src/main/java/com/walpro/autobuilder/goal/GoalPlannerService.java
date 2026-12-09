@@ -497,24 +497,25 @@ public class GoalPlannerService {
         return this.currentCycleContext;
     }
 
+    /**
+     * T4-MJ: the goal tree loads from the planner's own record (GoalStack: order, pointer, working state); the journal
+     * then puts every goal it holds as committed at the first cycle boundary. The graph is history and a view, read
+     * only for a project whose GoalStack is gone -- as the input ledger does (T4-EG).
+     */
     @PostConstruct
     public void init() throws IOException {
-        if (goalPlannerConfig.isSyncFromGraph()) {
-            syncFromGraph();
-        } else {
-            var stored = goalStackFile().read();
-            if (stored.isPresent()) {
-                GoalEntity root = stored.get().root();
-                if (root != null) {
-                    this.goalMap = new LinkedHashMap<>();
-                    flattenRecursive(root, null); // fills goalMap and sets parentIds
-                    this.rootGoalId = root.getId();
-                }
-                String loaded = stored.get().currentSubGoalId();
-                if (loaded != null && goalMap.containsKey(loaded) && goalMap.get(loaded).getStatus() == GoalStatus.ACTIVE) {
-                    this.currentSubGoalId = loaded;
-                }
+        var stored = goalStackFile().read();
+        if (stored.isPresent() && stored.get().root() != null) {
+            GoalEntity root = stored.get().root();
+            this.goalMap = new LinkedHashMap<>();
+            flattenRecursive(root, null); // fills goalMap and sets parentIds
+            this.rootGoalId = root.getId();
+            String loaded = stored.get().currentSubGoalId();
+            if (loaded != null && goalMap.containsKey(loaded) && goalMap.get(loaded).getStatus() == GoalStatus.ACTIVE) {
+                this.currentSubGoalId = loaded;
             }
+        } else {
+            loadFromGraphWhenTheGoalStackIsGone();
         }
 
         // Ensure attempt lineage exists for root + current scope (idempotent)
@@ -3821,9 +3822,11 @@ public class GoalPlannerService {
         return currentCycleContext != null ? currentCycleContext.cycleName() : null;
     }
 
-    public void syncFromGraph() {
+    /** A project whose GoalStack is gone: its goals as the graph recorded them, written to a new GoalStack. */
+    private void loadFromGraphWhenTheGoalStackIsGone() {
         try {
             List<GoalEntity> graphGoals = goalGraphService.findAll();
+            if (graphGoals.isEmpty()) return;
             this.goalMap = graphGoals.stream().collect(Collectors.toMap(
                     GoalEntity::getId, g -> g, (a, b) -> a, LinkedHashMap::new
             ));
@@ -3869,7 +3872,7 @@ public class GoalPlannerService {
             goalStackFile().startOver();
             persist();
 
-            log.info("Goal stack synchronized from Neo4j into JSON (graph-primary pointers applied)");
+            log.info("T4-MJ: GoalStack was missing -- the goal tree was read from the graph and written back to it");
 
         } catch (Exception e) {
             log.error("Failed to sync goal stack from Neo4j", e);
@@ -4511,10 +4514,6 @@ public class GoalPlannerService {
                     // promoteCurrentSubGoal() already marks current as completed and advances currentSubGoalId
                     boolean advanced = promoteCurrentSubGoal();
                     promoted = journalGoals == null || advanced;
-
-                    if (goalPlannerConfig.isSyncFromGraph()) {
-                        refreshFromGraph(true);
-                    }
                 } else {
                     log.info("applyGoalProgress: FULFILLED for non-current goalId={} -> marking completed.", goalId);
                     MarkCompletedResult nonCurrentResult = markGoalCompleted(goalId,
@@ -4589,34 +4588,6 @@ public class GoalPlannerService {
 
         return new GoalProgressApplicationResult(goalId, actuallyPromoted, beforeCurrentSubGoalId, afterCurrentSubGoalId, rootAutoCompleted);
 
-    }
-
-    private void refreshFromGraph(boolean refreshPointers) {
-        List<GoalEntity> graphGoals = goalGraphService.findAll();
-        this.goalMap = graphGoals.stream().collect(Collectors.toMap(
-                GoalEntity::getId, g -> g, (a, b) -> a, LinkedHashMap::new
-        ));
-
-        if (!refreshPointers) {
-            return;
-        }
-
-        goalGraphService.getState().ifPresent(state -> {
-            if (state.rootGoalId() != null && goalMap.containsKey(state.rootGoalId())) {
-                this.rootGoalId = state.rootGoalId();
-            }
-
-            // IMPORTANT: null currentSubGoalId means exhausted — preserve it
-            String storedCurrent = state.currentSubGoalId();
-            if (storedCurrent == null) {
-                this.currentSubGoalId = null;
-            } else if (goalMap.containsKey(storedCurrent)
-                    && goalMap.get(storedCurrent).getStatus() == GoalStatus.ACTIVE) {
-                this.currentSubGoalId = storedCurrent;
-            } else {
-                this.currentSubGoalId = selection().firstActiveLeaf(rootGoalId);
-            }
-        });
     }
 
     private void persistPointersToGraph() {

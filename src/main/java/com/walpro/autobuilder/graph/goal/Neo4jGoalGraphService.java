@@ -156,13 +156,13 @@ public class Neo4jGoalGraphService implements GoalGraphService {
 
 
     @HistoryRead(span = HistorySpan.LINEAGE, use = HistoryUse.BINDING,
-            note = "The live goal tree loaded at boot (syncFromGraph). A previous lineage's goals loaded here crashed GoalPlannerService.init(), which is why it is scoped.")
+            note = "The goal tree, read at boot only when GoalStack is gone (T4-MJ). A previous lineage's goals loaded here crashed GoalPlannerService.init(), which is why it is scoped.")
     @Override
     public List<GoalEntity> findAll() {
         return neo4jClient.query("""
                 MATCH (g:Goal)
                 // T4-CJ slice 2 / T1-D: LINEAGE-SCOPED. Every consumer is goal-domain logic
-                // (planner syncFromGraph, abandoned-goal queries) that means "this run's tree".
+                // (the planner's fallback when GoalStack is gone, abandoned-goal queries) that means "this run's tree".
                 // Before reset kept history the wipe made that true implicitly; now it must be
                 // said. Field-caught: a prior lineage's goals were loaded at boot and crashed
                 // GoalPlannerService.init(). The graph BROWSER reads history through

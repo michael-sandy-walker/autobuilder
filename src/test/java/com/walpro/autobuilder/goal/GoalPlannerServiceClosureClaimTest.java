@@ -44,6 +44,8 @@ class GoalPlannerServiceClosureClaimTest {
             "POST /books -> 400, but the running application answered 201 to POST /books {}";
 
     private GoalPlannerService service;
+    private final com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviour =
+            org.mockito.Mockito.mock(com.walpro.autobuilder.observability.behaviour.BehaviourLogger.class);
 
     @BeforeEach
     void setUp() throws IOException {
@@ -52,6 +54,7 @@ class GoalPlannerServiceClosureClaimTest {
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
 
         service = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
+        ReflectionTestUtils.setField(service, "behaviourLogger", behaviour);
 
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
@@ -136,13 +139,17 @@ class GoalPlannerServiceClosureClaimTest {
     }
 
     @Test
-    void theContradictionIsRecordedOnTheGoalSoTheReasonSurvives() {
+    void theContradictionIsRecordedAsAClosureRefusalSoTheReasonSurvives() {
         withVerifier(Optional.of(ClaimRefutation.unattributed(CONTRADICTION)));
 
         service.transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
 
-        assertThat(service.getGoalById("A").getMetadata())
-                .containsEntry("closureRefutedBy", CONTRADICTION);
+        refusalRecorded();
+    }
+
+    private void refusalRecorded() {
+        org.mockito.Mockito.verify(behaviour).closureRefused(any(), org.mockito.ArgumentMatchers.eq("T4-CU"),
+                org.mockito.ArgumentMatchers.eq("A"), org.mockito.ArgumentMatchers.eq(CONTRADICTION), any());
     }
 
     @Test
@@ -199,9 +206,9 @@ class GoalPlannerServiceClosureClaimTest {
 
         service.promoteCurrentSubGoal();
 
-        // The metadata is the discriminator: only this ticket's code writes it. The status
+        // The recorded refusal is the discriminator: only this ticket's code records it. The status
         // assertion rides along because a refused promotion must leave the goal where it was.
-        assertThat(service.getGoalById("A").getMetadata()).containsEntry("closureRefutedBy", CONTRADICTION);
+        refusalRecorded();
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
     }
 
@@ -224,13 +231,13 @@ class GoalPlannerServiceClosureClaimTest {
         // than on the resulting status. This fixture is a root with a single leaf, which is too
         // thin to pin what promotion does with the pointer afterwards — and the positive
         // promotion path is already covered properly by GoalPlannerServiceClosureTest's own
-        // multi-level fixtures. What is unambiguous here is that closureRefutedBy can only be
-        // written by this ticket's code, so its presence and absence discriminate cleanly.
+        // multi-level fixtures. What is unambiguous here is that a T4-CU refusal can only be
+        // recorded by this ticket's code, so its presence and absence discriminate cleanly.
         withVerifier(Optional.empty());
 
         service.promoteCurrentSubGoal();
 
-        assertThat(service.getGoalById("A").getMetadata()).doesNotContainKey("closureRefutedBy");
+        org.mockito.Mockito.verify(behaviour, org.mockito.Mockito.never()).closureRefused(any(), any(), any(), any(), any());
     }
 
     @Test

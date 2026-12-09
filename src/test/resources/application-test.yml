@@ -12,7 +12,6 @@ autobuilder:
     min-changed-files: 2      
   goal:
     migrate-to-graph: true
-    sync-from-graph: false
   bootstrap:
     enabled: false
   scheduler:

@@ -101,5 +101,4 @@ Endpoint override (defaults to local Ollama qwen3-coder:30b): LLM_API_URL / LLM_
 Config flags worth knowing (application.yml):
 autobuilder.build.executor                          (default maven) — set to javac-direct for the
   fast in-process compile probe.
-autobuilder.goal.sync-from-graph / migrate-to-graph — load goal state from Neo4j on startup / push
-  JSON goal state into Neo4j (used in tests).
+autobuilder.goal.migrate-to-graph                   — push JSON goal state into Neo4j (used in tests).

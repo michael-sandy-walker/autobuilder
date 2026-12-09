@@ -10,8 +10,6 @@ import org.springframework.stereotype.Component;
 public class GoalPlannerConfigProperties {
     /** Whether the goal state in meta/GoalStack.json is pushed into the graph on startup. */
     private boolean migrateToGraph = false;
-    /** Whether the goal state is loaded from the graph on startup. */
-    private boolean syncFromGraph = false;
 
 
 

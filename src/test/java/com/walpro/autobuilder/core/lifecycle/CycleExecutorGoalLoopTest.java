@@ -74,7 +74,6 @@ class CycleExecutorGoalLoopTest {
         goalGraphService = mock(GoalGraphService.class);
         goalPlannerConfig = mock(GoalPlannerConfigProperties.class);
 
-        when(goalPlannerConfig.isSyncFromGraph()).thenReturn(false);
         when(goalPlannerConfig.isMigrateToGraph()).thenReturn(false);
 
         Path goalFile = tempDir.resolve("GoalStack.json");

@@ -63,7 +63,6 @@ class CycleExecutorSignalLifetimeWiringTest {
         FileService fileService = mock(FileService.class);
         GoalGraphService goalGraphService = mock(GoalGraphService.class);
         GoalPlannerConfigProperties goalPlannerConfig = mock(GoalPlannerConfigProperties.class);
-        when(goalPlannerConfig.isSyncFromGraph()).thenReturn(false);
         when(goalPlannerConfig.isMigrateToGraph()).thenReturn(false);
 
         Path goalFile = tempDir.resolve("GoalStack.json");

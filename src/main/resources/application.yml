@@ -89,7 +89,6 @@ autobuilder:
     # for 5-per-sweep to add up -- one archived run made 34 closure attempts.
     closure-probe-model-fallback: true
     migrate-to-graph: false
-    sync-from-graph: true
     max-consecutive-subgoal-exhaustions: 5
     min-exhausted-children-floor: 5
     admission-cap: 6

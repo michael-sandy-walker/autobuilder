@@ -7,7 +7,7 @@ default in the code, and the value `application.yml` sets when it sets one (prof
 What a key does is the first sentence of the comment on the field that reads it, so it is written once, in
 the code.
 
-127 keys.
+136 keys.
 
 ## `autobuilder.bootstrap`
 
@@ -122,7 +122,6 @@ the code.
 | `autobuilder.goal.migrate-to-graph` | Whether the goal state in meta/GoalStack.json is pushed into the graph on startup. | `false` | `false` | `GoalPlannerConfigProperties` |
 | `autobuilder.goal.min-exhausted-children-floor` | Minimum GIVEN_UP children required before per-parent exhaustion fires (floor for the majority rule). | `5` | `5` | `AutobuilderService` |
 | `autobuilder.goal.reopen-when-suite-moved` | Off: a given-up blocker is never reopened because the suite moved past it (as before option B'). | `true` |  | `GoalPlannerService` |
-| `autobuilder.goal.sync-from-graph` | Whether the goal state is loaded from the graph on startup. | `false` | `true` | `GoalPlannerConfigProperties` |
 
 ## `autobuilder.heuristic`
 
@@ -135,6 +134,13 @@ the code.
 | Key | What it does | Default in code | application.yml | Read by |
 |---|---|---|---|---|
 | `autobuilder.home.projects-dir` | The directory whose subdirectories the home screen offers as projects, and where a new one is created. | `data` |  | `HomeApplication` |
+
+## `autobuilder.kernel`
+
+| Key | What it does | Default in code | application.yml | Read by |
+|---|---|---|---|---|
+| `autobuilder.kernel.capability-execution.governance` | Host-provisioned roles for each capability version. | `Map.of()` |  | `CapabilityExecutionProperties` |
+| `autobuilder.kernel.capability-execution.writable-paths` | Explicit writable paths per installed provider, identified by namespace:name@version. | `Map.of()` |  | `CapabilityExecutionProperties` |
 
 ## `autobuilder.log-consultation`
 
@@ -159,6 +165,16 @@ the code.
 | Key | What it does | Default in code | application.yml | Read by |
 |---|---|---|---|---|
 | `autobuilder.preserve.interval-cycles` | Preserve every N merged cycles during the run; 0 disables (terminal-only, pre-T3-BY). | `10` | `5` | `AutobuilderService` |
+
+## `autobuilder.propose`
+
+| Key | What it does | Default in code | application.yml | Read by |
+|---|---|---|---|---|
+| `autobuilder.propose.act` | Whether Autobuilder acts on what it checked -- creates and changes its roadmap tickets, and follows the reviews of its earlier decisions. | `true` |  | `ProposeStep` |
+| `autobuilder.propose.archive` | The run archive's stamp, when a harness archives the run (preflight passes it); empty otherwise. | (empty) |  | `ProposeStep` |
+| `autobuilder.propose.at-run-end` | (not described) | `true` | `true` | `ProposeStep` |
+| `autobuilder.propose.roadmap` | Autobuilder's own roadmap, read for its index and as the recorded decisions; relative to the working directory. | `.claude-memory/roadmap.md` | `.claude-memory/roadmap.md` | `ProposeStep` |
+| `autobuilder.propose.source-tree` | Autobuilder's own source tree, which a draft's investigation reads; relative to the working directory. | `src/main/java` |  | `ProposeStep` |
 
 ## `autobuilder.replay`
 
@@ -264,7 +280,7 @@ the code.
 
 | Key | What it does | Default in code | application.yml | Read by |
 |---|---|---|---|---|
-| `file.base-path` | The target directory: its bootstrap/, output/, meta/ and logs/ (see the functional documentation). | (empty) | `${FILE_BASE_PATH:}` | `AutobuilderController`, `BehaviourHistory`, `BootGate`, `BrokenTestQuarantine`, `ClaimTests`, `CompileProbeService`, `CriterionExercises`, `FileService`, `FileWatcherService`, `LogConsultation`, `MergeAgent`, `PackageGate`, `ProjectServices`, `RetentionPolicy`, `ReverseEngineeringConfirmation`, `ReverseEngineeringJob`, `StatedInputService`, `TargetCatalog`, `TestRunGate`, `ValueObservationProbe` |
+| `file.base-path` | The target directory: its bootstrap/, output/, meta/ and logs/ (see the functional documentation). | (empty) | `${FILE_BASE_PATH:}` | `AutobuilderController`, `BehaviourHistory`, `BootGate`, `BrokenTestQuarantine`, `ClaimTests`, `CriterionExercises`, `FileService`, `FileWatcherService`, `LogConsultation`, `PackageGate`, `ProjectServices`, `ProposeStep`, `RetentionPolicy`, `ReverseEngineeringConfirmation`, `ReverseEngineeringJob`, `StatedInputService`, `TargetCatalog`, `TestRunGate`, `ValueObservationProbe` |
 
 ## `llm.api`
 
@@ -295,3 +311,11 @@ the code.
 | `llm.narrator.reasoning-effort` | (not described) | `none` | `none` | `NarratorChannel` |
 | `llm.narrator.response-reserve-tokens` | (not described) | `512` | `512` | `NarratorChannel` |
 | `llm.narrator.url` | (not described) | `http://localhost:11434/v1/chat/completions` | `http://localhost:11434/v1/chat/completions` | `NarratorChannel` |
+
+## `spring.data`
+
+| Key | What it does | Default in code | application.yml | Read by |
+|---|---|---|---|---|
+| `spring.data.neo4j.password` | (not described) | (empty) | `your_password` | `HomeApplication` |
+| `spring.data.neo4j.uri` | Erases a lineage's nodes from the shared graph when the trash is emptied. | `bolt://localhost:7687` | `bolt://localhost:7687` | `HomeApplication` |
+| `spring.data.neo4j.username` | (not described) | `neo4j` | `neo4j` | `HomeApplication` |

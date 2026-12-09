@@ -414,7 +414,7 @@ public class SymbolGroundingService implements com.walpro.autobuilder.port.Proje
         copy.setCompleted(g.getCompleted());
         copy.setGivenUp(g.getGivenUp());
         copy.setResolution(g.getResolution());
-        // Metadata is rendered (mergeCount, mergedFiles, givenUpReason); share the map by reference
+        // Metadata is rendered (mergeCount, mergedFiles); share the map by reference
         // — this view is read-only and we don't want to deep-copy maps every render.
         copy.setMetadata(g.getMetadata());
         copy.setKind(g.getKind());

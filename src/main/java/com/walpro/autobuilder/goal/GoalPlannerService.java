@@ -799,7 +799,6 @@ public class GoalPlannerService {
             if (g != null) {
                 if (progress == GoalProgressState.GIVEN_UP) {
                     g.setResolutionIfAbsent(rationale);
-                    g.getMetadata().put("givenUpReason", rationale);
                 } else if (progress == GoalProgressState.FULFILLED) {
                     pendingFulfillmentResolution = rationale;
                 }

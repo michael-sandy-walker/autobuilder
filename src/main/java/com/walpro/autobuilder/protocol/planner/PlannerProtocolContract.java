@@ -713,13 +713,8 @@ Data must never be written to disk.
                     List<String> files = rawFiles instanceof List<?> list
                             ? list.stream().map(Object::toString).toList()
                             : List.of();
-                    Object reasonRaw = g.getMetadata() != null ? g.getMetadata().get("givenUpReason") : null;
-                    String reason = reasonRaw instanceof String s ? s : null;
-                    // T3-BP: fall back to entity resolution for paths that don't write givenUpReason
-                    // metadata (cascade, planner replacement, per-parent exhaustion, fulfilled paths)
-                    if (reason == null && g.getResolution() != null && !g.getResolution().isBlank()) {
-                        reason = g.getResolution();
-                    }
+                    // T3-BP, T4-MJ: the goal's resolution -- the reason its status changed, as the journal records it.
+                    String reason = g.getResolution() != null && !g.getResolution().isBlank() ? g.getResolution() : null;
                     // Backtrace annotation
                     if (merges > 0 || !files.isEmpty() || reason != null) {
                         sb.append(" [");

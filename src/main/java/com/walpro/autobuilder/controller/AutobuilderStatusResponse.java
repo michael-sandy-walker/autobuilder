@@ -25,6 +25,12 @@ public class AutobuilderStatusResponse {
     private String goalProgress;   // GoalProgressState.name()
     private String mutationState;  // MutationAcceptanceState.name()
 
+    /**
+     * T4-ML: the revision the project journal has committed, read from the journal -- the fields above come from the
+     * cycle's own context and can trail it. Null when the journal could not be read.
+     */
+    private Long journalRevision;
+
     public static AutobuilderStatusResponse from(CycleContextData ctx) {
         AutobuilderStatusResponse dto = new AutobuilderStatusResponse();
         dto.setCycleName(ctx.cycleName());

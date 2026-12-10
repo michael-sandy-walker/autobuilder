@@ -100,6 +100,11 @@ public class LegacyProjectKernel {
      * The journal replayed once for the adapters. The replay is kept while the journal's bytes stay the same, so a
      * cycle's several readers parse and reduce it once; any append changes the bytes and the next read replays.
      */
+    /** T4-ML: the revision the project journal has committed -- what a readout names as the state it shows. */
+    public long committedRevision() throws IOException {
+        return view().state().revision();
+    }
+
     synchronized LegacyJournalView view() throws IOException {
         var journal = journal();
         var bytes = journal.readBytes();

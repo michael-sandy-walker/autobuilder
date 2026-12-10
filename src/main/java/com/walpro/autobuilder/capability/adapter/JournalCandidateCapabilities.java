@@ -113,7 +113,7 @@ public final class JournalCandidateCapabilities {
     }
 
     public long journalRevision() throws IOException {
-        return project.view().state().revision();
+        return project.committedRevision();
     }
 
     public Optional<RegisteredCapability> registered(CapabilityReference reference) throws IOException {

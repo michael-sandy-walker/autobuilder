@@ -23,6 +23,7 @@ public class AutobuilderController {
 
     private final AutobuilderService autobuilderService;
     private final com.walpro.autobuilder.client.LlmUsageTracker llmUsageTracker;
+    private final com.walpro.autobuilder.capability.adapter.LegacyProjectKernel projectKernel;
 
     /**
      * T4-DQ: optional — the loop can already back out of its own bad path, but until this there
@@ -266,6 +267,11 @@ public class AutobuilderController {
         AutobuilderStatusResponse body = maybeContext
                 .map(AutobuilderStatusResponse::from)
                 .orElseGet(AutobuilderStatusResponse::empty);
+        try {
+            body.setJournalRevision(projectKernel.committedRevision());
+        } catch (java.io.IOException | RuntimeException e) {
+            log.debug("status: the project journal could not be read: {}", e.toString());
+        }
         return ResponseEntity.ok(body);
     }
     

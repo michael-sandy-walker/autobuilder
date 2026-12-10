@@ -220,6 +220,7 @@ class LegacyJournalAcceptanceTest {
 
         assertThat(restarted).containsOnlyKeys("cycle").isEqualTo(before);
         assertThat(restarted.get("cycle").mutation()).isEqualTo(id);
+        assertThat(restarted.get("cycle").plannerGoalId()).as("the planner's id, from the journal's goal sources").isEqualTo("root");
         assertThat(restarted.get("cycle").writes()).containsExactly(Map.entry("Ledger.txt", "candidate"));
         assertThat(legacyKernel(fixture.files()).open("root", "Objective").mutations().get(id).status())
                 .isEqualTo(MutationStatus.ACCEPTED);

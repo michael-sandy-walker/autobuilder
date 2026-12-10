@@ -15,7 +15,6 @@ import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalKindClassifier;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
 import com.walpro.autobuilder.observability.behaviour.BehaviourEvent;
 import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
 
@@ -412,15 +411,12 @@ public final class FrozenCycleObserver {
                     && ctx.mutationState() == com.walpro.autobuilder.model.MutationAcceptanceState.ACCEPTED;
         });
 
-        OrchestrationSnapshotService snapshots =
-                mock(OrchestrationSnapshotService.class, withSettings().lenient());
-
         GoalKindClassifier classifier = mock(GoalKindClassifier.class, withSettings().lenient());
         lenient().when(classifier.classify(any(GoalEntity.class))).thenReturn(world.classifiedKind());
         lenient().when(classifier.classify(anyString())).thenReturn(world.classifiedKind());
 
         ExecutionEligibilityExplainer explainer =
-                new ExecutionEligibilityExplainer(variants, snapshots, goals, classifier);
+                new ExecutionEligibilityExplainer(variants, goals, classifier);
 
         BuildBlockGate gate = mock(BuildBlockGate.class, withSettings().lenient());
         lenient().when(gate.isActive(any())).thenReturn(world.buildBlockActive());

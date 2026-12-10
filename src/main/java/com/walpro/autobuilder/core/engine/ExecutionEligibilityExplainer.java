@@ -10,8 +10,6 @@ import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalKindClassifier;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.graph.core.OrchestrationSnapshot;
-import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +31,6 @@ public class ExecutionEligibilityExplainer {
     public static final int EVALUATOR_REPEAT_RETRY_CAP = 3;
 
     private final FileVariantCollector fileVariantCollector;
-    private final OrchestrationSnapshotService orchestrationSnapshotService;
 
     private final GoalPlannerService goalPlannerService;
     private final GoalKindClassifier kindClassifier;
@@ -60,7 +57,6 @@ public class ExecutionEligibilityExplainer {
             return blockers;
         }
 
-        OrchestrationSnapshot snapshot = safeFetchSnapshot(ctx);
 
         // Role-signal expectations
         switch (role == null ? "" : role.toLowerCase()) {
@@ -87,21 +83,11 @@ public class ExecutionEligibilityExplainer {
                     return blockers;
                 }
 
-                if (isAcceptedNotMergedAttempt(snapshot)) {
-                    // Only block evolution when there are ACCEPTED variants actually pending
-                    // merge on disk. If the filesystem shows no such variants, the graph state
-                    // is stale/phantom (e.g. the attempt ID was reused across subgoals, or merge
-                    // already consumed all variants from a prior cycle). Allow evolution to proceed
-                    // so the system can produce a new mutation and self-correct.
-                    boolean hasVariants = false;
-                    try {
-                        hasVariants = fileVariantCollector.hasAnyVariant(ctx);
-                    } catch (Exception ignored) {
-                        log.debug("hasAnyVariant check failed during evolution eligibility: {}", ignored.getMessage());
-                    }
-                    if (hasVariants) {
-                        blockers.add("latest evaluation already ACCEPTED, but merge still pending");
-                    }
+                // T4-MK: merge's turn comes before a new evolution of the same subgoal while the journal holds an
+                // accepted candidate for it that no merge integrated. The journal is the source of that fact; the graph
+                // snapshot this used to ask is a view of it.
+                if (fileVariantCollector.hasPendingFor(ctx, ctx.currentSubGoalId())) {
+                    blockers.add("an accepted candidate for this subgoal is still waiting for merge");
                 }
                 return blockers;
             }
@@ -259,61 +245,6 @@ public class ExecutionEligibilityExplainer {
 
     public boolean canExecute(String role, CycleContextData ctx) {
         return explainBlockers(role, ctx).isEmpty();
-    }
-
-    public boolean isAcceptedNotMergedAttempt(OrchestrationSnapshot snapshot) {
-        if (snapshot == null) return false;
-
-        try {
-            // Require that evolution actually ran under this attempt. Without a corresponding
-            // evolution, an ACCEPTED evaluation is a phantom state (e.g. a meta-step re-evaluation
-            // of a stale diff) and must not block the next evolution attempt.
-            // T1-HI: an evolution that answered #NoDiff (status NO_DIFF) still counts here, deliberately. Its ACCEPTED
-            // evaluation is a real verdict on the current output, not a phantom of a stale diff, and the block below
-            // also needs ACCEPTED variants on disk -- which a #NoDiff never writes, so any found belong to an earlier
-            // attempt of this subgoal and are merge's to take before a new evolution. Measured 2026-11-26: 443 attempts
-            // end on a #NoDiff with an ACCEPTED evaluation and no merge; not counting it would let evolution run over
-            // such variants.
-            boolean evolved = snapshot.lastEvolution() != null;
-
-            boolean accepted = snapshot.lastEvaluation() != null
-                    && "ACCEPTED".equalsIgnoreCase(snapshot.lastEvaluation().status());
-
-            boolean merged = (snapshot.lastMerge() != null)
-                    || Boolean.TRUE.equals(snapshot.mergedViaGraph());
-
-            return evolved && accepted && !merged;
-        } catch (Exception ignored) {
-            // fail open: do not block if graph lookup fails
-            log.debug("isAcceptedNotMergedAttempt lookup failed: {}", ignored.getMessage());
-            return false;
-        }
-    }
-
-    private OrchestrationSnapshot safeFetchSnapshot(CycleContextData ctx) {
-        if (ctx == null) return null;
-
-        String goalId = ctx.currentGoalId();
-        String subGoalId = ctx.currentSubGoalId();
-        String attemptId = ctx.lastAttemptId();
-
-        if ((goalId == null || goalId.isBlank()) && (subGoalId == null || subGoalId.isBlank())) {
-            return null;
-        }
-
-        // Use the current attempt's scoped snapshot to avoid cross-subgoal leakage:
-        // fetchLatestSnapshot resolves the latest Action across (scopeGoalId OR rootGoalId),
-        // which after subgoal promotion can return an attempt from the previous subgoal,
-        // causing isAcceptedNotMergedAttempt to block evolution on the new subgoal.
-        if (attemptId == null || attemptId.isBlank()) {
-            return null;
-        }
-
-        try {
-            return orchestrationSnapshotService.fetchSnapshot(goalId, subGoalId, attemptId, 10);
-        } catch (Exception ignored) {
-            return null; // fail open
-        }
     }
 
     public boolean needsInitialRootDecomposition(CycleContextData ctx) {

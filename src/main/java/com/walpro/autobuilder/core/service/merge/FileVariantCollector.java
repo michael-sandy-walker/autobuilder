@@ -43,4 +43,10 @@ public class FileVariantCollector {
     public boolean hasAnyVariant(CycleContextData context) {
         return !journalCandidates(context).isEmpty();
     }
+
+    /** T4-MK: whether the journal holds an accepted candidate made for {@code plannerGoalId} that no merge integrated. */
+    public boolean hasPendingFor(CycleContextData context, String plannerGoalId) {
+        return plannerGoalId != null
+                && journalCandidates(context).values().stream().anyMatch(p -> plannerGoalId.equals(p.plannerGoalId()));
+    }
 }

@@ -266,7 +266,7 @@ class CycleExecutorTest {
     private void journalHoldsACandidate() {
         var collector = mock(com.walpro.autobuilder.core.service.merge.FileVariantCollector.class);
         var pending = new com.walpro.autobuilder.capability.adapter.LegacyJournalContributors.Pending(
-                com.walpro.autobuilder.kernel.domain.mutation.MutationId.random(), null,
+                com.walpro.autobuilder.kernel.domain.mutation.MutationId.random(), null, null,
                 java.util.Map.of("Ledger.txt", "journal content"), java.util.Set.of());
         when(collector.journalCandidates(any())).thenReturn(java.util.Map.of("cycle-1", pending));
         org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "journalVariants", collector);
@@ -278,7 +278,7 @@ class CycleExecutorTest {
         stubIdentityPipeline();
         var collector = mock(com.walpro.autobuilder.core.service.merge.FileVariantCollector.class);
         var carried = new com.walpro.autobuilder.capability.adapter.LegacyJournalContributors.Pending(
-                com.walpro.autobuilder.kernel.domain.mutation.MutationId.random(), null,
+                com.walpro.autobuilder.kernel.domain.mutation.MutationId.random(), null, null,
                 java.util.Map.of("Ledger.txt", "journal content"), java.util.Set.of());
         when(collector.journalCandidates(any())).thenReturn(java.util.Map.of("previous-cycle", carried));
         org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "journalVariants", collector);

@@ -102,7 +102,7 @@ public final class LegacyJournalContributors {
                 Pending entry;
                 try {
                     var scope = SubgoalMetadata.of(mutation.goalId().value().toString(), goal.get().specification().objective());
-                    entry = loadPending(output, state, store, mutation, observed, scope);
+                    entry = loadPending(output, state, store, mutation, observed, scope, view.goalSources().get(mutation.goalId()));
                 } catch (IOException | UncheckedIOException | IllegalArgumentException e) {
                     log.warn("Skipping unreadable journal proposal {}: {}", mutation.id(), e.toString());
                     continue;
@@ -117,7 +117,8 @@ public final class LegacyJournalContributors {
     }
 
     private Pending loadPending(Path output, KernelSnapshot state, ArtifactStore store, Mutation mutation,
-                                MutationEvaluationObserved observed, SubgoalMetadata scope) throws IOException {
+                                MutationEvaluationObserved observed, SubgoalMetadata scope, String plannerGoalId)
+            throws IOException {
         var writes = new LinkedHashMap<String, String>();
         var deletes = new java.util.LinkedHashSet<String>();
         for (var change : mutation.changes()) {
@@ -151,7 +152,7 @@ public final class LegacyJournalContributors {
                 }
             }
         }
-        return new Pending(mutation.id(), scope, Map.copyOf(writes), Set.copyOf(deletes));
+        return new Pending(mutation.id(), scope, plannerGoalId, Map.copyOf(writes), Set.copyOf(deletes));
     }
 
     /** A journal candidate is retired after this many merge attempts that left it unpublished. */
@@ -213,7 +214,9 @@ public final class LegacyJournalContributors {
         }
     }
 
-    public record Pending(MutationId mutation, SubgoalMetadata goal, Map<String, String> writes, Set<String> deletions) {}
+    /** @param plannerGoalId the planner's id of the goal the candidate was made for (T4-MK); null when unknown */
+    public record Pending(MutationId mutation, SubgoalMetadata goal, String plannerGoalId, Map<String, String> writes,
+                          Set<String> deletions) {}
 
     private boolean matches(LegacyMergeObserver.Staged staged, LegacyMergeObserver.Manifest manifest,
                             MutationEvaluationObserved observed, LegacyMergeObserver.Contribution actual) {

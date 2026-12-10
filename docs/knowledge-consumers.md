@@ -15,7 +15,6 @@ or ADVISORY (informs a prompt). A dash means the read declares nothing.
 
 | Consumer | Reads | Store | Span · use |
 |---|---|---|---|
-| `ExecutionEligibilityExplainer.isAcceptedNotMergedAttempt` | `lastEvaluation`, `lastEvolution`, `lastMerge`, `mergedViaGraph` from the orchestration snapshot -- blocks a new evolution while an accepted attempt is unmerged (fails open on a graph error) | Neo4j | — |
 | `AutobuilderService` (same-fingerprint closure of a criteria-less subgoal) | the latest anchored score and its `attemptRunId`, from the orchestration snapshot; only this run's evidence may promote | Neo4j | — |
 | `CriteriaVerificationService` | `findCriterionResults` | Neo4j | ALL_LINEAGES · BINDING |
 | `PlannerRepetitionHeuristic` | `findRecentPlannerActions` | Neo4j | RUN · BINDING |
@@ -30,10 +29,11 @@ or ADVISORY (informs a prompt). A dash means the read declares nothing.
 | `GoalPlannerService` | `findAll`, `getState` -- only when GoalStack is gone (T4-MJ) | Neo4j | LINEAGE · BINDING |
 | `PurposeService` | inputs and their events -- only when `meta/inputs.json` is gone | Neo4j | — |
 
-The first row decides whether evolution may run from the graph, which T4-MJ made a view: the journal itself holds
-the accepted, unintegrated candidates (`LegacyJournalContributors.pending`). (The run-control counters
-`AutobuilderService` restores -- `consecutiveStagnatingCycles` and the rest -- come from its checkpoint state, not
-the graph; a first, generated pass of this map confused the two.)
+Moved off the graph (T4-MK step 2): whether evolution may run while an accepted candidate waits for merge was
+decided from the orchestration snapshot (`ExecutionEligibilityExplainer.isAcceptedNotMergedAttempt`); it now asks the
+journal, which holds the accepted, unintegrated candidates (`FileVariantCollector.hasPendingFor`). The run-control
+counters `AutobuilderService` restores (`consecutiveStagnatingCycles` and the rest) come from its checkpoint state,
+not the graph; a first, generated pass of this map confused the two.
 
 ## 2. Knowledge derived from the project tree (in-process)
 

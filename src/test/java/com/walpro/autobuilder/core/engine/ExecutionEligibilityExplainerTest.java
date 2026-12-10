@@ -17,9 +17,7 @@ import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalKindClassifier;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.graph.core.OrchestrationSnapshot;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshot.ActionRecord;
-import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
 import com.walpro.autobuilder.model.GoalProgressState;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,7 +29,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class ExecutionEligibilityExplainerTest {
 
     @Mock FileVariantCollector fileVariantCollector;
-    @Mock OrchestrationSnapshotService orchestrationSnapshotService;
     @Mock GoalPlannerService goalPlannerService;
     @Mock GoalKindClassifier kindClassifier;
 
@@ -41,7 +38,6 @@ class ExecutionEligibilityExplainerTest {
     void setup() {
         explainer = new ExecutionEligibilityExplainer(
                 fileVariantCollector,
-                orchestrationSnapshotService,
                 goalPlannerService,
                 kindClassifier
         );
@@ -91,135 +87,38 @@ class ExecutionEligibilityExplainerTest {
                 .contains("missing subgoal");
     }
 
-    @Test
-    void evolution_acceptedNotMerged_blocks() {
+    private CycleContextData evolutionReadyOn(String subGoalId) {
         CycleContextData ctx = mock(CycleContextData.class);
-
-        String subGoalId = "sg1";
-        GoalEntity currentSubGoalEntity = mock(GoalEntity.class);
-        when(currentSubGoalEntity.getId()).thenReturn(subGoalId);
-        when(goalPlannerService.getCurrentSubGoal()).thenReturn(currentSubGoalEntity);
-
-        // Make safeFetchSnapshot run
-        when(ctx.currentGoalId()).thenReturn("g1");
+        GoalEntity current = mock(GoalEntity.class);
+        when(current.getId()).thenReturn(subGoalId);
+        when(goalPlannerService.getCurrentSubGoal()).thenReturn(current);
         when(ctx.currentSubGoalId()).thenReturn(subGoalId);
-        when(ctx.lastAttemptId()).thenReturn("attempt-1");
-
-        OrchestrationSnapshot snap = mock(OrchestrationSnapshot.class);
-        when(orchestrationSnapshotService.fetchSnapshot("g1", subGoalId, "attempt-1", 10)).thenReturn(snap);
-
         when(ctx.hasWindowAtLeast(eq("evolution"), anyDouble())).thenReturn(true);
-        when(ctx.currentSubGoalId()).thenReturn("sg1"); // required by evolution gate
+        return ctx;
+    }
 
-        ActionRecord ev = mock(ActionRecord.class);
-        when(ev.status()).thenReturn("ACCEPTED");
-        when(snap.lastEvaluation()).thenReturn(ev);
-
-        // Evolution DID happen under this attempt — this is a genuine accepted-not-merged state.
-        ActionRecord evo = mock(ActionRecord.class);
-        when(snap.lastEvolution()).thenReturn(evo);
-
-        when(snap.lastMerge()).thenReturn(null);
-        when(snap.mergedViaGraph()).thenReturn(Boolean.FALSE);
-
-        // Confirm there are ACCEPTED variants on disk — makes the blocker genuine (not phantom).
-        try {
-            when(fileVariantCollector.hasAnyVariant(ctx)).thenReturn(true);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+    @Test
+    void evolution_waitsWhileTheJournalHoldsAnAcceptedCandidateForThisSubgoal() {
+        // T4-MK: the journal is the source of "accepted, not yet integrated"; merge's turn comes first.
+        CycleContextData ctx = evolutionReadyOn("sg1");
+        when(fileVariantCollector.hasPendingFor(ctx, "sg1")).thenReturn(true);
 
         assertThat(explainer.canExecute("evolution", ctx)).isFalse();
         assertThat(explainer.explainBlockers("evolution", ctx))
-                .contains("latest evaluation already ACCEPTED, but merge still pending");
+                .contains("an accepted candidate for this subgoal is still waiting for merge");
     }
 
     @Test
-    void evolution_acceptedAfterANoDiffAnswer_withVariantsPending_stillBlocks() {
-        // T1-HI: a #NoDiff answer is recorded NO_DIFF, and this gate keeps counting it as the attempt's evolution on
-        // purpose -- the variants on disk come from an earlier attempt and are merge's to take first.
-        CycleContextData ctx = mock(CycleContextData.class);
-        GoalEntity currentSubGoalEntity = mock(GoalEntity.class);
-        when(currentSubGoalEntity.getId()).thenReturn("sg1");
-        when(goalPlannerService.getCurrentSubGoal()).thenReturn(currentSubGoalEntity);
-        when(ctx.currentGoalId()).thenReturn("g1");
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-        when(ctx.lastAttemptId()).thenReturn("attempt-1");
-        when(ctx.hasWindowAtLeast(eq("evolution"), anyDouble())).thenReturn(true);
-
-        OrchestrationSnapshot snap = mock(OrchestrationSnapshot.class);
-        when(orchestrationSnapshotService.fetchSnapshot("g1", "sg1", "attempt-1", 10)).thenReturn(snap);
-        when(snap.lastEvaluation()).thenReturn(new ActionRecord("ev", "evaluation", "ACCEPTED", "c", "attempt-1", "t2", Map.of()));
-        when(snap.lastEvolution()).thenReturn(new ActionRecord("evo", "evolution", "NO_DIFF", "c", "attempt-1", "t1", Map.of()));
-        when(snap.lastMerge()).thenReturn(null);
-        when(snap.mergedViaGraph()).thenReturn(Boolean.FALSE);
-        try {
-            when(fileVariantCollector.hasAnyVariant(ctx)).thenReturn(true);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-
-        assertThat(explainer.explainBlockers("evolution", ctx))
-                .contains("latest evaluation already ACCEPTED, but merge still pending");
-    }
-
-    @Test
-    void evolution_acceptedWithoutEvolution_doesNotBlock() {
-        // A meta-step evaluation can record ACCEPTED under an attempt that has no corresponding
-        // evolution. This phantom state must not block the next evolution attempt.
-        CycleContextData ctx = mock(CycleContextData.class);
-
-        String subGoalId = "sg1";
-        GoalEntity currentSubGoalEntity = mock(GoalEntity.class);
-        when(currentSubGoalEntity.getId()).thenReturn(subGoalId);
-        when(goalPlannerService.getCurrentSubGoal()).thenReturn(currentSubGoalEntity);
-
-        when(ctx.currentGoalId()).thenReturn("g1");
-        when(ctx.currentSubGoalId()).thenReturn(subGoalId);
-        when(ctx.lastAttemptId()).thenReturn("attempt-1");
-
-        OrchestrationSnapshot snap = mock(OrchestrationSnapshot.class);
-        when(orchestrationSnapshotService.fetchSnapshot("g1", subGoalId, "attempt-1", 10)).thenReturn(snap);
-
-        when(ctx.hasWindowAtLeast(eq("evolution"), anyDouble())).thenReturn(true);
-
-        ActionRecord ev = mock(ActionRecord.class);
-        when(ev.status()).thenReturn("ACCEPTED");
-        when(snap.lastEvaluation()).thenReturn(ev);
-
-        // No evolution under this attempt — phantom accepted state.
-        when(snap.lastEvolution()).thenReturn(null);
-        when(snap.lastMerge()).thenReturn(null);
-        when(snap.mergedViaGraph()).thenReturn(Boolean.FALSE);
+    void evolution_isNotHeldByACandidateWaitingForAnotherSubgoal() {
+        CycleContextData ctx = evolutionReadyOn("sg2");
+        when(fileVariantCollector.hasPendingFor(ctx, "sg2")).thenReturn(false);
 
         assertThat(explainer.canExecute("evolution", ctx)).isTrue();
-        assertThat(explainer.explainBlockers("evolution", ctx)).isEmpty();
     }
 
     @Test
     void evolution_ok_true() {
-        CycleContextData ctx = mock(CycleContextData.class);
-
-        String subGoalId = "sg1";
-        GoalEntity currentSubGoalEntity = mock(GoalEntity.class);
-        when(currentSubGoalEntity.getId()).thenReturn(subGoalId);
-        when(goalPlannerService.getCurrentSubGoal()).thenReturn(currentSubGoalEntity);
-
-        when(ctx.currentGoalId()).thenReturn("g1");
-        when(ctx.currentSubGoalId()).thenReturn(subGoalId);
-        when(ctx.lastAttemptId()).thenReturn("attempt-1");
-
-        OrchestrationSnapshot snap = mock(OrchestrationSnapshot.class);
-        when(orchestrationSnapshotService.fetchSnapshot("g1", subGoalId, "attempt-1", 10)).thenReturn(snap);
-
-        when(ctx.hasWindowAtLeast(eq("evolution"), anyDouble())).thenReturn(true);
-
-        ActionRecord ev = mock(ActionRecord.class);
-        when(ev.status()).thenReturn("REJECTED");
-        when(snap.lastEvaluation()).thenReturn(ev);
-
-        when(snap.lastMerge()).thenReturn(null);
-        when(snap.mergedViaGraph()).thenReturn(Boolean.FALSE);
+        CycleContextData ctx = evolutionReadyOn("sg1");
 
         assertThat(explainer.explainBlockers("evolution", ctx)).isEmpty();
         assertThat(explainer.canExecute("evolution", ctx)).isTrue();
@@ -444,57 +343,6 @@ class ExecutionEligibilityExplainerTest {
     }
 
     @Test
-    void evolution_acceptedAndMergedViaGraph_allows() {
-        CycleContextData ctx = mock(CycleContextData.class);
-
-        String subgoalId = "sg1";
-        GoalEntity currentSubGoalEntity = mock(GoalEntity.class);
-        when(currentSubGoalEntity.getId()).thenReturn(subgoalId);
-        when(goalPlannerService.getCurrentSubGoal()).thenReturn(currentSubGoalEntity);
-
-        when(ctx.currentGoalId()).thenReturn("g1");
-        when(ctx.currentSubGoalId()).thenReturn(subgoalId);
-        when(ctx.lastAttemptId()).thenReturn("attempt-1");
-
-        OrchestrationSnapshot snap = mock(OrchestrationSnapshot.class);
-        when(orchestrationSnapshotService.fetchSnapshot("g1", subgoalId, "attempt-1", 10)).thenReturn(snap);
-
-        when(ctx.hasWindowAtLeast(eq("evolution"), anyDouble())).thenReturn(true);
-
-        ActionRecord ev = mock(ActionRecord.class);
-        when(ev.status()).thenReturn("ACCEPTED");
-        when(snap.lastEvaluation()).thenReturn(ev);
-
-        when(snap.lastMerge()).thenReturn(null);
-        when(snap.mergedViaGraph()).thenReturn(Boolean.TRUE);
-
-        assertThat(explainer.explainBlockers("evolution", ctx)).isEmpty();
-        assertThat(explainer.canExecute("evolution", ctx)).isTrue();
-    }
-
-    @Test
-    void evolution_snapshotFetchThrows_failsOpen_allows() {
-        CycleContextData ctx = mock(CycleContextData.class);
-
-        String subgoalId = "sg1";
-        GoalEntity currentSubGoalEntity = mock(GoalEntity.class);
-        when(currentSubGoalEntity.getId()).thenReturn(subgoalId);
-        when(goalPlannerService.getCurrentSubGoal()).thenReturn(currentSubGoalEntity);
-
-        when(ctx.currentGoalId()).thenReturn("g1");
-        when(ctx.currentSubGoalId()).thenReturn(subgoalId);
-        when(ctx.lastAttemptId()).thenReturn("attempt-1");
-
-        when(orchestrationSnapshotService.fetchSnapshot("g1", subgoalId, "attempt-1", 10))
-                .thenThrow(new RuntimeException("db down"));
-
-        when(ctx.hasWindowAtLeast(eq("evolution"), anyDouble())).thenReturn(true);
-
-        assertThat(explainer.explainBlockers("evolution", ctx)).isEmpty();
-        assertThat(explainer.canExecute("evolution", ctx)).isTrue();
-    }
-
-    @Test
     void merge_variantCollectorThrows_doesNotThrow_butBlocksMissingVariant() throws Exception {
         CycleContextData ctx = mock(CycleContextData.class);
         when(ctx.hasWindow("merge")).thenReturn(true);
@@ -625,77 +473,6 @@ class ExecutionEligibilityExplainerTest {
         when(root.getMetadata()).thenReturn(Map.of());
 
         assertThat(explainer.needsInitialRootDecomposition(ctx)).isTrue();
-    }
-
-    @Test
-    void evolution_snapshotNull_failsOpen_allows() {
-        CycleContextData ctx = mock(CycleContextData.class);
-
-        GoalEntity sg = mock(GoalEntity.class);
-        when(sg.getId()).thenReturn("sg1");
-        when(goalPlannerService.getCurrentSubGoal()).thenReturn(sg);
-
-        when(ctx.currentGoalId()).thenReturn("g1");
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-        when(ctx.lastAttemptId()).thenReturn("attempt-1");
-        when(ctx.hasWindowAtLeast(eq("evolution"), anyDouble())).thenReturn(true);
-
-        when(orchestrationSnapshotService.fetchSnapshot("g1", "sg1", "attempt-1", 10)).thenReturn(null);
-
-        assertThat(explainer.explainBlockers("evolution", ctx)).isEmpty();
-        assertThat(explainer.canExecute("evolution", ctx)).isTrue();
-    }
-
-    @Test
-    void evolution_lastEvaluationNull_allows() {
-        CycleContextData ctx = mock(CycleContextData.class);
-
-        GoalEntity sg = mock(GoalEntity.class);
-        when(sg.getId()).thenReturn("sg1");
-        when(goalPlannerService.getCurrentSubGoal()).thenReturn(sg);
-
-        when(ctx.currentGoalId()).thenReturn("g1");
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-        when(ctx.lastAttemptId()).thenReturn("attempt-1");
-        when(ctx.hasWindowAtLeast(eq("evolution"), anyDouble())).thenReturn(true);
-
-        OrchestrationSnapshot snap = mock(OrchestrationSnapshot.class);
-        when(orchestrationSnapshotService.fetchSnapshot("g1", "sg1", "attempt-1", 10)).thenReturn(snap);
-
-        when(snap.lastEvaluation()).thenReturn(null);
-        when(snap.lastMerge()).thenReturn(null);
-        when(snap.mergedViaGraph()).thenReturn(Boolean.FALSE);
-
-        assertThat(explainer.explainBlockers("evolution", ctx)).isEmpty();
-        assertThat(explainer.canExecute("evolution", ctx)).isTrue();
-    }
-
-    @Test
-    void evolution_acceptedAndLastMergePresent_allows() {
-        CycleContextData ctx = mock(CycleContextData.class);
-
-        GoalEntity sg = mock(GoalEntity.class);
-        when(sg.getId()).thenReturn("sg1");
-        when(goalPlannerService.getCurrentSubGoal()).thenReturn(sg);
-
-        when(ctx.currentGoalId()).thenReturn("g1");
-        when(ctx.currentSubGoalId()).thenReturn("sg1");
-        when(ctx.lastAttemptId()).thenReturn("attempt-1");
-        when(ctx.hasWindowAtLeast(eq("evolution"), anyDouble())).thenReturn(true);
-
-        OrchestrationSnapshot snap = mock(OrchestrationSnapshot.class);
-        when(orchestrationSnapshotService.fetchSnapshot("g1", "sg1", "attempt-1", 10)).thenReturn(snap);
-
-        ActionRecord ev = mock(ActionRecord.class);
-        when(ev.status()).thenReturn("ACCEPTED");
-        when(snap.lastEvaluation()).thenReturn(ev);
-
-        // merged observations via lastMerge object
-        ActionRecord mergeEv = mock(ActionRecord.class);
-        when(snap.lastMerge()).thenReturn(mergeEv);
-
-        assertThat(explainer.explainBlockers("evolution", ctx)).isEmpty();
-        assertThat(explainer.canExecute("evolution", ctx)).isTrue();
     }
 
     @Test

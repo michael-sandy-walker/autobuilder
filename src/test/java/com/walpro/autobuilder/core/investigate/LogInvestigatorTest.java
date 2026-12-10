@@ -93,6 +93,26 @@ class LogInvestigatorTest {
         assertThat(result.steps().get(0).result()).contains("Store.java");
     }
 
+    /** T4-MK: an answer says what it was read from, so a reader can tell whether two answers read the same tree. */
+    @Test
+    void anAnswerNamesTheTreeItReadByDigestAndEachLogByLength(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tree)
+            throws Exception {
+        java.nio.file.Files.writeString(tree.resolve("Store.java"), "class Store { long nextId; }\n");
+        replies("#Answer\nids come from nextId", "#Answer\nids come from nextId", "#Answer\nids come from a sequence");
+        var investigator = new LogInvestigator(llm);
+
+        var first = investigator.investigate("How are ids given?", Map.of("app.log", LOG), tree, 3, null);
+        var same = investigator.investigate("How are ids given?", Map.of("app.log", LOG), tree, 3, null);
+        java.nio.file.Files.writeString(tree.resolve("Store.java"), "class Store { Sequence ids; }\n");
+        var changed = investigator.investigate("How are ids given?", Map.of("app.log", LOG), tree, 3, null);
+
+        assertThat(first.source()).contains("the project's files as they are now (1 files, digest ")
+                .contains("app.log (5 lines)");
+        assertThat(same.source()).isEqualTo(first.source());
+        assertThat(changed.source()).isNotEqualTo(first.source());
+        assertThat(new LogInvestigator(llm).investigate("q", Map.of(), null, 1, null).source()).isNull();
+    }
+
     @Test
     void probesRunOut_thenOneLastCallAsksForTheAnswer() {
         replies("#Probe count app.log alpha", "#Probe count app.log beta", "#Answer\nalpha and beta once each");

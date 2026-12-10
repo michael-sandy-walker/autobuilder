@@ -104,6 +104,7 @@ public class LogConsultation {
                 : "The log search did not find an answer to this question.";
         return "--- ANSWER FROM THIS RUN'S LOG ---\n"
                 + "Question: " + question + "\n"
+                + (inv.source() == null ? "" : "Read: " + inv.source() + "\n")
                 + "Answer (found by searching the log and the project's files; line numbers are theirs):\n" + body + "\n"
                 + "--- END ANSWER ---\n\n"
                 + "Now reply with your change, in the required format.";

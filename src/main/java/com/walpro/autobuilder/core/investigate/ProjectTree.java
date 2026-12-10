@@ -25,6 +25,7 @@ final class ProjectTree {
 
     private final Path root;
     private List<Path> files;
+    private String digest;
 
     ProjectTree(Path root) {
         this.root = root.toAbsolutePath().normalize();
@@ -47,6 +48,26 @@ final class ProjectTree {
         }
         files = out;
         return files;
+    }
+
+    /**
+     * T4-MK: what the tree held when it was read -- a digest over each readable file's path and bytes, so two answers
+     * can be told to have read the same tree or not. The first 12 hex characters.
+     */
+    String digest() {
+        if (digest != null) return digest;
+        try {
+            var all = java.security.MessageDigest.getInstance("SHA-256");
+            for (Path relative : files()) {
+                all.update(relative.toString().replace('\\', '/').getBytes(StandardCharsets.UTF_8));
+                all.update((byte) 0);
+                all.update(java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(root.resolve(relative))));
+            }
+            digest = java.util.HexFormat.of().formatHex(all.digest()).substring(0, 12);
+        } catch (IOException | java.security.NoSuchAlgorithmException e) {
+            digest = "unreadable";
+        }
+        return digest;
     }
 
     /** The lines of {@code relative} as it is now, or null when it is not a readable file inside the tree. */

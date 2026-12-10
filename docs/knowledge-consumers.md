@@ -45,7 +45,9 @@ not the graph; a first, generated pass of this map confused the two.
 | `CriteriaVerificationService`, `StructuralTreeRepair`, `AutobuilderService`, the boot gate, the evolution prompt, the ticket investigator, `RequestBodyContractQuery`, `PeerPlacementRelocation`, `MergeRegressionHeuristic` | wiring findings (scan reach, unscanned components, misplaced peers, unregistered injections) -- mostly as prose | `WiringFactsAnalyzer` over the published tree |
 | `ReverseEngineeringService`, `CapabilityImportService` | what an imported project can do | `CapabilityDiscovery` (a model probing the tree) |
 
-None records which revision of the tree it read.
+None records which revision of the tree it read. A typed, sourced findings view was considered in T4-MK step 3 and
+left out: the one finding a gate decides on (scan reach) is already read typed by the boot gate (T4-EH), and no
+other rule waits for a prose finding.
 
 ## 3. The run's own memory (in-process, file-backed)
 
@@ -63,8 +65,10 @@ None records which revision of the tree it read.
 | `ClaimProposer`, `DraftChecker`, `EvidenceReader`, `TicketInvestigator`, `CapabilityDiscovery`, `ReferenceConsultation`, `LogConsultation` | a question about the run's logs and the project's files | `LogInvestigator` |
 | `ProposeStep` | a draft's check and investigation | `DraftChecker`, `TicketInvestigator` |
 
-`LogInvestigator` reads the current project files and the run's logs; an answer does not say which revision or run
-it read (refactoring-plan slice 19).
+`LogInvestigator` reads the project files and the logs it is given. Since T4-MK step 3 every answer carries what it
+read (`Investigation.source`): the files by count and a digest over their paths and bytes, each log by name and length;
+the run-log and reference answers print it as a `Read:` line. An archived run is named by the decision record's run
+and archive stamp, as before.
 
 ## 5. Semantic memory (removed 2026-12-10)
 

@@ -109,8 +109,25 @@ public class LogInvestigator {
     public record Step(String probe, String result) {
     }
 
-    /** The question, every step taken, and the answer; {@code answered} is false when no answer came back. */
-    public record Investigation(String question, List<Step> steps, String answer, boolean answered) {
+    /**
+     * The question, every step taken, and the answer; {@code answered} is false when no answer came back.
+     *
+     * @param source T4-MK: what the answer was read from -- the project's files by digest, and each log by name and
+     *               length; null when nothing was read
+     */
+    public record Investigation(String question, List<Step> steps, String answer, boolean answered, String source) {
+        public Investigation(String question, List<Step> steps, String answer, boolean answered) {
+            this(question, steps, answer, answered, null);
+        }
+    }
+
+    /** T4-MK: what an investigation reads, named so an answer can say where it came from. */
+    static String source(Map<String, List<String>> logs, ProjectTree tree) {
+        List<String> parts = new ArrayList<>();
+        if (tree != null) parts.add("the project's files as they are now (" + tree.files().size() + " files, digest "
+                + tree.digest() + ")");
+        logs.forEach((name, lines) -> parts.add(name + " (" + lines.size() + " lines)"));
+        return parts.isEmpty() ? null : String.join("; ", parts);
     }
 
     /**
@@ -137,18 +154,19 @@ public class LogInvestigator {
         conversation.add(new Message("system", logs.isEmpty() && tree != null ? treeOnlySystem() : system(tree != null)));
         conversation.add(new Message("user", opening(question, logs, tree, probes)));
         List<Step> steps = new ArrayList<>();
+        String source = source(logs, tree);
         try (var scope = LlmCallContext.scope("log-investigator", cycleId)) {
             int objections = 0;
             for (int left = probes; left > 0; left--) {
                 String reply = ask(conversation);
-                if (reply == null) return new Investigation(question, steps, null, false);
+                if (reply == null) return new Investigation(question, steps, null, false, source);
                 conversation.add(new Message("assistant", reply));
                 Matcher answer = ANSWER.matcher(reply);
                 Matcher probe = PROBE.matcher(reply);
                 if (answer.find() && !probe.find()) {
                     String text = answer.group(1).strip();
                     String objection = objections < maxObjections ? answerCheck.apply(text) : null;
-                    if (objection == null) return new Investigation(question, steps, text, true);
+                    if (objection == null) return new Investigation(question, steps, text, true, source);
                     objections++;
                     steps.add(new Step("(answer not accepted)", objection));
                     conversation.add(new Message("user", objection + "\n\n(" + (left - 1)
@@ -172,10 +190,10 @@ public class LogInvestigator {
             while (true) {
                 String last = ask(conversation);
                 Matcher answer = last == null ? null : ANSWER.matcher(last);
-                if (answer == null || !answer.find()) return new Investigation(question, steps, null, false);
+                if (answer == null || !answer.find()) return new Investigation(question, steps, null, false, source);
                 String text = answer.group(1).strip();
                 String objection = objections < maxObjections ? answerCheck.apply(text) : null;
-                if (objection == null) return new Investigation(question, steps, text, true);
+                if (objection == null) return new Investigation(question, steps, text, true, source);
                 objections++;
                 steps.add(new Step("(answer not accepted)", objection));
                 conversation.add(new Message("assistant", last));

@@ -230,6 +230,8 @@ public class ReferenceConsultation {
         String body = inv.answered() ? inv.answer() : "Reading the reference project did not find an answer to this question.";
         return "--- ANSWER FROM THE REFERENCE PROJECT " + r.source() + " ---\n"
                 + "Question: " + question + "\n"
+                + (inv.source() == null ? "" : "Read: " + inv.source().replace("the project's files as they are now",
+                        "its files") + "\n")
                 + "Answer (found by reading its files; paths and line numbers are its own, not this project's):\n" + body + "\n"
                 + "--- END ANSWER ---\n\n"
                 + "Now reply with your change to THIS project, in the required format.";

@@ -64,13 +64,14 @@ class LogConsultationTest {
                     assertThat(logs.get("autobuilder.log")).containsExactly("line one", "line two");
                     return new LogInvestigator.Investigation("what failed in Foo.java?",
                             List.of(new LogInvestigator.Step("#Probe search autobuilder.log Foo", "1 matching lines:")),
-                            "Foo.java failed once (line 2).", true);
+                            "Foo.java failed once (line 2).", true, "autobuilder.log (2 lines)");
                 });
 
         String reply = c.answer("#LogQuestion what failed in Foo.java?", "evolution", "cycle-7", null);
 
         assertThat(reply).contains("Question: what failed in Foo.java?", "Foo.java failed once (line 2).",
                 "Now reply with your change");
+        assertThat(reply).as("T4-MK: the answer names what it was read from").contains("Read: autobuilder.log (2 lines)");
         verify(behaviour).logQuestionAsked(eq("cycle-7"), eq("evolution"), eq("what failed in Foo.java?"),
                 eq(List.of("#Probe search autobuilder.log Foo")), eq(true), eq("Foo.java failed once (line 2)."), anyLong());
     }

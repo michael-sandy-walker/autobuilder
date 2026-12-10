@@ -86,16 +86,27 @@ class AutobuilderServiceTest {
     @Mock
     private com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService criteriaVerificationService;
 
+    @Mock
+    private com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
+
+    @Mock
+    private com.walpro.autobuilder.adapter.LegacyProjectKernel projectKernel;
+
+    @Mock
+    private com.walpro.autobuilder.core.persistence.RunEndReportService endReportService;
+
+    @Mock
+    private com.walpro.autobuilder.core.persistence.PreservedArtifactService preservedService;
+
+    @Mock
+    private com.walpro.autobuilder.core.stuck.StuckLayer stuck;
+
+    /** Constructor injection: each collaborator above by type, null for the rest. */
     @InjectMocks
     private AutobuilderService autobuilderService;
 
     @org.junit.jupiter.api.BeforeEach
     void stubVerificationDefaultEmpty() {
-        // @InjectMocks uses constructor injection and does not also inject the optional
-        // @Setter field — wire it explicitly.
-        autobuilderService.setCriteriaVerificationService(criteriaVerificationService);
-        org.springframework.test.util.ReflectionTestUtils.setField(autobuilderService, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
-        org.springframework.test.util.ReflectionTestUtils.setField(autobuilderService, "projectKernel", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.LegacyProjectKernel.class));
         org.mockito.Mockito.lenient().when(criteriaVerificationService.verifyAndRecord(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(java.util.Map.of());
@@ -1023,8 +1034,6 @@ class AutobuilderServiceTest {
 
     @Test
     void t4eu_aRefusalThatReturnsAfterItsDiagnosisPausesTheRunWithTheRequestAsTheReason() {
-        var stuck = org.mockito.Mockito.mock(com.walpro.autobuilder.core.stuck.StuckLayer.class);
-        org.springframework.test.util.ReflectionTestUtils.setField(autobuilderService, "stuckLayer", stuck);
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
         when(cycleExecutor.runCycle(any())).thenAnswer(inv -> CycleContextData.builder().build());
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -1160,8 +1169,6 @@ class AutobuilderServiceTest {
     void t4cd_endReportWrittenOncePerPauseEpisode_atTheHaltTerminal() {
         // T4-CD slice 2: the pause episode's skip branch writes the end report exactly once,
         // with the episode's own pause reason, after T4-CA preserve.
-        var endReportService = mock(com.walpro.autobuilder.core.persistence.RunEndReportService.class);
-        autobuilderService.setRunEndReportService(endReportService);
         setStoredContext(contextWithResult(CycleResultState.STAGNATING)
                 .withPausedReason("exhaustion-runaway"));
 
@@ -1174,8 +1181,6 @@ class AutobuilderServiceTest {
 
     @Test
     void t4cd_endReportWrittenAtTheFulfilledTerminal() {
-        var endReportService = mock(com.walpro.autobuilder.core.persistence.RunEndReportService.class);
-        autobuilderService.setRunEndReportService(endReportService);
         setStoredContext(contextWithResult(CycleResultState.GOAL_FULFILLED));
 
         autobuilderService.runAutobuilderCycle();
@@ -1192,10 +1197,6 @@ class AutobuilderServiceTest {
         // by a field run (2026-07-24_10-24-15, fulfilled, no artifact_preserved event). Ordering
         // mirrors that branch: preserve BEFORE the end report so the on-disk provenance is this
         // episode's own. The second paused tick must NOT preserve again (one preserve per episode).
-        var preservedService = mock(com.walpro.autobuilder.core.persistence.PreservedArtifactService.class);
-        var endReportService = mock(com.walpro.autobuilder.core.persistence.RunEndReportService.class);
-        autobuilderService.setPreservedArtifactService(preservedService);
-        autobuilderService.setRunEndReportService(endReportService);
         setStoredContext(contextWithResult(CycleResultState.GOAL_FULFILLED));
 
         autobuilderService.runAutobuilderCycle();

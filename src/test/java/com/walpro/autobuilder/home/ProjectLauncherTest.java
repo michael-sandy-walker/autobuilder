@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.home;
 
+import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ConfigurableApplicationContext;
 
@@ -273,21 +274,22 @@ class ProjectLauncherTest {
     }
 
     private static AutobuilderService schedulerOffService() throws Exception {
-        AutobuilderService service = new AutobuilderService(
-                mock(com.walpro.autobuilder.core.lifecycle.SeedCoordinator.class),
-                mock(com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap.class),
-                mock(com.walpro.autobuilder.platform.FileService.class),
-                mock(com.walpro.autobuilder.settings.AutobuilderConfigProperties.class),
-                mock(com.walpro.autobuilder.core.init.SystemResetConfig.class),
-                mock(com.walpro.autobuilder.core.lifecycle.CycleContextCoordinator.class),
-                mock(com.walpro.autobuilder.core.lifecycle.CycleExecutor.class),
-                mock(com.walpro.autobuilder.core.persistence.CyclePersistenceService.class),
-                mock(com.walpro.autobuilder.core.service.CycleLoggingService.class),
-                mock(com.walpro.autobuilder.goal.GoalPlannerService.class),
-                mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class),
-                mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class),
-                mock(com.walpro.autobuilder.goal.GoalConsolidationService.class),
-                mock(com.walpro.autobuilder.platform.RunIdentityService.class));
+        AutobuilderService service = AutobuilderServiceBuilder.service()
+                .with(com.walpro.autobuilder.core.lifecycle.SeedCoordinator.class, mock(com.walpro.autobuilder.core.lifecycle.SeedCoordinator.class))
+                .with(com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap.class, mock(com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap.class))
+                .with(com.walpro.autobuilder.platform.FileService.class, mock(com.walpro.autobuilder.platform.FileService.class))
+                .with(com.walpro.autobuilder.settings.AutobuilderConfigProperties.class, mock(com.walpro.autobuilder.settings.AutobuilderConfigProperties.class))
+                .with(com.walpro.autobuilder.core.init.SystemResetConfig.class, mock(com.walpro.autobuilder.core.init.SystemResetConfig.class))
+                .with(com.walpro.autobuilder.core.lifecycle.CycleContextCoordinator.class, mock(com.walpro.autobuilder.core.lifecycle.CycleContextCoordinator.class))
+                .with(com.walpro.autobuilder.core.lifecycle.CycleExecutor.class, mock(com.walpro.autobuilder.core.lifecycle.CycleExecutor.class))
+                .with(com.walpro.autobuilder.core.persistence.CyclePersistenceService.class, mock(com.walpro.autobuilder.core.persistence.CyclePersistenceService.class))
+                .with(com.walpro.autobuilder.core.service.CycleLoggingService.class, mock(com.walpro.autobuilder.core.service.CycleLoggingService.class))
+                .with(com.walpro.autobuilder.goal.GoalPlannerService.class, mock(com.walpro.autobuilder.goal.GoalPlannerService.class))
+                .with(com.walpro.autobuilder.client.LlmCircuitBreaker.class, mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class))
+                .with(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class, mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class))
+                .with(com.walpro.autobuilder.goal.GoalConsolidationService.class, mock(com.walpro.autobuilder.goal.GoalConsolidationService.class))
+                .with(com.walpro.autobuilder.platform.RunIdentityService.class, mock(com.walpro.autobuilder.platform.RunIdentityService.class))
+                .build();
         java.lang.reflect.Field f = AutobuilderService.class.getDeclaredField("schedulerEnabled");
         f.setAccessible(true);
         f.set(service, false);

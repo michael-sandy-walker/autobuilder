@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
@@ -38,11 +39,12 @@ class AutobuilderServiceCommandTest {
 
     @BeforeEach
     void setUp() {
-        service = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         goals = mock(GoalPlannerService.class);
         files = mock(FileService.class);
-        ReflectionTestUtils.setField(service, "goalPlannerService", goals);
-        ReflectionTestUtils.setField(service, "fileService", files);
+        service = AutobuilderServiceBuilder.service()
+                .with(GoalPlannerService.class, goals)
+                .with(FileService.class, files)
+                .build();
         lock = (ReentrantLock) ReflectionTestUtils.getField(service, "lock");
     }
 

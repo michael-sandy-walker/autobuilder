@@ -171,22 +171,23 @@ class KernelArtifactPublisherTest {
             treeWhenRead.add(CompileProbeWorkspace.inputDigests(live, roles));
             return java.util.Optional.empty();
         });
-        var service = new com.walpro.autobuilder.core.service.AutobuilderService(
-                org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.SeedCoordinator.class),
-                org.mockito.Mockito.mock(com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap.class),
-                files,
-                org.mockito.Mockito.mock(com.walpro.autobuilder.settings.AutobuilderConfigProperties.class),
-                org.mockito.Mockito.mock(com.walpro.autobuilder.core.init.SystemResetConfig.class),
-                contexts,
-                org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.CycleExecutor.class),
-                org.mockito.Mockito.mock(com.walpro.autobuilder.core.persistence.CyclePersistenceService.class),
-                org.mockito.Mockito.mock(com.walpro.autobuilder.core.service.CycleLoggingService.class),
-                goals,
-                org.mockito.Mockito.mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class),
-                org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class),
-                org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalConsolidationService.class),
-                org.mockito.Mockito.mock(com.walpro.autobuilder.platform.RunIdentityService.class));
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", publisher(reopened));
+        var service = com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder.service()
+                .with(com.walpro.autobuilder.core.lifecycle.SeedCoordinator.class, org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.SeedCoordinator.class))
+                .with(com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap.class, org.mockito.Mockito.mock(com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap.class))
+                .with(com.walpro.autobuilder.platform.FileService.class, files)
+                .with(com.walpro.autobuilder.settings.AutobuilderConfigProperties.class, org.mockito.Mockito.mock(com.walpro.autobuilder.settings.AutobuilderConfigProperties.class))
+                .with(com.walpro.autobuilder.core.init.SystemResetConfig.class, org.mockito.Mockito.mock(com.walpro.autobuilder.core.init.SystemResetConfig.class))
+                .with(com.walpro.autobuilder.core.lifecycle.CycleContextCoordinator.class, contexts)
+                .with(com.walpro.autobuilder.core.lifecycle.CycleExecutor.class, org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.CycleExecutor.class))
+                .with(com.walpro.autobuilder.core.persistence.CyclePersistenceService.class, org.mockito.Mockito.mock(com.walpro.autobuilder.core.persistence.CyclePersistenceService.class))
+                .with(com.walpro.autobuilder.core.service.CycleLoggingService.class, org.mockito.Mockito.mock(com.walpro.autobuilder.core.service.CycleLoggingService.class))
+                .with(com.walpro.autobuilder.goal.GoalPlannerService.class, goals)
+                .with(com.walpro.autobuilder.client.LlmCircuitBreaker.class, org.mockito.Mockito.mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class))
+                .with(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class, org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class))
+                .with(com.walpro.autobuilder.goal.GoalConsolidationService.class, org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalConsolidationService.class))
+                .with(com.walpro.autobuilder.platform.RunIdentityService.class, org.mockito.Mockito.mock(com.walpro.autobuilder.platform.RunIdentityService.class))
+                .with(KernelArtifactPublisher.class, publisher(reopened))
+                .build();
 
         service.runRequestedCycle();
 

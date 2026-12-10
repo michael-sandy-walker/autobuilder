@@ -1,12 +1,12 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -40,11 +40,10 @@ class AutobuilderServiceNoDiffEscalationTest {
 
     @BeforeEach
     void setUp() {
-        service = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         injector = mock(BlockerSubgoalInjector.class);
         when(injector.injectNoDiffDisagreementRedirection(any(), anyInt(), any()))
                 .thenReturn(BlockerSubgoalInjector.StructuralDefectEscalation.injected("goal-new"));
-        service.setBlockerSubgoalInjector(injector);
+        service = AutobuilderServiceBuilder.service().with(BlockerSubgoalInjector.class, injector).build();
     }
 
     /**
@@ -100,7 +99,10 @@ class AutobuilderServiceNoDiffEscalationTest {
     void derivedStructuralDifferencesAreHandedOver() {
         var analyzer = mock(com.walpro.autobuilder.structure.WiringFactsAnalyzer.class);
         when(analyzer.peerAnnotationAnomalies(any())).thenReturn(List.of("Thing differs from its peers"));
-        ReflectionTestUtils.setField(service, "wiringFactsAnalyzer", analyzer);
+        service = AutobuilderServiceBuilder.service()
+                .with(BlockerSubgoalInjector.class, injector)
+                .with(com.walpro.autobuilder.structure.WiringFactsAnalyzer.class, analyzer)
+                .build();
         CycleContextData ctx = disagreeing(2).withPreviousOutput(Map.of("A.java", "class A {}"));
 
         service.escalateNoDiffDisagreement(ctx, "sub-1", "criteria-unmet");
@@ -125,7 +127,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("without an injector the streak is still counted — pre-T2-ES behaviour, not a crash")
     void withoutAnInjectorNothingBreaks() {
-        service.setBlockerSubgoalInjector(null);
+        service = AutobuilderServiceBuilder.service().build();
 
         CycleContextData after = service.escalateNoDiffDisagreement(disagreeing(2), "sub-1", "criteria-unmet");
 
@@ -180,10 +182,13 @@ class AutobuilderServiceNoDiffEscalationTest {
     // in 967 recorded cycles — so the field cannot cover it either. These drive the branch.
 
     private AutobuilderService serviceWithPlanner(GoalPlannerService planner) {
-        AutobuilderService s = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
-        ReflectionTestUtils.setField(s, "goalPlannerService", planner);
-        s.setBlockerSubgoalInjector(injector);
-        return s;
+        return withPlanner(planner).build();
+    }
+
+    private AutobuilderServiceBuilder withPlanner(GoalPlannerService planner) {
+        return AutobuilderServiceBuilder.service()
+                .with(GoalPlannerService.class, planner)
+                .with(BlockerSubgoalInjector.class, injector);
     }
 
     /** A cycle whose evolution said #NoDiff, on a subgoal with a criterion banked false. */
@@ -271,14 +276,14 @@ class AutobuilderServiceNoDiffEscalationTest {
 
     private AutobuilderService abstaining(GoalPlannerService planner, java.util.Optional<
             com.walpro.autobuilder.structure.AdoptionManifest.Changes> changes) {
-        AutobuilderService s = serviceWithPlanner(planner);
         var verifier = mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
         when(verifier.verifyAndRecord(any(), anyString())).thenReturn(Map.of());
-        ReflectionTestUtils.setField(s, "criteriaVerificationService", verifier);
         var manifest = mock(com.walpro.autobuilder.structure.AdoptionManifest.class);
         when(manifest.changes()).thenReturn(changes);
-        ReflectionTestUtils.setField(s, "adoptionManifest", manifest);
-        return s;
+        return withPlanner(planner)
+                .with(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class, verifier)
+                .with(com.walpro.autobuilder.structure.AdoptionManifest.class, manifest)
+                .build();
     }
 
     private static CycleContextData noDiffNothingBanked(int streak) {

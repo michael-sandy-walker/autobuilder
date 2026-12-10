@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
 import com.walpro.autobuilder.core.lifecycle.CycleContextCoordinator;
 import com.walpro.autobuilder.run.CycleContextData;
@@ -39,19 +40,18 @@ class ContextFailureBackoffTest {
     @BeforeEach
     void setUp() {
         coordinator = mock(CycleContextCoordinator.class);
-        service = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
-        // By name rather than constructor position: sixteen collaborators, and counting positions
-        // is how a test ends up asserting about the wrong one.
-        ReflectionTestUtils.setField(service, "contextCoordinator", coordinator);
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "projectKernel", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.LegacyProjectKernel.class));
         // Consulted on every tick before the context is prepared; a closed breaker is the
         // uninteresting case here and keeps this test about the backoff and nothing else.
         LlmCircuitBreaker breaker = mock(LlmCircuitBreaker.class);
         when(breaker.isOpen()).thenReturn(false);
-        ReflectionTestUtils.setField(service, "llmCircuitBreaker", breaker);
-        // T4-MC: the cycle boundary asks the goal planner about a stale pointer before the context is prepared.
-        ReflectionTestUtils.setField(service, "goalPlannerService", mock(com.walpro.autobuilder.goal.GoalPlannerService.class));
+        service = AutobuilderServiceBuilder.service()
+                .with(CycleContextCoordinator.class, coordinator)
+                .with(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class, mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class))
+                .with(com.walpro.autobuilder.adapter.LegacyProjectKernel.class, mock(com.walpro.autobuilder.adapter.LegacyProjectKernel.class))
+                .with(LlmCircuitBreaker.class, breaker)
+                // T4-MC: the cycle boundary asks the goal planner about a stale pointer before the context is prepared.
+                .with(com.walpro.autobuilder.goal.GoalPlannerService.class, mock(com.walpro.autobuilder.goal.GoalPlannerService.class))
+                .build();
         ReflectionTestUtils.setField(service, "schedulerEnabled", true);
         now = new AtomicLong(1_000_000L);
         service.setClock(now::get);

@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
 import com.walpro.autobuilder.core.checkpoint.CacheMode;
 import com.walpro.autobuilder.core.checkpoint.RewindService;
 import com.walpro.autobuilder.run.CycleContextData;
@@ -43,10 +44,11 @@ class AutobuilderServiceQueuedRewindTest {
     @BeforeEach
     void setUp() {
         tracker = mock(RootConvergenceTracker.class);
-        service = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
-        ReflectionTestUtils.setField(service, "rootConvergenceTracker", tracker);
         rewinds = mock(RewindService.class);
-        service.setRewindService(rewinds);
+        service = AutobuilderServiceBuilder.service()
+                .with(RootConvergenceTracker.class, tracker)
+                .with(RewindService.class, rewinds)
+                .build();
         ReflectionTestUtils.setField(service, "context",
                 CycleContextData.builder().cycleName("cycle-30").build()
                         .withCycleResultState(CycleResultState.CONTINUE));

@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
 import com.walpro.autobuilder.core.checkpoint.CacheMode;
 import com.walpro.autobuilder.core.checkpoint.RewindPolicy;
 import com.walpro.autobuilder.core.checkpoint.RewindService;
@@ -43,13 +44,16 @@ class AutobuilderServiceRewindWiringTest {
     void setUp() {
         tracker = mock(RootConvergenceTracker.class);
         policy = mock(RewindPolicy.class);
-        service = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
-        // Set by name rather than by constructor position: the constructor takes fourteen
-        // collaborators and counting positions is how a test ends up asserting about the wrong one.
-        ReflectionTestUtils.setField(service, "rootConvergenceTracker", tracker);
-        ReflectionTestUtils.setField(service, "rewindPolicy", policy);
         rewinds = mock(RewindService.class);
-        service.setRewindService(rewinds);
+        service = builder().build();
+    }
+
+    /** The collaborators every test here uses; a test adds or replaces one and builds its own service. */
+    private AutobuilderServiceBuilder builder() {
+        return AutobuilderServiceBuilder.service()
+                .with(RootConvergenceTracker.class, tracker)
+                .with(RewindPolicy.class, policy)
+                .with(RewindService.class, rewinds);
     }
 
     // ---- the operator's rewind: the field defect this test class was widened for ----
@@ -237,7 +241,7 @@ class AutobuilderServiceRewindWiringTest {
     @Test
     @DisplayName("without the policy wired, the tail behaves exactly as it did before T4-DQ")
     void withoutThePolicyNothingHappens() {
-        ReflectionTestUtils.setField(service, "rewindPolicy", null);
+        service = builder().with(RewindPolicy.class, null).build();
         when(tracker.grinding()).thenReturn(true);
 
         assertThat(service.rewindIfGrinding(cycle("cycle-30", null))).isFalse();
@@ -250,7 +254,7 @@ class AutobuilderServiceRewindWiringTest {
         var record = mock(com.walpro.autobuilder.run.checkpoint.CheckpointRecord.class);
         when(record.cycleId()).thenReturn(cycleId);
         when(checkpoints.standing()).thenReturn(java.util.Optional.of(record));
-        ReflectionTestUtils.setField(service, "checkpointService", checkpoints);
+        service = builder().with(com.walpro.autobuilder.core.checkpoint.CheckpointService.class, checkpoints).build();
         return checkpoints;
     }
 
@@ -290,7 +294,7 @@ class AutobuilderServiceRewindWiringTest {
     void continueWithoutAPointChangesNothing() {
         var checkpoints = mock(com.walpro.autobuilder.core.checkpoint.CheckpointService.class);
         when(checkpoints.standing()).thenReturn(java.util.Optional.empty());
-        ReflectionTestUtils.setField(service, "checkpointService", checkpoints);
+        service = builder().with(com.walpro.autobuilder.core.checkpoint.CheckpointService.class, checkpoints).build();
 
         ReflectionTestUtils.invokeMethod(service, "continueProject");
 
@@ -329,7 +333,7 @@ class AutobuilderServiceRewindWiringTest {
         when(planner.purpose()).thenReturn(purpose);
         when(purpose.pendingImports()).thenReturn(List.of(new com.walpro.autobuilder.run.goal.InputEvent("e", "import",
                 "input-2", "reader", null, null, null, null, List.of(), "open", null, "operator", java.time.Instant.now())));
-        ReflectionTestUtils.setField(service, "goalPlannerService", planner);
+        service = builder().with(com.walpro.autobuilder.goal.GoalPlannerService.class, planner).build();
         ReflectionTestUtils.setField(service, "context",
                 cycle("cycle-30", null).withCycleResultState(CycleResultState.GOAL_FULFILLED));
 

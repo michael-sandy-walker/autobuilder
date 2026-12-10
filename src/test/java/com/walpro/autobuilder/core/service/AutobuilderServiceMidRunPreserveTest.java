@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
@@ -16,8 +17,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 class AutobuilderServiceMidRunPreserveTest {
 
     private AutobuilderService serviceWithInterval(int interval) {
-        // 16 collaborators, none of which this arithmetic touches.
-        AutobuilderService s = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        // No collaborator: this arithmetic touches none.
+        AutobuilderService s = AutobuilderServiceBuilder.service().build();
         ReflectionTestUtils.setField(s, "preserveIntervalCycles", interval);
         return s;
     }

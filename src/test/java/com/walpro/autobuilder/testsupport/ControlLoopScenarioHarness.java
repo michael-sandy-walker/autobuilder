@@ -104,28 +104,27 @@ public final class ControlLoopScenarioHarness {
         lenient().when(rootConvergenceTracker.track(any()))
                 .thenAnswer(inv -> inv.getArgument(0));
 
-        AutobuilderService service = new AutobuilderService(
-                mock(SeedCoordinator.class),
-                mock(BuildSystemBootstrap.class),
-                fileService,
-                mock(AutobuilderConfigProperties.class),
-                mock(SystemResetConfig.class),
-                contextCoordinator,
-                cycleExecutor,
-                cyclePersistenceService,
-                mock(CycleLoggingService.class),
-                goalPlannerService,
-                mock(LlmCircuitBreaker.class),
-                rootConvergenceTracker,
-                mock(GoalConsolidationService.class),
-                mock(com.walpro.autobuilder.platform.RunIdentityService.class)
-        );
-        setField(service, "schedulerEnabled", true);
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "projectKernel", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.LegacyProjectKernel.class));
-
         CriteriaVerificationService verifier = mock(CriteriaVerificationService.class);
-        setField(service, "criteriaVerificationService", verifier);
+        AutobuilderService service = AutobuilderServiceBuilder.service()
+                .with(SeedCoordinator.class, mock(SeedCoordinator.class))
+                .with(BuildSystemBootstrap.class, mock(BuildSystemBootstrap.class))
+                .with(FileService.class, fileService)
+                .with(AutobuilderConfigProperties.class, mock(AutobuilderConfigProperties.class))
+                .with(SystemResetConfig.class, mock(SystemResetConfig.class))
+                .with(CycleContextCoordinator.class, contextCoordinator)
+                .with(CycleExecutor.class, cycleExecutor)
+                .with(CyclePersistenceService.class, cyclePersistenceService)
+                .with(CycleLoggingService.class, mock(CycleLoggingService.class))
+                .with(GoalPlannerService.class, goalPlannerService)
+                .with(LlmCircuitBreaker.class, mock(LlmCircuitBreaker.class))
+                .with(RootConvergenceTracker.class, rootConvergenceTracker)
+                .with(GoalConsolidationService.class, mock(GoalConsolidationService.class))
+                .with(com.walpro.autobuilder.platform.RunIdentityService.class, mock(com.walpro.autobuilder.platform.RunIdentityService.class))
+                .with(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class, mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class))
+                .with(com.walpro.autobuilder.adapter.LegacyProjectKernel.class, mock(com.walpro.autobuilder.adapter.LegacyProjectKernel.class))
+                .with(CriteriaVerificationService.class, verifier)
+                .build();
+        setField(service, "schedulerEnabled", true);
 
         return new ControlLoopScenarioHarness(goalPlannerService, verifier, service, cycleExecutor);
     }

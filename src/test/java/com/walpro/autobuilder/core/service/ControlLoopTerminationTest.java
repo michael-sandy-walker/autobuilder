@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
 import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
 import com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap;
@@ -44,24 +45,29 @@ class ControlLoopTerminationTest {
     @Mock private com.walpro.autobuilder.goal.GoalConsolidationService goalConsolidationService;
 
     private AutobuilderService newService() {
-        AutobuilderService service = new AutobuilderService(
-                seedCoordinator,
-                buildSystemBootstrap,
-                fileService,
-                autobuilderConfig,
-                systemResetConfig,
-                contextCoordinator,
-                cycleExecutor,
-                cyclePersistenceService,
-                cycleLoggingService,
-                goalPlannerService,
-                llmCircuitBreaker,
-                rootConvergenceTracker,
-                goalConsolidationService,
-                org.mockito.Mockito.mock(com.walpro.autobuilder.platform.RunIdentityService.class)
-        );
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "projectKernel", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.LegacyProjectKernel.class));
+        return newService(java.util.function.UnaryOperator.identity());
+    }
+
+    /** The service with this test's mocks, plus what {@code extra} adds or replaces. */
+    private AutobuilderService newService(java.util.function.UnaryOperator<AutobuilderServiceBuilder> extra) {
+        AutobuilderService service = extra.apply(AutobuilderServiceBuilder.service()
+                .with(SeedCoordinator.class, seedCoordinator)
+                .with(BuildSystemBootstrap.class, buildSystemBootstrap)
+                .with(FileService.class, fileService)
+                .with(AutobuilderConfigProperties.class, autobuilderConfig)
+                .with(SystemResetConfig.class, systemResetConfig)
+                .with(CycleContextCoordinator.class, contextCoordinator)
+                .with(CycleExecutor.class, cycleExecutor)
+                .with(CyclePersistenceService.class, cyclePersistenceService)
+                .with(CycleLoggingService.class, cycleLoggingService)
+                .with(GoalPlannerService.class, goalPlannerService)
+                .with(LlmCircuitBreaker.class, llmCircuitBreaker)
+                .with(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class, rootConvergenceTracker)
+                .with(com.walpro.autobuilder.goal.GoalConsolidationService.class, goalConsolidationService)
+                .with(com.walpro.autobuilder.platform.RunIdentityService.class, org.mockito.Mockito.mock(com.walpro.autobuilder.platform.RunIdentityService.class))
+                .with(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class, org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class))
+                .with(com.walpro.autobuilder.adapter.LegacyProjectKernel.class, org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.LegacyProjectKernel.class)))
+                .build();
         // The convergence brake is a pass-through unless a test exercises it explicitly.
         lenient().when(rootConvergenceTracker.track(any()))
                 .thenAnswer(inv -> inv.getArgument(0));
@@ -95,9 +101,8 @@ class ControlLoopTerminationTest {
     void runAutobuilderCycle_goalFulfilledPause_emitsSystemPausedOnceOnTheTransition() throws Exception {
         // T5-BF: the happy-path halt must leave a trace in the behaviour stream — exactly one
         // system_paused on the false→true transition, none on subsequent (already-paused) ticks.
-        AutobuilderService service = newService();
         var behaviourLogger = mock(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class);
-        setField(service, "behaviourLogger", behaviourLogger);
+        AutobuilderService service = newService(b -> b.with(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class, behaviourLogger));
 
         CycleContextData fulfilled = CycleContextData.builder()
                 .cycleName("cycle-fulfilled")
@@ -118,9 +123,8 @@ class ControlLoopTerminationTest {
         // limit, runaway guards, user pause…) previously emitted NO behaviour event — the
         // 2026-07-16 afternoon halt was invisible to the cockpit. The skip-branch catch-all
         // emits exactly once per pause episode.
-        AutobuilderService service = newService();
         var behaviourLogger = mock(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class);
-        setField(service, "behaviourLogger", behaviourLogger);
+        AutobuilderService service = newService(b -> b.with(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class, behaviourLogger));
 
         CycleContextData paused = CycleContextData.builder()
                 .cycleName("cycle-halted")
@@ -166,11 +170,11 @@ class ControlLoopTerminationTest {
 
     @Test
     void cycleBoundary_recoversTheJournalAndRepairsThePointerBeforeTheContextIsRead() throws Exception {
-        AutobuilderService service = newService();
         var publisher = mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class);
         var behaviourLogger = mock(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class);
-        setField(service, "kernelPublisher", publisher);
-        setField(service, "behaviourLogger", behaviourLogger);
+        AutobuilderService service = newService(b -> b
+                .with(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class, publisher)
+                .with(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class, behaviourLogger));
         when(publisher.hasJournal()).thenReturn(true);
         when(goalPlannerService.repairCurrentSubGoalIfStale())
                 .thenReturn(new GoalPlannerService.SubGoalRepair("done-goal", "next-goal", "completed"));
@@ -195,12 +199,12 @@ class ControlLoopTerminationTest {
     @Test
     void cycleBoundary_opensTheOptInJournalFromTheLiveRootOnce(@org.junit.jupiter.api.io.TempDir java.nio.file.Path project)
             throws Exception {
-        AutobuilderService service = newService();
         var files = new FileService(project.toString(), new com.fasterxml.jackson.databind.ObjectMapper());
-        setField(service, "projectKernel", new com.walpro.autobuilder.adapter.LegacyProjectKernel(files,
+        var kernel = new com.walpro.autobuilder.adapter.LegacyProjectKernel(files,
                 new com.walpro.autobuilder.build.FileRoleClassifier(new com.walpro.autobuilder.build.BuildToolProbeProperties()),
                 new com.walpro.autobuilder.platform.RunIdentityService(files, new com.fasterxml.jackson.databind.ObjectMapper()),
-                new com.walpro.autobuilder.persistence.ProjectKernelStorage(project)));
+                new com.walpro.autobuilder.persistence.ProjectKernelStorage(project));
+        AutobuilderService service = newService(b -> b.with(com.walpro.autobuilder.adapter.LegacyProjectKernel.class, kernel));
         var root = new com.walpro.autobuilder.run.goal.GoalEntity("goal-root", "Root goal", "system",
                 com.walpro.autobuilder.run.goal.GoalType.GOAL, null);
         when(goalPlannerService.getRootGoal()).thenReturn(root);

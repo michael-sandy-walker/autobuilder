@@ -61,8 +61,8 @@ class StructuralTreeRepairWiringContractTest {
         assertThat(java.lang.reflect.Modifier.isFinal(field(StagedLineageRepair.class, StructuralTreeRepair.class)
                 .getModifiers())).as("a final field is a constructor argument, so the bean cannot exist without it")
                 .isTrue();
-        assertThat(field(AutobuilderService.class, StagedLineageRepair.class).getAnnotation(Autowired.class))
-                .as("the start-of-run pass must ask for the staged lineage repair").isNotNull();
+        assertThat(java.lang.reflect.Modifier.isFinal(field(AutobuilderService.class, StagedLineageRepair.class)
+                .getModifiers())).as("the start-of-run pass takes the staged lineage repair in its constructor").isTrue();
     }
 
     private static Field field(Class<?> owner, Class<?> type) {

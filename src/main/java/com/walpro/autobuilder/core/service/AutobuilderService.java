@@ -35,7 +35,6 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.CycleContextData;
@@ -70,94 +69,65 @@ public class AutobuilderService implements CheckpointableState {
     private final CycleLoggingService cycleLoggingService;
     private final GoalPlannerService goalPlannerService;
 
-    @Setter
-    @Autowired(required = false)
-    private BehaviourLogger behaviourLogger;
+    private final BehaviourLogger behaviourLogger;
 
     /** T4-DK: the digest of the adopted tree, recorded at adoption. */
-    @Setter
-    @Autowired(required = false)
-    private com.walpro.autobuilder.structure.AdoptionManifest adoptionManifest;
+    private final com.walpro.autobuilder.structure.AdoptionManifest adoptionManifest;
 
     /** T4-DY slice B: the exhaustion runaway is reported to the one home for "stuck". */
-    @Setter
-    @Autowired(required = false)
-    private com.walpro.autobuilder.core.stuck.StuckLayer stuckLayer;
+    private final com.walpro.autobuilder.core.stuck.StuckLayer stuckLayer;
 
     /**
      * T4-CA: optional — preserves the best verified snapshot at the pause transition. Null in
      * pure-unit tests, where the halt path behaves exactly as before.
      */
-    @Setter
-    @Autowired(required = false)
-    private com.walpro.autobuilder.core.persistence.PreservedArtifactService preservedArtifactService;
+    private final com.walpro.autobuilder.core.persistence.PreservedArtifactService preservedArtifactService;
 
     /** T6-T: the operator's suite on the merged tree -- a merge that improves on the preserved copy preserves now. */
-    @Setter
-    @Autowired(required = false)
-    private com.walpro.autobuilder.build.OperatorSuiteMeasure suiteMeasure;
+    private final com.walpro.autobuilder.build.OperatorSuiteMeasure suiteMeasure;
 
     /**
      * T2-EQ: optional — asks whether the artifact can be packaged before the run halts. Null in
      * pure-unit tests, where the halt path behaves exactly as before.
      */
-    @Setter
-    @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.PreHaltPackagingCheck preHaltPackagingCheck;
+    private final com.walpro.autobuilder.core.build.PreHaltPackagingCheck preHaltPackagingCheck;
 
     /**
      * T4-CD slice 2: optional — writes the run end report (terminal self-description) once per
      * pause episode, at the same home as T4-CA preserve. Null in pure-unit tests.
      */
-    @Setter
-    @Autowired(required = false)
-    private com.walpro.autobuilder.core.persistence.RunEndReportService runEndReportService;
+    private final com.walpro.autobuilder.core.persistence.RunEndReportService runEndReportService;
 
     /**
      * T4-FC: after each end report, Autobuilder drafts what its own code should change from this run, checks the
      * drafts and records them (off the cycle thread). Null in pure-unit tests.
      */
-    @Setter
-    @Autowired(required = false)
-    private com.walpro.autobuilder.core.propose.ProposeStep proposeStep;
+    private final com.walpro.autobuilder.core.propose.ProposeStep proposeStep;
 
     /** T4-DP: names how this run begins and refuses a mode the tree cannot support. */
-    @Autowired(required = false)
-    @lombok.Setter
-    private com.walpro.autobuilder.core.init.StartModeService startModeService;
+    private final com.walpro.autobuilder.core.init.StartModeService startModeService;
 
     /** T4-CQ: records an adopted tree's member-protected text; optional, so narrow tests need not wire it. */
-    @Autowired(required = false)
-    private com.walpro.autobuilder.build.ProtectedPaths protectedPaths;
+    private final com.walpro.autobuilder.build.ProtectedPaths protectedPaths;
 
     /**
      * T4-DR: the tree-property repairs, shared with the merge path, applied once -- staged -- to the tree a
      * CONTINUE_LINEAGE run is handed, because a merge is an event that run may never have.
      */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    @lombok.Setter
-    private com.walpro.autobuilder.core.build.StagedLineageRepair stagedLineageRepair;
+    private final com.walpro.autobuilder.core.build.StagedLineageRepair stagedLineageRepair;
 
-    @Autowired
-    private com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
+    private final com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
 
-    @Autowired
-    private com.walpro.autobuilder.adapter.LegacyProjectKernel projectKernel;
+    private final com.walpro.autobuilder.adapter.LegacyProjectKernel projectKernel;
 
     /** T2-ES: the one home for injecting work items. Optional, as in every other caller. */
-    @Setter
-    @Autowired(required = false)
-    private com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector blockerSubgoalInjector;
+    private final com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector blockerSubgoalInjector;
 
     /** T2-ES: derives the peer differences the escalation names. Optional, as the other analyzers are. */
-    @Setter
-    @Autowired(required = false)
-    private com.walpro.autobuilder.structure.WiringFactsAnalyzer wiringFactsAnalyzer;
+    private final com.walpro.autobuilder.structure.WiringFactsAnalyzer wiringFactsAnalyzer;
 
     /** T2-ES: lets the disagreement threshold be tuned like the structural-defect one. */
-    @Setter
-    @Autowired(required = false)
-    private com.walpro.autobuilder.platform.TuningParameterStore tuningParameterStore;
+    private final com.walpro.autobuilder.platform.TuningParameterStore tuningParameterStore;
 
     private final LlmCircuitBreaker llmCircuitBreaker;
     private final com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker rootConvergenceTracker;
@@ -425,40 +395,30 @@ public class AutobuilderService implements CheckpointableState {
      * T4-DQ: takes the per-cycle checkpoint. Optional so the unit tests that construct this
      * service by hand need no stub; without it the loop simply cannot rewind.
      */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    @lombok.Setter
-    private com.walpro.autobuilder.core.checkpoint.CheckpointService checkpointService;
+    private final com.walpro.autobuilder.core.checkpoint.CheckpointService checkpointService;
 
     /**
      * T4-DQ slice 3: consulted when the convergence brake decides the run is grinding, so it backs
      * out to its last point that landed work instead of dying there. Optional for the same reason;
      * absent means the halt behaves exactly as it always has.
      */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    @lombok.Setter
-    private com.walpro.autobuilder.core.checkpoint.RewindPolicy rewindPolicy;
+    private final com.walpro.autobuilder.core.checkpoint.RewindPolicy rewindPolicy;
 
     /**
      * T4-DQ: the operator's rewind goes through this service rather than straight to the
      * {@link com.walpro.autobuilder.core.checkpoint.RewindService}, because the restore alone is
      * not the whole rewind — see {@link #settleAfterRewind}. Optional for the same reason as the policy.
      */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    @lombok.Setter
-    private com.walpro.autobuilder.core.checkpoint.RewindService rewindService;
+    private final com.walpro.autobuilder.core.checkpoint.RewindService rewindService;
 
     /**
      * T4-DQ slice 4: optional — at the run terminal, ends the run on the path that got furthest
      * rather than the one it was last on. Absent leaves the terminal exactly as it was.
      */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    @lombok.Setter
-    private com.walpro.autobuilder.core.checkpoint.BranchExplorer branchExplorer;
+    private final com.walpro.autobuilder.core.checkpoint.BranchExplorer branchExplorer;
 
     /** T4-BP step 1: criteria verification on the #NoDiff route — optional, wired by Spring if present. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    @lombok.Setter
-    private com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService criteriaVerificationService;
+    private final com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService criteriaVerificationService;
 
     // ---------------------------------------------------------------------------------
     // T4-DQ: checkpoint / rewind

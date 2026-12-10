@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
 import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
 import com.walpro.autobuilder.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.adapter.LegacyMergeObserver;
@@ -100,12 +101,12 @@ class AutobuilderServiceInheritedTreeRepairTest {
     private static final String REPOSITORY_PATH =
             "src/main/java/com/example/library/domain/repository/BookRepository.java";
 
-    /** The service with only the collaborators this path touches; the constructor takes sixteen. */
+    /** The service with only the collaborators this path touches. */
     private AutobuilderService serviceWith(FileService fileService, StagedLineageRepair repair) {
-        AutobuilderService service = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
-        ReflectionTestUtils.setField(service, "fileService", fileService);
-        service.setStagedLineageRepair(repair);
-        return service;
+        return AutobuilderServiceBuilder.service()
+                .with(FileService.class, fileService)
+                .with(StagedLineageRepair.class, repair)
+                .build();
     }
 
     /** The staged repair as production wires it: the real analyzer and repair, a build that compiles. */

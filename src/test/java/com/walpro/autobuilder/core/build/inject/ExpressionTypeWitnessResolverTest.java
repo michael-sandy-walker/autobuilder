@@ -8,6 +8,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 /** T2-FF: the widening the code already chose is carried into the expression it could not reach -- and nothing else. */
 class ExpressionTypeWitnessResolverTest {
 
@@ -50,9 +51,9 @@ class ExpressionTypeWitnessResolverTest {
     void theConflictHasAKindOfItsOwn_afterTheMissingSymbolsItMayCascadeFrom() {
         String inference = "[ERROR] /x/BookController.java:[6,17] incompatible types: inference variable T has incompatible bounds";
         var c = BuildErrorClassifier.classify(inference);
-        assertThat(c.kind()).isEqualTo(BuildErrorClassifier.Kind.INFERENCE_CONFLICT);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.INFERENCE_CONFLICT);
         assertThat(c.category()).isEqualTo(BuildErrorClassifier.Category.SOURCE_FIXABLE);
         String both = "[ERROR] /x/A.java:[3,5] cannot find symbol\n  symbol:   class Book\n" + inference;
-        assertThat(BuildErrorClassifier.classify(both).kind()).isEqualTo(BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL);
+        assertThat(BuildErrorClassifier.classify(both).kind()).isEqualTo(BuildErrorKind.CANNOT_FIND_SYMBOL);
     }
 }

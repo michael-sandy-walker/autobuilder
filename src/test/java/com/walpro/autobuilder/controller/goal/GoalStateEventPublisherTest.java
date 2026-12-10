@@ -1,13 +1,13 @@
 package com.walpro.autobuilder.controller.goal;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.CycleResultState;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.CycleResultState;
+import com.walpro.autobuilder.run.Signal;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalStatus;
-import com.walpro.autobuilder.goal.GoalType;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -79,10 +79,10 @@ class GoalStateEventPublisherTest {
                 .currentGoalId("root")
                 .currentSubGoalId("sub")
                 .build()
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 1.5, 0.1, "t"))
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 1.5, 0.1, "t"))
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(
                         BasicSignals.STAGNATION, 0.3, "t",
-                        com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.3, 0.2)));
+                        com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.3, 0.2)));
 
         SseEmitter reg = publisher.register();
         publisher.publishCycleEnd(ctx);
@@ -129,7 +129,7 @@ class GoalStateEventPublisherTest {
     /** T4-MN: the cycle's end reaches the view as an event; with nobody watching, nothing is sent. */
     @Test
     void theCycleEndedEventIsBroadcastLikeACycleEnd() {
-        publisher.onCycleEnded(new com.walpro.autobuilder.core.lifecycle.CycleEndedEvent(
+        publisher.onCycleEnded(new com.walpro.autobuilder.run.CycleEndedEvent(
                 CycleContextData.builder().cycleName("c1").build()));
         assertThat(publisher.subscriberCount()).isZero();
     }

@@ -3,16 +3,16 @@ package com.walpro.autobuilder.core.engine;
 import com.walpro.autobuilder.core.build.BuildBlockGate;
 import com.walpro.autobuilder.core.deliberation.DefaultDeliberationValidator;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
-import com.walpro.autobuilder.core.deliberation.DeliberationResult;
+import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
 import com.walpro.autobuilder.core.deliberation.RuleBasedDeliberationProposer;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.CycleExecutor;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.Signal;
+import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalKindClassifier;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourEvent;
@@ -33,6 +33,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.withSettings;
 
+import com.walpro.autobuilder.run.goal.GoalKind;
 /**
  * T4-J Phase 3: frozen-cycle decision observer (T4-J Phase 3).
  *
@@ -60,19 +61,19 @@ public final class FrozenCycleObserver {
             boolean variantsTrackAcceptance,
             boolean hasAcceptanceCriteria,
             boolean allCriteriaBanked,
-            GoalKindClassifier.GoalKind classifiedKind,
+            GoalKind classifiedKind,
             boolean buildBlockActive,
             Set<String> buildEligibleRoles
     ) {
         public static StubbedServices defaults() {
             GoalEntity sub = new GoalEntity("sg-1", "implement the current subgoal", "planner",
-                    com.walpro.autobuilder.goal.GoalType.SUBGOAL, "root-1");
-            sub.setKind(GoalKindClassifier.GoalKind.EXECUTABLE);
+                    com.walpro.autobuilder.run.goal.GoalType.SUBGOAL, "root-1");
+            sub.setKind(GoalKind.EXECUTABLE);
             GoalEntity root = new GoalEntity("root-1", "root goal", "planner",
-                    com.walpro.autobuilder.goal.GoalType.GOAL, null);
+                    com.walpro.autobuilder.run.goal.GoalType.GOAL, null);
             root.getMetadata().put("plannedOnce", true);
             return new StubbedServices(sub, root, false, false, false, false,
-                    GoalKindClassifier.GoalKind.EXECUTABLE, false, Set.of());
+                    GoalKind.EXECUTABLE, false, Set.of());
         }
 
         public StubbedServices withVariants() {
@@ -97,7 +98,7 @@ public final class FrozenCycleObserver {
                     hasAcceptanceCriteria, allCriteriaBanked, classifiedKind, true, eligibleRoles);
         }
 
-        public StubbedServices withKind(GoalKindClassifier.GoalKind kind) {
+        public StubbedServices withKind(GoalKind kind) {
             GoalEntity sub = currentSubGoal;
             if (sub != null) sub.setKind(kind);
             return new StubbedServices(sub, rootGoal, hasAnyVariant, variantsTrackAcceptance,
@@ -125,25 +126,25 @@ public final class FrozenCycleObserver {
 
         public static Perturbation strength(SignalType type, double v) {
             return new Perturbation("strength " + type.name() + "=" + v, type, ctx ->
-                    mutateWindow(ctx, type, w -> new com.walpro.autobuilder.core.lifecycle.ParticipationWindow(
+                    mutateWindow(ctx, type, w -> new com.walpro.autobuilder.run.ParticipationWindow(
                             w.role(), v, w.source(), w.age(), w.validForCycles(), w.decayEquivalent()),
-                    r -> new com.walpro.autobuilder.core.lifecycle.ChannelRequest(
+                    r -> new com.walpro.autobuilder.run.ChannelRequest(
                             r.kind(), v, r.source(), r.subGoalId(), r.age(), r.validForCycles(), r.meta())));
         }
 
         public static Perturbation decay(SignalType type, double v) {
             return new Perturbation("decay " + type.name() + "=" + v, type, ctx ->
                     mutateWindow(ctx, type, w -> {
-                        Integer remaining = com.walpro.autobuilder.core.lifecycle.ChannelRequest
+                        Integer remaining = com.walpro.autobuilder.run.ChannelRequest
                                 .horizonFromDecay(w.boost(), v);
-                        return new com.walpro.autobuilder.core.lifecycle.ParticipationWindow(
+                        return new com.walpro.autobuilder.run.ParticipationWindow(
                                 w.role(), w.boost(), w.source(), w.age(),
                                 remaining == null ? null : w.age() + remaining, v);
                     },
                     r -> {
-                        Integer remaining = com.walpro.autobuilder.core.lifecycle.ChannelRequest
+                        Integer remaining = com.walpro.autobuilder.run.ChannelRequest
                                 .horizonFromDecay(r.urgency(), v);
-                        return new com.walpro.autobuilder.core.lifecycle.ChannelRequest(
+                        return new com.walpro.autobuilder.run.ChannelRequest(
                                 r.kind(), r.urgency(), r.source(), r.subGoalId(), r.age(),
                                 remaining == null ? null : r.age() + remaining, r.meta());
                     }));
@@ -151,31 +152,31 @@ public final class FrozenCycleObserver {
 
         public static Perturbation age(SignalType type, int v) {
             return new Perturbation("age " + type.name() + "=" + v, type, ctx ->
-                    mutateWindow(ctx, type, w -> new com.walpro.autobuilder.core.lifecycle.ParticipationWindow(
+                    mutateWindow(ctx, type, w -> new com.walpro.autobuilder.run.ParticipationWindow(
                             w.role(), w.boost(), w.source(), v, w.validForCycles(), w.decayEquivalent()),
-                    r -> new com.walpro.autobuilder.core.lifecycle.ChannelRequest(
+                    r -> new com.walpro.autobuilder.run.ChannelRequest(
                             r.kind(), r.urgency(), r.source(), r.subGoalId(), v, r.validForCycles(), r.meta())));
         }
 
         private static CycleContextData mutateWindow(
                 CycleContextData ctx, SignalType type,
-                UnaryOperator<com.walpro.autobuilder.core.lifecycle.ParticipationWindow> onWindow,
-                UnaryOperator<com.walpro.autobuilder.core.lifecycle.ChannelRequest> onRequest) {
+                UnaryOperator<com.walpro.autobuilder.run.ParticipationWindow> onWindow,
+                UnaryOperator<com.walpro.autobuilder.run.ChannelRequest> onRequest) {
             String role = BasicSignals.roleNameFor(type);
             if (role != null) {
-                com.walpro.autobuilder.core.lifecycle.ParticipationWindow w = ctx.windows().get(role);
+                com.walpro.autobuilder.run.ParticipationWindow w = ctx.windows().get(role);
                 if (w == null) return ctx;
-                Map<String, com.walpro.autobuilder.core.lifecycle.ParticipationWindow> updated =
+                Map<String, com.walpro.autobuilder.run.ParticipationWindow> updated =
                         new LinkedHashMap<>(ctx.windows().active());
                 updated.put(role, onWindow.apply(w));
-                return ctx.withWindows(new com.walpro.autobuilder.core.lifecycle.ParticipationWindows(updated));
+                return ctx.withWindows(new com.walpro.autobuilder.run.ParticipationWindows(updated));
             }
-            com.walpro.autobuilder.core.lifecycle.ChannelRequest r = ctx.requests().peek(type);
+            com.walpro.autobuilder.run.ChannelRequest r = ctx.requests().peek(type);
             if (r == null) return ctx;
-            Map<SignalType, com.walpro.autobuilder.core.lifecycle.ChannelRequest> updated =
+            Map<SignalType, com.walpro.autobuilder.run.ChannelRequest> updated =
                     new LinkedHashMap<>(ctx.requests().open());
             updated.put(type, onRequest.apply(r));
-            return ctx.withRequests(new com.walpro.autobuilder.core.lifecycle.RequestChannel(updated));
+            return ctx.withRequests(new com.walpro.autobuilder.run.RequestChannel(updated));
         }
     }
 
@@ -254,11 +255,11 @@ public final class FrozenCycleObserver {
         CycleContextData ctxAfter = state;
         // T4-BZ-3: the proposer's request-family emissions ride the typed carrier;
         // production's applyProposals enqueues them — mirror that here.
-        for (com.walpro.autobuilder.core.lifecycle.ChannelRequest r : dr.proposedRequests()) {
+        for (com.walpro.autobuilder.run.ChannelRequest r : dr.proposedRequests()) {
             if (r != null) ctxAfter = ctxAfter.issueRequest(r);
         }
         // T4-BZ-4: role-participation proposals grant windows.
-        for (com.walpro.autobuilder.core.lifecycle.ParticipationWindow w : dr.proposedWindows()) {
+        for (com.walpro.autobuilder.run.ParticipationWindow w : dr.proposedWindows()) {
             if (w != null) ctxAfter = ctxAfter.grantWindow(w);
         }
         ctxAfter = ctxAfter.withDeliberationResult(dr);

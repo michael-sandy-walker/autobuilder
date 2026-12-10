@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Production code must read compile-probe stderr from
- * {@link com.walpro.autobuilder.core.lifecycle.CycleContextData#lastProbeOutcome()} rather
+ * {@link com.walpro.autobuilder.run.CycleContextData#lastProbeOutcome()} rather
  * than string-matching a {@code "Compile probe failed:"} prefix on
  * {@code EvaluationOutcome.feedbackMessage}. The prefix used to launder the typed
  * {@code BuildOutcome} through free text; consumers that string-matched it diverged in

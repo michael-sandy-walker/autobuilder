@@ -15,6 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
 @Component
 @RequiredArgsConstructor
 class StagedTestTree {

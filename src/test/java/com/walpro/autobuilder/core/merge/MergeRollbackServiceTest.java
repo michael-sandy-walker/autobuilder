@@ -16,6 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.platform.FileService;
 
+import com.walpro.autobuilder.run.merge.MergeRollbackPoint;
 class MergeRollbackServiceTest {
 
     @TempDir

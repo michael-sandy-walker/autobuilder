@@ -3,7 +3,7 @@ package com.walpro.autobuilder.analysis.heuristic.strategy.score;
 import org.springframework.stereotype.Component;
 
 import com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion;
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 
 import java.util.List;
 

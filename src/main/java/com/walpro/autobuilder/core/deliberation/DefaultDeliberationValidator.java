@@ -5,6 +5,8 @@ import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
+import com.walpro.autobuilder.run.DeliberationResult;
+import com.walpro.autobuilder.run.DeliberationMode;
 @Component
 public class DefaultDeliberationValidator implements DeliberationValidator {
 
@@ -27,9 +29,9 @@ public class DefaultDeliberationValidator implements DeliberationValidator {
         // T4-BZ-4 fix (caught by DeadlockGuardInvariantTest): rebuilding through a compat
         // constructor DROPPED proposedRequests. Every proposal carrier passes through.
         var proposedRequests = result.proposedRequests() != null
-                ? result.proposedRequests() : List.<com.walpro.autobuilder.core.lifecycle.ChannelRequest>of();
+                ? result.proposedRequests() : List.<com.walpro.autobuilder.run.ChannelRequest>of();
         var proposedWindows = result.proposedWindows() != null
-                ? result.proposedWindows() : List.<com.walpro.autobuilder.core.lifecycle.ParticipationWindow>of();
+                ? result.proposedWindows() : List.<com.walpro.autobuilder.run.ParticipationWindow>of();
 
         return new DeliberationResult(mode, c, rationale, considerations, observations, meta,
                 proposedRequests, proposedWindows);

@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.analysis.heuristic;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 
 import java.util.List;
 

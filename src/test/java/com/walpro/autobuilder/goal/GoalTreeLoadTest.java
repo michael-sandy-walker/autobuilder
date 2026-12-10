@@ -17,6 +17,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalType;
 /**
  * T4-MJ: the planner loads its tree from its own record, GoalStack; the journal is applied at the first cycle
  * boundary. The graph is history, read only for a project whose GoalStack is gone.

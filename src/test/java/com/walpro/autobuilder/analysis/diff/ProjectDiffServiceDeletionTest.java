@@ -15,6 +15,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 /**
  * A delete directive has no footprint in the mutation directory — only written files land there —
  * so the folder comparison alone can never see one. Found 2026-09-14 when a mutation that deleted

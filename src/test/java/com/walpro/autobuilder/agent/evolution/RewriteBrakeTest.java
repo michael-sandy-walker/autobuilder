@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.agent.evolution;
 
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

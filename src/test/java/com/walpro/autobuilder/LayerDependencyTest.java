@@ -36,6 +36,7 @@ class LayerDependencyTest {
             List.of("kernel"),
             List.of("persistence"),
             List.of("platform"),
+            List.of("run"),
             List.of("port"),
             List.of("client"),
             List.of("graph"),
@@ -55,26 +56,25 @@ class LayerDependencyTest {
     /** The upward edges left to cut, as {@code "from -> to"} and the files making each, measured 2026-12-10. */
     private static final Map<String, Integer> UPWARD = Map.ofEntries(
             Map.entry("agent -> config", 2),
-            Map.entry("agent -> core", 18),
+            Map.entry("agent -> core", 12),
             Map.entry("agent -> goal", 7),
-            Map.entry("analysis -> agent", 27),
-            Map.entry("analysis -> core", 30),
-            Map.entry("analysis -> goal", 8),
-            Map.entry("capability -> agent", 2),
-            Map.entry("capability -> core", 10),
-            Map.entry("capability -> goal", 5),
+            Map.entry("analysis -> agent", 1),
+            Map.entry("analysis -> core", 9),
+            Map.entry("analysis -> goal", 5),
+            Map.entry("capability -> agent", 1),
+            Map.entry("capability -> core", 6),
+            Map.entry("capability -> goal", 3),
             Map.entry("core -> observability", 3),
-            Map.entry("goal -> core", 13),
-            Map.entry("graph -> agent", 10),
+            Map.entry("goal -> core", 11),
+            Map.entry("graph -> agent", 4),
             Map.entry("graph -> analysis", 2),
-            Map.entry("graph -> core", 16),
+            Map.entry("graph -> core", 5),
             Map.entry("graph -> goal", 4),
-            Map.entry("port -> core", 1),
-            Map.entry("protocol -> agent", 9),
-            Map.entry("protocol -> analysis", 7),
+            Map.entry("protocol -> agent", 2),
+            Map.entry("protocol -> analysis", 3),
             Map.entry("protocol -> config", 1),
-            Map.entry("protocol -> core", 17),
-            Map.entry("protocol -> goal", 5));
+            Map.entry("protocol -> core", 10),
+            Map.entry("protocol -> goal", 1));
 
     @Test
     void packagesDependOnlyDownward_exceptTheListedEdgesLeftToCut() throws IOException {

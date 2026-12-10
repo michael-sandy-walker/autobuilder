@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.persistence;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.BeforeEach;
@@ -186,14 +186,14 @@ class PreservedArtifactServiceTest {
     // --- preserve-time build verification (stale-stamp guard, corpus 2026-07-15_03-03-29) ---
 
     private com.walpro.autobuilder.core.build.JavacDirectProbe probeAnswering(
-            java.util.Map<String, com.walpro.autobuilder.core.build.BuildResult> byCycleDirName) {
+            java.util.Map<String, com.walpro.autobuilder.run.build.BuildResult> byCycleDirName) {
         var probe = mock(com.walpro.autobuilder.core.build.JavacDirectProbe.class);
         org.mockito.Mockito.when(probe.execute(anyString(), anyString(), org.mockito.ArgumentMatchers.anyLong()))
                 .thenAnswer(inv -> {
                     String dir = inv.getArgument(0);
                     for (var e : byCycleDirName.entrySet()) {
                         if (dir.endsWith(e.getKey())) {
-                            return new com.walpro.autobuilder.core.build.BuildOutcome(
+                            return new com.walpro.autobuilder.run.build.BuildOutcome(
                                     e.getValue(), "", 0L, "verify", null);
                         }
                     }
@@ -212,8 +212,8 @@ class PreservedArtifactServiceTest {
         snapshot("cycle-unmerged-mid", true, "COMPILE_OK", t0.plusSeconds(60), "speculative.txt", false);
         snapshot("cycle-halt", true, "COMPILE_OK", t0.plusSeconds(120), "broken.txt", false);
         var probe = probeAnswering(java.util.Map.of(
-                "cycle-halt", com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR,
-                "cycle-merged", com.walpro.autobuilder.core.build.BuildResult.COMPILE_OK));
+                "cycle-halt", com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR,
+                "cycle-merged", com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK));
         service.setBuildProbe(probe);
 
         service.preserve(haltContext());
@@ -233,8 +233,8 @@ class PreservedArtifactServiceTest {
         snapshot("cycle-a", true, "COMPILE_OK", t0, "a.txt", true);
         snapshot("cycle-b", true, "COMPILE_OK", t0.plusSeconds(60), "b.txt", false);
         var probe = probeAnswering(java.util.Map.of(
-                "cycle-a", com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR,
-                "cycle-b", com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR));
+                "cycle-a", com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR,
+                "cycle-b", com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR));
         service.setBuildProbe(probe);
 
         service.preserve(haltContext());
@@ -249,7 +249,7 @@ class PreservedArtifactServiceTest {
         Instant t0 = Instant.parse("2026-07-15T01:00:00Z");
         snapshot("cycle-1", true, "COMPILE_OK", t0, "only.txt", false);
         var probe = probeAnswering(java.util.Map.of(
-                "cycle-1", com.walpro.autobuilder.core.build.BuildResult.SKIPPED));
+                "cycle-1", com.walpro.autobuilder.run.build.BuildResult.SKIPPED));
         service.setBuildProbe(probe);
 
         service.preserve(haltContext());

@@ -1,10 +1,10 @@
 package com.walpro.autobuilder.core.build.inject;
 
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 import com.walpro.autobuilder.core.build.MissingMemberExtractor;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
@@ -19,6 +19,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 /**
  * T4-DF: repairs a call that named the right member on the wrong type.
  *
@@ -53,7 +54,7 @@ public class MisplacedMemberResolver implements CompileFixResolver {
     @Override
     public Optional<FixProposal> resolve(Classification classification, String missingToken,
                                          String stderr, CycleContextData context) {
-        if (classification == null || classification.kind() != Kind.CANNOT_FIND_SYMBOL) return Optional.empty();
+        if (classification == null || classification.kind() != BuildErrorKind.CANNOT_FIND_SYMBOL) return Optional.empty();
         if (stderr == null || stderr.isBlank()) return Optional.empty();
         if (context == null || context.outputPath() == null) return Optional.empty();
 
@@ -109,7 +110,7 @@ public class MisplacedMemberResolver implements CompileFixResolver {
         String description = "Retargeted " + String.join(", ", summaries)
                 + " (declared on the resolved classpath, not on the type the call named)";
         InjectorFixRecord record = new InjectorFixRecord(
-                "misplaced-member:" + firstMember, Kind.CANNOT_FIND_SYMBOL, firstMember, paths, description);
+                "misplaced-member:" + firstMember, BuildErrorKind.CANNOT_FIND_SYMBOL, firstMember, paths, description);
         log.info("CompileFixInjector: misplaced-member — {} (touched {})", description, paths);
         return Optional.of(new FixProposal(mutations, record));
     }

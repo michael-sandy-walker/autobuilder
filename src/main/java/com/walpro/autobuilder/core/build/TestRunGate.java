@@ -19,6 +19,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.run.build.CandidateSuite;
+import com.walpro.autobuilder.run.build.TestRunReport;
 /**
  * T4-AN-2: test-run gate at the completion edge. Compile probes prove the code builds; the
  * T4-AN-8 package gate proves it assembles into a startable artifact; neither proves the
@@ -506,48 +510,6 @@ public class TestRunGate {
             summary += "; root cause(s): " + String.join(" | ", causes);
         }
         return new CandidateSuite(outcome, report, Optional.of(summary), Set.of());
-    }
-
-    public record CandidateSuite(
-            BuildOutcome build, Optional<TestRunReport> report, Optional<String> blocker, Set<String> uncompiled,
-            Map<String, String> verifiedInputs, Map<String, String> placedInputs
-    ) {
-        public CandidateSuite(BuildOutcome build, Optional<TestRunReport> report, Optional<String> blocker,
-                              Set<String> uncompiled, Map<String, String> verifiedInputs) {
-            this(build, report, blocker, uncompiled, verifiedInputs, Map.of());
-        }
-
-        public CandidateSuite(BuildOutcome build, Optional<TestRunReport> report, Optional<String> blocker,
-                              Set<String> uncompiled) {
-            this(build, report, blocker, uncompiled, Map.of());
-        }
-
-        public CandidateSuite {
-            uncompiled = Set.copyOf(uncompiled);
-            verifiedInputs = verifiedInputs == null ? Map.of() : Map.copyOf(verifiedInputs);
-            placedInputs = placedInputs == null ? Map.of() : Map.copyOf(placedInputs);
-        }
-
-        private CandidateSuite withInputs(Map<String, String> inputs, Map<String, String> placed) {
-            return new CandidateSuite(build, report, blocker, uncompiled, inputs, placed);
-        }
-
-        /**
-         * Whether the suite ran on {@code tree}: every file of it read the same while the suite ran. Restoration may
-         * add accepted derived tests beside it; a file it replaced fails the check.
-         */
-        public boolean ranOn(Map<String, String> tree) {
-            return !tree.isEmpty() && !verifiedInputs.isEmpty() && verifiedInputs.entrySet().containsAll(tree.entrySet());
-        }
-
-        public boolean measuredPass() {
-            return build.result() == BuildResult.COMPILE_OK && blocker.isEmpty()
-                    && report.filter(value -> value.passes() && value.run() > value.skipped()).isPresent();
-        }
-
-        private static CandidateSuite abstained(String reason) {
-            return new CandidateSuite(BuildOutcome.skipped(reason), Optional.empty(), Optional.empty(), Set.of());
-        }
     }
 
     /**

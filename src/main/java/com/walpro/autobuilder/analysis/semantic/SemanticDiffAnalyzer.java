@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.analysis.semantic;
 
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 
 public interface SemanticDiffAnalyzer {
 

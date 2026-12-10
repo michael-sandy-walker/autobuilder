@@ -4,7 +4,7 @@ import com.walpro.autobuilder.platform.CheckpointableState;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * T4-CY: the loop checks its own behaviour DURING the run, instead of only at the edge it may
  * never reach.

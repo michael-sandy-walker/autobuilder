@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.goal;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 
 @FunctionalInterface
 public interface PlanningCallback {

@@ -13,12 +13,12 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Map;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalKind;
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public final class GoalKindClassifier {
-
-    public enum GoalKind { EXECUTABLE, COGNITIVE, HYBRID }
 
     private static final List<String> COGNITIVE_MARKERS = List.of(
             "code review", "review", "analy", "diagnos", "investigat", "root cause",

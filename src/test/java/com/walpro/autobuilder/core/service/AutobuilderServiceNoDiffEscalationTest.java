@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.service;
 
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -195,8 +195,8 @@ class AutobuilderServiceNoDiffEscalationTest {
                 .cumulativeCriteriaStatus(Map.of(1, true, 2, false))
                 .noDiffRefusalStreak(streak)
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
-                        com.walpro.autobuilder.core.lifecycle.BasicSignals.EVOLUTION_NOOP,
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(
+                        com.walpro.autobuilder.run.BasicSignals.EVOLUTION_NOOP,
                         1.0, "evolution", 5));
     }
 
@@ -242,13 +242,13 @@ class AutobuilderServiceNoDiffEscalationTest {
                 .cumulativeCriteriaStatus(Map.of(1, true, 2, true))
                 .noDiffRefusalStreak(2)
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
-                        com.walpro.autobuilder.core.lifecycle.BasicSignals.EVOLUTION_NOOP,
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(
+                        com.walpro.autobuilder.run.BasicSignals.EVOLUTION_NOOP,
                         1.0, "evolution", 5));
 
         CycleContextData after = s.promoteOnNoDiffOrRefuse(agreed);
 
-        verify(planner).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.goal.GoalStatus.COMPLETED), anyString());
+        verify(planner).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), anyString());
         verify(injector, never()).injectNoDiffDisagreementRedirection(any(), anyInt(), any());
         assertThat(after.noDiffRefusalStreak()).as("a promotion clears the disagreement").isZero();
     }
@@ -287,8 +287,8 @@ class AutobuilderServiceNoDiffEscalationTest {
                 .currentSubGoalCriteria(CRITERIA)
                 .noDiffRefusalStreak(streak)
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
-                        com.walpro.autobuilder.core.lifecycle.BasicSignals.EVOLUTION_NOOP,
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(
+                        com.walpro.autobuilder.run.BasicSignals.EVOLUTION_NOOP,
                         1.0, "evolution", 5));
     }
 
@@ -319,7 +319,7 @@ class AutobuilderServiceNoDiffEscalationTest {
         GoalPlannerService planner = mock(GoalPlannerService.class);
         abstaining(planner, java.util.Optional.empty()).promoteOnNoDiffOrRefuse(noDiffNothingBanked(0));
 
-        verify(planner).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.goal.GoalStatus.COMPLETED), anyString());
+        verify(planner).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), anyString());
     }
 
     @Test
@@ -329,6 +329,6 @@ class AutobuilderServiceNoDiffEscalationTest {
         abstaining(planner, java.util.Optional.of(new com.walpro.autobuilder.core.build.AdoptionManifest.Changes(
                 List.of("src/main/java/a/A.java"), List.of(), List.of()))).promoteOnNoDiffOrRefuse(noDiffNothingBanked(0));
 
-        verify(planner).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.goal.GoalStatus.COMPLETED), anyString());
+        verify(planner).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), anyString());
     }
 }

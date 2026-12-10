@@ -4,7 +4,7 @@ import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
-import com.walpro.autobuilder.core.deliberation.DeliberationMode;
+import com.walpro.autobuilder.run.DeliberationMode;
 
 @Component
 public class DeliberationExecutionGate {

@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Optional;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * T2-EQ: give the run one chance to become packageable before it dies.
  *

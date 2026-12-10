@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.walpro.autobuilder.analysis.heuristic.HeuristicNegotiator;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.kernel.decision.RejectionCode;
 import com.walpro.autobuilder.kernel.decision.Violation;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;

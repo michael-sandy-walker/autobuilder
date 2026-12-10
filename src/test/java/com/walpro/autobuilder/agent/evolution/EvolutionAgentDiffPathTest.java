@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.agent.evolution;
 
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.service.FingerprintService;
 import com.walpro.autobuilder.core.service.MutationApplier;
 

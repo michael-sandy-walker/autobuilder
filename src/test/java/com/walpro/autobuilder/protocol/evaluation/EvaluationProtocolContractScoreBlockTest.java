@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.protocol.evaluation;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;

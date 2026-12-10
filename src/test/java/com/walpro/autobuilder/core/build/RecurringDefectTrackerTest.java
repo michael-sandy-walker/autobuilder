@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.core.build;
 
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.core.build.inject.FixProposal;
-import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +15,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 /**
  * T2-EF: run-level dominance over genuinely-missing TYPES. "Missing" is sourced from the compiler's
  * grammar ({@code symbol: class|interface}) and the structural symbol model (genuinely undefined),
@@ -169,7 +172,7 @@ class RecurringDefectTrackerTest {
 
         FixProposal greenFix = new FixProposal(
                 List.of(new FileMutation("X.java", "import com.example.demo.error.ErrorResponse;")),
-                new InjectorFixRecord("symbol-import:local", BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL,
+                new InjectorFixRecord("symbol-import:local", BuildErrorKind.CANNOT_FIND_SYMBOL,
                         "ErrorResponse", List.of("X.java"), "add import"));
         tracker.observe(green(), List.of(greenFix), "sg-2", "c1");
 

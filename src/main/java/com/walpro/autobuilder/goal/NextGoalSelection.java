@@ -10,6 +10,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
 /**
  * Chooses the goal the loop works on next. It reads the goal tree as it is when created and changes nothing; the
  * caller moves its pointer. Children are taken in creation order, and the admission cap (T2-EI) holds back the

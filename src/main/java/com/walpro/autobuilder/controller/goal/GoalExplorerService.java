@@ -1,16 +1,16 @@
 package com.walpro.autobuilder.controller.goal;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.ChannelRequest;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.core.service.AutobuilderService;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalSimilarityService;
-import com.walpro.autobuilder.goal.GoalStatus;
-import com.walpro.autobuilder.goal.GoalType;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshot;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
 import com.walpro.autobuilder.model.GoalProgressState;

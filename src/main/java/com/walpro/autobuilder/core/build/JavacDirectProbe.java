@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * T4-BN Phase 1: in-process compile probe using the JDK's {@code javax.tools.JavaCompiler}
  * instead of shelling to {@code mvn compile}. The Maven probe pays a fixed JVM-startup +

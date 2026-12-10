@@ -23,6 +23,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
 /**
  * T2-ET: a work item the boot gate raised may not be closed by a score while the gate still
  * observes the defect it was raised for.

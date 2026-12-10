@@ -1,10 +1,10 @@
 package com.walpro.autobuilder.core.build.inject;
 
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 import com.walpro.autobuilder.core.build.MissingTypeExtractor;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -21,6 +21,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 /**
  * T6-T: a nested type moved out to a top-level type of its own -- every reference still written {@code Owner.T}
  * is rewritten to {@code T}, in every file of the candidate, with the import added where the package differs.
@@ -45,7 +46,7 @@ public class MovedNestedTypeResolver implements CompileFixResolver {
     @Override
     public Optional<FixProposal> resolve(Classification classification, String missingToken, String stderr,
                                          CycleContextData context) {
-        if (classification == null || classification.kind() != Kind.CANNOT_FIND_SYMBOL) return Optional.empty();
+        if (classification == null || classification.kind() != BuildErrorKind.CANNOT_FIND_SYMBOL) return Optional.empty();
         if (stderr == null || stderr.isBlank() || context == null || context.outputPath() == null) return Optional.empty();
         List<MissingTypeExtractor.Entry> moved = MissingTypeExtractor.extract(stderr).stream()
                 .filter(e -> e.insideClass() != null).toList();
@@ -60,7 +61,7 @@ public class MovedNestedTypeResolver implements CompileFixResolver {
             rewritten.forEach((path, content) -> mutations.add(new FileMutation(path, content)));
             List<String> touched = new ArrayList<>(rewritten.keySet());
             InjectorFixRecord record = new InjectorFixRecord("moved-nested-type:" + owner + "." + e.typeName(),
-                    Kind.CANNOT_FIND_SYMBOL, e.typeName(), touched,
+                    BuildErrorKind.CANNOT_FIND_SYMBOL, e.typeName(), touched,
                     "Rewrote " + owner + "." + e.typeName() + " to the top-level " + e.typeName() + " in "
                             + touched.size() + " file" + (touched.size() == 1 ? "" : "s"));
             log.info("CompileFixInjector: moved-nested-type -- {}.{} rewritten to the top-level {} in {} file(s)",

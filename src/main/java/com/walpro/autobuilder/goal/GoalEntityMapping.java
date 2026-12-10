@@ -17,6 +17,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 /**
  * Translates between the planner's {@link GoalEntity} and the kernel's {@link Goal}. It exists while the planner keeps
  * its own goal records; the journal identifies a planner goal by its id, scoped to the project.

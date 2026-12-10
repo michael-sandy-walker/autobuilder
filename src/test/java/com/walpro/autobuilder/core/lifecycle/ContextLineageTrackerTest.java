@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.lifecycle;
 
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -8,6 +8,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
 class ContextLineageTrackerTest {
 
     private ContextLineageTracker tracker;
@@ -22,10 +24,10 @@ class ContextLineageTrackerTest {
     @Test
     void enrichLineage_T2DD_consecutiveSameKindAndPath_incrementsStreakAndEmitsLocusStuck() {
         // Cycle 1: first rollback ever — streak = 1, no signal yet.
-        com.walpro.autobuilder.core.merge.RolledBackReport rb =
-                new com.walpro.autobuilder.core.merge.RolledBackReport(
+        com.walpro.autobuilder.run.merge.RolledBackReport rb =
+                new com.walpro.autobuilder.run.merge.RolledBackReport(
                         "cycle-1", List.of("Foo.java"), "cannot find symbol",
-                        com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL);
+                        com.walpro.autobuilder.run.build.BuildErrorKind.CANNOT_FIND_SYMBOL);
         CycleContextData first = CycleContextData.builder()
                 .cycleName("cycle-1")
                 .rolledBackThisCycle(true)
@@ -54,10 +56,10 @@ class ContextLineageTrackerTest {
 
     @Test
     void enrichLineage_T2DD_differentKindResetsStreak() {
-        com.walpro.autobuilder.core.merge.RolledBackReport rb1 =
-                new com.walpro.autobuilder.core.merge.RolledBackReport(
+        com.walpro.autobuilder.run.merge.RolledBackReport rb1 =
+                new com.walpro.autobuilder.run.merge.RolledBackReport(
                         "cycle-1", List.of("Foo.java"), "cannot find symbol",
-                        com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL);
+                        com.walpro.autobuilder.run.build.BuildErrorKind.CANNOT_FIND_SYMBOL);
         CycleContextData prev = CycleContextData.builder()
                 .cycleName("cycle-2")
                 .rolledBackThisCycle(true)
@@ -67,10 +69,10 @@ class ContextLineageTrackerTest {
                 .build();
 
         // New rollback, different kind → streak resets to 1.
-        com.walpro.autobuilder.core.merge.RolledBackReport rb2 =
-                new com.walpro.autobuilder.core.merge.RolledBackReport(
+        com.walpro.autobuilder.run.merge.RolledBackReport rb2 =
+                new com.walpro.autobuilder.run.merge.RolledBackReport(
                         "cycle-2", List.of("Foo.java"), "package x does not exist",
-                        com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind.PACKAGE_DOES_NOT_EXIST);
+                        com.walpro.autobuilder.run.build.BuildErrorKind.PACKAGE_DOES_NOT_EXIST);
         CycleContextData prevWithRb2 = prev.withLastRollback(rb2);
 
         CycleContextData nextBase = CycleContextData.builder().cycleName("cycle-3").build();
@@ -136,8 +138,8 @@ class ContextLineageTrackerTest {
                 + "  symbol:   class ErrorResponse\n  location: class com.example.demo.error.ErrorHandler";
         CycleContextData first = CycleContextData.builder()
                 .cycleName("cycle-1")
-                .lastProbeOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(
-                        com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, stderr1, 100, "mvn compile", "cycle-1"))
+                .lastProbeOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(
+                        com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, stderr1, 100, "mvn compile", "cycle-1"))
                 .build();
 
         CycleContextData second = tracker.enrichLineage(
@@ -151,8 +153,8 @@ class ContextLineageTrackerTest {
         String stderr2 = "[ERROR] /x/src/main/java/com/example/demo/BooksController.java:[3,1] cannot find symbol\n"
                 + "  symbol:   class ErrorResponse\n  location: package com.example.demo.error";
         CycleContextData secondWithProbe = second.withLastProbeOutcome(
-                new com.walpro.autobuilder.core.build.BuildOutcome(
-                        com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, stderr2, 100, "mvn compile", "cycle-2"));
+                new com.walpro.autobuilder.run.build.BuildOutcome(
+                        com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, stderr2, 100, "mvn compile", "cycle-2"));
         CycleContextData third = tracker.enrichLineage(
                 CycleContextData.builder().cycleName("cycle-3").build(), secondWithProbe);
         assertThat(third.sameFailureStreak()).isEqualTo(2);
@@ -181,8 +183,8 @@ class ContextLineageTrackerTest {
     void enrichLineage_probeChannel_greenProbeResetsStreak() {
         CycleContextData prev = CycleContextData.builder()
                 .cycleName("cycle-5")
-                .lastProbeOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(
-                        com.walpro.autobuilder.core.build.BuildResult.COMPILE_OK, "", 50, "mvn compile", "cycle-5"))
+                .lastProbeOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(
+                        com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK, "", 50, "mvn compile", "cycle-5"))
                 .sameFailureStreakKey("CANNOT_FIND_SYMBOL|ErrorResponse")
                 .sameFailureStreak(2)
                 .build();
@@ -394,8 +396,8 @@ class ContextLineageTrackerTest {
 
     @Test
     void t4an1_buildOutcome_carriesForwardAcrossCycles() {
-        com.walpro.autobuilder.core.build.BuildOutcome outcome = new com.walpro.autobuilder.core.build.BuildOutcome(
-                com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR,
+        com.walpro.autobuilder.run.build.BuildOutcome outcome = new com.walpro.autobuilder.run.build.BuildOutcome(
+                com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR,
                 "[ERROR] missing semicolon",
                 1234L,
                 "mvn compile",
@@ -420,8 +422,8 @@ class ContextLineageTrackerTest {
 
     @Test
     void t4an1_buildOutcome_carriesForwardAcrossSubgoalChange() {
-        com.walpro.autobuilder.core.build.BuildOutcome outcome = new com.walpro.autobuilder.core.build.BuildOutcome(
-                com.walpro.autobuilder.core.build.BuildResult.COMPILE_OK, "", 100L, "mvn compile", "cycle-prev");
+        com.walpro.autobuilder.run.build.BuildOutcome outcome = new com.walpro.autobuilder.run.build.BuildOutcome(
+                com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK, "", 100L, "mvn compile", "cycle-prev");
         CycleContextData previous = CycleContextData.builder()
                 .cycleName("cycle-prev")
                 .currentSubGoalId("sg-1")
@@ -463,8 +465,8 @@ class ContextLineageTrackerTest {
 
     @Test
     void t1du_compileError_emitsBuildBrokenSignal() {
-        com.walpro.autobuilder.core.build.BuildOutcome err = new com.walpro.autobuilder.core.build.BuildOutcome(
-                com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, "[ERROR]", 100L, "mvn", "c-prev");
+        com.walpro.autobuilder.run.build.BuildOutcome err = new com.walpro.autobuilder.run.build.BuildOutcome(
+                com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, "[ERROR]", 100L, "mvn", "c-prev");
         CycleContextData previous = CycleContextData.builder().cycleName("c-prev").buildOutcome(err).build();
         CycleContextData base = CycleContextData.builder().cycleName("c-next").build();
 
@@ -477,7 +479,7 @@ class ContextLineageTrackerTest {
     }
 
     private static SignalReadout.Entry readoutEntry(CycleContextData ctx,
-            com.walpro.autobuilder.core.lifecycle.SignalType type) {
+            com.walpro.autobuilder.run.SignalType type) {
         return SignalReadout.of(ctx).entries().stream()
                 .filter(e -> e.name().equals(type.name()))
                 .findFirst().orElseThrow();
@@ -485,11 +487,11 @@ class ContextLineageTrackerTest {
 
     @Test
     void t1du_compileOk_clearsBuildBrokenSignal() {
-        com.walpro.autobuilder.core.build.BuildOutcome ok = new com.walpro.autobuilder.core.build.BuildOutcome(
-                com.walpro.autobuilder.core.build.BuildResult.COMPILE_OK, "", 100L, "mvn", "c-prev");
+        com.walpro.autobuilder.run.build.BuildOutcome ok = new com.walpro.autobuilder.run.build.BuildOutcome(
+                com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK, "", 100L, "mvn", "c-prev");
         CycleContextData previous = CycleContextData.builder().cycleName("c-prev").buildOutcome(ok).build();
         CycleContextData base = CycleContextData.builder().cycleName("c-next").build()
-                .withBuildOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null));
+                .withBuildOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null));
 
         CycleContextData result = tracker.enrichLineage(base, previous);
 
@@ -502,9 +504,9 @@ class ContextLineageTrackerTest {
 
     @Test
     void t1dx_carriesLastRollbackForwardOneCycle() {
-        com.walpro.autobuilder.core.merge.RolledBackReport observation = new com.walpro.autobuilder.core.merge.RolledBackReport(
+        com.walpro.autobuilder.run.merge.RolledBackReport observation = new com.walpro.autobuilder.run.merge.RolledBackReport(
                 "cycle-rb", List.of("a.java"), "cannot find symbol: Foo",
-                com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL);
+                com.walpro.autobuilder.run.build.BuildErrorKind.CANNOT_FIND_SYMBOL);
         CycleContextData previous = CycleContextData.builder()
                 .cycleName("cycle-rb")
                 .rolledBackThisCycle(true)
@@ -522,9 +524,9 @@ class ContextLineageTrackerTest {
     @Test
     void t1dx_dropsLastRollbackAfterOneCycleTtl() {
         // Cycle N rolled back; cycle N+1 carried the observation; cycle N+2 must NOT see it.
-        com.walpro.autobuilder.core.merge.RolledBackReport observation = new com.walpro.autobuilder.core.merge.RolledBackReport(
+        com.walpro.autobuilder.run.merge.RolledBackReport observation = new com.walpro.autobuilder.run.merge.RolledBackReport(
                 "cycle-rb", List.of("a.java"), "cannot find symbol: Foo",
-                com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL);
+                com.walpro.autobuilder.run.build.BuildErrorKind.CANNOT_FIND_SYMBOL);
         // previous (cycle N+1) carried the observation but did NOT roll back itself.
         CycleContextData previous = CycleContextData.builder()
                 .cycleName("cycle-after-rb")
@@ -544,9 +546,9 @@ class ContextLineageTrackerTest {
 
     @Test
     void t4ba_carriesPackageFragmentationForwardOneCycle() {
-        com.walpro.autobuilder.core.merge.PackageFragmentationReport observation =
-                new com.walpro.autobuilder.core.merge.PackageFragmentationReport("cycle-frag",
-                        List.of(new com.walpro.autobuilder.core.merge.PackageFragmentationReport.Conflict(
+        com.walpro.autobuilder.run.merge.PackageFragmentationReport observation =
+                new com.walpro.autobuilder.run.merge.PackageFragmentationReport("cycle-frag",
+                        List.of(new com.walpro.autobuilder.run.merge.PackageFragmentationReport.Conflict(
                                 "Foo", "a/Foo.java", "a/b/Foo.java")));
         CycleContextData previous = CycleContextData.builder()
                 .cycleName("cycle-frag")
@@ -565,9 +567,9 @@ class ContextLineageTrackerTest {
     @Test
     void t4ba_dropsPackageFragmentationAfterOneCycleTtl() {
         // Cycle N rejected a fragmenting mutation; cycle N+1 carried it; cycle N+2 must not.
-        com.walpro.autobuilder.core.merge.PackageFragmentationReport observation =
-                new com.walpro.autobuilder.core.merge.PackageFragmentationReport("cycle-frag",
-                        List.of(new com.walpro.autobuilder.core.merge.PackageFragmentationReport.Conflict(
+        com.walpro.autobuilder.run.merge.PackageFragmentationReport observation =
+                new com.walpro.autobuilder.run.merge.PackageFragmentationReport("cycle-frag",
+                        List.of(new com.walpro.autobuilder.run.merge.PackageFragmentationReport.Conflict(
                                 "Foo", "a/Foo.java", "a/b/Foo.java")));
         CycleContextData previous = CycleContextData.builder()
                 .cycleName("cycle-after-frag")
@@ -599,9 +601,9 @@ class ContextLineageTrackerTest {
     void t1dz_lastRollbackPresent_emitsBuildBrokenSignal() {
         // T1-DW restores buildOutcome=null on rollback. T1-DZ: lastRollback observation still
         // signals BUILD_BROKEN so Chain H fitness depression / boost continues to apply.
-        com.walpro.autobuilder.core.merge.RolledBackReport observation = new com.walpro.autobuilder.core.merge.RolledBackReport(
+        com.walpro.autobuilder.run.merge.RolledBackReport observation = new com.walpro.autobuilder.run.merge.RolledBackReport(
                 "cycle-rb", List.of("Foo.java"), "no POM in this directory",
-                com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind.MISSING_POM);
+                com.walpro.autobuilder.run.build.BuildErrorKind.MISSING_POM);
         CycleContextData previous = CycleContextData.builder()
                 .cycleName("cycle-rb")
                 .rolledBackThisCycle(true)
@@ -618,11 +620,11 @@ class ContextLineageTrackerTest {
     @Test
     void t1dz_buildOutcomePrefersCompileErrorSourceOverRollback() {
         // When both signals are present, the source label should reflect the freshest observation.
-        com.walpro.autobuilder.core.build.BuildOutcome err = new com.walpro.autobuilder.core.build.BuildOutcome(
-                com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, "[ERROR]", 100L, "mvn", "c-current");
-        com.walpro.autobuilder.core.merge.RolledBackReport stale = new com.walpro.autobuilder.core.merge.RolledBackReport(
+        com.walpro.autobuilder.run.build.BuildOutcome err = new com.walpro.autobuilder.run.build.BuildOutcome(
+                com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, "[ERROR]", 100L, "mvn", "c-current");
+        com.walpro.autobuilder.run.merge.RolledBackReport stale = new com.walpro.autobuilder.run.merge.RolledBackReport(
                 "cycle-old", List.of("Old.java"), "no POM in this directory",
-                com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind.MISSING_POM);
+                com.walpro.autobuilder.run.build.BuildErrorKind.MISSING_POM);
         CycleContextData previous = CycleContextData.builder()
                 .cycleName("c-prev")
                 .buildOutcome(err)
@@ -641,9 +643,9 @@ class ContextLineageTrackerTest {
 
     @Test
     void t2dt_noMerge_carriesAuthorErrorsForward() {
-        com.walpro.autobuilder.core.mutation.CompileAuthorErrors errs =
-                new com.walpro.autobuilder.core.mutation.CompileAuthorErrors(
-                        List.of(new com.walpro.autobuilder.core.mutation.BlockerExtractor.ClassifiedDiagnostic(
+        com.walpro.autobuilder.run.build.CompileAuthorErrors errs =
+                new com.walpro.autobuilder.run.build.CompileAuthorErrors(
+                        List.of(new com.walpro.autobuilder.run.build.ClassifiedDiagnostic(
                                 "A.java", 1, 1, "unreachable statement")));
         CycleContextData previous = CycleContextData.builder()
                 .cycleName("cycle-prev").currentSubGoalId("sg-1")
@@ -661,9 +663,9 @@ class ContextLineageTrackerTest {
         // T1-EW regression-lock: the carrier describes compile state on disk, not goal state.
         // BUILD_FIX subgoal injection by T1-DM fires on the very rejection that wrote the
         // carrier — clearing on subgoal-change silently disabled T2-DT/T2-DV.
-        com.walpro.autobuilder.core.mutation.CompileAuthorErrors errs =
-                new com.walpro.autobuilder.core.mutation.CompileAuthorErrors(
-                        List.of(new com.walpro.autobuilder.core.mutation.BlockerExtractor.ClassifiedDiagnostic(
+        com.walpro.autobuilder.run.build.CompileAuthorErrors errs =
+                new com.walpro.autobuilder.run.build.CompileAuthorErrors(
+                        List.of(new com.walpro.autobuilder.run.build.ClassifiedDiagnostic(
                                 "A.java", 1, 1, "unreachable statement")));
         CycleContextData previous = CycleContextData.builder()
                 .cycleName("cycle-prev").currentSubGoalId("sg-original")
@@ -678,9 +680,9 @@ class ContextLineageTrackerTest {
 
     @Test
     void t2dt_merged_clearsAuthorErrors() {
-        com.walpro.autobuilder.core.mutation.CompileAuthorErrors errs =
-                new com.walpro.autobuilder.core.mutation.CompileAuthorErrors(
-                        List.of(new com.walpro.autobuilder.core.mutation.BlockerExtractor.ClassifiedDiagnostic(
+        com.walpro.autobuilder.run.build.CompileAuthorErrors errs =
+                new com.walpro.autobuilder.run.build.CompileAuthorErrors(
+                        List.of(new com.walpro.autobuilder.run.build.ClassifiedDiagnostic(
                                 "A.java", 1, 1, "unreachable statement")));
         CycleContextData previous = CycleContextData.builder()
                 .cycleName("cycle-prev").currentSubGoalId("sg-1")
@@ -696,16 +698,16 @@ class ContextLineageTrackerTest {
 
     // ── T4-BN-3: TEST_REPAIR_FOCUS gating ────────────────────────────────────
 
-    private static com.walpro.autobuilder.core.build.BuildOutcome testOnlyOutcome() {
-        return new com.walpro.autobuilder.core.build.BuildOutcome(
-                com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR,
+    private static com.walpro.autobuilder.run.build.BuildOutcome testOnlyOutcome() {
+        return new com.walpro.autobuilder.run.build.BuildOutcome(
+                com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR,
                 "/proj/output/src/test/java/app/FooTest.java:[1,1] cannot find symbol",
                 10L, "mvn test-compile", "c");
     }
 
-    private static com.walpro.autobuilder.core.build.BuildOutcome mainBrokenOutcome() {
-        return new com.walpro.autobuilder.core.build.BuildOutcome(
-                com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR,
+    private static com.walpro.autobuilder.run.build.BuildOutcome mainBrokenOutcome() {
+        return new com.walpro.autobuilder.run.build.BuildOutcome(
+                com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR,
                 "/proj/output/src/main/java/app/Foo.java:[1,1] cannot find symbol",
                 10L, "mvn test-compile", "c");
     }
@@ -773,8 +775,8 @@ class ContextLineageTrackerTest {
     void enrichLineage_T4BN3_compileOkClearsTestRepairFocus() {
         CycleContextData previous = CycleContextData.builder()
                 .cycleName("cycle-1")
-                .buildOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(
-                        com.walpro.autobuilder.core.build.BuildResult.COMPILE_OK, "", 1L, "c", "c"))
+                .buildOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(
+                        com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK, "", 1L, "c", "c"))
                 .lastProbeOutcome(null)
                 .build();
 

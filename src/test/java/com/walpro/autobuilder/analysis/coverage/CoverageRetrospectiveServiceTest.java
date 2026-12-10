@@ -31,10 +31,10 @@ class CoverageRetrospectiveServiceTest {
         org.mockito.Mockito.when(failing.ask(org.mockito.ArgumentMatchers.anyList()))
                 .thenThrow(new RuntimeException("Read timed out"));
         CoverageRetrospectiveService s = new CoverageRetrospectiveService(failing);
-        com.walpro.autobuilder.goal.GoalEntity done = new com.walpro.autobuilder.goal.GoalEntity(
+        com.walpro.autobuilder.run.goal.GoalEntity done = new com.walpro.autobuilder.run.goal.GoalEntity(
                 "g1", "did the books endpoint", "planner",
-                com.walpro.autobuilder.goal.GoalType.SUBGOAL, "root");
-        done.setStatus(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+                com.walpro.autobuilder.run.goal.GoalType.SUBGOAL, "root");
+        done.setStatus(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
 
         assertThat(s.reviewMissingFeatures("Build the API", List.of(done))).isEmpty();
         // The non-result variant keeps its lenient shape for the manual-review path.

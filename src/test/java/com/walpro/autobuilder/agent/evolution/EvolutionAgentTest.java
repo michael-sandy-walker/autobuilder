@@ -1,24 +1,24 @@
 package com.walpro.autobuilder.agent.evolution;
 
 import com.walpro.autobuilder.agent.evaluation.EvaluationInterpreter;
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
+import com.walpro.autobuilder.run.evolution.FileMutation;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffService;
 import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
+import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.core.service.FingerprintService;
 import com.walpro.autobuilder.core.service.MutationApplier;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.graph.evolution.EvolutionGraphService;
 import com.walpro.autobuilder.model.GoalProgressState;
 import org.junit.jupiter.api.Test;
@@ -38,6 +38,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+import com.walpro.autobuilder.run.evaluation.InterpretationResult;
 /**
  * High-level behavior tests for EvolutionAgent (pipeline + signals),
  * complementary to EvolutionAgentDiffPathTest and EvolutionAgentFingerprintTest.
@@ -213,10 +214,10 @@ class EvolutionAgentTest {
                 .thenReturn(new ProjectDiffResult(null, Map.of(), Set.of()));
 
         CycleContextData context = baseContext()
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 1.0, 0.1, "test"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 1.0, 0.1, "test"));
 
         // simulate stagnation
-        context = context.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.STAGNATION, 1.0, "stagnating", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.1)));
+        context = context.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.STAGNATION, 1.0, "stagnating", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.1)));
 
         // first execute() → divergent
         CycleContextData first = agent.execute(context);
@@ -248,11 +249,11 @@ class EvolutionAgentTest {
                 .thenReturn(new ProjectDiffResult(null, Map.of(), Set.of()));
 
         // mock interpretation -> REGRESSING
-        EvaluationInterpreter.InterpretationResult interpretation = mock(EvaluationInterpreter.InterpretationResult.class);
+        InterpretationResult interpretation = mock(InterpretationResult.class);
         when(interpretation.goalProgress()).thenReturn(GoalProgressState.REGRESSING);
 
         CycleContextData context = baseContext()
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 1.0, 0.1, "test"))
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 1.0, 0.1, "test"))
                 .withEvaluationInterpretation(interpretation);
 
         CycleContextData result = agent.execute(context);
@@ -278,11 +279,11 @@ class EvolutionAgentTest {
         when(projectDiffService.computeDiff(any(), any(), any()))
                 .thenReturn(new ProjectDiffResult(null, Map.of(), Set.of()));
 
-        EvaluationInterpreter.InterpretationResult interpretation = mock(EvaluationInterpreter.InterpretationResult.class);
+        InterpretationResult interpretation = mock(InterpretationResult.class);
         when(interpretation.goalProgress()).thenReturn(GoalProgressState.PROGRESSING);
 
         CycleContextData context = baseContext()
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 1.0, 0.1, "test"))
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 1.0, 0.1, "test"))
                 .withEvaluationInterpretation(interpretation);
 
         CycleContextData result = agent.execute(context);
@@ -502,7 +503,7 @@ class EvolutionAgentTest {
 
         CycleContextData ctx = baseContext()
                 .withLastEvolutionFingerprint("fp-old")  // different from fp-new → actually diverged
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.10)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.10)));
 
         CycleContextData result = agent.execute(ctx);
 
@@ -526,7 +527,7 @@ class EvolutionAgentTest {
 
         CycleContextData ctx = baseContext()
                 .withLastEvolutionFingerprint("fp-same")  // same as produced → no divergence
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.10)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.10)));
 
         CycleContextData result = agent.execute(ctx);
 
@@ -605,7 +606,7 @@ class EvolutionAgentTest {
         CycleContextData result = agent.execute(ctx);
 
         assertThat(result.hasOpenRequest(BasicSignals.EVOLUTION_NOOP)).isTrue();
-        com.walpro.autobuilder.core.lifecycle.ChannelRequest noOpSignal =
+        com.walpro.autobuilder.run.ChannelRequest noOpSignal =
                 result.peekRequest(BasicSignals.EVOLUTION_NOOP);
         assertThat(noOpSignal.meta()).isNotNull();
         assertThat(noOpSignal.meta().get("subGoalId"))

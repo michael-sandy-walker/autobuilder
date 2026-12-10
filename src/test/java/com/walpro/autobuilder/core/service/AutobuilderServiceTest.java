@@ -3,22 +3,22 @@ package com.walpro.autobuilder.core.service;
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
 import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
 import com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.init.SystemResetConfig;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
-import com.walpro.autobuilder.core.lifecycle.CycleResultState;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.ChannelRequest;
+import com.walpro.autobuilder.run.CycleResultState;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.core.lifecycle.SeedCoordinator;
 import com.walpro.autobuilder.core.lifecycle.CycleContextCoordinator;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
 import com.walpro.autobuilder.core.lifecycle.CycleExecutor;
 import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 
@@ -754,7 +754,7 @@ class AutobuilderServiceTest {
                 .buildOutcome(null)
                 .cumulativeCriteriaStatus(null)
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.0)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.0)));
 
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
@@ -764,7 +764,7 @@ class AutobuilderServiceTest {
 
         // T4-BC: #NoDiff close now routes through transitionGoal(FULFILLED) so criteria bank.
         verify(goalPlannerService).transitionGoal("sub-1",
-                com.walpro.autobuilder.goal.GoalStatus.COMPLETED,
+                com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
         verify(goalPlannerService, never()).applyGoalProgress(any(), eq(GoalProgressState.GIVEN_UP));
         // EVOLUTION_NOOP signal must be consumed and REPETITION_DETECTED must not be set
@@ -780,7 +780,7 @@ class AutobuilderServiceTest {
                 .currentSubGoalId(null)
                 
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.0)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.0)));
 
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
@@ -788,7 +788,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService, never()).transitionGoal(any(), eq(com.walpro.autobuilder.goal.GoalStatus.COMPLETED), any());
+        verify(goalPlannerService, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
     }
 
     @Test
@@ -800,7 +800,7 @@ class AutobuilderServiceTest {
                 
                 .buildOutcome(failedBuild)
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.0)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.0)));
 
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
@@ -808,7 +808,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService, never()).transitionGoal(any(), eq(com.walpro.autobuilder.goal.GoalStatus.COMPLETED), any());
+        verify(goalPlannerService, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
         CycleContextData stored = getStoredContext();
         assertThat(stored.hasOpenRequest(BasicSignals.DIVERGENCE_REQUEST)).isTrue();
         assertThat(stored.hasOpenRequest(BasicSignals.EVOLUTION_NOOP)).isFalse();
@@ -822,7 +822,7 @@ class AutobuilderServiceTest {
                 
                 .cumulativeCriteriaStatus(Map.of(0, true, 1, false))
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.0)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.0)));
 
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
@@ -830,7 +830,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService, never()).transitionGoal(any(), eq(com.walpro.autobuilder.goal.GoalStatus.COMPLETED), any());
+        verify(goalPlannerService, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
         CycleContextData stored = getStoredContext();
         assertThat(stored.hasOpenRequest(BasicSignals.DIVERGENCE_REQUEST)).isTrue();
     }
@@ -845,7 +845,7 @@ class AutobuilderServiceTest {
                 .buildOutcome(okBuild)
                 .cumulativeCriteriaStatus(Map.of(0, true, 1, true))
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.0)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.0)));
 
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
@@ -854,7 +854,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(goalPlannerService).transitionGoal("ok-sub",
-                com.walpro.autobuilder.goal.GoalStatus.COMPLETED,
+                com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
     }
 
@@ -867,7 +867,7 @@ class AutobuilderServiceTest {
                 
                 .buildOutcome(null)
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "deferred-merge noOp", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.0)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "deferred-merge noOp", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.0)));
 
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
@@ -876,7 +876,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(goalPlannerService).transitionGoal("deferred-sub",
-                com.walpro.autobuilder.goal.GoalStatus.COMPLETED,
+                com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
     }
 
@@ -891,7 +891,7 @@ class AutobuilderServiceTest {
                 .currentSubGoalId("fresh-unmet-sub")
                 
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.0)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.0)));
 
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
@@ -901,7 +901,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService, never()).transitionGoal(any(), eq(com.walpro.autobuilder.goal.GoalStatus.COMPLETED), any());
+        verify(goalPlannerService, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
         verify(goalPlannerService).saveCriteriaPassStatus("fresh-unmet-sub", Map.of(1, true, 2, false));
         CycleContextData stored = getStoredContext();
         assertThat(stored.hasOpenRequest(BasicSignals.DIVERGENCE_REQUEST)).isTrue();
@@ -916,7 +916,7 @@ class AutobuilderServiceTest {
                 .currentSubGoalId("fresh-met-sub")
                 
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.0)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.0)));
 
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
@@ -928,7 +928,7 @@ class AutobuilderServiceTest {
 
         verify(goalPlannerService).saveCriteriaPassStatus("fresh-met-sub", Map.of(1, true, 2, true));
         verify(goalPlannerService).transitionGoal("fresh-met-sub",
-                com.walpro.autobuilder.goal.GoalStatus.COMPLETED,
+                com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
     }
 
@@ -953,7 +953,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         // sg-B must NOT be promoted — the #NoDiff observation was for sg-A
-        verify(goalPlannerService, never()).transitionGoal(eq("sg-B"), eq(com.walpro.autobuilder.goal.GoalStatus.COMPLETED), any());
+        verify(goalPlannerService, never()).transitionGoal(eq("sg-B"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
         // EVOLUTION_NOOP signal must still be consumed (removed from context)
         CycleContextData stored = getStoredContext();
         assertThat(stored.hasOpenRequest(BasicSignals.EVOLUTION_NOOP)).isFalse();
@@ -977,7 +977,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(goalPlannerService).transitionGoal("sg-A",
-                com.walpro.autobuilder.goal.GoalStatus.COMPLETED,
+                com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
     }
 
@@ -990,7 +990,7 @@ class AutobuilderServiceTest {
                 
                 .buildOutcome(null)
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "deferred-merge noOp", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.0)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "deferred-merge noOp", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.0)));
 
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
@@ -999,7 +999,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(goalPlannerService).transitionGoal("sg-legacy",
-                com.walpro.autobuilder.goal.GoalStatus.COMPLETED,
+                com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
     }
 
@@ -1050,7 +1050,7 @@ class AutobuilderServiceTest {
                 CycleContextData.builder()
                         
                         .build()
-                        .withBuildOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null)));
+                        .withBuildOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null)));
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
         // 4 zero-work cycles — no halt yet
@@ -1079,7 +1079,7 @@ class AutobuilderServiceTest {
         // 4 zero-work cycles
         when(cycleExecutor.runCycle(any())).thenReturn(
                 CycleContextData.builder().build()
-                        .withBuildOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null)));
+                        .withBuildOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null)));
         for (int i = 0; i < 4; i++) {
             autobuilderService.runAutobuilderCycle();
         }
@@ -1087,13 +1087,13 @@ class AutobuilderServiceTest {
         // cycle that merges — resets counter
         when(cycleExecutor.runCycle(any())).thenReturn(
                 CycleContextData.builder().merged(true).build()
-                        .withBuildOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null)));
+                        .withBuildOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null)));
         autobuilderService.runAutobuilderCycle();
 
         // 4 more zero-work cycles after merge — counter reset, still no halt
         when(cycleExecutor.runCycle(any())).thenReturn(
                 CycleContextData.builder().build()
-                        .withBuildOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null)));
+                        .withBuildOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null)));
         for (int i = 0; i < 4; i++) {
             autobuilderService.runAutobuilderCycle();
         }

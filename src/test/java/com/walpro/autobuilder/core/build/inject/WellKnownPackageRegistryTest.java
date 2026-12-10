@@ -2,12 +2,12 @@ package com.walpro.autobuilder.core.build.inject;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 
 import java.util.List;
 import com.walpro.autobuilder.core.build.inject.SymbolImportLookupService.Resolution;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.BeforeEach;
@@ -141,7 +141,7 @@ class WellKnownPackageRegistryTest {
         SymbolImportResolver resolver = new SymbolImportResolver(fileService, llm, grounding, registry, abstainingDiscovery(), abstainingBomVersions());
         // No referencing file exists, so the resolver returns empty — but the important
         // assertion is that the LLM was consulted (proving registry miss → fallthrough).
-        resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "UnknownLib", null, ctx());
+        resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "UnknownLib", null, ctx());
         verify(llm).lookup("UnknownLib");
     }
 
@@ -227,7 +227,7 @@ class WellKnownPackageRegistryTest {
         resolver.setBehaviourLogger(behaviourLogger);
 
         // PACKAGE_DOES_NOT_EXIST → registry-only path → emits the registry-hit event.
-        resolver.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST), "javax.validation", null, ctx());
+        resolver.resolve(cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST), "javax.validation", null, ctx());
 
         ArgumentCaptor<String> symbol = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> group = ArgumentCaptor.forClass(String.class);
@@ -243,7 +243,7 @@ class WellKnownPackageRegistryTest {
     }
 
     /** T4-AN-7: builds a pattern-path Classification from a Kind (category derived via defaultCategoryFor). */
-    private static Classification cls(Kind kind) {
+    private static Classification cls(BuildErrorKind kind) {
         return new Classification(kind, List.of());
     }
 

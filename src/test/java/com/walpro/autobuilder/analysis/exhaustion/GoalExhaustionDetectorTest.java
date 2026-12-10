@@ -1,10 +1,10 @@
 package com.walpro.autobuilder.analysis.exhaustion;
 
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
+import com.walpro.autobuilder.run.SignalType;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -171,7 +171,7 @@ class GoalExhaustionDetectorTest {
         // We simulate low-entropy by setting no diff (noChanges=false, lowEntropy from diff structure)
         // — actually Rule B uses lowEntropy || noChanges || severeRegression.
         // Use severeRegression path: lastScore=0.9, currentScore=0.5 → delta=-0.4 (severe)
-        var evalOutcome = new com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome(
+        var evalOutcome = new com.walpro.autobuilder.run.evaluation.EvaluationOutcome(
                 0.5, com.walpro.autobuilder.model.MutationAcceptanceState.REJECTED,
                 com.walpro.autobuilder.model.GoalProgressState.STAGNATING, "msg", null);
 
@@ -278,9 +278,9 @@ class GoalExhaustionDetectorTest {
     /** Recorded (type, strength, decay) tuples expressed on the request channel. */
     private static CycleContextData express(CycleContextData ctx, Map<SignalType, Signal> described) {
         for (Signal s : described.values()) {
-            ctx = ctx.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+            ctx = ctx.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(
                     s.type(), s.strength(), s.source(),
-                    com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(s.strength(), s.decayPerCycle())));
+                    com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(s.strength(), s.decayPerCycle())));
         }
         return ctx;
     }

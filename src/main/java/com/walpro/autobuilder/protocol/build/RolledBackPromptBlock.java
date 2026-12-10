@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.protocol.build;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.merge.RolledBackReport;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.merge.RolledBackReport;
 
 /**
  * T1-DX: shared formatter for the {@code --- LAST CYCLE ROLLED BACK ---} prompt block.

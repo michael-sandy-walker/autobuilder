@@ -1,12 +1,12 @@
 package com.walpro.autobuilder.analysis.heuristic;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.build.TestRunGate;
-import com.walpro.autobuilder.core.build.TestRunReport;
+import com.walpro.autobuilder.run.build.TestRunReport;
 import com.walpro.autobuilder.core.build.ValueObservationProbe;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.DeclaredTestSuite;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.model.GoalProgressState;

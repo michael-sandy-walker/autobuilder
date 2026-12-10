@@ -2,6 +2,7 @@ package com.walpro.autobuilder.goal;
 
 import java.time.Instant;
 
+import com.walpro.autobuilder.run.goal.GoalStatus;
 /**
  * T4-DQ blocker 1: one appended fact about a goal's status.
  *

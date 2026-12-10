@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.analysis.scope;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 
 import java.util.List;
 

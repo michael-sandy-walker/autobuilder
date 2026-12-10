@@ -43,7 +43,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>When the model cannot answer it falls back to {@link BuildErrorClassifier#classify(String)}. The
  * pattern fallback populates {@link BuildErrorClassifier.Category}
- * from {@link BuildErrorClassifier.Kind} via {@link BuildErrorClassifier#defaultCategoryFor},
+ * from {@link BuildErrorKind} via {@link BuildErrorClassifier#defaultCategoryFor},
  * so downstream consumers see a usable category either way.
  */
 @Slf4j

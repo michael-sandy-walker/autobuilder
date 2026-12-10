@@ -4,8 +4,8 @@ import com.walpro.autobuilder.platform.CheckpointableState;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.evolution.FileMutation;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import lombok.RequiredArgsConstructor;

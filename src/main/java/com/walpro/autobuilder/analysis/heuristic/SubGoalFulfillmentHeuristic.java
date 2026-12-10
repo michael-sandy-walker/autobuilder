@@ -3,8 +3,8 @@ package com.walpro.autobuilder.analysis.heuristic;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 

@@ -3,6 +3,9 @@ package com.walpro.autobuilder.goal;
 import java.util.List;
 import java.util.Map;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
 /**
  * T4-CD slice 1: loaded state is hypothesis, not fact. A resumed run re-grounds every ACTIVE subgoal: the journal
  * records the subgoal as REGROUNDED, and the prior run's per-subgoal state is dropped:

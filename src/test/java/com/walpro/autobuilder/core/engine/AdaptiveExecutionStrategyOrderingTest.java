@@ -1,12 +1,12 @@
 package com.walpro.autobuilder.core.engine;
 
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
-import com.walpro.autobuilder.core.deliberation.DeliberationResult;
+import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
+import com.walpro.autobuilder.run.SignalType;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -28,8 +28,8 @@ class AdaptiveExecutionStrategyOrderingTest {
         CycleContextData ctx = CycleContextData.builder().build()
                 .withCurrentGoalId("1")
                 .withCurrentSubGoalId("2")
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 1.0, 0.1, "test"))
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("planner", 0.1, 0.1, "test"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 1.0, 0.1, "test"))
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("planner", 0.1, 0.1, "test"));
 
         engine.runCycle(ctx);
 
@@ -44,8 +44,8 @@ class AdaptiveExecutionStrategyOrderingTest {
         CycleContextData ctx = CycleContextData.builder().build()
                 .withCurrentGoalId("1")
                 .withCurrentSubGoalId("2")
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 0.1, 0.1, "test"))
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("planner", 1.0, 0.1, "test"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 0.1, 0.1, "test"))
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("planner", 1.0, 0.1, "test"));
 
         engine.runCycle(ctx);
 
@@ -155,8 +155,8 @@ class AdaptiveExecutionStrategyOrderingTest {
                 .withCurrentGoalId("1")
                 .withCurrentSubGoalId("2")
                 // Ensure evolution runs first
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 1.0, 0.1, "test"))
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("planner", 0.9, 0.1, "test"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 1.0, 0.1, "test"))
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("planner", 0.9, 0.1, "test"));
 
         engine.runCycle(ctx);
 
@@ -175,7 +175,7 @@ class AdaptiveExecutionStrategyOrderingTest {
         ExecutionAgent haltingPlanner = new ExecutionAgent() {
             @Override public String name() { return "halting-planner"; }
             @Override public String role() { return "planner"; }
-            @Override public Set<com.walpro.autobuilder.core.lifecycle.SignalType> getSupportedSignals() {
+            @Override public Set<com.walpro.autobuilder.run.SignalType> getSupportedSignals() {
                 return Set.of(BasicSignals.ROLE_PLANNER);
             }
             @Override public double priority(CycleContextData ctx) { return 0.0; }
@@ -191,7 +191,7 @@ class AdaptiveExecutionStrategyOrderingTest {
         when(executionEligibilityExplainer.canExecute(any(), any())).thenReturn(true);
         when(deliberationService.deliberate(any(CycleContextData.class)))
                 .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0),
-                        com.walpro.autobuilder.core.deliberation.DeliberationResult.noop("test")));
+                        com.walpro.autobuilder.run.DeliberationResult.noop("test")));
 
         ExecutionEngine engine = new ExecutionEngine(List.of(haltingPlanner, evolutionAgent),
                 new AdaptiveExecutionStrategy(deliberationService, new DeliberationExecutionGate(), executionEligibilityExplainer), executionEligibilityExplainer);
@@ -199,8 +199,8 @@ class AdaptiveExecutionStrategyOrderingTest {
         CycleContextData ctx = CycleContextData.builder().build()
                 .withCurrentGoalId("1")
                 .withCurrentSubGoalId("2")
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("planner", 1.0, 0.1, "test"))
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 0.5, 0.1, "test"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("planner", 1.0, 0.1, "test"))
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 0.5, 0.1, "test"));
 
         engine.runCycle(ctx);
 

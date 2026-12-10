@@ -81,7 +81,7 @@ Context: reviewed 2026-11-20 after T5-BZ's divergence measurement; the divergenc
 
 ## Concern: recombination / divergence leftovers
 
-Classes: `EvolutionOutcome` -- `src/main/java/com/walpro/autobuilder/agent/evolution/model/EvolutionOutcome.java`; `EvolutionActionRegistrar` -- `src/main/java/com/walpro/autobuilder/graph/evolution/EvolutionActionRegistrar.java`; `CycleContextData` -- `src/main/java/com/walpro/autobuilder/core/lifecycle/CycleContextData.java`; `ContextLineageTracker` -- `src/main/java/com/walpro/autobuilder/core/lifecycle/ContextLineageTracker.java`; `EvolutionAgent` -- `src/main/java/com/walpro/autobuilder/agent/evolution/EvolutionAgent.java`; `EvolutionProtocolContract` -- `src/main/java/com/walpro/autobuilder/protocol/evolution/EvolutionProtocolContract.java`
+Classes: `EvolutionOutcome` -- `src/main/java/com/walpro/autobuilder/run/evolution/EvolutionOutcome.java`; `EvolutionActionRegistrar` -- `src/main/java/com/walpro/autobuilder/graph/evolution/EvolutionActionRegistrar.java`; `CycleContextData` -- `src/main/java/com/walpro/autobuilder/run/CycleContextData.java`; `ContextLineageTracker` -- `src/main/java/com/walpro/autobuilder/core/lifecycle/ContextLineageTracker.java`; `EvolutionAgent` -- `src/main/java/com/walpro/autobuilder/agent/evolution/EvolutionAgent.java`; `EvolutionProtocolContract` -- `src/main/java/com/walpro/autobuilder/protocol/evolution/EvolutionProtocolContract.java`
 
 Context: moved here 2026-11-21 when T5-BZ was deferred ("not the best idea to change so much within
 the core without having proven a clear benefit"). These change no behaviour; the divergence

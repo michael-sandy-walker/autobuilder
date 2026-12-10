@@ -20,6 +20,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * T4-DZ's corpus: every archived grind, re-derived through the REAL {@link GrindDetector#signaturesOf}
  * from the run's own compiler output, and put to the REAL {@link StuckQuestions} against the tree

@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.agent.evaluation.score;
 
 import com.walpro.autobuilder.agent.evaluation.history.ScoreHistoryService;
-import com.walpro.autobuilder.analysis.heuristic.HeuristicFinding;
+import com.walpro.autobuilder.run.analysis.HeuristicFinding;
 import com.walpro.autobuilder.analysis.heuristic.MutationHeuristicAnalyzer;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 
+import com.walpro.autobuilder.run.evaluation.ScoringResult;
 @Service
 @RequiredArgsConstructor
 @Getter

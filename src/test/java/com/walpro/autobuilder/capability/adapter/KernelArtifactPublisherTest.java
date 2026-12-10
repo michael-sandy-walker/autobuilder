@@ -2,13 +2,13 @@ package com.walpro.autobuilder.capability.adapter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.controller.FileController;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.TestBuildToolRegistry;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalType;
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
 import com.walpro.autobuilder.kernel.domain.content.ContentReference;

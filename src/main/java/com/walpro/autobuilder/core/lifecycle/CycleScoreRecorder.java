@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import com.walpro.autobuilder.run.CycleContextData;
 @Slf4j
 @Component
 @RequiredArgsConstructor

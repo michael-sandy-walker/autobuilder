@@ -6,9 +6,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.goal.GoalEntity;
-import com.walpro.autobuilder.goal.AbandonedGoalCluster;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.AbandonedGoalCluster;
 
 /**
  * T2-DL: shared renderer for the {@code --- RELATED ABANDONED WORK ---} prompt block.

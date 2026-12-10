@@ -1,23 +1,23 @@
 package com.walpro.autobuilder.agent.evaluation;
 
-import com.walpro.autobuilder.agent.evaluation.EvaluationInterpreter.InterpretationResult;
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.InterpretationResult;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.agent.evaluation.score.ScoringService;
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeService;
-import com.walpro.autobuilder.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalStatus;
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.analysis.heuristic.EvaluationHeuristic;
 import com.walpro.autobuilder.analysis.heuristic.HeuristicNegotiator;
 import com.walpro.autobuilder.analysis.heuristic.NegotiationResult;
-import com.walpro.autobuilder.analysis.problem.ProblemContext;
+import com.walpro.autobuilder.run.analysis.ProblemContext;
 import com.walpro.autobuilder.analysis.problem.ProblemDetector;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.graph.evaluation.EvaluationActionRegistrar;
@@ -476,7 +476,7 @@ class EvaluationAgentTest {
 
     private static CompileProbeService.ProbeResult built() {
         return new CompileProbeService.ProbeResult(new BuildOutcome(BuildResult.COMPILE_OK, "", 1L, "mvn", "p"),
-                new com.walpro.autobuilder.core.merge.MergeRollbackPoint("p", Map.of("src/Main.java", "before"), Set.of()));
+                new com.walpro.autobuilder.run.merge.MergeRollbackPoint("p", Map.of("src/Main.java", "before"), Set.of()));
     }
 
     @Test
@@ -533,16 +533,16 @@ class EvaluationAgentTest {
 
         var after = EvaluationAgent.withoutCandidateFindings(now, before, "cycle-1");
 
-        assertThat(after.open()).extracting(com.walpro.autobuilder.analysis.problem.ProblemEntry::id)
+        assertThat(after.open()).extracting(com.walpro.autobuilder.run.analysis.ProblemEntry::id)
                 .containsExactlyInAnyOrder("p-earlier", "p-eval");
-        assertThat(after.resolved()).extracting(com.walpro.autobuilder.analysis.problem.ProblemEntry::id)
+        assertThat(after.resolved()).extracting(com.walpro.autobuilder.run.analysis.ProblemEntry::id)
                 .contains("p-critical-delete");
     }
 
-    private static com.walpro.autobuilder.analysis.problem.ProblemEntry problem(String id, String cycle, String source) {
-        return new com.walpro.autobuilder.analysis.problem.ProblemEntry(id,
-                com.walpro.autobuilder.analysis.problem.ProblemStatus.OPEN,
-                com.walpro.autobuilder.analysis.problem.ProblemSeverity.BLOCKER, "Heuristic: critical-delete", "d",
+    private static com.walpro.autobuilder.run.analysis.ProblemEntry problem(String id, String cycle, String source) {
+        return new com.walpro.autobuilder.run.analysis.ProblemEntry(id,
+                com.walpro.autobuilder.run.analysis.ProblemStatus.OPEN,
+                com.walpro.autobuilder.run.analysis.ProblemSeverity.BLOCKER, "Heuristic: critical-delete", "d",
                 Set.of("critical-delete", source), "goal-123", null, cycle, cycle,
                 java.time.Instant.now(), java.time.Instant.now(), List.of(), List.of());
     }
@@ -641,10 +641,10 @@ class EvaluationAgentTest {
                     initial ? "symbol: class Missing" : "", 1, "mvn compile", "cycle-1-probe");
         });
         String repaired = "class Main { String field; }";
-        var kind = com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL;
+        var kind = com.walpro.autobuilder.run.build.BuildErrorKind.CANNOT_FIND_SYMBOL;
         when(injector.inject(anyString(), any())).thenReturn(java.util.Optional.of(
                 new com.walpro.autobuilder.core.build.inject.FixProposal(List.of(new FileMutation("src/Main.java", repaired)),
-                        new com.walpro.autobuilder.core.build.inject.InjectorFixRecord(
+                        new com.walpro.autobuilder.run.build.InjectorFixRecord(
                                 "test", kind, "Missing", List.of("src/Main.java"), "repair"))));
 
         var accepted = new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED,
@@ -838,7 +838,7 @@ class EvaluationAgentTest {
         verify(evaluationHost, times(1)).evaluate(any());
         // Retry counter incremented from 0 to 1 — still under cap, no REPLAN.
         assertThat(result.evaluatorRepeatRetries()).isEqualTo(1);
-        assertThat(result.hasOpenRequest(com.walpro.autobuilder.core.lifecycle.BasicSignals.REPLAN_REQUESTED)).isFalse();
+        assertThat(result.hasOpenRequest(com.walpro.autobuilder.run.BasicSignals.REPLAN_REQUESTED)).isFalse();
     }
 
     @Test
@@ -916,7 +916,7 @@ class EvaluationAgentTest {
 
         assertThat(result.evaluatorRepeatRetries())
                 .isEqualTo(com.walpro.autobuilder.core.engine.ExecutionEligibilityExplainer.EVALUATOR_REPEAT_RETRY_CAP);
-        assertThat(result.hasOpenRequest(com.walpro.autobuilder.core.lifecycle.BasicSignals.REPLAN_REQUESTED)).isTrue();
+        assertThat(result.hasOpenRequest(com.walpro.autobuilder.run.BasicSignals.REPLAN_REQUESTED)).isTrue();
     }
 
     @Test
@@ -1021,7 +1021,7 @@ class EvaluationAgentTest {
 
         assertThat(result.evaluatorRepeatRetries())
                 .isEqualTo(com.walpro.autobuilder.core.engine.ExecutionEligibilityExplainer.EVALUATOR_REPEAT_RETRY_CAP);
-        assertThat(result.hasOpenRequest(com.walpro.autobuilder.core.lifecycle.BasicSignals.REPLAN_REQUESTED))
+        assertThat(result.hasOpenRequest(com.walpro.autobuilder.run.BasicSignals.REPLAN_REQUESTED))
                 .as("T1-DN: BUILD_FIX subgoal at retry cap must NOT emit REPLAN_REQUESTED")
                 .isFalse();
     }
@@ -1120,7 +1120,7 @@ class EvaluationAgentTest {
 
     // --- T1-FI: steered test-only probe failure (files kept on disk) ----------
 
-    private CompileProbeService.ProbeResult steeredProbeResult(com.walpro.autobuilder.core.merge.MergeRollbackPoint rollbackPoint) {
+    private CompileProbeService.ProbeResult steeredProbeResult(com.walpro.autobuilder.run.merge.MergeRollbackPoint rollbackPoint) {
         // The T4-BN-2 steer path: COMPILE_ERROR confined to test sources on a mixed mutation —
         // probe keeps the files on disk and returns the rollback point (filesOnDisk() == true).
         return new CompileProbeService.ProbeResult(
@@ -1146,7 +1146,7 @@ class EvaluationAgentTest {
 
     @Test
     void execute_T1FI_steeredTestOnlyProbeFailure_proceedsToLLMEvaluationInsteadOfGateRejection() {
-        var rollbackPoint = new com.walpro.autobuilder.core.merge.MergeRollbackPoint(
+        var rollbackPoint = new com.walpro.autobuilder.run.merge.MergeRollbackPoint(
                 "cycle-1-probe", Map.of("src/main/java/Main.java", "", "src/test/java/MainTest.java", ""),
                 Set.of("src/main/java/Main.java", "src/test/java/MainTest.java"));
         when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(steeredProbeResult(rollbackPoint));
@@ -1303,8 +1303,8 @@ class EvaluationAgentTest {
         // After ACCEPTED, the probe rollback point is no longer the right "undo" target —
         // MergeAgent will commit next. Leaving it set leaks the snapshot into the next cycle,
         // where it could fire against unrelated files (the bug we just fixed).
-        com.walpro.autobuilder.core.merge.MergeRollbackPoint probePoint =
-                new com.walpro.autobuilder.core.merge.MergeRollbackPoint(
+        com.walpro.autobuilder.run.merge.MergeRollbackPoint probePoint =
+                new com.walpro.autobuilder.run.merge.MergeRollbackPoint(
                         "cycle-2-probe", Map.of("src/Main.java", "original"), Set.of());
         when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(

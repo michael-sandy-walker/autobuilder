@@ -1,12 +1,12 @@
 package com.walpro.autobuilder.core.engine;
 
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
-import com.walpro.autobuilder.core.deliberation.DeliberationResult;
+import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
+import com.walpro.autobuilder.run.SignalType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
@@ -44,7 +44,7 @@ class AdaptiveExecutionStrategySignalDynamicsTest {
     @Test
     void runCycle_withNoProgress_shrinksRoleWindow() {
         CycleContextData ctx = CycleContextData.builder().build()
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 1.0, 0.1, "test"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 1.0, 0.1, "test"));
 
         ExecutionAgent idleAgent = new ExecutionAgent() {
             @Override public String name() { return "evolution"; }
@@ -77,7 +77,7 @@ class AdaptiveExecutionStrategySignalDynamicsTest {
     @Test
     void runCycle_withProgress_regrantsRoleWindow_byPlusOne() {
         CycleContextData ctx = CycleContextData.builder().build()
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 0.4, 0.1, "test"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 0.4, 0.1, "test"));
 
         SignalType progressMarker = SignalType.of("TEST_PROGRESS_MARKER");
 
@@ -88,7 +88,7 @@ class AdaptiveExecutionStrategySignalDynamicsTest {
             @Override
             public CycleContextData execute(CycleContextData context) {
                 // Make "progress" visible to hasProgressed(): open a request
-                return context.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+                return context.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(
                         progressMarker, 1.0, "test", null));
             }
 

@@ -10,9 +10,9 @@ import com.github.javaparser.ast.type.Type;
 import com.github.javaparser.printer.lexicalpreservation.LexicalPreservingPrinter;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.analysis.structure.JavaSources;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
@@ -30,6 +30,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 /**
  * T2-FF: carries out the widening the code already chose. A generic call's type parameter is fixed by an earlier call
  * in a returned expression and contradicted by a later one ({@code x.map(f).orElse(other)}); the method's declared
@@ -84,7 +85,7 @@ public class ExpressionTypeWitnessResolver implements CompileFixResolver {
                 + String.join("; ", summaries);
         log.info("CompileFixInjector: expression-type-witness -- {}", description);
         return Optional.of(new FixProposal(mutations, new InjectorFixRecord("expression-type-witness",
-                classification == null ? Kind.UNKNOWN : classification.kind(), null, List.copyOf(edited.keySet()),
+                classification == null ? BuildErrorKind.UNKNOWN : classification.kind(), null, List.copyOf(edited.keySet()),
                 description)));
     }
 

@@ -2,14 +2,14 @@ package com.walpro.autobuilder.core.lifecycle;
 
 import com.walpro.autobuilder.analysis.structure.DefaultProjectStructureSummarizer;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalStatus;
-import com.walpro.autobuilder.goal.GoalType;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.goal.AbandonedGoalQueryService;
 import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.SignalType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import static com.walpro.autobuilder.core.lifecycle.BasicSignals.*;
+import static com.walpro.autobuilder.run.BasicSignals.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -31,6 +31,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.CycleContextData;
 @ExtendWith(MockitoExtension.class)
 class CycleContextCoordinatorTest {
 
@@ -154,8 +155,8 @@ class CycleContextCoordinatorTest {
         when(goalPlannerService.getCriteriaPassStatus(subgoal)).thenReturn(Map.of());
         // Entity has an open STAGNATION request persisted from a previous cycle
         when(goalPlannerService.getSubgoalRequests(subgoal)).thenReturn(java.util.List.of(
-                com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(STAGNATION, 0.5, "restored",
-                        com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.5, 0.2))));
+                com.walpro.autobuilder.run.ChannelRequest.of(STAGNATION, 0.5, "restored",
+                        com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.5, 0.2))));
 
         when(lineageTracker.emptyMergeTrace()).thenReturn(null);
         when(cycleStartSignalSeeder.seedIfEmpty(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -391,7 +392,7 @@ class CycleContextCoordinatorTest {
     }
 
     private static CycleContextData issue(CycleContextData ctx, SignalType kind, double urgency, double decay) {
-        return ctx.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
-                kind, urgency, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(urgency, decay)));
+        return ctx.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(
+                kind, urgency, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(urgency, decay)));
     }
 }

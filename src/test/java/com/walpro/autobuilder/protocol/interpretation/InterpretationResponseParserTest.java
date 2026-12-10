@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.protocol.interpretation;
 
 import com.walpro.autobuilder.agent.interpretation.model.InterpretationOutcome;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
+import com.walpro.autobuilder.run.BasicSignals;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

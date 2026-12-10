@@ -5,9 +5,9 @@ import java.util.List;
 import java.util.Objects;
 
 import com.walpro.autobuilder.core.build.BuildBlockGate;
-import com.walpro.autobuilder.core.deliberation.DeliberationMode;
+import com.walpro.autobuilder.run.DeliberationMode;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalKindClassifier;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.RequiredArgsConstructor;
@@ -16,8 +16,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
 
 @Slf4j

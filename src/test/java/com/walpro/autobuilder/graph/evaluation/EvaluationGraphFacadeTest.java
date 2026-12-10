@@ -3,8 +3,8 @@ package com.walpro.autobuilder.graph.evaluation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.graph.core.Graph;
 

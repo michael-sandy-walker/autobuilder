@@ -1,15 +1,17 @@
 package com.walpro.autobuilder.core.build;
 
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
-import com.walpro.autobuilder.core.merge.RolledBackReport;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.merge.RolledBackReport;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * T1-DT: hard build-block gate. While the codebase carries a {@link BuildResult#COMPILE_ERROR},
  * only build-fix-related roles are eligible for execution.

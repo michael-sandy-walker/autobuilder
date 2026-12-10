@@ -4,22 +4,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
-import com.walpro.autobuilder.core.lifecycle.ParticipationWindow;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.ChannelRequest;
+import com.walpro.autobuilder.run.ParticipationWindow;
+import com.walpro.autobuilder.run.Signal;
+import com.walpro.autobuilder.run.SignalType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
 import com.walpro.autobuilder.model.GoalProgressState;
 
-import static com.walpro.autobuilder.goal.GoalKindClassifier.GoalKind.EXECUTABLE;
-import static com.walpro.autobuilder.goal.GoalKindClassifier.GoalKind.HYBRID;
+import static com.walpro.autobuilder.run.goal.GoalKind.EXECUTABLE;
+import static com.walpro.autobuilder.run.goal.GoalKind.HYBRID;
 
+import com.walpro.autobuilder.run.DeliberationResult;
+import com.walpro.autobuilder.run.DeliberationMode;
 @Component
 @RequiredArgsConstructor
 @Slf4j

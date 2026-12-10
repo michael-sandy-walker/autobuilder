@@ -1,9 +1,9 @@
 package com.walpro.autobuilder.controller;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
+import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.core.service.AutobuilderService;
 import com.walpro.autobuilder.goal.CoverageReviewResult;
 import lombok.RequiredArgsConstructor;
@@ -952,7 +952,7 @@ public class AutobuilderController {
         double decayPerCycle = body.containsKey("decayPerCycle")
                 ? ((Number) body.get("decayPerCycle")).doubleValue()
                 : 0.1;
-        strength = Math.max(0.0, Math.min(com.walpro.autobuilder.core.lifecycle.ChannelRequest.MAX_URGENCY, strength));
+        strength = Math.max(0.0, Math.min(com.walpro.autobuilder.run.ChannelRequest.MAX_URGENCY, strength));
         // T4-BZ-3 (Q-d): the name resolves by family — REQUEST kinds (and unknown names, which
         // read as requests: operator poke = ask) enqueue on the channel with strength as
         // urgency and the decay-implied lifetime as the validity horizon; the other families
@@ -961,23 +961,23 @@ public class AutobuilderController {
                 com.walpro.autobuilder.core.lifecycle.SignalReadout.familyOf(type);
         boolean now;
         if (family == com.walpro.autobuilder.core.lifecycle.SignalReadout.Family.REQUEST) {
-            now = autobuilderService.injectRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+            now = autobuilderService.injectRequest(com.walpro.autobuilder.run.ChannelRequest.of(
                     type, strength, "user-edit",
-                    com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(strength, decayPerCycle)));
+                    com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(strength, decayPerCycle)));
         } else if (family == com.walpro.autobuilder.core.lifecycle.SignalReadout.Family.WINDOW) {
             // T4-BZ-4 (Q-d): ROLE_* names grant/refresh the participation window; strength 0
             // is an explicit revocation (pause-and-poke keeps its full vocabulary).
-            String role = com.walpro.autobuilder.core.lifecycle.BasicSignals.roleNameFor(type);
+            String role = com.walpro.autobuilder.run.BasicSignals.roleNameFor(type);
             if (strength <= 0.0) {
                 now = autobuilderService.removeSignal(type);
             } else {
-                now = autobuilderService.injectWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of(
+                now = autobuilderService.injectWindow(com.walpro.autobuilder.run.ParticipationWindow.of(
                         role, strength, decayPerCycle, "user-edit"));
             }
         } else if (family == com.walpro.autobuilder.core.lifecycle.SignalReadout.Family.TOGGLE) {
             // T4-BZ-5 (Q-d): toggles are set/cleared, not stored — SYSTEM_PAUSED records a
             // reason, the operator switches flip their booleans; strength 0 clears.
-            if (com.walpro.autobuilder.core.lifecycle.BasicSignals.SYSTEM_PAUSED.equals(type)) {
+            if (com.walpro.autobuilder.run.BasicSignals.SYSTEM_PAUSED.equals(type)) {
                 now = strength <= 0.0 ? autobuilderService.removeSignal(type) : autobuilderService.pause("user-edit");
             } else {
                 now = autobuilderService.setOperatorSwitch(type, strength > 0.0);

@@ -17,6 +17,7 @@ import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.analysis.HeuristicFinding;
 /**
  * T2-FR: the deletion heuristics tell a deleted file from a moved one. Run 2026-12-08_00-23-10 moved
  * {@code domain/Book.java} to {@code domain/model/Book.java}; the "risky-deletion" became an open blocker, then a

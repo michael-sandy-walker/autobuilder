@@ -6,6 +6,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 /**
  * T4-BD: migrated from {@code BlockerSubgoalInjectorTest#summarise_*} +
  * {@code EvolutionProtocolContractTest#lastCompileErrorsBlock_*} +
@@ -56,7 +57,7 @@ class BuildStderrLinesTest {
                 .contains("symbol:")
                 .contains("Bar");
         BuildErrorClassifier.Classification c = BuildErrorClassifier.classify(summary);
-        assertThat(c.kind()).isEqualTo(BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.CANNOT_FIND_SYMBOL);
     }
 
     @Test
@@ -70,7 +71,7 @@ class BuildStderrLinesTest {
                 .doesNotContain("BUILD FAILURE")
                 .contains("does not exist");
         BuildErrorClassifier.Classification c = BuildErrorClassifier.classify(summary);
-        assertThat(c.kind()).isEqualTo(BuildErrorClassifier.Kind.PACKAGE_DOES_NOT_EXIST);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.PACKAGE_DOES_NOT_EXIST);
     }
 
     @Test
@@ -84,7 +85,7 @@ class BuildStderrLinesTest {
         String summary = BuildStderrLines.pickBestSingleLine(stderr);
         assertThat(summary).contains("no POM in this directory");
         BuildErrorClassifier.Classification c = BuildErrorClassifier.classify(summary);
-        assertThat(c.kind()).isEqualTo(BuildErrorClassifier.Kind.MISSING_POM);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.MISSING_POM);
     }
 
     @Test

@@ -11,6 +11,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
+import com.walpro.autobuilder.run.merge.MergeRollbackPoint;
 /**
  * T1-DW: captures pre-merge filesystem state and restores it when a post-merge build gate
  * detects that the mutation broke compilation.

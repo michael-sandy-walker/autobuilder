@@ -3,8 +3,8 @@ package com.walpro.autobuilder.graph.inject;
 import com.walpro.autobuilder.graph.core.GraphActions;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 
 import lombok.RequiredArgsConstructor;

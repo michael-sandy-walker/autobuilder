@@ -1,12 +1,12 @@
 package com.walpro.autobuilder.core.build;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
 import com.walpro.autobuilder.core.build.inject.ExpressionTypeWitnessResolver;
 import com.walpro.autobuilder.core.build.inject.FixAttemptLedger;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.Test;
@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * T2-FF, the loop's own path on a run's own data, off unless asked ({@code -Dt2ff.base=<dir whose output/ holds the
  * run's final tree> -Dt2ff.answer=<the run's evolution answer>}): the answer's files go through the production compile

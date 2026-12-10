@@ -5,14 +5,14 @@ import com.walpro.autobuilder.core.build.BootGate;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
 import com.walpro.autobuilder.core.build.BuildErrorClassifierAgent;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.build.BuildStderrLines;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 /**
  * T5-K: deterministic blocker-subgoal lifecycle — inject, query, and clean up subgoals
  * that represent hard blockers (e.g. compile failures) requiring a dedicated fix cycle.
@@ -112,7 +113,7 @@ public class BlockerSubgoalInjector {
         // stuck after repeated failed attempts") whose intent is to redirect the planner rather
         // than fix a specific live diagnostic.
         boolean divergence = sameFailureStreak >= 2 && failedPath != null
-                && classification.kind() == BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL;
+                && classification.kind() == BuildErrorKind.CANNOT_FIND_SYMBOL;
         if (!divergence && sameFailureStreak < 2 && failedPath != null) {
             String candidateSymbol = extractMissingSymbol(summary);
             if (candidateSymbol != null && !fileReferencesSymbol(failedPath, candidateSymbol)) {
@@ -464,7 +465,7 @@ public class BlockerSubgoalInjector {
      * (or {@code null}) when no file can be identified.
      */
     private String resolveFailedPath(String stderr,
-                                     BuildErrorClassifier.Kind kind,
+                                     BuildErrorKind kind,
                                      java.util.List<String> contextPaths) {
         String preferred = fileRoleClassifier.preferredRepairTarget(kind, contextPaths);
         if (preferred != null) {
@@ -736,7 +737,7 @@ public class BlockerSubgoalInjector {
             com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification classification,
             String stderr, String symbolFromSummary) {
         if (coordinateSearchClient == null || classification == null) return null;
-        if (classification.kind() != com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind.PACKAGE_DOES_NOT_EXIST) {
+        if (classification.kind() != com.walpro.autobuilder.run.build.BuildErrorKind.PACKAGE_DOES_NOT_EXIST) {
             return null;
         }
         // The package name comes from the stderr, not from Classification#missingArtifact — the

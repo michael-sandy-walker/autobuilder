@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.graph.query;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.graph.diagnostic.DiagnosticScanResult;
 import com.walpro.autobuilder.graph.diagnostic.DiagnosticScanService;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
@@ -40,7 +40,7 @@ class GraphQueryServiceTest {
                 .lastAttemptId("last-attempt-id")
                 .parentAttemptId("parent-attempt-id")
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.STAGNATION, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.1)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.STAGNATION, 1.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.1)));
 
         GraphQueryRequest req = GraphQueryRequest.of(GraphQueryRequest.GraphQueryType.DIAGNOSTIC_SCAN, 10);
         service.execute(req, ctx);

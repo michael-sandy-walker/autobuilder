@@ -5,6 +5,8 @@ import lombok.Setter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.ParticipationWindow;
 @Component
 public class CycleStartSignalSeeder {
 

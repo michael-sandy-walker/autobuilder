@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.protocol.evolution;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.merge.PackageFragmentationReport;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.merge.PackageFragmentationReport;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

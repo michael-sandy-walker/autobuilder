@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 
+import com.walpro.autobuilder.run.build.BuildResult;
 /** Checks inherited-tree repairs before exposing them to the first cycle. */
 @Component
 @RequiredArgsConstructor

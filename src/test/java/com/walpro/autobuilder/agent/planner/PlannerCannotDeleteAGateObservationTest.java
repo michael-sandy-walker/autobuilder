@@ -1,14 +1,14 @@
 package com.walpro.autobuilder.agent.planner;
 
-import com.walpro.autobuilder.agent.planner.model.PlannerOutcome;
+import com.walpro.autobuilder.run.evolution.PlannerOutcome;
 import com.walpro.autobuilder.core.build.BlockerTypes;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.AbandonedGoalQueryService;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalSimilarityService;
-import com.walpro.autobuilder.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.goal.SubsumptionReason;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

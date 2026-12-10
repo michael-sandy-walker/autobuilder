@@ -2,12 +2,12 @@ package com.walpro.autobuilder.core.build.inject;
 
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Category;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 import com.walpro.autobuilder.core.build.inject.IdiomSkeletonConfigProperties.Idiom;
 import com.walpro.autobuilder.core.build.inject.SymbolImportLookupService.Resolution;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -50,7 +50,7 @@ class IdiomSkeletonResolverTest {
         when(grounding.definedSymbolsInOutput()).thenReturn(Set.of());
 
         Optional<FixProposal> out = resolver().resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "BookRepository", null, ctx("com.example.library"));
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "BookRepository", null, ctx("com.example.library"));
 
         assertThat(out).isPresent();
         FixProposal p = out.get();
@@ -70,7 +70,7 @@ class IdiomSkeletonResolverTest {
         when(grounding.definedSymbolsInOutput()).thenReturn(Set.of());
 
         Optional<FixProposal> out = resolver().resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "BookNotFoundException", null, ctx("com.example.library"));
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "BookNotFoundException", null, ctx("com.example.library"));
 
         assertThat(out).isPresent();
         assertThat(out.get().mutations().get(0).path())
@@ -86,7 +86,7 @@ class IdiomSkeletonResolverTest {
         when(grounding.definedSymbolsInOutput()).thenReturn(Set.of());
 
         Optional<FixProposal> out = resolver().resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "LoanService", null, ctx("com.example.library"));
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "LoanService", null, ctx("com.example.library"));
 
         assertThat(out).isPresent();
         assertThat(out.get().mutations().get(0).path())
@@ -101,7 +101,7 @@ class IdiomSkeletonResolverTest {
         when(grounding.definedSymbolsInOutput()).thenReturn(Set.of());
 
         Optional<FixProposal> out = resolver().resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "LoanController", null, ctx("com.example.library"));
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "LoanController", null, ctx("com.example.library"));
 
         assertThat(out).isPresent();
         assertThat(out.get().mutations().get(0).path())
@@ -116,7 +116,7 @@ class IdiomSkeletonResolverTest {
         when(grounding.definedSymbolsInOutput()).thenReturn(Set.of("BookRepository"));
 
         assertThat(resolver().resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "BookRepository", null, ctx("com.example.library")))
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "BookRepository", null, ctx("com.example.library")))
                 .as("already-defined symbol must not be re-created")
                 .isEmpty();
     }
@@ -127,7 +127,7 @@ class IdiomSkeletonResolverTest {
 
         // 'BookRepostiory' = transposition of 'BookRepository' → distance 2.
         assertThat(resolver().resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "BookRepostiory", null, ctx("com.example.library")))
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "BookRepostiory", null, ctx("com.example.library")))
                 .as("typo within Levenshtein distance must defer to LLM via T2-DC grounding")
                 .isEmpty();
     }
@@ -139,13 +139,13 @@ class IdiomSkeletonResolverTest {
         // match must catch them so the resolver does NOT manufacture the duplicate skeleton.
         when(grounding.definedSymbolsInOutput()).thenReturn(Set.of("BookAlreadyOnLoanException"));
         assertThat(resolver().resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "BookAlreadyLoanedException", null, ctx("com.example.demo")))
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "BookAlreadyLoanedException", null, ctx("com.example.demo")))
                 .as("paraphrased synonym of an existing type must not be re-created")
                 .isEmpty();
 
         when(grounding.definedSymbolsInOutput()).thenReturn(Set.of("MemberHasTooManyLoansException"));
         assertThat(resolver().resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "MemberMaxLoansException", null, ctx("com.example.demo")))
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "MemberMaxLoansException", null, ctx("com.example.demo")))
                 .isEmpty();
     }
 
@@ -155,7 +155,7 @@ class IdiomSkeletonResolverTest {
         // different head entity ⇒ create it, do not treat as a duplicate.
         when(grounding.definedSymbolsInOutput()).thenReturn(Set.of("MemberNotFoundException"));
         assertThat(resolver().resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "BookNotFoundException", null, ctx("com.example.demo")))
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "BookNotFoundException", null, ctx("com.example.demo")))
                 .as("distinct entity with shared suffix is not a synonym")
                 .isPresent();
     }
@@ -195,11 +195,11 @@ class IdiomSkeletonResolverTest {
 
         IdiomSkeletonResolver r = resolver();
         // Non-matching token shape.
-        assertThat(r.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "Book", null, ctx("com.example.library"))).isEmpty();
+        assertThat(r.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "Book", null, ctx("com.example.library"))).isEmpty();
         // Wrong error kind.
-        assertThat(r.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST), "BookRepository", null, ctx("com.example.library"))).isEmpty();
-        assertThat(r.resolve(cls(Kind.MISSING_POM), null, null, ctx("com.example.library"))).isEmpty();
-        assertThat(r.resolve(cls(Kind.UNKNOWN), null, null, ctx("com.example.library"))).isEmpty();
+        assertThat(r.resolve(cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST), "BookRepository", null, ctx("com.example.library"))).isEmpty();
+        assertThat(r.resolve(cls(BuildErrorKind.MISSING_POM), null, null, ctx("com.example.library"))).isEmpty();
+        assertThat(r.resolve(cls(BuildErrorKind.UNKNOWN), null, null, ctx("com.example.library"))).isEmpty();
     }
 
     @Test
@@ -207,7 +207,7 @@ class IdiomSkeletonResolverTest {
         when(grounding.definedSymbolsInOutput()).thenReturn(Set.of());
 
         Optional<FixProposal> out = resolver().resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "MissingException", null, ctx(null));
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "MissingException", null, ctx(null));
 
         assertThat(out).isPresent();
         assertThat(out.get().mutations().get(0).path())
@@ -233,7 +233,7 @@ class IdiomSkeletonResolverTest {
                 mock(com.walpro.autobuilder.platform.FileService.class));
 
         Optional<FixProposal> out = custom.resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "BookMapper", null, ctx("com.example.library"));
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "BookMapper", null, ctx("com.example.library"));
 
         assertThat(out).isPresent();
         FixProposal p = out.get();
@@ -259,7 +259,7 @@ class IdiomSkeletonResolverTest {
                         null)));
 
         assertThat(resolver().resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "RestController", null, ctx("com.example.library")))
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "RestController", null, ctx("com.example.library")))
                 .as("symbol resolvable as an import must not be stubbed")
                 .isEmpty();
     }
@@ -282,7 +282,7 @@ class IdiomSkeletonResolverTest {
         // can never produce. Proves dispatch is category-driven, and the symbol is preferred over
         // the (here deliberately wrong) passed token.
         Classification adaptive = new Classification(
-                Kind.UNKNOWN, List.of(), Category.SOURCE_FIXABLE,
+                BuildErrorKind.UNKNOWN, List.of(), Category.SOURCE_FIXABLE,
                 "missing repository type", null, "BookRepository", null);
 
         Optional<FixProposal> out = resolver().resolve(adaptive, "IgnoredToken", null, ctx("com.example.library"));
@@ -292,20 +292,20 @@ class IdiomSkeletonResolverTest {
                 .isEqualTo("src/main/java/com/example/library/repository/BookRepository.java");
         assertThat(out.get().record().missingToken()).isEqualTo("BookRepository");
         // The recorded kind mirrors the classification, not a hardcoded CANNOT_FIND_SYMBOL literal.
-        assertThat(out.get().record().kind()).isEqualTo(Kind.UNKNOWN);
+        assertThat(out.get().record().kind()).isEqualTo(BuildErrorKind.UNKNOWN);
     }
 
     @Test
     void configFixableCategory_isRejected() {
         // A CONFIG_FIXABLE diagnosis (e.g. a missing package) must not produce a class skeleton.
         Classification config = new Classification(
-                Kind.PACKAGE_DOES_NOT_EXIST, List.of(), Category.CONFIG_FIXABLE,
+                BuildErrorKind.PACKAGE_DOES_NOT_EXIST, List.of(), Category.CONFIG_FIXABLE,
                 null, "jakarta.persistence", null, null);
         assertThat(resolver().resolve(config, "BookRepository", null, ctx("com.example.library"))).isEmpty();
     }
 
     /** T4-AN-7: builds a pattern-path Classification from a Kind (category derived via defaultCategoryFor). */
-    private static Classification cls(Kind kind) {
+    private static Classification cls(BuildErrorKind kind) {
         return new Classification(kind, List.of());
     }
 
@@ -341,7 +341,7 @@ class IdiomSkeletonResolverTest {
                 """);
 
         Optional<FixProposal> out = r.resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "MemberAlreadyExistsException", null, ctx("com.example.library"));
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "MemberAlreadyExistsException", null, ctx("com.example.library"));
 
         assertThat(out).isPresent();
         assertThat(out.get().mutations().get(0).path())
@@ -364,7 +364,7 @@ class IdiomSkeletonResolverTest {
                 """);
 
         Optional<FixProposal> out = r.resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "BookNotFoundException", null, ctx("com.example.library"));
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "BookNotFoundException", null, ctx("com.example.library"));
 
         assertThat(out).isPresent();
         assertThat(out.get().mutations().get(0).path())
@@ -391,7 +391,7 @@ class IdiomSkeletonResolverTest {
                 """;
 
         Optional<FixProposal> out = r.resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "Loan", stderr, ctx("com.example.library"));
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "Loan", stderr, ctx("com.example.library"));
 
         assertThat(out).isPresent();
         assertThat(out.get().record().rule()).isEqualTo("skeleton-class");
@@ -427,7 +427,7 @@ class IdiomSkeletonResolverTest {
                 [ERROR]   location: class com.walpro.autobuilder.core.stuck.StuckLedger
                 """;
 
-        assertThat(r.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "AlternatingPair", stderr, ctx("com.walpro.autobuilder.core")))
+        assertThat(r.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "AlternatingPair", stderr, ctx("com.walpro.autobuilder.core")))
                 .isEmpty();
     }
 
@@ -455,7 +455,7 @@ class IdiomSkeletonResolverTest {
                 [ERROR]   location: class com.example.library.loan.LoanTest
                 """;
 
-        Optional<FixProposal> out = r.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "Loan", stderr, ctx("com.example.library"));
+        Optional<FixProposal> out = r.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "Loan", stderr, ctx("com.example.library"));
 
         assertThat(out).isPresent();
         assertThat(out.get().mutations().get(0).path())
@@ -472,11 +472,11 @@ class IdiomSkeletonResolverTest {
                 }
                 """);
 
-        assertThat(r.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "findAll",
+        assertThat(r.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "findAll",
                 "[ERROR]   symbol:   method findAll()", ctx("com.example.library")))
                 .as("a missing method must never become a class file")
                 .isEmpty();
-        assertThat(r.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "Loan", null, ctx("com.example.library")))
+        assertThat(r.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "Loan", null, ctx("com.example.library")))
                 .as("no stderr, no idiom match — nothing to gate the class fallback on")
                 .isEmpty();
     }
@@ -497,7 +497,7 @@ class IdiomSkeletonResolverTest {
                 """);
 
         Optional<FixProposal> out = r.resolve(
-                cls(Kind.CANNOT_FIND_SYMBOL), "LoanRepository", null, ctx("com.example.library"));
+                cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "LoanRepository", null, ctx("com.example.library"));
 
         assertThat(out).isPresent();
         assertThat(out.get().mutations().get(0).content()).doesNotContain("findByBookId");
@@ -516,7 +516,7 @@ class IdiomSkeletonResolverTest {
                 .thenReturn(java.util.Map.of("org.inkwell.ast.Blot", "/repo/inkwell.jar"));
         r.setClasspathDiscovery(classpath);
 
-        assertThat(r.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "Blot",
+        assertThat(r.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "Blot",
                 "[ERROR] /x/Quill.java:[3,5] cannot find symbol\n  symbol:   class Blot\n", ctx("com.example.library")))
                 .isEmpty();
     }

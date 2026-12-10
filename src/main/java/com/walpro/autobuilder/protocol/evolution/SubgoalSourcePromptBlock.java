@@ -7,8 +7,8 @@ import com.github.javaparser.ast.body.BodyDeclaration;
 import com.github.javaparser.ast.body.CallableDeclaration;
 import com.github.javaparser.ast.body.FieldDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.client.PromptTokenBudget;
 
 import java.util.ArrayList;
@@ -460,7 +460,7 @@ public final class SubgoalSourcePromptBlock {
     static Map<String, java.util.TreeSet<Integer>> brokenIn(CycleContextData input, Predicate<String> isProtected) {
         Map<String, java.util.TreeSet<Integer>> out = new LinkedHashMap<>();
         var probe = input.lastProbeOutcome();
-        if (probe == null || probe.result() != com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR
+        if (probe == null || probe.result() != com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR
                 || probe.stderrTail() == null || input.previousOutput() == null) return out;
         Set<String> written = new java.util.HashSet<>();
         EvolutionOutcome last = input.lastEvolutionOutcome();

@@ -4,23 +4,23 @@ import com.walpro.autobuilder.agent.evaluation.EvaluationAgent;
 import com.walpro.autobuilder.agent.evaluation.EvaluationInterpreter;
 import com.walpro.autobuilder.agent.evaluation.EvaluationHost;
 import com.walpro.autobuilder.agent.evaluation.ParsedEvaluation;
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.agent.evaluation.score.ScoringService;
 import com.walpro.autobuilder.agent.evolution.EvolutionAgent;
 import com.walpro.autobuilder.agent.evolution.EvolutionScript;
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffService;
 import com.walpro.autobuilder.analysis.heuristic.EvaluationHeuristic;
 import com.walpro.autobuilder.analysis.heuristic.HeuristicNegotiator;
 import com.walpro.autobuilder.analysis.heuristic.NegotiationResult;
 import com.walpro.autobuilder.analysis.problem.ProblemDetector;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
-import com.walpro.autobuilder.core.deliberation.DeliberationResult;
+import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
 import com.walpro.autobuilder.core.service.FingerprintService;
 import com.walpro.autobuilder.core.service.MutationApplier;
@@ -38,7 +38,7 @@ import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.walpro.autobuilder.core.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.CompileProbeService;
 
 import java.nio.file.Path;
@@ -50,6 +50,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.walpro.autobuilder.run.evaluation.InterpretationResult;
 /**
  * Integration-ish test for AdaptiveExecutionStrategy using agents.
  */
@@ -147,11 +148,11 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 .currentGoalId("goal-root")
                 .currentSubGoalId("subgoal-impl")
                 .build()
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 0.8, 0.05, "test"))
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evaluation", 0.8, 0.05, "test"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 0.8, 0.05, "test"))
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evaluation", 0.8, 0.05, "test"));
 
         EvolutionOutcome evolutionOutcome = new EvolutionOutcome(
-                List.of(new com.walpro.autobuilder.agent.evolution.model.FileMutation("src/main/java/App.java", "class App {}")),
+                List.of(new com.walpro.autobuilder.run.evolution.FileMutation("src/main/java/App.java", "class App {}")),
                 List.of(),
                 "stub-evolution",
                 "#raw-evolution"
@@ -186,8 +187,8 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
         when(heuristicNegotiator.negotiate(any(CycleContextData.class), any(EvaluationOutcome.class), any()))
                 .thenAnswer(inv -> new NegotiationResult(inv.getArgument(1, EvaluationOutcome.class), List.of(), List.of()));
 
-        EvaluationInterpreter.InterpretationResult interpretation =
-                mock(EvaluationInterpreter.InterpretationResult.class);
+        InterpretationResult interpretation =
+                mock(InterpretationResult.class);
         when(interpretation.success()).thenReturn(true);
         when(interpretation.goalProgress()).thenReturn(GoalProgressState.PROGRESSING);
         when(evaluationInterpreter.interpret(any(), nullable(Double.class), anyBoolean()))
@@ -242,7 +243,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 .currentGoalId("goal-root")
                 .currentSubGoalId("sub-1")
                 .build()
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 1.0, 0.0, "test"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 1.0, 0.0, "test"));
 
         when(deliberationService.deliberate(any(CycleContextData.class)))
                 .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0), DeliberationResult.noop("test")));
@@ -307,12 +308,12 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 .currentGoalId("goal-root")
                 .currentSubGoalId("sub-impl")
                 .build()
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 0.9, 0.05, "test"))
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evaluation", 0.8, 0.05, "test"))
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 0.1, 0.05, "test"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 0.9, 0.05, "test"))
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evaluation", 0.8, 0.05, "test"))
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("merge", 0.1, 0.05, "test"));
 
         EvolutionOutcome evolutionOutcome = new EvolutionOutcome(
-                List.of(new com.walpro.autobuilder.agent.evolution.model.FileMutation("src/App.java", "class App {}")),
+                List.of(new com.walpro.autobuilder.run.evolution.FileMutation("src/App.java", "class App {}")),
                 List.of(),
                 "stub-evolution",
                 "#raw"
@@ -328,7 +329,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
         when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(evalOutcome, List.of()));
         when(heuristicNegotiator.negotiate(any(), any(), any()))
                 .thenAnswer(inv -> new NegotiationResult(inv.getArgument(1, EvaluationOutcome.class), List.of(), List.of()));
-        EvaluationInterpreter.InterpretationResult interp = mock(EvaluationInterpreter.InterpretationResult.class);
+        InterpretationResult interp = mock(InterpretationResult.class);
         when(interp.success()).thenReturn(true);
         when(interp.mutationState()).thenReturn(MutationAcceptanceState.ACCEPTED);
         when(interp.goalProgress()).thenReturn(GoalProgressState.PROGRESSING);
@@ -373,8 +374,8 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 .currentGoalId("goal-root")
                 .currentSubGoalId("sub-impl")
                 .build()
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evaluation", 5.0, 0.05, "test"))
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 0.1, 0.05, "test"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evaluation", 5.0, 0.05, "test"))
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 0.1, 0.05, "test"));
 
         when(deliberationService.deliberate(any()))
                 .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0), DeliberationResult.noop("test")));

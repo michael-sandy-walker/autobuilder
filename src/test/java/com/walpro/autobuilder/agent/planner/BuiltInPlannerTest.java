@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.agent.planner;
 
-import com.walpro.autobuilder.agent.planner.model.PlannerOutcome;
+import com.walpro.autobuilder.run.evolution.PlannerOutcome;
 import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.agent.shared.LLMResponseResult;
 import com.walpro.autobuilder.capability.api.PlanningCapability;

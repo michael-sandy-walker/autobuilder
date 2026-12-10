@@ -1,12 +1,8 @@
 package com.walpro.autobuilder.core.engine;
 
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.core.engine.FrozenCycleObserver.StubbedServices;
 import com.walpro.autobuilder.core.engine.SignalTrajectoryReplay.Trajectory;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
 import com.walpro.autobuilder.goal.GoalKindClassifier;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.Test;
@@ -24,6 +20,10 @@ import java.util.function.UnaryOperator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.goal.GoalKind;
+import com.walpro.autobuilder.run.SignalType;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
 /**
  * T4-J combination sweep (user steer 2026-07-09: one-factor-at-a-time misses interactions —
  * "where are the several hundred offline runs over different combinations of signal values?").
@@ -59,7 +59,7 @@ class SignalCombinationReplayTest {
                 .withProjectDiff(new ProjectDiffResult(null, Map.of("A.java", "+" + ctx.cycleName()), Set.of()))
                 .withUnmergedEvolutionWork(true)
                 .withEvolutionFingerprintChangedThisCycle(true)
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evaluation", 1.0, 0.05, "evolution-wrote-files"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evaluation", 1.0, 0.05, "evolution-wrote-files"));
     }
 
     private record Scenario(String name, StubbedServices world, Map<String, UnaryOperator<CycleContextData>> scripts) {}
@@ -68,15 +68,15 @@ class SignalCombinationReplayTest {
         UnaryOperator<CycleContextData> rejectReplan = ctx -> ctx
                 .withLastEvaluatedEvolutionFingerprint(ctx.lastEvolutionFingerprint())
                 .withMutationState(MutationAcceptanceState.REJECTED)
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 0.8, "script-evaluation", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.8, 0.10)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 0.8, "script-evaluation", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.8, 0.10)));
         UnaryOperator<CycleContextData> rejectLowConfidence = ctx -> ctx
                 .withLastEvaluatedEvolutionFingerprint(ctx.lastEvolutionFingerprint())
                 .withMutationState(MutationAcceptanceState.REJECTED)
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.LOW_CONFIDENCE, 0.6, "script-evaluation", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.6, 0.10)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.LOW_CONFIDENCE, 0.6, "script-evaluation", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.6, 0.10)));
         UnaryOperator<CycleContextData> accept = ctx -> ctx
                 .withLastEvaluatedEvolutionFingerprint(ctx.lastEvolutionFingerprint())
                 .withMutationState(MutationAcceptanceState.ACCEPTED)
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 1.0, 1.0, "evaluation-accepted"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("merge", 1.0, 1.0, "evaluation-accepted"));
         UnaryOperator<CycleContextData> merge = ctx -> ctx.withMerged(true);
 
         Map<String, UnaryOperator<CycleContextData>> rejection = new LinkedHashMap<>();
@@ -95,7 +95,7 @@ class SignalCombinationReplayTest {
         return List.of(
                 new Scenario("rejection", StubbedServices.defaults(), rejection),
                 new Scenario("cognitive",
-                        StubbedServices.defaults().withKind(GoalKindClassifier.GoalKind.COGNITIVE), cognitive),
+                        StubbedServices.defaults().withKind(GoalKind.COGNITIVE), cognitive),
                 new Scenario("steady", StubbedServices.defaults().withVariantsFollowingAcceptance(), steady));
     }
 

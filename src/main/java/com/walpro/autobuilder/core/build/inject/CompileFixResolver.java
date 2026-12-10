@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.build.inject;
 
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 
 import java.util.Optional;
 

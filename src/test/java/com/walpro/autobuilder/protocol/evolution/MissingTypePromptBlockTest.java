@@ -1,9 +1,9 @@
 package com.walpro.autobuilder.protocol.evolution;
 
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
-import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
+import com.walpro.autobuilder.run.CycleContextData;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -88,7 +88,7 @@ class MissingTypePromptBlockTest {
                 .previousOutput(prev)
                 .injectorFixes(List.of(new InjectorFixRecord(
                         "symbol-import:jakarta.validation-api",
-                        com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL,
+                        com.walpro.autobuilder.run.build.BuildErrorKind.CANNOT_FIND_SYMBOL,
                         "Pattern",
                         List.of("src/main/java/com/example/A.java"), "added import")))
                 .build();

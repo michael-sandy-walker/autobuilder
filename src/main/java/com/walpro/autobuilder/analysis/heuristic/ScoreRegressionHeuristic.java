@@ -2,9 +2,9 @@ package com.walpro.autobuilder.analysis.heuristic;
 
 import org.springframework.stereotype.Component;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 
@@ -43,7 +43,7 @@ public class ScoreRegressionHeuristic implements EvaluationHeuristic {
         // that became the only reason relayed after a compile failure (run 2026-12-08_13-40-31). A build failure the
         // model went on to score (a steered test-only failure) has progress of its own and keeps the check.
         if (outcome.goalProgress() == GoalProgressState.NOT_EVALUATED && input.lastProbeOutcome() != null
-                && input.lastProbeOutcome().result() != com.walpro.autobuilder.core.build.BuildResult.COMPILE_OK) {
+                && input.lastProbeOutcome().result() != com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK) {
             return HeuristicOpinion.of(
                     NAME,
                     0.0,

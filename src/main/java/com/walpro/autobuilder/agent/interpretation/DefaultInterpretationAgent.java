@@ -5,10 +5,10 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 import com.walpro.autobuilder.agent.interpretation.model.InterpretationOutcome;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
+import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.graph.core.ArtifactEntity;
 
@@ -67,7 +67,7 @@ public class DefaultInterpretationAgent implements InterpretationAgent {
         if (outcome.proposedRequests() == null || outcome.proposedRequests().isEmpty()) {
             return outcome;
         }
-        List<com.walpro.autobuilder.core.lifecycle.ChannelRequest> filtered = outcome.proposedRequests().stream()
+        List<com.walpro.autobuilder.run.ChannelRequest> filtered = outcome.proposedRequests().stream()
                 .filter(r -> !BasicSignals.REPLAN_REQUESTED.equals(r.kind())
                         && !BasicSignals.LOW_CONFIDENCE.equals(r.kind()))
                 .toList();

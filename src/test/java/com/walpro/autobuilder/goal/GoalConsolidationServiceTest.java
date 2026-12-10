@@ -1,10 +1,10 @@
 package com.walpro.autobuilder.goal;
 
 import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.CycleResultState;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.CycleResultState;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +29,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
 @ExtendWith(MockitoExtension.class)
 class GoalConsolidationServiceTest {
 

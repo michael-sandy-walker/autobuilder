@@ -2,12 +2,12 @@ package com.walpro.autobuilder.core.checkpoint;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.build.RecurringDefectTracker;
 import com.walpro.autobuilder.core.build.inject.FixAttemptLedger;
 import com.walpro.autobuilder.core.build.inject.FixProposal;
-import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 import com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker;
 import com.walpro.autobuilder.core.mutation.RejectedProposalLedger;
 import com.walpro.autobuilder.platform.FileService;
@@ -61,9 +61,9 @@ class DecisionBearingHolderRoundTripTest {
         FileService files = new FileService(tmp.toString(), mapper);
         FixAttemptLedger before = new FixAttemptLedger(files);
         FixProposal proposal = new FixProposal(
-                java.util.List.of(new com.walpro.autobuilder.agent.evolution.model.FileMutation("src/Widget.java", "class Widget {}")),
+                java.util.List.of(new com.walpro.autobuilder.run.evolution.FileMutation("src/Widget.java", "class Widget {}")),
                 new InjectorFixRecord("symbol-import:widget",
-                        com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL,
+                        com.walpro.autobuilder.run.build.BuildErrorKind.CANNOT_FIND_SYMBOL,
                         "Widget", java.util.List.of("src/Widget.java"), "create Widget"));
         before.recordAttempt(proposal, BuildResult.COMPILE_ERROR, tmp.toString(), "cycle-1");
         before.recordAttempt(proposal, BuildResult.COMPILE_ERROR, tmp.toString(), "cycle-2");

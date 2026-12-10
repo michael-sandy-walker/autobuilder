@@ -1,9 +1,9 @@
 package com.walpro.autobuilder.protocol.scope;
 
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
-import com.walpro.autobuilder.analysis.diff.util.DiffSummarizer;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
+import com.walpro.autobuilder.run.analysis.DiffSummarizer;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 
 import java.util.List;
 import java.util.Map;

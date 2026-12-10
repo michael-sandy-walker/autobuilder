@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.protocol.evolution;
 
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.CycleContextData;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -458,10 +458,10 @@ class SubgoalSourcePromptBlockTest {
                 + "[ERROR] /home/u/output/src/main/java/zeta/Surface.java:[2,1] class, interface, enum, or record expected\n";
         CycleContextData c = CycleContextData.builder()
                 .currentSubGoalDescription("Move Endpoint out of Surface into a record of its own")
-                .lastProbeOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(
-                        com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, stderr, 1L, "mvn", "c"))
-                .lastEvolutionOutcome(new com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome(
-                        List.of(new com.walpro.autobuilder.agent.evolution.model.FileMutation("src/main/java/zeta/Surface.java", "x")),
+                .lastProbeOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(
+                        com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, stderr, 1L, "mvn", "c"))
+                .lastEvolutionOutcome(new com.walpro.autobuilder.run.evolution.EvolutionOutcome(
+                        List.of(new com.walpro.autobuilder.run.evolution.FileMutation("src/main/java/zeta/Surface.java", "x")),
                         List.of(), "moved", "raw"))
                 .previousOutput(files).build();
 

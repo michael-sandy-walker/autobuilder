@@ -14,7 +14,7 @@ import com.walpro.autobuilder.analysis.structure.SpecEndpointBehaviourQuery;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.build.BootGate;
 import com.walpro.autobuilder.core.build.ExercisableCriterionQuery;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
@@ -33,6 +33,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
 /**
  * T2-FL: the loop promotes a work item the artifact has already been OBSERVED to satisfy.
  *

@@ -6,12 +6,12 @@ import com.github.javaparser.JavaParser;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.ImportDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 import com.walpro.autobuilder.core.build.inject.SymbolImportLookupService.Resolution;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 
@@ -33,8 +33,9 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 /**
- * T4-AZ: resolves {@link Kind#CANNOT_FIND_SYMBOL} by adding the missing import (and, when a Maven
+ * T4-AZ: resolves {@link BuildErrorKind#CANNOT_FIND_SYMBOL} by adding the missing import (and, when a Maven
  * artifact is named, the missing dependency) instead of fabricating a stub class. Sits between
  * {@link KnownStarterResolver} (package-level fixes) and {@link IdiomSkeletonResolver}
  * (skeleton-file fixes) in the {@link CompileFixResolver} chain.
@@ -92,12 +93,12 @@ public class SymbolImportResolver implements CompileFixResolver {
         // only a pom dep to add. Subsumes the deleted KnownStarterResolver.
         // T4-AN-7: this and MISSING_POM both fall under CONFIG_FIXABLE, so the package-vs-symbol
         // split still reads kind() — category alone cannot separate the two config shapes.
-        Kind kind = classification.kind();
-        if (kind == Kind.PACKAGE_DOES_NOT_EXIST) {
+        BuildErrorKind kind = classification.kind();
+        if (kind == BuildErrorKind.PACKAGE_DOES_NOT_EXIST) {
             return resolveMissingPackage(missingToken, stderr, context);
         }
 
-        if (kind != Kind.CANNOT_FIND_SYMBOL) return Optional.empty();
+        if (kind != BuildErrorKind.CANNOT_FIND_SYMBOL) return Optional.empty();
         if (!isSimpleIdentifier(missingToken)) return Optional.empty();
 
         // T2-FA: one build can report BOTH a dead package import and the symbols that import was
@@ -164,7 +165,7 @@ public class SymbolImportResolver implements CompileFixResolver {
     private Optional<FixProposal> deferToPackageMigration(String stderr, CycleContextData context) {
         if (stderr == null || stderr.isBlank()) return Optional.empty();
         Optional<String> deadPackage = com.walpro.autobuilder.core.build.BuildErrorClassifier
-                .extractToken(stderr, Kind.PACKAGE_DOES_NOT_EXIST);
+                .extractToken(stderr, BuildErrorKind.PACKAGE_DOES_NOT_EXIST);
         if (deadPackage.isEmpty()) return Optional.empty();
 
         String manifest = registry.readManifestOrEmpty(context.outputPath() + "/" + POM_PATH);
@@ -190,7 +191,7 @@ public class SymbolImportResolver implements CompileFixResolver {
     /** The type name the same build reports as unresolvable — the other half of the FQN. */
     private static String symbolNameIn(String stderr) {
         return com.walpro.autobuilder.core.build.BuildErrorClassifier
-                .extractToken(stderr, Kind.CANNOT_FIND_SYMBOL).orElse(null);
+                .extractToken(stderr, BuildErrorKind.CANNOT_FIND_SYMBOL).orElse(null);
     }
 
     private Optional<PackageDiscoveryService.Discovery> lookupUndeclaredPackageInDiscovery(
@@ -301,7 +302,7 @@ public class SymbolImportResolver implements CompileFixResolver {
         }
         InjectorFixRecord record = new InjectorFixRecord(
                 rule,
-                Kind.PACKAGE_DOES_NOT_EXIST,
+                BuildErrorKind.PACKAGE_DOES_NOT_EXIST,
                 missingPackage,
                 touched,
                 desc.toString()
@@ -431,7 +432,7 @@ public class SymbolImportResolver implements CompileFixResolver {
 
         InjectorFixRecord record = new InjectorFixRecord(
                 "symbol-import:local",
-                Kind.CANNOT_FIND_SYMBOL,
+                BuildErrorKind.CANNOT_FIND_SYMBOL,
                 missingToken,
                 touched,
                 "Added local import " + ownerFqn.get() + " to " + touched.size()
@@ -482,7 +483,7 @@ public class SymbolImportResolver implements CompileFixResolver {
                         : "");
         InjectorFixRecord record = new InjectorFixRecord(
                 rule,
-                Kind.CANNOT_FIND_SYMBOL,
+                BuildErrorKind.CANNOT_FIND_SYMBOL,
                 missingToken,
                 touched,
                 description

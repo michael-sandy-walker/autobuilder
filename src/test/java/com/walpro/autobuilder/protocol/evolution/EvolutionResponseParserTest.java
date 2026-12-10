@@ -1,9 +1,9 @@
 package com.walpro.autobuilder.protocol.evolution;
 
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import org.junit.jupiter.api.Test;
 
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 
 import java.util.List;
 

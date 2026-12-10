@@ -3,7 +3,7 @@ package com.walpro.autobuilder.core.checkpoint;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.platform.RunIdentityService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalTransitionLog;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
@@ -554,7 +554,7 @@ public class CheckpointService {
      * <p>Empty when the log records nothing about that root so early, which is not evidence that
      * it was settled.
      */
-    public Optional<com.walpro.autobuilder.goal.GoalStatus> rootGoalStatusAt(CheckpointRecord record) {
+    public Optional<com.walpro.autobuilder.run.goal.GoalStatus> rootGoalStatusAt(CheckpointRecord record) {
         if (record == null || record.rootGoalId() == null) return Optional.empty();
         try {
             var fold = goalTransitionLog.foldAtForLineage(
@@ -586,7 +586,7 @@ public class CheckpointService {
      */
     public boolean canContinueFrom(CheckpointRecord record) {
         return rootGoalStatusAt(record)
-                .map(status -> status == com.walpro.autobuilder.goal.GoalStatus.ACTIVE)
+                .map(status -> status == com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE)
                 .orElse(true);
     }
 

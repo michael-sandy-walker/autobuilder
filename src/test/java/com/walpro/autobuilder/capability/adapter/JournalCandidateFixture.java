@@ -1,14 +1,14 @@
 package com.walpro.autobuilder.capability.adapter;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.build.BuildToolProbeProperties;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
-import com.walpro.autobuilder.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalType;
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;

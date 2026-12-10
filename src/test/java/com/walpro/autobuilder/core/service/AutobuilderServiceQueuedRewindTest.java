@@ -2,8 +2,8 @@ package com.walpro.autobuilder.core.service;
 
 import com.walpro.autobuilder.core.checkpoint.CacheMode;
 import com.walpro.autobuilder.core.checkpoint.RewindService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.CycleResultState;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.CycleResultState;
 import com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

@@ -28,6 +28,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * T4-AN-8: the runnable-artifact gate runs the package-level build once at the completion edge
  * and reports a blocker summary on failure. Ground truth (2026-06-12, run-2 artifact): an

@@ -1,9 +1,9 @@
 package com.walpro.autobuilder.core.build.inject;
 
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 
 import lombok.RequiredArgsConstructor;
@@ -25,6 +25,7 @@ import java.util.jar.JarFile;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 /**
  * T6-T: every class a build reports missing that the project's classpath already provides is imported, in every
  * file that misses it, in ONE fix.
@@ -124,7 +125,7 @@ public class ClasspathTypeImportsResolver implements CompileFixResolver {
         String token = added.get(0).substring(added.get(0).lastIndexOf('.') + 1);
         log.info("CompileFixInjector: {} -- {} (touched {})", RULE, description, touched);
         return Optional.of(new FixProposal(mutations,
-                new InjectorFixRecord(RULE, Kind.CANNOT_FIND_SYMBOL, token, touched, description)));
+                new InjectorFixRecord(RULE, BuildErrorKind.CANNOT_FIND_SYMBOL, token, touched, description)));
     }
 
     /**

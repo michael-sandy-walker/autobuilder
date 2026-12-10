@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.capability.adapter;
 
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.kernel.KernelSubmissionService;
 import com.walpro.autobuilder.kernel.authority.AccessRequirement;
 import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;

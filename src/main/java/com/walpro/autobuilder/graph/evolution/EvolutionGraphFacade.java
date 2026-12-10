@@ -4,12 +4,12 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.graph.util.GraphWeights;
 import com.walpro.autobuilder.graph.core.Graph;
 import com.walpro.autobuilder.graph.core.GraphEdge;
 import com.walpro.autobuilder.graph.core.GraphNode;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 
 @Component
 public class EvolutionGraphFacade {

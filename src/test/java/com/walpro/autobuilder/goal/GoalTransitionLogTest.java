@@ -13,6 +13,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
 /**
  * T4-DQ blocker 1: the fold has to reconstruct what {@code SET g.status = 'COMPLETED'} used to
  * destroy — not only the status a goal had, but whether it existed at all.

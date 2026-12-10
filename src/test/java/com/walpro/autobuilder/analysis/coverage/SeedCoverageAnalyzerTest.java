@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.analysis.coverage;
 
-import com.walpro.autobuilder.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -11,6 +11,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.analysis.SeedCoverageReadout;
 class SeedCoverageAnalyzerTest {
 
     private final SeedCoverageAnalyzer analyzer = new SeedCoverageAnalyzer();

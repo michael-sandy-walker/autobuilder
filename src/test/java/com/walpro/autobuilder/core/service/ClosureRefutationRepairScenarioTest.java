@@ -1,10 +1,10 @@
 package com.walpro.autobuilder.core.service;
 
 import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.lifecycle.CycleResultState;
+import com.walpro.autobuilder.run.CycleResultState;
 import com.walpro.autobuilder.goal.ClaimRefutation;
-import com.walpro.autobuilder.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.testsupport.ControlLoopScenarioHarness;
 import org.junit.jupiter.api.Test;
 

@@ -2,21 +2,21 @@ package com.walpro.autobuilder.core.engine;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.engine.FrozenCycleObserver.StubbedServices;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.ParticipationWindow;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.ChannelRequest;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.ParticipationWindow;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.core.lifecycle.SignalReadout;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.SignalType;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalKindClassifier;
-import com.walpro.autobuilder.goal.GoalType;
+import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.model.GoalProgressState;
 
 import java.io.InputStream;
@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.walpro.autobuilder.run.goal.GoalKind;
 /**
  * T4-J Phase 3a: the frozen-state library.
  *
@@ -106,7 +107,7 @@ public final class FrozenStateFixtures {
         {
             GoalEntity root = new GoalEntity("root-1", "root goal", "planner", GoalType.GOAL, null);
             StubbedServices world = new StubbedServices(root, root, false, false, false, false,
-                    GoalKindClassifier.GoalKind.EXECUTABLE, false, Set.of());
+                    GoalKind.EXECUTABLE, false, Set.of());
             CycleContextData ctx = express(CycleContextData.builder().build()
                     .withCurrentGoalId("root-1")
                     .withCurrentSubGoalId("root-1")
@@ -183,7 +184,7 @@ public final class FrozenStateFixtures {
         // 12./13. Subgoal exhausted: recoverable (executable siblings remain) vs replan-needed.
         {
             GoalEntity remaining = new GoalEntity("sg-2", "next executable subgoal", "planner", GoalType.SUBGOAL, "root-1");
-            remaining.setKind(GoalKindClassifier.GoalKind.EXECUTABLE);
+            remaining.setKind(GoalKind.EXECUTABLE);
             CycleContextData exhausted = express(midRunBase(),
                     Signal.of(BasicSignals.SUBGOAL_EXHAUSTED, 0.8, 0.05, "GoalExhaustionDetector"));
             out.add(new FrozenState("canon: subgoal-exhausted-executable-remaining",

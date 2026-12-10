@@ -5,11 +5,11 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.mutation.BlockerExtractor.ClassifiedDiagnostic;
-import com.walpro.autobuilder.core.mutation.CompileAuthorErrors;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
+import com.walpro.autobuilder.run.build.ClassifiedDiagnostic;
+import com.walpro.autobuilder.run.build.CompileAuthorErrors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

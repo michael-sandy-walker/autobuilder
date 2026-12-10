@@ -10,10 +10,10 @@ import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 import com.walpro.autobuilder.core.interpretation.InterpretationService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.goal.AttemptIds;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalProgressApplicationResult;
-import com.walpro.autobuilder.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalProgressApplicationResult;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +33,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.CycleResultState;
+import com.walpro.autobuilder.run.ScopeGuardResult;
+import com.walpro.autobuilder.run.SignalType;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.ChannelRequest;
+import com.walpro.autobuilder.run.ParticipationWindow;
 @ExtendWith(MockitoExtension.class)
 class CycleExecutorTest {
 
@@ -303,7 +310,7 @@ class CycleExecutorTest {
         when(emptyDiffDetector.detect(any())).thenAnswer(inv -> {
             CycleContextData ctx = inv.getArgument(0, CycleContextData.class);
             return ctx.withMutationState(MutationAcceptanceState.ACCEPTED)
-                    .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 1.0, 0.0, "pre-request"));
+                    .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("merge", 1.0, 0.0, "pre-request"));
         });
 
         when(adaptiveExecutionEngine.tryExecuteRole(eq("merge"), any()))
@@ -338,7 +345,7 @@ class CycleExecutorTest {
                     .withGoalProgress(GoalProgressState.PROGRESSING);
         });
 
-        var applied = mock(com.walpro.autobuilder.goal.GoalProgressApplicationResult.class);
+        var applied = mock(com.walpro.autobuilder.run.goal.GoalProgressApplicationResult.class);
         when(goalPlannerService.applyGoalProgress("sub-1", GoalProgressState.PROGRESSING)).thenReturn(applied);
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
@@ -362,7 +369,7 @@ class CycleExecutorTest {
                     .withGoalProgress(GoalProgressState.STAGNATING);
         });
 
-        var applied = mock(com.walpro.autobuilder.goal.GoalProgressApplicationResult.class);
+        var applied = mock(com.walpro.autobuilder.run.goal.GoalProgressApplicationResult.class);
         when(goalPlannerService.applyGoalProgress("sub-1", GoalProgressState.STAGNATING)).thenReturn(applied);
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
@@ -590,7 +597,7 @@ class CycleExecutorTest {
         when(adaptiveExecutionEngine.runCycle(any())).thenAnswer(inv -> {
             CycleContextData ctx = inv.getArgument(0, CycleContextData.class);
 
-            var ir = mock(com.walpro.autobuilder.agent.evaluation.EvaluationInterpreter.InterpretationResult.class);
+            var ir = mock(com.walpro.autobuilder.run.evaluation.InterpretationResult.class);
 
             return ctx.withEvaluationInterpretation(ir);
         });
@@ -600,7 +607,7 @@ class CycleExecutorTest {
             CycleContextData ctx = inv.getArgument(0, CycleContextData.class);
             return ctx
                     .withScopeGuardResult(ScopeGuardResult.OUT_OF_SCOPE)
-                    .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.05)));
+                    .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.05)));
         });
 
         // These are still called.
@@ -639,7 +646,7 @@ class CycleExecutorTest {
         when(adaptiveExecutionEngine.runCycle(any())).thenAnswer(inv -> {
             CycleContextData ctx = inv.getArgument(0, CycleContextData.class);
 
-            var ir = mock(com.walpro.autobuilder.agent.evaluation.EvaluationInterpreter.InterpretationResult.class);
+            var ir = mock(com.walpro.autobuilder.run.evaluation.InterpretationResult.class);
 //            when(ir.mutationState()).thenReturn(MutationAcceptanceState.ACCEPTED);
 //            when(ir.goalProgress()).thenReturn(GoalProgressState.PROGRESSING);
 
@@ -711,7 +718,7 @@ class CycleExecutorTest {
 
         when(adaptiveExecutionEngine.runCycle(any())).thenAnswer(inv -> {
             CycleContextData ctx = inv.getArgument(0, CycleContextData.class);
-            var ir = mock(com.walpro.autobuilder.agent.evaluation.EvaluationInterpreter.InterpretationResult.class);
+            var ir = mock(com.walpro.autobuilder.run.evaluation.InterpretationResult.class);
             return ctx.withEvaluationInterpretation(ir);
         });
 

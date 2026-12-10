@@ -1,14 +1,14 @@
 package com.walpro.autobuilder.agent.evolution;
 
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.agent.shared.LLMResponseResult;
 import com.walpro.autobuilder.capability.api.CandidateCapability;
 import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.core.build.PackageConsolidationService;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
 import com.walpro.autobuilder.client.PromptTokenBudget;
 import org.junit.jupiter.api.BeforeEach;
@@ -110,14 +110,14 @@ class BuiltInEvolutionTest {
 
     @Test
     void theBriefRefreshesGoalAnnotations_andThePromptShowsTheRefreshedText() {
-        var stale = new com.walpro.autobuilder.goal.GoalEntity();
+        var stale = new com.walpro.autobuilder.run.goal.GoalEntity();
         stale.setId("g-1");
         stale.setDescription("Create MemberService [UNDEFINED]");
-        stale.setStatus(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
-        var fresh = new com.walpro.autobuilder.goal.GoalEntity();
+        stale.setStatus(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
+        var fresh = new com.walpro.autobuilder.run.goal.GoalEntity();
         fresh.setId("g-1");
         fresh.setDescription("Create MemberService");
-        fresh.setStatus(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        fresh.setStatus(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         CycleContextData context = CycleContextData.builder().currentSubGoalId("g-1")
                 .currentSubGoalDescription("Create MemberService [UNDEFINED]").remainingGoals(List.of(stale)).build();
         when(groundingService.refreshGoalAnnotations(eq(context))).thenReturn(context.toBuilder()

@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.engine;
 
 import org.junit.jupiter.api.Test;
 
-import com.walpro.autobuilder.core.deliberation.DeliberationMode;
+import com.walpro.autobuilder.run.DeliberationMode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

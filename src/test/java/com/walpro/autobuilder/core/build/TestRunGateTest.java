@@ -16,6 +16,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.run.build.TestRunReport;
 /**
  * T4-AN-2: the test-run gate executes the project's own tests once at the completion edge.
  * Fixture shapes mirror the 2026-06-12 18:00 fulfilled artifact, whose 4 test files compiled

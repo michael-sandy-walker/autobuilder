@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.core.build.inject;
 
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
+import com.walpro.autobuilder.run.CycleContextData;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -18,6 +18,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 /**
  * T4-DF. The stderr fixtures are the shapes the flight-simulator run actually produced —
  * {@code location: class org.lwjgl.opengl.GL11} for a static call, and
@@ -30,7 +31,7 @@ class MisplacedMemberResolverTest {
     private MisplacedMemberResolver resolver;
 
     private static final Classification CANNOT_FIND_SYMBOL =
-            new Classification(Kind.CANNOT_FIND_SYMBOL, List.of());
+            new Classification(BuildErrorKind.CANNOT_FIND_SYMBOL, List.of());
 
     @BeforeEach
     void setUp() {
@@ -152,7 +153,7 @@ class MisplacedMemberResolverTest {
     @Test
     void onlyCannotFindSymbolIsHandled() {
         Optional<FixProposal> proposal = resolver.resolve(
-                new Classification(Kind.PACKAGE_DOES_NOT_EXIST, List.of()), "org.lwjgl.opengl",
+                new Classification(BuildErrorKind.PACKAGE_DOES_NOT_EXIST, List.of()), "org.lwjgl.opengl",
                 staticCallStderr("org.lwjgl.opengl.GL11", "glUseProgram"),
                 context(Map.of("src/main/java/R.java", "public class R {}\n")));
 
@@ -195,7 +196,7 @@ class MisplacedMemberResolverTest {
         assertThat(proposal).isPresent();
         InjectorFixRecord record = proposal.get().record();
         assertThat(record.rule()).isEqualTo("misplaced-member:glUseProgram");
-        assertThat(record.kind()).isEqualTo(Kind.CANNOT_FIND_SYMBOL);
+        assertThat(record.kind()).isEqualTo(BuildErrorKind.CANNOT_FIND_SYMBOL);
         assertThat(record.touchedPaths()).containsExactly("src/main/java/com/flightsim/Renderer.java");
         assertThat(record.description()).contains("GL11.glUseProgram -> GL20.glUseProgram");
     }

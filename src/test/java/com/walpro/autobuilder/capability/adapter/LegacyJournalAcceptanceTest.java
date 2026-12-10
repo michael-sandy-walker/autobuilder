@@ -1,19 +1,19 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.evolution.FileMutation;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalType;
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.kernel.decision.RejectionCode;
 import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
 import com.walpro.autobuilder.persistence.FileContentStore;
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import com.walpro.autobuilder.util.HashingUtils;
@@ -163,11 +163,11 @@ class LegacyJournalAcceptanceTest {
         assertThat(fixture.kernel().open("root", "Objective").revision()).isEqualTo(state.revision());
     }
 
-    private static com.walpro.autobuilder.core.lifecycle.CycleContextData context(
+    private static com.walpro.autobuilder.run.CycleContextData context(
             String cycle, List<FileMutation> writes, List<String> deletions) {
-        return com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+        return com.walpro.autobuilder.run.CycleContextData.builder()
                 .cycleName(cycle).currentGoalId("root").lastAttemptId(cycle).outputPath("output")
-                .evolutionOutcome(new com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome(
+                .evolutionOutcome(new com.walpro.autobuilder.run.evolution.EvolutionOutcome(
                         writes, deletions, "", "")).build();
     }
 
@@ -179,7 +179,7 @@ class LegacyJournalAcceptanceTest {
         var projection = new LegacyJournalContributors(reopened);
         var collector = new com.walpro.autobuilder.core.service.merge.FileVariantCollector(fixture.files());
         org.springframework.test.util.ReflectionTestUtils.setField(collector, "journalContributors", projection);
-        var context = com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+        var context = com.walpro.autobuilder.run.CycleContextData.builder()
                 .cycleName("later-cycle").outputPath("output").build();
         assertThat(project.resolve("mutations/cycle/meta.json")).doesNotExist();
         assertThat(collector.hasAnyVariant(context)).isTrue();
@@ -303,8 +303,8 @@ class LegacyJournalAcceptanceTest {
                         passes ? java.util.Optional.empty() : java.util.Optional.of(new com.walpro.autobuilder.goal.ClaimRefutation(
                                 "the ledger does not answer", List.of("ledger serves")))),
                 List.of("ledger serves", "a criterion no probe can ask")) : null;
-        var suite = gate.equals("test-gate") ? new com.walpro.autobuilder.core.build.TestRunGate.CandidateSuite(
-                original.build(), java.util.Optional.of(new com.walpro.autobuilder.core.build.TestRunReport(
+        var suite = gate.equals("test-gate") ? new com.walpro.autobuilder.run.build.CandidateSuite(
+                original.build(), java.util.Optional.of(new com.walpro.autobuilder.run.build.TestRunReport(
                         1, 0, 0, passes ? 0 : 1, List.of(), Map.of())), java.util.Optional.empty(), java.util.Set.of(),
                 staged) : null;
         var gateObservation = new LegacyEvaluationObserver.OriginatingGateObservation(

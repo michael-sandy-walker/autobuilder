@@ -1,10 +1,10 @@
 package com.walpro.autobuilder.graph.evaluation;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.graph.util.GraphWeights;
 import com.walpro.autobuilder.graph.core.*;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

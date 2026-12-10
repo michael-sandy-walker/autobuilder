@@ -11,6 +11,8 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * T4-BN Phase 1: tests for {@link JavacDirectProbe}. All tests are gated on
  * {@code ToolProvider.getSystemJavaCompiler() != null} so they degrade gracefully on a JRE

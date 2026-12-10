@@ -1,15 +1,15 @@
 package com.walpro.autobuilder.agent.evaluation;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.agent.evaluation.score.ScoringService;
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.analysis.heuristic.EvaluationHeuristic;
 import com.walpro.autobuilder.analysis.heuristic.HeuristicNegotiator;
 import com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion;
 import com.walpro.autobuilder.analysis.heuristic.NegotiationResult;
 import com.walpro.autobuilder.analysis.problem.ProblemDetector;
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.BootMeasurement;
@@ -17,26 +17,26 @@ import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.GateStatus;
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.OriginatingGateObservation;
 import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeService;
 import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.TestRunGate;
 import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
 import com.walpro.autobuilder.core.build.inject.FixProposal;
-import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 import com.walpro.autobuilder.core.build.inject.WellKnownPackageRegistry;
 import com.walpro.autobuilder.core.engine.ExecutionAgent;
-import com.walpro.autobuilder.core.merge.PackageFragmentationReport;
+import com.walpro.autobuilder.run.merge.PackageFragmentationReport;
 import com.walpro.autobuilder.core.mutation.BlockerExtractor;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.ChannelRequest;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.graph.evaluation.EvaluationActionRegistrar;
 import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
 import com.walpro.autobuilder.graph.inject.CompileFixInjectionRegistrar;
@@ -59,6 +59,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import com.walpro.autobuilder.run.build.CandidateSuite;
+import com.walpro.autobuilder.run.evaluation.InterpretationResult;
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -186,8 +188,8 @@ public class EvaluationAgent implements ExecutionAgent {
             return context;
         }
         try {
-            var emptySuite = new TestRunGate.CandidateSuite(
-                    com.walpro.autobuilder.core.build.BuildOutcome.skipped("no candidate test observation"),
+            var emptySuite = new CandidateSuite(
+                    com.walpro.autobuilder.run.build.BuildOutcome.skipped("no candidate test observation"),
                     java.util.Optional.empty(), java.util.Optional.empty(), Set.of());
             return evaluate(context.withLastRollbackPoint(null).withCandidateTestSuite(emptySuite), workspace)
                     .withCandidateTestSuite(null);
@@ -566,7 +568,7 @@ public class EvaluationAgent implements ExecutionAgent {
                 op.name(), op.mutationState(), op.goalProgress(), op.rationale(), op.suggestedScore()));
 
         // 5) interpret final outcome
-        EvaluationInterpreter.InterpretationResult result =
+        InterpretationResult result =
                 evaluationInterpreter.interpret(finalOutcome, comparisonBaseline, false);
 
         // Emit LOW_CONFIDENCE only for score-based failure; STAGNATING has its own signal below.
@@ -677,7 +679,7 @@ public class EvaluationAgent implements ExecutionAgent {
         if (accepted) {
             // T4-BZ-4: same-cycle merge window (decay-equivalent 1.0 → validity 1, dies at tick).
             context = context.grantWindow(
-                            com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 1.0, 1.0, "evaluation-accepted"))
+                            com.walpro.autobuilder.run.ParticipationWindow.of("merge", 1.0, 1.0, "evaluation-accepted"))
                     .withLastRollbackPoint(null);
         }
 
@@ -736,9 +738,9 @@ public class EvaluationAgent implements ExecutionAgent {
     }
 
     /** T2-FQ (b): the heuristic problems first opened by this cycle's candidate, resolved with the candidate. */
-    static com.walpro.autobuilder.analysis.problem.ProblemContext withoutCandidateFindings(
-            com.walpro.autobuilder.analysis.problem.ProblemContext now,
-            com.walpro.autobuilder.analysis.problem.ProblemContext before, String cycle) {
+    static com.walpro.autobuilder.run.analysis.ProblemContext withoutCandidateFindings(
+            com.walpro.autobuilder.run.analysis.ProblemContext now,
+            com.walpro.autobuilder.run.analysis.ProblemContext before, String cycle) {
         if (now == null) return null;
         java.util.Set<String> openBefore = new java.util.HashSet<>();
         if (before != null && before.open() != null) {
@@ -806,7 +808,7 @@ public class EvaluationAgent implements ExecutionAgent {
         // on next probe).
         if (outcome.authorErrors() != null && !outcome.authorErrors().isEmpty()) {
             context = context.withLastAuthorErrors(
-                    new com.walpro.autobuilder.core.mutation.CompileAuthorErrors(
+                    new com.walpro.autobuilder.run.build.CompileAuthorErrors(
                             outcome.authorErrors()));
         }
 
@@ -1079,7 +1081,7 @@ public class EvaluationAgent implements ExecutionAgent {
     }
 
     private record GateRun(Optional<String> failure, GateStatus status, Map<String, String> inputs,
-                           BootMeasurement boot, TestRunGate.CandidateSuite suite) {
+                           BootMeasurement boot, CandidateSuite suite) {
         private GateRun(Optional<String> failure, GateStatus status) {
             this(failure, status, Map.of(), null, null);
         }
@@ -1620,7 +1622,7 @@ public class EvaluationAgent implements ExecutionAgent {
                 if (m != null && m.path() != null && m.content() != null) files.put(m.path(), m.content());
             }
         }
-        return context.toBuilder().projectDiff(new com.walpro.autobuilder.analysis.diff.ProjectDiffResult(
+        return context.toBuilder().projectDiff(new com.walpro.autobuilder.run.analysis.ProjectDiffResult(
                 diff.structuredDiff(), files, diff.deletedPaths())).build();
     }
 

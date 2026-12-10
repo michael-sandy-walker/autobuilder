@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.build;
 
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,7 +24,7 @@ class BuildErrorClassifierTest {
                 """;
         Classification c = BuildErrorClassifier.classify(stderr);
 
-        assertThat(c.kind()).isEqualTo(Kind.MISSING_POM);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.MISSING_POM);
         String criteria = c.criteria().toString();
         assertThat(criteria).contains("pom.xml").contains("project root");
     }
@@ -35,7 +35,7 @@ class BuildErrorClassifierTest {
         String stderr = "[ERROR] could not find a POM in /build/project\n";
         Classification c = BuildErrorClassifier.classify(stderr);
 
-        assertThat(c.kind()).isEqualTo(Kind.MISSING_POM);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.MISSING_POM);
         assertThat(c.criteria().toString()).contains("pom.xml");
     }
 
@@ -46,7 +46,7 @@ class BuildErrorClassifierTest {
         String stderr = "\u001B[1;31mno POM in this\u001B[m directory (/app)";
         Classification c = BuildErrorClassifier.classify(stderr);
 
-        assertThat(c.kind()).isEqualTo(Kind.MISSING_POM);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.MISSING_POM);
     }
 
     // ── CANNOT_FIND_SYMBOL ───────────────────────────────────────────────────
@@ -62,7 +62,7 @@ class BuildErrorClassifierTest {
                 """;
         Classification c = BuildErrorClassifier.classify(stderr);
 
-        assertThat(c.kind()).isEqualTo(Kind.CANNOT_FIND_SYMBOL);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.CANNOT_FIND_SYMBOL);
         assertThat(c.criteria().toString()).contains("UserRepository");
     }
 
@@ -73,7 +73,7 @@ class BuildErrorClassifierTest {
         String stderr = "[ERROR]   symbol:   class List<String>\n[ERROR]   location: class com.example.Foo\n";
         Classification c = BuildErrorClassifier.classify(stderr);
 
-        assertThat(c.kind()).isEqualTo(Kind.CANNOT_FIND_SYMBOL);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.CANNOT_FIND_SYMBOL);
         assertThat(c.criteria().toString()).contains("List<String>");
     }
 
@@ -84,7 +84,7 @@ class BuildErrorClassifierTest {
         String stderr = "[ERROR] /src/main/java/Bar.java:[3,14] package org.springframework.data does not exist\n";
         Classification c = BuildErrorClassifier.classify(stderr);
 
-        assertThat(c.kind()).isEqualTo(Kind.PACKAGE_DOES_NOT_EXIST);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.PACKAGE_DOES_NOT_EXIST);
         assertThat(c.criteria().toString()).contains("org.springframework.data");
     }
 
@@ -102,7 +102,7 @@ class BuildErrorClassifierTest {
                 """;
         Classification c = BuildErrorClassifier.classify(stderr);
 
-        assertThat(c.kind()).isEqualTo(Kind.PACKAGE_DOES_NOT_EXIST);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.PACKAGE_DOES_NOT_EXIST);
         assertThat(c.criteria().toString()).contains("org.springframework.data.jpa.repository");
         assertThat(c.criteria().toString()).doesNotContain("JpaRepository is defined");
     }
@@ -110,9 +110,9 @@ class BuildErrorClassifierTest {
     @Test
     void classify_packageDoesNotExist_routesToTheClasspathCategory() {
         // The reorder only matters because the two kinds route differently.
-        assertThat(BuildErrorClassifier.defaultCategoryFor(Kind.PACKAGE_DOES_NOT_EXIST))
+        assertThat(BuildErrorClassifier.defaultCategoryFor(BuildErrorKind.PACKAGE_DOES_NOT_EXIST))
                 .isEqualTo(BuildErrorClassifier.Category.CONFIG_FIXABLE);
-        assertThat(BuildErrorClassifier.defaultCategoryFor(Kind.CANNOT_FIND_SYMBOL))
+        assertThat(BuildErrorClassifier.defaultCategoryFor(BuildErrorKind.CANNOT_FIND_SYMBOL))
                 .isEqualTo(BuildErrorClassifier.Category.SOURCE_FIXABLE);
     }
 
@@ -125,7 +125,7 @@ class BuildErrorClassifierTest {
                 """;
         Classification c = BuildErrorClassifier.classify(stderr);
 
-        assertThat(c.kind()).isEqualTo(Kind.CANNOT_FIND_SYMBOL);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.CANNOT_FIND_SYMBOL);
         assertThat(c.criteria().toString()).contains("BookService");
     }
 
@@ -135,7 +135,7 @@ class BuildErrorClassifierTest {
     void classify_nullStderr_returnsUnknown() {
         Classification c = BuildErrorClassifier.classify(null);
 
-        assertThat(c.kind()).isEqualTo(Kind.UNKNOWN);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.UNKNOWN);
         assertThat(c.criteria().toString())
                 .contains("Project compiles without errors")
                 .contains("Compile error reported in the previous build is resolved");
@@ -145,7 +145,7 @@ class BuildErrorClassifierTest {
     void classify_emptyStderr_returnsUnknown() {
         Classification c = BuildErrorClassifier.classify("   ");
 
-        assertThat(c.kind()).isEqualTo(Kind.UNKNOWN);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.UNKNOWN);
     }
 
     @Test
@@ -153,7 +153,7 @@ class BuildErrorClassifierTest {
         String stderr = "[ERROR] some totally unrecognised Maven failure nobody predicted\n";
         Classification c = BuildErrorClassifier.classify(stderr);
 
-        assertThat(c.kind()).isEqualTo(Kind.UNKNOWN);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.UNKNOWN);
         assertThat(c.criteria().toString())
                 .contains("Project compiles without errors")
                 .contains("Compile error reported in the previous build is resolved");
@@ -165,7 +165,7 @@ class BuildErrorClassifierTest {
         String stderr = "[ERROR] no POM in this directory\n[ERROR]   symbol:   class Foo\n";
         Classification c = BuildErrorClassifier.classify(stderr);
 
-        assertThat(c.kind()).isEqualTo(Kind.MISSING_POM);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.MISSING_POM);
     }
 
 }

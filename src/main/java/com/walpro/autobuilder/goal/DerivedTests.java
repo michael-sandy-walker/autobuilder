@@ -11,18 +11,18 @@ import com.github.javaparser.ast.body.ConstructorDeclaration;
 import com.github.javaparser.ast.body.InitializerDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.stmt.BlockStmt;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.analysis.structure.JavaSources;
 import com.walpro.autobuilder.client.LlmCallContext;
 import com.walpro.autobuilder.port.ChatResponse;
 import com.walpro.autobuilder.port.Message;
-import com.walpro.autobuilder.core.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.DerivedTestAuthority;
 import com.walpro.autobuilder.core.build.DerivedTestsFile;
 import com.walpro.autobuilder.core.build.DerivedTestsFile.Entry;
 import com.walpro.autobuilder.core.build.DerivedTestsFile.Status;
 import com.walpro.autobuilder.core.build.TestRunGate;
-import com.walpro.autobuilder.core.build.TestRunReport;
+import com.walpro.autobuilder.run.build.TestRunReport;
 import com.walpro.autobuilder.platform.FileService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -1184,7 +1184,7 @@ public class DerivedTests implements DerivedTestAuthority {
             long start = System.currentTimeMillis();
             BuildOutcome out = builds.executeIn(tree.toString(), "derived-tests", command);
             if (TestRunGate.reportOf(tree, start).isPresent()) return null;
-            if (out.errorFiles().isEmpty() && out.result() != com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR) {
+            if (out.errorFiles().isEmpty() && out.result() != com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR) {
                 return null;
             }
             return out.stderrTail() == null || out.stderrTail().isBlank() ? "the build failed" : out.stderrTail();

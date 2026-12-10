@@ -15,17 +15,17 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.walpro.autobuilder.agent.planner.model.PlannerOutcome;
+import com.walpro.autobuilder.run.evolution.PlannerOutcome;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.Signal;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalSimilarityService;
-import com.walpro.autobuilder.goal.GoalStatus;
-import com.walpro.autobuilder.goal.GoalType;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.goal.SubsumptionReason;
 import com.walpro.autobuilder.goal.AbandonedGoalQueryService;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
@@ -382,8 +382,8 @@ class PlannerAgentTest {
         CycleContextData ctx = CycleContextData.builder()
                 .currentGoalId("root-1")
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.PLANNING_THROTTLED, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.0)))
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "recovery", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.1)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.PLANNING_THROTTLED, 1.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.0)))
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "recovery", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.1)));
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.updated()).thenReturn(true);
@@ -416,7 +416,7 @@ class PlannerAgentTest {
         CycleContextData ctx = CycleContextData.builder()
                 .currentGoalId("root-1")
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.PLANNING_THROTTLED, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.1)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.PLANNING_THROTTLED, 1.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.1)));
 
         when(plannerHost.plan(any())).thenReturn(outcome);
 
@@ -543,7 +543,7 @@ class PlannerAgentTest {
 
         CycleContextData throttledCtx = CycleContextData.builder()
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.PLANNING_THROTTLED, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.0)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.PLANNING_THROTTLED, 1.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.0)));
 
         agent.planInto(throttledCtx, parentId);
 
@@ -692,7 +692,7 @@ class PlannerAgentTest {
                 .currentGoalId("root-1")
                 .currentGoalDescription("root-desc-original")
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.PLANNING_THROTTLED, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.1)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.PLANNING_THROTTLED, 1.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.1)));
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(plannerHost.plan(any())).thenReturn(outcome);
@@ -744,7 +744,7 @@ class PlannerAgentTest {
         CycleContextData ctx = CycleContextData.builder()
                 .currentGoalId("WRONG")
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.PLANNING_THROTTLED, 0.5, "kept", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.5, 0.1)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.PLANNING_THROTTLED, 0.5, "kept", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.5, 0.1)));
 
         agent.planInto(ctx, parentId);
 
@@ -778,7 +778,7 @@ class PlannerAgentTest {
         CycleContextData ctx = CycleContextData.builder()
                 .currentSubGoalId(currentSubId)
                 .build()
-                .withScopeGuardResult(com.walpro.autobuilder.core.lifecycle.ScopeGuardResult.OUT_OF_SCOPE)
+                .withScopeGuardResult(com.walpro.autobuilder.run.ScopeGuardResult.OUT_OF_SCOPE)
                 .withBestMatchSubGoalId(bestMatchId);
 
         CycleContextData updated = agent.execute(ctx);
@@ -809,7 +809,7 @@ class PlannerAgentTest {
                 .currentGoalId("root-1")  // needed to bypass ensureFallbackGoalState
                 .currentSubGoalId(currentSubId)
                 .build()
-                .withScopeGuardResult(com.walpro.autobuilder.core.lifecycle.ScopeGuardResult.OUT_OF_SCOPE)
+                .withScopeGuardResult(com.walpro.autobuilder.run.ScopeGuardResult.OUT_OF_SCOPE)
                 .withBestMatchSubGoalId(bestMatchId);
 
         CycleContextData updated = agent.execute(ctx);
@@ -837,7 +837,7 @@ class PlannerAgentTest {
         CycleContextData ctx = CycleContextData.builder()
                 .currentSubGoalId(currentSubId)
                 .build()
-                .withScopeGuardResult(com.walpro.autobuilder.core.lifecycle.ScopeGuardResult.OUT_OF_SCOPE);
+                .withScopeGuardResult(com.walpro.autobuilder.run.ScopeGuardResult.OUT_OF_SCOPE);
         // bestMatchSubGoalId is null (not set)
 
         CycleContextData updated = agent.execute(ctx);
@@ -859,7 +859,7 @@ class PlannerAgentTest {
 
         // First call: before removal; second call: after marking given up the current is no longer given up
         GoalEntity currentAfterRemoval = mock(GoalEntity.class);
-        when(currentAfterRemoval.getStatus()).thenReturn(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        when(currentAfterRemoval.getStatus()).thenReturn(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(currentAfterRemoval);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(toRemove));
         when(goalPlannerService.getRootGoal()).thenReturn(null);
@@ -885,7 +885,7 @@ class PlannerAgentTest {
         when(plannerHost.plan(any())).thenReturn(outcome);
 
         GoalEntity currentAfterRemoval = mock(GoalEntity.class);
-        when(currentAfterRemoval.getStatus()).thenReturn(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        when(currentAfterRemoval.getStatus()).thenReturn(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(currentAfterRemoval);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(toRemove));
         when(goalPlannerService.getRootGoal()).thenReturn(null);
@@ -910,7 +910,7 @@ class PlannerAgentTest {
         when(unrelated.getDescription()).thenReturn("Something else");
 
         GoalEntity current = mock(GoalEntity.class);
-        when(current.getStatus()).thenReturn(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        when(current.getStatus()).thenReturn(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(current);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(unrelated));
         when(goalPlannerService.getRootGoal()).thenReturn(null);
@@ -970,7 +970,7 @@ class PlannerAgentTest {
         GoalEntity givenUpGoal = mock(GoalEntity.class);
         when(givenUpGoal.getId()).thenReturn("sub-current");
         when(givenUpGoal.getDescription()).thenReturn("Current goal");
-        when(givenUpGoal.getStatus()).thenReturn(com.walpro.autobuilder.goal.GoalStatus.GIVEN_UP);
+        when(givenUpGoal.getStatus()).thenReturn(com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP);
 
         GoalEntity nextGoal = mock(GoalEntity.class);
         when(nextGoal.getId()).thenReturn("sub-next");
@@ -1033,7 +1033,7 @@ class PlannerAgentTest {
                 .currentGoalId("root-1")
                 .currentSubGoalId("sub-old")
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.SUBGOAL_EXHAUSTED, 0.8, "exhaustion-detector", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.8, 0.05)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.SUBGOAL_EXHAUSTED, 0.8, "exhaustion-detector", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.8, 0.05)));
 
         CycleContextData updated = agent.execute(ctx);
 
@@ -1076,7 +1076,7 @@ class PlannerAgentTest {
                 .currentGoalId("root-1")
                 .currentSubGoalId("sub-old")
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.STAGNATION, 0.8, "exhaustion-detector", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.8, 0.05)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.STAGNATION, 0.8, "exhaustion-detector", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.8, 0.05)));
 
         CycleContextData updated = agent.execute(ctx);
 
@@ -1518,7 +1518,7 @@ class PlannerAgentTest {
                 .mutationState(MutationAcceptanceState.ACCEPTED)
                 .merged(false)
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.1)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.1)));
 
         agent.execute(ctx);
 
@@ -1591,7 +1591,7 @@ class PlannerAgentTest {
                 .currentGoalId("root-1")
                 .currentSubGoalId("sub-existing")
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.0)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.0)));
 
         agent.execute(ctx);
 

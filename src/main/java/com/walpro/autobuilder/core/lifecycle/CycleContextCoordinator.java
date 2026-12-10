@@ -1,11 +1,11 @@
 package com.walpro.autobuilder.core.lifecycle;
 
-import com.walpro.autobuilder.core.lifecycle.ParticipationWindow;
+import com.walpro.autobuilder.run.ParticipationWindow;
 import com.walpro.autobuilder.analysis.structure.DefaultProjectStructureSummarizer;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalStatus;
-import com.walpro.autobuilder.goal.AbandonedGoalCluster;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.AbandonedGoalCluster;
 import com.walpro.autobuilder.goal.AbandonedGoalQueryService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
@@ -19,8 +19,11 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.*;
 
-import static com.walpro.autobuilder.core.lifecycle.BasicSignals.*;
+import static com.walpro.autobuilder.run.BasicSignals.*;
 
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.ChannelRequest;
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -102,7 +105,7 @@ public class CycleContextCoordinator {
             // 2026-07-30 — all ending on the deadline with an active backlog — never asked it once.
             // Cheap enough to run unconditionally (string comparison over the goal tree, no model
             // call), so there is no interval to get wrong.
-            com.walpro.autobuilder.analysis.coverage.SeedCoverageReadout seedCoverage =
+            com.walpro.autobuilder.run.analysis.SeedCoverageReadout seedCoverage =
                     seedCoverageAnalyzer != null && goal != null
                             ? analyzeWithWrittenObligations()
                             : null;
@@ -379,7 +382,7 @@ public class CycleContextCoordinator {
         }
     }
 
-    private com.walpro.autobuilder.analysis.coverage.SeedCoverageReadout analyzeWithWrittenObligations() {
+    private com.walpro.autobuilder.run.analysis.SeedCoverageReadout analyzeWithWrittenObligations() {
         return seedCoverageAnalyzer.analyze(goalPlannerService.specification(), goalPlannerService.getAllGoals(),
                 goalPlannerService.requirements().obligationsOrClauses());
     }

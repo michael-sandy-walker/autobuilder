@@ -1,11 +1,12 @@
 package com.walpro.autobuilder.analysis.diff.builder;
 
-import com.walpro.autobuilder.analysis.diff.model.*;
 
 import com.walpro.autobuilder.analysis.structure.model.ParsedElement;
 
 import java.util.*;
 
+import com.walpro.autobuilder.run.analysis.StructuralDiffNode;
+import com.walpro.autobuilder.run.analysis.ElementDescriptor;
 public class StructuralDiffBuilder {
 
     public static StructuralDiffNode diff(ParsedElement oldElement, ParsedElement newElement) {

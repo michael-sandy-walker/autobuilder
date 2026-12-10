@@ -12,6 +12,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 /**
  * T1-GE: the build-output window keeps the cause a compiler reports first.
  *
@@ -59,7 +62,7 @@ class BuildOutputWindowTest {
 
         assertThat(tailOnly).doesNotContain("does not exist");
         assertThat(BuildErrorClassifier.classify(tailOnly).kind())
-                .isNotEqualTo(BuildErrorClassifier.Kind.PACKAGE_DOES_NOT_EXIST);
+                .isNotEqualTo(BuildErrorKind.PACKAGE_DOES_NOT_EXIST);
     }
 
     /** ...and the window every build now uses reaches the verdict the package gate reached. */
@@ -69,7 +72,7 @@ class BuildOutputWindowTest {
 
         assertThat(rendered).contains("package org.springframework.data.jpa.repository does not exist");
         assertThat(BuildErrorClassifier.classify(rendered).kind())
-                .isEqualTo(BuildErrorClassifier.Kind.PACKAGE_DOES_NOT_EXIST);
+                .isEqualTo(BuildErrorKind.PACKAGE_DOES_NOT_EXIST);
     }
 
     /** End to end through the real process path, so the executor cannot bypass the window. */
@@ -86,7 +89,7 @@ class BuildOutputWindowTest {
 
         assertThat(outcome.result()).isEqualTo(BuildResult.COMPILE_ERROR);
         assertThat(BuildErrorClassifier.classify(outcome.stderrTail()).kind())
-                .isEqualTo(BuildErrorClassifier.Kind.PACKAGE_DOES_NOT_EXIST);
+                .isEqualTo(BuildErrorKind.PACKAGE_DOES_NOT_EXIST);
     }
 
     @Test

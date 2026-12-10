@@ -1,10 +1,12 @@
 package com.walpro.autobuilder.core.build;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 class TestOnlyCompileFailureTest {
 
     private static BuildOutcome err(String stderr) {

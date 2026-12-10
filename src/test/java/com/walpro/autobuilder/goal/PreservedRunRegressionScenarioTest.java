@@ -9,6 +9,9 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
 /**
  * T5-AF stage-fixture scenarios: each test drives production control-loop code over the REAL
  * goal tree of a preserved field run that exposed a control-loop defect. What previously took a
@@ -153,7 +156,7 @@ class PreservedRunRegressionScenarioTest {
                 }
                 """;
         harness.goalPlannerService.setCurrentCycleContext(
-                com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+                com.walpro.autobuilder.run.CycleContextData.builder()
                         .previousOutput(Map.of("LoanController.java", run20Controller)).build());
 
         assertThat(harness.goalPlannerService.allCriteriaDefinedAndBanked(RUN20_REPAIR_LEAF))
@@ -175,7 +178,7 @@ class PreservedRunRegressionScenarioTest {
 
         // Once the missing mapping lands, the same promotion completes the leaf honestly.
         harness.goalPlannerService.setCurrentCycleContext(
-                com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+                com.walpro.autobuilder.run.CycleContextData.builder()
                         .previousOutput(Map.of("LoanController.java", run20Controller.replace(
                                 "@GetMapping public String list() { return \"[]\"; }",
                                 "@GetMapping public String list() { return \"[]\"; }\n    @PostMapping public String lend() { return \"created\"; }")))

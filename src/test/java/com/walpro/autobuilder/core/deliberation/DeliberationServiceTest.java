@@ -8,15 +8,17 @@ import java.util.Map;
 
 import com.walpro.autobuilder.analysis.exhaustion.ExhaustionReport;
 import com.walpro.autobuilder.analysis.exhaustion.GoalExhaustionDetector;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.graph.deliberation.DeliberationActionRegistrar;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import com.walpro.autobuilder.run.DeliberationResult;
+import com.walpro.autobuilder.run.DeliberationMode;
 class DeliberationServiceTest {
 
     private GoalExhaustionDetector goalExhaustionDetector;
@@ -107,7 +109,7 @@ class DeliberationServiceTest {
                 java.util.List.of(), java.util.List.of(),
                 Map.of("k", "v"),
                 java.util.List.of(),
-                java.util.List.of(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of(
+                java.util.List.of(com.walpro.autobuilder.run.ParticipationWindow.of(
                         "evolution", 1.0, 0.1, "rule")));
         when(proposer.propose(any())).thenReturn(proposed);
         when(validator.validate(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -151,7 +153,7 @@ class DeliberationServiceTest {
         assertThat(updated).isNotSameAs(ctx); // signal injection creates a new instance
         assertThat(updated.hasOpenRequest(BasicSignals.SUBGOAL_EXHAUSTED)).isTrue();
 
-        com.walpro.autobuilder.core.lifecycle.ChannelRequest s = updated.peekRequest(BasicSignals.SUBGOAL_EXHAUSTED);
+        com.walpro.autobuilder.run.ChannelRequest s = updated.peekRequest(BasicSignals.SUBGOAL_EXHAUSTED);
         assertThat(s).isNotNull();
         assertThat(s.urgency()).isGreaterThanOrEqualTo(0.55); // clamp lower bound
         assertThat(s.urgency()).isLessThanOrEqualTo(1.0);
@@ -173,9 +175,9 @@ class DeliberationServiceTest {
                 .currentSubGoalId("sub-1")
                 .lastAttemptId("attempt-1")
                 .build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(
                         BasicSignals.SUBGOAL_EXHAUSTED, 0.80, "preexisting",
-                        com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.80, 0.05)));
+                        com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.80, 0.05)));
 
         when(goalExhaustionDetector.detect(any()))
                 .thenReturn(ExhaustionReport.of(0.95, "stuck", Map.of()));

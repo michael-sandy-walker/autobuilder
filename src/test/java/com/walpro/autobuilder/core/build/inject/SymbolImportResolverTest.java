@@ -2,12 +2,12 @@ package com.walpro.autobuilder.core.build.inject;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 
 import java.util.List;
 import com.walpro.autobuilder.core.build.inject.SymbolImportLookupService.Resolution;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -111,7 +111,7 @@ class SymbolImportResolverTest {
                         "coordinate-search")));
 
         Optional<FixProposal> proposal = resolver.resolve(
-                cls(Kind.PACKAGE_DOES_NOT_EXIST), "org.springframework.data.jpa.repository",
+                cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST), "org.springframework.data.jpa.repository",
                 UNDECLARED_DEPENDENCY_STDERR, ctx);
 
         assertThat(proposal).isPresent();
@@ -144,7 +144,7 @@ class SymbolImportResolverTest {
                                 "org.springframework.boot", "spring-boot", "3.5.3"),
                         "local-repository")));
 
-        Optional<FixProposal> proposal = resolver.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST), "org.springframework.boot",
+        Optional<FixProposal> proposal = resolver.resolve(cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST), "org.springframework.boot",
                 stderr, ctx.withOutputPath(workspace.toString()));
 
         assertThat(proposal).isPresent();
@@ -179,7 +179,7 @@ class SymbolImportResolverTest {
         discoveredWithoutVersion();
         when(discovery.suitableVersion("org.acme", "acme-web", "2.4.1")).thenReturn(Optional.of("2.4.1"));
 
-        Optional<FixProposal> proposal = resolver.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST), "org.acme.web", ACME_STDERR, ctx);
+        Optional<FixProposal> proposal = resolver.resolve(cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST), "org.acme.web", ACME_STDERR, ctx);
 
         assertThat(proposal).isPresent();
         assertThat(proposal.get().mutations().get(0).content())
@@ -195,7 +195,7 @@ class SymbolImportResolverTest {
         discoveredWithoutVersion();
         when(discovery.suitableVersion("org.acme", "acme-web", null)).thenReturn(Optional.of("5.0.0"));
 
-        Optional<FixProposal> proposal = resolver.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST), "org.acme.web", ACME_STDERR, ctx);
+        Optional<FixProposal> proposal = resolver.resolve(cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST), "org.acme.web", ACME_STDERR, ctx);
 
         assertThat(proposal).isPresent();
         assertThat(proposal.get().mutations().get(0).content()).contains("<version>5.0.0</version>");
@@ -206,17 +206,17 @@ class SymbolImportResolverTest {
         writeOutput("pom.xml", BASE_POM);
         // Discovery, registry and search all silent — the mocks' default. The old path had the
         // same outcome for a different reason: it never asked.
-        assertThat(resolver.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST),
+        assertThat(resolver.resolve(cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST),
                 "org.springframework.data.jpa.repository", UNDECLARED_DEPENDENCY_STDERR, ctx)).isEmpty();
     }
 
     @Test
     void resolve_wrongKind_returnsEmpty() {
-        assertThat(resolver.resolve(cls(Kind.MISSING_POM), "X", null, ctx)).isEmpty();
+        assertThat(resolver.resolve(cls(BuildErrorKind.MISSING_POM), "X", null, ctx)).isEmpty();
         // PACKAGE_DOES_NOT_EXIST is now handled (T4-BG) — but the default registry mock
         // returns empty, so without a registry hit the resolver still returns empty.
-        assertThat(resolver.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST), "p.q", null, ctx)).isEmpty();
-        assertThat(resolver.resolve(cls(Kind.UNKNOWN), null, null, ctx)).isEmpty();
+        assertThat(resolver.resolve(cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST), "p.q", null, ctx)).isEmpty();
+        assertThat(resolver.resolve(cls(BuildErrorKind.UNKNOWN), null, null, ctx)).isEmpty();
     }
 
     /**
@@ -253,7 +253,7 @@ class SymbolImportResolverTest {
                         "jakarta.validation", "jakarta.validation-api", "3.0.2")));
 
         Optional<FixProposal> proposal =
-                resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "Valid", JAVAX_AND_SYMBOL_STDERR, ctx);
+                resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "Valid", JAVAX_AND_SYMBOL_STDERR, ctx);
 
         assertThat(proposal).isPresent();
         assertThat(proposal.get().record().rule())
@@ -279,15 +279,15 @@ class SymbolImportResolverTest {
                 org.mockito.ArgumentMatchers.any())).thenReturn(Optional.empty());
         when(lookup.lookup("Valid")).thenReturn(Optional.empty());
 
-        assertThat(resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "Valid", JAVAX_AND_SYMBOL_STDERR, ctx))
+        assertThat(resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "Valid", JAVAX_AND_SYMBOL_STDERR, ctx))
                 .isEmpty();
         org.mockito.Mockito.verify(lookup).lookup("Valid");
     }
 
     @Test
     void resolve_nonSimpleIdentifier_returnsEmpty() {
-        assertThat(resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "has.a.dot", null, ctx)).isEmpty();
-        assertThat(resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), " ", null, ctx)).isEmpty();
+        assertThat(resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "has.a.dot", null, ctx)).isEmpty();
+        assertThat(resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), " ", null, ctx)).isEmpty();
     }
 
     @Test
@@ -295,8 +295,8 @@ class SymbolImportResolverTest {
         // T4-BM step 6b: `cannot find symbol: method isPresent` cannot be fixed by a type
         // import. These tokens previously flowed to the LLM and left NONE rows in the
         // SymbolImportCache (22 of the 25 inspected entries were exactly this class).
-        assertThat(resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "isPresent", null, ctx)).isEmpty();
-        assertThat(resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "memberRepository", null, ctx)).isEmpty();
+        assertThat(resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "isPresent", null, ctx)).isEmpty();
+        assertThat(resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "memberRepository", null, ctx)).isEmpty();
 
         org.mockito.Mockito.verifyNoInteractions(lookup);
         org.mockito.Mockito.verify(discovery, org.mockito.Mockito.never())
@@ -314,7 +314,7 @@ class SymbolImportResolverTest {
         writeOutput("src/main/java/com/example/Uses.java",
                 "package com.example;\npublic class Uses { widget w; }\n");
 
-        var proposal = resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "widget", null, ctx);
+        var proposal = resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "widget", null, ctx);
 
         assertThat(proposal).isPresent();
         assertThat(proposal.get().record().rule()).isEqualTo("symbol-import:local");
@@ -336,7 +336,7 @@ class SymbolImportResolverTest {
                 """);
         writeOutput("pom.xml", "<project><dependencies></dependencies></project>");
 
-        var proposal = resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "StringUtils", null, ctx);
+        var proposal = resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "StringUtils", null, ctx);
 
         assertThat(proposal).isPresent();
         assertThat(proposal.get().record().rule()).isEqualTo("symbol-import:commons-lang3");
@@ -357,7 +357,7 @@ class SymbolImportResolverTest {
                 .thenReturn(Optional.empty());
         writeOutput("pom.xml", "<project><dependencies></dependencies></project>");
 
-        var proposal = resolver.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST), "javax.validation", null, ctx);
+        var proposal = resolver.resolve(cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST), "javax.validation", null, ctx);
 
         assertThat(proposal).isPresent();
         assertThat(proposal.get().record().rule()).isEqualTo("registry:validation-api");
@@ -369,7 +369,7 @@ class SymbolImportResolverTest {
     void resolve_lookupReturnsEmpty_resolverReturnsEmpty() {
         when(lookup.lookup("Foo")).thenReturn(Optional.empty());
 
-        assertThat(resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "Foo", null, ctx)).isEmpty();
+        assertThat(resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "Foo", null, ctx)).isEmpty();
     }
 
     @Test
@@ -384,7 +384,7 @@ class SymbolImportResolverTest {
                 }
                 """);
 
-        Optional<FixProposal> out = resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "NotBlank", null, ctx);
+        Optional<FixProposal> out = resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "NotBlank", null, ctx);
 
         assertThat(out).isPresent();
         FixProposal p = out.get();
@@ -411,7 +411,7 @@ class SymbolImportResolverTest {
                 """);
         writeOutput("pom.xml", BASE_POM);
 
-        Optional<FixProposal> out = resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "RestController", null, ctx);
+        Optional<FixProposal> out = resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "RestController", null, ctx);
 
         assertThat(out).isPresent();
         FixProposal p = out.get();
@@ -446,7 +446,7 @@ class SymbolImportResolverTest {
                 """);
         writeOutput("pom.xml", BASE_POM);
 
-        Optional<FixProposal> out = resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "NotBlank", null, ctx);
+        Optional<FixProposal> out = resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "NotBlank", null, ctx);
 
         assertThat(out).isPresent();
         assertThat(out.get().mutations()).anyMatch(m -> m.path().equals("pom.xml")
@@ -467,7 +467,7 @@ class SymbolImportResolverTest {
                 }
                 """);
 
-        Optional<FixProposal> out = resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "NotBlank", null, ctx);
+        Optional<FixProposal> out = resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "NotBlank", null, ctx);
 
         // No referencing files left after the import-already-present filter — nothing to inject.
         assertThat(out).isEmpty();
@@ -489,7 +489,7 @@ class SymbolImportResolverTest {
                 """);
         writeOutput("pom.xml", BASE_POM);
 
-        Optional<FixProposal> out = resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "WebMvcTest", null, ctx);
+        Optional<FixProposal> out = resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "WebMvcTest", null, ctx);
 
         assertThat(out).isPresent();
         assertThat(out.get().mutations()).hasSize(1);
@@ -515,7 +515,7 @@ class SymbolImportResolverTest {
                 "BookRepository", "com.example.repo.BookRepository",
                 "BookService", "com.example.service.BookService"));
 
-        Optional<FixProposal> out = resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "BookRepository", null, ctx);
+        Optional<FixProposal> out = resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "BookRepository", null, ctx);
 
         assertThat(out).isPresent();
         assertThat(out.get().record().rule()).isEqualTo("symbol-import:local");
@@ -535,7 +535,7 @@ class SymbolImportResolverTest {
                 public class Unrelated {}
                 """);
 
-        assertThat(resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "Foo", null, ctx)).isEmpty();
+        assertThat(resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "Foo", null, ctx)).isEmpty();
     }
 
     @Test
@@ -585,7 +585,7 @@ class SymbolImportResolverTest {
                 }
                 """);
 
-        Optional<FixProposal> out = resolver.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST), "javax.validation", null, ctx);
+        Optional<FixProposal> out = resolver.resolve(cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST), "javax.validation", null, ctx);
 
         assertThat(out).isPresent();
         FixProposal p = out.get();
@@ -621,7 +621,7 @@ class SymbolImportResolverTest {
                 }
                 """);
 
-        Optional<FixProposal> out = resolver.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST), "javax.validation", null, ctx);
+        Optional<FixProposal> out = resolver.resolve(cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST), "javax.validation", null, ctx);
 
         assertThat(out).isEmpty();
     }
@@ -646,7 +646,7 @@ class SymbolImportResolverTest {
                 public class B { @NotNull private String n; }
                 """);
 
-        Optional<FixProposal> out = resolver.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST), "javax.validation", null, ctx);
+        Optional<FixProposal> out = resolver.resolve(cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST), "javax.validation", null, ctx);
 
         assertThat(out).isPresent();
         // pom.xml + A.java + B.java = 3 mutations.
@@ -672,7 +672,7 @@ class SymbolImportResolverTest {
                 @Entity public class Entity {}
                 """);
 
-        Optional<FixProposal> out = resolver.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST), "jakarta.persistence", null, ctx);
+        Optional<FixProposal> out = resolver.resolve(cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST), "jakarta.persistence", null, ctx);
 
         assertThat(out).isPresent();
         assertThat(out.get().record().rule()).isEqualTo("registry:jakarta.persistence-api");
@@ -726,19 +726,19 @@ class SymbolImportResolverTest {
                 public class E { public void x(@Valid String s) {} }
                 """);
 
-        Optional<FixProposal> first = resolver.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST), "javax.validation", null, ctx);
+        Optional<FixProposal> first = resolver.resolve(cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST), "javax.validation", null, ctx);
         assertThat(first).isPresent();
         // Simulate the merge by writing the patched content back to disk.
-        for (com.walpro.autobuilder.agent.evolution.model.FileMutation m : first.get().mutations()) {
+        for (com.walpro.autobuilder.run.evolution.FileMutation m : first.get().mutations()) {
             writeOutput(m.path(), m.content());
         }
 
-        Optional<FixProposal> second = resolver.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST), "javax.validation", null, ctx);
+        Optional<FixProposal> second = resolver.resolve(cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST), "javax.validation", null, ctx);
         assertThat(second).isEmpty();
     }
 
     /** T4-AN-7: builds a pattern-path Classification from a Kind (category derived via defaultCategoryFor). */
-    private static Classification cls(Kind kind) {
+    private static Classification cls(BuildErrorKind kind) {
         return new Classification(kind, List.of());
     }
 }

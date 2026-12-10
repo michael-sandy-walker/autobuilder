@@ -1,13 +1,13 @@
 package com.walpro.autobuilder.analysis.heuristic;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
-import com.walpro.autobuilder.agent.evaluation.score.ScoringResult;
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
-import com.walpro.autobuilder.analysis.problem.ProblemContext;
-import com.walpro.autobuilder.analysis.problem.ProblemEntry;
-import com.walpro.autobuilder.analysis.problem.ProblemSeverity;
-import com.walpro.autobuilder.analysis.problem.ProblemStatus;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.ScoringResult;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
+import com.walpro.autobuilder.run.analysis.ProblemContext;
+import com.walpro.autobuilder.run.analysis.ProblemEntry;
+import com.walpro.autobuilder.run.analysis.ProblemSeverity;
+import com.walpro.autobuilder.run.analysis.ProblemStatus;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.Test;
@@ -18,6 +18,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.analysis.HeuristicFinding;
 class DeterministicScoreHeuristicBandEdgeTest {
 
     private final DeterministicScoreHeuristic heuristic = new DeterministicScoreHeuristic();

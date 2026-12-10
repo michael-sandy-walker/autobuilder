@@ -1,14 +1,14 @@
 package com.walpro.autobuilder.core.build.inject;
 
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Category;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 import com.walpro.autobuilder.core.build.BuildErrorClassifierAgent;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -21,6 +21,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 class CompileFixInjectorTest {
 
     private static final String MISSING_POM_STDERR =
@@ -69,7 +70,7 @@ class CompileFixInjectorTest {
         Optional<FixProposal> out = injector.inject(MISSING_PACKAGE_STDERR, ctx());
         assertThat(out).isPresent();
         assertThat(out.get().record().rule()).isEqualTo("hit");
-        assertThat(out.get().record().kind()).isEqualTo(Kind.PACKAGE_DOES_NOT_EXIST);
+        assertThat(out.get().record().kind()).isEqualTo(BuildErrorKind.PACKAGE_DOES_NOT_EXIST);
     }
 
     @Test
@@ -102,7 +103,7 @@ class CompileFixInjectorTest {
         // separates the real ticket from the reverted cosmetic rename.
         BuildErrorClassifierAgent agent = mock(BuildErrorClassifierAgent.class);
         when(agent.classify(UNKNOWN_STDERR)).thenReturn(new Classification(
-                Kind.UNKNOWN, List.of(), Category.SOURCE_FIXABLE,
+                BuildErrorKind.UNKNOWN, List.of(), Category.SOURCE_FIXABLE,
                 "missing repository type", null, "BookRepository", null));
 
         CompileFixInjector injector = new CompileFixInjector(
@@ -157,7 +158,7 @@ class CompileFixInjectorTest {
                 return false;
             }
             @Override
-            public void recordAttempt(FixProposal proposal, com.walpro.autobuilder.core.build.BuildResult r,
+            public void recordAttempt(FixProposal proposal, com.walpro.autobuilder.run.build.BuildResult r,
                                       String outputPath, String cycleId) {
                 // no-op
             }
@@ -168,10 +169,10 @@ class CompileFixInjectorTest {
         return (cl, token, err, c) -> Optional.of(stubProposal("any", cl.kind()));
     }
 
-    private static FixProposal stubProposal(String rule, Kind kind) {
+    private static FixProposal stubProposal(String rule, BuildErrorKind kind) {
         return new FixProposal(
                 List.of(new FileMutation("pom.xml", "<project/>")),
-                new InjectorFixRecord(rule, kind == null ? Kind.UNKNOWN : kind, "", List.of("pom.xml"), "stub"));
+                new InjectorFixRecord(rule, kind == null ? BuildErrorKind.UNKNOWN : kind, "", List.of("pom.xml"), "stub"));
     }
 
     @Test
@@ -249,7 +250,7 @@ class CompileFixInjectorTest {
                 List.of(), ledger, staticAgent(), mockLookup(), mockRegistry());
         FixProposal pom = new FixProposal(
                 List.of(new FileMutation("pom.xml", "<project/>")),
-                new InjectorFixRecord("bootstrap-pom", Kind.MISSING_POM, "", List.of("pom.xml"), "pom"));
+                new InjectorFixRecord("bootstrap-pom", BuildErrorKind.MISSING_POM, "", List.of("pom.xml"), "pom"));
 
         injector.recordReProbeOutcome(pom, BuildResult.COMPILE_ERROR,
                 "[ERROR] /src/Loan.java:[3,1] cannot find symbol\n  symbol: class Member", "output", "c-1");
@@ -266,7 +267,7 @@ class CompileFixInjectorTest {
                 List.of(), ledger, staticAgent(), mockLookup(), mockRegistry());
         FixProposal pom = new FixProposal(
                 List.of(new FileMutation("pom.xml", "<project/>")),
-                new InjectorFixRecord("bootstrap-pom", Kind.MISSING_POM, "", List.of("pom.xml"), "pom"));
+                new InjectorFixRecord("bootstrap-pom", BuildErrorKind.MISSING_POM, "", List.of("pom.xml"), "pom"));
 
         injector.recordReProbeOutcome(pom, BuildResult.COMPILE_ERROR,
                 "[ERROR] there is no POM in this directory (/x). Please verify you invoked Maven", "output", "c-1");
@@ -276,7 +277,7 @@ class CompileFixInjectorTest {
 
     private static FixProposal proposalWithToken(String rule, String token) {
         return new FixProposal(
-                List.of(new com.walpro.autobuilder.agent.evolution.model.FileMutation("X.java", "x")),
-                new InjectorFixRecord(rule, Kind.CANNOT_FIND_SYMBOL, token, List.of("X.java"), "desc"));
+                List.of(new com.walpro.autobuilder.run.evolution.FileMutation("X.java", "x")),
+                new InjectorFixRecord(rule, BuildErrorKind.CANNOT_FIND_SYMBOL, token, List.of("X.java"), "desc"));
     }
 }

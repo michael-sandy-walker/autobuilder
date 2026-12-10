@@ -1,12 +1,13 @@
 package com.walpro.autobuilder.agent.evaluation;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import com.walpro.autobuilder.run.evaluation.InterpretationResult;
 @Slf4j
 @Component
 public class EvaluationInterpreter {
@@ -87,13 +88,4 @@ public class EvaluationInterpreter {
 	}
 
 
-    public record InterpretationResult(
-            double current,
-            Double previous,
-            Double delta,
-            boolean success,
-            MutationAcceptanceState mutationState,
-            boolean fingerprintRepeated,
-            GoalProgressState goalProgress
-    ) {}
 }

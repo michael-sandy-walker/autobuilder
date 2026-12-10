@@ -2,10 +2,10 @@ package com.walpro.autobuilder.core.build.inject;
 
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 import com.walpro.autobuilder.core.build.inject.CoordinateSearchClient.ArtifactVersions;
 import com.walpro.autobuilder.core.build.inject.CoordinateSearchClient.Availability;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -81,9 +81,9 @@ class UnresolvableDependencyResolverTest {
         // returned at its first gate.
         Classification c = classify(stderr("org.jogamp.gl4java:gl4java:jar:2.4.0-rc-2"));
 
-        assertThat(c.kind()).isEqualTo(Kind.DEPENDENCY_NOT_RESOLVABLE);
+        assertThat(c.kind()).isEqualTo(BuildErrorKind.DEPENDENCY_NOT_RESOLVABLE);
         assertThat(c.category()).isEqualTo(BuildErrorClassifier.Category.CONFIG_FIXABLE);
-        assertThat(BuildErrorClassifier.extractToken(stderr("g:a:jar:1"), Kind.DEPENDENCY_NOT_RESOLVABLE))
+        assertThat(BuildErrorClassifier.extractToken(stderr("g:a:jar:1"), BuildErrorKind.DEPENDENCY_NOT_RESOLVABLE))
                 .contains("g:a:jar:1");
     }
 
@@ -230,7 +230,7 @@ class UnresolvableDependencyResolverTest {
                 + "Cannot access central -> [Help 1]";
 
         assertThat(BuildErrorClassifier.classify(listForm).kind())
-                .isEqualTo(Kind.DEPENDENCY_NOT_RESOLVABLE);
+                .isEqualTo(BuildErrorKind.DEPENDENCY_NOT_RESOLVABLE);
         assertThat(BuildErrorClassifier.unresolvableCoordinates(listForm))
                 .containsExactly("org.jogamp.gl:gl:jar:2.5.0",
                                  "org.jogamp.gl:glu:jar:2.5.0",

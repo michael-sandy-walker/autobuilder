@@ -1,10 +1,12 @@
 package com.walpro.autobuilder.goal;
 
 import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
+import com.walpro.autobuilder.run.BasicSignals;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 /**
  * Root closure: whether the root goal can complete now. The subgoals' closure checks form a ledger; required blockers
  * are recovered (reopened, or the root is given up); otherwise the gates run in order (coverage, packaging, boot, the
@@ -803,9 +805,9 @@ final class RootClosure {
             planner.persist();
             if (planner.currentCycleContext != null) {
                 planner.currentCycleContext = planner.currentCycleContext.issueRequest(
-                        com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+                        com.walpro.autobuilder.run.ChannelRequest.of(
                                 BasicSignals.REPLAN_REQUESTED, 1.0, "closed-but-unmet-reopen",
-                                com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.2)));
+                                com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.2)));
             }
         }
         return reopened;

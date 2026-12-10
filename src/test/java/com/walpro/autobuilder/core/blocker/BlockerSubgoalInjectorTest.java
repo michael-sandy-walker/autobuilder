@@ -3,11 +3,11 @@ package com.walpro.autobuilder.core.blocker;
 import com.walpro.autobuilder.core.build.BlockerTypes;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
 import com.walpro.autobuilder.core.build.BuildErrorClassifierAgent;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -302,7 +302,7 @@ class BlockerSubgoalInjectorTest {
         // so the status flips to SUBSUMED via transitionGoal (with the COVERED reason) rather
         // than GIVEN_UP, which T2-DR's closure rule treats as a legitimate pass-through.
         verify(goalPlannerService).transitionGoal(eq("goal-123"),
-                eq(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED), anyString(),
+                eq(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED), anyString(),
                 eq(com.walpro.autobuilder.goal.SubsumptionReason.COVERED));
     }
 
@@ -316,7 +316,7 @@ class BlockerSubgoalInjectorTest {
         injector.clearActiveBuildFixSubgoals();
 
         verify(goalPlannerService).transitionGoal(eq("goal-remaining"),
-                eq(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED), anyString(),
+                eq(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED), anyString(),
                 eq(com.walpro.autobuilder.goal.SubsumptionReason.COVERED));
     }
 
@@ -338,7 +338,7 @@ class BlockerSubgoalInjectorTest {
         injector.clearActiveBuildFixSubgoals();
 
         verify(goalPlannerService, never()).transitionGoal(anyString(),
-                eq(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED), anyString(), any());
+                eq(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED), anyString(), any());
     }
 
     /** Same reasoning, and the same reading error the package-gate carve-out already corrected:
@@ -354,7 +354,7 @@ class BlockerSubgoalInjectorTest {
         injector.clearActiveBuildFixSubgoals();
 
         verify(goalPlannerService, never()).transitionGoal(anyString(),
-                eq(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED), anyString(), any());
+                eq(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED), anyString(), any());
     }
 
     @Test
@@ -365,7 +365,7 @@ class BlockerSubgoalInjectorTest {
         injector.clearActiveBuildFixSubgoals();
 
         verify(goalPlannerService, never()).transitionGoal(anyString(),
-                eq(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED), anyString(), any());
+                eq(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED), anyString(), any());
     }
 
     // ── T2-DD: divergence subgoal on locus-stuck streak ──

@@ -13,6 +13,7 @@ import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import com.walpro.autobuilder.run.analysis.HeuristicFinding;
 @Service
 @RequiredArgsConstructor
 public class DefaultMutationHeuristicAnalyzer implements MutationHeuristicAnalyzer {

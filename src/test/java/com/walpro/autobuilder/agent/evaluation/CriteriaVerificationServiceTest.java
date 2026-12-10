@@ -2,7 +2,7 @@ package com.walpro.autobuilder.agent.evaluation;
 
 import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.port.ChatResponse;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.graph.evaluation.CriterionResultEntity;
 import org.junit.jupiter.api.Test;

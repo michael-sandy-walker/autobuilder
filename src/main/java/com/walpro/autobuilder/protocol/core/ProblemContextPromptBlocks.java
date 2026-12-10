@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.protocol.core;
 
-import com.walpro.autobuilder.analysis.problem.ProblemContext;
-import com.walpro.autobuilder.analysis.problem.ProblemEntry;
+import com.walpro.autobuilder.run.analysis.ProblemContext;
+import com.walpro.autobuilder.run.analysis.ProblemEntry;
 
 import java.util.Comparator;
 import java.util.List;

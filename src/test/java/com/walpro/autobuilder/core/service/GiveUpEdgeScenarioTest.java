@@ -1,12 +1,12 @@
 package com.walpro.autobuilder.core.service;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
+import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
-import com.walpro.autobuilder.core.lifecycle.CycleResultState;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.CycleResultState;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalStatus;
-import com.walpro.autobuilder.goal.GoalType;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.testsupport.ControlLoopScenarioHarness;
 import org.junit.jupiter.api.Test;
 

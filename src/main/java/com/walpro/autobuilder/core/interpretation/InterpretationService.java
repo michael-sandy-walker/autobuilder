@@ -6,9 +6,9 @@ import org.springframework.stereotype.Component;
 
 import com.walpro.autobuilder.agent.interpretation.InterpretationAgent;
 import com.walpro.autobuilder.agent.interpretation.model.InterpretationOutcome;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.graph.interpretation.InterpretationActionRegistrar;
 
 import lombok.RequiredArgsConstructor;
@@ -45,10 +45,10 @@ public class InterpretationService {
         // requests). T1-AH: when the stagnation circuit breaker is active, suppress
         // REPLAN_REQUESTED from interpretation to break the stagnate→interpret→replan→stagnate
         // feedback loop.
-        List<com.walpro.autobuilder.core.lifecycle.ChannelRequest> proposedRequests = outcome.proposedRequests();
+        List<com.walpro.autobuilder.run.ChannelRequest> proposedRequests = outcome.proposedRequests();
         if (proposedRequests != null && !proposedRequests.isEmpty()) {
             boolean breakerActive = context.stagnationCircuitBreakerActive();
-            for (com.walpro.autobuilder.core.lifecycle.ChannelRequest r : proposedRequests) {
+            for (com.walpro.autobuilder.run.ChannelRequest r : proposedRequests) {
                 if (breakerActive && BasicSignals.REPLAN_REQUESTED.equals(r.kind())) {
                     log.warn("Stagnation circuit breaker active — suppressing REPLAN_REQUESTED from interpretation.");
                     continue;

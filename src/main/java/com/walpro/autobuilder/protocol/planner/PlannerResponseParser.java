@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.walpro.autobuilder.agent.planner.model.PlannerOutcome;
+import com.walpro.autobuilder.run.evolution.PlannerOutcome;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j

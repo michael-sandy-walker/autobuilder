@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 import com.walpro.autobuilder.analysis.structure.JavaSources;
 
+import com.walpro.autobuilder.run.build.TestRunReport;
 /**
  * T4-CQ: OBSERVE what an entry point returns, instead of waiting for a model to guess it.
  *

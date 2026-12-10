@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.capability.adapter;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 
 import java.time.Instant;
 import java.util.Optional;

@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
 /**
  * {@code meta/GoalStack.json}: the planner's own record of its goal tree, nested from the root, with the root and
  * current-subgoal pointers -- the order of its goals (children by creation), its pointer and its run-scoped working

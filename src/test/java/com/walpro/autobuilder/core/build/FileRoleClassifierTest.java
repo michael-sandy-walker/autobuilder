@@ -6,6 +6,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 /**
  * T4-AU: role classification + error-class-aware repair-target selection, all driven by the
  * registry data. The three MISSING_POM cases are carried over verbatim from the deleted
@@ -61,7 +62,7 @@ class FileRoleClassifierTest {
     void missingPom_returnsPrimaryDescriptor_whenNoCandidatesContainIt() {
         // The 2026-05-07 03:53 run case: LLM proposed only Java files, MISSING_POM rolled back.
         String result = classifier.preferredRepairTarget(
-                BuildErrorClassifier.Kind.MISSING_POM,
+                BuildErrorKind.MISSING_POM,
                 List.of("src/main/java/com/example/BookController.java",
                         "src/main/java/com/example/Book.java"));
         assertThat(result).isEqualTo("pom.xml");
@@ -70,7 +71,7 @@ class FileRoleClassifierTest {
     @Test
     void missingPom_prefersExistingDescriptorCandidate_whenPresent() {
         String result = classifier.preferredRepairTarget(
-                BuildErrorClassifier.Kind.MISSING_POM,
+                BuildErrorKind.MISSING_POM,
                 List.of("src/main/java/Foo.java", "pom.xml"));
         assertThat(result).isEqualTo("pom.xml");
     }
@@ -78,14 +79,14 @@ class FileRoleClassifierTest {
     @Test
     void missingPom_returnsPrimaryDescriptor_whenCandidatesEmpty() {
         String result = classifier.preferredRepairTarget(
-                BuildErrorClassifier.Kind.MISSING_POM, List.of());
+                BuildErrorKind.MISSING_POM, List.of());
         assertThat(result).isEqualTo("pom.xml");
     }
 
     @Test
     void otherKinds_haveNoStructuralPreference() {
         assertThat(classifier.preferredRepairTarget(
-                BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL, List.of("pom.xml"))).isNull();
+                BuildErrorKind.CANNOT_FIND_SYMBOL, List.of("pom.xml"))).isNull();
         assertThat(classifier.preferredRepairTarget(null, List.of("pom.xml"))).isNull();
     }
 
@@ -94,7 +95,7 @@ class FileRoleClassifierTest {
     @Test
     void fallback_symbolKind_prefersNonTestSourceOverPositionalOrder() {
         String result = classifier.preferredFallbackTarget(
-                BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL,
+                BuildErrorKind.CANNOT_FIND_SYMBOL,
                 List.of("pom.xml",
                         "src/test/java/com/example/FooTest.java",
                         "src/main/java/com/example/Foo.java"));
@@ -104,7 +105,7 @@ class FileRoleClassifierTest {
     @Test
     void fallback_symbolKind_acceptsTestSource_whenNoMainSourceCandidate() {
         String result = classifier.preferredFallbackTarget(
-                BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL,
+                BuildErrorKind.CANNOT_FIND_SYMBOL,
                 List.of("pom.xml", "src/test/java/com/example/FooTest.java"));
         assertThat(result).isEqualTo("src/test/java/com/example/FooTest.java");
     }
@@ -112,7 +113,7 @@ class FileRoleClassifierTest {
     @Test
     void fallback_symbolKind_firstNonBlank_whenNoSourceCandidate() {
         String result = classifier.preferredFallbackTarget(
-                BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL,
+                BuildErrorKind.CANNOT_FIND_SYMBOL,
                 List.of(" ", "pom.xml"));
         assertThat(result).isEqualTo("pom.xml");
     }
@@ -120,7 +121,7 @@ class FileRoleClassifierTest {
     @Test
     void fallback_otherKinds_firstNonBlank() {
         assertThat(classifier.preferredFallbackTarget(
-                BuildErrorClassifier.Kind.UNKNOWN,
+                BuildErrorKind.UNKNOWN,
                 List.of("", "src/main/java/A.java", "pom.xml")))
                 .isEqualTo("src/main/java/A.java");
         assertThat(classifier.preferredFallbackTarget(null, null)).isNull();

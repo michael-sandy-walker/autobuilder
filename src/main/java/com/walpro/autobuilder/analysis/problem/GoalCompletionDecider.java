@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.analysis.problem;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import org.springframework.stereotype.Component;
 
 @Component

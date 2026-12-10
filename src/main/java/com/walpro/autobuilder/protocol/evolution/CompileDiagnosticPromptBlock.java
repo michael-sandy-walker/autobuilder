@@ -7,11 +7,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.mutation.BlockerExtractor;
-import com.walpro.autobuilder.core.mutation.BlockerExtractor.ClassifiedDiagnostic;
-import com.walpro.autobuilder.core.mutation.CompileAuthorErrors;
+import com.walpro.autobuilder.run.build.ClassifiedDiagnostic;
+import com.walpro.autobuilder.run.build.CompileAuthorErrors;
 
 /**
  * T2-DT: formatter for the {@code --- PREVIOUS COMPILE ERRORS ---} evolution-prompt block.

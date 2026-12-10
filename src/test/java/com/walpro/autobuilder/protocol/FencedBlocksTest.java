@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.protocol;
 
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.protocol.evolution.EditHunks;
 import com.walpro.autobuilder.protocol.evolution.EvolutionProtocolContract;
 import com.walpro.autobuilder.protocol.evolution.EvolutionResponseParser;

@@ -18,6 +18,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalKind;
 /**
  * Takes up the subgoals the planner proposes: drops the ones the plan already holds or keeps failing at, adds the
  * rest in the proposed order, and publishes the wave's criteria to the journal before returning (each goal itself is
@@ -134,7 +137,7 @@ public class SubgoalAdoption {
 
     /** Adds one subgoal with its criteria and the identifiers it cites that do not exist yet (T2-DC). */
     private String add(String parentId, String description, boolean current, String role,
-                       GoalKindClassifier.GoalKind kind, List<String> criteria, Map<String, Set<String>> undefinedSymbols) {
+                       GoalKind kind, List<String> criteria, Map<String, Set<String>> undefinedSymbols) {
         String id = "goal-" + UUID.randomUUID();
         goals.addSubGoal(id, description, current, parentId, role, kind);
         if (criteria != null && !criteria.isEmpty()) goals.setAcceptanceCriteria(id, criteria);

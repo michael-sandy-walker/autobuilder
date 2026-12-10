@@ -3,8 +3,8 @@ package com.walpro.autobuilder.graph.merge;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.merge.RolledBackReport;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.merge.RolledBackReport;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.graph.core.ActionEntity;
 import com.walpro.autobuilder.graph.core.ArtifactEntity;
@@ -21,6 +21,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 class MergeActionRegistrarTest {
 
     private AgentGraphService agentGraphService;
@@ -52,7 +53,7 @@ class MergeActionRegistrarTest {
                 "cycle-x",
                 List.of("src/main/java/Foo.java", "pom.xml"),
                 "symbol: class Foo",
-                BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL);
+                BuildErrorKind.CANNOT_FIND_SYMBOL);
 
         registrar.registerMergeRollback("agent-x", ctx, observation);
 

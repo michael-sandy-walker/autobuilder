@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
 /**
  * T4-AJ: the shared semantic goal-equivalence reviewer. Answers one question — "do these two
  * goal descriptions name the same piece of work / belong together?" — in one place, so every

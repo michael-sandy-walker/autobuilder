@@ -2,8 +2,8 @@ package com.walpro.autobuilder.core.build.inject;
 
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
+import com.walpro.autobuilder.run.CycleContextData;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -24,7 +24,7 @@ class DeclaredAccessorResolverTest {
     private static final String RECORD_PATH = "src/main/java/shop/model/Gadget.java";
     private static final String RECORD = "package shop.model;\n\npublic record Gadget(String id, String kind, java.util.List<Gadget> parts) {}\n";
     private static final String TEST_PATH = "src/test/java/shop/GadgetTest.java";
-    private static final Classification CANNOT_FIND_SYMBOL = new Classification(Kind.CANNOT_FIND_SYMBOL, List.of());
+    private static final Classification CANNOT_FIND_SYMBOL = new Classification(BuildErrorKind.CANNOT_FIND_SYMBOL, List.of());
 
     @TempDir
     Path root;
@@ -79,6 +79,6 @@ class DeclaredAccessorResolverTest {
         String err = "[ERROR] /x/src/test/java/shop/GadgetTest.java:[3,27] cannot find symbol\n"
                 + "[ERROR]   symbol:   method getKind()\n"
                 + "[ERROR]   location: variable g of type shop.model.Gadget\n";
-        assertThat(BuildErrorClassifier.classify(err).kind()).isEqualTo(Kind.CANNOT_FIND_SYMBOL);
+        assertThat(BuildErrorClassifier.classify(err).kind()).isEqualTo(BuildErrorKind.CANNOT_FIND_SYMBOL);
     }
 }

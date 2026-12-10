@@ -1,9 +1,9 @@
 package com.walpro.autobuilder.analysis.diff;
 
 import com.walpro.autobuilder.analysis.diff.builder.StructuralJavaDiffBuilder;
-import com.walpro.autobuilder.analysis.diff.model.ElementDescriptor;
-import com.walpro.autobuilder.analysis.diff.model.ElementType;
-import com.walpro.autobuilder.analysis.diff.model.StructuralDiffNode;
+import com.walpro.autobuilder.run.analysis.ElementDescriptor;
+import com.walpro.autobuilder.run.analysis.ElementType;
+import com.walpro.autobuilder.run.analysis.StructuralDiffNode;
 import com.walpro.autobuilder.platform.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.*;
 import com.walpro.autobuilder.model.DiffReport;
 import com.walpro.autobuilder.model.DiffEntry;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 @Slf4j
 @Service
 @RequiredArgsConstructor

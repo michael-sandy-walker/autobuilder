@@ -1,15 +1,15 @@
 package com.walpro.autobuilder.core.engine;
 
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.core.deliberation.DefaultDeliberationValidator;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
-import com.walpro.autobuilder.core.deliberation.DeliberationMode;
-import com.walpro.autobuilder.core.deliberation.DeliberationResult;
+import com.walpro.autobuilder.run.DeliberationMode;
+import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
 import com.walpro.autobuilder.core.deliberation.RuleBasedDeliberationProposer;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.ChannelRequest;
+import com.walpro.autobuilder.run.CycleContextData;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -106,7 +106,7 @@ class DeadlockGuardInvariantTest {
         for (ChannelRequest r : dr.proposedRequests()) {
             if (r != null) out = out.issueRequest(r);
         }
-        for (com.walpro.autobuilder.core.lifecycle.ParticipationWindow w : dr.proposedWindows()) {
+        for (com.walpro.autobuilder.run.ParticipationWindow w : dr.proposedWindows()) {
             if (w != null) out = out.grantWindow(w);
         }
         return out;

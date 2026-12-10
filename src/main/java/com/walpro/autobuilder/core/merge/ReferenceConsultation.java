@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.walpro.autobuilder.goal.purpose.InputEntry;
 import com.walpro.autobuilder.client.PromptTokenBudget;
 import com.walpro.autobuilder.core.investigate.LogInvestigator;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.platform.FileService;
 import lombok.extern.slf4j.Slf4j;

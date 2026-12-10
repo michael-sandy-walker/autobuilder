@@ -2,8 +2,8 @@ package com.walpro.autobuilder.core.persistence;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;

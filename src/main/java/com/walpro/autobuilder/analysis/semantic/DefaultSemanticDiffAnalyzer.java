@@ -4,7 +4,7 @@ import com.walpro.autobuilder.analysis.structure.AnnotationVocabularies;
 import com.github.javaparser.StaticJavaParser;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.body.MethodDeclaration;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

@@ -13,6 +13,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.build.TestRunReport;
 /** T4-CQ: the project's own test run as evidence for a reader -- read from its reports, bounded by the prompt. */
 class TestRunEvidenceTest {
 

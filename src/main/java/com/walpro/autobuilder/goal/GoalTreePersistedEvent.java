@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.goal;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 
 /**
  * T5-BO: the goal tree was just made durable ({@code GoalPlannerService.persist()}, the one chokepoint

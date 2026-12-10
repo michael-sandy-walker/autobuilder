@@ -10,6 +10,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
+import com.walpro.autobuilder.run.SignalType;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.ChannelRequest;
+import com.walpro.autobuilder.run.ParticipationWindow;
 /**
  * T4-BZ-1: the derived signal readout — the single rendering surface every signal-map CONSUMER
  * that only reads-for-display goes through (analysis prompt block, interpretation full render,
@@ -100,7 +106,7 @@ public record SignalReadout(String cycleId, List<Entry> entries, Map<SignalType,
         List<Signal> out = new ArrayList<>();
         if (DerivedFacts.buildBroken(ctx)) {
             String source = (ctx.buildOutcome() != null
-                    && ctx.buildOutcome().result() == com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR)
+                    && ctx.buildOutcome().result() == com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR)
                     ? "buildOutcome" : "lastRollback";
             out.add(Signal.of(BasicSignals.BUILD_BROKEN, 1.0, 0.0, source));
         }

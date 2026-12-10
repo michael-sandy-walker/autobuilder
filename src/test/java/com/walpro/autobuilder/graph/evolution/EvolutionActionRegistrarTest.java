@@ -1,9 +1,9 @@
 package com.walpro.autobuilder.graph.evolution;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.FileMutation;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.graph.core.ActionEntity;
 import com.walpro.autobuilder.protocol.evolution.EvolutionResponseParser;

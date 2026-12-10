@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.walpro.autobuilder.run.analysis.HeuristicFinding;
 public interface MutationHeuristicAnalyzer {
     List<HeuristicFinding> analyze(Map<String, String> mutatedFiles, Map<String, String> referenceFiles, Set<String> deletedFiles);
 

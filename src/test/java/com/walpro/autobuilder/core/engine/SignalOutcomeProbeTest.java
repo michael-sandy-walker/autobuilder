@@ -2,10 +2,6 @@ package com.walpro.autobuilder.core.engine;
 
 import com.walpro.autobuilder.core.engine.FrozenCycleObserver.Observation;
 import com.walpro.autobuilder.core.engine.FrozenCycleObserver.StubbedServices;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -19,6 +15,9 @@ import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.SignalType;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
 /**
  * T4-J lightweight outcome probe (user steer 2026-07-10: hundreds of combinations through a
  * MUCH lighter harness, probing for different OUTCOMES — not trajectory divergence vs a

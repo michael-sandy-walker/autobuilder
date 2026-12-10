@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.graph.goal;
 
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 
 import java.util.List;
 import java.util.Optional;

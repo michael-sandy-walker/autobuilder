@@ -17,10 +17,10 @@ import com.walpro.autobuilder.kernel.event.goal.GoalCreated;
 import com.walpro.autobuilder.kernel.event.goal.GoalDispositionRecorded;
 import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.persistence.FileEventJournal;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
-import com.walpro.autobuilder.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalType;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
 import com.walpro.autobuilder.kernel.domain.integration.*;
@@ -347,20 +347,20 @@ class LegacyProjectKernelTest {
         assertThat(planner.graduateSubgoal("child", List.of(2), List.of("Records a debit", "Records a credit"))).isPresent();
         var followUp = planner.getAllGoals().stream().filter(goal -> goal.getId().startsWith("micro-"))
                 .findFirst().orElseThrow().getId();
-        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED);
+        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED);
         planner.applyGoalProgress("root", GoalProgressState.FULFILLED, "too early");
-        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
 
         planner.applyGoalProgress(followUp, GoalProgressState.FULFILLED, "credit observed");
-        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
         assertThat(planner.getRootGoal().getResolution()).contains("closure ledger clear");
 
         // Simulate a missing GoalStack and a new process with no legacy view.
         Files.delete(project.resolve("meta/GoalStack.json"));
         var replayed = planner(files, goalCommands(newKernel()));
         replayed.recoverJournalGoals();
-        assertThat(replayed.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED);
-        assertThat(replayed.getGoalById(followUp).getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(replayed.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED);
+        assertThat(replayed.getGoalById(followUp).getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
         assertThat(replayed.getRootGoal().getResolution()).isEqualTo(planner.getRootGoal().getResolution());
         assertThat(project.resolve("meta/GoalStack.json")).exists();
 
@@ -385,8 +385,8 @@ class LegacyProjectKernelTest {
         planner.addSubGoal("report", "Report the balance", false, "root");
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
 
-        planner.transitionGoal("parser", com.walpro.autobuilder.goal.GoalStatus.GIVEN_UP, "stuck on the format");
-        planner.transitionGoal("report", com.walpro.autobuilder.goal.GoalStatus.SUBSUMED, "covered by the parser work");
+        planner.transitionGoal("parser", com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP, "stuck on the format");
+        planner.transitionGoal("report", com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED, "covered by the parser work");
 
         Files.delete(project.resolve("meta/GoalStack.json"));
         var replayed = planner(files, goalCommands(newKernel()));
@@ -398,8 +398,8 @@ class LegacyProjectKernelTest {
             assertThat(recovered.getGivenUp()).as(id).isNotNull().isEqualTo(live.getGivenUp());
             assertThat(recovered.getResolution()).as(id).isEqualTo(live.getResolution());
         }
-        assertThat(planner.getGoalById("parser").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.GIVEN_UP);
-        assertThat(planner.getGoalById("report").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED);
+        assertThat(planner.getGoalById("parser").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP);
+        assertThat(planner.getGoalById("report").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED);
     }
 
     @Test
@@ -535,13 +535,13 @@ class LegacyProjectKernelTest {
         planner.setAcceptanceCriteria("child", List.of("Records a debit"));
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         planner.applyGoalProgress("child", GoalProgressState.FULFILLED, "debit observed");
-        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
 
         planner.setAcceptanceCriteria("child", List.of("Records a debit", "Records a credit"));
         planner.publishGoalDefinitions();
         planner.recoverJournalGoals();
 
-        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         assertThat(newKernel().view().state().goals().values()).filteredOn(goal ->
                         goal.specification().objective().equals("Record ledger entries")).singleElement()
                 .satisfies(goal -> assertThat(goal.completionCriteria()).hasSize(2));
@@ -610,24 +610,24 @@ class LegacyProjectKernelTest {
         planner.setAcceptanceCriteria("child", List.of("Records a debit"));
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         planner.applyGoalProgress("child", GoalProgressState.FULFILLED, "debit observed");
-        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
 
         // The plan revises the goal; the cycle boundary publishes it and the journal reopens it.
         planner.setAcceptanceCriteria("child", List.of("Records a debit", "Records a credit"));
         planner.publishGoalDefinitions();
         planner.recoverJournalGoals();
-        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
 
         // The debit evidence from before the revision does not close it.
         planner.applyGoalProgress("child", GoalProgressState.FULFILLED, "debit still observed");
-        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         org.mockito.Mockito.verify(verifier).verifySecondOpinion(anyString(),
                 org.mockito.ArgumentMatchers.eq(List.of("Records a debit", "Records a credit")), anyMap());
 
         holds.add("Records a credit");
         planner.applyGoalProgress("child", GoalProgressState.FULFILLED, "credit observed");
         planner.applyGoalProgress("child", GoalProgressState.FULFILLED, "credit observed again");
-        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
 
         var view = newKernel().view();
         var child = new com.walpro.autobuilder.kernel.domain.goal.GoalId(
@@ -687,18 +687,18 @@ class LegacyProjectKernelTest {
 
         // The launch abstained: nothing was seen, so the model's check of the wording decides, and it refuses.
         planner.applyGoalProgress("gate", GoalProgressState.FULFILLED, "score-based closure");
-        assertThat(planner.getGoalById("gate").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(planner.getGoalById("gate").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
 
         // T4-MG: a clean look made on other inputs than the published ones is no evidence for them.
         servesCleanly[0] = true;
         lookedOn[0] = java.util.Map.of("App.txt", "a digest of something else");
         planner.applyGoalProgress("gate", GoalProgressState.FULFILLED, "score-based closure");
-        assertThat(planner.getGoalById("gate").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(planner.getGoalById("gate").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
 
         // The application was seen to serve cleanly on the published inputs: that observation closes the item.
         lookedOn[0] = publishedInputs(files);
         planner.applyGoalProgress("gate", GoalProgressState.FULFILLED, "score-based closure");
-        assertThat(planner.getGoalById("gate").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(planner.getGoalById("gate").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
         assertThat(kernelStatus("gate")).isEqualTo(GoalStatus.FULFILLED);
         org.mockito.Mockito.verify(verifier, org.mockito.Mockito.times(2))
                 .verifySecondOpinion(anyString(), anyList(), anyMap());
@@ -756,7 +756,7 @@ class LegacyProjectKernelTest {
 
         var residue = planner.rescopeResidueSubGoal("loans", List.of("an unknown book answers 404")).orElseThrow();
 
-        assertThat(planner.getGoalById("loans").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED);
+        assertThat(planner.getGoalById("loans").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED);
         var view = newKernel().view();
         var loans = com.walpro.autobuilder.goal.GoalEntityMapping.goalId(view.projectId(), "loans");
         var follow = com.walpro.autobuilder.goal.GoalEntityMapping.goalId(view.projectId(), residue);
@@ -779,12 +779,12 @@ class LegacyProjectKernelTest {
         var planner = ledgerWithTwoChildren(files, kernel);
 
         planner.applyGoalProgress("debits", GoalProgressState.FULFILLED, "debit observed");
-        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         assertThat(kernelStatus("root")).isEqualTo(GoalStatus.ACTIVE);
 
         planner.applyGoalProgress("credits", GoalProgressState.FULFILLED, "credit observed");
 
-        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
         assertThat(planner.getRootGoal().getResolution()).contains("closure ledger clear");
         assertThat(kernelStatus("root")).isEqualTo(GoalStatus.FULFILLED);
         assertThat(fulfillmentsOf(kernel, "root")).isEqualTo(1);
@@ -803,7 +803,7 @@ class LegacyProjectKernelTest {
         // The operator rewords the root in the goal explorer; no cycle boundary follows.
         assertThat(planner.updateDescription("root", "Keep a balanced ledger in two currencies")).isTrue();
 
-        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         assertThat(kernelStatus("root")).isEqualTo(GoalStatus.ACTIVE);
         assertThat(newKernel().view().state().goals().get(kernelId("root")).specification().objective())
                 .isEqualTo("Keep a balanced ledger in two currencies");
@@ -825,9 +825,9 @@ class LegacyProjectKernelTest {
                 .extracting(c -> c.description()).containsExactly("Records a debit", "Refuses a negative debit");
         assertThat(kernelStatus("debits")).isEqualTo(GoalStatus.ACTIVE);
         assertThat(kernelStatus("root")).isEqualTo(GoalStatus.ACTIVE);
-        assertThat(planner.getGoalById("debits").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
-        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
-        assertThat(planner.getGoalById("credits").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(planner.getGoalById("debits").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
+        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
+        assertThat(planner.getGoalById("credits").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
     }
 
     @Test
@@ -864,7 +864,7 @@ class LegacyProjectKernelTest {
 
         var landed = planner.landIntent("input-1", "Export the ledger as CSV", List.of("Writes ledger.csv"));
 
-        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         assertThat(kernelStatus("root")).isEqualTo(GoalStatus.ACTIVE);
         assertThat(kernelStatus(landed)).isEqualTo(GoalStatus.ACTIVE);
         assertThat(dispositionsOf(kernel, "root")).containsExactly(GoalDispositionRecorded.Kind.REOPENED);
@@ -898,15 +898,15 @@ class LegacyProjectKernelTest {
         resumed.recoverJournalGoals();
         new com.walpro.autobuilder.goal.ResumeRegrounding(resumed).reground("Resumed kernel lineage");
 
-        assertThat(resumed.getGoalById("debits").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
-        assertThat(resumed.getGoalById("credits").getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(resumed.getGoalById("debits").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
+        assertThat(resumed.getGoalById("credits").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         assertThat(resumed.getCriteriaPassStatus(resumed.getGoalById("credits"))).isEmpty();
         assertThat(resumed.getCriteriaFailStreak(resumed.getGoalById("credits"))).isEmpty();
         assertThat(dispositionsOf(kernel, "credits")).containsExactly(GoalDispositionRecorded.Kind.REGROUNDED);
         assertThat(dispositionsOf(kernel, "debits")).isEmpty();
 
         resumed.applyGoalProgress("credits", GoalProgressState.FULFILLED, "credit observed");
-        assertThat(resumed.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(resumed.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
         assertThat(kernelStatus("root")).isEqualTo(GoalStatus.FULFILLED);
         assertThat(fulfillmentsOf(kernel, "debits")).isEqualTo(1);
     }

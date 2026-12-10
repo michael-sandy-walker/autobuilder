@@ -1,10 +1,10 @@
 package com.walpro.autobuilder.core.service.merge;
 
 import com.walpro.autobuilder.agent.merge.MergeHost;
-import com.walpro.autobuilder.agent.merge.model.FileVariant;
+import com.walpro.autobuilder.run.merge.FileVariant;
 import com.walpro.autobuilder.agent.merge.model.MergeNode;
 import com.walpro.autobuilder.agent.merge.model.MergeOutcome;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.merge.MergeGraphFacade;
 import com.walpro.autobuilder.graph.merge.MergeGraphService;
 import com.walpro.autobuilder.util.HashingUtils;

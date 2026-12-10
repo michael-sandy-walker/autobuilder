@@ -13,6 +13,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 /** T4-CQ: the same failure again and again is noted -- and keeps being noted while it goes on. */
 class GrindDetectorTest {
 
@@ -94,10 +96,10 @@ class GrindDetectorTest {
         String stderr = String.join("\n",
                 "[ERROR] /x/src/main/java/com/walpro/autobuilder/core/lifecycle/ChannelRequest.java:[76,45] cannot find symbol",
                 "[ERROR]   symbol:   variable subGoalId",
-                "[ERROR]   location: class com.walpro.autobuilder.core.lifecycle.ChannelRequest",
+                "[ERROR]   location: class com.walpro.autobuilder.run.ChannelRequest",
                 "[ERROR] /x/src/main/java/com/walpro/autobuilder/core/lifecycle/ParticipationWindows.java:[40,9] cannot find symbol",
                 "[ERROR]   symbol:   class ArrayList",
-                "[ERROR]   location: class com.walpro.autobuilder.core.lifecycle.ParticipationWindows");
+                "[ERROR]   location: class com.walpro.autobuilder.run.ParticipationWindows");
         var signatures = GrindDetector.signaturesOf(new BuildOutcome(BuildResult.COMPILE_ERROR, stderr, 1L, "mvn", "probe"));
 
         org.assertj.core.api.Assertions.assertThat(signatures).containsExactly(

@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 /**
  * T4-DQ blocker 1: the append-only history of goal-status changes, and the fold that reads a
  * lineage's goal state back as of any earlier point.
@@ -331,7 +333,7 @@ public class GoalTransitionLog {
     private Fold widenWithGraphExistence(Fold fold, List<GoalTransition> foreign, long seq,
                                          String lineageId, String at) {
         if (at == null || at.isBlank() || goalGraphService == null) return fold;
-        List<com.walpro.autobuilder.goal.GoalEntity> existed;
+        List<com.walpro.autobuilder.run.goal.GoalEntity> existed;
         try {
             existed = goalGraphService.goalsCreatedAtOrBefore(lineageId, at);
         } catch (Exception e) {
@@ -343,7 +345,7 @@ public class GoalTransitionLog {
         Map<String, GoalStatus> statuses = new LinkedHashMap<>(fold.statuses());
         Set<String> existing = new LinkedHashSet<>(fold.existingGoalIds());
         int added = 0;
-        for (com.walpro.autobuilder.goal.GoalEntity g : existed) {
+        for (com.walpro.autobuilder.run.goal.GoalEntity g : existed) {
             String id = g.getId();
             if (id == null || existing.contains(id)) continue;
             existing.add(id);

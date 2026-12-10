@@ -1,10 +1,10 @@
 package com.walpro.autobuilder.core.build.inject;
 
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
+import com.walpro.autobuilder.run.CycleContextData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 /**
  * T4-DH: repairs a build that failed because a DECLARED dependency will not resolve.
  *
@@ -55,7 +56,7 @@ public class UnresolvableDependencyResolver implements CompileFixResolver {
     @Override
     public Optional<FixProposal> resolve(Classification classification, String missingToken,
                                          String stderr, CycleContextData context) {
-        if (classification == null || classification.kind() != Kind.DEPENDENCY_NOT_RESOLVABLE) {
+        if (classification == null || classification.kind() != BuildErrorKind.DEPENDENCY_NOT_RESOLVABLE) {
             return Optional.empty();
         }
         if (context == null || context.outputPath() == null) return Optional.empty();
@@ -143,7 +144,7 @@ public class UnresolvableDependencyResolver implements CompileFixResolver {
         String description = "Repaired unresolvable " + (summaries.size() == 1 ? "dependency: " : "dependencies: ")
                 + String.join("; ", summaries) + " (the repository was asked, not the model)";
         InjectorFixRecord record = new InjectorFixRecord(
-                "unresolvable-dependency", Kind.DEPENDENCY_NOT_RESOLVABLE, firstCoordinate,
+                "unresolvable-dependency", BuildErrorKind.DEPENDENCY_NOT_RESOLVABLE, firstCoordinate,
                 List.of(pomPath), description);
         log.info("CompileFixInjector: unresolvable-dependency — {}", description);
         return Optional.of(new FixProposal(List.of(new FileMutation(pomPath, updated)), record));

@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.core.build.inject;
 
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
+import com.walpro.autobuilder.run.CycleContextData;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -20,7 +20,7 @@ class BootstrapPomResolverTest {
     }
 
     /** T4-AN-7: builds a pattern-path Classification from a Kind (category derived via defaultCategoryFor). */
-    private static Classification cls(Kind kind) {
+    private static Classification cls(BuildErrorKind kind) {
         return new Classification(kind, List.of());
     }
 
@@ -35,7 +35,7 @@ class BootstrapPomResolverTest {
                 "src/main/java/com/flightsim/Main.java",
                 "package com.flightsim;\npublic class Main { public static void main(String[] args) {} }\n");
 
-        String pom = resolver.resolve(cls(Kind.MISSING_POM), null, null, ctx(sources))
+        String pom = resolver.resolve(cls(BuildErrorKind.MISSING_POM), null, null, ctx(sources))
                 .orElseThrow().mutations().get(0).content();
 
         assertThat(pom).doesNotContain("spring").doesNotContain("Spring")
@@ -49,7 +49,7 @@ class BootstrapPomResolverTest {
                 "src/main/java/com/flightsim/render/OpenGL.java", "package com.flightsim.render;\npublic class OpenGL {}\n",
                 "src/main/java/com/flightsim/scene/Scene.java", "package com.flightsim.scene;\npublic class Scene {}\n");
 
-        String pom = resolver.resolve(cls(Kind.MISSING_POM), null, null, ctx(sources))
+        String pom = resolver.resolve(cls(BuildErrorKind.MISSING_POM), null, null, ctx(sources))
                 .orElseThrow().mutations().get(0).content();
 
         assertThat(pom).contains("<groupId>com.flightsim</groupId>");
@@ -65,7 +65,7 @@ class BootstrapPomResolverTest {
                 "package com.flightsim;\npublic class Main { public static void main(String[] args) {} }\n",
                 "src/main/java/com/flightsim/Other.java", "package com.flightsim;\npublic class Other {}\n");
 
-        String pom = resolver.resolve(cls(Kind.MISSING_POM), null, null, ctx(sources))
+        String pom = resolver.resolve(cls(BuildErrorKind.MISSING_POM), null, null, ctx(sources))
                 .orElseThrow().mutations().get(0).content();
 
         assertThat(pom).contains("<mainClass>com.flightsim.Main</mainClass>");
@@ -78,7 +78,7 @@ class BootstrapPomResolverTest {
                 "src/main/java/a/A.java", "package a;\npublic class A { public static void main(String[] args) {} }\n",
                 "src/main/java/a/B.java", "package a;\npublic class B { public static void main(String[] args) {} }\n");
 
-        String pom = resolver.resolve(cls(Kind.MISSING_POM), null, null, ctx(sources))
+        String pom = resolver.resolve(cls(BuildErrorKind.MISSING_POM), null, null, ctx(sources))
                 .orElseThrow().mutations().get(0).content();
 
         assertThat(pom).doesNotContain("mainClass");
@@ -92,7 +92,7 @@ class BootstrapPomResolverTest {
                 "src/main/java/com/flightsim/Main.java",
                 "package com.flightsim;\nimport org.lwjgl.opengl.GL11;\npublic class Main {}\n");
 
-        String pom = resolver.resolve(cls(Kind.MISSING_POM), null, null, ctx(sources))
+        String pom = resolver.resolve(cls(BuildErrorKind.MISSING_POM), null, null, ctx(sources))
                 .orElseThrow().mutations().get(0).content();
 
         assertThat(pom).doesNotContain("<dependency>");
@@ -101,7 +101,7 @@ class BootstrapPomResolverTest {
 
     @Test
     void theCompilerReleaseIsTheRunningJvm_anEnvironmentalFactNotAnOpinion() {
-        String pom = resolver.resolve(cls(Kind.MISSING_POM), null, null, ctx(Map.of()))
+        String pom = resolver.resolve(cls(BuildErrorKind.MISSING_POM), null, null, ctx(Map.of()))
                 .orElseThrow().mutations().get(0).content();
 
         assertThat(pom).contains("<maven.compiler.source>" + Runtime.version().feature()
@@ -112,7 +112,7 @@ class BootstrapPomResolverTest {
 
     @Test
     void withNoSourcesAtAll_itStillWritesAValidNeutralPom() {
-        String pom = resolver.resolve(cls(Kind.MISSING_POM), null, null, ctx(Map.of()))
+        String pom = resolver.resolve(cls(BuildErrorKind.MISSING_POM), null, null, ctx(Map.of()))
                 .orElseThrow().mutations().get(0).content();
 
         assertThat(pom).contains("<modelVersion>4.0.0</modelVersion>").contains("</project>");
@@ -124,10 +124,10 @@ class BootstrapPomResolverTest {
         // T1-HZ, run 2026-12-08_21-56-29: the run kept this pom's shape to the end, its classes had no
         // parameter names, and every request with a path variable answered 400. A compiler setting, so
         // it belongs here whatever the target is.
-        String withoutMain = resolver.resolve(cls(Kind.MISSING_POM), null, null, ctx(Map.of(
+        String withoutMain = resolver.resolve(cls(BuildErrorKind.MISSING_POM), null, null, ctx(Map.of(
                         "src/main/java/a/A.java", "package a;\npublic class A {}\n")))
                 .orElseThrow().mutations().get(0).content();
-        String withMain = resolver.resolve(cls(Kind.MISSING_POM), null, null, ctx(Map.of(
+        String withMain = resolver.resolve(cls(BuildErrorKind.MISSING_POM), null, null, ctx(Map.of(
                         "src/main/java/a/A.java",
                         "package a;\npublic class A { public static void main(String[] args) {} }\n")))
                 .orElseThrow().mutations().get(0).content();
@@ -144,23 +144,23 @@ class BootstrapPomResolverTest {
 
     @Test
     void resolve_missingPom_writesPomXmlWithInjectorProvenance() {
-        Optional<FixProposal> out = resolver.resolve(cls(Kind.MISSING_POM), null, null, ctx(Map.of()));
+        Optional<FixProposal> out = resolver.resolve(cls(BuildErrorKind.MISSING_POM), null, null, ctx(Map.of()));
 
         assertThat(out).isPresent();
         FixProposal proposal = out.get();
         assertThat(proposal.mutations()).hasSize(1);
         assertThat(proposal.mutations().get(0).path()).isEqualTo("pom.xml");
         assertThat(proposal.record().rule()).isEqualTo("bootstrap-pom");
-        assertThat(proposal.record().kind()).isEqualTo(Kind.MISSING_POM);
+        assertThat(proposal.record().kind()).isEqualTo(BuildErrorKind.MISSING_POM);
         assertThat(proposal.record().touchedPaths()).containsExactly("pom.xml");
     }
 
     @Test
     void resolve_nonMissingPomKind_returnsEmpty() {
         CycleContextData c = ctx(Map.of());
-        assertThat(resolver.resolve(cls(Kind.PACKAGE_DOES_NOT_EXIST), "jakarta.persistence", null, c)).isEmpty();
-        assertThat(resolver.resolve(cls(Kind.CANNOT_FIND_SYMBOL), "Foo", null, c)).isEmpty();
-        assertThat(resolver.resolve(cls(Kind.UNKNOWN), null, null, c)).isEmpty();
+        assertThat(resolver.resolve(cls(BuildErrorKind.PACKAGE_DOES_NOT_EXIST), "jakarta.persistence", null, c)).isEmpty();
+        assertThat(resolver.resolve(cls(BuildErrorKind.CANNOT_FIND_SYMBOL), "Foo", null, c)).isEmpty();
+        assertThat(resolver.resolve(cls(BuildErrorKind.UNKNOWN), null, null, c)).isEmpty();
     }
 
     // ── T6-T: an entry point is what a packaged source DECLARES ──────────────

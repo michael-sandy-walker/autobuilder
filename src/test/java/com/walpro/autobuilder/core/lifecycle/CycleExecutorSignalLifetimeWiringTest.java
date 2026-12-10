@@ -33,6 +33,8 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.ChannelRequest;
 /**
  * T4-BO: end-to-end wiring — a real {@link SignalLifetimeTracker} sees the pre/post-tick signal
  * maps at all three {@code tickSignals} sites in {@link CycleExecutor}, and an expiring request
@@ -115,10 +117,10 @@ class CycleExecutorSignalLifetimeWiringTest {
                 .completedGoals(List.of())
                 .build()
                 .issueRequest(ChannelRequest.of(
-                        com.walpro.autobuilder.core.lifecycle.BasicSignals.STAGNATION, 1.0, "test", 1));
+                        com.walpro.autobuilder.run.BasicSignals.STAGNATION, 1.0, "test", 1));
         CycleContextData afterCycle1 = cycleExecutor.runCycle(cycle1);
 
-        assertThat(afterCycle1.hasOpenRequest(com.walpro.autobuilder.core.lifecycle.BasicSignals.STAGNATION))
+        assertThat(afterCycle1.hasOpenRequest(com.walpro.autobuilder.run.BasicSignals.STAGNATION))
                 .as("fresh request survives its own first tick").isTrue();
 
         CycleContextData cycle2 = afterCycle1.toBuilder().cycleName("cycle-2").build();

@@ -1,16 +1,16 @@
 package com.walpro.autobuilder.analysis.heuristic;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.build.TestRunGate;
-import com.walpro.autobuilder.core.build.TestRunReport;
+import com.walpro.autobuilder.run.build.TestRunReport;
 import com.walpro.autobuilder.core.build.ValueObservationProbe;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.SeedObligationsFile;
 import com.walpro.autobuilder.model.MutationAcceptanceState;

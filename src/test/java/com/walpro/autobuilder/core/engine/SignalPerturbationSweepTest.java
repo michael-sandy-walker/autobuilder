@@ -3,10 +3,6 @@ package com.walpro.autobuilder.core.engine;
 import com.walpro.autobuilder.core.engine.FrozenStateFixtures.FrozenState;
 import com.walpro.autobuilder.core.engine.FrozenCycleObserver.Observation;
 import com.walpro.autobuilder.core.engine.FrozenCycleObserver.Perturbation;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -20,6 +16,9 @@ import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.SignalType;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
 /**
  * T4-J Phase 3b: the sweep driver.
  *
@@ -367,9 +366,9 @@ class SignalPerturbationSweepTest {
         for (FrozenState s : FrozenStateFixtures.all()) {
             // Value-level snapshot of the carriers (fresh maps, so the equality check below
             // cannot be satisfied by comparing a mutated object to itself).
-            Map<String, com.walpro.autobuilder.core.lifecycle.ParticipationWindow> windowsBefore =
+            Map<String, com.walpro.autobuilder.run.ParticipationWindow> windowsBefore =
                     new LinkedHashMap<>(s.ctx().windows().active());
-            Map<SignalType, com.walpro.autobuilder.core.lifecycle.ChannelRequest> requestsBefore =
+            Map<SignalType, com.walpro.autobuilder.run.ChannelRequest> requestsBefore =
                     new LinkedHashMap<>(s.ctx().requests().open());
 
             Observation first = FrozenCycleObserver.observe(s.ctx(), s.world());
@@ -456,9 +455,9 @@ class SignalPerturbationSweepTest {
     void divergenceRequest_switchesEvolutionPromptToDivergentPath() {
         FrozenState s = named("canon: missing-symbol-fresh"); // no STAGNATION present
         CycleContextData diverging = s.ctx().issueRequest(
-                com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+                com.walpro.autobuilder.run.ChannelRequest.of(
                         BasicSignals.DIVERGENCE_REQUEST, 1.0, "sweep",
-                        com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.10)));
+                        com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.10)));
         assertThat(AgentPromptRenderer.useDivergent(s.ctx())).isFalse();
         assertThat(AgentPromptRenderer.useDivergent(diverging)).isTrue();
         Map<String, AgentPromptRenderer.PromptDelta> deltas =

@@ -3,13 +3,13 @@ package com.walpro.autobuilder.core.build;
 import com.walpro.autobuilder.port.BuildTool;
 
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
 import com.walpro.autobuilder.core.build.inject.FixProposal;
-import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 import com.walpro.autobuilder.core.build.inject.TestDependencyEnsurer;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
@@ -31,6 +31,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * T1-EC: the compile probe. Writes the proposed files into a disposable copy of the project
  * ({@link CompileProbeWorkspace}) and runs the configured build there; a failure may be repaired

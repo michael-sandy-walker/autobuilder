@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.engine;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 
 /**
  * T4-MF: decides which roles run in a cycle, in what order, and when the cycle ends. The loop runs one strategy;

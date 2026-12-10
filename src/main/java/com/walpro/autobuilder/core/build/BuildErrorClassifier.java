@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 /**
  * T2-CT: classifies a Maven build failure by matching well-known error patterns in stderr.
  * Returns a {@link Classification} carrying the error kind and concrete acceptance criteria
@@ -12,24 +13,10 @@ import java.util.regex.Pattern;
  */
 public final class BuildErrorClassifier {
 
-    public enum Kind {
-        MISSING_POM,
-        DEPENDENCY_NOT_RESOLVABLE,
-        CANNOT_FIND_SYMBOL,
-        PACKAGE_DOES_NOT_EXIST,
-        /**
-         * T2-FF: a generic call's type parameter is fixed by one part of a statement and contradicted by another
-         * ("inference variable T has incompatible bounds"). Before 2026-11-22 it fell to UNKNOWN, so no deterministic
-         * fix could ever run on it -- half of all probe failures over 111 runs carried it.
-         */
-        INFERENCE_CONFLICT,
-        UNKNOWN
-    }
-
     /**
      * T4-AN-4 / T4-AN-7: technology-agnostic partition of build errors. Populated by the
      * adaptive {@link BuildErrorClassifierAgent} when enabled; otherwise derived from
-     * {@link Kind} by the pattern fallback. The category — not {@code Kind} — is the
+     * {@link BuildErrorKind} by the pattern fallback. The category — not {@code BuildErrorKind} — is the
      * structural commitment future build-fix consumers (T4-AN-6 inner loop, T1-DT gate)
      * branch on.
      */
@@ -40,10 +27,10 @@ public final class BuildErrorClassifier {
      * existing deterministic resolver chain (T4-AX/AY/AZ); the new fields are populated by
      * the adaptive classifier when enabled and consumed by prompt blocks + future inner-loop
      * exit conditions. All new fields are nullable; pattern-fallback {@link #classify} leaves
-     * them null and only sets {@code category} from {@link #defaultCategoryFor(Kind)}.
+     * them null and only sets {@code category} from {@link #defaultCategoryFor(BuildErrorKind)}.
      */
     public record Classification(
-            Kind kind,
+            BuildErrorKind kind,
             List<String> criteria,
             Category category,
             String summaryLine,
@@ -51,12 +38,12 @@ public final class BuildErrorClassifier {
             String missingSymbol,
             String suggestedFix
     ) {
-        public Classification(Kind kind, List<String> criteria) {
+        public Classification(BuildErrorKind kind, List<String> criteria) {
             this(kind, criteria, defaultCategoryFor(kind), null, null, null, null);
         }
     }
 
-    public static Category defaultCategoryFor(Kind kind) {
+    public static Category defaultCategoryFor(BuildErrorKind kind) {
         return switch (kind) {
             case MISSING_POM, PACKAGE_DOES_NOT_EXIST, DEPENDENCY_NOT_RESOLVABLE -> Category.CONFIG_FIXABLE;
             case CANNOT_FIND_SYMBOL, INFERENCE_CONFLICT -> Category.SOURCE_FIXABLE;
@@ -103,7 +90,7 @@ public final class BuildErrorClassifier {
         String plain = ANSI_ESCAPE.matcher(stderr).replaceAll("");
 
         if (MISSING_POM_PATTERN.matcher(plain).find()) {
-            return new Classification(Kind.MISSING_POM, List.of(
+            return new Classification(BuildErrorKind.MISSING_POM, List.of(
                     "A pom.xml file exists at the project root",
                     "mvn compile exits 0 with no errors"
             ));
@@ -137,7 +124,7 @@ public final class BuildErrorClassifier {
             String subject = unresolvable.size() == 1
                     ? "The declared dependency '" + coordinate + "'"
                     : "Every declared dependency named in the failure, including '" + coordinate + "',";
-            return new Classification(Kind.DEPENDENCY_NOT_RESOLVABLE, List.of(
+            return new Classification(BuildErrorKind.DEPENDENCY_NOT_RESOLVABLE, List.of(
                     subject + " resolves from the configured repositories",
                     "mvn compile exits 0 with no errors"
             ));
@@ -146,7 +133,7 @@ public final class BuildErrorClassifier {
         Matcher packageMatcher = PACKAGE_DOES_NOT_EXIST_PATTERN.matcher(plain);
         if (packageMatcher.find()) {
             String pkg = packageMatcher.group(1);
-            return new Classification(Kind.PACKAGE_DOES_NOT_EXIST, List.of(
+            return new Classification(BuildErrorKind.PACKAGE_DOES_NOT_EXIST, List.of(
                     "The missing package '" + pkg + "' is available on the compile classpath",
                     "mvn compile exits 0 with no errors"
             ));
@@ -155,7 +142,7 @@ public final class BuildErrorClassifier {
         Matcher symbolMatcher = CANNOT_FIND_SYMBOL_PATTERN.matcher(plain);
         if (symbolMatcher.find()) {
             String symbol = symbolMatcher.group(1);
-            return new Classification(Kind.CANNOT_FIND_SYMBOL, List.of(
+            return new Classification(BuildErrorKind.CANNOT_FIND_SYMBOL, List.of(
                     "The missing symbol '" + symbol + "' is defined or imported correctly",
                     "mvn compile exits 0 with no errors"
             ));
@@ -163,7 +150,7 @@ public final class BuildErrorClassifier {
 
         // T2-FF: after the symbol and package kinds -- a missing type is the cause, a conflict it produces the cascade.
         if (INFERENCE_CONFLICT_PATTERN.matcher(plain).find()) {
-            return new Classification(Kind.INFERENCE_CONFLICT, List.of(
+            return new Classification(BuildErrorKind.INFERENCE_CONFLICT, List.of(
                     "Every generic call's type is consistent across the statement it is in",
                     "mvn compile exits 0 with no errors"
             ));
@@ -177,7 +164,7 @@ public final class BuildErrorClassifier {
             "incompatible types: inference variable \\w+ has incompatible bounds");
 
     private static Classification unknown() {
-        return new Classification(Kind.UNKNOWN, List.of(
+        return new Classification(BuildErrorKind.UNKNOWN, List.of(
                 "Project compiles without errors (mvn build exits 0)",
                 "Compile error reported in the previous build is resolved"
         ));
@@ -186,10 +173,10 @@ public final class BuildErrorClassifier {
     /**
      * Extracts the offending token from stderr for kinds that name one (coordinate, package or
      * symbol).
-     * Returns empty for {@link Kind#MISSING_POM} and {@link Kind#UNKNOWN} since they carry no token.
+     * Returns empty for {@link BuildErrorKind#MISSING_POM} and {@link BuildErrorKind#UNKNOWN} since they carry no token.
      * Used by deterministic fix resolvers to decide which dependency to add.
      */
-    public static Optional<String> extractToken(String stderr, Kind kind) {
+    public static Optional<String> extractToken(String stderr, BuildErrorKind kind) {
         if (stderr == null || stderr.isBlank() || kind == null) return Optional.empty();
         String plain = ANSI_ESCAPE.matcher(stderr).replaceAll("");
         return switch (kind) {

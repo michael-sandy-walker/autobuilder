@@ -14,6 +14,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * T4-AN-8: runnable-artifact gate. The per-cycle probes are compile-only, and an application
  * entry point is not needed to compile — so an artifact with every endpoint present at source

@@ -1,11 +1,11 @@
 package com.walpro.autobuilder.core.build.inject;
 
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 import com.walpro.autobuilder.core.build.DeclaredMembers;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 /**
  * T4-CQ: rewrites a call to an accessor the receiver does not declare into the one it does --
  * {@code parsed.getType()} into {@code parsed.type()} when {@code parsed} is a project record whose
@@ -51,7 +52,7 @@ public class DeclaredAccessorResolver implements CompileFixResolver {
     @Override
     public Optional<FixProposal> resolve(Classification classification, String missingToken, String stderr,
                                          CycleContextData context) {
-        if (classification == null || classification.kind() != Kind.CANNOT_FIND_SYMBOL) return Optional.empty();
+        if (classification == null || classification.kind() != BuildErrorKind.CANNOT_FIND_SYMBOL) return Optional.empty();
         if (stderr == null || context == null || context.outputPath() == null) return Optional.empty();
         Map<String, String> sources = context.previousOutput() != null ? context.previousOutput() : Map.of();
         Path root = Path.of(context.outputPath());
@@ -96,7 +97,7 @@ public class DeclaredAccessorResolver implements CompileFixResolver {
         String description = "Called the declared accessor: " + String.join(", ", summaries);
         log.info("CompileFixInjector: declared-accessor -- {}", description);
         return Optional.of(new FixProposal(mutations,
-                new InjectorFixRecord("declared-accessor:" + first, Kind.CANNOT_FIND_SYMBOL, first, paths, description)));
+                new InjectorFixRecord("declared-accessor:" + first, BuildErrorKind.CANNOT_FIND_SYMBOL, first, paths, description)));
     }
 
     /** The error's path relative to the project root the probe writes into. */

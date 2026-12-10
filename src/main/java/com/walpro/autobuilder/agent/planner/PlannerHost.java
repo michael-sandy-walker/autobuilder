@@ -1,13 +1,13 @@
 package com.walpro.autobuilder.agent.planner;
 
-import com.walpro.autobuilder.agent.planner.model.PlannerOutcome;
+import com.walpro.autobuilder.run.evolution.PlannerOutcome;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.PlanningCapability;
 import com.walpro.autobuilder.capability.api.ResourceBudget;
 import com.walpro.autobuilder.config.SystemCapabilityManifest;
 import com.walpro.autobuilder.core.briefing.BriefingSource;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.planner.PlannerActionRegistrar;
 import com.walpro.autobuilder.graph.planner.PlannerGraphFacade;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;

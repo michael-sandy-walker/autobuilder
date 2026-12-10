@@ -3,7 +3,7 @@ package com.walpro.autobuilder.graph.stuck;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.platform.RunIdentityService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.stuck.StuckPriors;
 import com.walpro.autobuilder.graph.HistoryRead;
 import com.walpro.autobuilder.graph.HistorySpan;

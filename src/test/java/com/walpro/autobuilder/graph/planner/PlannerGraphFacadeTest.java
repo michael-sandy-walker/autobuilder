@@ -2,8 +2,8 @@ package com.walpro.autobuilder.graph.planner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.walpro.autobuilder.agent.planner.model.PlannerOutcome;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.evolution.PlannerOutcome;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.core.Graph;
 import com.walpro.autobuilder.graph.core.GraphNode;
 

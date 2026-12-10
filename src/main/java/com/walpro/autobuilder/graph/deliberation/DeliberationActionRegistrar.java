@@ -5,8 +5,8 @@ import com.walpro.autobuilder.graph.core.GraphActions;
 
 import org.springframework.stereotype.Component;
 
-import com.walpro.autobuilder.core.deliberation.DeliberationResult;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.DeliberationResult;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 
 import lombok.RequiredArgsConstructor;

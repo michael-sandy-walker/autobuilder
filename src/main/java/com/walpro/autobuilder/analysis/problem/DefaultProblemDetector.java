@@ -1,11 +1,11 @@
 package com.walpro.autobuilder.analysis.problem;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
-import com.walpro.autobuilder.analysis.heuristic.HeuristicFinding;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
+import com.walpro.autobuilder.run.analysis.HeuristicFinding;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.springframework.stereotype.Component;
@@ -15,6 +15,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import com.walpro.autobuilder.run.analysis.ProblemContext;
+import com.walpro.autobuilder.run.analysis.ProblemEntry;
+import com.walpro.autobuilder.run.analysis.ProblemSeverity;
+import com.walpro.autobuilder.run.analysis.ProblemStatus;
 @Component
 public class DefaultProblemDetector implements ProblemDetector {
 

@@ -2,7 +2,7 @@ package com.walpro.autobuilder.agent.evaluation;
 
 import com.walpro.autobuilder.port.ModelPort;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.agent.shared.LLMResponseResult;
 import com.walpro.autobuilder.capability.api.EvaluationCapability;

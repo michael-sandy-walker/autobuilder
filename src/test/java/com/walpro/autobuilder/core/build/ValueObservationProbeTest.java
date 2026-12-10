@@ -14,6 +14,7 @@ import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
 /**
  * T4-CQ: the probe instruments a test to reveal what an entry point returns, and reads the value back
  * from the runner's report. Invented coordinates; the test shape is structdiff run 11's.

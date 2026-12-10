@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
 /**
  * T4-BT: required-vs-extra subgoal classification by criteria-traceability to the root spec —
  * the observation-based refinement of the T2-EI D1 origin stamp (creation-time position/role).

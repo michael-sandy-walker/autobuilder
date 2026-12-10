@@ -2,7 +2,7 @@ package com.walpro.autobuilder.observability;
 
 import com.walpro.autobuilder.analysis.structure.CommandSurfaceQuery;
 import com.walpro.autobuilder.core.build.ExercisableCriterionQuery;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;

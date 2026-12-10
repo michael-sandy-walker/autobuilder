@@ -248,8 +248,8 @@ public final class ProjectMerge {
      */
     static boolean requires(JsonNode goal) {
         String status = goal.path("status").asText("");
-        if (status.equals(com.walpro.autobuilder.goal.GoalStatus.SUBSUMED.name())
-                || status.equals(com.walpro.autobuilder.goal.GoalStatus.GIVEN_UP.name())) return false;
+        if (status.equals(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED.name())
+                || status.equals(com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP.name())) return false;
         return goal.path("metadata").path(com.walpro.autobuilder.core.build.BlockerTypes.METADATA_KEY).asText("").isEmpty();
     }
 

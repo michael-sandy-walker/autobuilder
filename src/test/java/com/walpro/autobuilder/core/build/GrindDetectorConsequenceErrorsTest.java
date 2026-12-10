@@ -7,6 +7,8 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * T6-T: a failed build's errors in files the change did not write are consequences of its errors in the files it
  * did write, and are not stuck cases of their own. Ladder-grind run 2026-10-10_19-22-18: one real error stopped

@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.core.build.inject;
 
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -79,7 +79,7 @@ class ClasspathTypeImportsResolverTest {
     }
 
     private Optional<FixProposal> resolve(String stderr) {
-        return resolver.resolve(new Classification(Kind.CANNOT_FIND_SYMBOL, List.of()), null, stderr,
+        return resolver.resolve(new Classification(BuildErrorKind.CANNOT_FIND_SYMBOL, List.of()), null, stderr,
                 CycleContextData.builder().cycleName("c-1").outputPath("output").build());
     }
 

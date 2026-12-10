@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.protocol.evolution;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 
 import java.util.List;
 

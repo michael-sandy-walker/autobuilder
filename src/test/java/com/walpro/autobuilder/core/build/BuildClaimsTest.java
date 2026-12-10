@@ -7,6 +7,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.build.TestRunReport;
 /** A claim that the code compiles, answered by a test run of the tree -- confirm-only. Wording from the 2026-10-20 merge check. */
 class BuildClaimsTest {
 

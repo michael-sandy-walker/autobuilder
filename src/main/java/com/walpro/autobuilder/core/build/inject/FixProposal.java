@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.build.inject;
 
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
+import com.walpro.autobuilder.run.evolution.FileMutation;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 /**
  * A deterministic fix a {@link CompileFixResolver} proposes when classification produced a
  * known build-error kind. Pairs the concrete on-disk change ({@link FileMutation}s) with the
@@ -29,19 +30,19 @@ public record FixProposal(
         mutations = List.copyOf(mutations);
     }
 
-    public Kind kind() {
+    public BuildErrorKind kind() {
         return record.kind();
     }
 
     /**
      * T1-FC: an infrastructure-bootstrap fix creates a missing project file the build cannot run
-     * without (today: the {@code pom.xml} via {@code bootstrap-pom} for {@link Kind#MISSING_POM}).
+     * without (today: the {@code pom.xml} via {@code bootstrap-pom} for {@link BuildErrorKind#MISSING_POM}).
      * Such a fix is judged by whether its own target error class cleared (pom-missing → pom present),
      * not by whether the whole build went green, and re-enables whenever its target file is absent —
-     * keyed on {@link Kind} rather than the rule string so it stays ecosystem-agnostic.
+     * keyed on {@link BuildErrorKind} rather than the rule string so it stays ecosystem-agnostic.
      */
     public boolean isInfrastructureBootstrap() {
-        return kind() == Kind.MISSING_POM;
+        return kind() == BuildErrorKind.MISSING_POM;
     }
 
     /**

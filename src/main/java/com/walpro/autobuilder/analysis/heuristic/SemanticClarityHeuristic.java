@@ -6,11 +6,11 @@ import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
-import com.walpro.autobuilder.analysis.diff.model.StructuralDiffNode;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
+import com.walpro.autobuilder.run.analysis.StructuralDiffNode;
 import com.walpro.autobuilder.analysis.diff.util.StructuralDiffUtils;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 
 import lombok.extern.slf4j.Slf4j;
 

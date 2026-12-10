@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.stuck;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.graph.core.GraphActions;
 import lombok.extern.slf4j.Slf4j;

@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.engine;
 
 import com.walpro.autobuilder.client.LlmCallContext;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 
 import java.util.List;
 

@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.build.TestBuildToolRegistry;
 import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus;
 import com.walpro.autobuilder.persistence.ProjectKernelStorage;
 
@@ -39,7 +39,7 @@ public final class JournaledPublisherFixture {
     /** A publisher over a journal opened on the files {@code files} has now, under a plain root goal. */
     public static KernelArtifactPublisher openOn(FileService files) throws IOException {
         return new JournaledPublisherFixture(files,
-                new GoalEntity("root", "Objective", "system", com.walpro.autobuilder.goal.GoalType.GOAL, null)).publisher;
+                new GoalEntity("root", "Objective", "system", com.walpro.autobuilder.run.goal.GoalType.GOAL, null)).publisher;
     }
 
     /** Each publication's status, in the order the journal holds them. */

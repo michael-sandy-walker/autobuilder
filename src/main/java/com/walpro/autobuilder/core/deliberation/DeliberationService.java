@@ -9,9 +9,9 @@ import org.springframework.stereotype.Component;
 
 import com.walpro.autobuilder.analysis.exhaustion.ExhaustionReport;
 import com.walpro.autobuilder.analysis.exhaustion.GoalExhaustionDetector;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.graph.deliberation.DeliberationActionRegistrar;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 
@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import com.walpro.autobuilder.run.DeliberationResult;
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -66,7 +67,7 @@ public class DeliberationService {
             }
             if (validated.proposedWindows() != null) {
                 validated.proposedWindows().stream().filter(java.util.Objects::nonNull)
-                        .map(w -> com.walpro.autobuilder.core.lifecycle.BasicSignals.roleSignalFor(w.role()).name()
+                        .map(w -> com.walpro.autobuilder.run.BasicSignals.roleSignalFor(w.role()).name()
                                 + "=" + w.boost())
                         .forEach(proposedSignals::add);
             }
@@ -113,9 +114,9 @@ public class DeliberationService {
         }
 
         double strength = Math.max(0.55, Math.min(1.0, report.confidence()));
-        return context.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+        return context.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(
                 BasicSignals.SUBGOAL_EXHAUSTED, strength, "GoalExhaustionDetector",
-                com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(strength, 0.05)));
+                com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(strength, 0.05)));
     }
 
     private DeliberationResult enrichWithExhaustionObservations(CycleContextData ctx, DeliberationResult proposed) {

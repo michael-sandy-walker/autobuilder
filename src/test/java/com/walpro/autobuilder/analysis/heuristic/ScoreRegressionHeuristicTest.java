@@ -1,10 +1,10 @@
 package com.walpro.autobuilder.analysis.heuristic;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.FileMutation;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 
@@ -49,8 +49,8 @@ class ScoreRegressionHeuristicTest {
     @Test
     void aCandidateThatDidNotBuild_hasNoScoreToRegress_andIsNotCalledADrop() {
         CycleContextData ctx = CycleContextData.builder().lastAcceptedSubgoalScore(0.79).build()
-                .withLastProbeOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(
-                        com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, "bad return type", 1L, "mvn", "p"));
+                .withLastProbeOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(
+                        com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, "bad return type", 1L, "mvn", "p"));
         EvaluationOutcome standIn = new EvaluationOutcome(0.0, MutationAcceptanceState.REJECTED,
                 GoalProgressState.NOT_EVALUATED, "Compile probe failed", null);
 
@@ -63,8 +63,8 @@ class ScoreRegressionHeuristicTest {
     @Test
     void aTestOnlyBuildFailureTheModelScored_keepsItsRegressionCheck() {
         CycleContextData ctx = CycleContextData.builder().lastAcceptedSubgoalScore(0.79).build()
-                .withLastProbeOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(
-                        com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, "test source", 1L, "mvn", "p"));
+                .withLastProbeOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(
+                        com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, "test source", 1L, "mvn", "p"));
         EvaluationOutcome assessed = new EvaluationOutcome(0.40, MutationAcceptanceState.ACCEPTED,
                 GoalProgressState.PROGRESSING, "the model scored it", null);
 

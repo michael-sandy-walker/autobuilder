@@ -1,10 +1,10 @@
 package com.walpro.autobuilder.analysis.diff.util;
 
-import com.walpro.autobuilder.analysis.diff.model.*;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import com.walpro.autobuilder.run.analysis.StructuralDiffNode;
 public class StructuralDiffUtils {
 
     public static List<StructuralDiffNode> flatten(StructuralDiffNode root) {

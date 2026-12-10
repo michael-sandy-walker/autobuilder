@@ -1,15 +1,17 @@
 package com.walpro.autobuilder.core.lifecycle;
 
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.build.RecurringDefectTracker;
 import com.walpro.autobuilder.core.build.TestOnlyCompileFailure;
 import com.walpro.autobuilder.core.build.TestRunGate;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.ScopeGuardResult;
 /**
  * T4-BZ-2: read-time predicates over {@link CycleContextData} and the run-level trackers — the
  * derived-view family of the T4-BZ family map. Each predicate replaces a formerly stored+decayed

@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * T4-AN-1: post-merge compile gate. Runs the configured build command (default {@code mvn
  * compile}) against the target project root and reports the outcome. Produces ground-truth

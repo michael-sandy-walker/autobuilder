@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.lifecycle;
 
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalSimilarityService;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.platform.FileService;
 
 import lombok.RequiredArgsConstructor;

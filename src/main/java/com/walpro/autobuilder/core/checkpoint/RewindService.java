@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.checkpoint;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;

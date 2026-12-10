@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.lifecycle;
 
 import com.walpro.autobuilder.analysis.heuristic.SubGoalFulfillmentHeuristic;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
+import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.analysis.pattern.EmptyDiffDetector;
 import com.walpro.autobuilder.analysis.pattern.ScopeThrashSignalAnalyzer;
 import com.walpro.autobuilder.analysis.problem.GoalCompletionDecider;
@@ -14,7 +14,7 @@ import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.AttemptIds;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.goal.PlanningCallback;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +32,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.CycleEndedEvent;
 /**
  * Goal-loop regression test:
  * When the current leaf is fulfilled and the branch is exhausted, the GoalPlannerService callback may inject new leaves.

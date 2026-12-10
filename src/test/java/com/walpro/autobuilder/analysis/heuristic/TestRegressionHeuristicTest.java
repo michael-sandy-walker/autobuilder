@@ -1,12 +1,12 @@
 package com.walpro.autobuilder.analysis.heuristic;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.core.build.BuildExecutor;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.build.TestRunGate;
-import com.walpro.autobuilder.core.build.TestRunReport;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.build.TestRunReport;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.DeclaredTestSuite;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
@@ -23,6 +23,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
+import com.walpro.autobuilder.run.build.CandidateSuite;
 /**
  * T6-T: a change that makes more of the operator's tests fail than the project as it is, is rejected and names
  * what it broke; a partial fix, or a trade, still lands. Invented coordinates; the shape is ladder-rows run
@@ -68,7 +69,7 @@ class TestRegressionHeuristicTest {
     @Test
     void usesTheExplicitCandidateReportForRegressionAndMergeBookkeeping() {
         var report = failing("NewTest.fails");
-        var candidate = new TestRunGate.CandidateSuite(
+        var candidate = new CandidateSuite(
                 new BuildOutcome(BuildResult.COMPILE_ERROR, "", 10, "mvn test", "c"),
                 Optional.of(report), Optional.of("candidate failures"), Set.of());
         when(gate.treeFailing()).thenReturn(Optional.of(Set.of()));

@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.core.build.inject;
 
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
+import com.walpro.autobuilder.run.CycleContextData;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -49,7 +49,7 @@ class DuplicateMethodResolverTest {
                 + " is already defined in class zeta.Quill\n";
         CycleContextData ctx = CycleContextData.builder().cycleName("c-1").outputPath(root.toString()).build();
 
-        Optional<FixProposal> fix = new DuplicateMethodResolver().resolve(new Classification(Kind.UNKNOWN, List.of()), null, stderr, ctx);
+        Optional<FixProposal> fix = new DuplicateMethodResolver().resolve(new Classification(BuildErrorKind.UNKNOWN, List.of()), null, stderr, ctx);
 
         assertThat(fix).isPresent();
         String once = fix.get().mutations().get(0).content();

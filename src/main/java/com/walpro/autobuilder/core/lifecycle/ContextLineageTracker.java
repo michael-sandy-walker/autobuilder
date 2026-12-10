@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
 @Component
 @StateHolder(value = StateBucket.DERIVED_DO_NOT_RESTORE,
         note = "per-cycle derived-fact carriers, never carried forward — the case the bucket exists "
@@ -187,7 +189,7 @@ public class ContextLineageTracker {
      * the rollback, {@code previousContext.rolledBackThisCycle()} is false (carry-forward
      * already cleared it), so we drop the observations.
      */
-    private static com.walpro.autobuilder.core.merge.RolledBackReport resolveLastRollback(CycleContextData previousContext) {
+    private static com.walpro.autobuilder.run.merge.RolledBackReport resolveLastRollback(CycleContextData previousContext) {
         if (previousContext == null) return null;
         if (!previousContext.rolledBackThisCycle()) return null;
         return previousContext.lastRollback();
@@ -199,7 +201,7 @@ public class ContextLineageTracker {
      * sees the observations and renders it; two cycles later the flag has been cleared by the
      * carry-forward above, so the observations is dropped.
      */
-    private static com.walpro.autobuilder.core.merge.PackageFragmentationReport resolvePackageFragmentation(CycleContextData previousContext) {
+    private static com.walpro.autobuilder.run.merge.PackageFragmentationReport resolvePackageFragmentation(CycleContextData previousContext) {
         if (previousContext == null) return null;
         if (!previousContext.packageFragmentationThisCycle()) return null;
         return previousContext.packageFragmentation();
@@ -215,7 +217,7 @@ public class ContextLineageTracker {
      * changes — including the T1-DM BUILD_FIX injection that fires on the very rejection
      * the carrier describes — must not invalidate the steering signal.
      */
-    private static com.walpro.autobuilder.core.mutation.CompileAuthorErrors resolveLastAuthorErrors(
+    private static com.walpro.autobuilder.run.build.CompileAuthorErrors resolveLastAuthorErrors(
             CycleContextData baseContext, CycleContextData previousContext) {
         if (previousContext == null) return null;
         if (previousContext.merged()) return null;
@@ -225,8 +227,8 @@ public class ContextLineageTracker {
     private static int resolveConsecutiveBuildFixAttempts(CycleContextData baseContext, CycleContextData previousContext) {
         if (previousContext == null) return 0;
         if (subgoalChanged(baseContext, previousContext)) return 0;
-        com.walpro.autobuilder.core.build.BuildOutcome prev = previousContext.buildOutcome();
-        if (prev != null && prev.result() == com.walpro.autobuilder.core.build.BuildResult.COMPILE_OK) return 0;
+        com.walpro.autobuilder.run.build.BuildOutcome prev = previousContext.buildOutcome();
+        if (prev != null && prev.result() == com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK) return 0;
         return previousContext.consecutiveBuildFixAttempts();
     }
 
@@ -250,7 +252,7 @@ public class ContextLineageTracker {
         if (previousContext.rolledBackThisCycle()) {
             key = rollbackKey(previousContext.lastRollback());
         } else {
-            com.walpro.autobuilder.core.build.BuildOutcome probe = previousContext.lastProbeOutcome();
+            com.walpro.autobuilder.run.build.BuildOutcome probe = previousContext.lastProbeOutcome();
             boolean probeRanThisCycle = probe != null && probe.isFromCycle(previousContext.cycleName());
             if (probeRanThisCycle && !probe.failed()) {
                 return SameFailureStreak.NONE; // candidate compiled — genuine reset
@@ -278,7 +280,7 @@ public class ContextLineageTracker {
      * is one logical defect (run 2026-06-13_01-34-29: `ErrorResponse` failed from three files).
      * Falls back to the normalised diagnostic shape for token-less kinds.
      */
-    private static String probeFailureKey(com.walpro.autobuilder.core.build.BuildOutcome probe) {
+    private static String probeFailureKey(com.walpro.autobuilder.run.build.BuildOutcome probe) {
         String stderr = probe.stderrTail();
         if (stderr == null || stderr.isBlank()) return null;
         var classification = com.walpro.autobuilder.core.build.BuildErrorClassifier.classify(stderr);
@@ -292,7 +294,7 @@ public class ContextLineageTracker {
         return kind + "|" + com.walpro.autobuilder.core.mutation.BlockerExtractor.normaliseShape(line);
     }
 
-    private static String rollbackKey(com.walpro.autobuilder.core.merge.RolledBackReport rb) {
+    private static String rollbackKey(com.walpro.autobuilder.run.merge.RolledBackReport rb) {
         if (rb == null) return null;
         String kind = rb.errorKind() != null ? rb.errorKind().name() : "UNKNOWN";
         String path = null;

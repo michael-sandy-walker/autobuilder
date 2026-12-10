@@ -1,12 +1,12 @@
 package com.walpro.autobuilder.protocol.build;
 
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * T4-AN-3: tests for the shared {@link BuildResultPromptBlock} formatter consumed by both
  * the evaluation and evolution contracts.
@@ -190,8 +190,8 @@ class BuildResultPromptBlockTest {
         }
         CycleContextData ctx = CycleContextData.builder().cycleName("c")
                 .buildOutcome(new BuildOutcome(BuildResult.COMPILE_ERROR, err.toString(), 100L, "mvn compile", "c"))
-                .evolutionOutcome(new com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome(
-                        java.util.List.of(new com.walpro.autobuilder.agent.evolution.model.FileMutation("src/main/java/z/Surface.java", "x")),
+                .evolutionOutcome(new com.walpro.autobuilder.run.evolution.EvolutionOutcome(
+                        java.util.List.of(new com.walpro.autobuilder.run.evolution.FileMutation("src/main/java/z/Surface.java", "x")),
                         java.util.List.of(), "s", "raw"))
                 .build();
 

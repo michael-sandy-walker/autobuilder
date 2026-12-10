@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.analysis.structure.model;
 
-import com.walpro.autobuilder.analysis.diff.model.ElementType;
+import com.walpro.autobuilder.run.analysis.ElementType;
 
 import java.util.List;
 import java.util.Map;

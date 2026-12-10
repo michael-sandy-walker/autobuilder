@@ -27,6 +27,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
 @ExtendWith(MockitoExtension.class)
 public class GoalPlannerServiceClosureTest {
 
@@ -49,7 +52,7 @@ public class GoalPlannerServiceClosureTest {
         service.setProtectedPaths(new ProtectedPaths(fileService));
         var verifier = mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
         service.setCriteriaVerificationService(verifier);
-        service.setCurrentCycleContext(com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+        service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .previousOutput(Map.of("pom.xml", pom, "src/test/java/shop/GadgetTest.java", """
                         package shop;
                         import org.junit.jupiter.api.Test;
@@ -434,7 +437,7 @@ public class GoalPlannerServiceClosureTest {
 
         GoalPlannerService service = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery());
-        service.setCurrentCycleContext(com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+        service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .cycleName("structure-query-test")
                 .previousOutput(Map.of("src/main/java/BookController.java", """
                         package a;
@@ -482,7 +485,7 @@ public class GoalPlannerServiceClosureTest {
 
         GoalPlannerService service = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery());
-        service.setCurrentCycleContext(com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+        service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .cycleName("structure-query-test")
                 .previousOutput(Map.of("src/main/java/Controllers.java", """
                         package a;
@@ -660,7 +663,7 @@ public class GoalPlannerServiceClosureTest {
 
         GoalPlannerService service = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery());
-        service.setCurrentCycleContext(com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+        service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .cycleName("entry-point-test")
                 .previousOutput(Map.of("src/main/java/Controllers.java", """
                         package a;
@@ -709,7 +712,7 @@ public class GoalPlannerServiceClosureTest {
 
         GoalPlannerService service = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery());
-        service.setCurrentCycleContext(com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+        service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .cycleName("no-endpoints-test")
                 .previousOutput(Map.of("src/main/java/Util.java", "package a; public class Util {}"))
                 .build());
@@ -1215,7 +1218,7 @@ public class GoalPlannerServiceClosureTest {
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear(
                         java.util.List.of(outside)));
         service.setCriteriaVerificationService(verifier);
-        service.setCurrentCycleContext(com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+        service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .previousOutput(Map.of("A.java", "public class A {}")).build());
 
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
@@ -1262,7 +1265,7 @@ public class GoalPlannerServiceClosureTest {
         when(verifier.verifyCompletion(any(), any(), any())).thenReturn(
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
         service.setCriteriaVerificationService(verifier);
-        service.setCurrentCycleContext(com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+        service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .previousOutput(Map.of("src/main/java/org/warp/Coil.java", "package org.warp; public record Coil(int turns) {}"))
                 .build());
 
@@ -1304,7 +1307,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().when(verifier.verifyCompletion(any(), any(), any())).thenReturn(
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
         service.setCriteriaVerificationService(verifier);
-        service.setCurrentCycleContext(com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+        service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .previousOutput(Map.of("A.java", "public class A {}")).build());
 
         GoalEntity root = new GoalEntity("G",
@@ -1348,7 +1351,7 @@ public class GoalPlannerServiceClosureTest {
         when(verifier.verifyCompletion(any(), any(), any())).thenReturn(
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
         service.setCriteriaVerificationService(verifier);
-        service.setCurrentCycleContext(com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+        service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .previousOutput(Map.of("A.java", "public class A {}")).build());
 
         GoalEntity root = new GoalEntity("G",
@@ -1389,7 +1392,7 @@ public class GoalPlannerServiceClosureTest {
 
         GoalPlannerService service = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery());
-        service.setCurrentCycleContext(com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+        service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .cycleName("structure-query-test")
                 .previousOutput(Map.of("src/main/java/A.java", "public class A {}"))
                 .build());
@@ -1527,7 +1530,7 @@ public class GoalPlannerServiceClosureTest {
         ReflectionTestUtils.setField(service, "goalMap", goalMap);
         ReflectionTestUtils.setField(service, "rootGoalId", "G");
         ReflectionTestUtils.setField(service, "currentSubGoalId", "C");
-        ReflectionTestUtils.setField(service, "currentCycleContext", com.walpro.autobuilder.core.lifecycle.CycleContextData
+        ReflectionTestUtils.setField(service, "currentCycleContext", com.walpro.autobuilder.run.CycleContextData
                 .builder().previousOutput(Map.of("src/main/java/zeta/Nib.java", "class Nib {}")).build());
         service.setAcceptanceCriteria("C", java.util.List.of("Nib is one unit wide"));
         com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier =
@@ -1570,7 +1573,7 @@ public class GoalPlannerServiceClosureTest {
             ReflectionTestUtils.setField(service, "goalMap", goalMap);
             ReflectionTestUtils.setField(service, "rootGoalId", "G");
             ReflectionTestUtils.setField(service, "currentSubGoalId", "C");
-            ReflectionTestUtils.setField(service, "currentCycleContext", com.walpro.autobuilder.core.lifecycle.CycleContextData
+            ReflectionTestUtils.setField(service, "currentCycleContext", com.walpro.autobuilder.run.CycleContextData
                     .builder().previousOutput(Map.of("src/main/java/zeta/Nib.java", "class Nib {}")).build());
             service.setAcceptanceCriteria("C", java.util.List.of("Nib is one unit wide", "Nib is blue"));
             var verifier = mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
@@ -1642,7 +1645,7 @@ public class GoalPlannerServiceClosureTest {
         when(verifier.verifyCompletion(any(), any(), any())).thenReturn(
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
         service.setCriteriaVerificationService(verifier);
-        service.setCurrentCycleContext(com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+        service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .previousOutput(Map.of("A.java", "public class A {}")).build());
         GoalEntity root = new GoalEntity("G", seed, "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
@@ -1677,7 +1680,7 @@ public class GoalPlannerServiceClosureTest {
         when(verifier.verifyCompletion(any(), any(), any())).thenReturn(
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
         service.setCriteriaVerificationService(verifier);
-        service.setCurrentCycleContext(com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+        service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .previousOutput(Map.of("A.java", "public class A {}")).build());
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
@@ -1715,7 +1718,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().when(fileService.exists(dir + "/uses.txt")).thenReturn(true);
         lenient().when(fileService.readFile(dir + "/uses.txt")).thenReturn(knot + "\n");
         lenient().when(fileService.readFile(dir + "/placed.txt")).thenReturn(knot + "\n");
-        service.setCurrentCycleContext(com.walpro.autobuilder.core.lifecycle.CycleContextData.builder().previousOutput(Map.of(
+        service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder().previousOutput(Map.of(
                 knot, "package org.knot;\npublic class Knot { }\n", "src/main/java/org/warp/Coil.java", coil)).build());
         return service;
     }
@@ -1758,7 +1761,7 @@ public class GoalPlannerServiceClosureTest {
         assertThat(service.getAllGoals().stream().filter(g -> g.getDescription().contains("Use what the input brought")).count())
                 .as("the item stays the work -- no twin").isEqualTo(1);
 
-        service.setCurrentCycleContext(com.walpro.autobuilder.core.lifecycle.CycleContextData.builder().previousOutput(Map.of(
+        service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder().previousOutput(Map.of(
                 "lib/src/main/java/org/knot/Knot.java", "package org.knot;\npublic class Knot { }\n",
                 "src/main/java/org/warp/Coil.java", "package org.warp;\nimport org.knot.Knot;\nclass Coil { Knot k; }\n")).build());
         assertThat(service.markGoalCompleted(item.getId())).isInstanceOf(MarkCompletedResult.Completed.class);

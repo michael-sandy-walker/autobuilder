@@ -2,8 +2,8 @@ package com.walpro.autobuilder.agent.evaluation;
 
 import com.walpro.autobuilder.core.build.TestRunGate;
 import com.walpro.autobuilder.core.build.TestRunPromptBlock;
-import com.walpro.autobuilder.core.build.TestRunReport;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.build.TestRunReport;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.DeclaredTestSuite;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;

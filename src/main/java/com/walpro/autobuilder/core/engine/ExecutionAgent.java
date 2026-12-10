@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.engine;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.SignalType;
 
 import java.util.Set;
 

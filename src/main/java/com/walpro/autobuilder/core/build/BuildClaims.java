@@ -3,6 +3,7 @@ package com.walpro.autobuilder.core.build;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.build.TestRunReport;
 /**
  * T4-EC: whether a criterion's WHOLE claim is that the code compiles -- and whether a test run of this tree proves it.
  *

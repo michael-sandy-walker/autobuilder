@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
 /**
  * The one reader of a goal's per-criterion binding stamp.
  *

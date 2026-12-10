@@ -1,13 +1,13 @@
 package com.walpro.autobuilder.agent.merge;
 
-import com.walpro.autobuilder.agent.merge.model.FileVariant;
+import com.walpro.autobuilder.run.merge.FileVariant;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.core.build.BlockerTypes;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
-import com.walpro.autobuilder.core.merge.PackageFragmentationReport;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.merge.PackageFragmentationReport;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
@@ -199,7 +199,7 @@ class MergeAgentTest {
                 .cycleName("cycle-io")
                 .outputPath("output")
                 .build()
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 0.5, 0.1, "test"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("merge", 0.5, 0.1, "test"));
 
         BlockerSubgoalInjector inj = new BlockerSubgoalInjector(goalPlannerService, buildErrorClassifierAgent, fileService, com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
         MergeRollbackService rollbackSvc = new MergeRollbackService();

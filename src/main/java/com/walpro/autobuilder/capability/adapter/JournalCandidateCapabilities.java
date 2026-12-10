@@ -4,7 +4,7 @@ import com.walpro.autobuilder.capability.api.CandidateCapability;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.ResourceBudget;
 import com.walpro.autobuilder.settings.CapabilityExecutionProperties;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.kernel.KernelSubmissionService;
 import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
 import com.walpro.autobuilder.kernel.command.CommandMetadata;

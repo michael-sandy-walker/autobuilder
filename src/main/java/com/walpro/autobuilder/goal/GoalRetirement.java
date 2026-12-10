@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 /**
  * Rules for giving up goals: what happens to the children of a given-up goal, where a kept child goes, which closed
  * goals a reactivation reopens, and when a parent's children have failed often enough to give the parent up.

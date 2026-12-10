@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.checkpoint;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -56,7 +56,7 @@ public class StateFingerprintService {
      * The live state's fingerprint, including the carried cycle context when the caller has one.
      * A restore passes the context it just read back, so the comparison covers all five components.
      */
-    public StateFingerprint current(com.walpro.autobuilder.core.lifecycle.CycleContextData context) {
+    public StateFingerprint current(com.walpro.autobuilder.run.CycleContextData context) {
         return of(stateManifest.capture(), context);
     }
 
@@ -71,7 +71,7 @@ public class StateFingerprintService {
     }
 
     public StateFingerprint of(StateManifest.Capture capture,
-                               com.walpro.autobuilder.core.lifecycle.CycleContextData context) {
+                               com.walpro.autobuilder.run.CycleContextData context) {
         Map<String, String> canonicalIds = canonicalGoalIds();
         return new StateFingerprint(treeDigest("output"), pointerKey(), goalDigests(),
                 holderDigests(capture, canonicalIds), contextDigest(context));
@@ -88,7 +88,7 @@ public class StateFingerprintService {
      * to make loud. Checked against every context on disk before it shipped: all 15 are a
      * round-trip fixed point, so a difference here means a real loss rather than formatting.
      */
-    public String contextDigest(com.walpro.autobuilder.core.lifecycle.CycleContextData context) {
+    public String contextDigest(com.walpro.autobuilder.run.CycleContextData context) {
         if (context == null) return null;
         try {
             return sha256(objectMapper.writeValueAsString(context));

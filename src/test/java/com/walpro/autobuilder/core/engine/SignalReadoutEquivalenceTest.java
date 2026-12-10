@@ -1,13 +1,7 @@
 package com.walpro.autobuilder.core.engine;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
-import com.walpro.autobuilder.core.lifecycle.ParticipationWindow;
-import com.walpro.autobuilder.core.lifecycle.Signal;
 import com.walpro.autobuilder.core.lifecycle.SignalReadout;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -18,6 +12,12 @@ import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.ParticipationWindow;
+import com.walpro.autobuilder.run.ChannelRequest;
+import com.walpro.autobuilder.run.SignalType;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.Signal;
 /**
  * T4-BZ-1..5 equivalence gate (I7/I9): every render of {@link SignalReadout} equals the legacy
  * inline renderer applied to an INDEPENDENTLY BUILT composition of the carriers — windows,
@@ -69,7 +69,7 @@ class SignalReadoutEquivalenceTest {
         }
         if (DerivedFacts.buildBroken(ctx)) {
             String source = (ctx.buildOutcome() != null
-                    && ctx.buildOutcome().result() == com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR)
+                    && ctx.buildOutcome().result() == com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR)
                     ? "buildOutcome" : "lastRollback";
             combined.putIfAbsent(BasicSignals.BUILD_BROKEN, Signal.of(BasicSignals.BUILD_BROKEN, 1.0, 0.0, source));
         }

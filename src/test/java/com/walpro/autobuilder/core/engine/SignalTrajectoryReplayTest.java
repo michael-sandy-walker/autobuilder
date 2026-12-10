@@ -1,14 +1,10 @@
 package com.walpro.autobuilder.core.engine;
 
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.core.engine.FrozenCycleObserver.Perturbation;
 import com.walpro.autobuilder.core.engine.FrozenCycleObserver.StubbedServices;
 import com.walpro.autobuilder.core.engine.FrozenStateFixtures.FrozenState;
 import com.walpro.autobuilder.core.engine.SignalTrajectoryReplay.Trajectory;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.Test;
 
@@ -21,6 +17,9 @@ import java.util.function.UnaryOperator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.SignalType;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
 /**
  * T4-J Phase 3d scenarios. The scripted role effects mirror the production emission sites
  * they stand in for (cited inline); each scenario is a deliberately simple trajectory shape,
@@ -39,7 +38,7 @@ class SignalTrajectoryReplayTest {
                 .withProjectDiff(new ProjectDiffResult(null, Map.of("A.java", "+" + ctx.cycleName()), Set.of()))
                 .withUnmergedEvolutionWork(true)
                 .withEvolutionFingerprintChangedThisCycle(true)
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of(
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of(
                         "evaluation", 1.0, 0.05, "evolution-wrote-files"));
     }
 
@@ -49,7 +48,7 @@ class SignalTrajectoryReplayTest {
         return ctx -> ctx
                 .withLastEvaluatedEvolutionFingerprint(ctx.lastEvolutionFingerprint())
                 .withMutationState(MutationAcceptanceState.ACCEPTED)
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of(
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of(
                         "merge", 1.0, 1.0, "evaluation-accepted"));
     }
 
@@ -58,9 +57,9 @@ class SignalTrajectoryReplayTest {
         return ctx -> ctx
                 .withLastEvaluatedEvolutionFingerprint(ctx.lastEvolutionFingerprint())
                 .withMutationState(MutationAcceptanceState.REJECTED)
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(
                         BasicSignals.REPLAN_REQUESTED, 0.8, "script-evaluation",
-                        com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.8, 0.10)));
+                        com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.8, 0.10)));
     }
 
     private static UnaryOperator<CycleContextData> mergeApplying() {
@@ -123,9 +122,9 @@ class SignalTrajectoryReplayTest {
         return ctx -> ctx
                 .withLastEvaluatedEvolutionFingerprint(ctx.lastEvolutionFingerprint())
                 .withMutationState(MutationAcceptanceState.REJECTED)
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(
                         BasicSignals.LOW_CONFIDENCE, 0.6, "script-evaluation",
-                        com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.6, 0.10)));
+                        com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.6, 0.10)));
     }
 
     /**
@@ -147,7 +146,7 @@ class SignalTrajectoryReplayTest {
         Map<String, UnaryOperator<CycleContextData>> cognitive =
                 scripts(evolutionProducingFreshDiff(), evaluationRejectingWithLowConfidence(), null);
         StubbedServices cognitiveWorld = StubbedServices.defaults()
-                .withKind(com.walpro.autobuilder.goal.GoalKindClassifier.GoalKind.COGNITIVE);
+                .withKind(com.walpro.autobuilder.run.goal.GoalKind.COGNITIVE);
 
         record Scenario(String name, CycleContextData start, StubbedServices world,
                         Map<String, UnaryOperator<CycleContextData>> scripts) {}
@@ -198,14 +197,14 @@ class SignalTrajectoryReplayTest {
                 .withProjectDiff(new ProjectDiffResult(null, Map.of("A.java", "+" + ctx.cycleName()), Set.of()))
                 .withUnmergedEvolutionWork(true)
                 .withEvolutionFingerprintChangedThisCycle(true)
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of(
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of(
                         "evaluation", 1.0, roleEvaluationDecay, "evolution-wrote-files"));
         UnaryOperator<CycleContextData> evaluation = ctx -> ctx
                 .withLastEvaluatedEvolutionFingerprint(ctx.lastEvolutionFingerprint())
                 .withMutationState(MutationAcceptanceState.REJECTED)
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(
                         BasicSignals.REPLAN_REQUESTED, 0.8, "script-evaluation",
-                        com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.8, replanRequestedDecay)));
+                        com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.8, replanRequestedDecay)));
         return scripts(evolution, evaluation, null);
     }
 
@@ -260,7 +259,7 @@ class SignalTrajectoryReplayTest {
         Map<String, UnaryOperator<CycleContextData>> cognitive =
                 scripts(evolutionProducingFreshDiff(), evaluationRejectingWithLowConfidence(), null);
         StubbedServices cognitiveWorld = StubbedServices.defaults()
-                .withKind(com.walpro.autobuilder.goal.GoalKindClassifier.GoalKind.COGNITIVE);
+                .withKind(com.walpro.autobuilder.run.goal.GoalKind.COGNITIVE);
         md.append("\n## cognitive-analysis loop (evolve -> reject+LOW_CONFIDENCE, COGNITIVE subgoal)\n\n```\n");
         md.append(SignalTrajectoryReplay.render(SignalTrajectoryReplay.replay(
                 startState(), cognitiveWorld, cognitive, 15)));

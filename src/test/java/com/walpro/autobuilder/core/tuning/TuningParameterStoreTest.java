@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.tuning;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.CycleStartSignalSeeder;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;

@@ -1,13 +1,13 @@
 package com.walpro.autobuilder.controller.goal;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.core.service.AutobuilderService;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalSimilarityService;
-import com.walpro.autobuilder.goal.GoalStatus;
-import com.walpro.autobuilder.goal.GoalType;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshot;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
 import com.walpro.autobuilder.model.GoalProgressState;
@@ -342,8 +342,8 @@ class GoalExplorerServiceTest {
         assertThat(r.ok()).isTrue();
         assertThat(r.goalId()).isEqualTo("sub");
         verify(planner).activateSubGoal("sub", "manual");
-        ArgumentCaptor<com.walpro.autobuilder.core.lifecycle.ChannelRequest> sigCap =
-                ArgumentCaptor.forClass(com.walpro.autobuilder.core.lifecycle.ChannelRequest.class);
+        ArgumentCaptor<com.walpro.autobuilder.run.ChannelRequest> sigCap =
+                ArgumentCaptor.forClass(com.walpro.autobuilder.run.ChannelRequest.class);
         verify(autobuilder).injectRequest(sigCap.capture());
         assertThat(sigCap.getValue().kind()).isEqualTo(BasicSignals.REPLAN_REQUESTED);
         assertThat(sigCap.getValue().urgency()).isEqualTo(1.0);
@@ -389,8 +389,8 @@ class GoalExplorerServiceTest {
         verify(planner).setAcceptanceCriteria(eq(createdId),
                 eq(List.of("returns 200", "JSON body")));
         // setAsCurrent=true → REPLAN_REQUESTED injected
-        ArgumentCaptor<com.walpro.autobuilder.core.lifecycle.ChannelRequest> sigCap =
-                ArgumentCaptor.forClass(com.walpro.autobuilder.core.lifecycle.ChannelRequest.class);
+        ArgumentCaptor<com.walpro.autobuilder.run.ChannelRequest> sigCap =
+                ArgumentCaptor.forClass(com.walpro.autobuilder.run.ChannelRequest.class);
         verify(autobuilder).injectRequest(sigCap.capture());
         assertThat(sigCap.getValue().kind()).isEqualTo(BasicSignals.REPLAN_REQUESTED);
     }

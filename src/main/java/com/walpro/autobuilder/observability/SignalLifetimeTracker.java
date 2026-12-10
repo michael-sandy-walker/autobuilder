@@ -3,8 +3,8 @@ package com.walpro.autobuilder.observability;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.Signal;
+import com.walpro.autobuilder.run.SignalType;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -73,12 +73,12 @@ public class SignalLifetimeTracker {
      * @param preTickOpen  open requests immediately before the channel tick
      * @param postTickOpen open requests immediately after
      */
-    public List<LifecycleEnd> observeRequests(Map<SignalType, com.walpro.autobuilder.core.lifecycle.ChannelRequest> preTickOpen,
-                                       Map<SignalType, com.walpro.autobuilder.core.lifecycle.ChannelRequest> postTickOpen) {
+    public List<LifecycleEnd> observeRequests(Map<SignalType, com.walpro.autobuilder.run.ChannelRequest> preTickOpen,
+                                       Map<SignalType, com.walpro.autobuilder.run.ChannelRequest> postTickOpen) {
         cycleIndex++;
-        Map<SignalType, com.walpro.autobuilder.core.lifecycle.ChannelRequest> pre =
+        Map<SignalType, com.walpro.autobuilder.run.ChannelRequest> pre =
                 preTickOpen != null ? preTickOpen : Map.of();
-        Map<SignalType, com.walpro.autobuilder.core.lifecycle.ChannelRequest> post =
+        Map<SignalType, com.walpro.autobuilder.run.ChannelRequest> post =
                 postTickOpen != null ? postTickOpen : Map.of();
         List<LifecycleEnd> ended = new ArrayList<>();
 
@@ -90,7 +90,7 @@ public class SignalLifetimeTracker {
             }
         }
 
-        for (Map.Entry<SignalType, com.walpro.autobuilder.core.lifecycle.ChannelRequest> e : pre.entrySet()) {
+        for (Map.Entry<SignalType, com.walpro.autobuilder.run.ChannelRequest> e : pre.entrySet()) {
             activeRequests.computeIfAbsent(e.getKey(), k -> new Emission(cycleIndex, e.getValue().source()));
         }
 
@@ -115,31 +115,31 @@ public class SignalLifetimeTracker {
      * Endings report the role's ROLE_* type name so downstream scripts keep one namespace.
      * Shares {@code cycleIndex}; call after {@link #observe} on the same boundary.
      */
-    public List<LifecycleEnd> observeWindows(Map<String, com.walpro.autobuilder.core.lifecycle.ParticipationWindow> preTickActive,
-                                      Map<String, com.walpro.autobuilder.core.lifecycle.ParticipationWindow> postTickActive) {
-        Map<String, com.walpro.autobuilder.core.lifecycle.ParticipationWindow> pre =
+    public List<LifecycleEnd> observeWindows(Map<String, com.walpro.autobuilder.run.ParticipationWindow> preTickActive,
+                                      Map<String, com.walpro.autobuilder.run.ParticipationWindow> postTickActive) {
+        Map<String, com.walpro.autobuilder.run.ParticipationWindow> pre =
                 preTickActive != null ? preTickActive : Map.of();
-        Map<String, com.walpro.autobuilder.core.lifecycle.ParticipationWindow> post =
+        Map<String, com.walpro.autobuilder.run.ParticipationWindow> post =
                 postTickActive != null ? postTickActive : Map.of();
         List<LifecycleEnd> ended = new ArrayList<>();
 
         for (Iterator<Map.Entry<String, Emission>> it = activeWindows.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<String, Emission> e = it.next();
             if (!pre.containsKey(e.getKey())) {
-                ended.add(new LifecycleEnd(com.walpro.autobuilder.core.lifecycle.BasicSignals.roleSignalFor(e.getKey()),
+                ended.add(new LifecycleEnd(com.walpro.autobuilder.run.BasicSignals.roleSignalFor(e.getKey()),
                         e.getValue().emitCycle(), cycleIndex, "closed", e.getValue().source()));
                 it.remove();
             }
         }
 
-        for (Map.Entry<String, com.walpro.autobuilder.core.lifecycle.ParticipationWindow> e : pre.entrySet()) {
+        for (Map.Entry<String, com.walpro.autobuilder.run.ParticipationWindow> e : pre.entrySet()) {
             activeWindows.computeIfAbsent(e.getKey(), k -> new Emission(cycleIndex, e.getValue().source()));
         }
 
         for (Iterator<Map.Entry<String, Emission>> it = activeWindows.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<String, Emission> e = it.next();
             if (!post.containsKey(e.getKey())) {
-                ended.add(new LifecycleEnd(com.walpro.autobuilder.core.lifecycle.BasicSignals.roleSignalFor(e.getKey()),
+                ended.add(new LifecycleEnd(com.walpro.autobuilder.run.BasicSignals.roleSignalFor(e.getKey()),
                         e.getValue().emitCycle(), cycleIndex, "expired", e.getValue().source()));
                 it.remove();
             }

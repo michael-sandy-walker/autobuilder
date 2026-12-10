@@ -3,13 +3,14 @@ package com.walpro.autobuilder.analysis.heuristic;
 import com.walpro.autobuilder.model.DiffEntry;
 import com.walpro.autobuilder.model.DiffReport;
 import com.walpro.autobuilder.model.DiffType;
-import com.walpro.autobuilder.analysis.heuristic.HeuristicFinding.Severity;
+import com.walpro.autobuilder.run.analysis.HeuristicFinding.Severity;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.walpro.autobuilder.run.analysis.HeuristicFinding;
 public class HeuristicScoringEngine {
 
     public double score(DiffReport diffReport, List<HeuristicFinding> findings) {

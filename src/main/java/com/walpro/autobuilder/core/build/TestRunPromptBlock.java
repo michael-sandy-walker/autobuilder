@@ -3,6 +3,7 @@ package com.walpro.autobuilder.core.build;
 import java.util.Collection;
 import java.util.List;
 
+import com.walpro.autobuilder.run.build.TestRunReport;
 /**
  * T4-CQ: the project's own test run, as evidence for a reader judging requirements from source.
  *

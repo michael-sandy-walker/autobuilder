@@ -1,9 +1,11 @@
 package com.walpro.autobuilder.core.build;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * T4-BN-2 follow-up (2026-06-23): distinguishes a compile failure that is confined to TEST sources
  * (main compiles clean) from one that breaks MAIN.

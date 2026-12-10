@@ -10,7 +10,7 @@ import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
 import com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery;
 import com.walpro.autobuilder.core.build.BootGate;
-import com.walpro.autobuilder.core.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.core.coldread.ClaimProposer.Claim;
 import com.walpro.autobuilder.core.coldread.ColdRead;
 import com.walpro.autobuilder.core.coldread.ReverseEngineeringService.Observation;

@@ -22,6 +22,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 /** T4-AN-4: tests for {@link BuildErrorClassifierAgent}. */
 class BuildErrorClassifierAgentTest {
 
@@ -41,7 +42,7 @@ class BuildErrorClassifierAgentTest {
     void classify_blankStderr_isFallback() {
         BuildErrorClassifier.Classification out = agent.classify("   ");
 
-        assertThat(out.kind()).isEqualTo(BuildErrorClassifier.Kind.UNKNOWN);
+        assertThat(out.kind()).isEqualTo(BuildErrorKind.UNKNOWN);
         verify(llmClient, never()).ask(anyList());
     }
 
@@ -53,7 +54,7 @@ class BuildErrorClassifierAgentTest {
         BuildErrorClassifier.Classification out = agent.classify(
                 "[ERROR] package javax.foo does not exist");
 
-        assertThat(out.kind()).isEqualTo(BuildErrorClassifier.Kind.PACKAGE_DOES_NOT_EXIST);
+        assertThat(out.kind()).isEqualTo(BuildErrorKind.PACKAGE_DOES_NOT_EXIST);
         assertThat(out.category()).isEqualTo(BuildErrorClassifier.Category.CONFIG_FIXABLE);
         verify(llmClient, never()).ask(anyList());
     }
@@ -91,7 +92,7 @@ class BuildErrorClassifierAgentTest {
         BuildErrorClassifier.Classification out = agent.classify(stderr);
 
         // Fallback path used — kind comes from the pattern matcher; category from defaults.
-        assertThat(out.kind()).isEqualTo(BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL);
+        assertThat(out.kind()).isEqualTo(BuildErrorKind.CANNOT_FIND_SYMBOL);
         assertThat(out.category()).isEqualTo(BuildErrorClassifier.Category.SOURCE_FIXABLE);
         // Fallback should not be cached — the next attempt must retry the LLM.
         assertThat(agent.cacheSize()).isZero();
@@ -104,7 +105,7 @@ class BuildErrorClassifierAgentTest {
 
         BuildErrorClassifier.Classification out = agent.classify("[ERROR] symbol: class Foo");
 
-        assertThat(out.kind()).isEqualTo(BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL);
+        assertThat(out.kind()).isEqualTo(BuildErrorKind.CANNOT_FIND_SYMBOL);
         assertThat(out.summaryLine()).isNull();
     }
 
@@ -125,7 +126,7 @@ class BuildErrorClassifierAgentTest {
 
         BuildErrorClassifier.Classification out = agent.classify("[ERROR] symbol: class Foo");
 
-        assertThat(out.kind()).isEqualTo(BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL);
+        assertThat(out.kind()).isEqualTo(BuildErrorKind.CANNOT_FIND_SYMBOL);
         assertThat(out.category()).isEqualTo(BuildErrorClassifier.Category.SOURCE_FIXABLE);
     }
 

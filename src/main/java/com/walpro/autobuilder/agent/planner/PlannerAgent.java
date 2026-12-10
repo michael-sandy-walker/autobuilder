@@ -4,20 +4,20 @@ import com.walpro.autobuilder.platform.CheckpointableState;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 
-import com.walpro.autobuilder.agent.planner.model.PlannerOutcome;
+import com.walpro.autobuilder.run.evolution.PlannerOutcome;
 import com.walpro.autobuilder.core.engine.ExecutionAgent;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.ChannelRequest;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.goal.AttemptIds;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.SubgoalAdoption;
-import com.walpro.autobuilder.goal.GoalStatus;
-import com.walpro.autobuilder.goal.AbandonedGoalCluster;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.AbandonedGoalCluster;
 import com.walpro.autobuilder.goal.AbandonedGoalQueryService;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -568,7 +568,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                                 // GIVEN_UP), which T2-DR's closure rule treats as a
                                 // legitimate pass-through rather than a blocker.
                                 goalPlannerService.transitionGoal(g.getId(),
-                                        com.walpro.autobuilder.goal.GoalStatus.SUBSUMED,
+                                        com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED,
                                         "superseded by replanning",
                                         com.walpro.autobuilder.goal.SubsumptionReason.REPLACED);
                                 if (g.getDescription() != null && !g.getDescription().isBlank()) {

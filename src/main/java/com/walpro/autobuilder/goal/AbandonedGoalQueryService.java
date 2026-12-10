@@ -12,6 +12,9 @@ import org.springframework.stereotype.Service;
 
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.AbandonedGoalCluster;
 /**
  * T2-DL: surfaces related GIVEN_UP clusters (and orphaned merged files) so analysis
  * and planner agents see prior work before proposing new subgoals.

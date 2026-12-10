@@ -2,6 +2,7 @@ package com.walpro.autobuilder.core.mutation;
 
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
 import com.walpro.autobuilder.core.build.MissingMemberExtractor;
+import com.walpro.autobuilder.run.build.ClassifiedDiagnostic;
 import com.walpro.autobuilder.core.build.inject.WellKnownPackageRegistry;
 
 import java.util.ArrayList;
@@ -102,10 +103,6 @@ public final class BlockerExtractor {
     // -------------------------------------------------------------------------------------
     // Public API
     // -------------------------------------------------------------------------------------
-
-    /** Per-line classification of a single diagnostic; surfaced for tests + downstream
-     *  steering that wants the file/line/column. */
-    public record ClassifiedDiagnostic(String file, int line, int column, String message) {}
 
     /**
      * Structured extractor result. {@link #blockers} is populated whenever any

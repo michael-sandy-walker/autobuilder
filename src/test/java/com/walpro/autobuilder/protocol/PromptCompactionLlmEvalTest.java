@@ -2,18 +2,18 @@ package com.walpro.autobuilder.protocol;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.agent.interpretation.model.InterpretationOutcome;
 import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
 import com.walpro.autobuilder.port.ChatResponse;
 import com.walpro.autobuilder.port.Message;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.merge.RolledBackReport;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.ChannelRequest;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.merge.RolledBackReport;
 import com.walpro.autobuilder.graph.core.ArtifactEntity;
 import com.walpro.autobuilder.protocol.evolution.EvolutionProtocolContract;
 import com.walpro.autobuilder.protocol.interpretation.InterpretationProtocolContract;
@@ -28,6 +28,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 /**
  * T2-EP behavioural gate (REAL local model, opt-in): the unit tests prove the two compacted prompt
  * surfaces render the right STRING; this proves the local model's DECISION is unchanged when it sees
@@ -118,7 +119,7 @@ class PromptCompactionLlmEvalTest {
                 "cycle-rb-1",
                 List.of("src/main/java/com/example/library/web/BookController.java"),
                 "cannot find symbol: BookRepository",
-                BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL);
+                BuildErrorKind.CANNOT_FIND_SYMBOL);
         String withBodies = InterpretationProtocolContract.getUserPrompt(
                 interpretationContext().lastRollback(rollback).build(), stagnatingHistory(PromptCompactionLlmEvalTest::mergeRaw));
         String elided = InterpretationProtocolContract.getUserPrompt(
@@ -192,7 +193,7 @@ class PromptCompactionLlmEvalTest {
                 .currentSubGoalId("goal-books")
                 .goalProgress(com.walpro.autobuilder.model.GoalProgressState.PROGRESSING)
                 .mutationState(com.walpro.autobuilder.model.MutationAcceptanceState.ACCEPTED)
-                .cycleResultState(com.walpro.autobuilder.core.lifecycle.CycleResultState.CONTINUE);
+                .cycleResultState(com.walpro.autobuilder.run.CycleResultState.CONTINUE);
     }
 
     /**

@@ -1,18 +1,18 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.FileMutation;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 import com.walpro.autobuilder.core.build.inject.FixProposal;
-import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeService.ProbeResult;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.kernel.decision.Violation;
@@ -160,7 +160,7 @@ class LegacyEvaluationObserverTest {
                 Map.of("file.txt", "before", "helper.txt", ""), Set.of("helper.txt"));
         var fixes = List.of(new FixProposal(
                 List.of(new FileMutation("file.txt", "repaired"), new FileMutation("helper.txt", "new helper")),
-                new InjectorFixRecord("test-repair", Kind.CANNOT_FIND_SYMBOL, "Helper",
+                new InjectorFixRecord("test-repair", BuildErrorKind.CANNOT_FIND_SYMBOL, "Helper",
                         List.of("file.txt", "helper.txt"), "test fix")
         ));
         var probe = new ProbeResult(build, rollback, fixes);
@@ -199,7 +199,7 @@ class LegacyEvaluationObserverTest {
         var rollback = new MergeRollbackPoint("cycle-1-probe",
                 Map.of("file.txt", "before", "same.txt", "same"), Set.of());
         var fixes = List.of(new FixProposal(List.of(new FileMutation("file.txt", "repaired")),
-                new InjectorFixRecord("test-repair", Kind.CANNOT_FIND_SYMBOL, "Helper", List.of("file.txt"), "test fix")));
+                new InjectorFixRecord("test-repair", BuildErrorKind.CANNOT_FIND_SYMBOL, "Helper", List.of("file.txt"), "test fix")));
         var probe = new ProbeResult(build, rollback, fixes);
 
         var derived = observer.afterReprobe(original, revised, probe).orElseThrow();

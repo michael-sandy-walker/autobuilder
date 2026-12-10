@@ -9,11 +9,11 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalStatus;
-import com.walpro.autobuilder.goal.GoalType;
-import com.walpro.autobuilder.goal.AbandonedGoalCluster;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
+import com.walpro.autobuilder.run.goal.AbandonedGoalCluster;
 
 class RelatedAbandonedWorkBlockTest {
 

@@ -1,13 +1,13 @@
 package com.walpro.autobuilder.core.engine;
 
 import com.walpro.autobuilder.core.deliberation.DefaultDeliberationValidator;
-import com.walpro.autobuilder.core.deliberation.DeliberationMode;
-import com.walpro.autobuilder.core.deliberation.DeliberationResult;
+import com.walpro.autobuilder.run.DeliberationMode;
+import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.RuleBasedDeliberationProposer;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
+import com.walpro.autobuilder.run.SignalType;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -149,10 +149,10 @@ class SelectionRulePreviewTest {
         DefaultDeliberationValidator validator = new DefaultDeliberationValidator();
         DeliberationResult dr = validator.validate(proposer.propose(state.ctx()));
         CycleContextData ctxAfter = state.ctx();
-        for (com.walpro.autobuilder.core.lifecycle.ChannelRequest r : dr.proposedRequests()) {
+        for (com.walpro.autobuilder.run.ChannelRequest r : dr.proposedRequests()) {
             if (r != null) ctxAfter = ctxAfter.issueRequest(r);
         }
-        for (com.walpro.autobuilder.core.lifecycle.ParticipationWindow w : dr.proposedWindows()) {
+        for (com.walpro.autobuilder.run.ParticipationWindow w : dr.proposedWindows()) {
             if (w != null) ctxAfter = ctxAfter.grantWindow(w);
         }
 

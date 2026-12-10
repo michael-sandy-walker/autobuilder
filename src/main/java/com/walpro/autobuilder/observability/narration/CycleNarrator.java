@@ -3,7 +3,7 @@ package com.walpro.autobuilder.observability.narration;
 import com.walpro.autobuilder.client.NarratorChannel;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import jakarta.annotation.PostConstruct;

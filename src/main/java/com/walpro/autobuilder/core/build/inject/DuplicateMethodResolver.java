@@ -3,12 +3,12 @@ package com.walpro.autobuilder.core.build.inject;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.analysis.structure.JavaSources;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
+import com.walpro.autobuilder.run.CycleContextData;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -25,6 +25,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 /**
  * T6-T: a method declared twice in one type -- the second copy written by the change -- is declared once: the copy the
  * compiler reports (the later one) stays, the earlier ones go.
@@ -95,7 +96,7 @@ public class DuplicateMethodResolver implements CompileFixResolver {
         String description = "Kept the copy the change wrote of a method declared twice: " + String.join("; ", summaries);
         log.info("CompileFixInjector: duplicate-method -- {}", description);
         return Optional.of(new FixProposal(mutations, new InjectorFixRecord("duplicate-method:" + first,
-                classification == null ? Kind.UNKNOWN : classification.kind(), first, List.copyOf(edited.keySet()), description)));
+                classification == null ? BuildErrorKind.UNKNOWN : classification.kind(), first, List.copyOf(edited.keySet()), description)));
     }
 
     /**

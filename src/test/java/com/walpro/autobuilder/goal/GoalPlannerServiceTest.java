@@ -2,10 +2,10 @@ package com.walpro.autobuilder.goal;
 
 import com.walpro.autobuilder.analysis.coverage.CoverageRetrospectiveService;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.model.GoalProgressState;
@@ -22,6 +22,9 @@ import static org.assertj.core.api.AssertionsForClassTypes.catchThrowable;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalProgressApplicationResult;
 class GoalPlannerServiceTest {
 
     private GoalPlannerService service;
@@ -1800,7 +1803,7 @@ class GoalPlannerServiceTest {
 
         // Inject stale REPLAN_REQUESTED into the cycle context
         CycleContextData ctxWithReplan = CycleContextData.builder().build()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "test-stale-replan", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.2)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "test-stale-replan", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.2)));
         service.setCurrentCycleContext(ctxWithReplan);
 
         GoalEntity result = service.getCurrentSubGoal();

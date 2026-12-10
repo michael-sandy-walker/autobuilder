@@ -1,17 +1,17 @@
 package com.walpro.autobuilder.core.build;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.FileMutation;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
 import com.walpro.autobuilder.capability.adapter.RecordedCandidates;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
 import com.walpro.autobuilder.core.build.inject.FixProposal;
-import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.AfterEach;
@@ -36,6 +36,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * The compile probe, in its disposable workspace. T1-EO: an accepted candidate's injector fixes are
  * staged into the {@code mutations/<cycleId>/} dir that actually holds the LLM mutations they
@@ -87,7 +89,7 @@ class CompileProbeServiceTest {
                 new BuildOutcome(BuildResult.COMPILE_OK, "", 1L, "mvn", "probe"));
 
         InjectorFixRecord record = new InjectorFixRecord(
-                "symbol-import:import-only", Kind.CANNOT_FIND_SYMBOL, "List",
+                "symbol-import:import-only", BuildErrorKind.CANNOT_FIND_SYMBOL, "List",
                 List.of(MEMBER_CONTROLLER), "Added import java.util.List");
         FixProposal proposal = new FixProposal(
                 List.of(new FileMutation(MEMBER_CONTROLLER, INJECTED_CONTENT)), record);
@@ -335,11 +337,11 @@ class CompileProbeServiceTest {
 
         FixProposal first = new FixProposal(
                 List.of(new FileMutation(MEMBER_CONTROLLER, INJECTED_CONTENT)),
-                new InjectorFixRecord("symbol-import:import-only", Kind.CANNOT_FIND_SYMBOL, "List",
+                new InjectorFixRecord("symbol-import:import-only", BuildErrorKind.CANNOT_FIND_SYMBOL, "List",
                         List.of(MEMBER_CONTROLLER), "import List"));
         FixProposal second = new FixProposal(
                 List.of(new FileMutation("src/main/java/com/example/demo/Foo.java", "class Foo {}")),
-                new InjectorFixRecord("skeleton-service", Kind.CANNOT_FIND_SYMBOL, "Foo",
+                new InjectorFixRecord("skeleton-service", BuildErrorKind.CANNOT_FIND_SYMBOL, "Foo",
                         List.of("src/main/java/com/example/demo/Foo.java"), "skeleton Foo"));
         when(injector.inject(org.mockito.ArgumentMatchers.contains("List"), any()))
                 .thenReturn(Optional.of(first));
@@ -396,10 +398,10 @@ class CompileProbeServiceTest {
 
         FixProposal pomFix = new FixProposal(
                 List.of(new FileMutation("pom.xml", "<project/>")),
-                new InjectorFixRecord("bootstrap-pom", Kind.MISSING_POM, null, List.of("pom.xml"), "bootstrap pom"));
+                new InjectorFixRecord("bootstrap-pom", BuildErrorKind.MISSING_POM, null, List.of("pom.xml"), "bootstrap pom"));
         FixProposal symbolFix = new FixProposal(
                 List.of(new FileMutation("src/main/java/com/example/demo/Foo.java", "class Foo {}")),
-                new InjectorFixRecord("skeleton-class", Kind.CANNOT_FIND_SYMBOL, "Foo",
+                new InjectorFixRecord("skeleton-class", BuildErrorKind.CANNOT_FIND_SYMBOL, "Foo",
                         List.of("src/main/java/com/example/demo/Foo.java"), "skeleton Foo"));
         when(injector.inject(org.mockito.ArgumentMatchers.contains("no POM"), any()))
                 .thenReturn(Optional.of(pomFix));
@@ -664,7 +666,7 @@ class CompileProbeServiceTest {
         ReflectionTestUtils.setField(probe, "protectedPaths", new ProtectedPaths(fileService));
         FixProposal creatingStub = new FixProposal(
                 List.of(new FileMutation(stub, "package com.example.demo; class Stub {}")),
-                new InjectorFixRecord("symbol-skeleton", Kind.CANNOT_FIND_SYMBOL, "Stub",
+                new InjectorFixRecord("symbol-skeleton", BuildErrorKind.CANNOT_FIND_SYMBOL, "Stub",
                         List.of(stub), "Created Stub"));
         when(injector.inject(any(), any())).thenReturn(Optional.of(creatingStub));
         fileService.writeFile("mutations/cycle-current/" + MEMBER_CONTROLLER, LLM_CONTENT);
@@ -691,7 +693,7 @@ class CompileProbeServiceTest {
         FixProposal importing = new FixProposal(
                 List.of(new FileMutation(spec, "package com.example.demo; import x.Endpoint; class SpecTest {}"),
                         new FileMutation(service, "package com.example.demo; import x.Endpoint; class ColdRead {}")),
-                new InjectorFixRecord("symbol-import:local", Kind.CANNOT_FIND_SYMBOL, "Endpoint",
+                new InjectorFixRecord("symbol-import:local", BuildErrorKind.CANNOT_FIND_SYMBOL, "Endpoint",
                         List.of(spec, service), "added import x.Endpoint to 2 file(s)"));
         when(injector.inject(any(), any())).thenReturn(Optional.of(importing), Optional.empty());
         fileService.writeFile("mutations/cycle-current/" + MEMBER_CONTROLLER, LLM_CONTENT);

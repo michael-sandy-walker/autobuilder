@@ -1,11 +1,11 @@
 package com.walpro.autobuilder.core.service;
 
-import com.walpro.autobuilder.core.deliberation.DeliberationResult;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.DeliberationResult;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
-import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.Signal;
+import com.walpro.autobuilder.run.SignalType;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

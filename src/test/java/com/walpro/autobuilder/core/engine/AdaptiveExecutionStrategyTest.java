@@ -3,11 +3,11 @@ package com.walpro.autobuilder.core.engine;
 import com.walpro.autobuilder.agent.evolution.EvolutionAgent;
 import com.walpro.autobuilder.agent.planner.PlannerAgent;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
-import com.walpro.autobuilder.core.deliberation.DeliberationResult;
+import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -34,8 +34,8 @@ class AdaptiveExecutionStrategyTest {
                 .currentGoalId("goal-1")
                 .currentSubGoalId("sub-1")
                 .build()
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("planner", 0.5, 0.05, "test"))
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 0.5, 0.05, "test"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("planner", 0.5, 0.05, "test"))
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 0.5, 0.05, "test"));
 
         // deliberation is deterministic for test
         DeliberationResult deliberationResult = DeliberationResult.noop("test");
@@ -96,9 +96,9 @@ class AdaptiveExecutionStrategyTest {
                 .currentGoalId("goal-1")
                 .currentSubGoalId("sub-1")
                 .build()
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("planner", 0.5, 0.05, "test"))
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 0.5, 0.05, "test"))
-                .withBuildOutcome(new com.walpro.autobuilder.core.build.BuildOutcome(com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("planner", 0.5, 0.05, "test"))
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 0.5, 0.05, "test"))
+                .withBuildOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null));
 
         DeliberationResult deliberationResult = DeliberationResult.noop("test");
         when(deliberationService.deliberate(any(CycleContextData.class)))

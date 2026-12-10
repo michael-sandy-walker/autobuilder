@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.agent.evaluation;
 
 import com.walpro.autobuilder.core.build.TestRunGate;
-import com.walpro.autobuilder.core.build.TestRunReport;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.build.TestRunReport;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.DeclaredTestSuite;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -19,6 +19,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.build.CandidateSuite;
 /**
  * The evaluator is shown the project's own test run where the operator declared the suite an
  * authority. stuck-questions run 2026-09-26_14-24: a green suite, a criterion "the spec test passes in
@@ -50,8 +51,8 @@ class EvaluationTestEvidenceTest {
     void usesCandidateEvidenceWithoutRunningOrReadingTheLiveSuite() {
         when(gate.isLive()).thenReturn(true);
         when(declared.isDeclared()).thenReturn(true);
-        var candidate = new TestRunGate.CandidateSuite(
-                com.walpro.autobuilder.core.build.BuildOutcome.skipped("fixture"),
+        var candidate = new CandidateSuite(
+                com.walpro.autobuilder.run.build.BuildOutcome.skipped("fixture"),
                 Optional.empty(), Optional.of("candidate tests do not compile"), java.util.Set.of());
 
         assertThat(evidence.block(ctx.withCandidateTestSuite(candidate)))

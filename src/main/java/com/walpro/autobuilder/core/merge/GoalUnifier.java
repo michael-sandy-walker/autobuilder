@@ -1,9 +1,9 @@
 package com.walpro.autobuilder.core.merge;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;

@@ -1,10 +1,10 @@
 package com.walpro.autobuilder.core.build;
 
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +22,9 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 @ExtendWith(MockitoExtension.class)
 class BuildBlockGateTest {
 
@@ -203,10 +206,10 @@ class BuildBlockGateTest {
     void isActive_trueWhenLastRollbackPresent_evenIfBuildOutcomeNull() {
         // T1-DW restores buildOutcome to the previous OK value on rollback. T1-DZ: the
         // lastRollback observation is the cross-cycle signal that the codebase is broken.
-        com.walpro.autobuilder.core.merge.RolledBackReport observation = new com.walpro.autobuilder.core.merge.RolledBackReport(
+        com.walpro.autobuilder.run.merge.RolledBackReport observation = new com.walpro.autobuilder.run.merge.RolledBackReport(
                 "cycle-rb", java.util.List.of("Foo.java"),
                 "no POM in this directory",
-                BuildErrorClassifier.Kind.MISSING_POM);
+                BuildErrorKind.MISSING_POM);
         CycleContextData ctx = CycleContextData.builder().cycleName("c-next")
                 .buildOutcome(null)
                 .lastRollback(observation)
@@ -216,10 +219,10 @@ class BuildBlockGateTest {
 
     @Test
     void isActive_trueWhenLastRollbackPresent_evenIfBuildOutcomeOk() {
-        com.walpro.autobuilder.core.merge.RolledBackReport observation = new com.walpro.autobuilder.core.merge.RolledBackReport(
+        com.walpro.autobuilder.run.merge.RolledBackReport observation = new com.walpro.autobuilder.run.merge.RolledBackReport(
                 "cycle-rb", java.util.List.of("Foo.java"),
                 "no POM in this directory",
-                BuildErrorClassifier.Kind.MISSING_POM);
+                BuildErrorKind.MISSING_POM);
         CycleContextData ctx = CycleContextData.builder().cycleName("c-next")
                 .buildOutcome(new BuildOutcome(BuildResult.COMPILE_OK, "", 50L, "mvn", "c-prev"))
                 .lastRollback(observation)
@@ -232,10 +235,10 @@ class BuildBlockGateTest {
         // No current buildOutcome (rollback restored it) but lastRollback present.
         // The injector must still receive a BuildOutcome so the existing classifier flow
         // identifies the kind and produces criteria.
-        com.walpro.autobuilder.core.merge.RolledBackReport observation = new com.walpro.autobuilder.core.merge.RolledBackReport(
+        com.walpro.autobuilder.run.merge.RolledBackReport observation = new com.walpro.autobuilder.run.merge.RolledBackReport(
                 "cycle-rb", java.util.List.of("Foo.java"),
                 "no POM in this directory",
-                BuildErrorClassifier.Kind.MISSING_POM);
+                BuildErrorKind.MISSING_POM);
         CycleContextData ctx = CycleContextData.builder().cycleName("c-next")
                 .buildOutcome(null)
                 .lastRollback(observation)
@@ -253,7 +256,7 @@ class BuildBlockGateTest {
         assertThat(synthetic.cycleId()).isEqualTo("cycle-rb");
         // Confirm the classifier in the injector flow would correctly identify MISSING_POM:
         BuildErrorClassifier.Classification reclassified = BuildErrorClassifier.classify(synthetic.stderrTail());
-        assertThat(reclassified.kind()).isEqualTo(BuildErrorClassifier.Kind.MISSING_POM);
+        assertThat(reclassified.kind()).isEqualTo(BuildErrorKind.MISSING_POM);
     }
 
     @Test
@@ -261,11 +264,11 @@ class BuildBlockGateTest {
         // T2-CY: when synthesising a BuildOutcome from a rollback observation, the gate must
         // pass the restoredPaths to the injector so a non-build-config file can be named
         // in the BUILD_FIX subgoal description.
-        com.walpro.autobuilder.core.merge.RolledBackReport observation = new com.walpro.autobuilder.core.merge.RolledBackReport(
+        com.walpro.autobuilder.run.merge.RolledBackReport observation = new com.walpro.autobuilder.run.merge.RolledBackReport(
                 "cycle-rb",
                 java.util.List.of("src/main/java/com/example/Foo.java"),
                 "no POM in this directory",
-                BuildErrorClassifier.Kind.MISSING_POM);
+                BuildErrorKind.MISSING_POM);
         CycleContextData ctx = CycleContextData.builder().cycleName("c-next")
                 .buildOutcome(null)
                 .lastRollback(observation)
@@ -283,10 +286,10 @@ class BuildBlockGateTest {
     void ensureBuildFixSubgoalExists_T1DZ_prefersCurrentBuildOutcomeOverRollback() {
         // When BOTH a fresh COMPILE_ERROR and a rollback observation are present, the current
         // build outcome wins so the freshest stderr drives the BUILD_FIX subgoal.
-        com.walpro.autobuilder.core.merge.RolledBackReport stale = new com.walpro.autobuilder.core.merge.RolledBackReport(
+        com.walpro.autobuilder.run.merge.RolledBackReport stale = new com.walpro.autobuilder.run.merge.RolledBackReport(
                 "cycle-old", java.util.List.of("Old.java"),
                 "no POM in this directory",
-                BuildErrorClassifier.Kind.MISSING_POM);
+                BuildErrorKind.MISSING_POM);
         BuildOutcome fresh = new BuildOutcome(BuildResult.COMPILE_ERROR,
                 "[ERROR] symbol: class FreshBroken", 100L, "mvn compile", "cycle-current");
         CycleContextData ctx = CycleContextData.builder().cycleName("c-current")

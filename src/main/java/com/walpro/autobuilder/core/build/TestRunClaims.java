@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.build.TestRunReport;
 /**
  * Whether a criterion's WHOLE claim is that tests pass -- and whether a test run proves it.
  *

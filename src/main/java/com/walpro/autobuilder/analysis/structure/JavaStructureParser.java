@@ -4,7 +4,7 @@ import com.github.javaparser.JavaParser;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.body.*;
 import com.github.javaparser.ast.visitor.GenericVisitorAdapter;
-import com.walpro.autobuilder.analysis.diff.model.ElementType;
+import com.walpro.autobuilder.run.analysis.ElementType;
 import com.walpro.autobuilder.analysis.structure.model.ParsedElement;
 import com.walpro.autobuilder.analysis.structure.model.ParsedElementBuilder;
 

@@ -3,12 +3,12 @@ package com.walpro.autobuilder.core.merge;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.evolution.FileMutation;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.build.inject.FixAttemptLedger;
 import com.walpro.autobuilder.core.build.inject.FixProposal;
-import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.testsupport.OutputFixtureBuilder;
 
@@ -24,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.walpro.autobuilder.run.merge.MergeRollbackPoint;
 /**
  * T5-AF layer 1 (gate plumbing — deterministic, CI-safe): the two rollback-safety mechanisms that
  * keep a run from wedging on "no POM". Both only fire on a specific bad LLM sequence in the field;
@@ -114,7 +115,7 @@ class RollbackSafetyFaultInjectionTest {
         FixAttemptLedger ledger = new FixAttemptLedger(fileService);
         FixProposal pom = new FixProposal(
                 List.of(new FileMutation("pom.xml", "<project><!-- bootstrapped --></project>")),
-                new InjectorFixRecord("bootstrap-pom", Kind.MISSING_POM, "", List.of("pom.xml"), "Bootstrapped pom"));
+                new InjectorFixRecord("bootstrap-pom", BuildErrorKind.MISSING_POM, "", List.of("pom.xml"), "Bootstrapped pom"));
 
         // Stage the pom on disk and drive it to the blacklist with two failed re-probes.
         OutputFixtureBuilder.builder().file("pom.xml", "<project/>").writeTo(fileService, "output");

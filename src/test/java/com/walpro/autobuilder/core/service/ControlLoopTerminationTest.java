@@ -5,9 +5,9 @@ import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
 import com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap;
 import com.walpro.autobuilder.core.init.SystemResetConfig;
 import com.walpro.autobuilder.core.lifecycle.CycleContextCoordinator;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.CycleExecutor;
-import com.walpro.autobuilder.core.lifecycle.CycleResultState;
+import com.walpro.autobuilder.run.CycleResultState;
 import com.walpro.autobuilder.core.lifecycle.SeedCoordinator;
 import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
@@ -21,7 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.lang.reflect.Field;
 import java.util.Optional;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
+import com.walpro.autobuilder.run.BasicSignals;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
@@ -201,8 +201,8 @@ class ControlLoopTerminationTest {
                 new com.walpro.autobuilder.core.build.FileRoleClassifier(new com.walpro.autobuilder.core.build.BuildToolProbeProperties()),
                 new com.walpro.autobuilder.platform.RunIdentityService(files, new com.fasterxml.jackson.databind.ObjectMapper()),
                 new com.walpro.autobuilder.persistence.ProjectKernelStorage(project)));
-        var root = new com.walpro.autobuilder.goal.GoalEntity("goal-root", "Root goal", "system",
-                com.walpro.autobuilder.goal.GoalType.GOAL, null);
+        var root = new com.walpro.autobuilder.run.goal.GoalEntity("goal-root", "Root goal", "system",
+                com.walpro.autobuilder.run.goal.GoalType.GOAL, null);
         when(goalPlannerService.getRootGoal()).thenReturn(root);
         when(goalPlannerService.specification()).thenReturn("Root goal");
         when(goalPlannerService.getAllGoals()).thenReturn(java.util.List.of(root));

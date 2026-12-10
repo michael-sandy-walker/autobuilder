@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.agent.evolution;
 
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.capability.api.CandidateCapability;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.evolution.EvolutionActionRegistrar;
 import com.walpro.autobuilder.graph.evolution.EvolutionGraphFacade;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;

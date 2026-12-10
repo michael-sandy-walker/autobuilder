@@ -2,16 +2,16 @@ package com.walpro.autobuilder.core.engine;
 
 import com.walpro.autobuilder.core.build.BuildBlockGate;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
-import com.walpro.autobuilder.core.deliberation.DeliberationMode;
-import com.walpro.autobuilder.core.deliberation.DeliberationResult;
+import com.walpro.autobuilder.run.DeliberationMode;
+import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
-import com.walpro.autobuilder.core.lifecycle.ParticipationWindow;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.ParticipationWindow;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.core.lifecycle.SignalReadout;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.platform.behaviour.BehaviourEvent;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import lombok.RequiredArgsConstructor;
@@ -301,7 +301,7 @@ public class AdaptiveExecutionStrategy implements ExecutionStrategy {
         CycleContextData out = ctx;
         // T4-BZ-3: request-family proposals ride the typed carrier and enqueue on the channel.
         if (dr.proposedRequests() != null) {
-            for (com.walpro.autobuilder.core.lifecycle.ChannelRequest r : dr.proposedRequests()) {
+            for (com.walpro.autobuilder.run.ChannelRequest r : dr.proposedRequests()) {
                 if (r != null) out = out.issueRequest(r);
             }
         }

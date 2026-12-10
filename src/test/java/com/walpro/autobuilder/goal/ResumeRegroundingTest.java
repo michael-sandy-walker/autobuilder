@@ -21,6 +21,8 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 /**
  * T4-CD slice 1: {@link ResumeRegrounding}, the resume re-grounding move. Banked reads on ACTIVE
  * subgoals are dropped (loaded state is hypothesis; the loop re-derives them against the
@@ -102,8 +104,8 @@ class ResumeRegroundingTest {
         // entity-persisted brake state is the parent's and must reset.
         service.resetInitialGoal("root", "Main Goal");
         service.addSubGoal("sub-1", "Implement the Book resource", true, "root");
-        service.saveSubgoalRequests("sub-1", List.of(new com.walpro.autobuilder.core.lifecycle.ChannelRequest(
-                com.walpro.autobuilder.core.lifecycle.SignalType.of("REPETITION_DETECTED"),
+        service.saveSubgoalRequests("sub-1", List.of(new com.walpro.autobuilder.run.ChannelRequest(
+                com.walpro.autobuilder.run.SignalType.of("REPETITION_DETECTED"),
                 3.0, "test", "sub-1", 2, null, Map.of())));
         service.saveCriteriaFailStreak("sub-1", Map.of(1, 4));
 

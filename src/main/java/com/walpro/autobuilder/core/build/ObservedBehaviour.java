@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 
+import com.walpro.autobuilder.run.build.TestRunReport;
 /**
  * T4-CQ: what the project's code was OBSERVED to return when a test asserted something else --
  * {@code expected: <CLASS> but was: <FILE>} -- kept for the run and shown to every evolution prompt.

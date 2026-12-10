@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.build;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +17,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.build.BuildResult;
 /**
  * T4-CY: the loop observing its own running output mid-run.
  *
@@ -123,7 +124,7 @@ class BehaviouralSelfCheckTest {
         // The loop compiles every cycle; consulting that result costs nothing and avoids a
         // `mvn package` certain to fail. Run 2026-07-28_21-39-59 spent all four of its
         // observations exactly that way and saw nothing all run.
-        var outcome = mock(com.walpro.autobuilder.core.build.BuildOutcome.class);
+        var outcome = mock(com.walpro.autobuilder.run.build.BuildOutcome.class);
         when(outcome.result()).thenReturn(BuildResult.COMPILE_ERROR);
         CycleContextData broken = CycleContextData.builder()
                 .cycleName("cycle-1").buildOutcome(outcome).build();
@@ -138,9 +139,9 @@ class BehaviouralSelfCheckTest {
         // rolled back, while the merged tree compiled at the end of every cycle. The check read
         // the candidate's probe and skipped four looks in a row. The probe describes a tree that
         // was rolled back; the post-merge build describes the one on disk.
-        var failedCandidate = mock(com.walpro.autobuilder.core.build.BuildOutcome.class);
+        var failedCandidate = mock(com.walpro.autobuilder.run.build.BuildOutcome.class);
         when(failedCandidate.result()).thenReturn(BuildResult.COMPILE_ERROR);
-        var mergedTree = mock(com.walpro.autobuilder.core.build.BuildOutcome.class);
+        var mergedTree = mock(com.walpro.autobuilder.run.build.BuildOutcome.class);
         when(mergedTree.result()).thenReturn(BuildResult.COMPILE_OK);
         CycleContextData ctx = CycleContextData.builder().cycleName("cycle-1")
                 .lastProbeOutcome(failedCandidate).buildOutcome(mergedTree).build();
@@ -159,7 +160,7 @@ class BehaviouralSelfCheckTest {
         // A skip that spent no time must leave the check ready to look on the NEXT cycle, otherwise
         // the interval is spent waiting rather than observing.
         check.setIntervalCycles(4);
-        var outcome = mock(com.walpro.autobuilder.core.build.BuildOutcome.class);
+        var outcome = mock(com.walpro.autobuilder.run.build.BuildOutcome.class);
         when(outcome.result()).thenReturn(BuildResult.COMPILE_ERROR);
         CycleContextData broken = CycleContextData.builder()
                 .cycleName("cycle-broken").buildOutcome(outcome).build();

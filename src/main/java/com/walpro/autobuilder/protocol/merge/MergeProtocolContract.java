@@ -2,8 +2,8 @@ package com.walpro.autobuilder.protocol.merge;
 
 import java.util.List;
 
-import com.walpro.autobuilder.agent.merge.model.FileVariant;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.merge.FileVariant;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.protocol.core.ProblemContextPromptBlocks;
 
 public class MergeProtocolContract {

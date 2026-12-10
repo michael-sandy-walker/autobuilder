@@ -1,16 +1,16 @@
 package com.walpro.autobuilder.capability.adapter;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion;
 import com.walpro.autobuilder.core.build.BootGate;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeService.ProbeResult;
 import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.build.PackageGate;
 import com.walpro.autobuilder.core.build.TestRunGate;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactReference;
@@ -38,6 +38,7 @@ import java.util.UUID;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import com.walpro.autobuilder.run.build.CandidateSuite;
 /** Records a legacy evaluation only when its input can be tied to the captured candidate. */
 @Slf4j
 @Component
@@ -258,7 +259,7 @@ public class LegacyEvaluationObserver {
 
     public record OriginatingGateObservation(String gate, GateStatus status, String blocker,
                                              Map<String, String> inputs, BootMeasurement boot,
-                                             TestRunGate.CandidateSuite suite) {
+                                             CandidateSuite suite) {
         public OriginatingGateObservation(String gate, GateStatus status, String blocker) {
             this(gate, status, blocker, Map.of(), null, null);
         }

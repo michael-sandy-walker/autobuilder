@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.protocol.evaluation;
 
 import com.walpro.autobuilder.goal.CriteriaBinding;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

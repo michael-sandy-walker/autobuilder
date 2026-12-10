@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.protocol.coverage;
 
-import com.walpro.autobuilder.analysis.coverage.SeedCoverageReadout;
+import com.walpro.autobuilder.run.analysis.SeedCoverageReadout;
 
 import java.util.List;
 

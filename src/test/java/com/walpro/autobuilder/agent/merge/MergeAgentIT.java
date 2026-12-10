@@ -1,11 +1,11 @@
 package com.walpro.autobuilder.agent.merge;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.agent.merge.model.FileVariant;
+import com.walpro.autobuilder.run.merge.FileVariant;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
@@ -57,8 +57,8 @@ class MergeAgentIT {
         BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, classifierAgent, fileService, com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
         org.mockito.Mockito.when(buildExecutor.isEnabled()).thenReturn(true);
         org.mockito.Mockito.when(buildExecutor.executeIn(anyString(), anyString(), org.mockito.ArgumentMatchers.isNull()))
-                .thenAnswer(call -> new com.walpro.autobuilder.core.build.BuildOutcome(
-                        com.walpro.autobuilder.core.build.BuildResult.COMPILE_OK, "", 1L, "compile", call.getArgument(1)));
+                .thenAnswer(call -> new com.walpro.autobuilder.run.build.BuildOutcome(
+                        com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK, "", 1L, "compile", call.getArgument(1)));
         MergeAgent agent = StagedMergeFixture.agent(fileService, snapshotService, mergeProcessor, buildExecutor,
                 goalPlannerService, mergeActionRegistrar, journal);
 
@@ -74,7 +74,7 @@ class MergeAgentIT {
                 .currentSubGoalId("goal-1")
                 .build()
                 .withMergeTrace(new MergeTrace(new ArrayList<>(), new HashMap<>(), new HashMap<>()))
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 1.0, 0.0, "test"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("merge", 1.0, 0.0, "test"));
 
         when(mergeProcessor.synthesize(
                 eq("a.txt"),

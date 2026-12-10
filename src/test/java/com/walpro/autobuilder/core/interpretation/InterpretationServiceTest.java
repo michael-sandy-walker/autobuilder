@@ -2,10 +2,10 @@ package com.walpro.autobuilder.core.interpretation;
 
 import com.walpro.autobuilder.agent.interpretation.InterpretationAgent;
 import com.walpro.autobuilder.agent.interpretation.model.InterpretationOutcome;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.ChannelRequest;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.graph.interpretation.InterpretationActionRegistrar;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -107,12 +107,12 @@ class InterpretationServiceTest {
     void interpret_T2CZ_rewritesSummary_whenLastRollbackPresent_andLlmClaimsHealthy() {
         // T2-CZ: when the previous cycle rolled back AND the LLM still produces healthy-progress
         // language, InterpretationService must rewrite the summary to surface the rollback.
-        com.walpro.autobuilder.core.merge.RolledBackReport rb =
-                new com.walpro.autobuilder.core.merge.RolledBackReport(
+        com.walpro.autobuilder.run.merge.RolledBackReport rb =
+                new com.walpro.autobuilder.run.merge.RolledBackReport(
                         "cycle-pre",
                         List.of("Foo.java"),
                         "cannot find symbol",
-                        com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL);
+                        com.walpro.autobuilder.run.build.BuildErrorKind.CANNOT_FIND_SYMBOL);
 
         CycleContextData ctx = CycleContextData.builder()
                 .currentGoalId("goal-cz")
@@ -135,10 +135,10 @@ class InterpretationServiceTest {
 
     @Test
     void interpret_T2CZ_noRewrite_whenSummaryAlreadyMentionsRollback() {
-        com.walpro.autobuilder.core.merge.RolledBackReport rb =
-                new com.walpro.autobuilder.core.merge.RolledBackReport(
+        com.walpro.autobuilder.run.merge.RolledBackReport rb =
+                new com.walpro.autobuilder.run.merge.RolledBackReport(
                         "cycle-pre", List.of("Foo.java"), "x",
-                        com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind.UNKNOWN);
+                        com.walpro.autobuilder.run.build.BuildErrorKind.UNKNOWN);
 
         CycleContextData ctx = CycleContextData.builder()
                 .currentGoalId("goal-cz")

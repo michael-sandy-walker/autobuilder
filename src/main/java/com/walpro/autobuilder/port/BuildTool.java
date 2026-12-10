@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.port;
 
-import com.walpro.autobuilder.core.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildOutcome;
 
 /** T4-MI: runs a build command in a tree and says how it ended; the process, its output and its timeout are its own. */
 public interface BuildTool {

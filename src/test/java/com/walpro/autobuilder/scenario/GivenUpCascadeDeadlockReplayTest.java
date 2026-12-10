@@ -27,15 +27,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.walpro.autobuilder.agent.planner.PlannerAgent;
 import com.walpro.autobuilder.agent.planner.PlannerHost;
-import com.walpro.autobuilder.agent.planner.model.PlannerOutcome;
+import com.walpro.autobuilder.run.evolution.PlannerOutcome;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalSimilarityService;
-import com.walpro.autobuilder.goal.GoalStatus;
-import com.walpro.autobuilder.goal.GoalType;
-import com.walpro.autobuilder.goal.AbandonedGoalCluster;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
+import com.walpro.autobuilder.run.goal.AbandonedGoalCluster;
 import com.walpro.autobuilder.goal.AbandonedGoalQueryService;
 import com.walpro.autobuilder.protocol.abandoned.RelatedAbandonedWorkBlock;
 import com.walpro.autobuilder.protocol.planner.PlannerProtocolContract;
@@ -181,7 +181,7 @@ class GivenUpCascadeDeadlockReplayTest {
             ctx = ctx.toBuilder()
                     .cycleName("cycle-" + i)
                     .build()
-                    .consumeRequest(com.walpro.autobuilder.core.lifecycle.BasicSignals.PLANNING_THROTTLED);
+                    .consumeRequest(com.walpro.autobuilder.run.BasicSignals.PLANNING_THROTTLED);
             ctx = planner.execute(ctx);
             reactivated = loansCluster.getStatus() == GoalStatus.ACTIVE;
         }

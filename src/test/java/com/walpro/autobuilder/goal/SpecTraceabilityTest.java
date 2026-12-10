@@ -9,6 +9,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalType;
 class SpecTraceabilityTest {
 
     private final SpecTraceability traceability = new SpecTraceability(new EndpointSurfaceQuery());

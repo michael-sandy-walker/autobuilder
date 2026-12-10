@@ -6,7 +6,7 @@ import com.walpro.autobuilder.core.build.DependencyApi;
 import com.walpro.autobuilder.core.build.ObservedBehaviour;
 import com.walpro.autobuilder.core.build.TestRunGate;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.client.PromptTokenBudget;
 import com.walpro.autobuilder.protocol.evolution.EvolutionProtocolContract;

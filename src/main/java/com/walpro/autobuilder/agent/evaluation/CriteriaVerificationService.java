@@ -8,7 +8,7 @@ import com.walpro.autobuilder.platform.StateHolder;
 import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
 import com.walpro.autobuilder.port.ChatResponse;
 import com.walpro.autobuilder.port.Message;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.graph.evaluation.CriterionResultEntity;
 import lombok.RequiredArgsConstructor;
@@ -903,7 +903,7 @@ public class CriteriaVerificationService {
     }
 
     private Boolean recordAnswerFromRuns(String criterion, String goalText) {
-        var report = testRunGate == null ? java.util.Optional.<com.walpro.autobuilder.core.build.TestRunReport>empty()
+        var report = testRunGate == null ? java.util.Optional.<com.walpro.autobuilder.run.build.TestRunReport>empty()
                 : testRunGate.freshReport();
         if (report.isPresent()) {
             Boolean tests = com.walpro.autobuilder.core.build.TestRunClaims.answer(criterion, report.get());

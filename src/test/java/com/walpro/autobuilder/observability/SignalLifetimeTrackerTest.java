@@ -1,9 +1,5 @@
 package com.walpro.autobuilder.observability;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
-import com.walpro.autobuilder.core.lifecycle.ParticipationWindow;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -12,6 +8,10 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.ParticipationWindow;
+import com.walpro.autobuilder.run.ChannelRequest;
+import com.walpro.autobuilder.run.SignalType;
+import com.walpro.autobuilder.run.BasicSignals;
 /**
  * T4-BO / T4-BZ-5: the two-snapshot lifetime attribution over the carriers. A request's
  * lifecycle ends "consumed" (gone from the pre-tick open map — the addressed mechanism acted)

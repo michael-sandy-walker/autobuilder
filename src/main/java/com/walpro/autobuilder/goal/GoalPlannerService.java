@@ -7,9 +7,9 @@ import com.walpro.autobuilder.analysis.coverage.CoverageRetrospectiveService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.SignalType;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphState;
@@ -29,6 +29,11 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
+import com.walpro.autobuilder.run.goal.GoalKind;
+import com.walpro.autobuilder.run.goal.GoalProgressApplicationResult;
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -1524,7 +1529,7 @@ public class GoalPlannerService {
      * {@link #saveSubgoalSignals}: caller pre-filters to scoped kinds; an empty list clears the
      * slot so a consumed request does not resurrect on restore.
      */
-    public void saveSubgoalRequests(String goalId, java.util.List<com.walpro.autobuilder.core.lifecycle.ChannelRequest> requests) {
+    public void saveSubgoalRequests(String goalId, java.util.List<com.walpro.autobuilder.run.ChannelRequest> requests) {
         GoalEntity goal = goalId != null ? goalMap.get(goalId) : null;
         if (goal == null) return;
         if (requests == null || requests.isEmpty()) {
@@ -1534,7 +1539,7 @@ public class GoalPlannerService {
             return;
         }
         Map<String, Map<String, Object>> serializable = new LinkedHashMap<>();
-        for (com.walpro.autobuilder.core.lifecycle.ChannelRequest r : requests) {
+        for (com.walpro.autobuilder.run.ChannelRequest r : requests) {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("urgency", r.urgency());
             entry.put("age", r.age());
@@ -1547,11 +1552,11 @@ public class GoalPlannerService {
     }
 
     /** T4-BZ-3 (I6): loads the persisted subgoal-scoped open requests; empty if none. */
-    public java.util.List<com.walpro.autobuilder.core.lifecycle.ChannelRequest> getSubgoalRequests(GoalEntity goal) {
+    public java.util.List<com.walpro.autobuilder.run.ChannelRequest> getSubgoalRequests(GoalEntity goal) {
         if (goal == null || goal.getMetadata() == null) return java.util.List.of();
         Object raw = goal.getMetadata().get("subgoalRequests");
         if (!(raw instanceof Map<?, ?> rawMap)) return java.util.List.of();
-        java.util.List<com.walpro.autobuilder.core.lifecycle.ChannelRequest> result = new java.util.ArrayList<>();
+        java.util.List<com.walpro.autobuilder.run.ChannelRequest> result = new java.util.ArrayList<>();
         for (Map.Entry<?, ?> entry : rawMap.entrySet()) {
             try {
                 String typeName = String.valueOf(entry.getKey());
@@ -1561,7 +1566,7 @@ public class GoalPlannerService {
                 Object rawSource = m.get("source");
                 String source = rawSource != null ? String.valueOf(rawSource) : "restored";
                 Integer validity = m.get("validForCycles") instanceof Number n ? n.intValue() : null;
-                result.add(new com.walpro.autobuilder.core.lifecycle.ChannelRequest(
+                result.add(new com.walpro.autobuilder.run.ChannelRequest(
                         SignalType.of(typeName), urgency, source, goal.getId(), age, validity, Map.of()));
             } catch (Exception e) {
                 log.warn("Failed to deserialize subgoal request entry '{}': {}", entry.getKey(), e.getMessage());
@@ -1710,7 +1715,7 @@ public class GoalPlannerService {
                 // backlog is empty because all work finished, not because dedup blocked injection.
                 // Exception: source "planInto-deduped" means T1-BK just fired; respect that guard.
                 if (root != null && allDirectChildrenTerminal()) {
-                    com.walpro.autobuilder.core.lifecycle.ChannelRequest replanRequest = currentCycleContext != null
+                    com.walpro.autobuilder.run.ChannelRequest replanRequest = currentCycleContext != null
                             ? currentCycleContext.peekRequest(BasicSignals.REPLAN_REQUESTED) : null;
                     boolean dedupBlockedThisCycle = replanRequest != null
                             && "planInto-deduped".equals(replanRequest.source());
@@ -1954,9 +1959,9 @@ public class GoalPlannerService {
             log.warn("planInto returned 0 injected subgoals — skipping autoCompleteRootIfSatisfied and raising REPLAN_REQUESTED");
             if (currentCycleContext != null) {
                 currentCycleContext = currentCycleContext.issueRequest(
-                        com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+                        com.walpro.autobuilder.run.ChannelRequest.of(
                                 BasicSignals.REPLAN_REQUESTED, 1.0, "planInto-deduped",
-                                com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.2)));
+                                com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.2)));
             }
         } else {
             autoCompleteRootIfSatisfied();
@@ -2086,7 +2091,7 @@ public class GoalPlannerService {
             boolean setAsCurrent,
             String parentId,
             String role,
-            GoalKindClassifier.GoalKind kind
+            GoalKind kind
     ) {
         GoalEntity parent = goalMap.get(parentId);
         if (parent == null) {
@@ -2265,7 +2270,7 @@ public class GoalPlannerService {
         String id = "goal-" + UUID.randomUUID();
         String parentId = g.getParentId() != null ? g.getParentId() : rootGoalId;
         addSubGoal(id, residueDescription, true, parentId, VERIFICATION_RESIDUE_ROLE,
-                GoalKindClassifier.GoalKind.EXECUTABLE);
+                GoalKind.EXECUTABLE);
         setAcceptanceCriteria(id, unmetCriteria);
         // Delegated, not merely subsumed: the journal links the original to the goal that now carries its criteria.
         transitionToSubsumed(g, "unmet verified criteria re-scoped into " + id, SubsumptionReason.COVERED,
@@ -2318,7 +2323,7 @@ public class GoalPlannerService {
             }
             String id = "goal-" + UUID.randomUUID();
             addSubGoal(id, description, childIds.isEmpty(), parentId, DIVIDED_CRITERION_ROLE,
-                    GoalKindClassifier.GoalKind.EXECUTABLE);
+                    GoalKind.EXECUTABLE);
             GoalEntity child = goalMap.get(id);
             if (child != null && origin != null) {
                 child.getMetadata().put(SUBGOAL_ORIGIN_KEY, origin);
@@ -2737,7 +2742,7 @@ public class GoalPlannerService {
             String parentId,
             boolean setFirstAsCurrent,
             String role,
-            GoalKindClassifier.GoalKind kind
+            GoalKind kind
     ) {
         List<String> sanitized = sanitizeProposedSubGoals(rawDescriptions);
         if (sanitized.isEmpty()) return List.of();
@@ -4266,9 +4271,9 @@ public class GoalPlannerService {
     void requestReplanForCoverage() {
         if (currentCycleContext != null) {
             currentCycleContext = currentCycleContext.issueRequest(
-                    com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+                    com.walpro.autobuilder.run.ChannelRequest.of(
                             BasicSignals.REPLAN_REQUESTED, 1.0, "coverage-retro",
-                            com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.2)));
+                            com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.2)));
         }
     }
 

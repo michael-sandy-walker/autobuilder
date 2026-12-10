@@ -6,9 +6,9 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
 
 class PlannerProtocolContractTest {
 
@@ -100,7 +100,7 @@ class PlannerProtocolContractTest {
         CycleContextData ctx = base()
                 .cumulativeStagnatingCycles(0)
                 .build();
-        ctx = ctx.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 0.75, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.75, 0.10)));
+        ctx = ctx.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 0.75, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.75, 0.10)));
         String prompt = PlannerProtocolContract.getUserPrompt(ctx);
         assertThat(prompt).contains("REPLAN_REQUESTED signal");
         assertThat(prompt).contains("Consider decomposing");
@@ -113,7 +113,7 @@ class PlannerProtocolContractTest {
         CycleContextData ctx = base()
                 .cumulativeStagnatingCycles(0)
                 .build();
-        ctx = ctx.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 0.30, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.30, 0.10)));
+        ctx = ctx.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 0.30, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.30, 0.10)));
         String prompt = PlannerProtocolContract.getUserPrompt(ctx);
         assertThat(prompt).doesNotContain("Consider decomposing");
     }
@@ -201,7 +201,7 @@ class PlannerProtocolContractTest {
 
     @Test
     void goalTree_buildFixTag_notDoubled_whenDescriptionAlreadyPrefixed() {
-        com.walpro.autobuilder.goal.GoalEntity plannerCreated = new com.walpro.autobuilder.goal.GoalEntity();
+        com.walpro.autobuilder.run.goal.GoalEntity plannerCreated = new com.walpro.autobuilder.run.goal.GoalEntity();
         plannerCreated.setId("g-prefixed");
         plannerCreated.setDescription("[BUILD_FIX] Create ErrorResponse.java with constructor");
         plannerCreated.setMetadata(new java.util.HashMap<>(java.util.Map.of(
@@ -218,7 +218,7 @@ class PlannerProtocolContractTest {
 
     @Test
     void goalTree_buildFixTag_added_whenDescriptionLacksPrefix() {
-        com.walpro.autobuilder.goal.GoalEntity injected = new com.walpro.autobuilder.goal.GoalEntity();
+        com.walpro.autobuilder.run.goal.GoalEntity injected = new com.walpro.autobuilder.run.goal.GoalEntity();
         injected.setId("g-injected");
         injected.setDescription("Fix compile error in BookService.java: cannot find symbol");
         injected.setMetadata(new java.util.HashMap<>(java.util.Map.of(

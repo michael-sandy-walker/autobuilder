@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.engine;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.client.PromptTokenBudget;
 import com.walpro.autobuilder.protocol.evaluation.EvaluationProtocolContract;
 import com.walpro.autobuilder.protocol.evolution.EvolutionProtocolContract;

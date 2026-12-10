@@ -1,9 +1,9 @@
 package com.walpro.autobuilder.core.build.inject;
 
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
+import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
+import com.walpro.autobuilder.run.CycleContextData;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
@@ -18,8 +18,9 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 /**
- * Resolves {@link Kind#MISSING_POM} by writing a MINIMAL {@code pom.xml} derived from the
+ * Resolves {@link BuildErrorKind#MISSING_POM} by writing a MINIMAL {@code pom.xml} derived from the
  * project's own sources. Triggered when sources exist but the target has no Maven descriptor yet —
  * a chicken-and-egg bootstrap the model rarely gets right in one shot.
  *
@@ -43,7 +44,7 @@ import java.util.regex.Pattern;
  *
  * <p><b>What it deliberately does NOT do:</b> add dependencies. It cannot know which artifacts the
  * imports need, and it does not have to — a missing package raises
- * {@link Kind#PACKAGE_DOES_NOT_EXIST}, which the discovery chain and {@code T4-DH}'s repository
+ * {@link BuildErrorKind#PACKAGE_DOES_NOT_EXIST}, which the discovery chain and {@code T4-DH}'s repository
  * interface already own. Bootstrapping creates a VALID build file; deciding what belongs in it is
  * a different question with a different authority.
  */
@@ -168,7 +169,7 @@ public class BootstrapPomResolver implements CompileFixResolver {
         // T4-AN-7: MISSING_POM and PACKAGE_DOES_NOT_EXIST both map to CONFIG_FIXABLE, so the
         // universal Category field can't distinguish "no pom" from "missing dependency" — this
         // within-CONFIG split is the one place a deterministic resolver still reads kind().
-        if (classification == null || classification.kind() != Kind.MISSING_POM) return Optional.empty();
+        if (classification == null || classification.kind() != BuildErrorKind.MISSING_POM) return Optional.empty();
 
         Map<String, String> sources = context != null ? context.previousOutput() : null;
         String basePackage = basePackageOf(sources);
@@ -185,7 +186,7 @@ public class BootstrapPomResolver implements CompileFixResolver {
                 + ", no dependencies — the sources decide those)";
         FileMutation mutation = new FileMutation(POM_PATH, pom);
         InjectorFixRecord record = new InjectorFixRecord(
-                "bootstrap-pom", Kind.MISSING_POM, "", List.of(POM_PATH), description);
+                "bootstrap-pom", BuildErrorKind.MISSING_POM, "", List.of(POM_PATH), description);
         log.info("CompileFixInjector: bootstrap-pom — {}", description);
         return Optional.of(new FixProposal(List.of(mutation), record));
     }

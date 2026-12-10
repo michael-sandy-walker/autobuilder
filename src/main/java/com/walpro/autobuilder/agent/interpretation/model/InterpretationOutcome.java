@@ -2,7 +2,7 @@ package com.walpro.autobuilder.agent.interpretation.model;
 
 import java.util.List;
 
-import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
+import com.walpro.autobuilder.run.ChannelRequest;
 
 public record InterpretationOutcome(
         String status,

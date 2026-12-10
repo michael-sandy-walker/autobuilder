@@ -135,22 +135,22 @@ class SymbolGroundingServiceTest {
         Files.writeString(outputDir.resolve("src/MemberController.java"),
                 "package com.example.library.controller; public class MemberController {}");
 
-        com.walpro.autobuilder.goal.GoalEntity g = new com.walpro.autobuilder.goal.GoalEntity(
+        com.walpro.autobuilder.run.goal.GoalEntity g = new com.walpro.autobuilder.run.goal.GoalEntity(
                 "goal-1", "Create MemberController [UNDEFINED] class", "subgoal",
-                com.walpro.autobuilder.goal.GoalType.SUBGOAL, null);
-        com.walpro.autobuilder.core.lifecycle.CycleContextData ctx =
-                com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+                com.walpro.autobuilder.run.goal.GoalType.SUBGOAL, null);
+        com.walpro.autobuilder.run.CycleContextData ctx =
+                com.walpro.autobuilder.run.CycleContextData.builder()
                         .cycleName("c-1")
                         .remainingGoals(java.util.List.of(g))
                         .build();
 
-        com.walpro.autobuilder.core.lifecycle.CycleContextData refreshed =
+        com.walpro.autobuilder.run.CycleContextData refreshed =
                 service.refreshGoalAnnotations(ctx);
 
         // Result is a different context with a different GoalEntity instance (clone).
         assertThat(refreshed).isNotSameAs(ctx);
         assertThat(refreshed.remainingGoals()).hasSize(1);
-        com.walpro.autobuilder.goal.GoalEntity refreshedGoal = refreshed.remainingGoals().get(0);
+        com.walpro.autobuilder.run.goal.GoalEntity refreshedGoal = refreshed.remainingGoals().get(0);
         assertThat(refreshedGoal).isNotSameAs(g);
         assertThat(refreshedGoal.getId()).isEqualTo("goal-1");
         assertThat(refreshedGoal.getDescription()).doesNotContain("[UNDEFINED]");
@@ -162,11 +162,11 @@ class SymbolGroundingServiceTest {
     void refreshGoalAnnotations_passesThroughWhenNothingChanges() {
         // Without any [UNDEFINED] markers, the entire context should be returned by reference —
         // no goal-list rebuilding, no allocation cost on the happy path.
-        com.walpro.autobuilder.goal.GoalEntity g = new com.walpro.autobuilder.goal.GoalEntity(
+        com.walpro.autobuilder.run.goal.GoalEntity g = new com.walpro.autobuilder.run.goal.GoalEntity(
                 "goal-1", "Create MemberController class", "subgoal",
-                com.walpro.autobuilder.goal.GoalType.SUBGOAL, null);
-        com.walpro.autobuilder.core.lifecycle.CycleContextData ctx =
-                com.walpro.autobuilder.core.lifecycle.CycleContextData.builder()
+                com.walpro.autobuilder.run.goal.GoalType.SUBGOAL, null);
+        com.walpro.autobuilder.run.CycleContextData ctx =
+                com.walpro.autobuilder.run.CycleContextData.builder()
                         .cycleName("c-1")
                         .remainingGoals(java.util.List.of(g))
                         .build();

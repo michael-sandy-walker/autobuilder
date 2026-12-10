@@ -3,9 +3,9 @@ package com.walpro.autobuilder.controller.goal;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.SignalReadout;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -116,9 +116,9 @@ public class GoalStateEventPublisher {
      * view waited for the next cycle end, and a root set before the first cycle showed nothing for
      * minutes. Without a cycle (a goal set by request) the signal strengths are empty, as they are then.
      */
-    /** The end of every cycle ({@link com.walpro.autobuilder.core.lifecycle.CycleEndedEvent}). */
+    /** The end of every cycle ({@link com.walpro.autobuilder.run.CycleEndedEvent}). */
     @org.springframework.context.event.EventListener
-    public void onCycleEnded(com.walpro.autobuilder.core.lifecycle.CycleEndedEvent event) {
+    public void onCycleEnded(com.walpro.autobuilder.run.CycleEndedEvent event) {
         publishCycleEnd(event.context());
     }
 

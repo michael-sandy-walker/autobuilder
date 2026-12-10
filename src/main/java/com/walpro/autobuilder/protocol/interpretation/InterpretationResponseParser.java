@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Locale;
 
 import com.walpro.autobuilder.agent.interpretation.model.InterpretationOutcome;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.ChannelRequest;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.ChannelRequest;
 
 public class InterpretationResponseParser implements com.walpro.autobuilder.port.ResponseParser<InterpretationOutcome> {
 

@@ -1,11 +1,11 @@
 package com.walpro.autobuilder.core.engine;
 
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
-import com.walpro.autobuilder.core.deliberation.DeliberationResult;
+import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.Test;
 
@@ -40,14 +40,14 @@ class AdaptiveExecutionStrategySignalSnapshotTest {
         ExecutionAgent evolutionAgent = new ExecutionAgent() {
             @Override public String name() { return "evolution-agent"; }
             @Override public String role() { return "evolution"; }
-            @Override public java.util.Set<com.walpro.autobuilder.core.lifecycle.SignalType> getSupportedSignals() {
+            @Override public java.util.Set<com.walpro.autobuilder.run.SignalType> getSupportedSignals() {
                 return java.util.Set.of(BasicSignals.ROLE_EVOLUTION);
             }
             @Override public double priority(CycleContextData ctx) { return 0.0; }
             @Override public CycleContextData execute(CycleContextData ctx) {
                 // If this ran BEFORE the snapshot was taken, the snapshot would see this
                 // extra signal too — assert it does not.
-                return ctx.grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("merge", 1.0, 0.1, "side-effect"));
+                return ctx.grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("merge", 1.0, 0.1, "side-effect"));
             }
         };
 
@@ -59,7 +59,7 @@ class AdaptiveExecutionStrategySignalSnapshotTest {
         CycleContextData ctx = CycleContextData.builder().build()
                 .withCurrentGoalId("1")
                 .withCurrentSubGoalId("2")
-                .grantWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of("evolution", 1.0, 0.1, "test"));
+                .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("evolution", 1.0, 0.1, "test"));
 
         engine.runCycle(ctx);
 

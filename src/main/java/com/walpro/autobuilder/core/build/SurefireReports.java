@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import com.walpro.autobuilder.run.build.TestRunReport;
 /**
  * T4-CQ: reads the test runner's per-class XML reports into a {@link TestRunReport}.
  *

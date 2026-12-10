@@ -1,13 +1,13 @@
 package com.walpro.autobuilder.protocol.evolution;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.FileMutation;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.Test;
@@ -47,7 +47,7 @@ class EvolutionProtocolContractTest {
     @Test
     void getUserPrompt_withDivergentAndRepetitionDetected_includesEscalatedBlock() {
         CycleContextData ctx = baseContext()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.05)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 1.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.05)));
 
         String prompt = EvolutionProtocolContract.getUserPrompt(ctx, null, true);
 
@@ -62,7 +62,7 @@ class EvolutionProtocolContractTest {
     @Test
     void getUserPrompt_withRepetitionOnly_includesRepetitionBlock() {
         CycleContextData ctx = baseContext()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.05)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 1.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.05)));
 
         String prompt = EvolutionProtocolContract.getUserPrompt(ctx, null, false);
 
@@ -78,7 +78,7 @@ class EvolutionProtocolContractTest {
     @Test
     void getUserPrompt_twoArgOverload_readsDivergenceRequestSignalFromContext() {
         CycleContextData ctx = baseContext()
-                .issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.10)));
+                .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.10)));
 
         String prompt = EvolutionProtocolContract.getUserPrompt(ctx, null);
 
@@ -549,8 +549,8 @@ class EvolutionProtocolContractTest {
                   return ResponseEntity.ok(book);
                 [ERROR] /src/main/java/com/example/LoanController.java:[24,28] books has private access in Book
                   this.books.add(b);""";
-        com.walpro.autobuilder.core.build.BuildOutcome probe = new com.walpro.autobuilder.core.build.BuildOutcome(
-                com.walpro.autobuilder.core.build.BuildResult.COMPILE_ERROR,
+        com.walpro.autobuilder.run.build.BuildOutcome probe = new com.walpro.autobuilder.run.build.BuildOutcome(
+                com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR,
                 stderr,
                 100L,
                 "mvn -q compile",
@@ -574,8 +574,8 @@ class EvolutionProtocolContractTest {
                 .doesNotContain("--- BUILD RESULT ---");
 
         // Probe COMPILE_OK: no block.
-        com.walpro.autobuilder.core.build.BuildOutcome okProbe = new com.walpro.autobuilder.core.build.BuildOutcome(
-                com.walpro.autobuilder.core.build.BuildResult.COMPILE_OK,
+        com.walpro.autobuilder.run.build.BuildOutcome okProbe = new com.walpro.autobuilder.run.build.BuildOutcome(
+                com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK,
                 "",
                 10L,
                 "mvn -q compile",

@@ -3,7 +3,7 @@ package com.walpro.autobuilder.core.checkpoint;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.platform.RunIdentityService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalTransitionLog;
@@ -219,7 +219,7 @@ class CheckpointServiceTest {
     void anOpenRootIsContinuable() {
         CheckpointRecord record = checkpoints.write(context("cycle-1", "snapshots/cycle-1")).orElseThrow();
 
-        assertThat(checkpoints.rootGoalStatusAt(record)).contains(com.walpro.autobuilder.goal.GoalStatus.ACTIVE);
+        assertThat(checkpoints.rootGoalStatusAt(record)).contains(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         assertThat(checkpoints.canContinueFrom(record)).isTrue();
     }
 
@@ -230,7 +230,7 @@ class CheckpointServiceTest {
                 com.walpro.autobuilder.goal.GoalTransition.Kind.CHANGED, "cycle-2", null);
         CheckpointRecord record = checkpoints.write(context("cycle-2", "snapshots/cycle-2")).orElseThrow();
 
-        assertThat(checkpoints.rootGoalStatusAt(record)).contains(com.walpro.autobuilder.goal.GoalStatus.COMPLETED);
+        assertThat(checkpoints.rootGoalStatusAt(record)).contains(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
         assertThat(checkpoints.canContinueFrom(record))
                 .as("it restores exactly as described — and then the next cycle reads a finished root and halts")
                 .isFalse();
@@ -467,9 +467,9 @@ class CheckpointServiceTest {
                 .withCriticalHeuristicStreaks(Map.of("StoreCoherenceHeuristic|Book", 2))
                 .withPersistentHeuristicWarnings(List.of("[StoreCoherenceHeuristic] (critical for 2 consecutive cycles)"))
                 // An open request specifically: the map keyed by a record is what broke before.
-                .withRequests(com.walpro.autobuilder.core.lifecycle.RequestChannel.empty()
-                        .issue(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
-                                com.walpro.autobuilder.core.lifecycle.BasicSignals.LOW_CONFIDENCE,
+                .withRequests(com.walpro.autobuilder.run.RequestChannel.empty()
+                        .issue(com.walpro.autobuilder.run.ChannelRequest.of(
+                                com.walpro.autobuilder.run.BasicSignals.LOW_CONFIDENCE,
                                 3.0, "evaluation", 7)));
         // context(...) creates the snapshot directory; the tree goes in after it exists.
         Files.writeString(tmp.resolve("snapshots/cycle-1/A.java"), "class A {}");
@@ -480,7 +480,7 @@ class CheckpointServiceTest {
         CycleContextData back = mapper.readValue(
                 Files.readString(tmp.resolve("checkpoints/cycle-1/" + CheckpointService.CONTEXT_FILE)),
                 CycleContextData.class);
-        assertThat(back.hasOpenRequest(com.walpro.autobuilder.core.lifecycle.BasicSignals.LOW_CONFIDENCE)).isTrue();
+        assertThat(back.hasOpenRequest(com.walpro.autobuilder.run.BasicSignals.LOW_CONFIDENCE)).isTrue();
         assertThat(fingerprints.contextDigest(back))
                 .as("a context that does not survive the round trip would restore as a different object")
                 .isEqualTo(record.fingerprint().context());

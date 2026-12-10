@@ -1,17 +1,17 @@
 package com.walpro.autobuilder.agent.evaluation;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.agent.evaluation.score.ScoringService;
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.analysis.heuristic.EvaluationHeuristic;
 import com.walpro.autobuilder.analysis.heuristic.HeuristicNegotiator;
 import com.walpro.autobuilder.analysis.heuristic.NegotiationResult;
-import com.walpro.autobuilder.analysis.problem.ProblemContext;
+import com.walpro.autobuilder.run.analysis.ProblemContext;
 import com.walpro.autobuilder.analysis.problem.ProblemDetector;
-import com.walpro.autobuilder.core.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.CompileProbeService;
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.mutation.RejectedProposalLedger;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
@@ -38,6 +38,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.evaluation.InterpretationResult;
 /**
  * T2-EY: exercised as a round trip through the agent rather than by seeding the ledger directly.
  *
@@ -102,7 +103,7 @@ class EvaluationAgentRepeatRefusalTest {
      */
     private void interpretationSays(MutationAcceptanceState state, GoalProgressState progress) {
         lenient().when(evaluationInterpreter.interpret(any(), anyDouble(), anyBoolean()))
-                .thenReturn(new EvaluationInterpreter.InterpretationResult(
+                .thenReturn(new InterpretationResult(
                         0.5, 0.5, 0.0, true, state, false, progress));
     }
 

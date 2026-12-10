@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import com.walpro.autobuilder.run.CycleContextData;
 /**
  * T4-I (root-scoped slice): the convergence brake — detects <i>activity without convergence</i>.
  *

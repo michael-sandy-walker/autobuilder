@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
 /**
  * Turns a gap something observed into work: a closure gate's refusal, the coverage review, a behavioural defect seen
  * mid-run, a missing entry point, a refuted closure claim. Drops paraphrases of given-up work, reopens a given-up gate

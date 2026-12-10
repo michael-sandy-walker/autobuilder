@@ -1,20 +1,20 @@
 package com.walpro.autobuilder.agent.evaluation;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
-import com.walpro.autobuilder.agent.evaluation.score.ScoringResult;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.ScoringResult;
 import com.walpro.autobuilder.agent.evaluation.score.ScoringService;
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.analysis.heuristic.ConfidenceLevel;
 import com.walpro.autobuilder.analysis.heuristic.HeuristicNegotiator;
 import com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion;
 import com.walpro.autobuilder.analysis.heuristic.NegotiationResult;
-import com.walpro.autobuilder.analysis.problem.ProblemContext;
+import com.walpro.autobuilder.run.analysis.ProblemContext;
 import com.walpro.autobuilder.analysis.problem.ProblemDetector;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
@@ -41,6 +41,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.evaluation.InterpretationResult;
 /**
  * T1-GA: does a SEMANTIC rejection relay its authored reasons to the next evolution prompt?
  *
@@ -116,7 +117,7 @@ class EvaluationAgentRejectionRelayTest {
         when(heuristicNegotiator.negotiate(any(), any(), any()))
                 .thenReturn(new NegotiationResult(overruled, List.of(critical), List.of(critical)));
         when(evaluationInterpreter.interpret(any(), any(), anyBoolean())).thenReturn(
-                new EvaluationInterpreter.InterpretationResult(
+                new InterpretationResult(
                         0.82, null, null, false, MutationAcceptanceState.REJECTED, false,
                         GoalProgressState.STAGNATING));
     }
@@ -166,7 +167,7 @@ class EvaluationAgentRejectionRelayTest {
             return new NegotiationResult(original, List.of(), List.of());
         });
         when(evaluationInterpreter.interpret(any(), any(), anyBoolean())).thenReturn(
-                new EvaluationInterpreter.InterpretationResult(
+                new InterpretationResult(
                         0.0, null, null, false, MutationAcceptanceState.REJECTED, false,
                         GoalProgressState.NOT_EVALUATED));
 

@@ -7,6 +7,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.build.TestRunReport;
 /** A claim about a test run, answered by the run -- and nothing wider. Wording from run 2026-09-26_14-44. */
 class TestRunClaimsTest {
 

@@ -1,14 +1,15 @@
 package com.walpro.autobuilder.protocol.build;
 
 import com.walpro.autobuilder.core.build.BuildErrorClassifier;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.merge.RolledBackReport;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.merge.RolledBackReport;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 /** T1-DX: tests for the shared {@link RolledBackPromptBlock} formatter. */
 class RolledBackPromptBlockTest {
 
@@ -29,7 +30,7 @@ class RolledBackPromptBlockTest {
                 "cycle-rb",
                 List.of("src/main/java/Foo.java", "src/main/java/Bar.java"),
                 "cannot find symbol: Foo",
-                BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL);
+                BuildErrorKind.CANNOT_FIND_SYMBOL);
         CycleContextData ctx = CycleContextData.builder().cycleName("c").lastRollback(observation).build();
 
         String block = RolledBackPromptBlock.render(ctx);
@@ -49,7 +50,7 @@ class RolledBackPromptBlockTest {
     @Test
     void render_emptyRestoredPaths_stillRendersHeaderAndCount() {
         RolledBackReport observation = new RolledBackReport(
-                "cycle-rb", List.of(), "no POM in this directory", BuildErrorClassifier.Kind.MISSING_POM);
+                "cycle-rb", List.of(), "no POM in this directory", BuildErrorKind.MISSING_POM);
         CycleContextData ctx = CycleContextData.builder().cycleName("c").lastRollback(observation).build();
 
         String block = RolledBackPromptBlock.render(ctx);

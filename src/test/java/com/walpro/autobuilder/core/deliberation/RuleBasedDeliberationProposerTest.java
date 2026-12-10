@@ -1,13 +1,15 @@
 package com.walpro.autobuilder.core.deliberation;
 
-import com.walpro.autobuilder.core.lifecycle.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.Signal;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.Signal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.DeliberationResult;
+import com.walpro.autobuilder.run.DeliberationMode;
 class RuleBasedDeliberationProposerTest {
 
     private RuleBasedDeliberationProposer proposer;
@@ -33,7 +35,7 @@ class RuleBasedDeliberationProposerTest {
         assertThat(result.mode()).isEqualTo(DeliberationMode.EVALUATE);
         assertThat(result.proposedWindows()).isNotEmpty();
 
-        com.walpro.autobuilder.core.lifecycle.ParticipationWindow evalSignal = result.proposedWindows().stream()
+        com.walpro.autobuilder.run.ParticipationWindow evalSignal = result.proposedWindows().stream()
                 .filter(w -> "evaluation".equals(w.role()))
                 .findFirst()
                 .orElse(null);
@@ -51,7 +53,7 @@ class RuleBasedDeliberationProposerTest {
                 .lastEvaluatedEvolutionFingerprint("fp-0")
                 .build();
         ctx = ctx.withUnmergedEvolutionWork(true);
-        ctx = ctx.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 0.75, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.75, 0.10)));
+        ctx = ctx.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 0.75, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.75, 0.10)));
 
         DeliberationResult result = proposer.propose(ctx);
 
@@ -70,7 +72,7 @@ class RuleBasedDeliberationProposerTest {
                 .lastEvaluatedEvolutionFingerprint("fp-0")
                 .build();
         ctx = ctx.withUnmergedEvolutionWork(true);
-        ctx = ctx.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 0.20, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.20, 0.10)));
+        ctx = ctx.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 0.20, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.20, 0.10)));
 
         DeliberationResult result = proposer.propose(ctx);
 
@@ -85,7 +87,7 @@ class RuleBasedDeliberationProposerTest {
         CycleContextData ctx = CycleContextData.builder()
                 .parentCycleName("prev-cycle")
                 .build();
-        ctx = ctx.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 2.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(2.0, 0.05)));
+        ctx = ctx.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 2.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(2.0, 0.05)));
 
         DeliberationResult result = proposer.propose(ctx);
 
@@ -103,7 +105,7 @@ class RuleBasedDeliberationProposerTest {
                 .lastEvolutionFingerprint("fp-1")
                 .lastEvaluatedEvolutionFingerprint("fp-1")
                 .build();
-        ctx = ctx.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 0.95, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(0.95, 0.05)));
+        ctx = ctx.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 0.95, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(0.95, 0.05)));
 
         DeliberationResult result = proposer.propose(ctx);
 
@@ -118,7 +120,7 @@ class RuleBasedDeliberationProposerTest {
                 .lastEvolutionFingerprint("fp-1")
                 .lastEvaluatedEvolutionFingerprint("fp-1")
                 .build();
-        ctx = ctx.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 1.9, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.9, 0.05)));
+        ctx = ctx.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 1.9, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.9, 0.05)));
 
         DeliberationResult result = proposer.propose(ctx);
 
@@ -136,7 +138,7 @@ class RuleBasedDeliberationProposerTest {
                 .lastEvolutionFingerprint("fp-1")
                 .lastEvaluatedEvolutionFingerprint("fp-1")
                 .build();
-        ctx = ctx.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.SCORE_PLATEAU, 1.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(1.0, 0.05)));
+        ctx = ctx.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.SCORE_PLATEAU, 1.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.05)));
 
         DeliberationResult result = proposer.propose(ctx);
 
@@ -153,7 +155,7 @@ class RuleBasedDeliberationProposerTest {
                 .lastEvolutionFingerprint("fp-1")
                 .lastEvaluatedEvolutionFingerprint("fp-1")
                 .build();
-        ctx = ctx.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.SCORE_PLATEAU, 3.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(3.0, 0.05)));
+        ctx = ctx.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.SCORE_PLATEAU, 3.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(3.0, 0.05)));
 
         DeliberationResult result = proposer.propose(ctx);
 
@@ -168,8 +170,8 @@ class RuleBasedDeliberationProposerTest {
         CycleContextData ctx = CycleContextData.builder()
                 .parentCycleName("prev-cycle")
                 .build();
-        ctx = ctx.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 2.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(2.0, 0.05)));
-        ctx = ctx.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.SCORE_PLATEAU, 3.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(3.0, 0.05)));
+        ctx = ctx.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 2.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(2.0, 0.05)));
+        ctx = ctx.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.SCORE_PLATEAU, 3.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(3.0, 0.05)));
 
         DeliberationResult result = proposer.propose(ctx);
 
@@ -204,7 +206,7 @@ class RuleBasedDeliberationProposerTest {
                 .parentCycleName("prev-cycle")
                 .stagnationCircuitBreakerActive(true)
                 .build();
-        ctx = ctx.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 2.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(2.0, 0.05)));
+        ctx = ctx.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 2.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(2.0, 0.05)));
 
         DeliberationResult result = proposer.propose(ctx);
 
@@ -219,7 +221,7 @@ class RuleBasedDeliberationProposerTest {
                 .parentCycleName("prev-cycle")
                 .stagnationCircuitBreakerActive(false)
                 .build();
-        ctx = ctx.issueRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 2.0, "test", com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(2.0, 0.05)));
+        ctx = ctx.issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 2.0, "test", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(2.0, 0.05)));
 
         DeliberationResult result = proposer.propose(ctx);
 

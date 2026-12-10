@@ -4,8 +4,8 @@ import com.walpro.autobuilder.graph.core.GraphActions;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.CycleContextData;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

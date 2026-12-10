@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.agent.evolution;
 
 import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import org.junit.jupiter.api.Test;
 

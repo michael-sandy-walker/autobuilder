@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
 @Service
 @RequiredArgsConstructor
 public class GoalSimilarityService {

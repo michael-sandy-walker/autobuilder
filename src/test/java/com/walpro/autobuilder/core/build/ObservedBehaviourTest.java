@@ -9,6 +9,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.build.TestRunReport;
 /**
  * T4-CQ: values the code was observed to return are kept for the run, and dropped once the code
  * they describe changes. Invented coordinates; the message shape is structdiff run 7's.

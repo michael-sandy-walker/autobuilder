@@ -9,6 +9,8 @@ import org.mockito.Mockito;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 class GoalPlannerServiceTerminalParentGuardTest {
 
     private GoalPlannerService service;

@@ -1,11 +1,11 @@
 package com.walpro.autobuilder.protocol.scope;
 
-import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
-import com.walpro.autobuilder.analysis.diff.model.ElementDescriptor;
-import com.walpro.autobuilder.analysis.diff.model.ElementType;
-import com.walpro.autobuilder.analysis.diff.model.StructuralDiffNode;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
+import com.walpro.autobuilder.run.analysis.ElementDescriptor;
+import com.walpro.autobuilder.run.analysis.ElementType;
+import com.walpro.autobuilder.run.analysis.StructuralDiffNode;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 
 import org.junit.jupiter.api.Test;
 

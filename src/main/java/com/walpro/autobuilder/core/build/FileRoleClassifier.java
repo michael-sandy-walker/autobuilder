@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import com.walpro.autobuilder.run.build.BuildErrorKind;
 /**
  * T4-AU: single source of truth for file-role questions ("is this a build descriptor?", "is this
  * a test source?", "is this generated output?"). All answers derive from the build-tool registry
@@ -57,12 +58,12 @@ public class FileRoleClassifier {
      * class carries no such requirement (caller keeps its own resolution — typically the file the
      * compiler itself named, which is more precise than any role-based guess).
      *
-     * <p>For {@link BuildErrorClassifier.Kind#MISSING_POM}: prefer a candidate carrying
+     * <p>For {@link BuildErrorKind#MISSING_POM}: prefer a candidate carrying
      * {@link FileRole#BUILD_DESCRIPTOR}; otherwise name the registry's primary descriptor so the
      * BUILD_FIX description still points at the right artefact even when the LLM never proposed
      * one (yaml insertion order makes the first {@code tool-detection} entry the primary).
      */
-    public String preferredRepairTarget(BuildErrorClassifier.Kind kind, List<String> candidates) {
+    public String preferredRepairTarget(BuildErrorKind kind, List<String> candidates) {
         if (kind == null) return null;
         return switch (kind) {
             case MISSING_POM -> firstCandidateWithRole(candidates, FileRole.BUILD_DESCRIPTOR, null)
@@ -77,9 +78,9 @@ public class FileRoleClassifier {
      * Source-shaped error kinds prefer a non-test {@link FileRole#SOURCE} candidate, then any
      * source candidate, then the first non-blank one; other kinds go straight to first non-blank.
      */
-    public String preferredFallbackTarget(BuildErrorClassifier.Kind kind, List<String> candidates) {
-        if (kind == BuildErrorClassifier.Kind.CANNOT_FIND_SYMBOL
-                || kind == BuildErrorClassifier.Kind.PACKAGE_DOES_NOT_EXIST) {
+    public String preferredFallbackTarget(BuildErrorKind kind, List<String> candidates) {
+        if (kind == BuildErrorKind.CANNOT_FIND_SYMBOL
+                || kind == BuildErrorKind.PACKAGE_DOES_NOT_EXIST) {
             return firstCandidateWithRole(candidates, FileRole.SOURCE, FileRole.TEST)
                     .or(() -> firstCandidateWithRole(candidates, FileRole.SOURCE, null))
                     .orElseGet(() -> firstNonBlank(candidates));

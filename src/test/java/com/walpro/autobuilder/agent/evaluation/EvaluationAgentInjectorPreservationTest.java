@@ -1,10 +1,10 @@
 package com.walpro.autobuilder.agent.evaluation;
 
-import com.walpro.autobuilder.agent.evolution.model.EvolutionOutcome;
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
-import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
+import com.walpro.autobuilder.run.evolution.FileMutation;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
+import com.walpro.autobuilder.run.CycleContextData;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -20,12 +20,12 @@ class EvaluationAgentInjectorPreservationTest {
     void anInjectorFixToAStagedFileIsWhatTheEvaluatorIsShown() {
         String path = "src/test/java/shop/GadgetTest.java";
         CycleContextData ctx = CycleContextData.builder()
-                .projectDiff(new com.walpro.autobuilder.analysis.diff.ProjectDiffResult(null,
+                .projectDiff(new com.walpro.autobuilder.run.analysis.ProjectDiffResult(null,
                         java.util.Map.of(path, "g.getKind();"), java.util.Set.of()))
                 .build();
         var fix = new com.walpro.autobuilder.core.build.inject.FixProposal(
                 List.of(new FileMutation(path, "g.kind();")),
-                new InjectorFixRecord("declared-accessor:getKind", Kind.CANNOT_FIND_SYMBOL, "getKind", List.of(path), "rewrote"));
+                new InjectorFixRecord("declared-accessor:getKind", BuildErrorKind.CANNOT_FIND_SYMBOL, "getKind", List.of(path), "rewrote"));
 
         CycleContextData after = EvaluationAgent.withInjectedFilesInDiff(ctx, List.of(fix));
 

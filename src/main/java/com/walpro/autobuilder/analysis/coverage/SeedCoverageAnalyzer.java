@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.analysis.coverage;
 
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.SeedRequirements;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.analysis.SeedCoverageReadout;
 /**
  * T4-DA: compares the seed against the WHOLE current plan — every subgoal regardless of status,
  * plus every acceptance criterion — and reports which parts of the specification the plan does
@@ -155,7 +156,7 @@ public class SeedCoverageAnalyzer {
      * rest of the project's life while looking healthy in the log. Caught on the first field
      * firing, which printed {@code 0 unclaimed} against a tree holding only the root.
      * <p>
-     * Keyed on the description rather than on {@link com.walpro.autobuilder.goal.GoalType} because
+     * Keyed on the description rather than on {@link com.walpro.autobuilder.run.goal.GoalType} because
      * the property that matters is restating the specification, not sitting at the top of the
      * tree: a resumed run's adopted root, or a work item pasted from the spec, has the same effect.
      */

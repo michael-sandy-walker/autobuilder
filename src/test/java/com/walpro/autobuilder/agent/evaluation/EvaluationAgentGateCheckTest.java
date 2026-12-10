@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.agent.evaluation;
 
-import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
+import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.agent.evaluation.score.ScoringService;
 import com.walpro.autobuilder.analysis.heuristic.HeuristicNegotiator;
 import com.walpro.autobuilder.analysis.problem.ProblemDetector;
@@ -8,12 +8,12 @@ import com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion;
 import com.walpro.autobuilder.analysis.heuristic.NegotiationResult;
 import com.walpro.autobuilder.core.build.BlockerTypes;
 import com.walpro.autobuilder.core.build.BootGate;
-import com.walpro.autobuilder.core.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeService;
 import com.walpro.autobuilder.core.build.PackageGate;
 import com.walpro.autobuilder.core.build.TestRunGate;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
@@ -215,7 +215,7 @@ class EvaluationAgentGateCheckTest {
     void bootGate_usesRootSpecText_andFlipsOnPass() {
         when(goalPlannerService.getGoalMetadataString("goal-boot", BlockerTypes.ORIGINATING_GATE_KEY))
                 .thenReturn(BlockerTypes.GATE_BOOT);
-        var root = new com.walpro.autobuilder.goal.GoalEntity();
+        var root = new com.walpro.autobuilder.run.goal.GoalEntity();
         root.setDescription("Evolve the app; expose GET /books");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
         { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
@@ -256,7 +256,7 @@ class EvaluationAgentGateCheckTest {
     void gateThrowing_fallsBackToTheNegotiatedOutcome() {
         when(goalPlannerService.getGoalMetadataString("goal-test", BlockerTypes.ORIGINATING_GATE_KEY))
                 .thenReturn(BlockerTypes.GATE_TEST);
-        var root = new com.walpro.autobuilder.goal.GoalEntity();
+        var root = new com.walpro.autobuilder.run.goal.GoalEntity();
         root.setDescription("plain spec");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
         { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }

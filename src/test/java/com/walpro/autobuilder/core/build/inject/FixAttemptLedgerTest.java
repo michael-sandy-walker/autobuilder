@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.core.build.inject;
 
-import com.walpro.autobuilder.agent.evolution.model.FileMutation;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
-import com.walpro.autobuilder.core.build.BuildResult;
+import com.walpro.autobuilder.run.evolution.FileMutation;
+import com.walpro.autobuilder.run.build.BuildErrorKind;
+import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -24,6 +24,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.walpro.autobuilder.run.build.InjectorFixRecord;
 class FixAttemptLedgerTest {
 
     @TempDir Path tempDir;
@@ -258,7 +259,7 @@ class FixAttemptLedgerTest {
         return new FixProposal(
                 List.of(new FileMutation("src/main/java/" + token + ".java",
                         "public interface " + token + " { /* derived v" + version + " */ }")),
-                new InjectorFixRecord("skeleton-repository", Kind.CANNOT_FIND_SYMBOL, token,
+                new InjectorFixRecord("skeleton-repository", BuildErrorKind.CANNOT_FIND_SYMBOL, token,
                         List.of("src/main/java/" + token + ".java"), "skeleton for " + token));
     }
 
@@ -357,19 +358,19 @@ class FixAttemptLedgerTest {
         for (String p : paths) mutations.add(new FileMutation(p, "stable-content for " + p));
         return new FixProposal(
                 mutations,
-                new InjectorFixRecord(rule, Kind.CANNOT_FIND_SYMBOL, token, paths, rule + " fix"));
+                new InjectorFixRecord(rule, BuildErrorKind.CANNOT_FIND_SYMBOL, token, paths, rule + " fix"));
     }
 
     private static FixProposal bootstrapPomProposal() {
         return new FixProposal(
                 List.of(new FileMutation("pom.xml", "<project><!-- bootstrapped --></project>")),
-                new InjectorFixRecord("bootstrap-pom", Kind.MISSING_POM, "",
+                new InjectorFixRecord("bootstrap-pom", BuildErrorKind.MISSING_POM, "",
                         List.of("pom.xml"), "Bootstrapped pom.xml"));
     }
 
     private static FixProposal proposalWithContent(String rule, String token, String path, String content) {
         return new FixProposal(
                 List.of(new FileMutation(path, content)),
-                new InjectorFixRecord(rule, Kind.CANNOT_FIND_SYMBOL, token, List.of(path), rule + " fix"));
+                new InjectorFixRecord(rule, BuildErrorKind.CANNOT_FIND_SYMBOL, token, List.of(path), rule + " fix"));
     }
 }

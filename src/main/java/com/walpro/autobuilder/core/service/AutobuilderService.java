@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
 
 import com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap;
-import com.walpro.autobuilder.core.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.core.lifecycle.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -24,9 +24,9 @@ import com.walpro.autobuilder.core.init.StartModeService;
 import com.walpro.autobuilder.core.init.SystemResetConfig;
 import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
 import com.walpro.autobuilder.goal.CoverageReviewResult;
-import com.walpro.autobuilder.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 
@@ -38,6 +38,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.walpro.autobuilder.platform.FileService;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.CycleResultState;
+import com.walpro.autobuilder.run.SignalType;
+import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.ChannelRequest;
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -601,7 +606,7 @@ public class AutobuilderService implements CheckpointableState {
      * names grant/refresh instead of writing the stored signal map. Same locking/no-context
      * contract as {@link #injectSignal}.
      */
-    public boolean injectWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow window) {
+    public boolean injectWindow(com.walpro.autobuilder.run.ParticipationWindow window) {
         if (window == null) return true;
         return atCycleBoundary(() -> {
             if (context == null) {
@@ -671,7 +676,7 @@ public class AutobuilderService implements CheckpointableState {
             // DELETE keeps working for every family during the migration. T4-BZ-4: a ROLE_*
             // name additionally revokes the participation window (all carriers clear).
             context = context.consumeRequest(type);
-            String role = com.walpro.autobuilder.core.lifecycle.BasicSignals.roleNameFor(type);
+            String role = com.walpro.autobuilder.run.BasicSignals.roleNameFor(type);
             if (role != null) {
                 context = context.revokeWindow(role);
             }
@@ -2021,7 +2026,7 @@ public class AutobuilderService implements CheckpointableState {
      */
     CycleContextData promoteOnNoDiffOrRefuse(CycleContextData context) {
     if (context.hasStrongRequest(BasicSignals.EVOLUTION_NOOP, 0.5)) {
-        com.walpro.autobuilder.core.lifecycle.ChannelRequest noOpSignal =
+        com.walpro.autobuilder.run.ChannelRequest noOpSignal =
                 context.peekRequest(BasicSignals.EVOLUTION_NOOP);
         context = context.consumeRequest(BasicSignals.EVOLUTION_NOOP);
         String noOpSubGoalId = context.currentSubGoalId();
@@ -2082,7 +2087,7 @@ public class AutobuilderService implements CheckpointableState {
                 // paired with the status flip; calling applyGoalProgress(FULFILLED)
                 // directly skips the bank and leaves criteriaPassStatus empty.
                 goalPlannerService.transitionGoal(noOpSubGoalId,
-                        com.walpro.autobuilder.goal.GoalStatus.COMPLETED,
+                        com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
                         "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
                 context = context
                         .consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED)

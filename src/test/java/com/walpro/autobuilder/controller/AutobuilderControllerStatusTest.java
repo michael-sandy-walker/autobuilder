@@ -3,7 +3,7 @@ package com.walpro.autobuilder.controller;
 import com.walpro.autobuilder.capability.adapter.LegacyProjectKernel;
 import com.walpro.autobuilder.client.LlmUsageTracker;
 import com.walpro.autobuilder.platform.RunIdentityService;
-import com.walpro.autobuilder.core.lifecycle.CycleContextData;
+import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.service.AutobuilderService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

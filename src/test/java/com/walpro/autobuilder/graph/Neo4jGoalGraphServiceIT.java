@@ -270,4 +270,25 @@ class Neo4jGoalGraphServiceIT {
         List<String> limited = goalGraph.findAllDescriptions(1);
         assertThat(limited).hasSize(1);
     }
+
+    @Test
+    void theGoalKnowledgeReadsLeaveOutAnotherLineagesGoals() {
+        // T4-MK: the reads that feed abandoned-goal and similarity decisions are LINEAGE-scoped; a goal another project
+        // (another lineage) wrote into the same graph must not reach this one's dedup or backtrace.
+        goalGraph.purgeAll();
+        goalGraph.save(new GoalEntity("ours", "Parse ledger entries", "planner", GoalType.SUBGOAL,
+                GoalStatus.GIVEN_UP, null, null, Map.of()));
+        try (Session s = driver.session()) {
+            s.run("""
+                    CREATE (:Goal {id:'theirs', description:'Render the screensaver', status:'GIVEN_UP',
+                                   type:'SUBGOAL', role:'planner', lineageId:'lineage-another-project', runId:'run-x'})
+                    """).consume();
+        }
+
+        assertThat(goalGraph.findAll()).extracting(GoalEntity::getId).containsExactly("ours");
+        assertThat(goalGraph.findDescriptionsByStatus(GoalStatus.GIVEN_UP.name(), 200)).containsExactly("Parse ledger entries");
+        goalGraph.save(new GoalEntity("ours-active", "Report the balance", "planner", GoalType.SUBGOAL,
+                GoalStatus.ACTIVE, null, null, Map.of()));
+        assertThat(goalGraph.findAllDescriptions(200)).containsExactly("Report the balance");
+    }
 }

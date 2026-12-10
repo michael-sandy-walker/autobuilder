@@ -53,6 +53,13 @@ def journal(project):
         if fulfillment:
             for field in ("satisfiedCriteria", "assessmentIds", "completionEvidence"):
                 fulfillment[field].sort(key=lambda value: json.dumps(value, sort_keys=True))
+        # Two more sets, journaled since the 2026-12-06 baseline (capability grants, verified publications).
+        grant = event["payload"].get("grant")
+        if grant:
+            grant["scope"]["resources"].sort(key=lambda value: json.dumps(value, sort_keys=True))
+        verification = event["payload"].get("verification")
+        if isinstance(verification, dict) and "verifiedArtifacts" in verification:
+            verification["verifiedArtifacts"].sort(key=lambda value: json.dumps(value, sort_keys=True))
     return events
 
 

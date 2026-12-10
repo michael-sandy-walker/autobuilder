@@ -1,0 +1,101 @@
+{
+  "initialA": {
+    "projectId": "16fed2ce-4be9-33eb-98ca-c7b5d99f4682",
+    "revision": 369,
+    "journalSha256": "5c36f3cf7e6c91d4f418963ed64a9229c4670aaaf3508b3873516dbeff8684fd",
+    "verifiedPublications": 19,
+    "sources": {
+      "output/pom.xml": "03ab550809be14fc4858dfe7f79f569ed46ffbcd4404636dd5d6215a58f456a7",
+      "output/src/main/java/com/example/library/domain/Book.java": "9d3f7a613d3d0fc631135b56ed000a6b218ff0b871281be23d1d870364e99352",
+      "output/src/main/java/com/example/library/domain/LibraryApplication.java": "f805b2e393a0dc675b209893f168f09a08abbc8428138ae5f951b926cba3123d",
+      "output/src/main/java/com/example/library/domain/Loan.java": "b2d745214c56ed116064cd6552e1a2ec1e2f6b9c1b5df09036380ce85cd70946",
+      "output/src/main/java/com/example/library/domain/Member.java": "316a38889a6e21daebd151132701ab14ff9acd8a85e5549866fc2528d77e4789",
+      "output/src/main/java/com/example/library/domain/controller/BookController.java": "6f47e1e6a6597b83503c23aa55ebc2bd201bf9e42f2f12ce959e05e939993e16",
+      "output/src/main/java/com/example/library/domain/controller/LoanController.java": "45e493a09aab3f69185f7afad023dfe43bc767689fb1d1ec27bc4c785998c39b",
+      "output/src/main/java/com/example/library/domain/controller/MemberController.java": "6ed0c7e0cf12965a1a63efe9dcddcbf97d5a84f2ed3f1e082df9fa54de2ca406",
+      "output/src/main/java/com/example/library/domain/repository/BookRepository.java": "c3d3e3e466c23f4a0968d1d1ff26ce6b9f4858857b82c5aadf5d3c0898c66c37",
+      "output/src/main/java/com/example/library/domain/repository/LoanRepository.java": "5951ccc8740ab5170b0bc256a05d8a117051b54b7860a38c72b1c7d91a96ef1e",
+      "output/src/main/java/com/example/library/domain/repository/MemberRepository.java": "724b835637b0c65eed85c01a9a9390b77f2c70d2e441c1b49ef7538cc320bdbb",
+      "output/src/main/java/com/example/library/domain/service/BookService.java": "3cbace46e6e073a32886a62b95fcdbada1e260749e118cc3cbe75ba956f21cd6",
+      "output/src/main/java/com/example/library/domain/service/LoanService.java": "41e12b8c3b229e8ea91c4ad294e19f8bc0ce47e2ede2d2a4352405ae71b4fa46",
+      "output/src/main/java/com/example/library/domain/service/MemberService.java": "a2598f90578d47593333dc9eae359b262e6c29d8ad16b453708930cbca712230",
+      "output/src/main/java/com/example/library/domain/web/ApiExceptionHandler.java": "501ad2960e86caf9f3aaf433309469146cb299358b2d30e4067be5a896beda79"
+    }
+  },
+  "firstA": {
+    "projectId": "16fed2ce-4be9-33eb-98ca-c7b5d99f4682",
+    "revision": 372,
+    "journalSha256": "bf1be6cf0c9fe657b12116d2f0de3cb40b5d33822deeb47f0ec45f8c920faf3d",
+    "verifiedPublications": 19,
+    "sources": {
+      "output/pom.xml": "03ab550809be14fc4858dfe7f79f569ed46ffbcd4404636dd5d6215a58f456a7",
+      "output/src/main/java/com/example/library/domain/Book.java": "9d3f7a613d3d0fc631135b56ed000a6b218ff0b871281be23d1d870364e99352",
+      "output/src/main/java/com/example/library/domain/LibraryApplication.java": "f805b2e393a0dc675b209893f168f09a08abbc8428138ae5f951b926cba3123d",
+      "output/src/main/java/com/example/library/domain/Loan.java": "b2d745214c56ed116064cd6552e1a2ec1e2f6b9c1b5df09036380ce85cd70946",
+      "output/src/main/java/com/example/library/domain/Member.java": "316a38889a6e21daebd151132701ab14ff9acd8a85e5549866fc2528d77e4789",
+      "output/src/main/java/com/example/library/domain/controller/BookController.java": "6f47e1e6a6597b83503c23aa55ebc2bd201bf9e42f2f12ce959e05e939993e16",
+      "output/src/main/java/com/example/library/domain/controller/LoanController.java": "45e493a09aab3f69185f7afad023dfe43bc767689fb1d1ec27bc4c785998c39b",
+      "output/src/main/java/com/example/library/domain/controller/MemberController.java": "6ed0c7e0cf12965a1a63efe9dcddcbf97d5a84f2ed3f1e082df9fa54de2ca406",
+      "output/src/main/java/com/example/library/domain/repository/BookRepository.java": "c3d3e3e466c23f4a0968d1d1ff26ce6b9f4858857b82c5aadf5d3c0898c66c37",
+      "output/src/main/java/com/example/library/domain/repository/LoanRepository.java": "5951ccc8740ab5170b0bc256a05d8a117051b54b7860a38c72b1c7d91a96ef1e",
+      "output/src/main/java/com/example/library/domain/repository/MemberRepository.java": "724b835637b0c65eed85c01a9a9390b77f2c70d2e441c1b49ef7538cc320bdbb",
+      "output/src/main/java/com/example/library/domain/service/BookService.java": "3cbace46e6e073a32886a62b95fcdbada1e260749e118cc3cbe75ba956f21cd6",
+      "output/src/main/java/com/example/library/domain/service/LoanService.java": "41e12b8c3b229e8ea91c4ad294e19f8bc0ce47e2ede2d2a4352405ae71b4fa46",
+      "output/src/main/java/com/example/library/domain/service/MemberService.java": "a2598f90578d47593333dc9eae359b262e6c29d8ad16b453708930cbca712230",
+      "output/src/main/java/com/example/library/domain/web/ApiExceptionHandler.java": "501ad2960e86caf9f3aaf433309469146cb299358b2d30e4067be5a896beda79"
+    },
+    "lineageId": "lineage-4bf8e549-a5fa-4c14-bba7-fe79da56f410"
+  },
+  "firstB": {
+    "projectId": "e3b1bb0b-a061-3af4-8c20-dfb63bc1cd3e",
+    "revision": 2,
+    "journalSha256": "74d8de91322e35b795041bb72ae8918964f58cf0332b8adc403b5ddc4c76890e",
+    "verifiedPublications": 0,
+    "sources": {},
+    "lineageId": "lineage-94614e63-ede1-4cef-bdce-36703729910c"
+  },
+  "secondA": {
+    "projectId": "16fed2ce-4be9-33eb-98ca-c7b5d99f4682",
+    "revision": 375,
+    "journalSha256": "c69a4da18dc0ab5976965d866deda8177cdef6bdbd7ca5a62580050687d43fdd",
+    "verifiedPublications": 19,
+    "sources": {
+      "output/pom.xml": "03ab550809be14fc4858dfe7f79f569ed46ffbcd4404636dd5d6215a58f456a7",
+      "output/src/main/java/com/example/library/domain/Book.java": "9d3f7a613d3d0fc631135b56ed000a6b218ff0b871281be23d1d870364e99352",
+      "output/src/main/java/com/example/library/domain/LibraryApplication.java": "f805b2e393a0dc675b209893f168f09a08abbc8428138ae5f951b926cba3123d",
+      "output/src/main/java/com/example/library/domain/Loan.java": "b2d745214c56ed116064cd6552e1a2ec1e2f6b9c1b5df09036380ce85cd70946",
+      "output/src/main/java/com/example/library/domain/Member.java": "316a38889a6e21daebd151132701ab14ff9acd8a85e5549866fc2528d77e4789",
+      "output/src/main/java/com/example/library/domain/controller/BookController.java": "6f47e1e6a6597b83503c23aa55ebc2bd201bf9e42f2f12ce959e05e939993e16",
+      "output/src/main/java/com/example/library/domain/controller/LoanController.java": "45e493a09aab3f69185f7afad023dfe43bc767689fb1d1ec27bc4c785998c39b",
+      "output/src/main/java/com/example/library/domain/controller/MemberController.java": "6ed0c7e0cf12965a1a63efe9dcddcbf97d5a84f2ed3f1e082df9fa54de2ca406",
+      "output/src/main/java/com/example/library/domain/repository/BookRepository.java": "c3d3e3e466c23f4a0968d1d1ff26ce6b9f4858857b82c5aadf5d3c0898c66c37",
+      "output/src/main/java/com/example/library/domain/repository/LoanRepository.java": "5951ccc8740ab5170b0bc256a05d8a117051b54b7860a38c72b1c7d91a96ef1e",
+      "output/src/main/java/com/example/library/domain/repository/MemberRepository.java": "724b835637b0c65eed85c01a9a9390b77f2c70d2e441c1b49ef7538cc320bdbb",
+      "output/src/main/java/com/example/library/domain/service/BookService.java": "3cbace46e6e073a32886a62b95fcdbada1e260749e118cc3cbe75ba956f21cd6",
+      "output/src/main/java/com/example/library/domain/service/LoanService.java": "41e12b8c3b229e8ea91c4ad294e19f8bc0ce47e2ede2d2a4352405ae71b4fa46",
+      "output/src/main/java/com/example/library/domain/service/MemberService.java": "a2598f90578d47593333dc9eae359b262e6c29d8ad16b453708930cbca712230",
+      "output/src/main/java/com/example/library/domain/web/ApiExceptionHandler.java": "501ad2960e86caf9f3aaf433309469146cb299358b2d30e4067be5a896beda79"
+    },
+    "lineageId": "lineage-4bf8e549-a5fa-4c14-bba7-fe79da56f410"
+  },
+  "aRunIds": [
+    "run-c1e3a40f-3893-495b-95ee-2b600f4ed911",
+    "run-78096885-9ab0-4c09-a683-34309c19c046"
+  ],
+  "aResumeRegroundings": [
+    3,
+    3
+  ],
+  "legacyImport": {
+    "projectId": "e3b1bb0b-a061-3af4-8c20-dfb63bc1cd3e",
+    "revision": 2,
+    "journalSha256": "14296f8119d53d7ea846e61a16f054b76b4e3c9797811c25f260798347a84233",
+    "verifiedPublications": 0,
+    "sources": {
+      "output/Legacy.txt": "9b796a5e3f63327698257ced1ac47f264e38d5991962f85c696f191f7ec03729"
+    },
+    "lineageId": "lineage-94614e63-ede1-4cef-bdce-36703729910c"
+  },
+  "graphUnattributed": {},
+  "runPortReleasedAfterEachVisit": true
+}

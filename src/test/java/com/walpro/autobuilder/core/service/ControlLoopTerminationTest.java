@@ -368,14 +368,10 @@ class ControlLoopTerminationTest {
         }));
         cycle.start();
         assertThat(inCycle.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
-        Thread stop = new Thread(() -> service.pause("user-pause"));
-        stop.start();
-
-        stop.join(300);
-        assertThat(stop.isAlive()).isTrue();
+        // T4-ML: the stop answers at once (it used to wait out the cycle) and halts the run when the cycle ends.
+        assertThat(service.pause("user-pause")).as("applied when the cycle ends, not now").isFalse();
         assertThat(service.haltReason()).isEmpty();
         release.countDown();
-        stop.join(5000);
         cycle.join(5000);
         assertThat(service.haltReason()).contains("user-pause");
     }

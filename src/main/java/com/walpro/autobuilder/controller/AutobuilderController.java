@@ -182,8 +182,6 @@ public class AutobuilderController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.walpro.autobuilder.goal.GoalPlannerService goalPlannerServiceForGoal;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.service.FileService fileServiceForGoal;
 
     /**
      * T4-CQ: give an adopted project a goal.
@@ -202,10 +200,6 @@ public class AutobuilderController {
      */
     @PostMapping(value = "/goal", consumes = org.springframework.http.MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<Map<String, Object>> setGoal(@RequestBody String goalText) {
-        if (goalPlannerServiceForGoal == null || fileServiceForGoal == null) {
-            return ResponseEntity.status(503).body(Map.of("ok", false,
-                    "message", "Goal setting is not available in this context."));
-        }
         String text = goalText == null ? "" : goalText.strip();
         if (text.isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("ok", false,
@@ -217,32 +211,14 @@ public class AutobuilderController {
             return ResponseEntity.status(409).body(Map.of("ok", false,
                     "message", "The project is being reverse-engineered; set its goal once that is done."));
         }
-        var existing = goalPlannerServiceForGoal.getRootGoal();
-        if (existing != null) {
-            return ResponseEntity.badRequest().body(Map.of("ok", false,
-                    "message", "This run already has a root goal (" + existing.getId()
-                            + "). Replacing what a run is pursuing is a different run, not an edit."));
-        }
-        String goalId = "goal-" + java.util.UUID.randomUUID();
         try {
-            fileServiceForGoal.ensureFolderExists("bootstrap");
-            // Written as given, not stripped: bootstrap/seed.obligations.txt is keyed to the seed's
-            // hash, so re-posting a target's own seed with its indentation trimmed moved the seed
-            // and silently dropped the operator's obligations (first adopted run, 2026-09-24).
-            fileServiceForGoal.writeFile("bootstrap/seed.txt", goalText);
-        } catch (java.io.IOException e) {
-            // The live goal still gets set: losing the durable copy costs a restart, not the run.
-            log.warn("T4-CQ: could not persist the goal to bootstrap/seed.txt: {}", e.getMessage());
+            String goalId = autobuilderService.setRootGoal(goalText);
+            return ResponseEntity.ok(Map.of("ok", true, "goalId", goalId,
+                    "message", "Root goal set and written to bootstrap/seed.txt. The loop picks it up on "
+                            + "its next cycle."));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         }
-        // The same bytes as the seed file, for the same reason: obligations are keyed to the hash
-        // of the root goal's text, and a stripped copy never matched (both adopted runs of
-        // 2026-09-24 read SEED_MOVED). A seed-driven run keeps its text as written, so this does too.
-        goalPlannerServiceForGoal.addInitialGoal(goalId, goalText, "operator");
-        autobuilderService.goalProvided();
-        log.warn("T4-CQ: root goal set by request on an adopted project — {}", goalId);
-        return ResponseEntity.ok(Map.of("ok", true, "goalId", goalId,
-                "message", "Root goal set and written to bootstrap/seed.txt. The loop picks it up on "
-                        + "its next cycle."));
     }
 
     /** T4-DQ: where the loop's state stands, as distinct from which point is newest on disk. */
@@ -368,15 +344,15 @@ public class AutobuilderController {
      */
     @PostMapping("/inputs")
     public ResponseEntity<?> bringInput(@RequestBody InputRequest r) {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
-        if (r.label() == null || r.dir() == null) return ResponseEntity.badRequest().body(Map.of("error", "an input needs a label and a dir"));
+        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
+        if (r.label() == null || r.dir() == null) return ResponseEntity.badRequest().body(Map.of("ok", false, "message", "an input needs a label and a dir"));
         try {
             return ResponseEntity.ok(autobuilderService.bringInput(projectInputService, new com.walpro.autobuilder.core.merge.ProjectInputService.Request(
                     r.label(), r.runId(), java.nio.file.Path.of(r.dir()), r.intent(), r.addedBy() == null ? "operator" : r.addedBy(), r.runs())));
         } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
@@ -390,13 +366,13 @@ public class AutobuilderController {
      */
     @PostMapping(value = "/inputs/words", consumes = org.springframework.http.MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<?> takeStatedInput(@RequestBody String text, @RequestParam(required = false) String by) {
-        if (statedInputService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+        if (statedInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(autobuilderService.takeStatedInput(statedInputService, text, by));
         } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
@@ -415,44 +391,44 @@ public class AutobuilderController {
     /** T4-EI: what a source can do, found by a model probing it; nothing in the project changes. Slow. */
     @PostMapping("/capability-imports")
     public ResponseEntity<?> discoverCapabilities(@RequestBody CapabilitySource r) {
-        if (capabilityImportService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
-        if (r.label() == null || r.dir() == null) return ResponseEntity.badRequest().body(Map.of("error", "a capability import needs a label and a dir"));
+        if (capabilityImportService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
+        if (r.label() == null || r.dir() == null) return ResponseEntity.badRequest().body(Map.of("ok", false, "message", "a capability import needs a label and a dir"));
         try {
             return ResponseEntity.ok(capabilityImportService.discover(r.label(), r.runId(), java.nio.file.Path.of(r.dir()),
                     r.addedBy() == null ? "operator" : r.addedBy()));
         } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
     @GetMapping("/capability-imports")
     public ResponseEntity<?> openCapabilityImports() {
-        if (capabilityImportService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+        if (capabilityImportService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(capabilityImportService.open());
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
     @GetMapping("/capability-imports/{id}")
     public ResponseEntity<?> capabilityImport(@PathVariable String id) {
-        if (capabilityImportService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+        if (capabilityImportService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(capabilityImportService.get(id));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
     /** T4-EI: the operator's choices; the answer previews what they bring in and what keeps them from being met. */
     @PostMapping("/capability-imports/{id}/choices")
     public ResponseEntity<?> chooseCapabilities(@PathVariable String id, @RequestBody List<CapabilityChoice> choices) {
-        if (capabilityImportService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+        if (capabilityImportService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             List<com.walpro.autobuilder.core.merge.CapabilityCut.Choice> made = choices.stream()
                     .map(c -> new com.walpro.autobuilder.core.merge.CapabilityCut.Choice(c.capability(),
@@ -460,9 +436,9 @@ public class AutobuilderController {
                     .toList();
             return ResponseEntity.ok(capabilityImportService.choose(id, made));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
@@ -473,7 +449,7 @@ public class AutobuilderController {
     @PostMapping("/capability-imports/{id}/import")
     public ResponseEntity<?> importCapabilities(@PathVariable String id) {
         if (capabilityImportService == null || projectInputService == null) {
-            return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+            return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         }
         try {
             var request = capabilityImportService.request(id);
@@ -481,9 +457,9 @@ public class AutobuilderController {
             capabilityImportService.landed(id, report.inputId());
             return ResponseEntity.ok(report);
         } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
@@ -502,16 +478,16 @@ public class AutobuilderController {
      */
     @PostMapping("/reverse-engineering")
     public ResponseEntity<?> reverseEngineer(@RequestBody ReverseEngineering r) {
-        if (reverseEngineeringService == null) return ResponseEntity.status(503).body(Map.of("error", "reverse engineering is not enabled in this context"));
-        if (r.dir() == null) return ResponseEntity.badRequest().body(Map.of("error", "reverse engineering needs a dir"));
+        if (reverseEngineeringService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "reverse engineering is not enabled in this context"));
+        if (r.dir() == null) return ResponseEntity.badRequest().body(Map.of("ok", false, "message", "reverse engineering needs a dir"));
         java.nio.file.Path work = r.work() != null ? java.nio.file.Path.of(r.work())
                 : java.nio.file.Path.of(fileBasePath, "meta", "reverse-engineering");
         try {
             return ResponseEntity.ok(reverseEngineeringService.reverseEngineer(java.nio.file.Path.of(r.dir()), work));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
@@ -521,8 +497,8 @@ public class AutobuilderController {
     /** T4-EK: reverse engineering of this run's own project, as a job; 409 while one runs. Follow it with GET. */
     @PostMapping("/reverse-engineering/job")
     public ResponseEntity<?> startReverseEngineering() {
-        if (reverseEngineeringJob == null) return ResponseEntity.status(503).body(Map.of("error", "reverse engineering is not enabled in this context"));
-        if (!reverseEngineeringJob.start()) return ResponseEntity.status(409).body(Map.of("error", "reverse engineering is already running"));
+        if (reverseEngineeringJob == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "reverse engineering is not enabled in this context"));
+        if (!reverseEngineeringJob.start()) return ResponseEntity.status(409).body(Map.of("ok", false, "message", "reverse engineering is already running"));
         return ResponseEntity.accepted().body(reverseEngineeringJob.state());
     }
 
@@ -532,7 +508,7 @@ public class AutobuilderController {
      */
     @PostMapping(value = "/reverse-engineering/confirm", consumes = org.springframework.http.MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<?> confirmReverseEngineering(@RequestBody String seed) {
-        if (reverseEngineeringJob == null) return ResponseEntity.status(503).body(Map.of("error", "reverse engineering is not enabled in this context"));
+        if (reverseEngineeringJob == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "reverse engineering is not enabled in this context"));
         try {
             // A confirmation takes minutes (every kept check is run once more; lines of the operator's own are checked
             // against the code first), so the answer is "accepted" and the job says where it is. The loop is released
@@ -541,15 +517,15 @@ public class AutobuilderController {
             if (made == null) return ResponseEntity.accepted().body(Map.of("checking", true));
             return ResponseEntity.ok(made);
         } catch (IllegalArgumentException | IllegalStateException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
     @GetMapping("/reverse-engineering/job")
     public ResponseEntity<?> reverseEngineeringState() {
-        if (reverseEngineeringJob == null) return ResponseEntity.status(503).body(Map.of("error", "reverse engineering is not enabled in this context"));
+        if (reverseEngineeringJob == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "reverse engineering is not enabled in this context"));
         return ResponseEntity.ok(reverseEngineeringJob.state());
     }
 
@@ -566,7 +542,7 @@ public class AutobuilderController {
     /** T4-EN: what was said about this project's services, if anything. */
     @GetMapping("/services")
     public ResponseEntity<?> services() {
-        if (projectServices == null) return ResponseEntity.status(503).body(Map.of("error", "services are not enabled in this context"));
+        if (projectServices == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "services are not enabled in this context"));
         return ResponseEntity.ok(java.util.Collections.singletonMap("recorded", projectServices.recorded().orElse(null)));
     }
 
@@ -576,7 +552,7 @@ public class AutobuilderController {
      */
     @PostMapping("/services")
     public ResponseEntity<?> answerServices(@RequestBody ServicesAnswer a) {
-        if (projectServices == null) return ResponseEntity.status(503).body(Map.of("error", "services are not enabled in this context"));
+        if (projectServices == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "services are not enabled in this context"));
         String answer = a.answer() == null ? "" : a.answer();
         switch (answer) {
             case "withdraw" -> {
@@ -591,11 +567,11 @@ public class AutobuilderController {
             }
             case "yes" -> {
                 if (a.services() == null || a.services().isEmpty()) {
-                    return ResponseEntity.badRequest().body(Map.of("error", "a yes needs the services to start"));
+                    return ResponseEntity.badRequest().body(Map.of("ok", false, "message", "a yes needs the services to start"));
                 }
                 for (var s : a.services()) {
                     String invalid = s.invalid();
-                    if (invalid != null) return ResponseEntity.badRequest().body(Map.of("error", s.name() + ": " + invalid));
+                    if (invalid != null) return ResponseEntity.badRequest().body(Map.of("ok", false, "message", s.name() + ": " + invalid));
                 }
                 projectServices.record(new com.walpro.autobuilder.core.services.ProjectServices.Decision(true,
                         a.services(), java.time.Instant.now()));
@@ -606,7 +582,7 @@ public class AutobuilderController {
                 return ResponseEntity.ok(Map.of("recorded", "yes"));
             }
             default -> {
-                return ResponseEntity.badRequest().body(Map.of("error", "the answer is yes, no or withdraw"));
+                return ResponseEntity.badRequest().body(Map.of("ok", false, "message", "the answer is yes, no or withdraw"));
             }
         }
     }
@@ -614,13 +590,13 @@ public class AutobuilderController {
     /** T4-EI: a capability import dropped before its import; the project was never touched. */
     @PostMapping("/capability-imports/{id}/cancel")
     public ResponseEntity<?> cancelCapabilityImport(@PathVariable String id) {
-        if (capabilityImportService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+        if (capabilityImportService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(capabilityImportService.cancel(id));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
@@ -638,7 +614,7 @@ public class AutobuilderController {
     /** T4-ED: the running loop at a glance -- counts, what it works on, its latest events, the refusal that recurs most. */
     @GetMapping("/live")
     public ResponseEntity<?> live() {
-        if (behaviourLoggerForLive == null) return ResponseEntity.status(503).body(Map.of("error", "not available in this context"));
+        if (behaviourLoggerForLive == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "not available in this context"));
         return ResponseEntity.ok(behaviourLoggerForLive.live());
     }
 
@@ -648,12 +624,12 @@ public class AutobuilderController {
     /** T4-ED: notable events before {@code before} (newest first), read back from the run's behaviour log. */
     @GetMapping("/live/events")
     public ResponseEntity<?> liveEvents(@RequestParam String before, @RequestParam(defaultValue = "50") int limit) {
-        if (behaviourHistory == null) return ResponseEntity.status(503).body(Map.of("error", "not available in this context"));
+        if (behaviourHistory == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "not available in this context"));
         java.time.Instant at;
         try {
             at = java.time.Instant.parse(before);
         } catch (java.time.format.DateTimeParseException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", "before is an instant, e.g. 2026-11-03T20:00:00Z"));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", "before is an instant, e.g. 2026-11-03T20:00:00Z"));
         }
         return ResponseEntity.ok(behaviourHistory.before(at, Math.max(1, Math.min(limit, 200))));
     }
@@ -661,43 +637,43 @@ public class AutobuilderController {
     /** T4-ED: every project brought in and not taken back out, kept or pending. */
     @GetMapping("/inputs/imports")
     public ResponseEntity<?> imports() {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         return ResponseEntity.ok(projectInputService.imports());
     }
 
     /** T4-ED: the imports that wait for the operator to keep them or take them back out. */
     @GetMapping("/inputs/pending")
     public ResponseEntity<?> pendingImports() {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         return ResponseEntity.ok(projectInputService.pending());
     }
 
     /** T4-ED: a pending import kept (cancelling one is {@code POST /inputs/{id}/cancel}). */
     @PostMapping("/inputs/{id}/keep")
     public ResponseEntity<?> keepImport(@PathVariable String id, @RequestParam(defaultValue = "operator") String by) {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(autobuilderService.keepInput(projectInputService, id, by));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
     /** T4-ED: where the input under way stands -- its step, and how far through the slow ones; 204 when none is. */
     @GetMapping("/inputs/progress")
     public ResponseEntity<?> inputProgress() {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         return projectInputService.progress().<ResponseEntity<?>>map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     /** T4-ED: the ways an open conflict can be resolved, each with what it changes -- the model's advice, nothing decided. */
     @GetMapping("/inputs/conflicts/{id}/options")
     public ResponseEntity<?> conflictOptions(@PathVariable String id) {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(projectInputService.options(id));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
@@ -707,53 +683,53 @@ public class AutobuilderController {
      */
     @PostMapping("/inputs/{id}/contradictions")
     public ResponseEntity<?> contradictions(@PathVariable String id) {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         return ResponseEntity.ok(projectInputService.contradictions(id));
     }
 
     /** T4-EY step 2, Edit: a decision of a pending import opened again; the ledger keeps it as history. */
     @PostMapping("/inputs/conflicts/{id}/reopen")
     public ResponseEntity<?> reopenConflict(@PathVariable String id, @RequestParam(defaultValue = "operator") String by) {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
-            return ResponseEntity.ok(projectInputService.reopen(id, by));
+            return ResponseEntity.ok(autobuilderService.reopenConflict(projectInputService, id, by));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
     /** T4-EG: a pending import cancelled; it leaves nothing, and the ledger keeps the record. A kept one is refused. */
     @PostMapping("/inputs/{id}/cancel")
     public ResponseEntity<?> cancelInput(@PathVariable String id, @RequestParam(defaultValue = "operator") String by) {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(autobuilderService.cancelInput(projectInputService, id, by));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
     /** T4-EC slice 5: what waits for a decision. */
     @GetMapping("/inputs/conflicts")
     public ResponseEntity<?> openConflicts() {
-        if (goalPlannerServiceForGoal == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+        if (goalPlannerServiceForGoal == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         return ResponseEntity.ok(goalPlannerServiceForGoal.purpose().openConflicts());
     }
 
     @PostMapping("/inputs/conflicts/{id}")
     public ResponseEntity<?> decideConflict(@PathVariable String id, @RequestBody ConflictDecision d) {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("error", "inputs are not enabled in this context"));
+        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(autobuilderService.decideConflict(projectInputService, id, d.decision(),
                     d.by() == null ? "operator" : d.by(), d.resolution(), d.suggested(), d.base()));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
@@ -776,14 +752,14 @@ public class AutobuilderController {
      */
     @PostMapping("/match-projects")
     public ResponseEntity<?> matchProjects(@RequestBody MatchRequest request) {
-        if (projectMatchService == null) return ResponseEntity.status(503).body(Map.of("error", "matching is not enabled in this context"));
+        if (projectMatchService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "matching is not enabled in this context"));
         try {
             return ResponseEntity.ok(projectMatchService.match(parent(request.first()), parent(request.second()),
                     request.out() == null ? null : java.nio.file.Path.of(request.out())));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
@@ -797,26 +773,26 @@ public class AutobuilderController {
 
     @PostMapping("/merge-sessions")
     public ResponseEntity<?> createMergeSession(@RequestBody SessionRequest request) {
-        if (mergeSessionService == null) return ResponseEntity.status(503).body(Map.of("error", "merge sessions are not enabled in this context"));
+        if (mergeSessionService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "merge sessions are not enabled in this context"));
         try {
             return ResponseEntity.ok(mergeSessionService.create(request.id(), parent(request.first()), parent(request.second()),
                     request.matches() == null ? null : java.nio.file.Path.of(request.matches())));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
     @GetMapping("/merge-sessions/{id}")
     public ResponseEntity<?> mergeSession(@PathVariable String id) {
-        if (mergeSessionService == null) return ResponseEntity.status(503).body(Map.of("error", "merge sessions are not enabled in this context"));
+        if (mergeSessionService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "merge sessions are not enabled in this context"));
         try {
             return ResponseEntity.ok(mergeSessionService.graph(id));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
@@ -827,13 +803,13 @@ public class AutobuilderController {
     @PostMapping("/merge-sessions/{id}/edits")
     public ResponseEntity<?> editMergeSession(@PathVariable String id,
                                               @RequestBody com.walpro.autobuilder.core.merge.session.MergeSession.Edit edit) {
-        if (mergeSessionService == null) return ResponseEntity.status(503).body(Map.of("error", "merge sessions are not enabled in this context"));
+        if (mergeSessionService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "merge sessions are not enabled in this context"));
         try {
             return ResponseEntity.ok(mergeSessionService.apply(id, edit));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
@@ -844,15 +820,15 @@ public class AutobuilderController {
     /** The model proposes one super node over the selection, recorded at once by "model", marked proposed. */
     @PostMapping("/merge-sessions/{id}/refine")
     public ResponseEntity<?> refineMergeSession(@PathVariable String id, @RequestBody RefineRequest request) {
-        if (mergeSessionService == null) return ResponseEntity.status(503).body(Map.of("error", "merge sessions are not enabled in this context"));
+        if (mergeSessionService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "merge sessions are not enabled in this context"));
         try {
             return ResponseEntity.ok(mergeSessionService.refine(id, request.selection(), request.prompt()));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (IllegalStateException e) {
-            return ResponseEntity.status(503).body(Map.of("error", e.getMessage()));
+            return ResponseEntity.status(503).body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
@@ -863,14 +839,14 @@ public class AutobuilderController {
 
     @PostMapping("/merge-sessions/{id}/integrate")
     public ResponseEntity<?> integrateMergeSession(@PathVariable String id, @RequestBody IntegrateRequest request) {
-        if (mergeSessionService == null) return ResponseEntity.status(503).body(Map.of("error", "merge sessions are not enabled in this context"));
+        if (mergeSessionService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "merge sessions are not enabled in this context"));
         try {
             return ResponseEntity.ok(mergeSessionService.integrate(id, parent(request.into()), parent(request.brought()),
                     request.goal(), request.obligations(), java.nio.file.Path.of(request.child())));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
-            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
 
@@ -887,8 +863,10 @@ public class AutobuilderController {
      */
     @PostMapping("/pause")
     public ResponseEntity<Map<String, Object>> pause() {
-        autobuilderService.pause("user-pause");
-        return ResponseEntity.ok(Map.of("ok", true, "message", "SYSTEM_PAUSED injected — loop will halt after the current cycle."));
+        boolean now = autobuilderService.pause("user-pause");
+        return ResponseEntity.ok(Map.of("ok", true, "appliedNow", now, "message", now
+                ? "Paused: the loop halts before its next cycle."
+                : "A cycle is running; the loop pauses when it ends."));
     }
 
     /**
@@ -899,8 +877,10 @@ public class AutobuilderController {
      */
     @PostMapping("/resume")
     public ResponseEntity<Map<String, Object>> resume() {
-        autobuilderService.clearHaltSignals();
-        return ResponseEntity.ok(Map.of("ok", true, "message", "Halt signals cleared."));
+        boolean now = autobuilderService.clearHaltSignals();
+        return ResponseEntity.ok(Map.of("ok", true, "appliedNow", now, "message", now
+                ? "Halt signals cleared."
+                : "A cycle is running; the halt signals are cleared when it ends."));
     }
 
     /**
@@ -1091,8 +1071,9 @@ public class AutobuilderController {
         // still write the stored map until their migration slice.
         com.walpro.autobuilder.core.lifecycle.SignalReadout.Family family =
                 com.walpro.autobuilder.core.lifecycle.SignalReadout.familyOf(type);
+        boolean now;
         if (family == com.walpro.autobuilder.core.lifecycle.SignalReadout.Family.REQUEST) {
-            autobuilderService.injectRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
+            now = autobuilderService.injectRequest(com.walpro.autobuilder.core.lifecycle.ChannelRequest.of(
                     type, strength, "user-edit",
                     com.walpro.autobuilder.core.lifecycle.ChannelRequest.horizonFromDecay(strength, decayPerCycle)));
         } else if (family == com.walpro.autobuilder.core.lifecycle.SignalReadout.Family.WINDOW) {
@@ -1100,19 +1081,18 @@ public class AutobuilderController {
             // is an explicit revocation (pause-and-poke keeps its full vocabulary).
             String role = com.walpro.autobuilder.core.lifecycle.BasicSignals.roleNameFor(type);
             if (strength <= 0.0) {
-                autobuilderService.removeSignal(type);
+                now = autobuilderService.removeSignal(type);
             } else {
-                autobuilderService.injectWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of(
+                now = autobuilderService.injectWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow.of(
                         role, strength, decayPerCycle, "user-edit"));
             }
         } else if (family == com.walpro.autobuilder.core.lifecycle.SignalReadout.Family.TOGGLE) {
             // T4-BZ-5 (Q-d): toggles are set/cleared, not stored — SYSTEM_PAUSED records a
             // reason, the operator switches flip their booleans; strength 0 clears.
             if (com.walpro.autobuilder.core.lifecycle.BasicSignals.SYSTEM_PAUSED.equals(type)) {
-                if (strength <= 0.0) autobuilderService.removeSignal(type);
-                else autobuilderService.pause("user-edit");
+                now = strength <= 0.0 ? autobuilderService.removeSignal(type) : autobuilderService.pause("user-edit");
             } else {
-                autobuilderService.setOperatorSwitch(type, strength > 0.0);
+                now = autobuilderService.setOperatorSwitch(type, strength > 0.0);
             }
         } else {
             // T4-BZ-5 (Q-d): a computed fact cannot be injected — the operator pokes the
@@ -1120,7 +1100,8 @@ public class AutobuilderController {
             return ResponseEntity.badRequest().body(Map.of("ok", false,
                     "message", "Signal " + type.name() + " is a DERIVED fact — computed from context state, not injectable."));
         }
-        return ResponseEntity.ok(Map.of("ok", true, "message", "Signal " + type.name() + " set to " + strength));
+        return ResponseEntity.ok(Map.of("ok", true, "appliedNow", now, "message", "Signal " + type.name() + " set to "
+                + strength + (now ? "." : " when the running cycle ends.")));
     }
 
     /**
@@ -1134,7 +1115,17 @@ public class AutobuilderController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("ok", false, "message", "Invalid signal name: " + name));
         }
-        autobuilderService.removeSignal(type);
-        return ResponseEntity.ok(Map.of("ok", true, "message", "Signal " + type.name() + " removed."));
+        boolean now = autobuilderService.removeSignal(type);
+        return ResponseEntity.ok(Map.of("ok", true, "appliedNow", now, "message", "Signal " + type.name()
+                + (now ? " removed." : " removed when the running cycle ends.")));
+    }
+
+    /**
+     * T4-ML: a command refused because the cycle under way did not end in time -- nothing was applied, and nothing will
+     * be later. The same shape as every other refusal here.
+     */
+    @org.springframework.web.bind.annotation.ExceptionHandler(AutobuilderService.CycleStillRunning.class)
+    public ResponseEntity<Map<String, Object>> cycleStillRunning(AutobuilderService.CycleStillRunning e) {
+        return ResponseEntity.status(409).body(Map.of("ok", false, "message", e.getMessage()));
     }
 }

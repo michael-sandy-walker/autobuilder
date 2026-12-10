@@ -262,14 +262,12 @@ class ProjectLauncherTest {
         assertThat(inCycle.await(5, TimeUnit.SECONDS)).isTrue();
 
         launcher.stopRequested();
-        Thread stop = new Thread(() -> service.pause("user-pause"));
-        stop.start();
-        stop.join(300);
+        // T4-ML: the pause answers at once and lands when the cycle ends.
+        assertThat(service.pause("user-pause")).isFalse();
 
         assertThat(launcher.describe()).containsEntry("state", "RUNNING").containsKey("stopping");
         assertThatThrownBy(launcher::returnHome).hasMessageContaining("still running");
         release.countDown();
-        stop.join(5000);
         cycle.join(5000);
         assertThat(launcher.state()).isEqualTo(ProjectLauncher.State.ENDED);
     }

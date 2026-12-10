@@ -124,7 +124,7 @@
   async function load(id) {
     const r = await fetch(API + '/' + encodeURIComponent(id));
     const body = await r.json();
-    if (!r.ok) return status(body.error || r.statusText, true);
+    if (!r.ok) return status(body.message || r.statusText, true);
     state.session = id;
     state.applied = body.applied;
     history.replaceState(null, '', '?session=' + encodeURIComponent(id));
@@ -136,7 +136,7 @@
     const r = await fetch(API + '/' + encodeURIComponent(state.session) + '/edits',
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(edit) });
     const body = await r.json();
-    if (!r.ok) { status('refused: ' + (body.error || r.statusText), true); return false; }
+    if (!r.ok) { status('refused: ' + (body.message || r.statusText), true); return false; }
     accept(body);
     state.applied = body.applied;
     status(edit.op + ' -- ' + body.applied + ' edits');
@@ -345,7 +345,7 @@
       const r = await fetch(API + '/' + encodeURIComponent(state.session) + '/refine',
           { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ selection, prompt: request }) });
       const body = await r.json();
-      if (!r.ok) return status('not recorded: ' + (body.error || r.statusText), true);
+      if (!r.ok) return status('not recorded: ' + (body.message || r.statusText), true);
       accept(body.graph);
       state.selection.clear(); state.selection.add(body.nodeId); state.edge = null;
       status('the model proposed "' + (state.model.nodes.get(body.nodeId) || {}).title + '" -- confirm (C), edit, rename or remove it');

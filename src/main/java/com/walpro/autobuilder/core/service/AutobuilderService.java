@@ -157,7 +157,74 @@ public class AutobuilderService implements CheckpointableState {
     private final com.walpro.autobuilder.goal.GoalConsolidationService goalConsolidationService;
     private final com.walpro.autobuilder.core.init.RunIdentityService runIdentityService;
 
-    private final ReentrantLock lock = new ReentrantLock();
+    /**
+     * The run lock: a cycle holds it from start to end, and every operator command takes it. Fair (T4-ML), so a command
+     * waiting for it gets it at the next cycle boundary, ahead of the next tick; unfair, a back-to-back tick took it
+     * again first and a waiting command never got in (the {@code fast} profile, 2026-11-08).
+     */
+    private final ReentrantLock lock = new ReentrantLock(true);
+
+    /**
+     * T4-ML: how long a command made between cycles waits for the cycle under way to end before it is refused; under
+     * the home screen's two-minute relay, so a refusal reaches the person instead of "the run did not answer".
+     */
+    long commandWaitSeconds = 90;
+
+    /** T4-ML: pause, resume and signal requests that arrived while a cycle ran, applied when it ends. */
+    private final java.util.Queue<Runnable> boundaryRequests = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    /**
+     * T4-ML: an operator command was refused because the cycle under way did not end within
+     * {@link #commandWaitSeconds}; nothing was applied, and nothing will be later.
+     */
+    public static final class CycleStillRunning extends RuntimeException {
+        public CycleStillRunning(long waitedSeconds) {
+            super("A cycle is running and did not end within " + waitedSeconds
+                    + " s; nothing was applied. Try again.");
+        }
+    }
+
+    /**
+     * T4-ML: takes the run lock for a change made between cycles: at once when no cycle runs, at the end of the cycle
+     * under way when that comes within {@link #commandWaitSeconds}, else refused. Reentrant from within a cycle.
+     */
+    private void lockForCommand() {
+        try {
+            if (lock.tryLock(commandWaitSeconds, java.util.concurrent.TimeUnit.SECONDS)) return;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        throw new CycleStillRunning(commandWaitSeconds);
+    }
+
+    /**
+     * T4-ML: a request about how the loop goes on (pause, resume, a signal) is applied at once when no cycle runs, and
+     * at the end of the cycle under way otherwise -- the caller never waits on a cycle. True when applied at once.
+     */
+    private boolean atCycleBoundary(Runnable request) {
+        if (lock.tryLock()) {
+            try {
+                request.run();
+            } finally {
+                release();
+            }
+            return true;
+        }
+        boundaryRequests.add(request);
+        return false;
+    }
+
+    /**
+     * T4-ML: releases the run lock, first applying the requests that arrived while it was held -- whoever held it, a
+     * cycle or a command, the requests land the moment it is free.
+     */
+    private void release() {
+        try {
+            for (Runnable request; (request = boundaryRequests.poll()) != null; ) request.run();
+        } finally {
+            lock.unlock();
+        }
+    }
 
     /**
      * T4-EL: an operator rewind that arrived while a cycle held the lock, performed at the start of
@@ -516,19 +583,16 @@ public class AutobuilderService implements CheckpointableState {
      * request channel instead of writing the stored signal map. Same locking/no-context
      * contract as {@link #injectSignal}.
      */
-    public void injectRequest(ChannelRequest request) {
-        if (request == null) return;
-        lock.lock();
-        try {
+    public boolean injectRequest(ChannelRequest request) {
+        if (request == null) return true;
+        return atCycleBoundary(() -> {
             if (context == null) {
                 log.debug("injectRequest {} ignored — no context yet", request.kind());
                 return;
             }
             context = context.issueRequest(request);
             log.info("injectRequest: {} urgency={} source={}", request.kind(), request.urgency(), request.source());
-        } finally {
-            lock.unlock();
-        }
+        });
     }
 
     /**
@@ -536,28 +600,24 @@ public class AutobuilderService implements CheckpointableState {
      * names grant/refresh instead of writing the stored signal map. Same locking/no-context
      * contract as {@link #injectSignal}.
      */
-    public void injectWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow window) {
-        if (window == null) return;
-        lock.lock();
-        try {
+    public boolean injectWindow(com.walpro.autobuilder.core.lifecycle.ParticipationWindow window) {
+        if (window == null) return true;
+        return atCycleBoundary(() -> {
             if (context == null) {
                 log.debug("injectWindow {} ignored — no context yet", window.role());
                 return;
             }
             context = context.grantWindow(window);
             log.info("injectWindow: {} boost={} source={}", window.role(), window.boost(), window.source());
-        } finally {
-            lock.unlock();
-        }
+        });
     }
 
     /**
      * T4-BZ-5: the pause toggle — REST pause and TOGGLE-family injection set a recorded
      * reason; {@link #clearHaltSignals} clears it.
      */
-    public void pause(String reason) {
-        lock.lock();
-        try {
+    public boolean pause(String reason) {
+        return atCycleBoundary(() -> {
             if (!schedulerEnabled) {
                 // T1-GO: the tick turns a recorded pause into a halt, and with the scheduler off no tick
                 // ever does -- the stop was asked for and the run never ended. Holding the lock means no
@@ -576,17 +636,14 @@ public class AutobuilderService implements CheckpointableState {
             }
             context = context.withPausedReason(reason != null ? reason : "user-pause");
             log.info("pause: reason={}", reason);
-        } finally {
-            lock.unlock();
-        }
+        });
     }
 
     /**
      * T4-BZ-5: operator switch (formerly the REST-injected STEERING_SUPPRESS signal).
      */
-    public void setOperatorSwitch(SignalType type, boolean on) {
-        lock.lock();
-        try {
+    public boolean setOperatorSwitch(SignalType type, boolean on) {
+        return atCycleBoundary(() -> {
             if (context == null) {
                 log.debug("setOperatorSwitch({}, {}) ignored — no context yet", type, on);
                 return;
@@ -595,19 +652,16 @@ public class AutobuilderService implements CheckpointableState {
                 context = context.withSteeringSuppressed(on);
             }
             log.info("setOperatorSwitch: {} = {}", type.name(), on);
-        } finally {
-            lock.unlock();
-        }
+        });
     }
 
     /**
      * Removes a single signal by type from the carried-over cycle context.
      * No-op when no context exists. Safe to call from REST handlers.
      */
-    public void removeSignal(SignalType type) {
-        if (type == null) return;
-        lock.lock();
-        try {
+    public boolean removeSignal(SignalType type) {
+        if (type == null) return true;
+        return atCycleBoundary(() -> {
             if (context == null) {
                 log.debug("removeSignal {} ignored — no context yet", type);
                 return;
@@ -627,9 +681,7 @@ public class AutobuilderService implements CheckpointableState {
                 context = context.withSteeringSuppressed(false);
             }
             log.info("removeSignal: {} removed", type);
-        } finally {
-            lock.unlock();
-        }
+        });
     }
 
     /**
@@ -638,9 +690,8 @@ public class AutobuilderService implements CheckpointableState {
      * scheduler resumes on the next tick. No-op when no context exists (service not warmed).
      * Intended for the "resume loop" action in the UI and for coverage-review follow-ups.
      */
-    public void clearHaltSignals() {
-        lock.lock();
-        try {
+    public boolean clearHaltSignals() {
+        return atCycleBoundary(() -> {
             if (pausedWithoutScheduler != null) {
                 // T1-GO: the halt pause() set at once is lifted here, since no tick will lift it.
                 pausedWithoutScheduler = null;
@@ -656,9 +707,7 @@ public class AutobuilderService implements CheckpointableState {
                     .withGoalExhaustedReason(null)
                     .withCycleResultState(CycleResultState.CONTINUE);
             log.info("clearHaltSignals: pause + goal-exhausted reasons cleared — loop will resume on next cycle");
-        } finally {
-            lock.unlock();
-        }
+        });
     }
 
     @PostConstruct
@@ -749,7 +798,50 @@ public class AutobuilderService implements CheckpointableState {
         }
     }
 
-    /** T4-CQ: a goal arrived for an adopted project, so it may start working. */
+    /**
+     * T4-CQ: the root goal of an adopted project, set by the operator. T4-ML: a command like the others -- between
+     * cycles, under the run lock, with a point written so a Continue finds the goal (it was the controller's own,
+     * unlocked, so two requests could both find no root).
+     *
+     * @return the new root goal's id
+     * @throws IllegalStateException when the run already has a root goal
+     */
+    public String setRootGoal(String goalText) {
+        lockForCommand();
+        try {
+            var existing = goalPlannerService.getRootGoal();
+            if (existing != null) {
+                throw new IllegalStateException("This run already has a root goal (" + existing.getId()
+                        + "). Replacing what a run is pursuing is a different run, not an edit.");
+            }
+            String goalId = "goal-" + java.util.UUID.randomUUID();
+            try {
+                fileService.ensureFolderExists("bootstrap");
+                // Written as given, not stripped: bootstrap/seed.obligations.txt is keyed to the seed's
+                // hash, so re-posting a target's own seed with its indentation trimmed moved the seed
+                // and silently dropped the operator's obligations (first adopted run, 2026-09-24).
+                fileService.writeFile("bootstrap/seed.txt", goalText);
+            } catch (IOException e) {
+                // The live goal still gets set: losing the durable copy costs a restart, not the run.
+                log.warn("T4-CQ: could not persist the goal to bootstrap/seed.txt: {}", e.getMessage());
+            }
+            // The same bytes as the seed file, for the same reason: obligations are keyed to the hash
+            // of the root goal's text, and a stripped copy never matched (both adopted runs of
+            // 2026-09-24 read SEED_MOVED). A seed-driven run keeps its text as written, so this does too.
+            goalPlannerService.addInitialGoal(goalId, goalText, "operator");
+            goalProvided();
+            pointOutsideACycle("a root goal was set");
+            log.warn("T4-CQ: root goal set by request on an adopted project — {}", goalId);
+            return goalId;
+        } finally {
+            release();
+        }
+    }
+
+    /**
+     * T4-CQ: a goal arrived for an adopted project, so it may start working. Called by {@link #setRootGoal} and by the
+     * reverse-engineering job once its goal tree exists -- the loop is held until then, so no cycle runs beside it.
+     */
     public void goalProvided() {
         if (awaitingGoal) {
             awaitingGoal = false;
@@ -778,11 +870,11 @@ public class AutobuilderService implements CheckpointableState {
     public StartModeService.Decision startNow(StartMode requested) throws IOException {
         // T4-MC: the run lock, like every other change to the run's state, so a release cannot interleave with a
         // pause, a rewind or an input that holds it. It was the object monitor, which nothing else took.
-        lock.lock();
+        lockForCommand();
         try {
             return startNowLocked(requested);
         } finally {
-            lock.unlock();
+            release();
         }
     }
 
@@ -962,7 +1054,7 @@ public class AutobuilderService implements CheckpointableState {
         try {
             runAutobuilderCycleLocked(false);
         } finally {
-            lock.unlock();
+            release();
         }
     }
 
@@ -974,13 +1066,13 @@ public class AutobuilderService implements CheckpointableState {
      * @return whether a cycle ran; false when one of those guards held it back
      */
     public boolean runRequestedCycle() {
-        lock.lock();
+        lockForCommand();
         try {
             long before = cyclesRun;
             runAutobuilderCycleLocked(true);
             return cyclesRun > before;
         } finally {
-            lock.unlock();
+            release();
         }
     }
 
@@ -994,25 +1086,21 @@ public class AutobuilderService implements CheckpointableState {
 
     /**
      * T1-FD: runs a REST-triggered goal-state mutation under the cycle lock so it cannot
-     * interleave with a cycle's own goal transitions. Waits only briefly — a cycle holds the
-     * lock for minutes and an http thread must not wait that out — then gives up: empty means
-     * "not applied, a cycle is executing; retry". Reentrant from within a cycle. Being paused
-     * is deliberately NOT a refusal condition: editing goals while the loop is paused is the
-     * normal recovery workflow.
+     * interleave with a cycle's own goal transitions. T4-ML: it waits like every command made
+     * between cycles ({@link #lockForCommand}); empty means "not applied, a cycle is still running;
+     * retry". Reentrant from within a cycle. Being paused is deliberately NOT a refusal condition:
+     * editing goals while the loop is paused is the normal recovery workflow.
      */
     public <T> Optional<T> runExclusively(java.util.function.Supplier<T> action) {
-        boolean acquired;
         try {
-            acquired = lock.tryLock(2, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            lockForCommand();
+        } catch (CycleStillRunning e) {
             return Optional.empty();
         }
-        if (!acquired) return Optional.empty();
         try {
             return Optional.ofNullable(action.get());
         } finally {
-            lock.unlock();
+            release();
         }
     }
 
@@ -1785,15 +1873,17 @@ public class AutobuilderService implements CheckpointableState {
      */
     public Optional<com.walpro.autobuilder.core.checkpoint.RewindService.Result> rewindAsOperator(
             String toCycleId, com.walpro.autobuilder.core.checkpoint.CacheMode mode) {
-        if (rewindService == null) return Optional.empty();
-        return runExclusively(() -> {
+        if (rewindService == null || !lock.tryLock()) return Optional.empty();
+        try {
             String at = context != null && context.cycleName() != null ? context.cycleName() : toCycleId;
             var result = rewindService.rewindTo(toCycleId, mode, "operator", at);
             if (result.performed()) {
                 settleAfterRewind(context, result.carriedContext(), true);
             }
-            return result;
-        });
+            return Optional.of(result);
+        } finally {
+            release();
+        }
     }
 
     /**
@@ -2170,13 +2260,13 @@ public class AutobuilderService implements CheckpointableState {
     public void bootstrapOnce() {
         // T1-FD: bootstrap resets/seeds filesystem + goal state — serialize behind any running
         // cycle (same blocking semantics as forceReset; a deliberate heavyweight user action).
-        lock.lock();
+        lockForCommand();
         try {
             init(); // respects reset-on-start flag and existing bootstrap logic
         } catch (IOException e) {
             throw new RuntimeException(e);
         } finally {
-            lock.unlock();
+            release();
         }
     }
 
@@ -2186,7 +2276,7 @@ public class AutobuilderService implements CheckpointableState {
      * the graph browser's "Reset" button so the loop can be restarted without restarting the JVM.
      */
     public void forceReset() {
-        lock.lock();
+        lockForCommand();
         try {
             log.warn("Manual reset requested via API — clearing graph, filesystem, and goal stack");
             systemResetConfig.resetSystemForce();
@@ -2199,12 +2289,12 @@ public class AutobuilderService implements CheckpointableState {
             lastEvaluatedScore = Double.NaN;
             systemPaused = false;
             context = null;
+            runRequestedCycle();   // reentrant: the fresh cycle runs under the lock the reset took
         } catch (IOException e) {
             throw new RuntimeException(e);
         } finally {
-            lock.unlock();
+            release();
         }
-        runRequestedCycle();
     }
 
     /**
@@ -2221,13 +2311,13 @@ public class AutobuilderService implements CheckpointableState {
     public com.walpro.autobuilder.core.merge.ProjectInputService.Report bringInput(
             com.walpro.autobuilder.core.merge.ProjectInputService inputs,
             com.walpro.autobuilder.core.merge.ProjectInputService.Request request) throws IOException {
-        lock.lock();
+        lockForCommand();
         try {
             var report = inputs.bring(request);
             pointOutsideACycle("an input was brought in");
             return report;
         } finally {
-            lock.unlock();
+            release();
         }
     }
 
@@ -2237,21 +2327,21 @@ public class AutobuilderService implements CheckpointableState {
      */
     public com.walpro.autobuilder.core.coldread.StatedInputService.Report takeStatedInput(
             com.walpro.autobuilder.core.coldread.StatedInputService inputs, String text, String by) throws IOException {
-        lock.lock();
+        lockForCommand();
         try {
             var report = inputs.take(text, by);
             if (rootConvergenceTracker != null) rootConvergenceTracker.inputArrived();
             pointOutsideACycle("an input was stated");
             return report;
         } finally {
-            lock.unlock();
+            release();
         }
     }
 
     /** T4-EG: a pending import cancelled between cycles, under the lock a cycle holds. */
     public com.walpro.autobuilder.goal.purpose.InputEvent cancelInput(
             com.walpro.autobuilder.core.merge.ProjectInputService inputs, String id, String by) throws IOException {
-        lock.lock();
+        lockForCommand();
         try {
             var event = inputs.cancel(id, by);
             if (rootConvergenceTracker != null) rootConvergenceTracker.inputArrived();
@@ -2263,7 +2353,7 @@ public class AutobuilderService implements CheckpointableState {
             pointOutsideACycle("an import was cancelled");
             return event;
         } finally {
-            lock.unlock();
+            release();
         }
     }
 
@@ -2301,7 +2391,7 @@ public class AutobuilderService implements CheckpointableState {
     public com.walpro.autobuilder.goal.purpose.InputEvent decideConflict(
             com.walpro.autobuilder.core.merge.ProjectInputService inputs, String id, String decision, String by,
             String resolution, Boolean suggested, String base) throws IOException {
-        lock.lock();
+        lockForCommand();
         try {
             var event = inputs.decide(id, decision, by, resolution, suggested, base);
             if (context != null) {
@@ -2312,14 +2402,30 @@ public class AutobuilderService implements CheckpointableState {
             pointOutsideACycle("a conflict was decided");
             return event;
         } finally {
-            lock.unlock();
+            release();
+        }
+    }
+
+    /**
+     * T4-EY: a decision of a pending import opened again, between cycles under the lock a cycle holds (T4-ML: it took
+     * only the input service's own monitor, and wrote no point, so a Continue found the decision still made).
+     */
+    public com.walpro.autobuilder.goal.purpose.InputEvent reopenConflict(
+            com.walpro.autobuilder.core.merge.ProjectInputService inputs, String id, String by) throws IOException {
+        lockForCommand();
+        try {
+            var event = inputs.reopen(id, by);
+            pointOutsideACycle("a conflict decision was reopened");
+            return event;
+        } finally {
+            release();
         }
     }
 
     /** T4-EG: a pending import kept, between cycles, under the lock a cycle holds; the project is continued from here. */
     public com.walpro.autobuilder.goal.purpose.InputEvent keepInput(
             com.walpro.autobuilder.core.merge.ProjectInputService inputs, String id, String by) {
-        lock.lock();
+        lockForCommand();
         try {
             var event = inputs.keep(id, by);
             // Kept, it is the project: the loop goes on from the new state, a finished project included.
@@ -2332,7 +2438,7 @@ public class AutobuilderService implements CheckpointableState {
             pointOutsideACycle("an import was kept");
             return event;
         } finally {
-            lock.unlock();
+            release();
         }
     }
 
@@ -2345,7 +2451,7 @@ public class AutobuilderService implements CheckpointableState {
     }
 
     public CoverageReviewResult triggerCoverageReview() {
-        lock.lock();
+        lockForCommand();
         try {
             CoverageReviewResult result = goalPlannerService.triggerManualCoverageReview();
             if (!result.injected().isEmpty() && context != null) {
@@ -2357,7 +2463,7 @@ public class AutobuilderService implements CheckpointableState {
             }
             return result;
         } finally {
-            lock.unlock();
+            release();
         }
     }
 }

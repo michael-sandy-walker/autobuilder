@@ -113,6 +113,7 @@ class AutobuilderServiceTest {
 
     @Test
     void runExclusively_refusesWhileAnotherThreadHoldsTheCycleLock() throws Exception {
+        autobuilderService.commandWaitSeconds = 1;   // T4-ML: the wait is 90 s; the holder keeps the lock for 10
         java.util.concurrent.CountDownLatch acquired = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
         Thread holder = new Thread(() -> autobuilderService.runExclusively(() -> {

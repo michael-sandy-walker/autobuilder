@@ -14,7 +14,7 @@ import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
 import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
 import com.walpro.autobuilder.kernel.domain.execution.InvocationId;
-import com.walpro.autobuilder.protocol.PromptTokenBudget;
+import com.walpro.autobuilder.client.PromptTokenBudget;
 import com.walpro.autobuilder.protocol.planner.PlannerProtocolContract;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;

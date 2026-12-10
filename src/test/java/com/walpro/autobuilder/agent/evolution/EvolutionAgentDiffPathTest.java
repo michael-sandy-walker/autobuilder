@@ -32,7 +32,7 @@ class EvolutionAgentDiffPathTest {
     @Mock private GoalPlannerService goalPlannerService;
 
     private EvolutionAgent newAgent() {
-        return new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph, mutationApplier, fingerprintService, projectDiffService, evolutionGraphService, evaluationGraphFacade, goalPlannerService, new com.walpro.autobuilder.protocol.PromptTokenBudget());
+        return new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph, mutationApplier, fingerprintService, projectDiffService, evolutionGraphService, evaluationGraphFacade, goalPlannerService, new com.walpro.autobuilder.client.PromptTokenBudget());
     }
 
     @Test

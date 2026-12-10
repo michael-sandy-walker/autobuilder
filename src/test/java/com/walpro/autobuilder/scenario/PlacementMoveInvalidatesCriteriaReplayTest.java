@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
-import com.walpro.autobuilder.config.GoalPlannerConfigProperties;
+import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.build.PeerPlacementRelocation;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.service.FileService;

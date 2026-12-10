@@ -10,7 +10,7 @@ import com.walpro.autobuilder.core.build.PackageConsolidationService;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
-import com.walpro.autobuilder.protocol.PromptTokenBudget;
+import com.walpro.autobuilder.client.PromptTokenBudget;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

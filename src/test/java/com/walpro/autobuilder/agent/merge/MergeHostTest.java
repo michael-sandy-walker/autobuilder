@@ -5,7 +5,7 @@ import com.walpro.autobuilder.agent.merge.model.MergeOutcome;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.MergeCapability;
 import com.walpro.autobuilder.client.LLMClient;
-import com.walpro.autobuilder.client.dto.ChatResponse;
+import com.walpro.autobuilder.port.ChatResponse;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityContract;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor;

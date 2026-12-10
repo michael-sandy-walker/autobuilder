@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.protocol;
+package com.walpro.autobuilder.client;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;

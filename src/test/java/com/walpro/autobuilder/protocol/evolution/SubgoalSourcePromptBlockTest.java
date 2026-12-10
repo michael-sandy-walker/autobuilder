@@ -302,7 +302,7 @@ class SubgoalSourcePromptBlockTest {
         CycleContextData c = CycleContextData.builder()
                 .currentSubGoalDescription("Make the suite pass: QuillTest.drainsToZero fails")
                 .currentGoalDescription("The classes to change are Ledger and Quill.").previousOutput(files).build();
-        int room = 2 * (com.walpro.autobuilder.protocol.PromptTokenBudget.estimateTokens(quill(3)) + 600);
+        int room = 2 * (com.walpro.autobuilder.client.PromptTokenBudget.estimateTokens(quill(3)) + 600);
 
         String block = SubgoalSourcePromptBlock.render(c, room, p -> p.startsWith("src/test/"), true);
 
@@ -369,7 +369,7 @@ class SubgoalSourcePromptBlockTest {
 
     private static final class PromptTokenBudgetSize {
         static int of(String file) {
-            return com.walpro.autobuilder.protocol.PromptTokenBudget.estimateTokens(file);
+            return com.walpro.autobuilder.client.PromptTokenBudget.estimateTokens(file);
         }
     }
 

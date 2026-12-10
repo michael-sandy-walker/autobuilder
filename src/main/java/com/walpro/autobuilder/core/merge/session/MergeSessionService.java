@@ -149,8 +149,8 @@ public class MergeSessionService {
 
     private String ask(String question) {
         try (var purpose = com.walpro.autobuilder.client.LlmCallContext.scopeIfUnscoped("merge-refine")) {
-            var r = llmClient.ask(List.of(new com.walpro.autobuilder.client.dto.Message("system", MergeRefine.SYSTEM),
-                    new com.walpro.autobuilder.client.dto.Message("user", question)));
+            var r = llmClient.ask(List.of(new com.walpro.autobuilder.port.Message("system", MergeRefine.SYSTEM),
+                    new com.walpro.autobuilder.port.Message("user", question)));
             return r.getBody() == null ? null : r.getBody().getFirstContent();
         } catch (Exception e) {
             throw new IllegalStateException("the model did not answer: " + e.getMessage(), e);

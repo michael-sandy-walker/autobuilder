@@ -8,7 +8,7 @@ import com.walpro.autobuilder.core.build.TestRunGate;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.protocol.PromptTokenBudget;
+import com.walpro.autobuilder.client.PromptTokenBudget;
 import com.walpro.autobuilder.protocol.evolution.EvolutionProtocolContract;
 import com.walpro.autobuilder.protocol.evolution.ServedPrefixPromptBlock;
 import com.walpro.autobuilder.protocol.evolution.SubgoalSourcePromptBlock;

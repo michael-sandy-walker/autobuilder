@@ -13,7 +13,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * T5-H: SSE fan-out for behaviour events. Parallel to
- * {@link com.walpro.autobuilder.controller.goal.GoalStateEventPublisher} but carries
+ * {@code GoalStateEventPublisher} (the live goal view) but carries
  * higher-frequency, per-event-type payloads instead of one fat goal-tree snapshot per
  * cycle. Slow/dead clients are pruned best-effort: a failed write removes the emitter
  * and broadcasting moves on.

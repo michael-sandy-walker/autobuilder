@@ -7,7 +7,7 @@ import com.walpro.autobuilder.core.checkpoint.StateHolder;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
-import com.walpro.autobuilder.protocol.PromptTokenBudget;
+import com.walpro.autobuilder.client.PromptTokenBudget;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;

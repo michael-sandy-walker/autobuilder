@@ -6,7 +6,7 @@ import com.walpro.autobuilder.core.build.SurefireReports;
 import com.walpro.autobuilder.core.build.TestRunGate;
 import com.walpro.autobuilder.core.build.TestRunReport;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
-import com.walpro.autobuilder.protocol.PromptTokenBudget;
+import com.walpro.autobuilder.client.PromptTokenBudget;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.test.util.ReflectionTestUtils;

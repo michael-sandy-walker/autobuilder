@@ -3,8 +3,8 @@ package com.walpro.autobuilder.goal;
 import com.walpro.autobuilder.port.ModelPort;
 
 import com.walpro.autobuilder.client.LlmCallContext;
-import com.walpro.autobuilder.client.dto.ChatResponse;
-import com.walpro.autobuilder.client.dto.Message;
+import com.walpro.autobuilder.port.ChatResponse;
+import com.walpro.autobuilder.port.Message;
 import com.walpro.autobuilder.core.service.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

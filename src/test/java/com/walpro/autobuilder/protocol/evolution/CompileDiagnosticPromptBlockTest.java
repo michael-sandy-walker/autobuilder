@@ -30,7 +30,7 @@ class CompileDiagnosticPromptBlockTest {
                 new ClassifiedDiagnostic("LoanService.java", 64, 18,
                         "non-static method getBookById(Long) cannot be referenced from a static context")));
 
-        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
+        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
 
         assertThat(r.fires()).isTrue();
         assertThat(r.blockText())
@@ -49,7 +49,7 @@ class CompileDiagnosticPromptBlockTest {
                 new ClassifiedDiagnostic("BookController.java", 39, 22,
                         "incompatible types: ResponseEntity<Book> cannot be converted to ResponseEntity<Object>")));
 
-        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
+        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
 
         assertThat(r.fires()).isTrue();
         assertThat(r.blockText())
@@ -71,7 +71,7 @@ class CompileDiagnosticPromptBlockTest {
                         "non-static method bar(Long) cannot be referenced from a static context")));
         CycleContextData shifted = base.withCurrentSubGoalId("sg-build-fix-injected");
 
-        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(shifted, com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
+        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(shifted, com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
 
         assertThat(r.fires()).isTrue();
         assertThat(r.blockText())
@@ -89,7 +89,7 @@ class CompileDiagnosticPromptBlockTest {
                 new ClassifiedDiagnostic("A.java", 10, 1, "incompatible types: int cannot be converted to String"),
                 new ClassifiedDiagnostic("B.java", 20, 2, "unreachable statement")));
 
-        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
+        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
 
         assertThat(r.fires()).isTrue();
         assertThat(r.rendered()).isEqualTo(2);
@@ -106,7 +106,7 @@ class CompileDiagnosticPromptBlockTest {
                 new ClassifiedDiagnostic("Z.java", 5, 1,
                         "some-novel-author-error-shape we have not seen before")));
 
-        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
+        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
 
         assertThat(r.fires()).isTrue();
         assertThat(r.blockText())
@@ -130,7 +130,7 @@ class CompileDiagnosticPromptBlockTest {
         }
         CycleContextData ctx = ctxWith("sg-A", twelve);
 
-        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
+        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
 
         assertThat(r.fires()).isTrue();
         assertThat(r.errorCount()).isEqualTo(12);
@@ -159,7 +159,7 @@ class CompileDiagnosticPromptBlockTest {
         }
         CycleContextData ctx = ctxWith("sg-A", nine);
 
-        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
+        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
 
         assertThat(r.fires()).isTrue();
         assertThat(r.errorCount()).isEqualTo(9);
@@ -187,7 +187,7 @@ class CompileDiagnosticPromptBlockTest {
         }
         CycleContextData ctx = ctxWith("sg-A", twenty);
 
-        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
+        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
 
         assertThat(r.fires()).isTrue();
         assertThat(r.errorCount()).isEqualTo(20);
@@ -230,7 +230,7 @@ class CompileDiagnosticPromptBlockTest {
         }
         CycleContextData ctx = ctxWith("sg-A", five);
 
-        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
+        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
 
         assertThat(r.fires()).isTrue();
         assertThat(r.errorCount()).isEqualTo(5);
@@ -246,7 +246,7 @@ class CompileDiagnosticPromptBlockTest {
                 new ClassifiedDiagnostic("B.java", 2, 1, "incompatible types: int cannot be converted to String"),
                 new ClassifiedDiagnostic("C.java", 3, 1, "non-static method m() cannot be referenced from a static context")));
 
-        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
+        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
 
         assertThat(r.fires()).isTrue();
         assertThat(r.errorCount()).isEqualTo(3);
@@ -267,7 +267,7 @@ class CompileDiagnosticPromptBlockTest {
                 .currentSubGoalId("sg-A")
                 .build();
 
-        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
+        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
 
         assertThat(r.blockText()).isNull();
         assertThat(r.fires()).isFalse();
@@ -281,7 +281,7 @@ class CompileDiagnosticPromptBlockTest {
                 new ClassifiedDiagnostic("X.java", 1, 1, "unreachable statement")))
                 .withSteeringSuppressed(true);
 
-        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
+        CompileDiagnosticPromptBlock.RenderResult r = CompileDiagnosticPromptBlock.evaluate(ctx, com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
 
         assertThat(r.blockText()).isNull();
         assertThat(r.fires()).isFalse();
@@ -298,7 +298,7 @@ class CompileDiagnosticPromptBlockTest {
                                 + "(equality constraints: org.acme.kit.Widget; lower bounds: java.util.Map<K,V>)")));
 
         String block = CompileDiagnosticPromptBlock.render(ctx,
-                com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
+                com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
 
         assertThat(block)
                 .contains("equality constraints: org.acme.kit.Widget; lower bounds: java.util.Map<K,V>")

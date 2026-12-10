@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.client;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.client.dto.ChatResponse;
-import com.walpro.autobuilder.client.dto.Message;
+import com.walpro.autobuilder.port.ChatResponse;
+import com.walpro.autobuilder.port.Message;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.BeforeEach;
@@ -101,7 +101,7 @@ class LlmExchangeRecorderTest {
         assertThat(recorder(LlmExchangeRecorder.Mode.REPLAY)
                 .replay("planner", "cycle-9", LlmExchangeRecorder.promptDigest(conversation("b"))))
                 .get()
-                .extracting(com.walpro.autobuilder.client.dto.ChatResponse::getFirstContent)
+                .extracting(com.walpro.autobuilder.port.ChatResponse::getFirstContent)
                 .isEqualTo("second\nwith a newline in it");
     }
 

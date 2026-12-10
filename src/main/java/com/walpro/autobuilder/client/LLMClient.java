@@ -16,8 +16,8 @@ import org.springframework.web.client.RestTemplate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.client.dto.ChatRequest;
-import com.walpro.autobuilder.client.dto.ChatResponse;
-import com.walpro.autobuilder.client.dto.Message;
+import com.walpro.autobuilder.port.ChatResponse;
+import com.walpro.autobuilder.port.Message;
 
 import java.util.List;
 
@@ -97,8 +97,8 @@ public class LLMClient implements ModelPort {
     private int responseReserveTokens;
 
     // The context window the model is served with: a cut answer whose prompt and answer reach it filled the room.
-    @Value("${llm.api.context-window-tokens:" + com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_CONTEXT_WINDOW_TOKENS + "}")
-    private int contextWindowTokens = com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_CONTEXT_WINDOW_TOKENS;
+    @Value("${llm.api.context-window-tokens:" + com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_CONTEXT_WINDOW_TOKENS + "}")
+    private int contextWindowTokens = com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_CONTEXT_WINDOW_TOKENS;
 
     // Whether answers are capped and runaways retried with a changed request (OutputBounds).
     @Value("${llm.api.output-bounds.enabled:true}")

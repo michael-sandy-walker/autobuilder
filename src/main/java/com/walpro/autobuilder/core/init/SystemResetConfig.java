@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.init;
 
-import com.walpro.autobuilder.config.AutobuilderConfigProperties;
+import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.core.service.FileService;
 

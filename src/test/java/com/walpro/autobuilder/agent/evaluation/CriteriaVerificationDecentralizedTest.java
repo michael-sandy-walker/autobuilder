@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.agent.evaluation;
 
 import com.walpro.autobuilder.client.LLMClient;
-import com.walpro.autobuilder.client.dto.ChatResponse;
-import com.walpro.autobuilder.client.dto.Message;
+import com.walpro.autobuilder.port.ChatResponse;
+import com.walpro.autobuilder.port.Message;
 import com.walpro.autobuilder.core.build.TestRunGate;
 import com.walpro.autobuilder.core.build.TestRunReport;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;

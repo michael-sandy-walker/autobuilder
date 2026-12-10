@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.build;
 
 import com.walpro.autobuilder.core.build.inject.PackageDiscoveryService;
-import com.walpro.autobuilder.protocol.PromptTokenBudget;
+import com.walpro.autobuilder.client.PromptTokenBudget;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;

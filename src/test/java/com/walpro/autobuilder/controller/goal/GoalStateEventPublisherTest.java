@@ -126,6 +126,14 @@ class GoalStateEventPublisherTest {
         reg.complete();
     }
 
+    /** T4-MN: the cycle's end reaches the view as an event; with nobody watching, nothing is sent. */
+    @Test
+    void theCycleEndedEventIsBroadcastLikeACycleEnd() {
+        publisher.onCycleEnded(new com.walpro.autobuilder.core.lifecycle.CycleEndedEvent(
+                CycleContextData.builder().cycleName("c1").build()));
+        assertThat(publisher.subscriberCount()).isZero();
+    }
+
     @Test
     void publishCycleEnd_noopWhenNoSubscribers() {
         publisher.publishCycleEnd(CycleContextData.builder().cycleName("c").build());

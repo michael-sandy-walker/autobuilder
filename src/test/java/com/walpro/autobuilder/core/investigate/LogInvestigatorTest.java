@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.core.investigate;
 
 import com.walpro.autobuilder.client.LLMClient;
-import com.walpro.autobuilder.client.dto.ChatResponse;
-import com.walpro.autobuilder.client.dto.Message;
+import com.walpro.autobuilder.port.ChatResponse;
+import com.walpro.autobuilder.port.Message;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.ResponseEntity;

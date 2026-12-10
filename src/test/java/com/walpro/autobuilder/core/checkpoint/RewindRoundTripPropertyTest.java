@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.checkpoint;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.config.GoalPlannerConfigProperties;
+import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.init.RunIdentityService;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.service.FileService;
@@ -271,8 +271,8 @@ class RewindRoundTripPropertyTest {
     }
 
     /** The same exclusions the archive uses — one definition of what counts as the project. */
-    private com.walpro.autobuilder.config.DiffConfigProperties diffConfig() {
-        var diff = new com.walpro.autobuilder.config.DiffConfigProperties();
+    private com.walpro.autobuilder.settings.DiffConfigProperties diffConfig() {
+        var diff = new com.walpro.autobuilder.settings.DiffConfigProperties();
         diff.setExcludeFolders(java.util.List.of("target", "logs"));
         return diff;
     }

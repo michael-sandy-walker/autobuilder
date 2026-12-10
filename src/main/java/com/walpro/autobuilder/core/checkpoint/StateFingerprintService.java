@@ -45,7 +45,7 @@ public class StateFingerprintService {
     private final ObjectMapper objectMapper;
     private final GoalPlannerService goalPlannerService;
     private final StateManifest stateManifest;
-    private final com.walpro.autobuilder.config.DiffConfigProperties diffConfig;
+    private final com.walpro.autobuilder.settings.DiffConfigProperties diffConfig;
 
     /** The current state of the loop, digested per component. */
     public StateFingerprint current() {

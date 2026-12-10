@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.config;
+package com.walpro.autobuilder.settings;
 
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;

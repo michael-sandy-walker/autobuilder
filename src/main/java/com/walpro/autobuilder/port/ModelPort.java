@@ -1,7 +1,5 @@
 package com.walpro.autobuilder.port;
 
-import com.walpro.autobuilder.client.dto.ChatResponse;
-import com.walpro.autobuilder.client.dto.Message;
 import org.springframework.http.ResponseEntity;
 
 import java.time.Duration;

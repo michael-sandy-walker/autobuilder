@@ -1,7 +1,5 @@
 package com.walpro.autobuilder.model;
 
-import com.walpro.autobuilder.analysis.diff.DiffReport;
-
 import java.util.List;
 import java.util.Map;
 

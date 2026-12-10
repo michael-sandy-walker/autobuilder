@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.goal;
 
 import com.walpro.autobuilder.client.LLMClient;
-import com.walpro.autobuilder.client.dto.ChatResponse;
+import com.walpro.autobuilder.port.ChatResponse;
 import com.walpro.autobuilder.core.service.FileService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;

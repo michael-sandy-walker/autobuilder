@@ -2,12 +2,12 @@ package com.walpro.autobuilder.goal;
 
 import com.walpro.autobuilder.port.ModelPort;
 
-import com.walpro.autobuilder.client.dto.Message;
+import com.walpro.autobuilder.port.Message;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
-import com.walpro.autobuilder.client.dto.ChatResponse;
+import com.walpro.autobuilder.port.ChatResponse;
 import org.springframework.stereotype.Component;
 
 import java.util.List;

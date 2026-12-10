@@ -423,8 +423,8 @@ class CheckpointServiceTest {
     }
 
     /** The same exclusions the archive uses — one definition of what counts as the project. */
-    private com.walpro.autobuilder.config.DiffConfigProperties diffConfig() {
-        var diff = new com.walpro.autobuilder.config.DiffConfigProperties();
+    private com.walpro.autobuilder.settings.DiffConfigProperties diffConfig() {
+        var diff = new com.walpro.autobuilder.settings.DiffConfigProperties();
         diff.setExcludeFolders(java.util.List.of("target", "logs"));
         return diff;
     }

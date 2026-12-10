@@ -2,8 +2,8 @@ package com.walpro.autobuilder.testsupport;
 
 import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
-import com.walpro.autobuilder.config.AutobuilderConfigProperties;
-import com.walpro.autobuilder.config.GoalPlannerConfigProperties;
+import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
+import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap;
 import com.walpro.autobuilder.core.init.SystemResetConfig;
 import com.walpro.autobuilder.core.lifecycle.CycleContextCoordinator;

@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.analysis.diff;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.config.DiffConfigProperties;
+import com.walpro.autobuilder.settings.DiffConfigProperties;
 import com.walpro.autobuilder.core.service.FileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -15,6 +15,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.model.DiffReport;
+import com.walpro.autobuilder.model.DiffEntry;
 /**
  * The diff has to survive a tree the loop did not write.
  *

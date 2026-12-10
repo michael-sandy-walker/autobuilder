@@ -39,7 +39,7 @@ public class CheckpointArchive {
     public static final String ARCHIVE_DIR = "checkpoint-archive";
 
     private final FileService fileService;
-    private final com.walpro.autobuilder.config.DiffConfigProperties diffConfig;
+    private final com.walpro.autobuilder.settings.DiffConfigProperties diffConfig;
 
     /**
      * How many archived trees to keep, across all runs. Generous because each is a few kilobytes:

@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.init;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
-import com.walpro.autobuilder.config.AutobuilderConfigProperties;
+import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;

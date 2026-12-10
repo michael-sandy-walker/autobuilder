@@ -51,7 +51,7 @@ class EvolutionAgentFingerprintTest {
                 evolutionGraphService,
                 evaluationGraphFacade,
                 goalPlannerService,
-                new com.walpro.autobuilder.protocol.PromptTokenBudget()
+                new com.walpro.autobuilder.client.PromptTokenBudget()
         );
     }
 

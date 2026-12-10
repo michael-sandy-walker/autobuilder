@@ -1,9 +1,9 @@
 package com.walpro.autobuilder.analysis.heuristic;
 
-import com.walpro.autobuilder.analysis.diff.DiffEntry;
-import com.walpro.autobuilder.analysis.diff.DiffReport;
+import com.walpro.autobuilder.model.DiffEntry;
+import com.walpro.autobuilder.model.DiffReport;
 import com.walpro.autobuilder.analysis.diff.DiffService;
-import com.walpro.autobuilder.analysis.diff.DiffType;
+import com.walpro.autobuilder.model.DiffType;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

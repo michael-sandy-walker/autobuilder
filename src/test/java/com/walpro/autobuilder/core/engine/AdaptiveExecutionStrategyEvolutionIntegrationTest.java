@@ -107,7 +107,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 evolutionGraphService,
                 graphFacade,
                 goalPlannerService,
-                new com.walpro.autobuilder.protocol.PromptTokenBudget()
+                new com.walpro.autobuilder.client.PromptTokenBudget()
         );
 
         // If you have an EvaluationExecutionAgent in your refactor, use it here.
@@ -231,7 +231,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 evolutionGraphService,
                 graphFacade,
                 goalPlannerService,
-                new com.walpro.autobuilder.protocol.PromptTokenBudget()
+                new com.walpro.autobuilder.client.PromptTokenBudget()
         ));
 
         ExecutionEngine engine = new ExecutionEngine(List.of(evoExecAgent),
@@ -267,7 +267,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 evolutionGraphService,
                 graphFacade,
                 goalPlannerService,
-                new com.walpro.autobuilder.protocol.PromptTokenBudget()
+                new com.walpro.autobuilder.client.PromptTokenBudget()
         );
 
         com.walpro.autobuilder.core.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);

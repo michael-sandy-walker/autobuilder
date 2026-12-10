@@ -9,7 +9,6 @@ import com.walpro.autobuilder.analysis.pattern.EmptyDiffDetector;
 import com.walpro.autobuilder.analysis.pattern.ScopeThrashSignalAnalyzer;
 import com.walpro.autobuilder.analysis.problem.GoalCompletionDecider;
 import com.walpro.autobuilder.analysis.scope.SubgoalScopeGuard;
-import com.walpro.autobuilder.controller.goal.GoalStateEventPublisher;
 import com.walpro.autobuilder.core.engine.ExecutionEngine;
 import com.walpro.autobuilder.core.interpretation.InterpretationService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
@@ -65,14 +64,13 @@ public class CycleExecutor implements CheckpointableState {
     private final MutationSnapshotService mutationSnapshotService;
 
     /**
-     * T4-AM: optional bean — when present, a {@code CYCLE_END} event is broadcast to all live
-     * SSE subscribers at the end of {@link #runCycle(CycleContextData)} with a flat goal-state
-     * snapshot and the active signal map. Optional so unit tests that build {@code CycleExecutor}
-     * manually (see {@code CycleExecutorGoalLoopTest}) don't need a publisher instance.
+     * T4-AM: at the end of {@link #runCycle(CycleContextData)} a {@link CycleEndedEvent} is published; the live goal
+     * view broadcasts its snapshot from it (T4-MN: an event, so the cycle does not depend on the view). Absent in unit
+     * tests that build {@code CycleExecutor} by hand (see {@code CycleExecutorGoalLoopTest}).
      */
     @Setter
     @Autowired(required = false)
-    private GoalStateEventPublisher goalStateEventPublisher;
+    private org.springframework.context.ApplicationEventPublisher events;
 
     /** T5-H: optional behaviour trace logger (NDJSON + SSE). */
     @Setter
@@ -373,9 +371,9 @@ public class CycleExecutor implements CheckpointableState {
 
         // T4-AM: broadcast a cycle-end snapshot to any live SSE subscribers. Best-effort —
         // swallow errors here so streaming never blocks the control loop.
-        if (goalStateEventPublisher != null) {
+        if (events != null) {
             try {
-                goalStateEventPublisher.publishCycleEnd(context);
+                events.publishEvent(new CycleEndedEvent(context));
             } catch (Exception e) {
                 log.debug("publishCycleEnd failed (ignoring): {}", e.getMessage());
             }

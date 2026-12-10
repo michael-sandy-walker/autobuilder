@@ -235,7 +235,7 @@ public class EvolutionProtocolContract {
     /** Overload with deployment-default headroom — production callers pass the configured value. */
     public static String getUserPrompt(CycleContextData input, InterpretationResult result, boolean divergent) {
         return getUserPrompt(input, result, divergent,
-                com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
+                com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS);
     }
 
     public static String getUserPrompt(CycleContextData input, InterpretationResult result, boolean divergent,
@@ -371,7 +371,7 @@ public class EvolutionProtocolContract {
         // T2-DV: the block sizes itself to the headroom actually remaining at this point in
         // assembly (later-appended sections ride on the response reserve's slack, as before).
         String compileDiagBlock = CompileDiagnosticPromptBlock.render(input,
-                promptHeadroomTokens - com.walpro.autobuilder.protocol.PromptTokenBudget.estimateTokens(prompt));
+                promptHeadroomTokens - com.walpro.autobuilder.client.PromptTokenBudget.estimateTokens(prompt));
         if (compileDiagBlock != null) {
             prompt.append(compileDiagBlock).append("\n\n");
         }
@@ -618,7 +618,7 @@ public class EvolutionProtocolContract {
         // T4-CQ: the files the subgoal names, as they are -- the structure summary alone gives a model
         // told to keep a file's declarations only their names (see SubgoalSourcePromptBlock).
         String subgoalSource = SubgoalSourcePromptBlock.render(input,
-                promptHeadroomTokens - com.walpro.autobuilder.protocol.PromptTokenBudget.estimateTokens(prompt), isProtected,
+                promptHeadroomTokens - com.walpro.autobuilder.client.PromptTokenBudget.estimateTokens(prompt), isProtected,
                 treeTestsRan, failingPath);
         if (subgoalSource != null) {
             prompt.append("\n").append(subgoalSource).append("\n");
@@ -938,7 +938,7 @@ public class EvolutionProtocolContract {
      * model answered 'already implemented' to the end of the prompt, which was the only part left.
      */
     static String boundedSummary(String summary, String focus, int maxTokens) {
-        if (summary == null || com.walpro.autobuilder.protocol.PromptTokenBudget.estimateTokens(summary) <= maxTokens) {
+        if (summary == null || com.walpro.autobuilder.client.PromptTokenBudget.estimateTokens(summary) <= maxTokens) {
             return summary;
         }
         List<List<String>> blocks = new ArrayList<>();
@@ -963,7 +963,7 @@ public class EvolutionProtocolContract {
         String head = out.toString();
         String pathsOnly = others.isEmpty() ? "" : "Other files (paths only -- the project is larger than this prompt "
                 + "can outline):\n" + String.join("\n", others) + "\n";
-        if (com.walpro.autobuilder.protocol.PromptTokenBudget.estimateTokens(head + pathsOnly) <= maxTokens) {
+        if (com.walpro.autobuilder.client.PromptTokenBudget.estimateTokens(head + pathsOnly) <= maxTokens) {
             return (head + pathsOnly).stripTrailing();
         }
         return (head + (others.isEmpty() ? "" : "(" + others.size() + " further files of the project are not listed: "

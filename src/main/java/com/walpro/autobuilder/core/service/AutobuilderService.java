@@ -18,7 +18,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
-import com.walpro.autobuilder.config.AutobuilderConfigProperties;
+import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
 import com.walpro.autobuilder.core.init.StartMode;
 import com.walpro.autobuilder.core.init.StartModeService;
 import com.walpro.autobuilder.core.init.SystemResetConfig;

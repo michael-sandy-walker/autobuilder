@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.service;
 
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
-import com.walpro.autobuilder.config.AutobuilderConfigProperties;
+import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
 import com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap;
 import com.walpro.autobuilder.core.init.SystemResetConfig;
 import com.walpro.autobuilder.core.lifecycle.CycleContextCoordinator;

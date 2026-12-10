@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.client.dto;
+package com.walpro.autobuilder.port;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;

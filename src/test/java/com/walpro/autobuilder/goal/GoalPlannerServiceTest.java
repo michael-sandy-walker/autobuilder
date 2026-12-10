@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.goal;
 
 import com.walpro.autobuilder.analysis.coverage.CoverageRetrospectiveService;
-import com.walpro.autobuilder.config.GoalPlannerConfigProperties;
+import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.lifecycle.BasicSignals;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.DerivedFacts;

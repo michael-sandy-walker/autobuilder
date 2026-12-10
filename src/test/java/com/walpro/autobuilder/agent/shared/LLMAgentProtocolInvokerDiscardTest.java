@@ -2,7 +2,7 @@ package com.walpro.autobuilder.agent.shared;
 
 import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.client.LlmCallContext;
-import com.walpro.autobuilder.client.dto.ChatResponse;
+import com.walpro.autobuilder.port.ChatResponse;
 import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
@@ -74,13 +74,13 @@ class LLMAgentProtocolInvokerDiscardTest {
         var captor = org.mockito.ArgumentCaptor.forClass(java.util.List.class);
         verify(malformed, org.mockito.Mockito.times(6)).ask(captor.capture());
         var calls = captor.getAllValues();
-        var retry = (java.util.List<com.walpro.autobuilder.client.dto.Message>) calls.get(1);
+        var retry = (java.util.List<com.walpro.autobuilder.port.Message>) calls.get(1);
         org.assertj.core.api.Assertions.assertThat(retry.get(3).getContent())
                 .as("the retry names the defect").contains("no block names a file");
-        var secondFirst = (java.util.List<com.walpro.autobuilder.client.dto.Message>) calls.get(2);
+        var secondFirst = (java.util.List<com.walpro.autobuilder.port.Message>) calls.get(2);
         org.assertj.core.api.Assertions.assertThat(secondFirst.get(1).getContent())
                 .as("one discard is not yet a streak").isEqualTo("the task");
-        var thirdFirst = (java.util.List<com.walpro.autobuilder.client.dto.Message>) calls.get(4);
+        var thirdFirst = (java.util.List<com.walpro.autobuilder.port.Message>) calls.get(4);
         org.assertj.core.api.Assertions.assertThat(thirdFirst.get(1).getContent())
                 .startsWith("the task")
                 .contains("Your last 2 answers were discarded unread, because no block names a file");

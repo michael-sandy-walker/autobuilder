@@ -50,7 +50,7 @@ class EvolutionPromptCorpusCheck {
             for (boolean divergent : new boolean[]{false, true}) {
                 for (boolean treeTestsRan : new boolean[]{false, true}) {
                     String prompt = EvolutionProtocolContract.getUserPrompt(context, context.evaluationInterpretation(),
-                            divergent, com.walpro.autobuilder.protocol.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS,
+                            divergent, com.walpro.autobuilder.client.PromptTokenBudget.DEFAULT_PROMPT_HEADROOM_TOKENS,
                             path -> path.endsWith("pom.xml"), treeTestsRan, Map.of(), path -> false);
                     String variant = key + " divergent=" + divergent + " treeTestsRan=" + treeTestsRan;
                     digests.put(variant, HashingUtils.hashSha256(prompt));

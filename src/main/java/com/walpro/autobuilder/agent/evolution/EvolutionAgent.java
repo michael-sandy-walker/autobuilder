@@ -71,7 +71,7 @@ public class EvolutionAgent implements ExecutionAgent {
     private final EvolutionGraphService evolutionGraphService;
     private final EvaluationGraphFacade evaluationGraphFacade;
     private final GoalPlannerService goalPlannerService;
-    private final com.walpro.autobuilder.protocol.PromptTokenBudget promptTokenBudget;
+    private final com.walpro.autobuilder.client.PromptTokenBudget promptTokenBudget;
 
     /** T5-H: optional behaviour trace logger. */
     @Setter

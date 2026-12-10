@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.analysis.diff;
+package com.walpro.autobuilder.model;
 
 import java.util.List;
 import java.util.stream.Collectors;

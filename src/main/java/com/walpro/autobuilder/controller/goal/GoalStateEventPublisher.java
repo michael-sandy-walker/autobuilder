@@ -116,6 +116,12 @@ public class GoalStateEventPublisher {
      * view waited for the next cycle end, and a root set before the first cycle showed nothing for
      * minutes. Without a cycle (a goal set by request) the signal strengths are empty, as they are then.
      */
+    /** The end of every cycle ({@link com.walpro.autobuilder.core.lifecycle.CycleEndedEvent}). */
+    @org.springframework.context.event.EventListener
+    public void onCycleEnded(com.walpro.autobuilder.core.lifecycle.CycleEndedEvent event) {
+        publishCycleEnd(event.context());
+    }
+
     @org.springframework.context.event.EventListener
     public void onGoalTreePersisted(com.walpro.autobuilder.goal.GoalTreePersistedEvent event) {
         publishTreeChanged(event.context());

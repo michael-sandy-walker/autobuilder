@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.client;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.client.dto.ChatResponse;
-import com.walpro.autobuilder.client.dto.Message;
+import com.walpro.autobuilder.port.ChatResponse;
+import com.walpro.autobuilder.port.Message;
 import com.walpro.autobuilder.core.checkpoint.StateBucket;
 import com.walpro.autobuilder.core.checkpoint.StateHolder;
 import com.walpro.autobuilder.core.service.FileService;

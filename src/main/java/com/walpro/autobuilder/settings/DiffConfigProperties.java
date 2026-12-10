@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.config;
+package com.walpro.autobuilder.settings;
 
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;

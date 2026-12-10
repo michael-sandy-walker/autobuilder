@@ -6,7 +6,7 @@ import com.walpro.autobuilder.analysis.pattern.EmptyDiffDetector;
 import com.walpro.autobuilder.analysis.pattern.ScopeThrashSignalAnalyzer;
 import com.walpro.autobuilder.analysis.problem.GoalCompletionDecider;
 import com.walpro.autobuilder.analysis.scope.SubgoalScopeGuard;
-import com.walpro.autobuilder.config.GoalPlannerConfigProperties;
+import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.engine.ExecutionEngine;
 import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 import com.walpro.autobuilder.core.interpretation.InterpretationService;
@@ -120,6 +120,27 @@ class CycleExecutorGoalLoopTest {
                 .thenReturn(mock(GoalCompletionDecider.CompletionDecision.class));
         when(subgoalScopeGuard.guard(any(CycleContextData.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    /** T4-MN: the cycle tells the live goal view it ended through an event, with the context it ended with. */
+    @Test
+    void theEndOfACycleIsPublishedAsAnEvent() {
+        goalPlannerService.resetInitialGoal("root", "Root");
+        goalPlannerService.addSubGoal("g1", "Only leaf", true, "root");
+        goalPlannerService.setAcceptanceCriteria("g1", List.of("done"));
+        goalPlannerService.saveCriteriaPassStatus("g1", java.util.Map.of(1, true));
+        when(subGoalFulfillmentHeuristic.decide(any()))
+                .thenReturn(SubGoalFulfillmentHeuristic.FulfillmentDecision.yes(0.95, "ok"));
+        var events = mock(org.springframework.context.ApplicationEventPublisher.class);
+        cycleExecutor.setEvents(events);
+
+        CycleContextData out = cycleExecutor.runCycle(CycleContextData.builder().cycleName("cycle-1")
+                .remainingGoals(List.of()).completedGoals(List.of()).build());
+
+        var published = org.mockito.ArgumentCaptor.forClass(Object.class);
+        org.mockito.Mockito.verify(events, org.mockito.Mockito.atLeastOnce()).publishEvent(published.capture());
+        assertThat(published.getAllValues()).filteredOn(CycleEndedEvent.class::isInstance).singleElement()
+                .satisfies(e -> assertThat(((CycleEndedEvent) e).context().cycleName()).isEqualTo(out.cycleName()));
     }
 
     @Test

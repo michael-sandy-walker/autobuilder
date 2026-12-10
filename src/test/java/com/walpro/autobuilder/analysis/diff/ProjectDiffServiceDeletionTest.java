@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.analysis.diff;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.config.DiffConfigProperties;
+import com.walpro.autobuilder.settings.DiffConfigProperties;
 import com.walpro.autobuilder.core.service.FileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

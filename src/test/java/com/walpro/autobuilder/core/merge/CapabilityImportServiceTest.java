@@ -3,7 +3,7 @@ package com.walpro.autobuilder.core.merge;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
-import com.walpro.autobuilder.config.GoalPlannerConfigProperties;
+import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.build.AdoptionManifest;
 import com.walpro.autobuilder.core.build.TestRunGate;
 import com.walpro.autobuilder.core.investigate.LogInvestigator;
@@ -406,7 +406,7 @@ class CapabilityImportServiceTest {
                 .extracting(ReferenceConsultation.Kept::cycle).isEqualTo("cycle-2");
         consultation.answer(ReferenceConsultation.MARKER + " Where are refusals mapped?", "cycle-3");
         assertThat(consultation.keptAnswers(r.inputId())).hasSize(2);
-        int one = com.walpro.autobuilder.protocol.PromptTokenBudget.estimateTokens(
+        int one = com.walpro.autobuilder.client.PromptTokenBudget.estimateTokens(
                 "Question: Where are refusals mapped?\nAnswer:\n" + ANSWER) + 1;
         assertThat(consultation.answersBlock(one)).contains("Where are refusals mapped?", "1 earlier answer(s) not shown")
                 .doesNotContain("How is a refusal typed?");

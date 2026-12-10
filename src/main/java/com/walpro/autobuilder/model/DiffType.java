@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.analysis.diff;
+package com.walpro.autobuilder.model;
 
 public enum DiffType {
     MODIFIED, ADDED, DELETED

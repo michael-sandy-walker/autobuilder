@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.merge;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
-import com.walpro.autobuilder.config.GoalPlannerConfigProperties;
+import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.build.AdoptionManifest;
 import com.walpro.autobuilder.core.build.ProtectedPaths;
 import com.walpro.autobuilder.core.build.TestRunGate;

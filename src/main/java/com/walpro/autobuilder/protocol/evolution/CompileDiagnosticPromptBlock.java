@@ -101,7 +101,7 @@ public final class CompileDiagnosticPromptBlock {
     /**
      * T2-DV (2026-06-13 retrofit): the former fixed {@code MAX_ENTRIES = 8} cap is gone —
      * shape groups render in severity order until {@code headroomTokens} (the actual prompt
-     * headroom remaining at the render site, see {@link com.walpro.autobuilder.protocol.PromptTokenBudget})
+     * headroom remaining at the render site, see {@link com.walpro.autobuilder.client.PromptTokenBudget})
      * is exhausted. The bound now derives from the deployed model's window, a deployment fact,
      * instead of a behavior-judgment constant.
      */
@@ -158,7 +158,7 @@ public final class CompileDiagnosticPromptBlock {
                 entry.append("  Hint: ").append(hint).append("\n");
             }
             entry.append("\n");
-            if (renderCount > 0 && com.walpro.autobuilder.protocol.PromptTokenBudget
+            if (renderCount > 0 && com.walpro.autobuilder.client.PromptTokenBudget
                     .estimateTokens(sb.toString() + entry) > headroomTokens) {
                 break;
             }

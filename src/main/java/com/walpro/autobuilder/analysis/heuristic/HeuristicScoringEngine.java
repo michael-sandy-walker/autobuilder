@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.analysis.heuristic;
 
-import com.walpro.autobuilder.analysis.diff.DiffEntry;
-import com.walpro.autobuilder.analysis.diff.DiffReport;
-import com.walpro.autobuilder.analysis.diff.DiffType;
+import com.walpro.autobuilder.model.DiffEntry;
+import com.walpro.autobuilder.model.DiffReport;
+import com.walpro.autobuilder.model.DiffType;
 import com.walpro.autobuilder.analysis.heuristic.HeuristicFinding.Severity;
 
 import java.util.List;

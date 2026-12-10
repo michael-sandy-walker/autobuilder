@@ -16,7 +16,7 @@ import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityType;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion;
-import com.walpro.autobuilder.protocol.PromptTokenBudget;
+import com.walpro.autobuilder.client.PromptTokenBudget;
 import com.walpro.autobuilder.protocol.evolution.EditHunks;
 import com.walpro.autobuilder.protocol.evolution.EvolutionProtocolContract;
 import com.walpro.autobuilder.protocol.evolution.EvolutionResponseParser;

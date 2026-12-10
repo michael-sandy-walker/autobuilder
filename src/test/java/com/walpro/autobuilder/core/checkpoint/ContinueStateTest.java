@@ -60,7 +60,7 @@ class ContinueStateTest {
             when(planner.getCurrentSubGoalId()).thenReturn("s1");
             when(planner.restoreGoalStateAsOf(any(), any(), any(), any()))
                     .thenReturn(new GoalPlannerService.RewindResult(0, 0, "s1"));
-            var diff = new com.walpro.autobuilder.config.DiffConfigProperties();
+            var diff = new com.walpro.autobuilder.settings.DiffConfigProperties();
             diff.setExcludeFolders(java.util.List.of("target", "logs"));
             StateFingerprintService fingerprints = new StateFingerprintService(files, mapper, planner, manifest, diff);
             CheckpointArchive archive = new CheckpointArchive(files, diff);

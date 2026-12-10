@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.analysis.diff;
 
-import com.walpro.autobuilder.analysis.diff.DiffReport;
+import com.walpro.autobuilder.model.DiffReport;
 import com.walpro.autobuilder.analysis.diff.DiffService;
-import com.walpro.autobuilder.config.DiffConfigProperties;
+import com.walpro.autobuilder.settings.DiffConfigProperties;
 import org.junit.jupiter.api.Test;
 import java.util.Map;
 import java.util.Set;

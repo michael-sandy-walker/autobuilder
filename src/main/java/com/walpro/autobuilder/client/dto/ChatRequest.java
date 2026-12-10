@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 
 import java.util.List;
 
+import com.walpro.autobuilder.port.Message;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

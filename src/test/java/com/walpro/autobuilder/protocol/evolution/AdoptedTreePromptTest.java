@@ -46,7 +46,7 @@ class AdoptedTreePromptTest {
         assertThat(out).contains("addSubGoal(String id, String text)");
         assertThat(out).contains("src/main/java/a/Other7.java");
         assertThat(out).doesNotContain("method7One()");
-        assertThat(com.walpro.autobuilder.protocol.PromptTokenBudget.estimateTokens(out)).isLessThanOrEqualTo(3_000);
+        assertThat(com.walpro.autobuilder.client.PromptTokenBudget.estimateTokens(out)).isLessThanOrEqualTo(3_000);
     }
 
     @Test

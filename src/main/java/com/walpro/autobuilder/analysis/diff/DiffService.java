@@ -8,9 +8,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import com.walpro.autobuilder.config.DiffConfigProperties;
+import com.walpro.autobuilder.settings.DiffConfigProperties;
 import com.walpro.autobuilder.core.service.FileService;
 
+import com.walpro.autobuilder.model.DiffReport;
+import com.walpro.autobuilder.model.DiffEntry;
+import com.walpro.autobuilder.model.DiffType;
 @Slf4j
 @Service
 @RequiredArgsConstructor

@@ -2,6 +2,8 @@ package com.walpro.autobuilder.analysis.diff;
 
 import lombok.extern.slf4j.Slf4j;
 
+import com.walpro.autobuilder.model.DiffReport;
+import com.walpro.autobuilder.model.DiffEntry;
 @Slf4j
 public class DiffPromptFormatter {
 

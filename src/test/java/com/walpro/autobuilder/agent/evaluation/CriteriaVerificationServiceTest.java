@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.agent.evaluation;
 
 import com.walpro.autobuilder.client.LLMClient;
-import com.walpro.autobuilder.client.dto.ChatResponse;
+import com.walpro.autobuilder.port.ChatResponse;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.graph.evaluation.CriterionResultEntity;
@@ -54,7 +54,7 @@ class CriteriaVerificationServiceTest {
     /** The user half of the single prompt this service sends. */
     private String promptSent() {
         @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<com.walpro.autobuilder.client.dto.Message>> captor =
+        ArgumentCaptor<List<com.walpro.autobuilder.port.Message>> captor =
                 ArgumentCaptor.forClass(List.class);
         verify(llmClient).ask(captor.capture());
         return captor.getValue().get(1).getContent();
@@ -78,7 +78,7 @@ class CriteriaVerificationServiceTest {
                 "sg-1");
 
         @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<com.walpro.autobuilder.client.dto.Message>> captor =
+        ArgumentCaptor<List<com.walpro.autobuilder.port.Message>> captor =
                 ArgumentCaptor.forClass(List.class);
         verify(llmClient).ask(captor.capture());
         assertThat(captor.getValue().get(1).getContent())
@@ -118,7 +118,7 @@ class CriteriaVerificationServiceTest {
         service.verifyAndRecord(context, "sg-1");
 
         @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<com.walpro.autobuilder.client.dto.Message>> captor =
+        ArgumentCaptor<List<com.walpro.autobuilder.port.Message>> captor =
                 ArgumentCaptor.forClass(List.class);
         verify(llmClient).ask(captor.capture());
         String systemPrompt = captor.getValue().get(0).getContent();
@@ -149,7 +149,7 @@ class CriteriaVerificationServiceTest {
         assertThat(unconfirmed).isPresent();
 
         @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<com.walpro.autobuilder.client.dto.Message>> captor =
+        ArgumentCaptor<List<com.walpro.autobuilder.port.Message>> captor =
                 ArgumentCaptor.forClass(List.class);
         verify(llmClient).ask(captor.capture());
         String userPrompt = captor.getValue().get(1).getContent();
@@ -169,7 +169,7 @@ class CriteriaVerificationServiceTest {
                 Map.of("src/main/java/OrderService.java", "class OrderService {}"));
 
         @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<com.walpro.autobuilder.client.dto.Message>> captor =
+        ArgumentCaptor<List<com.walpro.autobuilder.port.Message>> captor =
                 ArgumentCaptor.forClass(List.class);
         verify(llmClient).ask(captor.capture());
         assertThat(captor.getValue().get(1).getContent()).doesNotContain("STRUCTURAL WIRING NOTES");

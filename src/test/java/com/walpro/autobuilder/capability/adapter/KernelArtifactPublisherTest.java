@@ -174,7 +174,7 @@ class KernelArtifactPublisherTest {
                 org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.SeedCoordinator.class),
                 org.mockito.Mockito.mock(com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap.class),
                 files,
-                org.mockito.Mockito.mock(com.walpro.autobuilder.config.AutobuilderConfigProperties.class),
+                org.mockito.Mockito.mock(com.walpro.autobuilder.settings.AutobuilderConfigProperties.class),
                 org.mockito.Mockito.mock(com.walpro.autobuilder.core.init.SystemResetConfig.class),
                 contexts,
                 org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.CycleExecutor.class),

@@ -133,7 +133,7 @@ class PreservedRunRegressionScenarioTest {
         ControlLoopScenarioHarness harness = ControlLoopScenarioHarness.create();
         GoalStackFixtureLoader.load(harness, "livelock-nonhalt-run20");
 
-        var config = (com.walpro.autobuilder.config.GoalPlannerConfigProperties)
+        var config = (com.walpro.autobuilder.settings.GoalPlannerConfigProperties)
                 org.springframework.test.util.ReflectionTestUtils.getField(harness.goalPlannerService, "goalPlannerConfig");
         harness.goalPlannerService.setEndpointSurfaceQuery(
                 new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery());

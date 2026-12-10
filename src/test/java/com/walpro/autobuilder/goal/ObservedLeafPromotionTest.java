@@ -11,7 +11,7 @@ import static org.mockito.Mockito.verify;
 import com.walpro.autobuilder.analysis.structure.CommandSurfaceQuery;
 import com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery;
 import com.walpro.autobuilder.analysis.structure.SpecEndpointBehaviourQuery;
-import com.walpro.autobuilder.config.GoalPlannerConfigProperties;
+import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.build.BootGate;
 import com.walpro.autobuilder.core.build.ExercisableCriterionQuery;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;

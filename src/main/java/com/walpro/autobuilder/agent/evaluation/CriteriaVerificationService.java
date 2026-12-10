@@ -6,8 +6,8 @@ import com.walpro.autobuilder.core.checkpoint.StateBucket;
 import com.walpro.autobuilder.core.checkpoint.StateHolder;
 
 import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
-import com.walpro.autobuilder.client.dto.ChatResponse;
-import com.walpro.autobuilder.client.dto.Message;
+import com.walpro.autobuilder.port.ChatResponse;
+import com.walpro.autobuilder.port.Message;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.graph.evaluation.CriterionResultEntity;
@@ -96,7 +96,7 @@ public class CriteriaVerificationService {
      */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.protocol.PromptTokenBudget promptTokenBudget;
+    private com.walpro.autobuilder.client.PromptTokenBudget promptTokenBudget;
 
     /** The characters the files may take, after {@code otherChars} of prompt around them. */
     int fileBudget(int otherChars) {

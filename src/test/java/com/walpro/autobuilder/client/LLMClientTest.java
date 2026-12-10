@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.client;
 
 import com.sun.net.httpserver.HttpServer;
-import com.walpro.autobuilder.client.dto.ChatResponse;
-import com.walpro.autobuilder.client.dto.Message;
+import com.walpro.autobuilder.port.ChatResponse;
+import com.walpro.autobuilder.port.Message;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;

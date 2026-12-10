@@ -277,7 +277,7 @@ class ProjectLauncherTest {
                 mock(com.walpro.autobuilder.core.lifecycle.SeedCoordinator.class),
                 mock(com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap.class),
                 mock(com.walpro.autobuilder.core.service.FileService.class),
-                mock(com.walpro.autobuilder.config.AutobuilderConfigProperties.class),
+                mock(com.walpro.autobuilder.settings.AutobuilderConfigProperties.class),
                 mock(com.walpro.autobuilder.core.init.SystemResetConfig.class),
                 mock(com.walpro.autobuilder.core.lifecycle.CycleContextCoordinator.class),
                 mock(com.walpro.autobuilder.core.lifecycle.CycleExecutor.class),

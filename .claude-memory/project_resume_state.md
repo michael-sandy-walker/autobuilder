@@ -11,7 +11,15 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-10 (Opus 5.5, session of 2026-12-10) -- T4-MK, T4-ML AND T4-MM CLOSED; T4-MN 35 -> 11 EDGES (HANDOFF IN TICKET); T5-CB FILED -- START HERE
+## 2026-12-10 (Opus 5.5, evening session of 2026-12-10) -- T4-MN: NO UPWARD PACKAGE EDGE LEFT; AUTOBUILDERSERVICE CONSTRUCTOR-WIRED -- START HERE
+
+- **Branch `kernel-model`.** Code head `a8bfff47`. Last full suite: 5,006 tests, 0 failures, 32 skipped (three tests of absent collaborators deleted). No run live; Neo4j up.
+- **T4-MN step 2g (`18fc7688`) and 2h (`32b23d14`):** 11 -> 0 upward edges. New: top-level `adapter` (was `capability.adapter`, above `goal`), `analysis.GoalReadings` and `goal.GoalTreeObserver` (implemented by the planner and `MergeSessionMirror`), `run.build.TestRequirement`, `DerivedFacts`/`SignalReadout` in `run`. `LayerDependencyTest` forbids any upward reference (no list any more; `ratchet.py` deleted); the check is top-level packages only.
+- **T4-MN step 3a (`b76866ff`) and 3b (`a8bfff47`), the user's choice ("Yes, go ahead that way"):** `AutobuilderService` takes its 34 collaborators in its constructor; null checks and the dead `branchExplorer` halt branch gone. The rewind extraction was checked and NOT made (the queue works on the service's own lock and context). Tests build it with `testsupport.AutobuilderServiceBuilder` (by type; unnamed ones are inert mocks, the tuning store a real empty one; `withFieldsOf(this)` for `@Mock` fields). Boot of the run context from the jar on a scratch project verified twice (no constructor cycle).
+- **NEXT: T4-MN (c)** legacy paths -- each `Legacy*` class and kept compatibility path: still needed for stored data? recorded in its owning ticket; then **(d)** the DoD's end-to-end checks (import, a run through verified publication to completion, A -> B -> A, restart/continue, interrupted-publication recovery, performance vs T4-MA's baseline); free memory first. Open off the main line: T2-FU, T5-CB.
+- **Trap seen again:** `pkill -f`/`pgrep -f` on the jar name matched the issuing shell (exit 144); stop the boot-check JVM by explicit pid.
+
+## 2026-12-10 (Opus 5.5, session of 2026-12-10) -- T4-MK, T4-ML AND T4-MM CLOSED; T4-MN 35 -> 11 EDGES (HANDOFF IN TICKET); T5-CB FILED
 
 - **Branch `kernel-model`.** Code head `35a13943` (later commits notes, scripts, evidence). Last full suite: 5,002 tests, 0 failures, 32 skipped. No run live. Docker Desktop was OOM-killed once (17:51) and restarted; Neo4j up.
 - **T4-MK CLOSED (`01c49f35`):** the isolation test now catches all three lineage filters (`findAllDescriptions`' went untested). Step 4b (prompt trust labels) left T4-MK at the user's word -> **T2-FU** (the first table did not fit: announced 3+3 values, used 7+8).

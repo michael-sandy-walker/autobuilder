@@ -24,21 +24,16 @@
  * these handlers. Other event records describe future command flows.
  *
  * <h2>Legacy refactoring boundaries</h2>
- * <p>Enable passive evolution capture with
- * {@code autobuilder.kernel.shadow-enabled=true}. Each successful capture
- * records an observation and content blobs under {@code meta/kernel-shadow}
- * in the selected project. Project identity is scoped to its canonical root
- * and legacy baselines are reconstructed from observed output bytes.
- * The evaluation observer records the compile report, model opinion,
- * heuristic opinions and legacy verdict when the initial candidate, staged
- * output and evaluation diff agree. Failed first probes can be recorded
- * when the candidate was matched before the build and its rollback.
- * These records are observations for
- * comparison, with no authority over the legacy decision. A separate
- * journal runs the kernel's proposal and acceptance handlers against each
- * matched observation. The initial comparison checks for a successful
- * probe, a positive model opinion and the absence of a structural defect
- * veto. Disagreements are recorded alongside the observation.
+ * <p>The candidate and evaluation observers record each candidate's bytes and
+ * content blobs under {@code meta/kernel-shadow} in the selected project.
+ * Project identity is scoped to its canonical root and legacy baselines are
+ * reconstructed from observed output bytes. The evaluation observer records
+ * the compile report, model opinion, heuristic opinions and the evaluation's
+ * verdict when the initial candidate, staged output and evaluation diff
+ * agree. Failed first probes can be recorded when the candidate was matched
+ * before the build and its rollback. The project journal's acceptance
+ * handler decides on each matched observation; where it differs from the
+ * evaluation's proposal, the journal's answer is the verdict.
  * Merge observations separately record contributing legacy cycles,
  * synthesized bytes at the build boundary, and any changes remaining after
  * the legacy gate and rollback. A staged record can exist without an outcome

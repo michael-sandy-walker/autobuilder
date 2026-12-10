@@ -128,12 +128,14 @@ def inspect(project, events, completed):
     assert digest(project / "output" / ENTRY) == entry_digest
     assert not (project / "output" / LEDGER).exists()
 
-    comparisons = {}
-    for path in (project / "meta/kernel-shadow").glob("comparison-*.json"):
-        comparison = json.loads(path.read_text())
-        comparisons[comparison["candidateId"]] = (comparison["legacyVerdict"], comparison["kernelAccepted"])
-    assert comparisons[entry_id] == ("ACCEPTED", True)
-    assert comparisons[ledger_id] == ("REJECTED", False)
+    # The evaluation's verdict per candidate; the journal's own answer is the MutationAccepted event above.
+    verdicts = {}
+    for path in (project / "meta/kernel-shadow").glob("coverage-*.json"):
+        coverage = json.loads(path.read_text())
+        if coverage.get("candidateId"):
+            verdicts[coverage["candidateId"]] = coverage["legacyVerdict"]
+    assert verdicts[entry_id] == "ACCEPTED"
+    assert verdicts[ledger_id] == "REJECTED"
 
     readback = next(event["payload"]["evidence"]["payload"]["id"]["value"]["value"]
                     for event in prefix if event["eventType"] == "EvidenceRecorded"
@@ -153,7 +155,7 @@ def inspect(project, events, completed):
                         "roleOrder": [event["payload"]["role"] for event in cycle if event["event"] == "agent_selected"],
                         "stopReason": end["payload"].get("endReason"), **end["payload"]})
     return {"cycles": results, "entryDigest": entry_digest, "ledgerDigest": ledger_digest,
-            "entryVerdict": comparisons[entry_id][0], "ledgerVerdict": comparisons[ledger_id][0],
+            "entryVerdict": verdicts[entry_id], "ledgerVerdict": verdicts[ledger_id],
             "journalThroughSecondCycle": prefix[-1]["sequence"], "verifiedPublications": 1,
             "publishedInputs": published, "readbackDigest": readback}
 
@@ -188,7 +190,7 @@ def main():
                 f"--server.port={run}", "--spring.profiles.active=dev-auto,fast",
                 "--autobuilder.start.mode=ADOPT_PROJECT", "--autobuilder.run.budget-minutes=6",
                 "--autobuilder.scheduler.inter-cycle-delay-ms=3000",
-                "--autobuilder.kernel.shadow-enabled=true", "--autobuilder.propose.at-run-end=false",
+                "--autobuilder.propose.at-run-end=false",
                 "--autobuilder.build.isolate-evaluation-probes=true", "--autobuilder.build.isolate-deferred-probes=true",
                 "--autobuilder.build.test-gate.enabled=false",
                 f"--llm.api.url=http://127.0.0.1:{proxy.server_port}/v1/chat/completions", f"--llm.api.model={args.model}",

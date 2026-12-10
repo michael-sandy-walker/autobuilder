@@ -44,7 +44,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class LegacyEvaluationObserver {
     private final FileService files;
     private final LegacyCandidateObserver candidates;
-    private final LegacyShadowAcceptance comparison;
 
     @Autowired(required = false)
     private LegacyJournalAcceptance journalAcceptance;
@@ -53,11 +52,10 @@ public class LegacyEvaluationObserver {
     private FileRoleClassifier gateFileRoles;
 
     public LegacyEvaluationObserver(
-            FileService files, LegacyCandidateObserver candidates, @org.springframework.lang.Nullable LegacyShadowAcceptance comparison
+            FileService files, LegacyCandidateObserver candidates
     ) {
         this.files = files;
         this.candidates = candidates;
-        this.comparison = comparison;
     }
 
     /** Recheck the proposal and its base before the compile probe can stage it. */
@@ -121,7 +119,6 @@ public class LegacyEvaluationObserver {
         }
     }
 
-    /** Records the comparison coverage of each completed evaluation, including missing evidence. */
     /**
      * T4-MG: the journal's answer on a candidate, and why when it is no: the violations it stated, or the reason no
      * evidence could be recorded for it.
@@ -236,7 +233,6 @@ public class LegacyEvaluationObserver {
                     Instant.now(), probe.outcome(), modelOutcome, opinions, verdict, testDelta, originatingGate);
             var report = directory.resolve("evaluation-" + observation.id() + ".json");
             candidates.writeObservation(report, observation);
-            if (comparison != null) comparison.compare(candidate, observation, report);
             boolean journalAccepted = false;
             List<String> refusal = List.of("the project journal is not recording decisions");
             if (journalAcceptance != null) {
@@ -257,7 +253,7 @@ public class LegacyEvaluationObserver {
         }
     }
 
-    /** UNVERIFIED records the legacy check without supplying evidence for shadow replay. */
+    /** UNVERIFIED records the legacy check without supplying evidence for the journal's decision. */
     public enum GateStatus { PASSED, FAILED, UNVERIFIED }
 
     public record OriginatingGateObservation(String gate, GateStatus status, String blocker,

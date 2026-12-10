@@ -6,7 +6,6 @@ import com.walpro.autobuilder.agent.evolution.model.FileMutation;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffResult;
 import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
-import com.walpro.autobuilder.capability.adapter.LegacyShadowAcceptance;
 import com.walpro.autobuilder.capability.adapter.RecordedCandidates;
 import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
 import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
@@ -124,7 +123,7 @@ class CompileProbeServiceTest {
     @Test
     void firstFailedBuildCarriesAnExactInputWitness_andLeavesTheProjectUnwritten() throws IOException {
         var candidates = new LegacyCandidateObserver(fileService);
-        var observer = new LegacyEvaluationObserver(fileService, candidates, new LegacyShadowAcceptance(candidates));
+        var observer = new LegacyEvaluationObserver(fileService, candidates);
         ReflectionTestUtils.setField(probe, "kernelEvaluationObserver", observer);
         fileService.writeFile("mutations/cycle-current/" + MEMBER_CONTROLLER, LLM_CONTENT);
 

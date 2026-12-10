@@ -15,6 +15,8 @@ import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.core.service.FileService;
 import com.walpro.autobuilder.persistence.KernelPersistenceJson;
+import com.walpro.autobuilder.kernel.decision.Violation;
+import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,7 +51,7 @@ class LegacyEvaluationObserverTest {
         Files.writeString(project.resolve("mutations/cycle-1/file.txt"), "after");
         var files = new FileService(project.toString(), new ObjectMapper());
         var candidates = new LegacyCandidateObserver(files);
-        observer = new LegacyEvaluationObserver(files, candidates, new LegacyShadowAcceptance(candidates));
+        observer = new LegacyEvaluationObserver(files, candidates);
 
         context = CycleContextData.builder()
                 .cycleName("cycle-1")
@@ -77,17 +79,7 @@ class LegacyEvaluationObserverTest {
         assertThat(report.build()).isEqualTo(build);
         assertThat(report.modelOutcome()).isEqualTo(model);
         assertThat(report.verdict()).isEqualTo(MutationAcceptanceState.REJECTED);
-        var comparison = KernelPersistenceJson.createMapper().readValue(
-                project.resolve("meta/kernel-shadow/comparison-" + id + ".json").toFile(),
-                LegacyShadowAcceptance.Comparison.class
-        );
-        assertThat(comparison.kernelAccepted()).isTrue();
-        assertThat(comparison.disagrees()).isTrue();
-        var journal = new com.walpro.autobuilder.persistence.FileEventJournal(
-                project.resolve("meta/kernel-shadow/decision-events-" + id + ".json")
-        );
-        assertThat(journal.readAfter(0, 10)).extracting(event -> event.eventType())
-                .containsExactly("MutationProposed", "MutationAccepted");
+        assertThat(journalRule(candidate, id)).isEmpty();
         assertThat(Files.readString(project.resolve("output/file.txt"))).isEqualTo("after");
     }
 
@@ -109,7 +101,7 @@ class LegacyEvaluationObserverTest {
     }
 
     @Test
-    void reportsADeterministicDefectAsAShadowRejectionEvenIfLegacyAccepted() throws Exception {
+    void aDeterministicDefectIsARejectionEvenIfTheEvaluationAccepted() throws Exception {
         var candidate = observer.beforeProbe(context).orElseThrow();
         Files.writeString(project.resolve("output/file.txt"), "after");
         var defect = com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion.ofDefectWithScore(
@@ -119,18 +111,12 @@ class LegacyEvaluationObserverTest {
         var id = observer.record(candidate, context, stagedProbe(), model, List.of(defect),
                 MutationAcceptanceState.ACCEPTED, null).orElseThrow();
 
-        var comparison = KernelPersistenceJson.createMapper().readValue(
-                project.resolve("meta/kernel-shadow/comparison-" + id + ".json").toFile(),
-                LegacyShadowAcceptance.Comparison.class
-        );
-        assertThat(comparison.kernelAccepted()).isFalse();
-        assertThat(comparison.disagrees()).isTrue();
-        assertThat(comparison.violations()).extracting(violation -> violation.message()).containsExactly("reported defect");
+        assertThat(journalRule(candidate, id)).extracting(Violation::message).containsExactly("reported defect");
         assertThat(Files.readString(project.resolve("output/file.txt"))).isEqualTo("after");
     }
 
     @Test
-    void comparesAFailedProbeAgainstBytesSeenBeforeRollback() throws Exception {
+    void judgesAFailedProbeAgainstBytesSeenBeforeRollback() throws Exception {
         var candidate = observer.beforeProbe(context).orElseThrow();
         assertThat(observer.matchBuildInput(context)).isNull();
         Files.writeString(project.resolve("output/file.txt"), "after");
@@ -146,12 +132,7 @@ class LegacyEvaluationObserverTest {
         var id = observer.record(candidate, context, failed, null, List.of(), MutationAcceptanceState.REJECTED, null)
                 .orElseThrow();
 
-        var comparison = KernelPersistenceJson.createMapper().readValue(
-                project.resolve("meta/kernel-shadow/comparison-" + id + ".json").toFile(),
-                LegacyShadowAcceptance.Comparison.class
-        );
-        assertThat(comparison.kernelAccepted()).isFalse();
-        assertThat(comparison.disagrees()).isFalse();
+        assertThat(journalRule(candidate, id)).isNotEmpty();
         assertThat(Files.readString(project.resolve("output/file.txt"))).isEqualTo("before");
     }
 
@@ -165,12 +146,7 @@ class LegacyEvaluationObserverTest {
         var id = observer.record(candidate, context, stagedProbe(), negative, List.of(),
                 MutationAcceptanceState.REJECTED, delta).orElseThrow();
 
-        var comparison = KernelPersistenceJson.createMapper().readValue(
-                project.resolve("meta/kernel-shadow/comparison-" + id + ".json").toFile(),
-                LegacyShadowAcceptance.Comparison.class
-        );
-        assertThat(comparison.kernelAccepted()).isTrue();
-        assertThat(comparison.disagrees()).isTrue();
+        assertThat(journalRule(candidate, id)).isEmpty();
     }
 
     @Test
@@ -235,7 +211,7 @@ class LegacyEvaluationObserverTest {
     }
 
     @Test
-    void replaysAWeightedRejectionEvenWhenTheRecordedLegacyVerdictWasAccepted() throws Exception {
+    void aWeightedRejectionStandsEvenWhenTheEvaluationAccepted() throws Exception {
         var candidate = observer.beforeProbe(context).orElseThrow();
         Files.writeString(project.resolve("output/file.txt"), "after");
         var opinion = com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion.of(
@@ -243,12 +219,7 @@ class LegacyEvaluationObserverTest {
         var id = observer.record(candidate, context, stagedProbe(), model, List.of(opinion),
                 MutationAcceptanceState.ACCEPTED, null).orElseThrow();
 
-        var comparison = KernelPersistenceJson.createMapper().readValue(
-                project.resolve("meta/kernel-shadow/comparison-" + id + ".json").toFile(),
-                LegacyShadowAcceptance.Comparison.class
-        );
-        assertThat(comparison.kernelAccepted()).isFalse();
-        assertThat(comparison.disagrees()).isTrue();
+        assertThat(journalRule(candidate, id)).isNotEmpty();
     }
 
     @Test
@@ -262,11 +233,7 @@ class LegacyEvaluationObserverTest {
         var id = observer.record(candidate, context, stagedProbe(), model, List.of(rejection, acceptance),
                 MutationAcceptanceState.REJECTED, null).orElseThrow();
 
-        var comparison = KernelPersistenceJson.createMapper().readValue(
-                project.resolve("meta/kernel-shadow/comparison-" + id + ".json").toFile(),
-                LegacyShadowAcceptance.Comparison.class);
-        assertThat(comparison.kernelAccepted()).isFalse();
-        assertThat(comparison.disagrees()).isFalse();
+        assertThat(journalRule(candidate, id)).isNotEmpty();
     }
 
     @Test
@@ -308,12 +275,22 @@ class LegacyEvaluationObserverTest {
                     .findFirst().orElseThrow();
             var mapper = KernelPersistenceJson.createMapper();
             var evidence = mapper.readValue(report.toFile(), LegacyEvaluationObserver.Observation.class);
-            var comparison = mapper.readValue(report.resolveSibling("comparison-" + evidence.id() + ".json").toFile(),
-                    LegacyShadowAcceptance.Comparison.class);
             assertThat(evidence.originatingGate()).isEqualTo(gate);
-            assertThat(comparison.kernelAccepted()).isFalse();
-            assertThat(comparison.disagrees()).isFalse();
+            assertThat(journalRule(candidate, evidence.id())).isNotEmpty();
         }
+    }
+
+    /**
+     * The acceptance rule the project journal applies to a recorded evaluation ({@link LegacyJournalAcceptance}); no
+     * violations means the journal accepts.
+     */
+    private List<Violation> journalRule(LegacyCandidateObserver.Observation candidate, java.util.UUID evaluationId)
+            throws Exception {
+        var evaluation = KernelPersistenceJson.createMapper().readValue(
+                project.resolve("meta/kernel-shadow/evaluation-" + evaluationId + ".json").toFile(),
+                LegacyEvaluationObserver.Observation.class);
+        var evidence = EvidenceId.random();
+        return LegacyMutationEvidence.evaluate(candidate, evaluation, evidence, Set.of(evidence));
     }
 
     private ProbeResult stagedProbe() {
@@ -331,10 +308,7 @@ class LegacyEvaluationObserverTest {
         assertThat(evaluation.modelOutcome().mutationState()).isEqualTo(MutationAcceptanceState.REJECTED);
         assertThat(evaluation.originatingGate().status()).isEqualTo(LegacyEvaluationObserver.GateStatus.PASSED);
 
-        var candidates = new LegacyCandidateObserver(new FileService(project.toString(), new ObjectMapper()));
-        new LegacyShadowAcceptance(candidates).compare(candidate, evaluation, report);
-        var comparison = mapper.readValue(candidates.storageDirectory().resolve("comparison-" + evaluation.id() + ".json").toFile(),
-                LegacyShadowAcceptance.Comparison.class);
-        assertThat(comparison.kernelAccepted()).isFalse();
+        var evidence = EvidenceId.random();
+        assertThat(LegacyMutationEvidence.evaluate(candidate, evaluation, evidence, Set.of(evidence))).isNotEmpty();
     }
 }

@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.agent.evolution;
 
 import com.walpro.autobuilder.agent.evolution.model.FileMutation;
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

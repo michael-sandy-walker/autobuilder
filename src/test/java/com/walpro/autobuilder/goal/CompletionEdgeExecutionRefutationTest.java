@@ -15,7 +15,7 @@ import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.build.BlockerTypes;
 import com.walpro.autobuilder.core.build.ExercisableCriterionQuery;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 
 import java.io.IOException;

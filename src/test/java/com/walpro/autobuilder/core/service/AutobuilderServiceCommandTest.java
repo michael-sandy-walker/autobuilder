@@ -23,6 +23,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.platform.FileService;
 /**
  * T4-ML: operator commands share the run lock. A change made between cycles waits for the cycle under way and gets
  * the lock before the next tick, or is refused with nothing applied; a pause or a signal never waits, and is applied at

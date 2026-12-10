@@ -610,7 +610,7 @@ class EvaluationAgentTest {
             @org.junit.jupiter.api.io.TempDir java.nio.file.Path project
     ) throws Exception {
         var agent = newAgent(List.of());
-        var files = new com.walpro.autobuilder.core.service.FileService(
+        var files = new com.walpro.autobuilder.platform.FileService(
                 project.toString(), new com.fasterxml.jackson.databind.ObjectMapper());
         var build = mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
         var injector = mock(com.walpro.autobuilder.core.build.inject.CompileFixInjector.class);
@@ -925,8 +925,8 @@ class EvaluationAgentTest {
         // a behaviour event must be emitted so live-session analysis can confirm whether the
         // cap path actually fires in production. T2-CR's demote-and-narrow refinement remains
         // parked until this event appears in real runs.
-        com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviourLogger =
-                mock(com.walpro.autobuilder.observability.behaviour.BehaviourLogger.class);
+        com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviourLogger =
+                mock(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class);
         EvaluationAgent agent = newAgent(List.of());
         agent.setBehaviourLogger(behaviourLogger);
 

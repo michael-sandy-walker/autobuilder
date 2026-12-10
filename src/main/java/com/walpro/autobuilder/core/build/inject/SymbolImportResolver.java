@@ -12,8 +12,8 @@ import com.walpro.autobuilder.core.build.BuildErrorClassifier.Kind;
 import com.walpro.autobuilder.core.build.inject.SymbolImportLookupService.Resolution;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.service.FileService;
-import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
+import com.walpro.autobuilder.platform.FileService;
+import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;

@@ -16,7 +16,7 @@ import java.util.Map;
 public class Neo4jMergeGraphService implements MergeGraphService {
 
     private final Neo4jClient neo4jClient;
-    private final com.walpro.autobuilder.core.init.RunIdentityService runIdentity;
+    private final com.walpro.autobuilder.platform.RunIdentityService runIdentity;
 
     @Override
     public void save(MergeNode node) {

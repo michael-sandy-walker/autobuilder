@@ -4,7 +4,7 @@ import com.walpro.autobuilder.core.build.JdkPlatformTypeIndex;
 
 import com.walpro.autobuilder.core.build.ProjectClasspathService;
 import com.walpro.autobuilder.core.build.inject.SymbolImportLookupService.Resolution;
-import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
+import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;

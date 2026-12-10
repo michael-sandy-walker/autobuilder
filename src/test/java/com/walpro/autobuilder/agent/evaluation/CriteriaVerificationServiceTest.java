@@ -387,7 +387,7 @@ class CriteriaVerificationServiceTest {
     void aSignatureClaimIsAnsweredFromTheAdoptedTextWithoutAModel() throws Exception {
         String path = "src/main/java/org/warp/Coil.java";
         String adopted = "package org.warp;\npublic class Coil {\n    public int turns() { return 1; }\n}\n";
-        var files = mock(com.walpro.autobuilder.core.service.FileService.class);
+        var files = mock(com.walpro.autobuilder.platform.FileService.class);
         when(files.exists(com.walpro.autobuilder.core.build.ProtectedPaths.BASELINE_DIR)).thenReturn(true);
         when(files.listAllRelativeFilePathsUnder(com.walpro.autobuilder.core.build.ProtectedPaths.BASELINE_DIR)).thenReturn(List.of(path));
         when(files.readString(com.walpro.autobuilder.core.build.ProtectedPaths.BASELINE_DIR + "/" + path)).thenReturn(adopted);
@@ -404,7 +404,7 @@ class CriteriaVerificationServiceTest {
     @Test
     void theTestsWrittenFromTheRequirementsAreLeftOutOfTheFilesAVerificationReads() throws Exception {
         stubLlm("1. \u2713 Hunks are applied in order");
-        var files = mock(com.walpro.autobuilder.core.service.FileService.class);
+        var files = mock(com.walpro.autobuilder.platform.FileService.class);
         String frozen = "src/test/java/org/ink/DerivedClaim001Test.java";
         when(files.exists(com.walpro.autobuilder.core.build.DerivedTestsFile.PATH)).thenReturn(true);
         when(files.readFile(com.walpro.autobuilder.core.build.DerivedTestsFile.PATH)).thenReturn(

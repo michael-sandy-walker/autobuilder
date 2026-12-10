@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.agent.planner;
 
-import com.walpro.autobuilder.core.checkpoint.CheckpointableState;
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.platform.CheckpointableState;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
 
 import com.walpro.autobuilder.agent.planner.model.PlannerOutcome;
 import com.walpro.autobuilder.core.engine.ExecutionAgent;
@@ -87,7 +87,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
     // T5-I: optional so unit tests constructing the agent directly need no logger stub.
     @lombok.Setter
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviourLogger;
+    private com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviourLogger;
 
     @PostConstruct
     public void registerPlanningCallback() {

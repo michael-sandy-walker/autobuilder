@@ -7,7 +7,7 @@ import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.capability.adapter.JournalCandidateFixture;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.core.service.merge.MergeProcessor;

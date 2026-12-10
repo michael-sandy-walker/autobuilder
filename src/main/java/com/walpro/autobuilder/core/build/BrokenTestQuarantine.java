@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.core.build;
 
-import com.walpro.autobuilder.core.checkpoint.CheckpointableState;
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.platform.CheckpointableState;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
 
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;

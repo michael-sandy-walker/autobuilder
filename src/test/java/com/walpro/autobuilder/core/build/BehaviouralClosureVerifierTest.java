@@ -232,7 +232,7 @@ class BehaviouralClosureVerifierTest {
     @Test
     void aCleanLookCarriesThePublishedInputsItWasMadeOn(@org.junit.jupiter.api.io.TempDir java.nio.file.Path project)
             throws Exception {
-        var files = new com.walpro.autobuilder.core.service.FileService(project.toString(),
+        var files = new com.walpro.autobuilder.platform.FileService(project.toString(),
                 new com.fasterxml.jackson.databind.ObjectMapper());
         files.writeFile("output/src/main/java/App.java", "class App {}");
         var roles = new FileRoleClassifier(new BuildToolProbeProperties());

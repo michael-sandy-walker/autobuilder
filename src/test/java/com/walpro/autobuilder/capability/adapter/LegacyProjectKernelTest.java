@@ -3,7 +3,7 @@ package com.walpro.autobuilder.capability.adapter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import com.walpro.autobuilder.kernel.domain.goal.Goal;
@@ -964,7 +964,7 @@ class LegacyProjectKernelTest {
         return planner;
     }
 
-    private com.walpro.autobuilder.core.init.RunIdentityService identity;
+    private com.walpro.autobuilder.platform.RunIdentityService identity;
 
     /** Kernels opened in one application share its single lineage service, as the Spring bean does. */
     private synchronized LegacyProjectKernel newKernel() {

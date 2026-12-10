@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.investigate;
 
-import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
+import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.util.ReflectionTestUtils;

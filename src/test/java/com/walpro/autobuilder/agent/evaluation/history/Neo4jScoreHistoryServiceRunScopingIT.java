@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import java.util.Map;
 
-import com.walpro.autobuilder.core.init.RunIdentityService;
+import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.graph.SharedNeo4jTestContainer;
 
 import org.junit.jupiter.api.Assumptions;

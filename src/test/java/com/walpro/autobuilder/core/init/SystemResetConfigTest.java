@@ -3,7 +3,7 @@ package com.walpro.autobuilder.core.init;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
 import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import com.walpro.autobuilder.platform.RunIdentityService;
 class SystemResetConfigTest {
 
     @TempDir

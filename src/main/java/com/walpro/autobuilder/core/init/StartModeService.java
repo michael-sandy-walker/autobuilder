@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.init;
 
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -127,7 +127,7 @@ public class StartModeService {
 
     @Setter
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviourLogger;
+    private com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviourLogger;
 
     /**
      * Records how this run began, after the start actions have settled.

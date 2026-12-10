@@ -40,7 +40,7 @@ public class LLMClient implements ModelPort {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     @lombok.Setter
-    private com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviourLogger;
+    private com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviourLogger;
 
     /**
      * T4-DQ slice 2: records what the model said, and answers from the recording during a replay.

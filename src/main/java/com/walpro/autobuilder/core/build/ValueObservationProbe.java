@@ -49,8 +49,8 @@ import com.walpro.autobuilder.analysis.structure.JavaSources;
  */
 @Slf4j
 @Component
-@com.walpro.autobuilder.core.checkpoint.StateHolder(
-        value = com.walpro.autobuilder.core.checkpoint.StateBucket.DERIVED_DO_NOT_RESTORE,
+@com.walpro.autobuilder.platform.StateHolder(
+        value = com.walpro.autobuilder.platform.StateBucket.DERIVED_DO_NOT_RESTORE,
         note = "stateless apart from its configuration; each observation is written to ObservedBehaviour")
 public class ValueObservationProbe {
 

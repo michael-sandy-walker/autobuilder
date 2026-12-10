@@ -4,7 +4,7 @@ import com.walpro.autobuilder.analysis.structure.Endpoint;
 
 import com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery;
 import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
-import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
+import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -77,8 +77,8 @@ import java.util.stream.Stream;
  */
 @Slf4j
 @Component
-@com.walpro.autobuilder.core.checkpoint.StateHolder(
-        value = com.walpro.autobuilder.core.checkpoint.StateBucket.DERIVED_DO_NOT_RESTORE,
+@com.walpro.autobuilder.platform.StateHolder(
+        value = com.walpro.autobuilder.platform.StateBucket.DERIVED_DO_NOT_RESTORE,
         note = "servedPrefix is re-read from the tree's own configuration at every launch")
 public class BootGate {
 

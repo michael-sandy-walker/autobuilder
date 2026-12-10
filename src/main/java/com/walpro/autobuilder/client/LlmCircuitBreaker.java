@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.client;
 
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
 
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicInteger;

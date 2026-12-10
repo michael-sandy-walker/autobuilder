@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.build;
 
 import com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher;
 import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;

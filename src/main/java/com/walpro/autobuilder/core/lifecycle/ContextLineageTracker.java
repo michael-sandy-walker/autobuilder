@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.lifecycle;
 
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
 
 import com.walpro.autobuilder.model.MergeTrace;
 import org.springframework.stereotype.Component;

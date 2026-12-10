@@ -13,7 +13,7 @@ import com.walpro.autobuilder.core.lifecycle.BasicSignals;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.Signal;
 import com.walpro.autobuilder.graph.deliberation.DeliberationActionRegistrar;
-import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
+import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;

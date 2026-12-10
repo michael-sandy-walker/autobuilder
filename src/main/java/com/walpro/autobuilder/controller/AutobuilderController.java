@@ -24,7 +24,7 @@ public class AutobuilderController {
     private final AutobuilderService autobuilderService;
     private final com.walpro.autobuilder.client.LlmUsageTracker llmUsageTracker;
     private final com.walpro.autobuilder.capability.adapter.LegacyProjectKernel projectKernel;
-    private final com.walpro.autobuilder.core.init.RunIdentityService runIdentityService;
+    private final com.walpro.autobuilder.platform.RunIdentityService runIdentityService;
     private final com.walpro.autobuilder.core.checkpoint.RewindService rewindService;
     private final com.walpro.autobuilder.core.checkpoint.CheckpointService checkpointService;
     private final com.walpro.autobuilder.core.coldread.ColdReadService coldReadService;
@@ -41,8 +41,8 @@ public class AutobuilderController {
     private final com.walpro.autobuilder.core.coldread.ReverseEngineeringService reverseEngineeringService;
     private final com.walpro.autobuilder.core.coldread.ReverseEngineeringJob reverseEngineeringJob;
     private final com.walpro.autobuilder.core.services.ProjectServices projectServices;
-    private final com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviourLogger;
-    private final com.walpro.autobuilder.observability.behaviour.BehaviourHistory behaviourHistory;
+    private final com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviourLogger;
+    private final com.walpro.autobuilder.platform.behaviour.BehaviourHistory behaviourHistory;
 
     // The target directory: its bootstrap/, output/, meta/ and logs/ (see the functional documentation).
     @org.springframework.beans.factory.annotation.Value("${file.base-path}")

@@ -5,7 +5,7 @@ import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.kernel.KernelSubmissionService;
 import com.walpro.autobuilder.kernel.authority.AccessRequirement;
@@ -97,7 +97,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Publishes a tree that passed its staged gate and recovers abandoned reservations on reopen. */
 @Component
 @Slf4j
-@com.walpro.autobuilder.core.checkpoint.StateHolder(value = com.walpro.autobuilder.core.checkpoint.StateBucket.DERIVED_DO_NOT_RESTORE,
+@com.walpro.autobuilder.platform.StateHolder(value = com.walpro.autobuilder.platform.StateBucket.DERIVED_DO_NOT_RESTORE,
         note = "the cycles whose verified mutation was already projected; an empty set only projects again")
 public final class KernelArtifactPublisher {
     private static final Permission EXECUTE = new Permission("autobuilder", "execute-publication");

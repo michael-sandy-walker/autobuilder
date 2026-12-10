@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.observability.behaviour;
+package com.walpro.autobuilder.platform.behaviour;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.JsonNode;

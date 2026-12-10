@@ -13,7 +13,7 @@ import com.walpro.autobuilder.core.build.inject.FixProposal;
 import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -199,8 +199,8 @@ class CompileProbeServiceTest {
      */
     @Test
     void probeAndInnerLoop_emitBuildFixAttemptEvents() throws IOException {
-        com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviourLogger =
-                mock(com.walpro.autobuilder.observability.behaviour.BehaviourLogger.class);
+        com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviourLogger =
+                mock(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class);
         probe.setBehaviourLogger(behaviourLogger);
         fileService.writeFile("mutations/cycle-current/" + MEMBER_CONTROLLER, LLM_CONTENT);
 

@@ -90,7 +90,7 @@ class ScopeThrashSignalAnalyzerTest {
 
     @Test
     void thrash_emitsPatternDetected_quietDoesNot() {
-        var behaviourLogger = mock(com.walpro.autobuilder.observability.behaviour.BehaviourLogger.class);
+        var behaviourLogger = mock(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class);
         analyzer.setBehaviourLogger(behaviourLogger);
         when(agentGraphService.findRecentScopeActions(eq("sub-1"), anyInt()))
                 .thenReturn(List.of(snap("OUT_OF_SCOPE"), snap("OUT_OF_SCOPE"), snap("OUT_OF_SCOPE")))

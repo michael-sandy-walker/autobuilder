@@ -28,8 +28,8 @@ import java.util.Optional;
  */
 @Slf4j
 @Component
-@com.walpro.autobuilder.core.checkpoint.StateHolder(
-        value = com.walpro.autobuilder.core.checkpoint.StateBucket.DERIVED_DO_NOT_RESTORE,
+@com.walpro.autobuilder.platform.StateHolder(
+        value = com.walpro.autobuilder.platform.StateBucket.DERIVED_DO_NOT_RESTORE,
         note = "a cache of meta/criterion-exercises.json, re-read whenever the file changes; the file is the state")
 public class CriterionExercises {
 

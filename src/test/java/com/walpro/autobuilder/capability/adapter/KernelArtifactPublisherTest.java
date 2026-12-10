@@ -6,7 +6,7 @@ import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.build.BuildResult;
 import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.core.build.TestBuildToolRegistry;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalType;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
@@ -184,7 +184,7 @@ class KernelArtifactPublisherTest {
                 org.mockito.Mockito.mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class),
                 org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class),
                 org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalConsolidationService.class),
-                org.mockito.Mockito.mock(com.walpro.autobuilder.core.init.RunIdentityService.class));
+                org.mockito.Mockito.mock(com.walpro.autobuilder.platform.RunIdentityService.class));
         org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", publisher(reopened));
 
         service.runRequestedCycle();

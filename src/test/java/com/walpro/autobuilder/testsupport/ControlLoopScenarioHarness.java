@@ -15,7 +15,7 @@ import com.walpro.autobuilder.core.lifecycle.SeedCoordinator;
 import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
 import com.walpro.autobuilder.core.service.AutobuilderService;
 import com.walpro.autobuilder.core.service.CycleLoggingService;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalConsolidationService;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
@@ -118,7 +118,7 @@ public final class ControlLoopScenarioHarness {
                 mock(LlmCircuitBreaker.class),
                 rootConvergenceTracker,
                 mock(GoalConsolidationService.class),
-                mock(com.walpro.autobuilder.core.init.RunIdentityService.class)
+                mock(com.walpro.autobuilder.platform.RunIdentityService.class)
         );
         setField(service, "schedulerEnabled", true);
         org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class));

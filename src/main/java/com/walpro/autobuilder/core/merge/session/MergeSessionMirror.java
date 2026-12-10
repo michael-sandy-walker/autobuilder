@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.merge.session;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalEntity;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,7 +27,7 @@ import java.util.Objects;
  */
 @Slf4j
 @Component
-@com.walpro.autobuilder.core.checkpoint.StateHolder(value = com.walpro.autobuilder.core.checkpoint.StateBucket.ALREADY_PERSISTED,
+@com.walpro.autobuilder.platform.StateHolder(value = com.walpro.autobuilder.platform.StateBucket.ALREADY_PERSISTED,
         note = "what it mirrored lives in the merge session's own log; its fields cache that log and meta/merge-session.json"
                 + " -- after a rewind the next observation compares the restored tree with them and writes the difference")
 public class MergeSessionMirror {

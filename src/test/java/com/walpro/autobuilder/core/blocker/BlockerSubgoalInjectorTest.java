@@ -34,7 +34,7 @@ class BlockerSubgoalInjectorTest {
     private BuildErrorClassifierAgent buildErrorClassifierAgent;
 
     @Mock(strictness = Mock.Strictness.LENIENT)
-    private com.walpro.autobuilder.core.service.FileService fileService;
+    private com.walpro.autobuilder.platform.FileService fileService;
 
     private BlockerSubgoalInjector injector;
 

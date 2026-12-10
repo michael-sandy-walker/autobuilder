@@ -3,7 +3,7 @@ package com.walpro.autobuilder.agent.shared;
 import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.client.LlmCallContext;
 import com.walpro.autobuilder.port.ChatResponse;
-import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
+import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;

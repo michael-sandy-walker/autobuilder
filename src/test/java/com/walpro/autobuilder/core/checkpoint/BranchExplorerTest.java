@@ -2,10 +2,10 @@ package com.walpro.autobuilder.core.checkpoint;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.build.TreeTestMeasure;
-import com.walpro.autobuilder.core.init.RunIdentityService;
+import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalTransitionLog;
 import org.junit.jupiter.api.BeforeEach;

@@ -34,9 +34,9 @@ public class EmptyDiffDetector {
 
     // T5-I: optional so unit tests constructing the detector directly need no logger stub.
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviourLogger;
+    private com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviourLogger;
 
-    public void setBehaviourLogger(com.walpro.autobuilder.observability.behaviour.BehaviourLogger logger) {
+    public void setBehaviourLogger(com.walpro.autobuilder.platform.behaviour.BehaviourLogger logger) {
         this.behaviourLogger = logger;
     }
 

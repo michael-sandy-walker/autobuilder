@@ -4,7 +4,7 @@ import com.walpro.autobuilder.analysis.diff.builder.StructuralJavaDiffBuilder;
 import com.walpro.autobuilder.analysis.diff.model.ElementDescriptor;
 import com.walpro.autobuilder.analysis.diff.model.ElementType;
 import com.walpro.autobuilder.analysis.diff.model.StructuralDiffNode;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

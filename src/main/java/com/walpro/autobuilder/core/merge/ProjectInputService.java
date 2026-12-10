@@ -8,7 +8,7 @@ import com.walpro.autobuilder.core.build.AdoptionManifest;
 import com.walpro.autobuilder.core.build.ProtectedPaths;
 import com.walpro.autobuilder.core.build.TestRunGate;
 import com.walpro.autobuilder.core.build.TestRunReport;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.SeedObligationsFile;
@@ -38,7 +38,7 @@ import java.util.TreeMap;
  */
 @Slf4j
 @Service
-@com.walpro.autobuilder.core.checkpoint.StateHolder(value = com.walpro.autobuilder.core.checkpoint.StateBucket.DERIVED_DO_NOT_RESTORE,
+@com.walpro.autobuilder.platform.StateHolder(value = com.walpro.autobuilder.platform.StateBucket.DERIVED_DO_NOT_RESTORE,
         note = "T4-EY: the pair check's verdicts, keyed by the two decisions' text -- a cache of model answers; an empty one only asks again")
 public class ProjectInputService {
 

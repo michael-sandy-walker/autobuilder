@@ -8,7 +8,7 @@ import static org.mockito.Mockito.*;
 
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.build.ProtectedPaths;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 
 import java.io.IOException;

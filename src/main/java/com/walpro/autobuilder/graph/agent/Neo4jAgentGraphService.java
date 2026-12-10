@@ -28,7 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 public class Neo4jAgentGraphService implements AgentGraphService {
 
     private final Neo4jClient neo4jClient;
-    private final com.walpro.autobuilder.core.init.RunIdentityService runIdentity;
+    private final com.walpro.autobuilder.platform.RunIdentityService runIdentity;
 
     @Override
     public void registerAction(ActionEntity action) {

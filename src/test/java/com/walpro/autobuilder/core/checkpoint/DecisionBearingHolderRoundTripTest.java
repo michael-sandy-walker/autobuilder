@@ -10,7 +10,7 @@ import com.walpro.autobuilder.core.build.inject.FixProposal;
 import com.walpro.autobuilder.core.build.inject.InjectorFixRecord;
 import com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker;
 import com.walpro.autobuilder.core.mutation.RejectedProposalLedger;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import com.walpro.autobuilder.platform.CheckpointableState;
 /**
  * T4-DQ blocker 2: the trackers gate behaviour, so what matters is not that they serialise but
  * that the GATE reads the same after a round trip. Each of these asserts the decision, not the

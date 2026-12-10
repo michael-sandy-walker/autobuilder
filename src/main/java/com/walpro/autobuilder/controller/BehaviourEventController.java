@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.controller;
 
 import com.walpro.autobuilder.core.build.BuildCostTracker;
-import com.walpro.autobuilder.observability.behaviour.BehaviourEventPublisher;
-import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
+import com.walpro.autobuilder.platform.behaviour.BehaviourEventPublisher;
+import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -40,7 +40,7 @@ public class BehaviourEventController {
      * just started) saw no start, reset nothing, and kept the previous run's pinned "Goal fulfilled" ghost.
      */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.init.RunIdentityService runIdentity;
+    private com.walpro.autobuilder.platform.RunIdentityService runIdentity;
 
     @GetMapping(value = "/behaviour", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> behaviour() {

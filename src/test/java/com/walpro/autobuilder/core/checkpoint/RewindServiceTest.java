@@ -2,10 +2,10 @@ package com.walpro.autobuilder.core.checkpoint;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.init.RunIdentityService;
+import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalStatus;
 import com.walpro.autobuilder.goal.GoalTransition;
@@ -33,6 +33,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.platform.CheckpointableState;
 /**
  * T4-DQ: the four things a rewind moves — the tree, the goal state, the cache, and the
  * decision-bearing holders — plus the refusals, because a restore that is subtly wrong is worse

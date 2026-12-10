@@ -37,7 +37,7 @@ public class Neo4jGoalGraphService implements GoalGraphService {
     private final Environment env;
     private final Driver driver;
     private final ObjectMapper objectMapper;
-    private final com.walpro.autobuilder.core.init.RunIdentityService runIdentity;
+    private final com.walpro.autobuilder.platform.RunIdentityService runIdentity;
 
     @PostConstruct
     public void logNeo4jConfig() {

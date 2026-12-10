@@ -11,7 +11,7 @@ import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
 import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.ResponseEntity;

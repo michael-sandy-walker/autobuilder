@@ -7,7 +7,7 @@ import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalStatus;
 import com.walpro.autobuilder.goal.AbandonedGoalCluster;
 import com.walpro.autobuilder.goal.AbandonedGoalQueryService;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;

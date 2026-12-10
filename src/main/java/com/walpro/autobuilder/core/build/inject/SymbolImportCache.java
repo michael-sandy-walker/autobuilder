@@ -1,13 +1,13 @@
 package com.walpro.autobuilder.core.build.inject;
 
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.build.inject.SymbolImportLookupService.Resolution;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;

@@ -2,11 +2,11 @@ package com.walpro.autobuilder.core.stuck;
 
 import com.walpro.autobuilder.core.build.ProtectedPaths;
 import com.walpro.autobuilder.core.build.StuckQuestions;
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.service.FileService;
-import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
+import com.walpro.autobuilder.platform.FileService;
+import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import com.walpro.autobuilder.client.PromptTokenBudget;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;

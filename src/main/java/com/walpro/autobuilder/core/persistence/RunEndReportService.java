@@ -3,7 +3,7 @@ package com.walpro.autobuilder.core.persistence;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.build.RecurringDefectTracker;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.RequiredArgsConstructor;

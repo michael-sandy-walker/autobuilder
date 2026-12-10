@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.build;
 
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;

@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.merge.session;
 
 import com.walpro.autobuilder.core.merge.ProjectMerge;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalStatus;
 import com.walpro.autobuilder.goal.GoalType;

@@ -11,8 +11,8 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 @Component
-@com.walpro.autobuilder.core.checkpoint.StateHolder(
-        value = com.walpro.autobuilder.core.checkpoint.StateBucket.DERIVED_DO_NOT_RESTORE,
+@com.walpro.autobuilder.platform.StateHolder(
+        value = com.walpro.autobuilder.platform.StateBucket.DERIVED_DO_NOT_RESTORE,
         note = "per-role count of consecutive discarded answers and the last reason, for the discard event and the streak warning")
 public class LLMAgentProtocolInvoker {
 
@@ -25,7 +25,7 @@ public class LLMAgentProtocolInvoker {
 
     /** T5-BO: optional, so narrow unit tests need not wire it. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviourLogger;
+    private com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviourLogger;
 
     /** Consecutive discards per role; a valid answer resets its role's count. */
     private final java.util.Map<String, Integer> consecutiveDiscards = new java.util.concurrent.ConcurrentHashMap<>();

@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.goal;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -164,7 +164,7 @@ class GoalTransitionLogTest {
         // is a fold that yields nothing and a rewind that restores no goal state while reporting
         // success — the silent partial restore the design exists to prevent.
         var graph = org.mockito.Mockito.mock(com.walpro.autobuilder.graph.goal.GoalGraphService.class);
-        var identity = org.mockito.Mockito.mock(com.walpro.autobuilder.core.init.RunIdentityService.class);
+        var identity = org.mockito.Mockito.mock(com.walpro.autobuilder.platform.RunIdentityService.class);
         org.mockito.Mockito.when(identity.lineageId()).thenReturn("lineage-1");
         org.mockito.Mockito.when(graph.transitionsForLineage(org.mockito.ArgumentMatchers.eq("lineage-1"),
                         org.mockito.ArgumentMatchers.anyInt()))
@@ -213,7 +213,7 @@ class GoalTransitionLogTest {
 
     /** The log only distinguishes lineages when it knows which one is running. */
     private void runningInLineage(String lineageId) {
-        var identity = org.mockito.Mockito.mock(com.walpro.autobuilder.core.init.RunIdentityService.class);
+        var identity = org.mockito.Mockito.mock(com.walpro.autobuilder.platform.RunIdentityService.class);
         org.mockito.Mockito.when(identity.lineageId()).thenReturn(lineageId);
         log.setRunIdentityService(identity);
     }

@@ -5,8 +5,8 @@ import com.walpro.autobuilder.port.BuildTool;
 import com.walpro.autobuilder.core.build.BootGate;
 import com.walpro.autobuilder.core.build.PackageGate;
 import com.walpro.autobuilder.core.build.TestRunGate;
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
 import com.walpro.autobuilder.core.investigate.LogConsultation;
 
 import org.springframework.stereotype.Component;

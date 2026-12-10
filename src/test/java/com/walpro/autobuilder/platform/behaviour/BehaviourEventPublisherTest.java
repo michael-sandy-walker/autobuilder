@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.observability.behaviour;
+package com.walpro.autobuilder.platform.behaviour;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;

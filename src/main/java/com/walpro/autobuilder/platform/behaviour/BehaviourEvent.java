@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.observability.behaviour;
+package com.walpro.autobuilder.platform.behaviour;
 
 import java.time.Instant;
 import java.util.List;
@@ -867,7 +867,7 @@ public sealed interface BehaviourEvent {
     }
 
     /**
-     * T2-DY: emitted when {@link com.walpro.autobuilder.core.build.inject.FixAttemptLedger} skips
+     * T2-DY: emitted when {@code FixAttemptLedger} skips
      * a fix proposal because the same {@code (rule, missingToken, targetPaths)} was attempted
      * before with a COMPILE_ERROR re-probe and no target file has changed since.
      */

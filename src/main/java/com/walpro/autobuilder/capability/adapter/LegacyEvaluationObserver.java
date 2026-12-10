@@ -11,7 +11,7 @@ import com.walpro.autobuilder.core.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.build.PackageGate;
 import com.walpro.autobuilder.core.build.TestRunGate;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactReference;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;

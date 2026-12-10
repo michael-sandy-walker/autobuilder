@@ -19,7 +19,7 @@ public class Neo4jEvolutionGraphService implements EvolutionGraphService {
 
     private final Neo4jClient neo4jClient;
     private final ObjectMapper objectMapper;
-    private final com.walpro.autobuilder.core.init.RunIdentityService runIdentity;
+    private final com.walpro.autobuilder.platform.RunIdentityService runIdentity;
 
     @Override
     public void saveAttempt(EvolutionAttemptNode n) {

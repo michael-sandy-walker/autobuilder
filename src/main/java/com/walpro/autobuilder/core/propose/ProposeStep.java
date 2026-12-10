@@ -2,8 +2,8 @@ package com.walpro.autobuilder.core.propose;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
 import com.walpro.autobuilder.core.decisions.DecisionRecord;
 import com.walpro.autobuilder.core.investigate.DraftChecker;
 import com.walpro.autobuilder.core.investigate.TicketInvestigator;

@@ -8,7 +8,7 @@ import com.walpro.autobuilder.core.merge.PackageFragmentationReport;
 import com.walpro.autobuilder.core.lifecycle.BasicSignals;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
 import com.walpro.autobuilder.core.lifecycle.Signal;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.core.service.merge.MergeProcessor;
@@ -63,7 +63,7 @@ class MergeAgentTest {
     protected com.walpro.autobuilder.core.build.BuildExecutor buildExecutor;
 
     @Mock
-    protected com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviourLogger;
+    protected com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviourLogger;
 
     @Mock
     protected com.walpro.autobuilder.core.persistence.MutationSnapshotService mutationSnapshotService;

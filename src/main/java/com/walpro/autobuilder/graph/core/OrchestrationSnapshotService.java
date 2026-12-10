@@ -36,7 +36,7 @@ public class OrchestrationSnapshotService {
      *  recent-action ledger is not run-scoped (it is context, not a decision — fail open). */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.init.RunIdentityService runIdentity;
+    private com.walpro.autobuilder.platform.RunIdentityService runIdentity;
 
     @HistoryRead(span = HistorySpan.KEY_OWNER, use = HistoryUse.BINDING,
             note = "Anchors on the goal's newest attempt, which on a resumed run can be a previous run's. The one deciding caller (AutobuilderService's fingerprint-repeat promotion) checks attemptRunId and acts only on this run's evidence.")

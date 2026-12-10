@@ -4,8 +4,8 @@ import com.walpro.autobuilder.port.ModelPort;
 
 import com.walpro.autobuilder.analysis.structure.EndpointPaths;
 
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
 
 import com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery;
 import com.walpro.autobuilder.client.LLMClient;

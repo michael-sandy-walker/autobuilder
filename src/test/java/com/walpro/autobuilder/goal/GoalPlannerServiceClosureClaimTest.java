@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.goal;
 
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,8 +44,8 @@ class GoalPlannerServiceClosureClaimTest {
             "POST /books -> 400, but the running application answered 201 to POST /books {}";
 
     private GoalPlannerService service;
-    private final com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviour =
-            org.mockito.Mockito.mock(com.walpro.autobuilder.observability.behaviour.BehaviourLogger.class);
+    private final com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviour =
+            org.mockito.Mockito.mock(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class);
 
     @BeforeEach
     void setUp() throws IOException {

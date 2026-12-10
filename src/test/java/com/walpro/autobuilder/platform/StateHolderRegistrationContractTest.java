@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.core.checkpoint;
+package com.walpro.autobuilder.platform;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

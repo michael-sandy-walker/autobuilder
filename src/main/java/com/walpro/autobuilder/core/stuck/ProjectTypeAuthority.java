@@ -33,7 +33,7 @@ import java.util.Set;
  */
 @Slf4j
 @Component
-@com.walpro.autobuilder.core.checkpoint.StateHolder(value = com.walpro.autobuilder.core.checkpoint.StateBucket.DERIVED_DO_NOT_RESTORE,
+@com.walpro.autobuilder.platform.StateHolder(value = com.walpro.autobuilder.platform.StateBucket.DERIVED_DO_NOT_RESTORE,
         note = "a class loader over the resolved classpath; a restored tree re-resolves it")
 public class ProjectTypeAuthority {
 

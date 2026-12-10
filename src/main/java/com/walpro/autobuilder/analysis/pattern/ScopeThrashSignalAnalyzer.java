@@ -36,7 +36,7 @@ public class ScopeThrashSignalAnalyzer {
     // T5-I: optional so unit tests constructing the analyzer directly need no logger stub.
     @lombok.Setter
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviourLogger;
+    private com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviourLogger;
 
     public CycleContextData analyze(CycleContextData ctx) {
         if (ctx == null) return null;

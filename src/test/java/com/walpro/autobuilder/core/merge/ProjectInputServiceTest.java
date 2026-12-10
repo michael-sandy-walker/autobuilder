@@ -6,7 +6,7 @@ import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.build.AdoptionManifest;
 import com.walpro.autobuilder.core.build.ProtectedPaths;
 import com.walpro.autobuilder.core.build.TestRunGate;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalStatus;

@@ -39,10 +39,10 @@ public class BuildBlockGate {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private RecurringDefectTracker recurringDefectTracker;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviourLogger;
+    private com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviourLogger;
 
     public void setRecurringDefectTracker(RecurringDefectTracker tracker) { this.recurringDefectTracker = tracker; }
-    public void setBehaviourLogger(com.walpro.autobuilder.observability.behaviour.BehaviourLogger logger) { this.behaviourLogger = logger; }
+    public void setBehaviourLogger(com.walpro.autobuilder.platform.behaviour.BehaviourLogger logger) { this.behaviourLogger = logger; }
 
     /**
      * Returns {@code true} when the build is effectively broken — either the current cycle's

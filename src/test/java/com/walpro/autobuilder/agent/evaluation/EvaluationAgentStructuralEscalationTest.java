@@ -236,8 +236,8 @@ class EvaluationAgentStructuralEscalationTest {
      */
     @Test
     void theEventCarriesTheInjectorsOutcome_includingASkip() {
-        com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviourLogger =
-                org.mockito.Mockito.mock(com.walpro.autobuilder.observability.behaviour.BehaviourLogger.class);
+        com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviourLogger =
+                org.mockito.Mockito.mock(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class);
         agent.setBehaviourLogger(behaviourLogger);
         when(blockerSubgoalInjector.injectStructuralDefectRedirection(anyString(), anyString(), any(), anyInt()))
                 .thenReturn(BlockerSubgoalInjector.StructuralDefectEscalation.skipped("a blocker subgoal is already active"));

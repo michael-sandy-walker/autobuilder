@@ -15,8 +15,8 @@ import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalKindClassifier;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.observability.behaviour.BehaviourEvent;
-import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
+import com.walpro.autobuilder.platform.behaviour.BehaviourEvent;
+import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

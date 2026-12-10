@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.build;
 
 import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import java.io.IOException;
 import java.nio.file.Files;

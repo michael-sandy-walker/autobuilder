@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.observability.behaviour;
+package com.walpro.autobuilder.platform.behaviour;
 
 import com.walpro.autobuilder.controller.BehaviourEventController;
 import org.junit.jupiter.api.Test;
@@ -126,7 +126,7 @@ class BehaviourEventControllerTest {
                 .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
         BehaviourLogger logger = new BehaviourLogger(mapper, publisher);
         var controller = new BehaviourEventController(publisher, logger, new com.walpro.autobuilder.core.build.BuildCostTracker());
-        var identity = org.mockito.Mockito.mock(com.walpro.autobuilder.core.init.RunIdentityService.class);
+        var identity = org.mockito.Mockito.mock(com.walpro.autobuilder.platform.RunIdentityService.class);
         org.mockito.Mockito.when(identity.runId()).thenReturn("run-held");
         var f = BehaviourEventController.class.getDeclaredField("runIdentity");
         f.setAccessible(true);

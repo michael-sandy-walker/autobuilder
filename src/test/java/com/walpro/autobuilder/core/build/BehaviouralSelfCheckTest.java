@@ -198,7 +198,7 @@ class BehaviouralSelfCheckTest {
     void everyReasonForNotObservingIsRecorded_soSilenceIsNeverAmbiguous() {
         // criterion_probe_runs=0 stood for fourteen runs because nothing said the check had not
         // looked. An abstention is fine; being unable to tell it from a clean observation is not.
-        var logger = mock(com.walpro.autobuilder.observability.behaviour.BehaviourLogger.class);
+        var logger = mock(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class);
         check.setBehaviourLogger(logger);
 
         assertThat(check.observe(ctx(), SPEC, List::of)).isEmpty();

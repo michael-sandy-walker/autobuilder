@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.checkpoint;
 
-import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
+import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -10,6 +10,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 
+import com.walpro.autobuilder.platform.StateHolder;
+import com.walpro.autobuilder.platform.StateBucket;
 /**
  * T4-DQ slice 3 — the first consumer: back out of a bad path instead of dying on it.
  *

@@ -1,7 +1,7 @@
-package com.walpro.autobuilder.observability.behaviour;
+package com.walpro.autobuilder.platform.behaviour;
 
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -67,7 +67,7 @@ public class BehaviourLogger {
     /**
      * SSE publisher is optional so unit tests can construct a logger without standing up
      * the publisher bean (mirrors the {@code @Autowired(required = false)} pattern used
-     * by {@link com.walpro.autobuilder.core.lifecycle.CycleExecutor} for the goal publisher).
+     * by {@code CycleExecutor} for the goal publisher).
      */
     @Autowired
     public BehaviourLogger(ObjectMapper mapper, BehaviourEventPublisher publisher) {

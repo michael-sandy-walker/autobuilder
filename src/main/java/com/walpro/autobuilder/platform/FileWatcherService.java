@@ -1,7 +1,4 @@
-package com.walpro.autobuilder.core.service;
-
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+package com.walpro.autobuilder.platform;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

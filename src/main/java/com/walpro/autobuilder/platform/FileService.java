@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.core.service;
+package com.walpro.autobuilder.platform;
 
 import java.io.IOException;
 import java.io.InputStream;

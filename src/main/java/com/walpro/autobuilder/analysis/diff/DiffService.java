@@ -9,7 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import com.walpro.autobuilder.settings.DiffConfigProperties;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 
 import com.walpro.autobuilder.model.DiffReport;
 import com.walpro.autobuilder.model.DiffEntry;

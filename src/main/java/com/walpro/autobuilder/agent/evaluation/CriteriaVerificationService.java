@@ -2,8 +2,8 @@ package com.walpro.autobuilder.agent.evaluation;
 
 import com.walpro.autobuilder.port.ModelPort;
 
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
 
 import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
 import com.walpro.autobuilder.port.ChatResponse;
@@ -845,7 +845,7 @@ public class CriteriaVerificationService {
 
     /** T4-EC: the text of the tree's files as adopted, where recorded ({@code ProtectedPaths.BASELINE_DIR}); optional. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.service.FileService fileService;
+    private com.walpro.autobuilder.platform.FileService fileService;
 
     private Map<String, String> adoptedText() {
         String dir = com.walpro.autobuilder.core.build.ProtectedPaths.BASELINE_DIR;

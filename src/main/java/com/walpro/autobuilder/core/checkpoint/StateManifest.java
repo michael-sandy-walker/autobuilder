@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.CheckpointableState;
 /**
  * T4-DQ: the live register of {@link StateBucket#CAPTURE} holders — what a checkpoint writes and
  * what a rewind puts back.

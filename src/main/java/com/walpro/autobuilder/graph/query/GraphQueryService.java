@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.graph.query;
 
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
 
 import com.walpro.autobuilder.core.lifecycle.BasicSignals;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
@@ -30,7 +30,7 @@ public class GraphQueryService {
 
     private final OrchestrationSnapshotService orchestrationSnapshotService;
     private final DiagnosticScanService diagnosticScanService;
-    private final com.walpro.autobuilder.core.init.RunIdentityService runIdentityService;
+    private final com.walpro.autobuilder.platform.RunIdentityService runIdentityService;
 
     private final Deque<DiagnosticScanResult> scanHistory = new ArrayDeque<>();
 

@@ -4,9 +4,9 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.analysis.structure.Endpoint;
 import com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery;
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
+import com.walpro.autobuilder.platform.FileService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

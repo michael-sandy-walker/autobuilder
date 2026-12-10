@@ -10,7 +10,7 @@ import com.walpro.autobuilder.core.investigate.LogInvestigator;
 import com.walpro.autobuilder.core.merge.CapabilityCut.Capability;
 import com.walpro.autobuilder.core.merge.CapabilityCut.Choice;
 import com.walpro.autobuilder.core.merge.CapabilityCut.Mode;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalStatus;

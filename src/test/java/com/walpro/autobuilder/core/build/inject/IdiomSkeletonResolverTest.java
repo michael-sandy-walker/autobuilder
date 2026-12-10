@@ -8,7 +8,7 @@ import com.walpro.autobuilder.core.build.inject.SymbolImportLookupService.Resolu
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -42,7 +42,7 @@ class IdiomSkeletonResolverTest {
 
     private IdiomSkeletonResolver resolver() {
         return new IdiomSkeletonResolver(grounding, new IdiomSkeletonConfigProperties(), lookup,
-                mock(com.walpro.autobuilder.core.service.FileService.class));
+                mock(com.walpro.autobuilder.platform.FileService.class));
     }
 
     @Test
@@ -230,7 +230,7 @@ class IdiomSkeletonResolverTest {
                 "package {packageDecl};\n@org.mapstruct.Mapper\npublic interface {className} {}\n"
         )));
         IdiomSkeletonResolver custom = new IdiomSkeletonResolver(grounding, props, lookup,
-                mock(com.walpro.autobuilder.core.service.FileService.class));
+                mock(com.walpro.autobuilder.platform.FileService.class));
 
         Optional<FixProposal> out = custom.resolve(
                 cls(Kind.CANNOT_FIND_SYMBOL), "BookMapper", null, ctx("com.example.library"));
@@ -269,7 +269,7 @@ class IdiomSkeletonResolverTest {
         IdiomSkeletonConfigProperties props = new IdiomSkeletonConfigProperties();
         props.setResolverOrder(99);
         IdiomSkeletonResolver custom = new IdiomSkeletonResolver(grounding, props, lookup,
-                mock(com.walpro.autobuilder.core.service.FileService.class));
+                mock(com.walpro.autobuilder.platform.FileService.class));
         assertThat(custom.getOrder()).isEqualTo(99);
     }
 

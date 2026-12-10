@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.core.checkpoint;
+package com.walpro.autobuilder.platform;
 
 /**
  * T4-DQ: the three dispositions a piece of run state can have when the loop checkpoints itself.

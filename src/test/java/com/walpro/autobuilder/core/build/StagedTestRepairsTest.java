@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.core.merge.MergeRollbackService;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -190,7 +190,7 @@ class StagedTestRepairsTest {
         org.springframework.util.FileSystemUtils.deleteRecursively(project.resolve("meta/kernel"));
         org.springframework.test.util.ReflectionTestUtils.setField(staged, "kernelPublisher",
                 com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture.openOn(
-                        new com.walpro.autobuilder.core.service.FileService(project.toString(), new com.fasterxml.jackson.databind.ObjectMapper())));
+                        new com.walpro.autobuilder.platform.FileService(project.toString(), new com.fasterxml.jackson.databind.ObjectMapper())));
     }
 
     private TestRunGate restoringGate() {

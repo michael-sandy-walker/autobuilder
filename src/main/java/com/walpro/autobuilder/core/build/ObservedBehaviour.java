@@ -32,8 +32,8 @@ import java.util.stream.Stream;
  */
 @Slf4j
 @Component
-@com.walpro.autobuilder.core.checkpoint.StateHolder(
-        value = com.walpro.autobuilder.core.checkpoint.StateBucket.DERIVED_DO_NOT_RESTORE,
+@com.walpro.autobuilder.platform.StateHolder(
+        value = com.walpro.autobuilder.platform.StateBucket.DERIVED_DO_NOT_RESTORE,
         note = "per-run observations, each keyed to the src/main digest it describes; a restored run observes afresh")
 public class ObservedBehaviour {
 

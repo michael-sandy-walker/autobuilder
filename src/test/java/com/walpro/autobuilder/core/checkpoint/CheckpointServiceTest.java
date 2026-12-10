@@ -2,9 +2,9 @@ package com.walpro.autobuilder.core.checkpoint;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.init.RunIdentityService;
+import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.core.lifecycle.CycleContextData;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalTransitionLog;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.platform.CheckpointableState;
 /**
  * T4-DQ slice 1: a checkpoint is mostly references — what it must actually carry is the
  * decision-bearing holder state and the fold cut point, and it must refuse to look restorable

@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.init.RunIdentityService;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.RunIdentityService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityId;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;

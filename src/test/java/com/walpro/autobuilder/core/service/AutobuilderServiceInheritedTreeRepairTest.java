@@ -34,6 +34,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.platform.FileService;
 /**
  * T4-DR: the repairs the loop owns reach the tree a run is HANDED, not only the tree a merge wrote.
  *

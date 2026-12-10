@@ -2,7 +2,7 @@ package com.walpro.autobuilder.goal;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 
 import java.io.IOException;
 import java.nio.file.Path;

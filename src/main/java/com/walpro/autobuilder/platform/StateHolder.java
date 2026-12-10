@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.core.checkpoint;
+package com.walpro.autobuilder.platform;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;

@@ -28,7 +28,7 @@ class GraphQueryServiceTest {
         when(diagnosticScanService.scan(any(), any(), any(), anyInt()))
                 .thenReturn(DiagnosticScanResult.empty());
         service = new GraphQueryService(snapshotService, diagnosticScanService,
-                mock(com.walpro.autobuilder.core.init.RunIdentityService.class));
+                mock(com.walpro.autobuilder.platform.RunIdentityService.class));
     }
 
     @Test

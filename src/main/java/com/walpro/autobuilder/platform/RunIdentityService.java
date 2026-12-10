@@ -1,10 +1,6 @@
-package com.walpro.autobuilder.core.init;
-
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+package com.walpro.autobuilder.platform;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.service.FileService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -97,7 +93,7 @@ public class RunIdentityService {
 
     /**
      * Severs the lineage: mints and persists a fresh id. Called by
-     * {@link SystemResetConfig#resetSystemForce()} after {@code meta/} is recreated and before
+     * {@code SystemResetConfig.resetSystemForce()} after {@code meta/} is recreated and before
      * the root goal is re-seeded, so every write of the new run — including the seed goals —
      * carries the new lineage.
      */

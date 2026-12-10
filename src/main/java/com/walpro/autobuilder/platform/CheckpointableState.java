@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.core.checkpoint;
+package com.walpro.autobuilder.platform;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

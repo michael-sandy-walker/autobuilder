@@ -1,9 +1,9 @@
 package com.walpro.autobuilder.goal;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
+import com.walpro.autobuilder.platform.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -63,7 +63,7 @@ public class GoalTransitionLog {
     /** T4-DQ: the lineage whose transitions the graph is asked for when the file has none. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.init.RunIdentityService runIdentityService;
+    private com.walpro.autobuilder.platform.RunIdentityService runIdentityService;
 
     /** Mirrors the last line's sequence; {@code -1} until first read from the file. */
     private long cachedSeq = -1L;

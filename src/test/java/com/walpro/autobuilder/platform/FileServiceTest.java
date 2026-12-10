@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.core.service;
+package com.walpro.autobuilder.platform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

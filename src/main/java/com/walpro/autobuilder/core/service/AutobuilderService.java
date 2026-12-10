@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.core.service;
 
-import com.walpro.autobuilder.core.checkpoint.CheckpointableState;
-import com.walpro.autobuilder.core.checkpoint.StateBucket;
-import com.walpro.autobuilder.core.checkpoint.StateHolder;
+import com.walpro.autobuilder.platform.CheckpointableState;
+import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.platform.StateHolder;
 
 import java.io.IOException;
 import java.util.List;
@@ -30,13 +30,14 @@ import com.walpro.autobuilder.goal.GoalStatus;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 
-import com.walpro.autobuilder.observability.behaviour.BehaviourLogger;
+import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import com.walpro.autobuilder.platform.FileService;
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -155,7 +156,7 @@ public class AutobuilderService implements CheckpointableState {
     private final LlmCircuitBreaker llmCircuitBreaker;
     private final com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker rootConvergenceTracker;
     private final com.walpro.autobuilder.goal.GoalConsolidationService goalConsolidationService;
-    private final com.walpro.autobuilder.core.init.RunIdentityService runIdentityService;
+    private final com.walpro.autobuilder.platform.RunIdentityService runIdentityService;
 
     /**
      * The run lock: a cycle holds it from start to end, and every operator command takes it. Fair (T4-ML), so a command

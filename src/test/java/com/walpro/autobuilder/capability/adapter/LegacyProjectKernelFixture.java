@@ -2,8 +2,8 @@ package com.walpro.autobuilder.capability.adapter;
 
 import com.walpro.autobuilder.core.build.BuildToolProbeProperties;
 import com.walpro.autobuilder.core.build.FileRoleClassifier;
-import com.walpro.autobuilder.core.init.RunIdentityService;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.RunIdentityService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.persistence.ProjectKernelStorage;
 
 final class LegacyProjectKernelFixture {

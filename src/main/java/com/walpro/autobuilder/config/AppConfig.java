@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.config;
 
 import com.walpro.autobuilder.analysis.structure.SpecEndpointBehaviourQuery;
-import com.walpro.autobuilder.core.service.FileService;
+import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.persistence.ProjectKernelStorage;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Bean;

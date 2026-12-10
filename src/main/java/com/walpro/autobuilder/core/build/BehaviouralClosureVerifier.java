@@ -201,7 +201,7 @@ public class BehaviouralClosureVerifier implements ClosureClaimVerifier {
     /** T4-MG: to read the published inputs a closure look is made on; optional in narrow tests. */
     @lombok.Setter
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.service.FileService files;
+    private com.walpro.autobuilder.platform.FileService files;
 
     @lombok.Setter
     @org.springframework.beans.factory.annotation.Autowired(required = false)

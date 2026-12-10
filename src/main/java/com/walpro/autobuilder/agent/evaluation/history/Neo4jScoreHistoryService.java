@@ -23,7 +23,7 @@ public class Neo4jScoreHistoryService implements ScoreHistoryService {
     private final Neo4jClient neo4j;
     // T4-CJ slice 2: score events are per-run facts; stamping them is what lets a
     // lineage's history be told apart from the run currently executing.
-    private final com.walpro.autobuilder.core.init.RunIdentityService runIdentity;
+    private final com.walpro.autobuilder.platform.RunIdentityService runIdentity;
 
     /**
      * T1-FS: the run whose scores may be read, or null when the run has no identity yet.

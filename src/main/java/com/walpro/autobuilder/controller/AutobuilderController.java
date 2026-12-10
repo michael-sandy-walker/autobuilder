@@ -24,24 +24,25 @@ public class AutobuilderController {
     private final AutobuilderService autobuilderService;
     private final com.walpro.autobuilder.client.LlmUsageTracker llmUsageTracker;
     private final com.walpro.autobuilder.capability.adapter.LegacyProjectKernel projectKernel;
-
-    /**
-     * T4-DQ: optional — the loop can already back out of its own bad path, but until this there
-     * was no way for a PERSON to ask. Optional so a context without checkpointing still starts.
-     */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.checkpoint.RewindService rewindService;
-
-    /**
-     * Reads a project the loop did not create and reports what is there. Optional so a context
-     * without it still starts.
-     */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.coldread.ColdReadService coldReadService;
-
-    /** T4-CQ: runs an imported project's own tests, in a copy, so a read never writes. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.coldread.ColdReadVerification coldReadVerification;
+    private final com.walpro.autobuilder.core.init.RunIdentityService runIdentityService;
+    private final com.walpro.autobuilder.core.checkpoint.RewindService rewindService;
+    private final com.walpro.autobuilder.core.checkpoint.CheckpointService checkpointService;
+    private final com.walpro.autobuilder.core.coldread.ColdReadService coldReadService;
+    private final com.walpro.autobuilder.core.coldread.ColdReadVerification coldReadVerification;
+    private final com.walpro.autobuilder.core.init.TargetCatalog targetCatalog;
+    private final com.walpro.autobuilder.core.init.StartModeService startModeService;
+    private final com.walpro.autobuilder.goal.GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.core.propose.ProposeStep proposeStep;
+    private final com.walpro.autobuilder.core.merge.ProjectInputService projectInputService;
+    private final com.walpro.autobuilder.core.coldread.StatedInputService statedInputService;
+    private final com.walpro.autobuilder.core.merge.CapabilityImportService capabilityImportService;
+    private final com.walpro.autobuilder.core.merge.ProjectMatchService projectMatchService;
+    private final com.walpro.autobuilder.core.merge.session.MergeSessionService mergeSessionService;
+    private final com.walpro.autobuilder.core.coldread.ReverseEngineeringService reverseEngineeringService;
+    private final com.walpro.autobuilder.core.coldread.ReverseEngineeringJob reverseEngineeringJob;
+    private final com.walpro.autobuilder.core.services.ProjectServices projectServices;
+    private final com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviourLogger;
+    private final com.walpro.autobuilder.observability.behaviour.BehaviourHistory behaviourHistory;
 
     // The target directory: its bootstrap/, output/, meta/ and logs/ (see the functional documentation).
     @org.springframework.beans.factory.annotation.Value("${file.base-path}")
@@ -57,33 +58,15 @@ public class AutobuilderController {
     @GetMapping(value = "/cold-read", produces = org.springframework.http.MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<String> coldRead(
             @RequestParam(name = "runTests", required = false, defaultValue = "false") boolean runTests) {
-        if (coldReadService == null) {
-            return ResponseEntity.status(503).body("Cold read is not enabled in this context.\n");
-        }
         java.nio.file.Path root = java.nio.file.Path.of(fileBasePath, "output").toAbsolutePath().normalize();
         // Opt-in, because it builds: minutes of work and a reach for the network is not something
         // to do because somebody asked what a directory holds. The build runs in a COPY, so asking
         // still never writes to the project.
         com.walpro.autobuilder.core.coldread.ColdReadVerification.Result verification = null;
-        if (runTests) {
-            if (coldReadVerification == null) {
-                verification = com.walpro.autobuilder.core.coldread.ColdReadVerification.Result
-                        .notAttempted("the verification service is not available in this context");
-            } else {
-                verification = coldReadVerification.verify(root);
-            }
-        }
+        if (runTests) verification = coldReadVerification.verify(root);
         return ResponseEntity.ok(com.walpro.autobuilder.core.coldread.ColdReadReport.render(
                 coldReadService.read(root), verification));
     }
-
-    /** T4-DP: what is startable, and which modes each target supports. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.init.TargetCatalog targetCatalog;
-
-    /** T4-DP: how this run began, and whether the tree agreed to it. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.init.StartModeService startModeService;
 
     /**
      * The targets available to start, with what each one carries and the modes it supports.
@@ -94,17 +77,12 @@ public class AutobuilderController {
      */
     @GetMapping(value = "/targets", produces = org.springframework.http.MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<String> targets() {
-        if (targetCatalog == null) {
-            return ResponseEntity.status(503).body("The target catalogue is not enabled in this context.\n");
-        }
         StringBuilder body = new StringBuilder(targetCatalog.render());
-        if (startModeService != null) {
-            var decision = startModeService.decide();
-            body.append("\nTHIS RUN\n  mode          ").append(decision.mode())
-                .append("\n  tree          ").append(decision.situation())
-                .append("\n  ").append(decision.allowed() ? "allowed       " : "REFUSED       ")
-                .append(decision.explanation()).append('\n');
-        }
+        var decision = startModeService.decide();
+        body.append("\nTHIS RUN\n  mode          ").append(decision.mode())
+            .append("\n  tree          ").append(decision.situation())
+            .append("\n  ").append(decision.allowed() ? "allowed       " : "REFUSED       ")
+            .append(decision.explanation()).append('\n');
         return ResponseEntity.ok(body.toString());
     }
 
@@ -117,35 +95,31 @@ public class AutobuilderController {
         Map<String, Object> body = new java.util.LinkedHashMap<>();
         body.put("held", autobuilderService.held());
         body.put("awaitingGoal", autobuilderService.awaitingGoal());
-        if (startModeService != null) {
-            var d = startModeService.decide();
-            body.put("mode", d.mode().name());
-            body.put("situation", d.situation().name());
-            body.put("allowed", d.allowed());
-            body.put("explanation", d.explanation());
-        }
+        var d = startModeService.decide();
+        body.put("mode", d.mode().name());
+        body.put("situation", d.situation().name());
+        body.put("allowed", d.allowed());
+        body.put("explanation", d.explanation());
         java.nio.file.Path base = java.nio.file.Path.of(fileBasePath).toAbsolutePath().normalize();
         body.put("target", base.getFileName() == null ? base.toString() : base.getFileName().toString());
         body.put("targetPath", base.toString());
         // T5-BV: the open project's lineage, so the graph explorer can mark it among the others.
-        if (runIdentityService != null) body.put("lineageId", runIdentityService.lineageId());
-        if (targetCatalog != null) {
-            List<Map<String, Object>> rows = new java.util.ArrayList<>();
-            for (var t : targetCatalog.targets()) {
-                Map<String, Object> row = new java.util.LinkedHashMap<>();
-                row.put("name", t.name());
-                row.put("situation", t.situation().name());
-                row.put("sourceFiles", t.sourceFiles());
-                row.put("hasSeed", t.hasSeed());
-                row.put("seedSummary", t.seedSummary());
-                row.put("hasYardstick", t.hasYardstick());
-                row.put("priorRunState", t.priorRunState());
-                row.put("modes", t.supportedModes().stream().map(Enum::name).toList());
-                row.put("current", t.name().equals(body.get("target")));
-                rows.add(row);
-            }
-            body.put("targets", rows);
+        body.put("lineageId", runIdentityService.lineageId());
+        List<Map<String, Object>> rows = new java.util.ArrayList<>();
+        for (var t : targetCatalog.targets()) {
+            Map<String, Object> row = new java.util.LinkedHashMap<>();
+            row.put("name", t.name());
+            row.put("situation", t.situation().name());
+            row.put("sourceFiles", t.sourceFiles());
+            row.put("hasSeed", t.hasSeed());
+            row.put("seedSummary", t.seedSummary());
+            row.put("hasYardstick", t.hasYardstick());
+            row.put("priorRunState", t.priorRunState());
+            row.put("modes", t.supportedModes().stream().map(Enum::name).toList());
+            row.put("current", t.name().equals(body.get("target")));
+            rows.add(row);
         }
+        body.put("targets", rows);
         return ResponseEntity.ok(body);
     }
 
@@ -180,9 +154,6 @@ public class AutobuilderController {
         }
     }
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.goal.GoalPlannerService goalPlannerServiceForGoal;
-
 
     /**
      * T4-CQ: give an adopted project a goal.
@@ -208,7 +179,7 @@ public class AutobuilderController {
         }
         // T4-EK: not while the project is being reverse-engineered -- the loop would start beside the job's builds, and
         // the seed the job writes could no longer be confirmed.
-        if (reverseEngineeringJob != null && "running".equals(reverseEngineeringJob.state().phase())) {
+        if ("running".equals(reverseEngineeringJob.state().phase())) {
             return ResponseEntity.status(409).body(Map.of("ok", false,
                     "message", "The project is being reverse-engineered; set its goal once that is done."));
         }
@@ -222,11 +193,6 @@ public class AutobuilderController {
         }
     }
 
-    /** T4-DQ: where the loop's state stands, as distinct from which point is newest on disk. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.checkpoint.CheckpointService checkpointService;
-
-    private final com.walpro.autobuilder.core.init.RunIdentityService runIdentityService;
 
     /**
      * T5-R: session LLM token usage — cumulative totals plus a per-role breakdown. Tokens, not
@@ -275,9 +241,6 @@ public class AutobuilderController {
         return ResponseEntity.ok(body);
     }
     
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.propose.ProposeStep proposeStep;
-
     /**
      * T4-FC: drafts what Autobuilder's own code should change from this project's run, checks each draft and records
      * it in {@code meta/decisions.ndjson} -- in the background. For a outcome put into
@@ -285,7 +248,6 @@ public class AutobuilderController {
      */
     @PostMapping("/propose")
     public ResponseEntity<String> propose() {
-        if (proposeStep == null) return ResponseEntity.status(503).body("The propose step is not available.");
         return proposeStep.start(proposeStep.project())
                 ? ResponseEntity.accepted().body("Proposing from the last run; the drafts land in meta/decisions.ndjson.")
                 : ResponseEntity.status(409).body("A proposal is already running.");
@@ -294,7 +256,6 @@ public class AutobuilderController {
     /** T4-EZ: follows the reviews appended to Autobuilder's decisions since the last proposal (no new proposal). */
     @PostMapping("/propose/reviews")
     public ResponseEntity<String> followReviews() {
-        if (proposeStep == null) return ResponseEntity.status(503).body("The propose step is not available.");
         return ResponseEntity.ok("Followed " + proposeStep.followReviews(proposeStep.project()) + " review(s).");
     }
 
@@ -335,10 +296,6 @@ public class AutobuilderController {
         ));
     }
 
-    /** T4-EC slice 4: bringing a project into this one; optional. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.merge.ProjectInputService projectInputService;
-
     /** A project to bring in: its label, the run that grew it (or none, for a third party's), its directory, what it is for. */
     /** T4-EG: every import lands pending; {@code POST /inputs/{id}/keep} makes it part of the project. */
     public record InputRequest(String label, String runId, String dir, String intent, String addedBy, boolean runs) {
@@ -350,7 +307,6 @@ public class AutobuilderController {
      */
     @PostMapping("/inputs")
     public ResponseEntity<?> bringInput(@RequestBody InputRequest r) {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         if (r.label() == null || r.dir() == null) return ResponseEntity.badRequest().body(Map.of("ok", false, "message", "an input needs a label and a dir"));
         try {
             return ResponseEntity.ok(autobuilderService.bringInput(projectInputService, new com.walpro.autobuilder.core.merge.ProjectInputService.Request(
@@ -362,9 +318,6 @@ public class AutobuilderController {
         }
     }
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.coldread.StatedInputService statedInputService;
-
     /**
      * T4-ES: the project's next input in words -- what it should also do, one statement a line. Each line is first
      * checked against the code; what the project already does lands finished with its checks, the rest as open work
@@ -372,7 +325,6 @@ public class AutobuilderController {
      */
     @PostMapping(value = "/inputs/words", consumes = org.springframework.http.MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<?> takeStatedInput(@RequestBody String text, @RequestParam(required = false) String by) {
-        if (statedInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(autobuilderService.takeStatedInput(statedInputService, text, by));
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -381,10 +333,6 @@ public class AutobuilderController {
             return ResponseEntity.internalServerError().body(Map.of("ok", false, "message", e.getMessage()));
         }
     }
-
-    /** T4-EI: a capability import's stage in front of the import; optional. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.merge.CapabilityImportService capabilityImportService;
 
     /** A source to take capabilities from: its label, the run that grew it (or none), its directory. */
     public record CapabilitySource(String label, String runId, String dir, String addedBy) {
@@ -397,7 +345,6 @@ public class AutobuilderController {
     /** T4-EI: what a source can do, found by a model probing it; nothing in the project changes. Slow. */
     @PostMapping("/capability-imports")
     public ResponseEntity<?> discoverCapabilities(@RequestBody CapabilitySource r) {
-        if (capabilityImportService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         if (r.label() == null || r.dir() == null) return ResponseEntity.badRequest().body(Map.of("ok", false, "message", "a capability import needs a label and a dir"));
         try {
             return ResponseEntity.ok(capabilityImportService.discover(r.label(), r.runId(), java.nio.file.Path.of(r.dir()),
@@ -411,7 +358,6 @@ public class AutobuilderController {
 
     @GetMapping("/capability-imports")
     public ResponseEntity<?> openCapabilityImports() {
-        if (capabilityImportService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(capabilityImportService.open());
         } catch (java.io.IOException e) {
@@ -421,7 +367,6 @@ public class AutobuilderController {
 
     @GetMapping("/capability-imports/{id}")
     public ResponseEntity<?> capabilityImport(@PathVariable String id) {
-        if (capabilityImportService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(capabilityImportService.get(id));
         } catch (IllegalArgumentException e) {
@@ -434,7 +379,6 @@ public class AutobuilderController {
     /** T4-EI: the operator's choices; the answer previews what they bring in and what keeps them from being met. */
     @PostMapping("/capability-imports/{id}/choices")
     public ResponseEntity<?> chooseCapabilities(@PathVariable String id, @RequestBody List<CapabilityChoice> choices) {
-        if (capabilityImportService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             List<com.walpro.autobuilder.core.merge.CapabilityCut.Choice> made = choices.stream()
                     .map(c -> new com.walpro.autobuilder.core.merge.CapabilityCut.Choice(c.capability(),
@@ -454,9 +398,6 @@ public class AutobuilderController {
      */
     @PostMapping("/capability-imports/{id}/import")
     public ResponseEntity<?> importCapabilities(@PathVariable String id) {
-        if (capabilityImportService == null || projectInputService == null) {
-            return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
-        }
         try {
             var request = capabilityImportService.request(id);
             var report = autobuilderService.bringInput(projectInputService, request);
@@ -469,10 +410,6 @@ public class AutobuilderController {
         }
     }
 
-    /** T4-EK: reverse engineering, optional -- the run context has it, a slimmer one may not. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.coldread.ReverseEngineeringService reverseEngineeringService;
-
     /** A tree to reverse-engineer; the work (copies, variants, the account) goes under {@code work}, else beside the project. */
     public record ReverseEngineering(String dir, String work) {
     }
@@ -484,7 +421,6 @@ public class AutobuilderController {
      */
     @PostMapping("/reverse-engineering")
     public ResponseEntity<?> reverseEngineer(@RequestBody ReverseEngineering r) {
-        if (reverseEngineeringService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "reverse engineering is not enabled in this context"));
         if (r.dir() == null) return ResponseEntity.badRequest().body(Map.of("ok", false, "message", "reverse engineering needs a dir"));
         java.nio.file.Path work = r.work() != null ? java.nio.file.Path.of(r.work())
                 : java.nio.file.Path.of(fileBasePath, "meta", "reverse-engineering");
@@ -497,13 +433,9 @@ public class AutobuilderController {
         }
     }
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.coldread.ReverseEngineeringJob reverseEngineeringJob;
-
     /** T4-EK: reverse engineering of this run's own project, as a job; 409 while one runs. Follow it with GET. */
     @PostMapping("/reverse-engineering/job")
     public ResponseEntity<?> startReverseEngineering() {
-        if (reverseEngineeringJob == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "reverse engineering is not enabled in this context"));
         if (!reverseEngineeringJob.start()) return ResponseEntity.status(409).body(Map.of("ok", false, "message", "reverse engineering is already running"));
         return ResponseEntity.accepted().body(reverseEngineeringJob.state());
     }
@@ -514,7 +446,6 @@ public class AutobuilderController {
      */
     @PostMapping(value = "/reverse-engineering/confirm", consumes = org.springframework.http.MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<?> confirmReverseEngineering(@RequestBody String seed) {
-        if (reverseEngineeringJob == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "reverse engineering is not enabled in this context"));
         try {
             // A confirmation takes minutes (every kept check is run once more; lines of the operator's own are checked
             // against the code first), so the answer is "accepted" and the job says where it is. The loop is released
@@ -531,12 +462,8 @@ public class AutobuilderController {
 
     @GetMapping("/reverse-engineering/job")
     public ResponseEntity<?> reverseEngineeringState() {
-        if (reverseEngineeringJob == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "reverse engineering is not enabled in this context"));
         return ResponseEntity.ok(reverseEngineeringJob.state());
     }
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.services.ProjectServices projectServices;
 
     /**
      * T4-EN: the operator's answer about the services the project needs -- {@code yes} with the services as they left
@@ -548,7 +475,6 @@ public class AutobuilderController {
     /** T4-EN: what was said about this project's services, if anything. */
     @GetMapping("/services")
     public ResponseEntity<?> services() {
-        if (projectServices == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "services are not enabled in this context"));
         return ResponseEntity.ok(java.util.Collections.singletonMap("recorded", projectServices.recorded().orElse(null)));
     }
 
@@ -558,7 +484,6 @@ public class AutobuilderController {
      */
     @PostMapping("/services")
     public ResponseEntity<?> answerServices(@RequestBody ServicesAnswer a) {
-        if (projectServices == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "services are not enabled in this context"));
         String answer = a.answer() == null ? "" : a.answer();
         switch (answer) {
             case "withdraw" -> {
@@ -568,7 +493,7 @@ public class AutobuilderController {
             case "no" -> {
                 projectServices.record(new com.walpro.autobuilder.core.services.ProjectServices.Decision(false,
                         a.services(), java.time.Instant.now()));
-                if (reverseEngineeringJob != null) reverseEngineeringJob.servicesAnswered();
+                reverseEngineeringJob.servicesAnswered();
                 return ResponseEntity.ok(Map.of("recorded", "no"));
             }
             case "yes" -> {
@@ -581,7 +506,7 @@ public class AutobuilderController {
                 }
                 projectServices.record(new com.walpro.autobuilder.core.services.ProjectServices.Decision(true,
                         a.services(), java.time.Instant.now()));
-                if (reverseEngineeringJob != null && "needs-services".equals(reverseEngineeringJob.state().phase())) {
+                if ("needs-services".equals(reverseEngineeringJob.state().phase())) {
                     reverseEngineeringJob.servicesAnswered();
                     reverseEngineeringJob.start();
                 }
@@ -596,7 +521,6 @@ public class AutobuilderController {
     /** T4-EI: a capability import dropped before its import; the project was never touched. */
     @PostMapping("/capability-imports/{id}/cancel")
     public ResponseEntity<?> cancelCapabilityImport(@PathVariable String id) {
-        if (capabilityImportService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(capabilityImportService.cancel(id));
         } catch (IllegalArgumentException e) {
@@ -614,23 +538,15 @@ public class AutobuilderController {
     public record ConflictDecision(String decision, String by, String resolution, Boolean suggested, String base) {
     }
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.observability.behaviour.BehaviourLogger behaviourLoggerForLive;
-
     /** T4-ED: the running loop at a glance -- counts, what it works on, its latest events, the refusal that recurs most. */
     @GetMapping("/live")
     public ResponseEntity<?> live() {
-        if (behaviourLoggerForLive == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "not available in this context"));
-        return ResponseEntity.ok(behaviourLoggerForLive.live());
+        return ResponseEntity.ok(behaviourLogger.live());
     }
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.observability.behaviour.BehaviourHistory behaviourHistory;
 
     /** T4-ED: notable events before {@code before} (newest first), read back from the run's behaviour log. */
     @GetMapping("/live/events")
     public ResponseEntity<?> liveEvents(@RequestParam String before, @RequestParam(defaultValue = "50") int limit) {
-        if (behaviourHistory == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "not available in this context"));
         java.time.Instant at;
         try {
             at = java.time.Instant.parse(before);
@@ -643,21 +559,18 @@ public class AutobuilderController {
     /** T4-ED: every project brought in and not taken back out, kept or pending. */
     @GetMapping("/inputs/imports")
     public ResponseEntity<?> imports() {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         return ResponseEntity.ok(projectInputService.imports());
     }
 
     /** T4-ED: the imports that wait for the operator to keep them or take them back out. */
     @GetMapping("/inputs/pending")
     public ResponseEntity<?> pendingImports() {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         return ResponseEntity.ok(projectInputService.pending());
     }
 
     /** T4-ED: a pending import kept (cancelling one is {@code POST /inputs/{id}/cancel}). */
     @PostMapping("/inputs/{id}/keep")
     public ResponseEntity<?> keepImport(@PathVariable String id, @RequestParam(defaultValue = "operator") String by) {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(autobuilderService.keepInput(projectInputService, id, by));
         } catch (IllegalArgumentException e) {
@@ -668,14 +581,12 @@ public class AutobuilderController {
     /** T4-ED: where the input under way stands -- its step, and how far through the slow ones; 204 when none is. */
     @GetMapping("/inputs/progress")
     public ResponseEntity<?> inputProgress() {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         return projectInputService.progress().<ResponseEntity<?>>map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     /** T4-ED: the ways an open conflict can be resolved, each with what it changes -- the model's advice, nothing decided. */
     @GetMapping("/inputs/conflicts/{id}/options")
     public ResponseEntity<?> conflictOptions(@PathVariable String id) {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(projectInputService.options(id));
         } catch (IllegalArgumentException e) {
@@ -689,14 +600,12 @@ public class AutobuilderController {
      */
     @PostMapping("/inputs/{id}/contradictions")
     public ResponseEntity<?> contradictions(@PathVariable String id) {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         return ResponseEntity.ok(projectInputService.contradictions(id));
     }
 
     /** T4-EY step 2, Edit: a decision of a pending import opened again; the ledger keeps it as history. */
     @PostMapping("/inputs/conflicts/{id}/reopen")
     public ResponseEntity<?> reopenConflict(@PathVariable String id, @RequestParam(defaultValue = "operator") String by) {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(autobuilderService.reopenConflict(projectInputService, id, by));
         } catch (IllegalArgumentException e) {
@@ -709,7 +618,6 @@ public class AutobuilderController {
     /** T4-EG: a pending import cancelled; it leaves nothing, and the ledger keeps the record. A kept one is refused. */
     @PostMapping("/inputs/{id}/cancel")
     public ResponseEntity<?> cancelInput(@PathVariable String id, @RequestParam(defaultValue = "operator") String by) {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(autobuilderService.cancelInput(projectInputService, id, by));
         } catch (IllegalArgumentException e) {
@@ -722,13 +630,11 @@ public class AutobuilderController {
     /** T4-EC slice 5: what waits for a decision. */
     @GetMapping("/inputs/conflicts")
     public ResponseEntity<?> openConflicts() {
-        if (goalPlannerServiceForGoal == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
-        return ResponseEntity.ok(goalPlannerServiceForGoal.purpose().openConflicts());
+        return ResponseEntity.ok(goalPlannerService.purpose().openConflicts());
     }
 
     @PostMapping("/inputs/conflicts/{id}")
     public ResponseEntity<?> decideConflict(@PathVariable String id, @RequestBody ConflictDecision d) {
-        if (projectInputService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "inputs are not enabled in this context"));
         try {
             return ResponseEntity.ok(autobuilderService.decideConflict(projectInputService, id, d.decision(),
                     d.by() == null ? "operator" : d.by(), d.resolution(), d.suggested(), d.base()));
@@ -743,10 +649,6 @@ public class AutobuilderController {
     public record MergeParent(String label, String runId, String dir) {
     }
 
-    /** T4-EC stage 3: matching two projects; optional. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.merge.ProjectMatchService projectMatchService;
-
     /** Two projects to match, and where the match list is written. */
     public record MatchRequest(MergeParent first, MergeParent second, String out) {
     }
@@ -758,7 +660,6 @@ public class AutobuilderController {
      */
     @PostMapping("/match-projects")
     public ResponseEntity<?> matchProjects(@RequestBody MatchRequest request) {
-        if (projectMatchService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "matching is not enabled in this context"));
         try {
             return ResponseEntity.ok(projectMatchService.match(parent(request.first()), parent(request.second()),
                     request.out() == null ? null : java.nio.file.Path.of(request.out())));
@@ -769,17 +670,12 @@ public class AutobuilderController {
         }
     }
 
-    /** T4-EC stage 4: merge sessions -- the graph an operator merges on; optional. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.merge.session.MergeSessionService mergeSessionService;
-
     /** A new merge session over two projects, the stage-3 match list optional (its pairs become proposed links). */
     public record SessionRequest(String id, MergeParent first, MergeParent second, String matches) {
     }
 
     @PostMapping("/merge-sessions")
     public ResponseEntity<?> createMergeSession(@RequestBody SessionRequest request) {
-        if (mergeSessionService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "merge sessions are not enabled in this context"));
         try {
             return ResponseEntity.ok(mergeSessionService.create(request.id(), parent(request.first()), parent(request.second()),
                     request.matches() == null ? null : java.nio.file.Path.of(request.matches())));
@@ -792,7 +688,6 @@ public class AutobuilderController {
 
     @GetMapping("/merge-sessions/{id}")
     public ResponseEntity<?> mergeSession(@PathVariable String id) {
-        if (mergeSessionService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "merge sessions are not enabled in this context"));
         try {
             return ResponseEntity.ok(mergeSessionService.graph(id));
         } catch (IllegalArgumentException e) {
@@ -809,7 +704,6 @@ public class AutobuilderController {
     @PostMapping("/merge-sessions/{id}/edits")
     public ResponseEntity<?> editMergeSession(@PathVariable String id,
                                               @RequestBody com.walpro.autobuilder.core.merge.session.MergeSession.Edit edit) {
-        if (mergeSessionService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "merge sessions are not enabled in this context"));
         try {
             return ResponseEntity.ok(mergeSessionService.apply(id, edit));
         } catch (IllegalArgumentException e) {
@@ -826,7 +720,6 @@ public class AutobuilderController {
     /** The model proposes one super node over the selection, recorded at once by "model", marked proposed. */
     @PostMapping("/merge-sessions/{id}/refine")
     public ResponseEntity<?> refineMergeSession(@PathVariable String id, @RequestBody RefineRequest request) {
-        if (mergeSessionService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "merge sessions are not enabled in this context"));
         try {
             return ResponseEntity.ok(mergeSessionService.refine(id, request.selection(), request.prompt()));
         } catch (IllegalArgumentException e) {
@@ -845,7 +738,6 @@ public class AutobuilderController {
 
     @PostMapping("/merge-sessions/{id}/integrate")
     public ResponseEntity<?> integrateMergeSession(@PathVariable String id, @RequestBody IntegrateRequest request) {
-        if (mergeSessionService == null) return ResponseEntity.status(503).body(Map.of("ok", false, "message", "merge sessions are not enabled in this context"));
         try {
             return ResponseEntity.ok(mergeSessionService.integrate(id, parent(request.into()), parent(request.brought()),
                     request.goal(), request.obligations(), java.nio.file.Path.of(request.child())));
@@ -898,14 +790,10 @@ public class AutobuilderController {
      */
     @GetMapping("/checkpoints")
     public ResponseEntity<Map<String, Object>> checkpoints() {
-        if (rewindService == null) {
-            return ResponseEntity.ok(Map.of("ok", false, "message", "Checkpointing is not enabled."));
-        }
         // The loop's position: after a rewind it is NOT the newest point, and this is the only
         // place that says so. Empty on a fresh JVM until its first checkpoint; the UI then treats
         // the newest point as the position, which is right in that case.
-        var position = checkpointService != null
-                ? checkpointService.position() : java.util.Optional.<com.walpro.autobuilder.core.checkpoint.CheckpointService.Position>empty();
+        var position = checkpointService.position();
         String hereCycle = position.map(com.walpro.autobuilder.core.checkpoint.CheckpointService.Position::cycleId).orElse(null);
         List<Map<String, Object>> points = new java.util.ArrayList<>();
         for (var record : rewindService.available()) {
@@ -935,15 +823,13 @@ public class AutobuilderController {
             // Restorable and continuable are different facts. A point whose root goal was already
             // settled restores perfectly and then halts on the next cycle, so it is shown with what
             // it will do rather than hidden — a person may deliberately want the finished state.
-            if (checkpointService != null) {
-                row.put("continuable", checkpointService.canContinueFrom(record));
-                row.put("rootGoalStatus", checkpointService.rootGoalStatusAt(record)
-                        .map(Enum::name).orElse(null));
-                // Whether the point carries the cycle context it was taken with. Without it the
-                // rewind settles from the current context, so streaks and relayed observations
-                // describe the path being backed out of rather than the one being returned to.
-                row.put("carriedContext", checkpointService.hasCarriedContext(record));
-            }
+            row.put("continuable", checkpointService.canContinueFrom(record));
+            row.put("rootGoalStatus", checkpointService.rootGoalStatusAt(record)
+                    .map(Enum::name).orElse(null));
+            // Whether the point carries the cycle context it was taken with. Without it the
+            // rewind settles from the current context, so streaks and relayed observations
+            // describe the path being backed out of rather than the one being returned to.
+            row.put("carriedContext", checkpointService.hasCarriedContext(record));
             points.add(row);
         }
         Map<String, Object> body = new java.util.LinkedHashMap<>();
@@ -981,10 +867,6 @@ public class AutobuilderController {
             @RequestParam(required = false) String toCycle,
             @RequestParam(required = false, defaultValue = "0") int back,
             @RequestParam(required = false, defaultValue = "FAITHFUL") String cacheMode) {
-        if (rewindService == null) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("ok", false, "message", "Checkpointing is not enabled."));
-        }
         var available = rewindService.available();
         if (available.isEmpty()) {
             return ResponseEntity.badRequest()

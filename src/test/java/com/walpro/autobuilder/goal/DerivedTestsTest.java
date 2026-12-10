@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.port.ChatResponse;
 import com.walpro.autobuilder.port.Message;
-import com.walpro.autobuilder.core.build.DerivedTestsFile;
+import com.walpro.autobuilder.structure.DerivedTestsFile;
 import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -88,9 +88,9 @@ class DerivedTestsTest {
         var derived = new DerivedTests(llm, files);
         String test = TEST_DIR + "/KeptTest.java";
         String accepted = "package org.ink; class KeptTest {}";
-        com.walpro.autobuilder.core.build.DerivedTestsFile.write(files, List.of(
-                new com.walpro.autobuilder.core.build.DerivedTestsFile.Entry(REQUIREMENT, "claim", test, accepted,
-                        com.walpro.autobuilder.core.build.DerivedTestsFile.Status.ACCEPTED, "verified")));
+        com.walpro.autobuilder.structure.DerivedTestsFile.write(files, List.of(
+                new com.walpro.autobuilder.structure.DerivedTestsFile.Entry(REQUIREMENT, "claim", test, accepted,
+                        com.walpro.autobuilder.structure.DerivedTestsFile.Status.ACCEPTED, "verified")));
         assertThat(files.exists("output/" + test)).isFalse();
 
         Path candidate = Files.createDirectory(base.resolve("candidate"));

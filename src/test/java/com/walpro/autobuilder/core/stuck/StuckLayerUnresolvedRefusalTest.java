@@ -24,6 +24,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.StuckObservation;
 /**
  * T4-EU: a closure refusal that keeps coming back is first named, then has the lines it is about read and set
  * beside it, and -- when it comes back after that -- pauses the run with the diagnosis request as the reason.

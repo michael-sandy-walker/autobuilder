@@ -2,7 +2,7 @@ package com.walpro.autobuilder.protocol.build;
 
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.BuildStderrLines;
+import com.walpro.autobuilder.build.BuildStderrLines;
 import com.walpro.autobuilder.run.CycleContextData;
 
 import java.util.List;
@@ -41,12 +41,12 @@ public final class BuildResultPromptBlock {
         // "Compile probe failed:" prefix and rendered by a separate prompt block.
         // T4-BN-3: resolution factored into TestOnlyCompileFailure.resolveOutcome so the signal
         // emitter (ContextLineageTracker) and this renderer cannot disagree on ground truth.
-        BuildOutcome outcome = com.walpro.autobuilder.core.build.TestOnlyCompileFailure.resolveOutcome(ctx);
+        BuildOutcome outcome = com.walpro.autobuilder.build.TestOnlyCompileFailure.resolveOutcome(ctx);
         if (outcome == null) return null;
 
         // T4-BN-2 follow-up: a failure confined to test sources (main compiles) is steering, not a
         // blocker — the directive must say "fix your tests" rather than "the build is broken".
-        boolean testOnly = com.walpro.autobuilder.core.build.TestOnlyCompileFailure.isTestOnly(outcome);
+        boolean testOnly = com.walpro.autobuilder.build.TestOnlyCompileFailure.isTestOnly(outcome);
         // T1-HF: the outcome is a CANDIDATE's when it is the probe fallback, not the tree's own build. The probe keeps a
         // failing candidate's files only when it steers a test-only failure (CompileProbeService, the same isTestOnly);
         // any other failing candidate was rolled back, and the project as it stands compiles -- DerivedFacts.buildBroken
@@ -66,8 +66,8 @@ public final class BuildResultPromptBlock {
         if (outcome.stderrTail() != null && !outcome.stderrTail().isBlank()) {
             // Cause first: errors in files the failed change did not write follow from the ones in its own files, and
             // a tail of twenty lines once held only those (rule-extraction 2026-10-18_18-30-42; CompileErrorCauses).
-            com.walpro.autobuilder.core.build.CompileErrorCauses.Split split =
-                    com.walpro.autobuilder.core.build.CompileErrorCauses.of(outcome.stderrTail(), changedFiles(ctx));
+            com.walpro.autobuilder.build.CompileErrorCauses.Split split =
+                    com.walpro.autobuilder.build.CompileErrorCauses.of(outcome.stderrTail(), changedFiles(ctx));
             List<String> relevant = BuildStderrLines.errorLines(
                     split.causes(),
                     BuildStderrLines.Options.promptBlockTail(STDERR_LINE_LIMIT));

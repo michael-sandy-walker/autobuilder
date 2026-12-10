@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.protocol.build;
 
-import com.walpro.autobuilder.core.build.BuildErrorClassifier;
+import com.walpro.autobuilder.build.BuildErrorClassifier;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.merge.RolledBackReport;
 import org.junit.jupiter.api.Test;

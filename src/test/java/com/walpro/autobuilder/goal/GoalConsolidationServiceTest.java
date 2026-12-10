@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.goal;
 
-import com.walpro.autobuilder.core.build.BlockerTypes;
+import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.CycleResultState;

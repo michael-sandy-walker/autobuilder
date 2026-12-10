@@ -28,7 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.walpro.autobuilder.agent.planner.PlannerAgent;
 import com.walpro.autobuilder.agent.planner.PlannerHost;
 import com.walpro.autobuilder.run.evolution.PlannerOutcome;
-import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
+import com.walpro.autobuilder.build.SymbolGroundingService;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;

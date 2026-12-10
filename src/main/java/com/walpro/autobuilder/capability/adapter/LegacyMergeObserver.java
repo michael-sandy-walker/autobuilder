@@ -37,7 +37,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Observes the combined merge result and its disposition at the legacy write boundary. */
 @Slf4j
 @Component
-public class LegacyMergeObserver {
+public class LegacyMergeObserver implements com.walpro.autobuilder.build.RepairRecorder {
     private final FileService files;
     private final LegacyCandidateObserver observations;
 
@@ -123,6 +123,7 @@ public class LegacyMergeObserver {
 
     public record VerifiedInputs(UUID stagedId, Map<String, String> inputs, BuildOutcome build, Instant verifiedAt) {}
 
+    @Override
     public void recordVerifiedTreeRepair(String rule, Map<String, String> baseline, Map<String, String> inputs,
                                          Map<String, String> writes, Set<String> deletions, BuildOutcome build)
             throws IOException {
@@ -142,6 +143,7 @@ public class LegacyMergeObserver {
                                      Instant verifiedAt) {}
 
     /** Records a standalone repair and the inputs that passed its package gate before the POM is replaced. */
+    @Override
     public void recordVerifiedBuildRepair(String cycle, String rule, String path, String before, String after,
                                           Map<String, String> baseline, Map<String, String> inputs, String command)
             throws IOException {

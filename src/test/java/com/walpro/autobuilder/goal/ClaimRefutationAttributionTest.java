@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.goal;
 
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
-import com.walpro.autobuilder.core.build.BlockerTypes;
+import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +31,7 @@ import static org.mockito.Mockito.verify;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
+import com.walpro.autobuilder.run.goal.ClaimRefutation;
 /**
  * T4-CU: the three things that were blocked by the port returning prose, asserted now that it
  * returns the criteria.

@@ -449,7 +449,7 @@ class LegacyProjectKernelTest {
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         var staleView = Files.readString(project.resolve("meta/GoalStack.json"));
 
-        planner.setGoalMetadataString("parser", com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY, "boot-gate");
+        planner.setGoalMetadataString("parser", com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY, "boot-gate");
         planner.setPlanRationale("root", "parse before reporting");
         Files.writeString(project.resolve("meta/GoalStack.json"), staleView);
 
@@ -461,11 +461,11 @@ class LegacyProjectKernelTest {
 
         var restarted = planner(files, commands);
         assertThat(restarted.getGoalById("parser").getMetadata())
-                .doesNotContainKey(com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY);
+                .doesNotContainKey(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY);
         restarted.importGoalsTheJournalLacks();
         restarted.recoverJournalGoals();
         assertThat(restarted.getGoalById("parser").getMetadata())
-                .containsEntry(com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY, "boot-gate");
+                .containsEntry(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY, "boot-gate");
         assertThat(restarted.getGoalById("root").getMetadata()).containsEntry("planRationale", "parse before reporting");
     }
 
@@ -664,9 +664,9 @@ class LegacyProjectKernelTest {
         boolean[] servesCleanly = {false};
         @SuppressWarnings("unchecked")
         java.util.Map<String, String>[] lookedOn = new java.util.Map[]{publishedInputs(files)};
-        planner.setClosureClaimVerifier(new com.walpro.autobuilder.goal.ClosureClaimVerifier() {
+        planner.setClosureClaimVerifier(new com.walpro.autobuilder.build.ClosureClaimVerifier() {
             @Override
-            public java.util.Optional<com.walpro.autobuilder.goal.ClaimRefutation> refute(String goalId,
+            public java.util.Optional<com.walpro.autobuilder.run.goal.ClaimRefutation> refute(String goalId,
                                                                                          List<String> criteria, String spec) {
                 return java.util.Optional.empty();
             }
@@ -679,10 +679,10 @@ class LegacyProjectKernelTest {
         planner.resetInitialGoal("root", "Serve the library");
         planner.addSubGoal("gate", defect, true, "root");
         planner.addSubGoal("later", "Report the loans", false, "root");
-        planner.setGoalMetadataString("gate", com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                com.walpro.autobuilder.core.build.BlockerTypes.GATE_BOOT);
-        planner.setGoalMetadataString("gate", com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_KEY,
-                com.walpro.autobuilder.core.build.BlockerTypes.CLAIM_SERVES);
+        planner.setGoalMetadataString("gate", com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
+                com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT);
+        planner.setGoalMetadataString("gate", com.walpro.autobuilder.run.build.BlockerTypes.BOOT_CLAIM_KEY,
+                com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_SERVES);
         kernel.open("root", "Serve the library", planner.getAllGoals());
 
         // The launch abstained: nothing was seen, so the model's check of the wording decides, and it refuses.
@@ -706,9 +706,9 @@ class LegacyProjectKernelTest {
 
     private static java.util.Map<String, String> publishedInputs(FileService files) {
         try {
-            return com.walpro.autobuilder.core.build.CompileProbeWorkspace.inputDigests(files.resolveSecurePath("output"),
-                    new com.walpro.autobuilder.core.build.FileRoleClassifier(
-                            new com.walpro.autobuilder.core.build.BuildToolProbeProperties()));
+            return com.walpro.autobuilder.build.CompileProbeWorkspace.inputDigests(files.resolveSecurePath("output"),
+                    new com.walpro.autobuilder.build.FileRoleClassifier(
+                            new com.walpro.autobuilder.build.BuildToolProbeProperties()));
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
@@ -970,8 +970,8 @@ class LegacyProjectKernelTest {
     private synchronized LegacyProjectKernel newKernel() {
         var files = new FileService(project.toString(), new ObjectMapper());
         if (identity == null) identity = LegacyKernelIdentity.identityOf(files);
-        return legacyKernel(files, new com.walpro.autobuilder.core.build.FileRoleClassifier(
-                new com.walpro.autobuilder.core.build.BuildToolProbeProperties()), identity);
+        return legacyKernel(files, new com.walpro.autobuilder.build.FileRoleClassifier(
+                new com.walpro.autobuilder.build.BuildToolProbeProperties()), identity);
     }
 
     @Test
@@ -986,7 +986,7 @@ class LegacyProjectKernelTest {
         assertThat(first.publishedRevisions()).hasSize(1);
         assertThatThrownBy(() -> first.of(java.util.UUID.randomUUID())).hasMessageContaining("another lineage");
 
-        var roles = new com.walpro.autobuilder.core.build.FileRoleClassifier(new com.walpro.autobuilder.core.build.BuildToolProbeProperties());
+        var roles = new com.walpro.autobuilder.build.FileRoleClassifier(new com.walpro.autobuilder.build.BuildToolProbeProperties());
         new KernelArtifactPublisher(kernel, files, roles, new LegacyJournalContributors(kernel))
                 .publishImport(files.resolveSecurePath("output"), java.util.Map.of("Ledger.txt", "rewritten"), java.util.Set.of());
         var after = kernel.view();

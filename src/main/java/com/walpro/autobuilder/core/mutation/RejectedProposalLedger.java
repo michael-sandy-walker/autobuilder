@@ -45,7 +45,7 @@ import java.util.Set;
  * has not already been judged.
  *
  * <p>State is process-local and therefore naturally per-run, the same lifecycle as
- * {@link com.walpro.autobuilder.core.build.RecurringDefectTracker}. Nothing here is persisted: a
+ * {@link com.walpro.autobuilder.build.RecurringDefectTracker}. Nothing here is persisted: a
  * verdict about a proposal is only meaningful against the tree that produced it.
  */
 @Slf4j

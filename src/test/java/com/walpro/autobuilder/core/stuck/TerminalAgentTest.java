@@ -6,7 +6,7 @@ import com.walpro.autobuilder.port.ChatResponse;
 import com.walpro.autobuilder.port.Message;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.GrindDetector;
+import com.walpro.autobuilder.build.GrindDetector;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.Test;

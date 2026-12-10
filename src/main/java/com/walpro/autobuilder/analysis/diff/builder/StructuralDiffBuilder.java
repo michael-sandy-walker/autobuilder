@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.analysis.diff.builder;
 
 
-import com.walpro.autobuilder.analysis.structure.model.ParsedElement;
+import com.walpro.autobuilder.structure.model.ParsedElement;
 
 import java.util.*;
 

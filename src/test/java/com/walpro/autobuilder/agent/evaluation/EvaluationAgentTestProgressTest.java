@@ -5,15 +5,15 @@ import com.walpro.autobuilder.analysis.heuristic.HeuristicNegotiator;
 import com.walpro.autobuilder.analysis.problem.ProblemDetector;
 import com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion;
 import com.walpro.autobuilder.analysis.heuristic.NegotiationResult;
-import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.build.BootGate;
+import com.walpro.autobuilder.run.build.BlockerTypes;
+import com.walpro.autobuilder.build.BootGate;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.CompileProbeService;
-import com.walpro.autobuilder.core.build.PackageGate;
-import com.walpro.autobuilder.core.build.TestRunGate;
+import com.walpro.autobuilder.build.CompileProbeService;
+import com.walpro.autobuilder.build.PackageGate;
+import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.merge.MergeRollbackService;
+import com.walpro.autobuilder.build.MergeRollbackService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
@@ -70,7 +70,7 @@ class EvaluationAgentTestProgressTest {
 
     @BeforeEach
     void setUp() {
-        com.walpro.autobuilder.core.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
+        com.walpro.autobuilder.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
         agent = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.of(), graphFacade, evaluationActionRegistrar,

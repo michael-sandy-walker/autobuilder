@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import com.walpro.autobuilder.analysis.structure.JavaSources;
+import com.walpro.autobuilder.structure.JavaSources;
 
 /**
  * T4-EI: a capability import's cut, worked out without touching either project. Pure: the source's files, its

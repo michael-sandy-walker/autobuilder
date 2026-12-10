@@ -3,7 +3,7 @@ package com.walpro.autobuilder.agent.merge;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.run.merge.FileVariant;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
-import com.walpro.autobuilder.core.merge.MergeRollbackService;
+import com.walpro.autobuilder.build.MergeRollbackService;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
@@ -50,11 +50,11 @@ class MergeAgentIT {
         MergeActionRegistrar mergeActionRegistrar = mock(MergeActionRegistrar.class);
 
         GoalPlannerService goalPlannerService = mock(GoalPlannerService.class);
-        com.walpro.autobuilder.core.build.BuildExecutor buildExecutor =
-                mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
-        com.walpro.autobuilder.core.build.BuildErrorClassifierAgent classifierAgent =
-                mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
-        BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, classifierAgent, fileService, com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+        com.walpro.autobuilder.build.BuildExecutor buildExecutor =
+                mock(com.walpro.autobuilder.build.BuildExecutor.class);
+        com.walpro.autobuilder.build.BuildErrorClassifierAgent classifierAgent =
+                mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
+        BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, classifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
         org.mockito.Mockito.when(buildExecutor.isEnabled()).thenReturn(true);
         org.mockito.Mockito.when(buildExecutor.executeIn(anyString(), anyString(), org.mockito.ArgumentMatchers.isNull()))
                 .thenAnswer(call -> new com.walpro.autobuilder.run.build.BuildOutcome(

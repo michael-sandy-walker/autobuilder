@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.Recurrence;
 /** T4-DY: a failure is persistent by ratios over the run -- never by a fixed count. */
 class RecurrenceTest {
 

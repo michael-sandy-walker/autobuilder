@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.coldread.entry;
 
-import com.walpro.autobuilder.core.build.BootGate.Served.Asked;
-import com.walpro.autobuilder.core.build.ProbeSession;
+import com.walpro.autobuilder.build.BootGate.Served.Asked;
+import com.walpro.autobuilder.build.ProbeSession;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -55,8 +55,8 @@ class ObservedBeforeAnyUseTest {
 
     @Test
     void claimsThatChangeLessAreExercisedFirstAndAlikeKeepTheirOrder() {
-        var get = new com.walpro.autobuilder.core.build.CriterionProbeSynthesizer.ProbeRequest("GET", "/a", null);
-        var post = new com.walpro.autobuilder.core.build.CriterionProbeSynthesizer.ProbeRequest("POST", "/a", "x=1");
+        var get = new com.walpro.autobuilder.build.CriterionProbeSynthesizer.ProbeRequest("GET", "/a", null);
+        var post = new com.walpro.autobuilder.build.CriterionProbeSynthesizer.ProbeRequest("POST", "/a", "x=1");
         var k1 = new com.walpro.autobuilder.core.coldread.ClaimProposer.Claim("k1", "c", "changes twice", List.of(post, post, get), 200);
         var k2 = new com.walpro.autobuilder.core.coldread.ClaimProposer.Claim("k2", "c", "signs in and reads", List.of(post, get), 200);
         var k3 = new com.walpro.autobuilder.core.coldread.ClaimProposer.Claim("k3", "c", "reads", List.of(get), 200);
@@ -64,9 +64,9 @@ class ObservedBeforeAnyUseTest {
         assertThat(ProgramAdapter.readersFirst(List.of(k1, k2, k3, k4)))
                 .extracting(com.walpro.autobuilder.core.coldread.ClaimProposer.Claim::id).containsExactly("k3", "k2", "k4", "k1");
         // A kept sequence has pages put in; it must sort where the proposed one did.
-        var page = new com.walpro.autobuilder.core.build.CriterionProbeSynthesizer.ProbeRequest("GET", "/page", null);
-        var other = new com.walpro.autobuilder.core.build.CriterionProbeSynthesizer.ProbeRequest("POST", "/b", "y=2");
-        var order = com.walpro.autobuilder.core.build.CriterionExercises.EXERCISE_ORDER;
+        var page = new com.walpro.autobuilder.build.CriterionProbeSynthesizer.ProbeRequest("GET", "/page", null);
+        var other = new com.walpro.autobuilder.build.CriterionProbeSynthesizer.ProbeRequest("POST", "/b", "y=2");
+        var order = com.walpro.autobuilder.build.CriterionExercises.EXERCISE_ORDER;
         assertThat(order.compare(List.of(page, post, get), List.of(post, get))).isZero();
         assertThat(order.compare(List.of(post), List.of(page, other))).isLessThan(0);
     }

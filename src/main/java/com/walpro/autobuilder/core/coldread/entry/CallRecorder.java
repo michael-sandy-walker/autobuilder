@@ -18,7 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
-import com.walpro.autobuilder.analysis.structure.JavaSources;
+import com.walpro.autobuilder.structure.JavaSources;
 
 /**
  * T4-EQ: what a library-style claim's calls ANSWERED, recorded as the claim's test runs.

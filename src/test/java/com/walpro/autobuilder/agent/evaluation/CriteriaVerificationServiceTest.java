@@ -67,7 +67,7 @@ class CriteriaVerificationServiceTest {
         // subgoal into a root give-up. The per-subgoal route gets the same facts block the
         // completion gate already uses.
         stubLlm("1. ✓ Returns 422 when the loan limit is exceeded");
-        var analyzer = mock(com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer.class);
+        var analyzer = mock(com.walpro.autobuilder.structure.WiringFactsAnalyzer.class);
         when(analyzer.asPromptBlock(any())).thenReturn(
                 "STRUCTURAL WIRING NOTES:\n- MaxActiveLoansExceededException is mapped to status 422");
         service.setWiringFactsAnalyzer(analyzer);
@@ -135,7 +135,7 @@ class CriteriaVerificationServiceTest {
         // wiring rather than presence-matching over a flat blob.
         stubLlm("1. ✗ checkout returns a computed price");
         when(agentGraphService.findCriterionResults(any(), anyString())).thenReturn(Map.of());
-        service.setWiringFactsAnalyzer(new com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer());
+        service.setWiringFactsAnalyzer(new com.walpro.autobuilder.structure.WiringFactsAnalyzer());
 
         Map<String, String> hollow = Map.of("src/main/java/OrderService.java", """
                 package a;
@@ -388,9 +388,9 @@ class CriteriaVerificationServiceTest {
         String path = "src/main/java/org/warp/Coil.java";
         String adopted = "package org.warp;\npublic class Coil {\n    public int turns() { return 1; }\n}\n";
         var files = mock(com.walpro.autobuilder.platform.FileService.class);
-        when(files.exists(com.walpro.autobuilder.core.build.ProtectedPaths.BASELINE_DIR)).thenReturn(true);
-        when(files.listAllRelativeFilePathsUnder(com.walpro.autobuilder.core.build.ProtectedPaths.BASELINE_DIR)).thenReturn(List.of(path));
-        when(files.readString(com.walpro.autobuilder.core.build.ProtectedPaths.BASELINE_DIR + "/" + path)).thenReturn(adopted);
+        when(files.exists(com.walpro.autobuilder.build.ProtectedPaths.BASELINE_DIR)).thenReturn(true);
+        when(files.listAllRelativeFilePathsUnder(com.walpro.autobuilder.build.ProtectedPaths.BASELINE_DIR)).thenReturn(List.of(path));
+        when(files.readString(com.walpro.autobuilder.build.ProtectedPaths.BASELINE_DIR + "/" + path)).thenReturn(adopted);
         org.springframework.test.util.ReflectionTestUtils.setField(service, "fileService", files);
         String claim = "No existing public method in Coil.java has been renamed, removed, or had its signature changed";
 
@@ -406,8 +406,8 @@ class CriteriaVerificationServiceTest {
         stubLlm("1. \u2713 Hunks are applied in order");
         var files = mock(com.walpro.autobuilder.platform.FileService.class);
         String frozen = "src/test/java/org/ink/DerivedClaim001Test.java";
-        when(files.exists(com.walpro.autobuilder.core.build.DerivedTestsFile.PATH)).thenReturn(true);
-        when(files.readFile(com.walpro.autobuilder.core.build.DerivedTestsFile.PATH)).thenReturn(
+        when(files.exists(com.walpro.autobuilder.structure.DerivedTestsFile.PATH)).thenReturn(true);
+        when(files.readFile(com.walpro.autobuilder.structure.DerivedTestsFile.PATH)).thenReturn(
                 "[{\"requirement\":\"r\",\"claim\":\"c\",\"path\":\"" + frozen + "\",\"content\":\"x\","
                         + "\"status\":\"ACCEPTED\",\"reason\":\"y\"},"
                         + "{\"requirement\":\"r\",\"claim\":\"d\",\"path\":\"src/test/java/org/ink/DerivedClaim002Test.java\","

@@ -25,7 +25,7 @@ class BehaviourEventControllerTest {
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper()
                 .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
         BehaviourLogger logger = new BehaviourLogger(mapper, publisher);
-        var buildCostTracker = new com.walpro.autobuilder.core.build.BuildCostTracker();
+        var buildCostTracker = new com.walpro.autobuilder.build.BuildCostTracker();
         BehaviourEventController controller =
                 new BehaviourEventController(publisher, logger, buildCostTracker);
 
@@ -85,7 +85,7 @@ class BehaviourEventControllerTest {
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper()
                 .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
         BehaviourLogger logger = new BehaviourLogger(mapper, publisher);
-        var buildCostTracker = new com.walpro.autobuilder.core.build.BuildCostTracker();
+        var buildCostTracker = new com.walpro.autobuilder.build.BuildCostTracker();
         buildCostTracker.record("cycle-1", 1500L);
 
         logger.cycleStart("cycle-1", "g", null, null, null);
@@ -125,7 +125,7 @@ class BehaviourEventControllerTest {
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper()
                 .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
         BehaviourLogger logger = new BehaviourLogger(mapper, publisher);
-        var controller = new BehaviourEventController(publisher, logger, new com.walpro.autobuilder.core.build.BuildCostTracker());
+        var controller = new BehaviourEventController(publisher, logger, new com.walpro.autobuilder.build.BuildCostTracker());
         var identity = org.mockito.Mockito.mock(com.walpro.autobuilder.platform.RunIdentityService.class);
         org.mockito.Mockito.when(identity.runId()).thenReturn("run-held");
         var f = BehaviourEventController.class.getDeclaredField("runIdentity");

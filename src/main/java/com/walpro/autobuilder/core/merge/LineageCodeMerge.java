@@ -12,7 +12,7 @@ import com.github.javaparser.ast.body.TypeDeclaration;
 import com.github.javaparser.printer.DefaultPrettyPrinter;
 import com.github.javaparser.printer.configuration.DefaultConfigurationOption;
 import com.github.javaparser.printer.configuration.DefaultPrinterConfiguration;
-import com.walpro.autobuilder.core.build.PreservedMembers;
+import com.walpro.autobuilder.build.PreservedMembers;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
-import com.walpro.autobuilder.analysis.structure.JavaSources;
+import com.walpro.autobuilder.structure.JavaSources;
 
 /**
  * T4-CS, second slice: merge the LIBRARY code of two lineages that grew one adopted project in

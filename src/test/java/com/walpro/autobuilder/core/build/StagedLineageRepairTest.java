@@ -3,7 +3,7 @@ package com.walpro.autobuilder.core.build;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
-import com.walpro.autobuilder.core.merge.MergeRollbackService;
+import com.walpro.autobuilder.build.MergeRollbackService;
 import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,6 +23,10 @@ import static org.mockito.Mockito.*;
 
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.build.CompileProbeWorkspace;
+import com.walpro.autobuilder.build.BuildToolProbeProperties;
+import com.walpro.autobuilder.build.BuildExecutor;
+import com.walpro.autobuilder.build.FileRoleClassifier;
 class StagedLineageRepairTest {
     @TempDir Path project;
 

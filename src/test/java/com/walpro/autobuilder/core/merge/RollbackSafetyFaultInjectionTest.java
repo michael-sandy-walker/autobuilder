@@ -6,8 +6,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.run.build.BuildErrorKind;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.inject.FixAttemptLedger;
-import com.walpro.autobuilder.core.build.inject.FixProposal;
+import com.walpro.autobuilder.build.inject.FixAttemptLedger;
+import com.walpro.autobuilder.build.inject.FixProposal;
 import com.walpro.autobuilder.run.build.InjectorFixRecord;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.testsupport.OutputFixtureBuilder;
@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.walpro.autobuilder.run.merge.MergeRollbackPoint;
+import com.walpro.autobuilder.build.MergeRollbackService;
 /**
  * T5-AF layer 1 (gate plumbing — deterministic, CI-safe): the two rollback-safety mechanisms that
  * keep a run from wedging on "no POM". Both only fire on a specific bad LLM sequence in the field;

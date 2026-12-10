@@ -4,9 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
-import com.walpro.autobuilder.core.build.AdoptionManifest;
-import com.walpro.autobuilder.core.build.ProtectedPaths;
-import com.walpro.autobuilder.core.build.TestRunGate;
+import com.walpro.autobuilder.structure.AdoptionManifest;
+import com.walpro.autobuilder.build.ProtectedPaths;
+import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.run.build.TestRunReport;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
@@ -14,8 +14,8 @@ import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.SeedObligationsFile;
 import com.walpro.autobuilder.goal.SeedObligationsGenerator;
 import com.walpro.autobuilder.goal.SeedRequirements;
-import com.walpro.autobuilder.goal.purpose.InputEntry;
-import com.walpro.autobuilder.goal.purpose.InputEvent;
+import com.walpro.autobuilder.run.goal.InputEntry;
+import com.walpro.autobuilder.run.goal.InputEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -165,7 +165,7 @@ public class ProjectInputService {
         manifest.recordIfAbsent();   // the project as it stood, before the input's files are in it
         Map<String, String> writes = new LinkedHashMap<>(landing.files());
         if (r.runs() && landing.module() != null) {
-            writes.put(com.walpro.autobuilder.core.build.ProjectLayout.RUN_MODULE_FILE, landing.module() + "\n");
+            writes.put(com.walpro.autobuilder.build.ProjectLayout.RUN_MODULE_FILE, landing.module() + "\n");
         }
         changeOutput(writes, java.util.Set.of());
         manifest.addFiles(landing.placed());

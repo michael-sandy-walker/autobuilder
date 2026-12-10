@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.coldread;
 
-import com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery;
+import com.walpro.autobuilder.structure.EndpointSurfaceQuery;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -187,16 +187,16 @@ class ColdReadServiceTest {
         java.nio.file.Files.writeString(res.resolve("application.properties"),
                 "server.servlet.context-path=/widgets/\nspring.jackson.default-property-inclusion=non_null\n");
 
-        assertThat(service.servedPrefix(tmp)).contains("/widgets");
+        assertThat(com.walpro.autobuilder.build.ServerConfiguration.servedPrefix(tmp)).contains("/widgets");
     }
 
     @Test
     void noDeclaredPrefixAndARootPrefixBothMeanNone() throws Exception {
-        assertThat(service.servedPrefix(tmp)).isEmpty();
+        assertThat(com.walpro.autobuilder.build.ServerConfiguration.servedPrefix(tmp)).isEmpty();
         Path res = tmp.resolve("src/main/resources");
         java.nio.file.Files.createDirectories(res);
         java.nio.file.Files.writeString(res.resolve("application.properties"), "server.servlet.context-path=/\n");
-        assertThat(service.servedPrefix(tmp)).isEmpty();
+        assertThat(com.walpro.autobuilder.build.ServerConfiguration.servedPrefix(tmp)).isEmpty();
     }
 
     /** T4-CQ: a POM with no parent block names itself first; a dependency is never the project. */

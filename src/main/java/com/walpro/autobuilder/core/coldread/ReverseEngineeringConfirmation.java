@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.coldread;
 
-import com.walpro.autobuilder.core.build.CriterionExercises;
+import com.walpro.autobuilder.build.CriterionExercises;
 import com.walpro.autobuilder.core.coldread.ClaimProposer.Claim;
 import com.walpro.autobuilder.core.coldread.ReverseEngineeringService.Account;
 import com.walpro.autobuilder.core.coldread.ReverseEngineeringService.Feature;
@@ -45,17 +45,17 @@ public class ReverseEngineeringConfirmation {
     private final GoalPlannerService goals;
     private final CriterionExercises exercises;
     private final LibraryStyleAdapter library;
-    private final com.walpro.autobuilder.core.build.ClaimTests claimTests;
+    private final com.walpro.autobuilder.build.ClaimTests claimTests;
     private final Path base;
 
     public ReverseEngineeringConfirmation(GoalPlannerService goals, CriterionExercises exercises, LibraryStyleAdapter library,
                                           @Value("${file.base-path}") String fileBasePath) {
-        this(goals, exercises, library, new com.walpro.autobuilder.core.build.ClaimTests(fileBasePath), fileBasePath);
+        this(goals, exercises, library, new com.walpro.autobuilder.build.ClaimTests(fileBasePath), fileBasePath);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
     public ReverseEngineeringConfirmation(GoalPlannerService goals, CriterionExercises exercises, LibraryStyleAdapter library,
-                                          com.walpro.autobuilder.core.build.ClaimTests claimTests,
+                                          com.walpro.autobuilder.build.ClaimTests claimTests,
                                           @Value("${file.base-path}") String fileBasePath) {
         this.claimTests = claimTests;
         this.goals = goals;
@@ -208,7 +208,7 @@ public class ReverseEngineeringConfirmation {
             Claim k = j.claim();
             // T4-EO: kept as it went out on the tree as it is -- with the pages that were fetched for its forms named,
             // so the loop's own check sends what the claim was observed with.
-            List<com.walpro.autobuilder.core.build.CriterionProbeSynthesizer.ProbeRequest> sent = j.observations().stream()
+            List<com.walpro.autobuilder.build.CriterionProbeSynthesizer.ProbeRequest> sent = j.observations().stream()
                     .filter(o -> "as-is".equals(o.variant()) && o.sent() != null).map(ReverseEngineeringService.Observation::sent).findFirst().orElse(null);
             if (sent != null && k.kind() == EntryKind.SERVICE_STYLE) {
                 k = new Claim(k.id(), k.capability(), k.text(), k.kind(), sent, k.expected(), k.test(), k.run());

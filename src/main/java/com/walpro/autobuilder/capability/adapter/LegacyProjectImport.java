@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.capability.adapter;
 
-import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
-import com.walpro.autobuilder.core.build.FileRoleClassifier;
+import com.walpro.autobuilder.build.CompileProbeWorkspace;
+import com.walpro.autobuilder.build.FileRoleClassifier;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalEntityMapping;

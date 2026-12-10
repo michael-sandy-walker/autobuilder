@@ -155,8 +155,8 @@ public class InputComparison {
     static String baseOf(String field) {
         if (field == null) return null;
         return switch (field.strip().toUpperCase(java.util.Locale.ROOT)) {
-            case "RECEIVING" -> com.walpro.autobuilder.goal.purpose.InputEvent.FOR_RECEIVING;
-            case "BROUGHT" -> com.walpro.autobuilder.goal.purpose.InputEvent.FOR_INPUT;
+            case "RECEIVING" -> com.walpro.autobuilder.run.goal.InputEvent.FOR_RECEIVING;
+            case "BROUGHT" -> com.walpro.autobuilder.run.goal.InputEvent.FOR_INPUT;
             default -> null;
         };
     }

@@ -1,9 +1,9 @@
 package com.walpro.autobuilder.core.stuck;
 
-import com.walpro.autobuilder.core.build.JdkPlatformTypeIndex;
-import com.walpro.autobuilder.core.build.ProjectClasspathService;
-import com.walpro.autobuilder.core.build.StuckQuestions;
-import com.walpro.autobuilder.core.build.inject.PackageDiscoveryService;
+import com.walpro.autobuilder.build.JdkPlatformTypeIndex;
+import com.walpro.autobuilder.build.ProjectClasspathService;
+import com.walpro.autobuilder.build.StuckQuestions;
+import com.walpro.autobuilder.build.inject.PackageDiscoveryService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;

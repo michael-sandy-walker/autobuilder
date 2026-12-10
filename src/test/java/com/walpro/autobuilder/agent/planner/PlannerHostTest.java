@@ -4,7 +4,7 @@ import com.walpro.autobuilder.run.evolution.PlannerOutcome;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.PlanningCapability;
 import com.walpro.autobuilder.config.SystemCapabilityManifest;
-import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
+import com.walpro.autobuilder.build.SymbolGroundingService;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.planner.PlannerActionRegistrar;
 import com.walpro.autobuilder.graph.planner.PlannerGraphFacade;
@@ -189,9 +189,9 @@ class PlannerHostTest {
         var file = output.resolve("src/main/java/LibraryApplication.java");
         java.nio.file.Files.createDirectories(file.getParent());
         java.nio.file.Files.writeString(file, "class LibraryApplication {}");
-        var looks = new com.walpro.autobuilder.core.build.ObservedBehaviour();
+        var looks = new com.walpro.autobuilder.build.ObservedBehaviour();
         looks.lookedAtRunningApplication("it served, and nothing the specification states was refuted.",
-                com.walpro.autobuilder.core.build.ObservedBehaviour.mainDigestOnDisk(output));
+                com.walpro.autobuilder.build.ObservedBehaviour.mainDigestOnDisk(output));
         var planner = new ScriptedPlanner(request -> new PlanningCapability.NothingToPlan("done", "Message: done"));
         var host = host(planner);
         host.setObservedBehaviour(looks);

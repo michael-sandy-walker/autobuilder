@@ -12,6 +12,8 @@ import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.goal.InputEntry;
+import com.walpro.autobuilder.run.goal.InputEvent;
 /** T4-EC slice 1: the seed as entry 1 of the input ledger. */
 class PurposeServiceTest {
 

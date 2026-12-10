@@ -3,7 +3,7 @@ package com.walpro.autobuilder.analysis.heuristic;
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.analysis.heuristic.strategy.score.NoOpScoreAdjustmentStrategy;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.stuck.Recurrence;
+import com.walpro.autobuilder.run.Recurrence;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.Test;

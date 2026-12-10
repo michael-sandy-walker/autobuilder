@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.run.goal.ClaimRefutation;
 /**
  * T1-ET Part B / T5-AC: structured result of
  * {@link GoalPlannerService#markGoalCompleted(String, String)}, as a sealed hierarchy so callers

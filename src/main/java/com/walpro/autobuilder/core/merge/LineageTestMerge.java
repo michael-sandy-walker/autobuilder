@@ -25,7 +25,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
-import com.walpro.autobuilder.analysis.structure.JavaSources;
+import com.walpro.autobuilder.structure.JavaSources;
 
 /**
  * T4-CS, first slice: merge the TEST layers of two lineages whose library code is identical -- an

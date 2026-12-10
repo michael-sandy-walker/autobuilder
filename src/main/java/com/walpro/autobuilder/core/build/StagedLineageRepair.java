@@ -2,8 +2,6 @@ package com.walpro.autobuilder.core.build;
 
 import com.walpro.autobuilder.port.BuildTool;
 
-import com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher;
-import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.platform.FileService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +14,9 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 
 import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.run.build.VerifiedTree;
+import com.walpro.autobuilder.build.CompileProbeWorkspace;
+import com.walpro.autobuilder.build.FileRoleClassifier;
 /** Checks inherited-tree repairs before exposing them to the first cycle. */
 @Component
 @RequiredArgsConstructor
@@ -24,10 +25,10 @@ public class StagedLineageRepair {
     private final FileRoleClassifier roles;
     private final BuildTool builds;
     private final StructuralTreeRepair structuralRepair;
-    private final LegacyMergeObserver observer;
+    private final com.walpro.autobuilder.build.RepairRecorder observer;
 
     @Autowired
-    private KernelArtifactPublisher kernelPublisher;
+    private com.walpro.autobuilder.build.RepairPublisher kernelPublisher;
 
     public void repair() throws IOException {
         if (!builds.isEnabled()) return;
@@ -61,7 +62,7 @@ public class StagedLineageRepair {
             if (!baseline.equals(CompileProbeWorkspace.inputDigests(live, roles))) return;
             for (var path : originals.keySet()) CompileProbeWorkspace.validatePath(live.toString(), path);
             kernelPublisher.publishRepair(live,
-                    new KernelArtifactPublisher.VerifiedTree("lineage-resume", build, baseline, inputs, writes, deletions));
+                    new VerifiedTree("lineage-resume", build, baseline, inputs, writes, deletions));
             structuralRepair.recordPublishedRelocations(repairs);
         }
     }

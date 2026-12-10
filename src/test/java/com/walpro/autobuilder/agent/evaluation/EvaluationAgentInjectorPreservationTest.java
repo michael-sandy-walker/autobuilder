@@ -23,7 +23,7 @@ class EvaluationAgentInjectorPreservationTest {
                 .projectDiff(new com.walpro.autobuilder.run.analysis.ProjectDiffResult(null,
                         java.util.Map.of(path, "g.getKind();"), java.util.Set.of()))
                 .build();
-        var fix = new com.walpro.autobuilder.core.build.inject.FixProposal(
+        var fix = new com.walpro.autobuilder.build.inject.FixProposal(
                 List.of(new FileMutation(path, "g.kind();")),
                 new InjectorFixRecord("declared-accessor:getKind", BuildErrorKind.CANNOT_FIND_SYMBOL, "getKind", List.of(path), "rewrote"));
 

@@ -53,10 +53,10 @@ class CycleExecutorTest {
     @Mock private ScopeThrashSignalAnalyzer scopeThrashSignalAnalyzer;
     @Mock private SubgoalScopeGuard subgoalScopeGuard;
     @Mock private MutationSnapshotService mutationSnapshotService;
-    @Mock private com.walpro.autobuilder.core.build.PackageGate packageGate;
+    @Mock private com.walpro.autobuilder.build.PackageGate packageGate;
 
     @Mock private com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector blockerSubgoalInjector;
-    @Mock private com.walpro.autobuilder.core.build.BehaviouralSelfCheck behaviouralSelfCheck;
+    @Mock private com.walpro.autobuilder.build.BehaviouralSelfCheck behaviouralSelfCheck;
 
     @InjectMocks
     private CycleExecutor cycleExecutor;
@@ -1320,9 +1320,9 @@ class CycleExecutorTest {
         cycleExecutor.setBehaviouralSelfCheck(behaviouralSelfCheck);
         when(blockerSubgoalInjector.clearArchiveEntryPointSubgoals(any())).thenReturn(1);
         org.mockito.Mockito.lenient().when(behaviouralSelfCheck.observeWithEvidence(any(), any(), any()))
-                .thenReturn(new com.walpro.autobuilder.core.build.BehaviouralSelfCheck.SelfCheckResult(
+                .thenReturn(new com.walpro.autobuilder.build.BehaviouralSelfCheck.SelfCheckResult(
                         java.util.Optional.empty(),
-                        com.walpro.autobuilder.core.build.BootGate.BootObservation.abstained()));
+                        com.walpro.autobuilder.build.BootGate.BootObservation.abstained()));
 
         cycleExecutor.runCycle(baseContext("cycle-1"));
 
@@ -1338,12 +1338,12 @@ class CycleExecutorTest {
     void theBootItemRetirementReadsTheObservationTakenAgainstTheTreeOnDisk() {
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
         stubIdentityPipeline();
-        com.walpro.autobuilder.core.build.BootGate.BootObservation observation =
-                new com.walpro.autobuilder.core.build.BootGate.BootObservation(
+        com.walpro.autobuilder.build.BootGate.BootObservation observation =
+                new com.walpro.autobuilder.build.BootGate.BootObservation(
                         true, List.of("GET /books returns HTTP 200"), List.of("GET /books \u2192 200"), 0L,
                         java.util.Optional.empty());
         when(behaviouralSelfCheck.observeWithEvidence(any(), any(), any()))
-                .thenReturn(new com.walpro.autobuilder.core.build.BehaviouralSelfCheck.SelfCheckResult(
+                .thenReturn(new com.walpro.autobuilder.build.BehaviouralSelfCheck.SelfCheckResult(
                         java.util.Optional.empty(), observation));
         cycleExecutor.setBehaviouralSelfCheck(behaviouralSelfCheck);
         cycleExecutor.setBlockerSubgoalInjector(blockerSubgoalInjector);
@@ -1363,12 +1363,12 @@ class CycleExecutorTest {
     void theObservedLeafPromotionIsAskedOnAnOrdinaryCycle() {
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
         stubIdentityPipeline();
-        com.walpro.autobuilder.core.build.BootGate.BootObservation observation =
-                new com.walpro.autobuilder.core.build.BootGate.BootObservation(
+        com.walpro.autobuilder.build.BootGate.BootObservation observation =
+                new com.walpro.autobuilder.build.BootGate.BootObservation(
                         true, List.of("GET /books returns HTTP 200"), List.of("GET /books \u2192 200"), 0L,
                         java.util.Optional.empty());
         when(behaviouralSelfCheck.observeWithEvidence(any(), any(), any()))
-                .thenReturn(new com.walpro.autobuilder.core.build.BehaviouralSelfCheck.SelfCheckResult(
+                .thenReturn(new com.walpro.autobuilder.build.BehaviouralSelfCheck.SelfCheckResult(
                         java.util.Optional.empty(), observation));
         cycleExecutor.setBehaviouralSelfCheck(behaviouralSelfCheck);
 

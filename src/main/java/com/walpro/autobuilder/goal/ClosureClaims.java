@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.goal;
 
-import com.walpro.autobuilder.core.build.BlockerTypes;
+import com.walpro.autobuilder.run.build.BlockerTypes;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalProgressApplicationResult;
+import com.walpro.autobuilder.run.goal.ClaimRefutation;
 /**
  * Whether what a goal is closing on holds: the intent check for its own work items, the observation a gate item was
  * raised for, then the criteria the specification states (authored ones are reported, not asserted). A refused closure

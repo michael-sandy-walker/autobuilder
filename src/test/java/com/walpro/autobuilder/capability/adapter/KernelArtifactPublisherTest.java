@@ -4,8 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.controller.FileController;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
-import com.walpro.autobuilder.core.build.TestBuildToolRegistry;
+import com.walpro.autobuilder.build.CompileProbeWorkspace;
+import com.walpro.autobuilder.build.TestBuildToolRegistry;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalType;
@@ -38,9 +38,10 @@ import static com.walpro.autobuilder.persistence.ProjectKernelStorage.JOURNAL_PA
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.walpro.autobuilder.run.build.VerifiedTree;
 class KernelArtifactPublisherTest {
     @TempDir Path project;
-    private final com.walpro.autobuilder.core.build.FileRoleClassifier roles = TestBuildToolRegistry.classifier();
+    private final com.walpro.autobuilder.build.FileRoleClassifier roles = TestBuildToolRegistry.classifier();
     private FileService files;
     private LegacyProjectKernel kernel;
     private Path live;
@@ -78,7 +79,7 @@ class KernelArtifactPublisherTest {
     @Test
     void rejectsUnaccountedChangesAndLiveDriftBeforeReservation() throws Exception {
         var proof = proof();
-        var wrongUpdates = new KernelArtifactPublisher.VerifiedTree(proof.gate(), proof.build(), proof.baseline(),
+        var wrongUpdates = new VerifiedTree(proof.gate(), proof.build(), proof.baseline(),
                 proof.inputs(), Map.of("a.txt", "edited"), proof.deletions());
         assertThatThrownBy(() -> publisher(kernel).publishRepair(live, wrongUpdates))
                 .isInstanceOf(IOException.class).hasMessageContaining("unaccounted change");
@@ -270,8 +271,8 @@ class KernelArtifactPublisherTest {
         return new KernelArtifactPublisher(projectKernel, files, roles, new LegacyJournalContributors(projectKernel));
     }
 
-    private KernelArtifactPublisher.VerifiedTree proof() throws IOException {
-        return new KernelArtifactPublisher.VerifiedTree("lineage-resume",
+    private VerifiedTree proof() throws IOException {
+        return new VerifiedTree("lineage-resume",
                 new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle"),
                 CompileProbeWorkspace.inputDigests(live, roles),
                 Map.of("a.txt", HashingUtils.hashSha256("edited"), "b.txt", HashingUtils.hashSha256("added")),

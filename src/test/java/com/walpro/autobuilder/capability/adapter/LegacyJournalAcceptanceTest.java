@@ -296,11 +296,11 @@ class LegacyJournalAcceptanceTest {
         var staged = Map.of("Ledger.txt",
                 com.walpro.autobuilder.util.HashingUtils.hashSha256(matches ? "candidate" : "another candidate"));
         var boot = gate.equals("boot-gate") ? new LegacyEvaluationObserver.BootMeasurement(
-                new com.walpro.autobuilder.core.build.PackageGate.PackageObservation(
+                new com.walpro.autobuilder.build.PackageGate.PackageObservation(
                         BuildResult.COMPILE_OK, java.util.Optional.empty(), false),
-                new com.walpro.autobuilder.core.build.BootGate.BootObservation(
+                new com.walpro.autobuilder.build.BootGate.BootObservation(
                         true, passes ? List.of("ledger serves") : List.of(), List.of(), 1,
-                        passes ? java.util.Optional.empty() : java.util.Optional.of(new com.walpro.autobuilder.goal.ClaimRefutation(
+                        passes ? java.util.Optional.empty() : java.util.Optional.of(new com.walpro.autobuilder.run.goal.ClaimRefutation(
                                 "the ledger does not answer", List.of("ledger serves")))),
                 List.of("ledger serves", "a criterion no probe can ask")) : null;
         var suite = gate.equals("test-gate") ? new com.walpro.autobuilder.run.build.CandidateSuite(

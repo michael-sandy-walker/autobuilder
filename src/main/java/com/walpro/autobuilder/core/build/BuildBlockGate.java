@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component;
 
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.run.build.BlockerTypes;
+import com.walpro.autobuilder.build.RecurringDefectTracker;
 /**
  * T1-DT: hard build-block gate. While the codebase carries a {@link BuildResult#COMPILE_ERROR},
  * only build-fix-related roles are eligible for execution.
@@ -171,7 +173,7 @@ public class BuildBlockGate {
         if (subGoalId == null || subGoalId.isBlank()) return false;
         GoalEntity current = goalPlannerService.getCurrentSubGoal();
         if (current == null || current.getMetadata() == null) return false;
-        return com.walpro.autobuilder.core.build.BlockerTypes.BUILD_FIX
+        return com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX
                 .equals(current.getMetadata().get(BlockerTypes.METADATA_KEY));
     }
 }

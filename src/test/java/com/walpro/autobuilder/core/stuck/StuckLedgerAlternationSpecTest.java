@@ -6,6 +6,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.StuckObservation;
 /**
  * T4-EU, the ledger half of the alternation reading: the cycle of every counted sighting, and closure refusals whose
  * sightings trade places named as a pair. Written before the change, as its specification.

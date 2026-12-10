@@ -42,10 +42,10 @@ class GoalEntityMappingTest {
         m.put("planRationale", "loans after books and members");
         m.put("undefinedSymbols", "LoanService,LoanRepository");
         m.put("criteriaBinding", new java.util.HashMap<>(java.util.Map.of("1", "SPEC", "2", "AUTHORED")));
-        m.put(com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY, "boot-gate");
-        m.put(com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_KEY, "criterion");
-        m.put(com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_CRITERIA_KEY, java.util.List.of("GET /loans returns 200"));
-        m.put(com.walpro.autobuilder.core.build.BlockerTypes.METADATA_KEY, "BUILD_FIX");
+        m.put(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY, "boot-gate");
+        m.put(com.walpro.autobuilder.run.build.BlockerTypes.BOOT_CLAIM_KEY, "criterion");
+        m.put(com.walpro.autobuilder.run.build.BlockerTypes.BOOT_CLAIM_CRITERIA_KEY, java.util.List.of("GET /loans returns 200"));
+        m.put(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY, "BUILD_FIX");
         m.put(com.walpro.autobuilder.core.merge.IntentCheck.WORK_ITEM_KEY, "true");
         m.put(SubsumptionReason.METADATA_KEY, "COVERED");
         m.put(GoalPlannerService.LET_GO_KEY, Boolean.TRUE);

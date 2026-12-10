@@ -4,16 +4,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.CompileProbeService;
-import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
-import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
+import com.walpro.autobuilder.build.CompileProbeService;
+import com.walpro.autobuilder.build.PackageFragmentationCheck;
+import com.walpro.autobuilder.build.inject.CompileFixInjector;
 import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.persistence.FileContentStore;
 import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.util.HashingUtils;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.merge.MergeRollbackService;
+import com.walpro.autobuilder.build.MergeRollbackService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
@@ -76,9 +76,9 @@ class MergeAgentDeletionMergePathTest {
     private static final String NEW_APP = "src/main/java/com/example/library/LibraryApplication.java";
 
     /** A build that answers {@code result} for the merge gate of cycle {@code gateCycle} and compiles everything else. */
-    private static com.walpro.autobuilder.core.build.BuildExecutor build(String gateCycle, BuildResult result,
+    private static com.walpro.autobuilder.build.BuildExecutor build(String gateCycle, BuildResult result,
                                                                         List<Path> gateTrees) {
-        var build = mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
+        var build = mock(com.walpro.autobuilder.build.BuildExecutor.class);
         when(build.isEnabled()).thenReturn(true);
         when(build.executeIn(anyString(), anyString(), isNull())).thenAnswer(inv -> {
             String cycle = inv.getArgument(1);
@@ -235,7 +235,7 @@ class MergeAgentDeletionMergePathTest {
         var journal = JournalCandidateFixture.open(files);
         var original = writeAcceptedVariant(files, new MutationSnapshotService(files, mapper), journal,
                 "original", "candidate", List.of());
-        var build = mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
+        var build = mock(com.walpro.autobuilder.build.BuildExecutor.class);
         when(build.isEnabled()).thenReturn(failure != RetryFailure.DISABLED_BUILD);
         when(build.executeIn(anyString(), anyString(), isNull())).thenAnswer(call ->
                 failure == RetryFailure.DISABLED_BUILD ? BuildOutcome.skipped("build executor disabled")
@@ -250,10 +250,10 @@ class MergeAgentDeletionMergePathTest {
 
         for (int attempt = 1; attempt <= 3; attempt++) {
             var snapshots = new MutationSnapshotService(files, mapper);
-            var classifier = com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier();
+            var classifier = com.walpro.autobuilder.build.TestBuildToolRegistry.classifier();
             var collector = journal.selecting(new FileVariantCollector(files));
             var goals = mock(GoalPlannerService.class);
-            var errors = mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
+            var errors = mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
             var rollback = new MergeRollbackService();
             var fragmentation = new PackageFragmentationCheck(files);
             var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
@@ -281,15 +281,15 @@ class MergeAgentDeletionMergePathTest {
         files.ensureDefaultFolders();
         var snapshots = new MutationSnapshotService(files, mapper);
         var tracker = new CycleMergeTracker(files, snapshots);
-        var classifier = com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier();
+        var classifier = com.walpro.autobuilder.build.TestBuildToolRegistry.classifier();
         var journal = JournalCandidateFixture.open(files);
         var collector = journal.selecting(new FileVariantCollector(files));
         var processor = mock(MergeProcessor.class);
         var goals = mock(GoalPlannerService.class);
-        var errors = mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
+        var errors = mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
         when(errors.classify(anyString())).thenAnswer(call ->
-                com.walpro.autobuilder.core.build.BuildErrorClassifier.classify(call.getArgument(0)));
-        var build = mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
+                com.walpro.autobuilder.build.BuildErrorClassifier.classify(call.getArgument(0)));
+        var build = mock(com.walpro.autobuilder.build.BuildExecutor.class);
         when(build.isEnabled()).thenReturn(true);
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(files);
@@ -425,9 +425,9 @@ class MergeAgentDeletionMergePathTest {
                 .build());
         var journal = JournalCandidateFixture.open(files);
         journal.accept(origin, Map.of(), Set.of(REPO_PATH));
-        var classifier = com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier();
+        var classifier = com.walpro.autobuilder.build.TestBuildToolRegistry.classifier();
         var collector = journal.selecting(new FileVariantCollector(files));
-        var build = mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
+        var build = mock(com.walpro.autobuilder.build.BuildExecutor.class);
         when(build.isEnabled()).thenReturn(true);
         when(build.executeIn(anyString(), anyString(), isNull())).thenAnswer(call -> {
             var tree = Path.of(call.getArgument(0, String.class));
@@ -440,7 +440,7 @@ class MergeAgentDeletionMergePathTest {
         var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
         var processor = mock(MergeProcessor.class);
         var goals = mock(GoalPlannerService.class);
-        var errors = mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
+        var errors = mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
         var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(files, snapshots),
                 mock(MergeActionRegistrar.class), goals, build,
                 new BlockerSubgoalInjector(goals, errors, files, classifier), rollback,

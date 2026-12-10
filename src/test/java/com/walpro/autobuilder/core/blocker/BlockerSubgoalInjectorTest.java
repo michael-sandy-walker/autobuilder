@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.core.blocker;
 
-import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier;
-import com.walpro.autobuilder.core.build.BuildErrorClassifierAgent;
+import com.walpro.autobuilder.run.build.BlockerTypes;
+import com.walpro.autobuilder.build.BuildErrorClassifier;
+import com.walpro.autobuilder.build.BuildErrorClassifierAgent;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.run.goal.GoalEntity;
@@ -49,7 +49,7 @@ class BlockerSubgoalInjectorTest {
         // (which describe creation scenarios) keep firing the injection path. Tests exercising the
         // phantom-diagnostic skip branch override exists/readString explicitly.
         when(fileService.exists(anyString())).thenReturn(false);
-        injector = new BlockerSubgoalInjector(goalPlannerService, buildErrorClassifierAgent, fileService, com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+        injector = new BlockerSubgoalInjector(goalPlannerService, buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
     }
 
     // ── injectBuildFixSubgoalIfAbsent ──
@@ -598,8 +598,8 @@ class BlockerSubgoalInjectorTest {
         return g;
     }
 
-    private static com.walpro.autobuilder.core.build.BootGate.BootObservation cleanRun(String... passing) {
-        return new com.walpro.autobuilder.core.build.BootGate.BootObservation(
+    private static com.walpro.autobuilder.build.BootGate.BootObservation cleanRun(String... passing) {
+        return new com.walpro.autobuilder.build.BootGate.BootObservation(
                 true, List.of(passing), List.of(), 0L, java.util.Optional.empty());
     }
 
@@ -633,7 +633,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
 
         injector.clearBootBuildFixSubgoals(
-                com.walpro.autobuilder.core.build.BootGate.BootObservation.abstained());
+                com.walpro.autobuilder.build.BootGate.BootObservation.abstained());
 
         verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
     }
@@ -645,8 +645,8 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
 
         injector.clearBootBuildFixSubgoals(
-                new com.walpro.autobuilder.core.build.BootGate.BootObservation(false, List.of(), List.of(), 0L,
-                        java.util.Optional.of(new com.walpro.autobuilder.goal.ClaimRefutation(
+                new com.walpro.autobuilder.build.BootGate.BootObservation(false, List.of(), List.of(), 0L,
+                        java.util.Optional.of(new com.walpro.autobuilder.run.goal.ClaimRefutation(
                                 "the application exits at startup (exit 1)", List.of()))));
 
         verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
@@ -664,8 +664,8 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
 
         injector.clearBootBuildFixSubgoals(
-                new com.walpro.autobuilder.core.build.BootGate.BootObservation(true, List.of(), List.of(), 0L,
-                        java.util.Optional.of(new com.walpro.autobuilder.goal.ClaimRefutation(
+                new com.walpro.autobuilder.build.BootGate.BootObservation(true, List.of(), List.of(), 0L,
+                        java.util.Optional.of(new com.walpro.autobuilder.run.goal.ClaimRefutation(
                                 "the application runs, but acceptance criteria fail when exercised against it",
                                 List.of("POST /loans returns HTTP 400 -- Invalid input returns HTTP 400")))));
 
@@ -679,8 +679,8 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
 
         injector.clearBootBuildFixSubgoals(
-                new com.walpro.autobuilder.core.build.BootGate.BootObservation(true, List.of(), List.of(), 0L,
-                        java.util.Optional.of(com.walpro.autobuilder.goal.ClaimRefutation.unattributed(
+                new com.walpro.autobuilder.build.BootGate.BootObservation(true, List.of(), List.of(), 0L,
+                        java.util.Optional.of(com.walpro.autobuilder.run.goal.ClaimRefutation.unattributed(
                                 "the application runs, but spec-named endpoint(s) fail at runtime: GET /books -> 500"))));
 
         verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
@@ -797,9 +797,9 @@ class BlockerSubgoalInjectorTest {
     @Test
     void aPackageNoArtifactPublishes_steersToTheRemovalPath() {
         var repo = org.mockito.Mockito.mock(
-                com.walpro.autobuilder.core.build.inject.CoordinateSearchClient.class);
+                com.walpro.autobuilder.build.inject.CoordinateSearchClient.class);
         when(repo.publishesClass(anyString())).thenReturn(
-                com.walpro.autobuilder.core.build.inject.CoordinateSearchClient.Availability.ABSENT);
+                com.walpro.autobuilder.build.inject.CoordinateSearchClient.Availability.ABSENT);
         injector.setCoordinateSearchClient(repo);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
@@ -821,9 +821,9 @@ class BlockerSubgoalInjectorTest {
         // The safety property: UNKNOWN must never read as "this API does not exist", or an
         // offline box would steer the loop to delete imports it needs.
         var repo = org.mockito.Mockito.mock(
-                com.walpro.autobuilder.core.build.inject.CoordinateSearchClient.class);
+                com.walpro.autobuilder.build.inject.CoordinateSearchClient.class);
         when(repo.publishesClass(anyString())).thenReturn(
-                com.walpro.autobuilder.core.build.inject.CoordinateSearchClient.Availability.UNKNOWN);
+                com.walpro.autobuilder.build.inject.CoordinateSearchClient.Availability.UNKNOWN);
         injector.setCoordinateSearchClient(repo);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());

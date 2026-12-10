@@ -26,6 +26,7 @@ import static org.mockito.Mockito.when;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
+import com.walpro.autobuilder.build.ClosureClaimVerifier;
 /**
  * T3-CC: what the loop AUTHORED beyond the specification is reported, never asserted.
  *

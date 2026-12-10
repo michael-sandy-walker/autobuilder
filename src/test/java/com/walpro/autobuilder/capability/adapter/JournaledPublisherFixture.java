@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.build.TestBuildToolRegistry;
+import com.walpro.autobuilder.build.TestBuildToolRegistry;
 import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;

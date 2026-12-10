@@ -7,8 +7,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
-import com.walpro.autobuilder.core.build.PeerPlacementRelocation;
+import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
+import com.walpro.autobuilder.build.PeerPlacementRelocation;
 
 /**
  * Replays the tree that nine runs were told about and never changed.

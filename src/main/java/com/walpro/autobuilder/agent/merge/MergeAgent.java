@@ -8,27 +8,27 @@ import com.walpro.autobuilder.run.merge.FileVariant;
 import com.walpro.autobuilder.capability.adapter.LegacyJournalContributors;
 import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier;
-import com.walpro.autobuilder.core.build.BuildErrorClassifierAgent;
+import com.walpro.autobuilder.build.BuildErrorClassifier;
+import com.walpro.autobuilder.build.BuildErrorClassifierAgent;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.BuildStderrLines;
-import com.walpro.autobuilder.core.build.CompileProbeService;
-import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
-import com.walpro.autobuilder.core.build.FileRole;
-import com.walpro.autobuilder.core.build.FileRoleClassifier;
-import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
-import com.walpro.autobuilder.core.build.ProtectedPaths;
+import com.walpro.autobuilder.build.BuildStderrLines;
+import com.walpro.autobuilder.build.CompileProbeService;
+import com.walpro.autobuilder.build.CompileProbeWorkspace;
+import com.walpro.autobuilder.build.FileRole;
+import com.walpro.autobuilder.build.FileRoleClassifier;
+import com.walpro.autobuilder.build.PackageFragmentationCheck;
+import com.walpro.autobuilder.build.ProtectedPaths;
 import com.walpro.autobuilder.core.build.StructuralTreeRepair;
-import com.walpro.autobuilder.core.build.TestRunGate;
-import com.walpro.autobuilder.core.build.UnrequestedTestSourcePolicy;
+import com.walpro.autobuilder.build.TestRunGate;
+import com.walpro.autobuilder.build.UnrequestedTestSourcePolicy;
 import com.walpro.autobuilder.core.engine.ExecutionAgent;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.CycleResultState;
 import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.run.merge.MergeRollbackPoint;
-import com.walpro.autobuilder.core.merge.MergeRollbackService;
+import com.walpro.autobuilder.build.MergeRollbackService;
 import com.walpro.autobuilder.run.merge.PackageFragmentationReport;
 import com.walpro.autobuilder.run.merge.RolledBackReport;
 import com.walpro.autobuilder.platform.FileService;
@@ -63,6 +63,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+import com.walpro.autobuilder.run.build.VerifiedTree;
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -493,7 +494,7 @@ public class MergeAgent implements ExecutionAgent {
                 verifyInputs(Path.of(mergeTree), gateInputs, "Candidate inputs changed before publication");
                 verifyStagedChanges(rollbackPoint, outputPath, mergeTree, stagedWrites, deletedInMerge);
                 kernelMergeObserver.recordVerifiedInputs(kernelStaged, gateInputs, buildOutcome);
-                var verifiedTree = new KernelArtifactPublisher.VerifiedTree("merge", buildOutcome, baselineInputs,
+                var verifiedTree = new VerifiedTree("merge", buildOutcome, baselineInputs,
                         gateInputs, stagedWrites, deletedInMerge);
                 publishStaged(staged, outputPath, rollbackPoint, verifiedTree, kernelStaged, stagedManifest);
                 if (repairs != null) structuralTreeRepair.recordPublishedRelocations(repairs);
@@ -614,7 +615,7 @@ public class MergeAgent implements ExecutionAgent {
     }
 
     private void publishStaged(StagedMergeAttempt staged, String outputPath, MergeRollbackPoint rollbackPoint,
-                               KernelArtifactPublisher.VerifiedTree tree, LegacyMergeObserver.Staged observation,
+                               VerifiedTree tree, LegacyMergeObserver.Staged observation,
                                LegacyMergeObserver.Manifest manifest) throws IOException {
         staged.publicationStarted = true;
         try {

@@ -2,8 +2,8 @@ package com.walpro.autobuilder.agent.evaluation;
 
 import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
-import com.walpro.autobuilder.core.build.SurefireReports;
-import com.walpro.autobuilder.core.build.TestRunGate;
+import com.walpro.autobuilder.build.SurefireReports;
+import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.run.build.TestRunReport;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.client.PromptTokenBudget;

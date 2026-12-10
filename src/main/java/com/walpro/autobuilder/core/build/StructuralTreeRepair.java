@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.build;
 
-import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
+import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import java.io.IOException;
@@ -17,6 +17,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.walpro.autobuilder.build.CompileProbeWorkspace;
+import com.walpro.autobuilder.build.InjectedTypeRegistrationRepair;
+import com.walpro.autobuilder.build.PeerPlacementRelocation;
+import com.walpro.autobuilder.build.ProtectedPaths;
 /**
  * The repairs the loop owns for properties of the TREE, in one place, so that every moment at
  * which the tree can be wrong may act on them.

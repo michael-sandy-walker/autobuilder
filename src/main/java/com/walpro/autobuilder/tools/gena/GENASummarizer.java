@@ -25,7 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
-import com.walpro.autobuilder.analysis.structure.JavaSources;
+import com.walpro.autobuilder.structure.JavaSources;
 
 public class GENASummarizer {
 

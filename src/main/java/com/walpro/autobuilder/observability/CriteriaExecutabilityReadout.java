@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.observability;
 
-import com.walpro.autobuilder.core.build.BehaviouralCriterionParser;
-import com.walpro.autobuilder.core.build.ExercisableCriterionQuery;
+import com.walpro.autobuilder.build.BehaviouralCriterionParser;
+import com.walpro.autobuilder.build.ExercisableCriterionQuery;
 import com.walpro.autobuilder.goal.CriteriaBinding;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 

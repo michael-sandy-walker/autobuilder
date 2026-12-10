@@ -1,10 +1,10 @@
 package com.walpro.autobuilder.analysis.heuristic;
 
-import com.walpro.autobuilder.core.build.GrindDetector;
+import com.walpro.autobuilder.build.GrindDetector;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
-import com.walpro.autobuilder.core.stuck.Recurrence;
-import com.walpro.autobuilder.core.stuck.StuckObservation;
+import com.walpro.autobuilder.run.Recurrence;
+import com.walpro.autobuilder.run.StuckObservation;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;

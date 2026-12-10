@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.analysis.semantic;
 
-import com.walpro.autobuilder.analysis.structure.AnnotationVocabularies;
+import com.walpro.autobuilder.structure.AnnotationVocabularies;
 import com.github.javaparser.StaticJavaParser;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.body.MethodDeclaration;

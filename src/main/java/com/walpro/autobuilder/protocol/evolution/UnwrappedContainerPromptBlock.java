@@ -2,8 +2,8 @@ package com.walpro.autobuilder.protocol.evolution;
 
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.ContainerMismatchExtractor;
-import com.walpro.autobuilder.core.build.MissingMemberExtractor;
+import com.walpro.autobuilder.build.ContainerMismatchExtractor;
+import com.walpro.autobuilder.build.MissingMemberExtractor;
 import com.walpro.autobuilder.run.CycleContextData;
 
 import java.util.List;
@@ -24,7 +24,7 @@ import java.util.List;
  * javac reports the two completely differently: a container method chained onto a plain value
  * surfaces as a MISSING METHOD ({@link MissingMemberExtractor#unwrappedContainerCalls}), while a
  * plain value handed where the container is expected surfaces as INCOMPATIBLE TYPES
- * ({@link com.walpro.autobuilder.core.build.ContainerMismatchExtractor}). Measured 2026-08-02, they
+ * ({@link com.walpro.autobuilder.build.ContainerMismatchExtractor}). Measured 2026-08-02, they
  * barely overlap — 6 of 70 — so each is mostly its own occurrence, and the second is the larger:
  * 169 cycles across 15 runs against 70 diagnostics across 9. The advice is identical for both, so
  * they share this block rather than getting one each; that is the invariant having one home.

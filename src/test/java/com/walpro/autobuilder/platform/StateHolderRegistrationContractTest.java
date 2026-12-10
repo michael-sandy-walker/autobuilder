@@ -137,8 +137,8 @@ class StateHolderRegistrationContractTest {
     @DisplayName("the five trackers the design named are all CAPTURE")
     void theNamedTrackersAreCaptured() {
         List<String> named = List.of(
-                "com.walpro.autobuilder.core.build.RecurringDefectTracker",
-                "com.walpro.autobuilder.core.build.inject.FixAttemptLedger",
+                "com.walpro.autobuilder.build.RecurringDefectTracker",
+                "com.walpro.autobuilder.build.inject.FixAttemptLedger",
                 "com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker",
                 "com.walpro.autobuilder.core.mutation.RejectedProposalLedger");
         for (String name : named) {

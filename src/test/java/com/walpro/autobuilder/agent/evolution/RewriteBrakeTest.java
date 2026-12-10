@@ -69,7 +69,7 @@ class RewriteBrakeTest {
     @Test
     void aProtectedPathIsNeverHeld() {
         RewriteBrake brake = new RewriteBrake();
-        com.walpro.autobuilder.core.build.ProtectedPaths protectedPaths = org.mockito.Mockito.mock(com.walpro.autobuilder.core.build.ProtectedPaths.class);
+        com.walpro.autobuilder.build.ProtectedPaths protectedPaths = org.mockito.Mockito.mock(com.walpro.autobuilder.build.ProtectedPaths.class);
         String test = "src/test/java/zeta/QuillTest.java";
         org.mockito.Mockito.when(protectedPaths.isProtected(test)).thenReturn(true);
         brake.setProtectedPaths(protectedPaths);

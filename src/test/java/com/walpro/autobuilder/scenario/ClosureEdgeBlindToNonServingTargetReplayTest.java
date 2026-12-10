@@ -1,10 +1,10 @@
 package com.walpro.autobuilder.scenario;
 
-import com.walpro.autobuilder.analysis.structure.CommandSurfaceQuery;
-import com.walpro.autobuilder.core.build.BehaviouralClosureVerifier;
-import com.walpro.autobuilder.core.build.BootGate;
-import com.walpro.autobuilder.core.build.ExercisableCriterionQuery;
-import com.walpro.autobuilder.core.build.PackageGate;
+import com.walpro.autobuilder.structure.CommandSurfaceQuery;
+import com.walpro.autobuilder.build.BehaviouralClosureVerifier;
+import com.walpro.autobuilder.build.BootGate;
+import com.walpro.autobuilder.build.ExercisableCriterionQuery;
+import com.walpro.autobuilder.build.PackageGate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -124,14 +124,14 @@ class ClosureEdgeBlindToNonServingTargetReplayTest {
         // The point of reaching the artifact. Where the run had only a model's reading of source,
         // an execution result now outranks it — the check refutes and the claim does not stand.
         when(bootGate.verifyBootsAndServesWithAttribution(anyString(), anyString(), any(), anyBoolean()))
-                .thenReturn(Optional.of(new com.walpro.autobuilder.goal.ClaimRefutation(
+                .thenReturn(Optional.of(new com.walpro.autobuilder.run.goal.ClaimRefutation(
                         "\"Running a known command with the wrong number of arguments "
                         + "exits 5\" — but running it exited 0", SURFACE_CRITERIA)));
 
         assertThat(verifier.refute("goal-ba65c7b0", SURFACE_CRITERIA, SPEC))
                 .isPresent()
                 .get()
-                .extracting(com.walpro.autobuilder.goal.ClaimRefutation::description).asString()
+                .extracting(com.walpro.autobuilder.run.goal.ClaimRefutation::description).asString()
                 .contains("exited 0");
     }
 

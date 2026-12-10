@@ -2,18 +2,18 @@ package com.walpro.autobuilder.agent.merge;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.run.merge.FileVariant;
-import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
+import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
 import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier;
-import com.walpro.autobuilder.core.build.CompileProbeService;
-import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
-import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
+import com.walpro.autobuilder.build.BuildErrorClassifier;
+import com.walpro.autobuilder.build.CompileProbeService;
+import com.walpro.autobuilder.build.PackageFragmentationCheck;
+import com.walpro.autobuilder.build.inject.CompileFixInjector;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.merge.MergeRollbackService;
+import com.walpro.autobuilder.build.MergeRollbackService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
@@ -128,14 +128,14 @@ class MergeAgentRegistrationRepairMergePathTest {
         MergeProcessor mergeProcessor = mock(MergeProcessor.class);
         MergeActionRegistrar registrar = mock(MergeActionRegistrar.class);
         GoalPlannerService goalPlannerService = mock(GoalPlannerService.class);
-        com.walpro.autobuilder.core.build.BuildErrorClassifierAgent classifierAgent =
-                mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
+        com.walpro.autobuilder.build.BuildErrorClassifierAgent classifierAgent =
+                mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
         when(classifierAgent.classify(anyString())).thenAnswer(call -> BuildErrorClassifier.classify(call.getArgument(0)));
 
         // The post-merge gate must report COMPILE_OK: that is the branch the repair hangs off,
         // and it is the honest state here — an unregistered injected type compiles perfectly.
-        com.walpro.autobuilder.core.build.BuildExecutor buildExecutor =
-                mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
+        com.walpro.autobuilder.build.BuildExecutor buildExecutor =
+                mock(com.walpro.autobuilder.build.BuildExecutor.class);
         when(buildExecutor.isEnabled()).thenReturn(true);
         String currentCycle = "cycle-a";
         when(buildExecutor.executeIn(anyString(), eq(currentCycle), isNull())).thenAnswer(call -> {
@@ -162,7 +162,7 @@ class MergeAgentRegistrationRepairMergePathTest {
 
         BlockerSubgoalInjector injector = new BlockerSubgoalInjector(
                 goalPlannerService, classifierAgent, fileService,
-                com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+                com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
 
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(fileService);
@@ -171,7 +171,7 @@ class MergeAgentRegistrationRepairMergePathTest {
         MergeAgent agent = new MergeAgent(
                 fileService, collector, mergeProcessor, tracker, registrar, goalPlannerService,
                 buildExecutor, injector, rollback, probe, classifierAgent, fragmentation,
-                com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+                com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
         journal.wire(agent);
         // T4-DR: the repair now lives in its own home so the start-of-run pass can call it too.
         // Wired here with the REAL FileService, because what this test exists to prove is which

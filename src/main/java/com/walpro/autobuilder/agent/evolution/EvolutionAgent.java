@@ -6,7 +6,7 @@ import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
 import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffService;
-import com.walpro.autobuilder.core.build.BlockerTypes;
+import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.protocol.evolution.CompileDiagnosticPromptBlock;
 import com.walpro.autobuilder.protocol.evolution.EvolutionProtocolContract;
 import com.walpro.autobuilder.core.engine.ExecutionAgent;

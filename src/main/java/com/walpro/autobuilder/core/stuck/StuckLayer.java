@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.stuck;
 
-import com.walpro.autobuilder.core.build.ProtectedPaths;
-import com.walpro.autobuilder.core.build.StuckQuestions;
+import com.walpro.autobuilder.build.ProtectedPaths;
+import com.walpro.autobuilder.build.StuckQuestions;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 import com.walpro.autobuilder.run.CycleContextData;
@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.walpro.autobuilder.run.StuckObservation;
 /**
  * T4-DY slice B: the diagnostic layer in the loop -- one home for "stuck", consulted before the next
  * move is made.
@@ -44,7 +45,7 @@ import java.util.Map;
 @Component
 @StateHolder(value = StateBucket.DERIVED_DO_NOT_RESTORE,
         note = "per-run stuck ledger; a restored run starts it afresh, as GrindDetector's counts")
-public class StuckLayer {
+public class StuckLayer implements com.walpro.autobuilder.build.StuckReporter {
 
     public static final String LEDGER_PATH = "meta/stuck-ledger.json";
 
@@ -80,7 +81,7 @@ public class StuckLayer {
 
     /** The test gate, whose failing test the execution trace re-runs; optional. */
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.TestRunGate testRunGate;
+    private com.walpro.autobuilder.build.TestRunGate testRunGate;
 
     /** T4-EU: reads the lines a refusal is about from the project's files; optional. */
     @Autowired(required = false)
@@ -114,6 +115,7 @@ public class StuckLayer {
     }
 
     /** Reports one observation from a detector. */
+    @Override
     public void report(StuckObservation.Source source, String signature, List<String> detail) {
         StuckObservation o;
         synchronized (this) {
@@ -220,6 +222,7 @@ public class StuckLayer {
     }
 
     /** The suite passed: the answers to tests that kept failing have ended. */
+    @Override
     public void testsPassed(String cycleId) {
         int pendingBefore = ledger.pending().size();
         List<StuckLedger.Entry> ended = ledger.testsPassed(cycleId);
@@ -238,6 +241,7 @@ public class StuckLayer {
     }
 
     /** Keeps the files of the change that failed with {@code signature}, for the observer's read-only copy. */
+    @Override
     public void rememberChange(String signature, Map<String, String> files) {
         if (signature != null && files != null && !files.isEmpty()) {
             lastChange.put(signature, Map.copyOf(files));
@@ -253,6 +257,7 @@ public class StuckLayer {
     private volatile Map<String, String> lastFailedChange = Map.of();
 
     /** A build compiled: the build signatures whose answer was delivered have ended. */
+    @Override
     public void buildSucceeded(String cycleId) {
         int pendingBefore = ledger.pending().size();
         List<StuckLedger.Entry> ended = ledger.buildSucceeded(cycleId);

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.util.StringDistances;
 class StringDistancesTest {
 
     @Test

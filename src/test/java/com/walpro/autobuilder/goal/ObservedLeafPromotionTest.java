@@ -8,12 +8,12 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-import com.walpro.autobuilder.analysis.structure.CommandSurfaceQuery;
-import com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery;
-import com.walpro.autobuilder.analysis.structure.SpecEndpointBehaviourQuery;
+import com.walpro.autobuilder.structure.CommandSurfaceQuery;
+import com.walpro.autobuilder.structure.EndpointSurfaceQuery;
+import com.walpro.autobuilder.structure.SpecEndpointBehaviourQuery;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
-import com.walpro.autobuilder.core.build.BootGate;
-import com.walpro.autobuilder.core.build.ExercisableCriterionQuery;
+import com.walpro.autobuilder.build.BootGate;
+import com.walpro.autobuilder.build.ExercisableCriterionQuery;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;

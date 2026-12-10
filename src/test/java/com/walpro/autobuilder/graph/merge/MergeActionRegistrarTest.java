@@ -2,7 +2,7 @@ package com.walpro.autobuilder.graph.merge;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier;
+import com.walpro.autobuilder.build.BuildErrorClassifier;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.merge.RolledBackReport;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;

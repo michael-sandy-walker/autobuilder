@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.stuck;
 
-import com.walpro.autobuilder.core.build.TestRunGate;
+import com.walpro.autobuilder.build.TestRunGate;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -13,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.StuckObservation;
 /**
  * T6-T: a set of failing tests is followed as it changes. Ladder-grind, four runs (2026-10-10/11): each took one
  * trace, always of the same test, while two to four kept failing; and a trace stayed in the prompt after its test
@@ -105,7 +106,7 @@ class StuckLayerFailingTestsTest {
         }
         Map<String, String> tree = Map.of("src/main/java/org/sample/Quill.java",
                 "package org.sample;\npublic class Quill { public String ink() { return \"black\"; } }\n");
-        var types = com.walpro.autobuilder.core.build.StuckQuestions.TypeAuthority.platform();
+        var types = com.walpro.autobuilder.build.StuckQuestions.TypeAuthority.platform();
         assertThat(layer.correctedBlock(10_000, tree, types)).as("still failing: nothing is corrected yet").isNull();
         ledger.recordAsked(ledger.pending().get(0), new StuckDiagnosis.Asked("q", "structure", "Quill declares: ink().", false), "c3", "sg");
         ledger.buildSucceeded("c4");
@@ -132,7 +133,7 @@ class StuckLayerFailingTestsTest {
         Map<String, String> withIt = Map.of("src/main/java/org/sample/Quill.java",
                 "package org.sample;\npublic class Quill { public String getInk() { return \"black\"; } }\n");
 
-        assertThat(layer.correctedBlock(10_000, withIt, com.walpro.autobuilder.core.build.StuckQuestions.TypeAuthority.platform()))
+        assertThat(layer.correctedBlock(10_000, withIt, com.walpro.autobuilder.build.StuckQuestions.TypeAuthority.platform()))
                 .isNull();
     }
 

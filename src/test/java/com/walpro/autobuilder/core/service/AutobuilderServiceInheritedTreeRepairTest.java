@@ -1,16 +1,16 @@
 package com.walpro.autobuilder.core.service;
 
-import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
+import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
 import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
-import com.walpro.autobuilder.core.build.BuildExecutor;
+import com.walpro.autobuilder.build.BuildExecutor;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.BuildToolProbeProperties;
-import com.walpro.autobuilder.core.build.FileRoleClassifier;
+import com.walpro.autobuilder.build.BuildToolProbeProperties;
+import com.walpro.autobuilder.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.build.StagedLineageRepair;
 import com.walpro.autobuilder.core.build.StructuralTreeRepair;
-import com.walpro.autobuilder.core.merge.MergeRollbackService;
+import com.walpro.autobuilder.build.MergeRollbackService;
 import com.walpro.autobuilder.core.init.StartMode;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import org.junit.jupiter.api.DisplayName;

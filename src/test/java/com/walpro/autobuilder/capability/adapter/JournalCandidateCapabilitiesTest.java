@@ -7,7 +7,7 @@ import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.agent.shared.LLMResponseResult;
 import com.walpro.autobuilder.client.LLMClient;
-import com.walpro.autobuilder.core.build.PackageConsolidationService;
+import com.walpro.autobuilder.build.PackageConsolidationService;
 import com.walpro.autobuilder.kernel.domain.authority.GrantId;
 import com.walpro.autobuilder.kernel.domain.execution.ExecutionStatus;
 import com.walpro.autobuilder.agent.evolution.EvolutionScript;
@@ -22,8 +22,8 @@ import com.walpro.autobuilder.settings.CapabilityExecutionProperties.GovernanceG
 import com.walpro.autobuilder.settings.CapabilityExecutionProperties.Operation;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.BuildToolProbeProperties;
-import com.walpro.autobuilder.core.build.FileRoleClassifier;
+import com.walpro.autobuilder.build.BuildToolProbeProperties;
+import com.walpro.autobuilder.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
 import com.walpro.autobuilder.core.engine.ExecutionEngine;
 import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
@@ -83,6 +83,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.build.VerifiedTree;
 class JournalCandidateCapabilitiesTest {
     @TempDir Path directory;
     /** The operator the last {@link #promoted} provider was promoted by. */
@@ -177,7 +178,7 @@ class JournalCandidateCapabilitiesTest {
         var revision = ((ArtifactModification) candidate.changes().changes().getFirst()).candidate();
         var manifest = new LegacyMergeObserver.Manifest(staged.id(), baseline, changed, Map.of("cycle-approved",
                 new LegacyMergeObserver.Contribution(Map.of("Ledger.txt", revision.content()), Set.of())));
-        var proof = new KernelArtifactPublisher.VerifiedTree("package-gate", evaluation.build(), baseline, changed,
+        var proof = new VerifiedTree("package-gate", evaluation.build(), baseline, changed,
                 Map.of("Ledger.txt", "from provider"), Set.of());
         publisher.publishMerge(directory.resolve("output"), proof, staged, manifest);
         var published = legacyKernel(files).view();
@@ -254,7 +255,7 @@ class JournalCandidateCapabilitiesTest {
                 Optional.of(repaired.changes()), Instant.now());
         var manifest = new LegacyMergeObserver.Manifest(staged.id(), baseline, changed, Map.of("cycle-repaired",
                 new LegacyMergeObserver.Contribution(Map.copyOf(contents), Set.of())));
-        var proof = new KernelArtifactPublisher.VerifiedTree("package-gate", evaluation.build(), baseline, changed,
+        var proof = new VerifiedTree("package-gate", evaluation.build(), baseline, changed,
                 Map.of("Ledger.txt", "repaired", "Helper.txt", "helper"), Set.of());
         new KernelArtifactPublisher(kernel, files, new FileRoleClassifier(new BuildToolProbeProperties()),
                 new LegacyJournalContributors(kernel)).publishMerge(directory.resolve("output"), proof, staged, manifest);

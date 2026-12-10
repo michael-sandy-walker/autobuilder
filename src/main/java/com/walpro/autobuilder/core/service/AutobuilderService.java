@@ -76,7 +76,7 @@ public class AutobuilderService implements CheckpointableState {
     /** T4-DK: the digest of the adopted tree, recorded at adoption. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.AdoptionManifest adoptionManifest;
+    private com.walpro.autobuilder.structure.AdoptionManifest adoptionManifest;
 
     /** T4-DY slice B: the exhaustion runaway is reported to the one home for "stuck". */
     @Setter
@@ -127,7 +127,7 @@ public class AutobuilderService implements CheckpointableState {
 
     /** T4-CQ: records an adopted tree's member-protected text; optional, so narrow tests need not wire it. */
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.ProtectedPaths protectedPaths;
+    private com.walpro.autobuilder.build.ProtectedPaths protectedPaths;
 
     /**
      * T4-DR: the tree-property repairs, shared with the merge path, applied once -- staged -- to the tree a
@@ -151,7 +151,7 @@ public class AutobuilderService implements CheckpointableState {
     /** T2-ES: derives the peer differences the escalation names. Optional, as the other analyzers are. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer wiringFactsAnalyzer;
+    private com.walpro.autobuilder.structure.WiringFactsAnalyzer wiringFactsAnalyzer;
 
     /** T2-ES: lets the disagreement threshold be tuned like the structural-defect one. */
     @Setter
@@ -1478,7 +1478,7 @@ public class AutobuilderService implements CheckpointableState {
                         log.error("Exhaustion runaway detected: {} consecutive subgoal exhaustions without a merge. Escalating to root exhaustion — manual input required.",
                                 consecutiveSubgoalExhaustionsWithoutMerge);
                         if (stuckLayer != null) {
-                            stuckLayer.report(com.walpro.autobuilder.core.stuck.StuckObservation.Source.EXHAUSTION,
+                            stuckLayer.report(com.walpro.autobuilder.run.StuckObservation.Source.EXHAUSTION,
                                     consecutiveSubgoalExhaustionsWithoutMerge + " subgoals in a row were given up without a merge",
                                     java.util.List.of());
                         }
@@ -2345,7 +2345,7 @@ public class AutobuilderService implements CheckpointableState {
     }
 
     /** T4-EG: a pending import cancelled between cycles, under the lock a cycle holds. */
-    public com.walpro.autobuilder.goal.purpose.InputEvent cancelInput(
+    public com.walpro.autobuilder.run.goal.InputEvent cancelInput(
             com.walpro.autobuilder.core.merge.ProjectInputService inputs, String id, String by) throws IOException {
         lockForCommand();
         try {
@@ -2364,7 +2364,7 @@ public class AutobuilderService implements CheckpointableState {
     }
 
     /** T4-EC slice 5: a conflict decided between cycles, under the lock a cycle holds. */
-    public com.walpro.autobuilder.goal.purpose.InputEvent decideConflict(
+    public com.walpro.autobuilder.run.goal.InputEvent decideConflict(
             com.walpro.autobuilder.core.merge.ProjectInputService inputs, String id, String decision, String by) throws IOException {
         return decideConflict(inputs, id, decision, by, null);
     }
@@ -2380,21 +2380,21 @@ public class AutobuilderService implements CheckpointableState {
     }
 
     /** T4-ED: as above, with the operator's own resolution for an {@code own} decision. */
-    public com.walpro.autobuilder.goal.purpose.InputEvent decideConflict(
+    public com.walpro.autobuilder.run.goal.InputEvent decideConflict(
             com.walpro.autobuilder.core.merge.ProjectInputService inputs, String id, String decision, String by,
             String resolution) throws IOException {
         return decideConflict(inputs, id, decision, by, resolution, null);
     }
 
     /** T4-EY: as above, with whose words the decision is (the model's suggestion taken unedited, or the operator's). */
-    public com.walpro.autobuilder.goal.purpose.InputEvent decideConflict(
+    public com.walpro.autobuilder.run.goal.InputEvent decideConflict(
             com.walpro.autobuilder.core.merge.ProjectInputService inputs, String id, String decision, String by,
             String resolution, Boolean suggested) throws IOException {
         return decideConflict(inputs, id, decision, by, resolution, suggested, null);
     }
 
     /** T1-GX: as above, with the side an own merge of a file both projects have starts from (null: a combination). */
-    public com.walpro.autobuilder.goal.purpose.InputEvent decideConflict(
+    public com.walpro.autobuilder.run.goal.InputEvent decideConflict(
             com.walpro.autobuilder.core.merge.ProjectInputService inputs, String id, String decision, String by,
             String resolution, Boolean suggested, String base) throws IOException {
         lockForCommand();
@@ -2416,7 +2416,7 @@ public class AutobuilderService implements CheckpointableState {
      * T4-EY: a decision of a pending import opened again, between cycles under the lock a cycle holds (T4-ML: it took
      * only the input service's own monitor, and wrote no point, so a Continue found the decision still made).
      */
-    public com.walpro.autobuilder.goal.purpose.InputEvent reopenConflict(
+    public com.walpro.autobuilder.run.goal.InputEvent reopenConflict(
             com.walpro.autobuilder.core.merge.ProjectInputService inputs, String id, String by) throws IOException {
         lockForCommand();
         try {
@@ -2429,7 +2429,7 @@ public class AutobuilderService implements CheckpointableState {
     }
 
     /** T4-EG: a pending import kept, between cycles, under the lock a cycle holds; the project is continued from here. */
-    public com.walpro.autobuilder.goal.purpose.InputEvent keepInput(
+    public com.walpro.autobuilder.run.goal.InputEvent keepInput(
             com.walpro.autobuilder.core.merge.ProjectInputService inputs, String id, String by) {
         lockForCommand();
         try {

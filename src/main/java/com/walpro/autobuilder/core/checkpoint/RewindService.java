@@ -269,9 +269,9 @@ public class RewindService {
      * after a rewind -- before the suite has run on the restored tree -- the measure recorded at the point
      * returned to, since that tree is the one on disk. Null when neither is known.
      */
-    public com.walpro.autobuilder.core.build.TreeTestMeasure treeMeasureNow() {
+    public com.walpro.autobuilder.build.TreeTestMeasure treeMeasureNow() {
         if (suiteMeasure == null) return null;
-        com.walpro.autobuilder.core.build.TreeTestMeasure live = suiteMeasure.ofTree();
+        com.walpro.autobuilder.build.TreeTestMeasure live = suiteMeasure.ofTree();
         if (live != null) return live;
         return checkpointService.position()
                 .filter(CheckpointService.Position::rewound)
@@ -282,10 +282,10 @@ public class RewindService {
 
     /** T6-T: as above, among the points no worse on the operator's suite than {@code currentTree}. */
     public Optional<CheckpointRecord> lastMergedBefore(String beforeCycleId,
-                                                       com.walpro.autobuilder.core.build.TreeTestMeasure currentTree) {
+                                                       com.walpro.autobuilder.build.TreeTestMeasure currentTree) {
         for (CheckpointRecord record : checkpointService.autoRewindCandidates()) {
             if (!record.merged()) continue;
-            if (!com.walpro.autobuilder.core.build.TreeTestMeasure.admissible(record.treeTests(), currentTree)) continue;
+            if (!com.walpro.autobuilder.build.TreeTestMeasure.admissible(record.treeTests(), currentTree)) continue;
             if (beforeCycleId == null || record.cycleId().compareTo(beforeCycleId) < 0) {
                 return Optional.of(record);
             }

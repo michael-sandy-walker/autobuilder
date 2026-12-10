@@ -10,10 +10,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
-import com.walpro.autobuilder.analysis.structure.CommandSurfaceQuery;
+import com.walpro.autobuilder.structure.CommandSurfaceQuery;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
-import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.build.ExercisableCriterionQuery;
+import com.walpro.autobuilder.run.build.BlockerTypes;
+import com.walpro.autobuilder.build.ExercisableCriterionQuery;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
@@ -33,6 +33,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
+import com.walpro.autobuilder.run.goal.ClaimRefutation;
+import com.walpro.autobuilder.build.ClosureClaimVerifier;
 /**
  * T4-DT: the specification's own obligations are run against the artifact before a model is asked
  * to read the source for them.

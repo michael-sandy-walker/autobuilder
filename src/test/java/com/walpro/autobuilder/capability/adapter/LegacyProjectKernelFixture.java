@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.capability.adapter;
 
-import com.walpro.autobuilder.core.build.BuildToolProbeProperties;
-import com.walpro.autobuilder.core.build.FileRoleClassifier;
+import com.walpro.autobuilder.build.BuildToolProbeProperties;
+import com.walpro.autobuilder.build.FileRoleClassifier;
 import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.persistence.ProjectKernelStorage;

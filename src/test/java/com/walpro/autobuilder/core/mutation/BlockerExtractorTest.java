@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.mutation;
 
-import com.walpro.autobuilder.core.build.inject.WellKnownPackageRegistry;
+import com.walpro.autobuilder.build.inject.WellKnownPackageRegistry;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 

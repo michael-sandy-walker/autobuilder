@@ -19,9 +19,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
-import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.build.BuildErrorClassifierAgent;
-import com.walpro.autobuilder.core.build.TestBuildToolRegistry;
+import com.walpro.autobuilder.run.build.BlockerTypes;
+import com.walpro.autobuilder.build.BuildErrorClassifierAgent;
+import com.walpro.autobuilder.build.TestBuildToolRegistry;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;

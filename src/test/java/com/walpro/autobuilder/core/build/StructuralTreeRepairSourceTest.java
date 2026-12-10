@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.build;
 
-import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
+import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +19,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 
+import com.walpro.autobuilder.build.CompileProbeWorkspace;
 /**
  * T3-CA: which tree the registration repair reads.
  *

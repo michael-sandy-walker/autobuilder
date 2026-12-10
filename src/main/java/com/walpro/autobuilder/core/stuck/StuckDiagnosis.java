@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.stuck;
 
-import com.walpro.autobuilder.core.build.StuckQuestions;
+import com.walpro.autobuilder.build.StuckQuestions;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.StuckObservation;
 /**
  * T4-DY slice B: the questions a stuck observation poses, in the order they are asked, and their
  * answers from STRUCTURE -- the sources as they are now, the sources as they were adopted, the seed.

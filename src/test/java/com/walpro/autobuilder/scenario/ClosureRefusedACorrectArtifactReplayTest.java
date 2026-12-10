@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.scenario;
 
-import com.walpro.autobuilder.analysis.structure.CommandSurfaceQuery;
-import com.walpro.autobuilder.analysis.structure.InputFormatExample;
-import com.walpro.autobuilder.core.build.CommandExerciseSynthesizer;
+import com.walpro.autobuilder.structure.CommandSurfaceQuery;
+import com.walpro.autobuilder.structure.InputFormatExample;
+import com.walpro.autobuilder.build.CommandExerciseSynthesizer;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

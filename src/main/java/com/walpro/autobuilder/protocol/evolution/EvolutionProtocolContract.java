@@ -9,7 +9,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import com.walpro.autobuilder.analysis.structure.DefaultProjectStructureSummarizer;
+import com.walpro.autobuilder.structure.DefaultProjectStructureSummarizer;
 import com.walpro.autobuilder.run.evaluation.InterpretationResult;
 import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.run.evolution.FileMutation;
@@ -402,7 +402,7 @@ public class EvolutionProtocolContract {
         // conditional shape the prompt audit favours over an unconditional payload. It exists
         // because the loop cannot observe runtime: a type that compiles but was never registered
         // looks finished to evolution, which then reports #NoDiff forever (T2-ES).
-        var wiringAnalyzer = new com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer();
+        var wiringAnalyzer = new com.walpro.autobuilder.structure.WiringFactsAnalyzer();
 
         // T3-BX: the analyzer has been computing the cause of this project's most persistent
         // artifact defect — a wrong response status — and sending it only to the criteria verifier.
@@ -655,7 +655,7 @@ public class EvolutionProtocolContract {
         // Re-check against the same resolution the signal was derived from — the signal and the
         // outcome it was set from are always produced together in ContextLineageTracker, but this
         // keeps the invariant self-checking rather than trusting caller discipline.
-        if (!com.walpro.autobuilder.core.build.TestOnlyCompileFailure.isTestOnly(input)) return null;
+        if (!com.walpro.autobuilder.build.TestOnlyCompileFailure.isTestOnly(input)) return null;
         String buildBlock = BuildResultPromptBlock.render(input, BuildResultPromptBlock.Audience.EVOLUTION);
         if (buildBlock == null) return null;
 

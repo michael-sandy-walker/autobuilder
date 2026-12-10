@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.checkpoint;
 
-import com.walpro.autobuilder.core.build.TreeTestMeasure;
+import com.walpro.autobuilder.build.TreeTestMeasure;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import lombok.RequiredArgsConstructor;

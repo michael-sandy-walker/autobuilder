@@ -6,6 +6,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.StuckObservation;
 /** T4-DY slice B: the ledger's rules -- when a question is due, what a recurrence does, when it ends. */
 class StuckLedgerTest {
 

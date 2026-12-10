@@ -53,7 +53,7 @@ public record CheckpointRecord(
         Map<String, Object> holders,
         List<String> captureFailures,
         StateFingerprint fingerprint,
-        com.walpro.autobuilder.core.build.TreeTestMeasure treeTests,
+        com.walpro.autobuilder.build.TreeTestMeasure treeTests,
         Integer formatVersion) {
 
     /** T4-MJ: the checkpoint format this build writes. */

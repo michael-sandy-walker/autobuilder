@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.goal;
 
-import com.walpro.autobuilder.core.build.TestRunGate;
-import com.walpro.autobuilder.core.stuck.Recurrence;
+import com.walpro.autobuilder.build.TestRunGate;
+import com.walpro.autobuilder.run.Recurrence;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

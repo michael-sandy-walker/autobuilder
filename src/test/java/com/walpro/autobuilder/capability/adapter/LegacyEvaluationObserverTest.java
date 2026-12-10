@@ -6,11 +6,11 @@ import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.run.build.BuildErrorKind;
-import com.walpro.autobuilder.core.build.inject.FixProposal;
+import com.walpro.autobuilder.build.inject.FixProposal;
 import com.walpro.autobuilder.run.build.InjectorFixRecord;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.CompileProbeService.ProbeResult;
+import com.walpro.autobuilder.build.CompileProbeService.ProbeResult;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.platform.FileService;
@@ -142,7 +142,7 @@ class LegacyEvaluationObserverTest {
         Files.writeString(project.resolve("output/file.txt"), "after");
         var negative = new EvaluationOutcome(0.2, MutationAcceptanceState.REJECTED,
                 GoalProgressState.NOT_EVALUATED, "model opinion", null);
-        var delta = new com.walpro.autobuilder.core.build.TestRunGate.Delta("BETTER", 7, 9, 0, 2);
+        var delta = new com.walpro.autobuilder.build.TestRunGate.Delta("BETTER", 7, 9, 0, 2);
         var id = observer.record(candidate, context, stagedProbe(), negative, List.of(),
                 MutationAcceptanceState.REJECTED, delta).orElseThrow();
 
@@ -257,8 +257,8 @@ class LegacyEvaluationObserverTest {
     @EnumSource(LegacyEvaluationObserver.GateStatus.class)
     void packageObservationIsRetainedWithoutOverridingRejection(LegacyEvaluationObserver.GateStatus status) throws Exception {
         org.springframework.test.util.ReflectionTestUtils.setField(observer, "gateFileRoles",
-                new com.walpro.autobuilder.core.build.FileRoleClassifier(
-                        new com.walpro.autobuilder.core.build.BuildToolProbeProperties()));
+                new com.walpro.autobuilder.build.FileRoleClassifier(
+                        new com.walpro.autobuilder.build.BuildToolProbeProperties()));
         var candidate = observer.beforeProbe(context).orElseThrow();
         assertThat(observer.matchesStagedCandidate(candidate, context)).isFalse();
         Files.writeString(project.resolve("output/file.txt"), "after");

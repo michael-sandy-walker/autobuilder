@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.GrindDetector;
+import com.walpro.autobuilder.build.GrindDetector;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
@@ -29,6 +29,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.walpro.autobuilder.run.StuckObservation;
 /**
  * T4-DY slice B's DoD instrument, deterministic half: the participation-totals constructor grind
  * (run 2026-09-25_20-51-35, cut by early_stop at 12 occurrences, the source block not yet built),

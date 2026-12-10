@@ -95,7 +95,7 @@ public class MergeRegressionHeuristic implements EvaluationHeuristic {
      * handler MOVED to another class keeps the endpoint served, so nothing is reported.
      */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery endpointSurfaceQuery;
+    private com.walpro.autobuilder.structure.EndpointSurfaceQuery endpointSurfaceQuery;
 
     @Override
     public HeuristicOpinion evaluate(CycleContextData input, EvaluationOutcome outcome) {
@@ -165,7 +165,7 @@ public class MergeRegressionHeuristic implements EvaluationHeuristic {
     }
 
     public void setEndpointSurfaceQuery(
-            com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery endpointSurfaceQuery) {
+            com.walpro.autobuilder.structure.EndpointSurfaceQuery endpointSurfaceQuery) {
         this.endpointSurfaceQuery = endpointSurfaceQuery;
     }
 
@@ -310,7 +310,7 @@ public class MergeRegressionHeuristic implements EvaluationHeuristic {
     private CompilationUnit parse(String source) {
         if (source == null || source.isBlank()) return null;
         try {
-            return com.walpro.autobuilder.analysis.structure.JavaSources.parser().parse(source).getResult().orElse(null);
+            return com.walpro.autobuilder.structure.JavaSources.parser().parse(source).getResult().orElse(null);
         } catch (RuntimeException e) {
             return null;
         }

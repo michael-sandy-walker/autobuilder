@@ -1,13 +1,13 @@
 package com.walpro.autobuilder.core.coldread;
 
-import com.walpro.autobuilder.analysis.structure.Endpoint;
+import com.walpro.autobuilder.structure.Endpoint;
 
 import com.github.javaparser.JavaParser;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
 import com.github.javaparser.ast.expr.AnnotationExpr;
-import com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery;
+import com.walpro.autobuilder.structure.EndpointSurfaceQuery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -209,60 +209,9 @@ public class ColdReadService {
         return new ColdRead.Build("maven", artifact, java, framework, dependencies);
     }
 
-    /**
-     * T4-CQ: the path prefix every route of the tree at {@code root} is served under, when its own
-     * configuration declares one; empty when it declares none.
-     *
-     * <p>Found by the first adopted project: its routes were declared as {@code /basic/add} and
-     * answered at {@code /calculator/basic/add}, and the boot gate, asking the declared path,
-     * reported a working route as a 404 and raised a work item to "fix" it. The prefix is
-     * configuration, not code, so it is read where this class already reads configuration, and
-     * the gate asks here rather than holding a second copy of the rule.
-     */
-    public java.util.Optional<String> servedPrefix(Path root) {
-        if (root == null) return java.util.Optional.empty();
-        Path resources = root.resolve("src").resolve("main").resolve("resources");
-        if (!java.nio.file.Files.isDirectory(resources)) return java.util.Optional.empty();
-        Map<String, String> config = new java.util.LinkedHashMap<>();
-        try (var files = java.nio.file.Files.list(resources)) {
-            for (Path f : files.toList()) {
-                String name = f.getFileName().toString();
-                if (java.nio.file.Files.isRegularFile(f)) {
-                    config.put(name, java.nio.file.Files.readString(f));
-                }
-            }
-        } catch (java.io.IOException | java.io.UncheckedIOException e) {
-            return java.util.Optional.empty();
-        }
-        String path = readRuntime(config).contextPath();
-        if (path == null) return java.util.Optional.empty();
-        path = path.strip();
-        if (path.endsWith("/")) path = path.substring(0, path.length() - 1);
-        if (path.isEmpty()) return java.util.Optional.empty();
-        return java.util.Optional.of(path.startsWith("/") ? path : "/" + path);
-    }
-
     private ColdRead.Runtime readRuntime(Map<String, String> text) {
-        String contextPath = null, port = null;
-        List<String> settings = new ArrayList<>();
-        for (Map.Entry<String, String> e : text.entrySet()) {
-            String name = e.getKey();
-            if (!name.contains("application") || (!name.endsWith(".properties") && !name.endsWith(".yml"))) continue;
-            for (String line : e.getValue().split("\\R")) {
-                String t = line.strip();
-                if (t.isEmpty() || t.startsWith("#")) continue;
-                settings.add(t);
-                if (t.startsWith("server.servlet.context-path")) contextPath = valueAfter(t);
-                if (t.startsWith("server.port")) port = valueAfter(t);
-            }
-        }
-        return new ColdRead.Runtime(contextPath, port, settings);
-    }
-
-    private static String valueAfter(String line) {
-        int i = line.indexOf('=');
-        if (i < 0) i = line.indexOf(':');
-        return i < 0 ? null : line.substring(i + 1).strip();
+        var settings = com.walpro.autobuilder.build.ServerConfiguration.read(text);
+        return new ColdRead.Runtime(settings.contextPath(), settings.port(), settings.lines());
     }
 
     /** Quoted, never summarised: what the project says about itself is evidence, not raw material. */
@@ -316,7 +265,7 @@ public class ColdReadService {
 
     private Optional<CompilationUnit> parse(String source) {
         try {
-            return com.walpro.autobuilder.analysis.structure.JavaSources.parser().parse(source).getResult();
+            return com.walpro.autobuilder.structure.JavaSources.parser().parse(source).getResult();
         } catch (RuntimeException e) {
             return Optional.empty();
         }

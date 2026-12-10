@@ -1,11 +1,11 @@
 package com.walpro.autobuilder.agent.evolution;
 
 import com.walpro.autobuilder.capability.api.CandidateCapability;
-import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.build.DependencyApi;
-import com.walpro.autobuilder.core.build.ObservedBehaviour;
-import com.walpro.autobuilder.core.build.TestRunGate;
-import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
+import com.walpro.autobuilder.run.build.BlockerTypes;
+import com.walpro.autobuilder.build.DependencyApi;
+import com.walpro.autobuilder.build.ObservedBehaviour;
+import com.walpro.autobuilder.build.TestRunGate;
+import com.walpro.autobuilder.build.SymbolGroundingService;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.client.PromptTokenBudget;
@@ -48,17 +48,14 @@ public class EvolutionBriefing {
     @Autowired(required = false)
     private ObjectProvider<com.walpro.autobuilder.goal.DeclaredTestSuite> declaredTestSuite;
 
-    /** T4-CQ: reads the served prefix from the tree; absent in narrow unit tests. */
-    @Autowired(required = false)
-    private com.walpro.autobuilder.core.coldread.ColdReadService coldReadService;
 
     /** T4-CQ: operator-declared paths no writer may touch; optional in narrow tests. */
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.ProtectedPaths protectedPaths;
+    private com.walpro.autobuilder.build.ProtectedPaths protectedPaths;
 
     /** T4-FL: what an adopted tree was when adopted; absent for a project the loop writes itself. */
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.AdoptionManifest adoptionManifest;
+    private com.walpro.autobuilder.structure.AdoptionManifest adoptionManifest;
 
     /** T4-CQ: values the code was observed to return, named in the prompt; optional in narrow tests. */
     @Autowired(required = false)
@@ -193,9 +190,9 @@ public class EvolutionBriefing {
     }
 
     private String servedPrefixOf(CycleContextData ctx) {
-        if (coldReadService == null || ctx == null || ctx.outputPath() == null) return null;
+        if (ctx == null || ctx.outputPath() == null) return null;
         try {
-            return coldReadService.servedPrefix(Path.of(ctx.outputPath())).orElse(null);
+            return com.walpro.autobuilder.build.ServerConfiguration.servedPrefix(Path.of(ctx.outputPath())).orElse(null);
         } catch (RuntimeException e) {
             return null; // a prompt is never withheld over a fact that could not be read
         }

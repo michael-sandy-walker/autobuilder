@@ -19,7 +19,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import com.walpro.autobuilder.analysis.structure.JavaSources;
+import com.walpro.autobuilder.structure.JavaSources;
 
 /**
  * T4-CQ: the SOURCE of the existing files the current subgoal names, so the model changing them has
@@ -467,7 +467,7 @@ public final class SubgoalSourcePromptBlock {
         if (last != null && last.addedOrChangedFiles() != null) {
             last.addedOrChangedFiles().forEach(f -> { if (f != null && f.path() != null) written.add(f.path().replace('\\', '/')); });
         }
-        Matcher m = COMPILE_ERROR_AT.matcher(com.walpro.autobuilder.core.build.BuildErrorClassifier.ANSI_ESCAPE
+        Matcher m = COMPILE_ERROR_AT.matcher(com.walpro.autobuilder.build.BuildErrorClassifier.ANSI_ESCAPE
                 .matcher(probe.stderrTail()).replaceAll(""));
         while (m.find()) {
             String abs = m.group(1).replace('\\', '/');

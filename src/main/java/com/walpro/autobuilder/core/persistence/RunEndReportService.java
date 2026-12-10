@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.persistence;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.build.RecurringDefectTracker;
+import com.walpro.autobuilder.build.RecurringDefectTracker;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import com.walpro.autobuilder.build.EntryPointScan;
 /**
  * T4-CD slice 2: the run end report — a machine-readable terminal self-description written once
  * per pause episode at the same single home where T4-CA preserve and the {@code system_paused}
@@ -62,7 +63,7 @@ public class RunEndReportService {
      */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.ExercisableCriterionQuery exercisableCriterionQuery;
+    private com.walpro.autobuilder.build.ExercisableCriterionQuery exercisableCriterionQuery;
 
     /** One open or abandoned work item with the criteria the parent run could not verify met. */
     public record OpenItem(String goalId, String status, String description,

@@ -13,6 +13,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.StuckObservation;
 /**
  * T1-HD, run 2026-11-23_15-51-06 (edit-hunks-withheld, GOAL_FULFILLED 11/11): the saved ledger still listed three build
  * failures of rejected candidates as PENDING, and the end-of-run step filed a false ticket on it. The three signatures

@@ -2,7 +2,7 @@ package com.walpro.autobuilder.protocol.evolution;
 
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.MissingTypeExtractor;
+import com.walpro.autobuilder.build.MissingTypeExtractor;
 import com.walpro.autobuilder.run.build.InjectorFixRecord;
 import com.walpro.autobuilder.run.CycleContextData;
 

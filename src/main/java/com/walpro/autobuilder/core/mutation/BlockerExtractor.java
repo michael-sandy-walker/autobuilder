@@ -1,9 +1,9 @@
 package com.walpro.autobuilder.core.mutation;
 
-import com.walpro.autobuilder.core.build.BuildErrorClassifier;
-import com.walpro.autobuilder.core.build.MissingMemberExtractor;
+import com.walpro.autobuilder.build.BuildErrorClassifier;
+import com.walpro.autobuilder.build.MissingMemberExtractor;
 import com.walpro.autobuilder.run.build.ClassifiedDiagnostic;
-import com.walpro.autobuilder.core.build.inject.WellKnownPackageRegistry;
+import com.walpro.autobuilder.build.inject.WellKnownPackageRegistry;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;

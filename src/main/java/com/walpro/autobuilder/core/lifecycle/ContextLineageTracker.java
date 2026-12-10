@@ -283,13 +283,13 @@ public class ContextLineageTracker {
     private static String probeFailureKey(com.walpro.autobuilder.run.build.BuildOutcome probe) {
         String stderr = probe.stderrTail();
         if (stderr == null || stderr.isBlank()) return null;
-        var classification = com.walpro.autobuilder.core.build.BuildErrorClassifier.classify(stderr);
+        var classification = com.walpro.autobuilder.build.BuildErrorClassifier.classify(stderr);
         if (classification == null || classification.kind() == null) return null;
         String kind = classification.kind().name();
-        String token = com.walpro.autobuilder.core.build.BuildErrorClassifier
+        String token = com.walpro.autobuilder.build.BuildErrorClassifier
                 .extractToken(stderr, classification.kind()).orElse(null);
         if (token != null) return kind + "|" + token;
-        String line = com.walpro.autobuilder.core.build.BuildStderrLines.pickBestSingleLine(stderr);
+        String line = com.walpro.autobuilder.build.BuildStderrLines.pickBestSingleLine(stderr);
         if (line == null || line.isBlank()) return null;
         return kind + "|" + com.walpro.autobuilder.core.mutation.BlockerExtractor.normaliseShape(line);
     }

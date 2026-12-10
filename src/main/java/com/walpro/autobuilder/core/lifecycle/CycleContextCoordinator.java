@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.lifecycle;
 
 import com.walpro.autobuilder.run.ParticipationWindow;
-import com.walpro.autobuilder.analysis.structure.DefaultProjectStructureSummarizer;
+import com.walpro.autobuilder.structure.DefaultProjectStructureSummarizer;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
@@ -285,7 +285,7 @@ public class CycleContextCoordinator {
      */
     @Autowired(required = false)
     @Setter
-    private com.walpro.autobuilder.core.build.ExercisableCriterionQuery exercisableCriterionQuery;
+    private com.walpro.autobuilder.build.ExercisableCriterionQuery exercisableCriterionQuery;
 
     /** T2-EX: last reported counts, so a steady plan does not repeat the same line every cycle. */
     private com.walpro.autobuilder.observability.CriteriaExecutabilityReadout.Counts lastExecutability;
@@ -337,10 +337,10 @@ public class CycleContextCoordinator {
     /** T2-EZ: optional run-level injector ledger — wired in production, null in unit tests. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.inject.FixAttemptLedger fixAttemptLedger;
+    private com.walpro.autobuilder.build.inject.FixAttemptLedger fixAttemptLedger;
 
     /** T2-EZ: last reported readout, so a run whose injector is idle says nothing. */
-    private com.walpro.autobuilder.core.build.inject.FixAttemptLedger.Readout lastInjectorReadout;
+    private com.walpro.autobuilder.build.inject.FixAttemptLedger.Readout lastInjectorReadout;
 
     /**
      * T2-EZ: reports what the compile-fix injector built and how much of it the tree kept.

@@ -50,12 +50,12 @@ public class CycleExecutor implements CheckpointableState {
     /** T4-CY: mid-run behavioural observation — optional so unit tests need no stub. */
     @lombok.Setter
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.build.BehaviouralSelfCheck behaviouralSelfCheck;
+    private com.walpro.autobuilder.build.BehaviouralSelfCheck behaviouralSelfCheck;
 
     /** T2-FK: the packaging repair on the per-cycle path — optional so unit tests need no stub. */
     @lombok.Setter
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.build.PackageGate packageGate;
+    private com.walpro.autobuilder.build.PackageGate packageGate;
 
     /** T4-DW: the retiring direction of the gate observations — optional, like its siblings. */
     @lombok.Setter
@@ -89,7 +89,7 @@ public class CycleExecutor implements CheckpointableState {
      *  the other collaborators — manual test constructions omit it. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.BuildCostTracker buildCostTracker;
+    private com.walpro.autobuilder.build.BuildCostTracker buildCostTracker;
 
     /** T4-BO: optional signal-lifetime observability tracker (measure before tuning — see
      *  project_t4bo_design_note.md). Optional for the same reason as the other collaborators
@@ -102,7 +102,7 @@ public class CycleExecutor implements CheckpointableState {
      *  declaration scan; without it (manual test constructions) horizons alone govern expiry. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.grounding.SymbolGroundingService symbolGroundingService;
+    private com.walpro.autobuilder.build.SymbolGroundingService symbolGroundingService;
 
     /**
      * T1-ET Part B livelock detector (tertiary, defence-in-depth): tracks consecutive cycles
@@ -147,7 +147,7 @@ public class CycleExecutor implements CheckpointableState {
 
     /** T4-CQ: counts a failure at most once per cycle, so it is told when one begins. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.build.GrindDetector grindDetector;
+    private com.walpro.autobuilder.build.GrindDetector grindDetector;
 
     /** T4-DY: the stuck layer attributes observations to the cycle and subgoal they happen in. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -322,16 +322,16 @@ public class CycleExecutor implements CheckpointableState {
 
         if (behaviouralSelfCheck != null) {
             String spec = goalPlannerService.specification();
-            com.walpro.autobuilder.core.build.BehaviouralSelfCheck.SelfCheckResult selfCheck =
+            com.walpro.autobuilder.build.BehaviouralSelfCheck.SelfCheckResult selfCheck =
                     behaviouralSelfCheck.observeWithEvidence(
                             context, spec, goalPlannerService::requirementsWorthObserving);
             selfCheck.finding().ifPresent(defect -> goalPlannerService.injectObservedBehaviouralDefect(
                     defect,
                     selfCheck.observation().refutation()
-                            .map(com.walpro.autobuilder.goal.ClaimRefutation::refutedCriteria)
+                            .map(com.walpro.autobuilder.run.goal.ClaimRefutation::refutedCriteria)
                             .orElse(java.util.List.of()),
                     selfCheck.observation().refutation()
-                            .map(com.walpro.autobuilder.goal.ClaimRefutation::claim)
+                            .map(com.walpro.autobuilder.run.goal.ClaimRefutation::claim)
                             .orElse(null)));
             // T4-DW: the same observation, read for what it ESTABLISHED. This is the only place a
             // boot-gate item can be retired, because it is the only per-cycle caller that runs the

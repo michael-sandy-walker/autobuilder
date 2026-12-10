@@ -2,8 +2,8 @@ package com.walpro.autobuilder.capability.adapter;
 
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
-import com.walpro.autobuilder.core.build.FileRoleClassifier;
+import com.walpro.autobuilder.build.CompileProbeWorkspace;
+import com.walpro.autobuilder.build.FileRoleClassifier;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
@@ -94,12 +94,13 @@ import java.util.stream.Collectors;
 import static com.walpro.autobuilder.capability.adapter.LegacyKernelIdentity.scopedId;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import com.walpro.autobuilder.run.build.VerifiedTree;
 /** Publishes a tree that passed its staged gate and recovers abandoned reservations on reopen. */
 @Component
 @Slf4j
 @com.walpro.autobuilder.platform.StateHolder(value = com.walpro.autobuilder.platform.StateBucket.DERIVED_DO_NOT_RESTORE,
         note = "the cycles whose verified mutation was already projected; an empty set only projects again")
-public final class KernelArtifactPublisher {
+public final class KernelArtifactPublisher implements com.walpro.autobuilder.build.RepairPublisher {
     private static final Permission EXECUTE = new Permission("autobuilder", "execute-publication");
     private static final Permission VERIFY = new Permission("autobuilder", "verify-publication");
     private static final EvidenceType STAGED = new EvidenceType("autobuilder", "staged-tree-build", 1);
@@ -126,16 +127,6 @@ public final class KernelArtifactPublisher {
         this.contributors = contributors;
     }
 
-    public record VerifiedTree(String gate, BuildOutcome build, Map<String, String> baseline, Map<String, String> inputs,
-                               Map<String, String> writes, Set<String> deletions) {
-        public VerifiedTree {
-            baseline = Map.copyOf(baseline);
-            inputs = Map.copyOf(inputs);
-            writes = Map.copyOf(writes);
-            deletions = Set.copyOf(deletions);
-        }
-    }
-
     public void publishMerge(Path output, VerifiedTree tree, LegacyMergeObserver.Staged staged,
                              LegacyMergeObserver.Manifest manifest) throws IOException {
         var journal = project.journal();
@@ -153,6 +144,7 @@ public final class KernelArtifactPublisher {
         });
     }
 
+    @Override
     public void publishRepair(Path output, VerifiedTree tree) throws IOException {
         var journal = project.journal();
         journal.withWriteLock(() -> {

@@ -26,7 +26,7 @@ class MergeRegressionHeuristicTest {
 
     {
         heuristic.setEndpointSurfaceQuery(
-                new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery());
+                new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
     }
     private final EvaluationOutcome outcome = Mockito.mock(EvaluationOutcome.class);
 
@@ -255,7 +255,7 @@ class MergeRegressionHeuristicTest {
                                               Map<String, String> changed) {
         MergeRegressionHeuristic production = new MergeRegressionHeuristic();
         production.setEndpointSurfaceQuery(
-                new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery());
+                new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
         ProjectDiffResult diff = Mockito.mock(ProjectDiffResult.class);
         Mockito.when(diff.changedFiles()).thenReturn(changed);
         CycleContextData context = CycleContextData.builder()

@@ -9,7 +9,7 @@ import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
 import com.walpro.autobuilder.port.ChatResponse;
 import com.walpro.autobuilder.port.Message;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier;
+import com.walpro.autobuilder.build.BuildErrorClassifier;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.ChannelRequest;
 import com.walpro.autobuilder.run.CycleContextData;

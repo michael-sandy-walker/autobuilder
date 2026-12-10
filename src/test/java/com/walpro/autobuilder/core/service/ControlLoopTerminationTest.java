@@ -198,7 +198,7 @@ class ControlLoopTerminationTest {
         AutobuilderService service = newService();
         var files = new FileService(project.toString(), new com.fasterxml.jackson.databind.ObjectMapper());
         setField(service, "projectKernel", new com.walpro.autobuilder.capability.adapter.LegacyProjectKernel(files,
-                new com.walpro.autobuilder.core.build.FileRoleClassifier(new com.walpro.autobuilder.core.build.BuildToolProbeProperties()),
+                new com.walpro.autobuilder.build.FileRoleClassifier(new com.walpro.autobuilder.build.BuildToolProbeProperties()),
                 new com.walpro.autobuilder.platform.RunIdentityService(files, new com.fasterxml.jackson.databind.ObjectMapper()),
                 new com.walpro.autobuilder.persistence.ProjectKernelStorage(project)));
         var root = new com.walpro.autobuilder.run.goal.GoalEntity("goal-root", "Root goal", "system",

@@ -1,9 +1,9 @@
 package com.walpro.autobuilder.goal;
 
-import com.walpro.autobuilder.core.build.TestRunGate;
+import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
-import com.walpro.autobuilder.core.stuck.Recurrence;
+import com.walpro.autobuilder.run.Recurrence;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;

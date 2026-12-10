@@ -2,14 +2,14 @@ package com.walpro.autobuilder.capability.adapter;
 
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion;
-import com.walpro.autobuilder.core.build.BootGate;
+import com.walpro.autobuilder.build.BootGate;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.CompileProbeService.ProbeResult;
-import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
-import com.walpro.autobuilder.core.build.FileRoleClassifier;
-import com.walpro.autobuilder.core.build.PackageGate;
-import com.walpro.autobuilder.core.build.TestRunGate;
+import com.walpro.autobuilder.build.CompileProbeService.ProbeResult;
+import com.walpro.autobuilder.build.CompileProbeWorkspace;
+import com.walpro.autobuilder.build.FileRoleClassifier;
+import com.walpro.autobuilder.build.PackageGate;
+import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.kernel.decision.SubmissionResult;
@@ -42,7 +42,7 @@ import com.walpro.autobuilder.run.build.CandidateSuite;
 /** Records a legacy evaluation only when its input can be tied to the captured candidate. */
 @Slf4j
 @Component
-public class LegacyEvaluationObserver {
+public class LegacyEvaluationObserver implements com.walpro.autobuilder.build.BuildInputMatcher {
     private final FileService files;
     private final LegacyCandidateObserver candidates;
 
@@ -79,6 +79,7 @@ public class LegacyEvaluationObserver {
     }
 
     /** Identifies the exact candidate seen by the first compiler invocation, before any rollback. */
+    @Override
     public UUID matchBuildInput(CycleContextData context) {
         UUID id = context.kernelCandidateObservationId();
         if (id == null) {

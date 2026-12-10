@@ -4,6 +4,8 @@ import com.walpro.autobuilder.goal.DeclaredTestSuite;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
+import com.walpro.autobuilder.build.TreeTestMeasure;
+import com.walpro.autobuilder.build.TestRunGate;
 /**
  * T6-T: the one place that says what the operator's suite measures of the tree as merged -- read by the
  * checkpoint, the snapshot stamp and the mid-run preserve, and told by the rewind when the tree was replaced.

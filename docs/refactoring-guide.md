@@ -299,7 +299,7 @@ Exercise pause, continue, and the next tick through public entry points. Preserv
 
 ## Slice 5 — isolate execution from verification
 
-Primary sources are [BootGate.java](/home/anugeshtu/IdeaProjects/autobuilder/src/main/java/com/walpro/autobuilder/core/build/BootGate.java) and [ProbeSession.java](/home/anugeshtu/IdeaProjects/autobuilder/src/main/java/com/walpro/autobuilder/core/build/ProbeSession.java).
+Primary sources are [BootGate.java](/home/anugeshtu/IdeaProjects/autobuilder/src/main/java/com/walpro/autobuilder/build/BootGate.java) and [ProbeSession.java](/home/anugeshtu/IdeaProjects/autobuilder/src/main/java/com/walpro/autobuilder/build/ProbeSession.java).
 
 ### Step 1. Start from the shared HTTP sequence implementation
 

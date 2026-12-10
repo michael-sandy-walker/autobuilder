@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.walpro.autobuilder.build.EntryPointScan;
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -199,7 +200,7 @@ public class MutationSnapshotService {
      */
     public record SnapshotState(String cycleId, boolean entryPointPresent, String buildResult,
                                 boolean merged, java.time.Instant recordedAt,
-                                com.walpro.autobuilder.core.build.TreeTestMeasure treeTests) {
+                                com.walpro.autobuilder.build.TreeTestMeasure treeTests) {
         public SnapshotState(String cycleId, boolean entryPointPresent, String buildResult,
                              boolean merged, java.time.Instant recordedAt) {
             this(cycleId, entryPointPresent, buildResult, merged, recordedAt, null);

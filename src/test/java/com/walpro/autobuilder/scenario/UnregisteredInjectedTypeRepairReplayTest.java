@@ -9,8 +9,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
-import com.walpro.autobuilder.core.build.InjectedTypeRegistrationRepair;
+import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
+import com.walpro.autobuilder.build.InjectedTypeRegistrationRepair;
 
 /**
  * Replays the tree that ended run {@code 2026-08-30_18-44-37} unstartable.

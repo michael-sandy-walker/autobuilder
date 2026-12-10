@@ -39,7 +39,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.walpro.autobuilder.run.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.CompileProbeService;
+import com.walpro.autobuilder.build.CompileProbeService;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -113,7 +113,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
 
         // If you have an EvaluationExecutionAgent in your refactor, use it here.
         // Replace ctor args with the ones you actually have.
-        com.walpro.autobuilder.core.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
+        com.walpro.autobuilder.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
         lenient().when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled in test"), null));
         var evalExecAgent = new EvaluationAgent(
@@ -271,7 +271,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 new com.walpro.autobuilder.client.PromptTokenBudget()
         );
 
-        com.walpro.autobuilder.core.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
+        com.walpro.autobuilder.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
         lenient().when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled in test"), null));
         EvaluationAgent evalAgent = new EvaluationAgent(

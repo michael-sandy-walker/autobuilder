@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.persistence;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.build.RecurringDefectTracker;
+import com.walpro.autobuilder.build.RecurringDefectTracker;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;

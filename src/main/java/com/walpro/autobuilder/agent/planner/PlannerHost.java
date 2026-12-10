@@ -6,7 +6,7 @@ import com.walpro.autobuilder.capability.api.PlanningCapability;
 import com.walpro.autobuilder.capability.api.ResourceBudget;
 import com.walpro.autobuilder.config.SystemCapabilityManifest;
 import com.walpro.autobuilder.core.briefing.BriefingSource;
-import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
+import com.walpro.autobuilder.build.SymbolGroundingService;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.planner.PlannerActionRegistrar;
 import com.walpro.autobuilder.graph.planner.PlannerGraphFacade;
@@ -54,7 +54,7 @@ public class PlannerHost {
     /** T2-FQ (c): the newest look at the running application; optional in narrow tests. */
     @Autowired(required = false)
     @lombok.Setter
-    private com.walpro.autobuilder.core.build.ObservedBehaviour observedBehaviour;
+    private com.walpro.autobuilder.build.ObservedBehaviour observedBehaviour;
 
     public PlannerHost(PlannerGraphFacade graphFacade, PlannerActionRegistrar plannerActionRegistrar,
                        PlanningCapability planner, SymbolGroundingService groundingService,
@@ -95,7 +95,7 @@ public class PlannerHost {
         }
         // T2-FQ (c): what the running application was last seen to do, while the code it describes is the code now.
         if (observedBehaviour != null && refreshed.outputPath() != null) {
-            String look = observedBehaviour.lastLookBlock(com.walpro.autobuilder.core.build.ObservedBehaviour
+            String look = observedBehaviour.lastLookBlock(com.walpro.autobuilder.build.ObservedBehaviour
                     .mainDigestOnDisk(java.nio.file.Path.of(refreshed.outputPath())), Instant.now());
             if (look != null) sections.add(new PlanningCapability.Section("last-look", look));
         }

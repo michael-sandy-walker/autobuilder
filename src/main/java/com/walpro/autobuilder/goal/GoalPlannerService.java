@@ -6,7 +6,7 @@ import com.walpro.autobuilder.platform.StateHolder;
 import com.walpro.autobuilder.analysis.coverage.CoverageRetrospectiveService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
-import com.walpro.autobuilder.core.build.BlockerTypes;
+import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.SignalType;
@@ -34,6 +34,8 @@ import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.run.goal.GoalKind;
 import com.walpro.autobuilder.run.goal.GoalProgressApplicationResult;
+import com.walpro.autobuilder.run.goal.ClaimRefutation;
+import com.walpro.autobuilder.build.ClosureClaimVerifier;
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -80,7 +82,7 @@ public class GoalPlannerService {
      */
     @Setter
     @Autowired(required = false)
-    com.walpro.autobuilder.core.build.ExercisableCriterionQuery exercisableCriterionQuery;
+    com.walpro.autobuilder.build.ExercisableCriterionQuery exercisableCriterionQuery;
 
     /** T1-DE: similarity dedup for coverage-review — optional, wired by Spring if present. */
     @Setter
@@ -118,12 +120,12 @@ public class GoalPlannerService {
     /** T4-AN-8: runnable-artifact gate at the completion edge — optional, wired by Spring if present. */
     @Setter
     @Autowired(required = false)
-    com.walpro.autobuilder.core.build.PackageGate packageGate;
+    com.walpro.autobuilder.build.PackageGate packageGate;
 
     /** T4-AN-2: test-run gate at the completion edge — optional, wired by Spring if present. */
     @Setter
     @Autowired(required = false)
-    com.walpro.autobuilder.core.build.TestRunGate testRunGate;
+    com.walpro.autobuilder.build.TestRunGate testRunGate;
 
     /** T6-T: the operator's suite on the merged tree, recorded at a give-up and read at the root give-up. */
     @Setter
@@ -142,11 +144,11 @@ public class GoalPlannerService {
     /** T4-CQ: observes what an unasserted entry point returns; optional in narrow tests. */
     @Setter
     @Autowired(required = false)
-    com.walpro.autobuilder.core.build.ValueObservationProbe valueObservationProbe;
+    com.walpro.autobuilder.build.ValueObservationProbe valueObservationProbe;
 
     @Setter
     @Autowired(required = false)
-    com.walpro.autobuilder.core.build.ProtectedPaths protectedPaths;
+    com.walpro.autobuilder.build.ProtectedPaths protectedPaths;
 
     /**
      * T4-CQ: writes the seed's obligations file, markers included, when a root goal is set and the
@@ -159,7 +161,7 @@ public class GoalPlannerService {
     /** T4-BV: execution-observation boot gate at the completion edge — optional, wired by Spring if present. */
     @Setter
     @Autowired(required = false)
-    com.walpro.autobuilder.core.build.BootGate bootGate;
+    com.walpro.autobuilder.build.BootGate bootGate;
 
     /**
      * T4-BN-3 slice 2: deterministic actuator for the "removing unrequested broken tests is an
@@ -168,7 +170,7 @@ public class GoalPlannerService {
      */
     @Setter
     @Autowired(required = false)
-    com.walpro.autobuilder.core.build.BrokenTestQuarantine brokenTestQuarantine;
+    com.walpro.autobuilder.build.BrokenTestQuarantine brokenTestQuarantine;
 
     /**
      * T2-EI (D2): deterministic endpoint-surface query at the completion edge — optional, wired
@@ -176,7 +178,7 @@ public class GoalPlannerService {
      */
     @Setter
     @Autowired(required = false)
-    com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery endpointSurfaceQuery;
+    com.walpro.autobuilder.structure.EndpointSurfaceQuery endpointSurfaceQuery;
 
     /**
      * T2-EV: the specification's stated per-endpoint response behaviours — optional. Absent, a
@@ -185,7 +187,7 @@ public class GoalPlannerService {
      */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.analysis.structure.SpecEndpointBehaviourQuery specBehaviourQuery;
+    private com.walpro.autobuilder.structure.SpecEndpointBehaviourQuery specBehaviourQuery;
 
     /**
      * T4-BT: criteria-traceability required/extra classification — optional, wired by Spring if
@@ -329,9 +331,9 @@ public class GoalPlannerService {
      * T4-EC slice 3: a further text input, its obligations generated like the seed's and editable like them. A
      * project input brings the obligations it verified instead (slice 4).
      */
-    public com.walpro.autobuilder.goal.purpose.InputEntry addInput(String content, String addedBy) {
+    public com.walpro.autobuilder.run.goal.InputEntry addInput(String content, String addedBy) {
         specification();
-        var input = purpose().addInput(com.walpro.autobuilder.goal.purpose.InputEntry.KIND_TEXT, content, addedBy);
+        var input = purpose().addInput(com.walpro.autobuilder.run.goal.InputEntry.KIND_TEXT, content, addedBy);
         if (seedObligationsGenerator != null) seedObligationsGenerator.ensureFor(content, purpose().obligationsPath(input));
         if (derivedTests != null) derivedTests.ensureFor(specification());
         return input;
@@ -944,7 +946,7 @@ public class GoalPlannerService {
 
     static boolean raisedByClosureGate(GoalEntity g) {
         return g.getMetadata() != null
-                && g.getMetadata().get(com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY) != null;
+                && g.getMetadata().get(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY) != null;
     }
 
     /**
@@ -1125,7 +1127,7 @@ public class GoalPlannerService {
      * @param observation what the boot gate established on the tree on disk this cycle
      * @return the number of leaves promoted (0 = nothing was provable, the common case)
      */
-    public int promoteSatisfiedLeaves(com.walpro.autobuilder.core.build.BootGate.BootObservation observation) {
+    public int promoteSatisfiedLeaves(com.walpro.autobuilder.build.BootGate.BootObservation observation) {
         if (exercisableCriterionQuery == null) {
             // Said out loud for the same reason the refusals are: an unwired sweep and a sweep
             // with nothing to consider both promoted nothing, and the whole point of the event is
@@ -1143,9 +1145,9 @@ public class GoalPlannerService {
         // returned here instead — which is precisely why run 2026-09-23_02-48-06 spent its whole
         // length with a built endpoint's coverage item ACTIVE. An abstained observation is a
         // reason to answer less, never a reason to stop reading what needs no observation.
-        com.walpro.autobuilder.core.build.BootGate.BootObservation seen = observation != null
+        com.walpro.autobuilder.build.BootGate.BootObservation seen = observation != null
                 ? observation
-                : com.walpro.autobuilder.core.build.BootGate.BootObservation.abstained();
+                : com.walpro.autobuilder.build.BootGate.BootObservation.abstained();
 
         GoalEntity root = getRootGoal();
         String specText = specification();
@@ -1234,7 +1236,7 @@ public class GoalPlannerService {
      */
     private Optional<String> whyNotSatisfied(
             List<String> criteria, String specText,
-            com.walpro.autobuilder.core.build.BootGate.BootObservation observation,
+            com.walpro.autobuilder.build.BootGate.BootObservation observation,
             Map<String, String> output) {
         boolean observedAny = false;
         boolean decidedByFilePresence = false;
@@ -1264,7 +1266,7 @@ public class GoalPlannerService {
             }
 
             // A demand that an endpoint EXIST is decided by the sources, not by a probe.
-            Optional<com.walpro.autobuilder.analysis.structure.Endpoint> demanded =
+            Optional<com.walpro.autobuilder.structure.Endpoint> demanded =
                     endpointWhoseExistenceIsDemanded(criterion);
             if (demanded.isPresent()) {
                 Optional<Boolean> built = endpointSurfaceQuery.isBuilt(demanded.get(), output);
@@ -2368,7 +2370,7 @@ public class GoalPlannerService {
         List<String> declared = criteria.stream()
                 .filter(c -> c != null && !c.isBlank())
                 .filter(c -> !RequirementPhrasingNormalizer.isStructuralCriterionPlaceholder(c))
-                .filter(c -> !com.walpro.autobuilder.core.build.BlockerTypes.isDiagnosticInstruction(c))
+                .filter(c -> !com.walpro.autobuilder.run.build.BlockerTypes.isDiagnosticInstruction(c))
                 .map(RequirementPhrasingNormalizer::stripInventedFilePath)
                 .toList();
         if (declared.size() < criteria.size()) {
@@ -2404,11 +2406,11 @@ public class GoalPlannerService {
     private void stampCriteriaBinding(GoalEntity g, List<String> declared) {
         if (goalPlannerConfig == null) return;
         boolean gateOwned = g.getMetadata() != null
-                && com.walpro.autobuilder.core.build.BlockerTypes.BUILD_FIX.equals(
-                        g.getMetadata().get(com.walpro.autobuilder.core.build.BlockerTypes.METADATA_KEY))
+                && com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX.equals(
+                        g.getMetadata().get(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY))
                 // The criteria gate's item carries seed requirements verbatim; stamping them
                 // AUTHORED demoted the specification's own words to advisory.
-                && !com.walpro.autobuilder.core.build.BlockerTypes.isFromCriteriaGate(g.getMetadata());
+                && !com.walpro.autobuilder.run.build.BlockerTypes.isFromCriteriaGate(g.getMetadata());
         Map<String, String> binding = new HashMap<>();
         if (gateOwned) {
             for (int i = 1; i <= declared.size(); i++) binding.put(String.valueOf(i), "AUTHORED");
@@ -2474,7 +2476,7 @@ public class GoalPlannerService {
      * {@code EndpointSurfaceQuery.endpointFromWorkItem}, and for the same reason: a criterion that
      * merely resembles this one must not be read as it.
      */
-    private Optional<com.walpro.autobuilder.analysis.structure.Endpoint>
+    private Optional<com.walpro.autobuilder.structure.Endpoint>
             endpointWhoseExistenceIsDemanded(String criterion) {
         if (criterion == null || endpointSurfaceQuery == null) return Optional.empty();
         return endpointWhoseExistenceIsDemanded(criterion, endpointSurfaceQuery);
@@ -2484,9 +2486,9 @@ public class GoalPlannerService {
      * The template inversion itself, public so an offline readout (the criterion parse report)
      * asks THIS question rather than re-deriving it — one home for one predicate.
      */
-    public static Optional<com.walpro.autobuilder.analysis.structure.Endpoint>
+    public static Optional<com.walpro.autobuilder.structure.Endpoint>
             endpointWhoseExistenceIsDemanded(String criterion,
-                    com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery surfaceQuery) {
+                    com.walpro.autobuilder.structure.EndpointSurfaceQuery surfaceQuery) {
         if (criterion == null || surfaceQuery == null) return Optional.empty();
         String text = criterion.strip();
         if (!text.startsWith(MAPPING_EXISTS_PREFIX) || !text.endsWith(MAPPING_EXISTS_SUFFIX)) {
@@ -2501,7 +2503,7 @@ public class GoalPlannerService {
     }
 
     List<String> coverageItemCriteria(
-            com.walpro.autobuilder.analysis.structure.Endpoint endpoint, String specText) {
+            com.walpro.autobuilder.structure.Endpoint endpoint, String specText) {
         // T2-EV CORRECTED 2026-07-28: the spec's stated statuses are NOT attached here. Attaching
         // them turned a cheap structural item into a behavioural contract that cannot close: run
         // 2026-07-28_01-50-15 carried TWELVE criteria on the POST /loans coverage item (this one,
@@ -2977,7 +2979,7 @@ public class GoalPlannerService {
             if (what.length() > 160) what = what.substring(0, 160) + "...";
             String why = reason.strip().replaceAll("\\s+", " ");
             if (why.length() > 400) why = why.substring(0, 400) + "...";
-            stuckLayer.report(com.walpro.autobuilder.core.stuck.StuckObservation.Source.CLOSURE_REFUSAL,
+            stuckLayer.report(com.walpro.autobuilder.run.StuckObservation.Source.CLOSURE_REFUSAL,
                     "closing '" + what + "' was refused: " + why, criteria == null ? List.of() : criteria);
         }
         if (behaviourLogger == null) return;
@@ -3436,7 +3438,7 @@ public class GoalPlannerService {
             // T6-T: what the operator's suite said of the tree this was given up on -- the root give-up
             // asks whether the tree has moved past it since.
             if (g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.GIVEN_UP && suiteMeasure != null) {
-                com.walpro.autobuilder.core.build.TreeTestMeasure atGiveUp = suiteMeasure.ofTree();
+                com.walpro.autobuilder.build.TreeTestMeasure atGiveUp = suiteMeasure.ofTree();
                 if (atGiveUp != null) {
                     g.getMetadata().put(SUITE_AT_GIVE_UP_COMPILES, atGiveUp.testsCompile());
                     g.getMetadata().put(SUITE_AT_GIVE_UP_FAILING, atGiveUp.failing());
@@ -4009,7 +4011,7 @@ public class GoalPlannerService {
     List<com.walpro.autobuilder.core.merge.IntentCheck.Missing> inputTypesUnused() {
         Map<String, String> tree = outputNow();
         if (tree == null) return List.of();
-        Set<String> startClasses = com.walpro.autobuilder.core.build.RunnableJarGuarantee.startClasses(tree);
+        Set<String> startClasses = com.walpro.autobuilder.build.RunnableJarGuarantee.startClasses(tree);
         List<com.walpro.autobuilder.core.merge.IntentCheck.Missing> out = new ArrayList<>();
         for (var input : purpose().ledger().kept()) {
             String dir = "meta/inputs/" + input.id();
@@ -4457,7 +4459,7 @@ public class GoalPlannerService {
                 // marked fulfilled by "score-based closure" and by the interpreter, every criterion banked met, and the
                 // next closure refused the identical four criteria again -- a chain only the deadline ended. A
                 // contradiction keeps the item open; no answer lets it through (the closure checks again).
-                if (com.walpro.autobuilder.core.build.BlockerTypes.isFromCriteriaGate(g.getMetadata())
+                if (com.walpro.autobuilder.run.build.BlockerTypes.isFromCriteriaGate(g.getMetadata())
                         && criteriaVerificationService != null) {
                     List<String> criteria = acceptanceCriteriaOf(g);
                     Map<String, String> output = outputNow();

@@ -3,15 +3,15 @@ package com.walpro.autobuilder.core.merge;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
-import com.walpro.autobuilder.core.build.AdoptionManifest;
-import com.walpro.autobuilder.core.build.ProtectedPaths;
-import com.walpro.autobuilder.core.build.TestRunGate;
+import com.walpro.autobuilder.structure.AdoptionManifest;
+import com.walpro.autobuilder.build.ProtectedPaths;
+import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.goal.SeedObligationsGenerator;
-import com.walpro.autobuilder.goal.purpose.InputEntry;
+import com.walpro.autobuilder.run.goal.InputEntry;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -208,7 +208,7 @@ class ProjectInputServiceTest {
         ProjectInputService.Report r = bring();
         assertThat(Files.readString(base.resolve("output/pom.xml"))).contains("org.rope");
         String held = goals.purpose().openConflicts().stream().filter(e -> e.heldPath() != null).findFirst().orElseThrow().id();
-        service.decide(held, com.walpro.autobuilder.goal.purpose.InputEvent.FOR_INPUT, "operator");
+        service.decide(held, com.walpro.autobuilder.run.goal.InputEvent.FOR_INPUT, "operator");
         assertThat(Files.readString(base.resolve("output/src/main/java/org/warp/Coil.java"))).contains("turns");
 
         service.cancel(r.inputId(), "operator");
@@ -237,7 +237,7 @@ class ProjectInputServiceTest {
         assertThat(base.resolve("output/src/main/java/org/knot/Knot.java")).exists();
         assertThat(Files.readString(base.resolve("output/pom.xml"))).contains("org.rope");
         String held = goals.purpose().openConflicts().stream().filter(e -> e.heldPath() != null).findFirst().orElseThrow().id();
-        service.decide(held, com.walpro.autobuilder.goal.purpose.InputEvent.FOR_INPUT, "operator");
+        service.decide(held, com.walpro.autobuilder.run.goal.InputEvent.FOR_INPUT, "operator");
         assertThat(Files.readString(base.resolve("output/src/main/java/org/warp/Coil.java"))).contains("turns");
         service.cancel(r.inputId(), "operator");
 
@@ -248,8 +248,8 @@ class ProjectInputServiceTest {
                 .containsExactly(com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus.VERIFIED,
                         com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus.VERIFIED,
                         com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus.VERIFIED);
-        assertThat(journaled.published()).isEqualTo(com.walpro.autobuilder.core.build.CompileProbeWorkspace.inputDigests(
-                base.resolve("output"), com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier()));
+        assertThat(journaled.published()).isEqualTo(com.walpro.autobuilder.build.CompileProbeWorkspace.inputDigests(
+                base.resolve("output"), com.walpro.autobuilder.build.TestBuildToolRegistry.classifier()));
     }
 
     /** T4-EG: a kept import is the project -- it cannot be taken out (user: taking out was for the pending stage only). */

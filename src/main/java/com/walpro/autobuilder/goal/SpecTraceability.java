@@ -1,10 +1,10 @@
 package com.walpro.autobuilder.goal;
 
-import com.walpro.autobuilder.analysis.structure.Endpoint;
-import com.walpro.autobuilder.analysis.structure.EndpointPaths;
+import com.walpro.autobuilder.structure.Endpoint;
+import com.walpro.autobuilder.structure.EndpointPaths;
 
-import com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery;
-import com.walpro.autobuilder.core.build.TestRunGate;
+import com.walpro.autobuilder.structure.EndpointSurfaceQuery;
+import com.walpro.autobuilder.build.TestRunGate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

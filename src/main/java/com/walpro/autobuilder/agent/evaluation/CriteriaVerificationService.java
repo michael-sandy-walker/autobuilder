@@ -5,7 +5,7 @@ import com.walpro.autobuilder.port.ModelPort;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 
-import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
+import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
 import com.walpro.autobuilder.port.ChatResponse;
 import com.walpro.autobuilder.port.Message;
 import com.walpro.autobuilder.run.CycleContextData;
@@ -413,7 +413,7 @@ public class CriteriaVerificationService {
         StringBuilder outline = new StringBuilder("\nREFERENCED, NOT SHOWN (the rest of the project: each file's declarations only):\n");
         for (Map.Entry<String, String> e : files.entrySet()) {
             if (whole.contains(e.getKey())) continue;
-            List<String> decls = com.walpro.autobuilder.analysis.structure.DefaultProjectStructureSummarizer.summarizeContent(e.getValue());
+            List<String> decls = com.walpro.autobuilder.structure.DefaultProjectStructureSummarizer.summarizeContent(e.getValue());
             outline.append("  ").append(e.getKey()).append(decls.isEmpty() ? "" : " -- " + String.join("; ",
                     decls.subList(0, Math.min(12, decls.size()))).replaceAll("\\s+", " ")).append("\n");
         }
@@ -457,7 +457,7 @@ public class CriteriaVerificationService {
         for (int k = 0; k < unhomed.size(); k++) sb.append(k + 1).append(". ").append(features.get(unhomed.get(k) - 1)).append("\n");
         sb.append("\nPROJECT FILES (declarations only):\n");
         for (Map.Entry<String, String> e : files.entrySet()) {
-            List<String> decls = com.walpro.autobuilder.analysis.structure.DefaultProjectStructureSummarizer.summarizeContent(e.getValue());
+            List<String> decls = com.walpro.autobuilder.structure.DefaultProjectStructureSummarizer.summarizeContent(e.getValue());
             sb.append("  ").append(e.getKey()).append(decls.isEmpty() ? "" : " -- " + String.join("; ",
                     decls.subList(0, Math.min(12, decls.size()))).replaceAll("\\s+", " ")).append("\n");
         }
@@ -693,7 +693,7 @@ public class CriteriaVerificationService {
             // T6-T: a test claim is answered by the test run or not at all. With the gate live and no report of
             // this tree (the run hung, or never ran), a reading would only predict -- the archive replay of
             // 2026-10-06 saw a model confirm "ParameterizedCaseInputTest passes" on a tree whose suite hangs.
-            else if (!testRunAvailable && com.walpro.autobuilder.core.build.TestRunClaims.isClaim(c)) testClaimsWithoutRun.add(c);
+            else if (!testRunAvailable && com.walpro.autobuilder.build.TestRunClaims.isClaim(c)) testClaimsWithoutRun.add(c);
         }
         // Verify only the criteria with no cached result at this code state, and no record answering them.
         List<String> uncached = new ArrayList<>();
@@ -803,7 +803,7 @@ public class CriteriaVerificationService {
 
     /** T4-CQ: optional -- absent, the verifier reads source only, as before. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.build.TestRunGate testRunGate;
+    private com.walpro.autobuilder.build.TestRunGate testRunGate;
 
     /**
      * T4-EC: the record's answer to {@code criterion} -- the test run of this tree, the changes since adoption, the
@@ -834,7 +834,7 @@ public class CriteriaVerificationService {
     Map<String, String> withoutDerivedTests(Map<String, String> files) {
         if (fileService == null) return files;
         java.util.Set<String> frozen = new java.util.HashSet<>();
-        for (var e : com.walpro.autobuilder.core.build.DerivedTestsFile.read(fileService)) {
+        for (var e : com.walpro.autobuilder.structure.DerivedTestsFile.read(fileService)) {
             if (e.accepted() && e.path() != null) frozen.add(e.path().replace('\\', '/'));
         }
         if (frozen.isEmpty()) return files;
@@ -848,7 +848,7 @@ public class CriteriaVerificationService {
     private com.walpro.autobuilder.platform.FileService fileService;
 
     private Map<String, String> adoptedText() {
-        String dir = com.walpro.autobuilder.core.build.ProtectedPaths.BASELINE_DIR;
+        String dir = com.walpro.autobuilder.build.ProtectedPaths.BASELINE_DIR;
         Map<String, String> out = new LinkedHashMap<>();
         try {
             if (fileService == null || !fileService.exists(dir)) return out;
@@ -861,11 +861,11 @@ public class CriteriaVerificationService {
 
     /** T6-U: what the operator declared may not change -- the boundary a no-change claim is answered by; optional. */
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.ProtectedPaths protectedPaths;
+    private com.walpro.autobuilder.build.ProtectedPaths protectedPaths;
 
     /** T4-DK: what changed since adoption, for claims that something was not changed; optional. */
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.AdoptionManifest adoptionManifest;
+    private com.walpro.autobuilder.structure.AdoptionManifest adoptionManifest;
 
     /**
      * One home for the claims a reading is not the authority for -- whole claims only: that tests pass (the
@@ -887,14 +887,14 @@ public class CriteriaVerificationService {
     Boolean recordAnswer(String criterion, String goalText, Map<String, String> files) {
         Boolean answered = recordAnswerFromRuns(criterion, goalText);
         if (answered != null || files == null) return answered;
-        Boolean signatures = com.walpro.autobuilder.core.build.SignatureClaims.answer(criterion, adoptedText(), files);
+        Boolean signatures = com.walpro.autobuilder.build.SignatureClaims.answer(criterion, adoptedText(), files);
         if (signatures != null) {
             log.info("T4-EC: [{}] {} by the class's declarations as adopted and now, not by a reading",
                     criterion, signatures ? "confirmed" : "contradicted");
             return signatures;
         }
         var changes = adoptionManifest == null ? null : adoptionManifest.changes().orElse(null);
-        Boolean contradicted = com.walpro.autobuilder.core.build.ChangeClaims.answer(criterion, changes, files);
+        Boolean contradicted = com.walpro.autobuilder.build.ChangeClaims.answer(criterion, changes, files);
         if (contradicted != null) {
             log.info("T6-T: [{}] contradicted by the tree itself (the changes since adoption, the file's text), not by a reading",
                     criterion);
@@ -906,7 +906,7 @@ public class CriteriaVerificationService {
         var report = testRunGate == null ? java.util.Optional.<com.walpro.autobuilder.run.build.TestRunReport>empty()
                 : testRunGate.freshReport();
         if (report.isPresent()) {
-            Boolean tests = com.walpro.autobuilder.core.build.TestRunClaims.answer(criterion, report.get());
+            Boolean tests = com.walpro.autobuilder.build.TestRunClaims.answer(criterion, report.get());
             if (tests != null) {
                 log.info("T4-CQ: [{}] {} by the project's test run of this tree ({} run, {} failed), not by a reading",
                         criterion, tests ? "confirmed" : "contradicted", report.get().run(),
@@ -914,11 +914,11 @@ public class CriteriaVerificationService {
                 return tests;
             }
         }
-        var changes = adoptionManifest == null ? java.util.Optional.<com.walpro.autobuilder.core.build.AdoptionManifest.Changes>empty()
+        var changes = adoptionManifest == null ? java.util.Optional.<com.walpro.autobuilder.structure.AdoptionManifest.Changes>empty()
                 : adoptionManifest.changes();
         if (report.isPresent()) {
-            Boolean guard = com.walpro.autobuilder.core.build.TestRunClaims.answerGuard(criterion, report.get(), changes.orElse(null));
-            Boolean compiles = guard != null ? null : com.walpro.autobuilder.core.build.BuildClaims.answer(criterion, report.get());
+            Boolean guard = com.walpro.autobuilder.build.TestRunClaims.answerGuard(criterion, report.get(), changes.orElse(null));
+            Boolean compiles = guard != null ? null : com.walpro.autobuilder.build.BuildClaims.answer(criterion, report.get());
             Boolean answer = guard != null ? guard : compiles;
             if (answer != null) {
                 log.info("T4-EC: [{}] {} by the project's test run of this tree{}, not by a reading", criterion,
@@ -927,7 +927,7 @@ public class CriteriaVerificationService {
             }
         }
         if (changes.isPresent()) {
-            Boolean unchanged = com.walpro.autobuilder.core.build.UnchangedClaims.answer(criterion, changes.get(), goalText,
+            Boolean unchanged = com.walpro.autobuilder.build.UnchangedClaims.answer(criterion, changes.get(), goalText,
                     protectedPaths == null ? null : protectedPaths.boundary());
             if (unchanged != null) {
                 log.info("T4-DK: [{}] {} by the changes since adoption ({} modified, {} added, {} removed), not by a reading",
@@ -950,7 +950,7 @@ public class CriteriaVerificationService {
         if (report.isEmpty()) return null;
         List<String> shown = outputFiles.keySet().stream().limit(MAX_FILES).toList();
         int budget = fileBudgetChars > 0 ? fileBudgetChars / 10 : 8_000;
-        return com.walpro.autobuilder.core.build.TestRunPromptBlock.render(report.get(), shown, budget);
+        return com.walpro.autobuilder.build.TestRunPromptBlock.render(report.get(), shown, budget);
     }
 
     /** T4-BR: persist the freshly-verified results as the graph-backed cache (keyed criterionKey+digest). */

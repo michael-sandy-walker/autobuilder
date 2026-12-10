@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.graph.input;
 
 import com.walpro.autobuilder.platform.RunIdentityService;
-import com.walpro.autobuilder.goal.purpose.InputEntry;
-import com.walpro.autobuilder.goal.purpose.InputEvent;
+import com.walpro.autobuilder.run.goal.InputEntry;
+import com.walpro.autobuilder.run.goal.InputEvent;
 import com.walpro.autobuilder.graph.HistoryRead;
 import com.walpro.autobuilder.graph.HistorySpan;
 import com.walpro.autobuilder.graph.HistoryUse;

@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.walpro.autobuilder.core.build.BootGate;
-import com.walpro.autobuilder.core.build.BuildExecutor;
-import com.walpro.autobuilder.core.build.PackageGate;
-import com.walpro.autobuilder.core.build.TestRunGate;
+import com.walpro.autobuilder.build.BootGate;
+import com.walpro.autobuilder.build.BuildExecutor;
+import com.walpro.autobuilder.build.PackageGate;
+import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.core.investigate.LogConsultation;
 import org.junit.jupiter.api.Test;
 

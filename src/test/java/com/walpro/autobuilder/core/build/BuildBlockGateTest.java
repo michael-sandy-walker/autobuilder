@@ -25,6 +25,9 @@ import static org.mockito.Mockito.*;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.run.build.BuildErrorKind;
+import com.walpro.autobuilder.run.build.BlockerTypes;
+import com.walpro.autobuilder.build.RecurringDefectTracker;
+import com.walpro.autobuilder.build.BuildErrorClassifier;
 @ExtendWith(MockitoExtension.class)
 class BuildBlockGateTest {
 

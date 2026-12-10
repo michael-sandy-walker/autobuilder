@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.walpro.autobuilder.goal.purpose.InputEntry;
+import com.walpro.autobuilder.run.goal.InputEntry;
 import com.walpro.autobuilder.client.PromptTokenBudget;
 import com.walpro.autobuilder.core.investigate.LogInvestigator;
 import com.walpro.autobuilder.run.goal.GoalEntity;

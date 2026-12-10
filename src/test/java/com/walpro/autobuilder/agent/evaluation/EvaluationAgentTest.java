@@ -5,10 +5,10 @@ import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.agent.evaluation.score.ScoringService;
 import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.run.evolution.FileMutation;
-import com.walpro.autobuilder.core.build.BlockerTypes;
+import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.CompileProbeService;
+import com.walpro.autobuilder.build.CompileProbeService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
@@ -57,7 +57,7 @@ class EvaluationAgentTest {
 
     @BeforeEach
     void stubProbe() {
-        com.walpro.autobuilder.core.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
+        com.walpro.autobuilder.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
         // T1-EC: default stub — probe skipped so existing tests exercise the LLM path unchanged.
         lenient().when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled in test"), null));
@@ -612,10 +612,10 @@ class EvaluationAgentTest {
         var agent = newAgent(List.of());
         var files = new com.walpro.autobuilder.platform.FileService(
                 project.toString(), new com.fasterxml.jackson.databind.ObjectMapper());
-        var build = mock(com.walpro.autobuilder.core.build.BuildExecutor.class);
-        var injector = mock(com.walpro.autobuilder.core.build.inject.CompileFixInjector.class);
-        var realProbe = new CompileProbeService(files, new com.walpro.autobuilder.core.merge.MergeRollbackService(),
-                build, injector, new com.walpro.autobuilder.core.build.PackageFragmentationCheck(files));
+        var build = mock(com.walpro.autobuilder.build.BuildExecutor.class);
+        var injector = mock(com.walpro.autobuilder.build.inject.CompileFixInjector.class);
+        var realProbe = new CompileProbeService(files, new com.walpro.autobuilder.build.MergeRollbackService(),
+                build, injector, new com.walpro.autobuilder.build.PackageFragmentationCheck(files));
         files.writeFile("output/src/Main.java", "class Main {}");
         files.writeFile("mutations/cycle-1/src/Main.java", "class Main { Missing field; }");
         var context = baseContext().withOutputPath("output").withEvolutionRanThisCycle(true)
@@ -643,7 +643,7 @@ class EvaluationAgentTest {
         String repaired = "class Main { String field; }";
         var kind = com.walpro.autobuilder.run.build.BuildErrorKind.CANNOT_FIND_SYMBOL;
         when(injector.inject(anyString(), any())).thenReturn(java.util.Optional.of(
-                new com.walpro.autobuilder.core.build.inject.FixProposal(List.of(new FileMutation("src/Main.java", repaired)),
+                new com.walpro.autobuilder.build.inject.FixProposal(List.of(new FileMutation("src/Main.java", repaired)),
                         new com.walpro.autobuilder.run.build.InjectorFixRecord(
                                 "test", kind, "Missing", List.of("src/Main.java"), "repair"))));
 
@@ -1178,7 +1178,7 @@ class EvaluationAgentTest {
     void execute_T4BA_fragmentationRejection_recordsPlacementHint() {
         // PackageFragmentationCheck.Conflict order is (simpleName, candidatePath, existingPath):
         // candidatePath is the proposed fragmenting write, existingPath is already on disk.
-        var conflict = new com.walpro.autobuilder.core.build.PackageFragmentationCheck.Conflict(
+        var conflict = new com.walpro.autobuilder.build.PackageFragmentationCheck.Conflict(
                 "Member",
                 "src/main/java/com/example/demo/member/Member.java",
                 "src/main/java/com/example/demo/Member.java");

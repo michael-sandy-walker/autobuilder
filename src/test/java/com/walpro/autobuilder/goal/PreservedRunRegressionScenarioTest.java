@@ -139,7 +139,7 @@ class PreservedRunRegressionScenarioTest {
         var config = (com.walpro.autobuilder.settings.GoalPlannerConfigProperties)
                 org.springframework.test.util.ReflectionTestUtils.getField(harness.goalPlannerService, "goalPlannerConfig");
         harness.goalPlannerService.setEndpointSurfaceQuery(
-                new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery());
+                new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
 
         // The field state at the deadlock: bank says MET (the GoalStack snapshot does not
         // carry the in-flight bank, so restore it), sources say ABSENT — run 20's real

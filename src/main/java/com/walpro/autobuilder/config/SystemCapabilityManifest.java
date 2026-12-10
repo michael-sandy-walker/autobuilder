@@ -2,9 +2,9 @@ package com.walpro.autobuilder.config;
 
 import com.walpro.autobuilder.port.BuildTool;
 
-import com.walpro.autobuilder.core.build.BootGate;
-import com.walpro.autobuilder.core.build.PackageGate;
-import com.walpro.autobuilder.core.build.TestRunGate;
+import com.walpro.autobuilder.build.BootGate;
+import com.walpro.autobuilder.build.PackageGate;
+import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 import com.walpro.autobuilder.core.investigate.LogConsultation;

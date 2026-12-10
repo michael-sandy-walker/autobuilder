@@ -12,6 +12,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.StuckObservation;
 /**
  * T4-CT: a stuck signature that earlier runs of the SAME task noticed is asked about at its first sighting
  * here, starting with the question that ended it there; nothing else changes.

@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.capability.adapter;
 
-import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
+import com.walpro.autobuilder.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactReference;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;

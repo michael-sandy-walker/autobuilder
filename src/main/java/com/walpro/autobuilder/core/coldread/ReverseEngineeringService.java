@@ -111,17 +111,17 @@ public class ReverseEngineeringService {
      *                   before this was recorded, a tree that did not build with the record in it)
      */
     public record Observation(String variant, Integer status, String unobserved, String body, boolean held,
-                              List<com.walpro.autobuilder.core.build.CriterionProbeSynthesizer.ProbeRequest> sent,
+                              List<com.walpro.autobuilder.build.CriterionProbeSynthesizer.ProbeRequest> sent,
                               String error, List<Call> calls) {
 
         public Observation(String variant, Integer status, String unobserved, String body, boolean held,
-                           List<com.walpro.autobuilder.core.build.CriterionProbeSynthesizer.ProbeRequest> sent,
+                           List<com.walpro.autobuilder.build.CriterionProbeSynthesizer.ProbeRequest> sent,
                            String error) {
             this(variant, status, unobserved, body, held, sent, error, null);
         }
 
         public Observation(String variant, Integer status, String unobserved, String body, boolean held,
-                           List<com.walpro.autobuilder.core.build.CriterionProbeSynthesizer.ProbeRequest> sent) {
+                           List<com.walpro.autobuilder.build.CriterionProbeSynthesizer.ProbeRequest> sent) {
             this(variant, status, unobserved, body, held, sent, null);
         }
 

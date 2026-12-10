@@ -3,8 +3,8 @@ package com.walpro.autobuilder.tools;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.analysis.structure.CommandSurfaceQuery;
-import com.walpro.autobuilder.core.build.ExercisableCriterionQuery;
+import com.walpro.autobuilder.structure.CommandSurfaceQuery;
+import com.walpro.autobuilder.build.ExercisableCriterionQuery;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -163,8 +163,8 @@ public final class CriterionParseReport {
 
     private static final List<Leaf> LEAVES = new ArrayList<>();
 
-    private static final com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery SURFACE =
-            new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery();
+    private static final com.walpro.autobuilder.structure.EndpointSurfaceQuery SURFACE =
+            new com.walpro.autobuilder.structure.EndpointSurfaceQuery();
 
     // ------------------------------------------------------------------ the report
 

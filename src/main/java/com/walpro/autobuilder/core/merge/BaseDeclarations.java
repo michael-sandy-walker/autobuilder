@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.merge;
 
-import com.walpro.autobuilder.core.build.PreservedMembers;
+import com.walpro.autobuilder.build.PreservedMembers;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;

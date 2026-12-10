@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.merge;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.walpro.autobuilder.core.build.ProtectedPaths;
+import com.walpro.autobuilder.build.ProtectedPaths;
 
 import java.io.IOException;
 import java.nio.file.Files;

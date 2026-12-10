@@ -2,7 +2,7 @@ package com.walpro.autobuilder.agent.merge;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.run.merge.FileVariant;
-import com.walpro.autobuilder.core.build.BuildExecutor;
+import com.walpro.autobuilder.build.BuildExecutor;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.run.CycleContextData;

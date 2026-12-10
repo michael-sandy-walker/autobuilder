@@ -27,6 +27,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.walpro.autobuilder.run.goal.InputLedger;
+import com.walpro.autobuilder.run.goal.InputEntry;
+import com.walpro.autobuilder.run.goal.InputEvent;
 /**
  * T4-EC slice 1: what this project is for, as the record of the inputs it was given.
  *
@@ -46,7 +49,7 @@ import java.util.UUID;
         note = "the project's inputs as their files hold them: the ledger, what each input placed, protected and held, and the adoption record")
 public class PurposeService implements CheckpointableState {
 
-    public static final String PATH = "meta/inputs.json";
+    public static final String PATH = InputLedger.FILE;
 
     /**
      * T4-EG: the project's specification as one text, written whenever what the project consists of changes and read
@@ -61,9 +64,9 @@ public class PurposeService implements CheckpointableState {
      * snapshot and the goals its goal history; this is the rest of what bringing a project in changes.
      */
     static final List<String> FILES = List.of(PATH, SPEC_FILE, "meta/inputs",
-            com.walpro.autobuilder.core.build.AdoptionManifest.PATH,
-            com.walpro.autobuilder.core.build.AdoptionManifest.SERVED_PATH,
-            com.walpro.autobuilder.core.build.ProtectedPaths.BASELINE_DIR);
+            com.walpro.autobuilder.structure.AdoptionManifest.PATH,
+            com.walpro.autobuilder.structure.AdoptionManifest.SERVED_PATH,
+            com.walpro.autobuilder.build.ProtectedPaths.BASELINE_DIR);
 
     private static final ObjectMapper MAPPER = new ObjectMapper().findAndRegisterModules()
             .disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
@@ -483,13 +486,7 @@ public class PurposeService implements CheckpointableState {
 
     private InputLedger readFile() {
         try {
-            if (!fileService.exists(PATH)) return InputLedger.EMPTY;
-            JsonNode doc = MAPPER.readTree(fileService.readString(PATH));
-            List<InputEntry> entries = new ArrayList<>();
-            for (JsonNode n : doc.path("inputs")) entries.add(MAPPER.treeToValue(n, InputEntry.class));
-            List<InputEvent> events = new ArrayList<>();
-            for (JsonNode n : doc.path("events")) events.add(MAPPER.treeToValue(n, InputEvent.class));
-            return new InputLedger(entries, events);
+            return InputLedger.read(fileService);
         } catch (Exception e) {
             log.warn("T4-EC: {} unreadable: {}", PATH, e.getMessage());
             return InputLedger.EMPTY;

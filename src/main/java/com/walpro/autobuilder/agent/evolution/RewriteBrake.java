@@ -48,7 +48,7 @@ public class RewriteBrake {
      */
     @lombok.Setter
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.build.ProtectedPaths protectedPaths;
+    private com.walpro.autobuilder.build.ProtectedPaths protectedPaths;
 
     /** A candidate was tested against the tree it was written over. */
     public synchronized void tested(Map<String, String> tree, List<FileMutation> files, boolean better) {

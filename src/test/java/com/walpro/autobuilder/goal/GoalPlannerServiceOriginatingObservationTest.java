@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.goal;
 
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
-import com.walpro.autobuilder.core.build.BlockerTypes;
+import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +26,8 @@ import static org.mockito.Mockito.lenient;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
+import com.walpro.autobuilder.run.goal.ClaimRefutation;
+import com.walpro.autobuilder.build.ClosureClaimVerifier;
 /**
  * T2-ET: a work item the boot gate raised may not be closed by a score while the gate still
  * observes the defect it was raised for.
@@ -143,8 +145,8 @@ class GoalPlannerServiceOriginatingObservationTest {
     // ── T4-DW: the archive-entry-point claim votes with the build config and the jar ─────────
 
     private void withPackageGate(boolean entryPointDeclared) {
-        com.walpro.autobuilder.core.build.PackageGate gate =
-                org.mockito.Mockito.mock(com.walpro.autobuilder.core.build.PackageGate.class);
+        com.walpro.autobuilder.build.PackageGate gate =
+                org.mockito.Mockito.mock(com.walpro.autobuilder.build.PackageGate.class);
         lenient().when(gate.archiveEntryPointDeclared()).thenReturn(entryPointDeclared);
         ReflectionTestUtils.setField(service, "packageGate", gate);
     }

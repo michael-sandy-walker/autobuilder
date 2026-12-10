@@ -6,7 +6,7 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.merge.BaseDeclarations;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.purpose.InputEvent;
+import com.walpro.autobuilder.run.goal.InputEvent;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import lombok.extern.slf4j.Slf4j;

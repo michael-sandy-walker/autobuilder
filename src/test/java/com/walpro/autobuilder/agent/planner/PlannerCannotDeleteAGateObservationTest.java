@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.agent.planner;
 
 import com.walpro.autobuilder.run.evolution.PlannerOutcome;
-import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
+import com.walpro.autobuilder.run.build.BlockerTypes;
+import com.walpro.autobuilder.build.SymbolGroundingService;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.AbandonedGoalQueryService;
 import com.walpro.autobuilder.run.goal.GoalEntity;

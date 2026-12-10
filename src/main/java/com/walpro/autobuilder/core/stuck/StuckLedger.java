@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.walpro.autobuilder.run.StuckObservation;
 /**
  * T4-DY slice B: the one home every stuck detector reports to, and its memory of what was asked.
  *

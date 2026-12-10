@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.build.PackageGate;
 /**
  * T2-EQ: give the run one chance to become packageable before it dies.
  *

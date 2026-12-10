@@ -126,14 +126,14 @@ public class TargetCatalog {
             JsonNode events = MAPPER.readTree(ledger.toFile()).path("events");
             java.util.Set<String> withdrawn = new java.util.HashSet<>();
             for (JsonNode e : events) {
-                if (com.walpro.autobuilder.goal.purpose.InputEvent.WITHDRAWAL.equals(e.path("kind").asText())) {
+                if (com.walpro.autobuilder.run.goal.InputEvent.WITHDRAWAL.equals(e.path("kind").asText())) {
                     withdrawn.add(e.path("inputId").asText());
                 }
             }
             List<String> out = new ArrayList<>();
             for (JsonNode e : events) {
-                if (com.walpro.autobuilder.goal.purpose.InputEvent.IMPORT.equals(e.path("kind").asText())
-                        && com.walpro.autobuilder.goal.purpose.InputEvent.OPEN.equals(e.path("status").asText())
+                if (com.walpro.autobuilder.run.goal.InputEvent.IMPORT.equals(e.path("kind").asText())
+                        && com.walpro.autobuilder.run.goal.InputEvent.OPEN.equals(e.path("status").asText())
                         && !withdrawn.contains(e.path("inputId").asText())) {
                     out.add(e.path("subject").asText());
                 }
@@ -152,13 +152,13 @@ public class TargetCatalog {
             JsonNode doc = MAPPER.readTree(ledger.toFile());
             java.util.Set<String> withdrawn = new java.util.HashSet<>();
             for (JsonNode e : doc.path("events")) {
-                if (com.walpro.autobuilder.goal.purpose.InputEvent.WITHDRAWAL.equals(e.path("kind").asText())) {
+                if (com.walpro.autobuilder.run.goal.InputEvent.WITHDRAWAL.equals(e.path("kind").asText())) {
                     withdrawn.add(e.path("inputId").asText());
                 }
             }
             int n = 0;
             for (JsonNode i : doc.path("inputs")) {
-                if (com.walpro.autobuilder.goal.purpose.InputEntry.KIND_PROJECT.equals(i.path("kind").asText())
+                if (com.walpro.autobuilder.run.goal.InputEntry.KIND_PROJECT.equals(i.path("kind").asText())
                         && !withdrawn.contains(i.path("id").asText())) n++;
             }
             return n;

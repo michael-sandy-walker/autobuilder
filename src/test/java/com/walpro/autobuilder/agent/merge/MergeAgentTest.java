@@ -2,8 +2,8 @@ package com.walpro.autobuilder.agent.merge;
 
 import com.walpro.autobuilder.run.merge.FileVariant;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
-import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.merge.MergeRollbackService;
+import com.walpro.autobuilder.run.build.BlockerTypes;
+import com.walpro.autobuilder.build.MergeRollbackService;
 import com.walpro.autobuilder.run.merge.PackageFragmentationReport;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
@@ -60,7 +60,7 @@ class MergeAgentTest {
     protected GoalPlannerService goalPlannerService;
 
     @Mock
-    protected com.walpro.autobuilder.core.build.BuildExecutor buildExecutor;
+    protected com.walpro.autobuilder.build.BuildExecutor buildExecutor;
 
     @Mock
     protected com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviourLogger;
@@ -69,13 +69,13 @@ class MergeAgentTest {
     protected com.walpro.autobuilder.core.persistence.MutationSnapshotService mutationSnapshotService;
 
     @Mock
-    protected com.walpro.autobuilder.core.build.CompileProbeService compileProbeService;
+    protected com.walpro.autobuilder.build.CompileProbeService compileProbeService;
 
     @Mock
-    protected com.walpro.autobuilder.core.build.BuildErrorClassifierAgent buildErrorClassifierAgent;
+    protected com.walpro.autobuilder.build.BuildErrorClassifierAgent buildErrorClassifierAgent;
 
     @Mock
-    protected com.walpro.autobuilder.core.build.PackageFragmentationCheck packageFragmentationCheck;
+    protected com.walpro.autobuilder.build.PackageFragmentationCheck packageFragmentationCheck;
 
     protected MergeAgent agent;
 
@@ -84,13 +84,13 @@ class MergeAgentTest {
         // T4-AN-4: default the classifier agent to delegate to the deterministic pattern matcher
         // so existing T1-DW/T1-DX tests see the same Classification they did before T4-AN-4.
         org.mockito.Mockito.lenient().when(buildErrorClassifierAgent.classify(anyString()))
-                .thenAnswer(inv -> com.walpro.autobuilder.core.build.BuildErrorClassifier.classify(inv.getArgument(0)));
+                .thenAnswer(inv -> com.walpro.autobuilder.build.BuildErrorClassifier.classify(inv.getArgument(0)));
         // T4-BH: default the shared check to "no fragmentation" so existing tests not exercising
         // the guard keep their original behaviour. Tests asserting the guard fires set their own
         // when(...).thenReturn(Optional.of(...)) override.
         org.mockito.Mockito.lenient().when(packageFragmentationCheck.check(anyMap(), anyString(), org.mockito.ArgumentMatchers.anyCollection()))
                 .thenReturn(java.util.Optional.empty());
-        BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, buildErrorClassifierAgent, fileService, com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+        BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
         agent = new MergeAgent(
                 fileService,
                 fileVariantCollector,
@@ -104,7 +104,7 @@ class MergeAgentTest {
                 compileProbeService,
                 buildErrorClassifierAgent,
                 packageFragmentationCheck,
-                com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier()
+                com.walpro.autobuilder.build.TestBuildToolRegistry.classifier()
         );
     }
 
@@ -201,7 +201,7 @@ class MergeAgentTest {
                 .build()
                 .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("merge", 0.5, 0.1, "test"));
 
-        BlockerSubgoalInjector inj = new BlockerSubgoalInjector(goalPlannerService, buildErrorClassifierAgent, fileService, com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+        BlockerSubgoalInjector inj = new BlockerSubgoalInjector(goalPlannerService, buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
         MergeRollbackService rollbackSvc = new MergeRollbackService();
         MergeAgent spyCoordinator = spy(new MergeAgent(
                 fileService,
@@ -216,7 +216,7 @@ class MergeAgentTest {
                 compileProbeService,
                 buildErrorClassifierAgent,
                 packageFragmentationCheck,
-                com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier()
+                com.walpro.autobuilder.build.TestBuildToolRegistry.classifier()
         ));
 
         // Happy path: execute() returns what mergeCompletedBranch returns
@@ -244,7 +244,7 @@ class MergeAgentTest {
                 compileProbeService,
                 buildErrorClassifierAgent,
                 packageFragmentationCheck,
-                com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier()
+                com.walpro.autobuilder.build.TestBuildToolRegistry.classifier()
         ));
 
         when(throwingSpy.mergeCompletedBranch(context))

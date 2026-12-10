@@ -318,7 +318,7 @@ public class RootConvergenceTracker implements CheckpointableState {
             // T4-DY slice B: half the window is spent -- the operator hears it now, while the run can
             // still act on an answer, not only at the halt.
             if (stuckLayer != null) {
-                stuckLayer.report(com.walpro.autobuilder.core.stuck.StuckObservation.Source.FLAT_ROOT,
+                stuckLayer.report(com.walpro.autobuilder.run.StuckObservation.Source.FLAT_ROOT,
                         "the root has not moved for half its window: completed subgoals frozen at " + progressNow,
                         java.util.List.of());
             }

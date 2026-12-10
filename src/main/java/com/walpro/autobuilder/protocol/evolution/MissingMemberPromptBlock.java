@@ -2,7 +2,7 @@ package com.walpro.autobuilder.protocol.evolution;
 
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.MissingMemberExtractor;
+import com.walpro.autobuilder.build.MissingMemberExtractor;
 import com.walpro.autobuilder.run.CycleContextData;
 
 import java.util.LinkedHashMap;
@@ -15,7 +15,7 @@ import java.util.Map;
  * call to a constructor or method that does not exist on an already-defined type, surface the
  * gap so the LLM edits the callee (where the member should live) instead of the caller (where
  * it tried to use the member). Mirrors {@link PackageFragmentationPromptBlock} in shape; reads
- * the probe stderr through {@link com.walpro.autobuilder.core.build.MissingMemberExtractor}.
+ * the probe stderr through {@link com.walpro.autobuilder.build.MissingMemberExtractor}.
  *
  * <p>Target-type-to-file resolution: each entry's simple type name is matched against
  * {@code previousOutput()} key paths ending in {@code "/<T>.java"}. Entries whose target type
@@ -109,7 +109,7 @@ public final class MissingMemberPromptBlock {
         sb.append(". ").append(path).append(" is PROTECTED by the operator: it will not change, and any ")
           .append("edit to it is refused. Change the CALLER to use what ").append(simpleType)
           .append(" actually declares");
-        List<String> declared = com.walpro.autobuilder.core.build.DeclaredMembers.of(source, simpleType);
+        List<String> declared = com.walpro.autobuilder.build.DeclaredMembers.of(source, simpleType);
         if (declared.isEmpty()) {
             sb.append(" (read ").append(path).append(").\n\n");
             return;
@@ -129,9 +129,9 @@ public final class MissingMemberPromptBlock {
         sb.append("\n");
     }
 
-    /** T4-CQ: see {@link com.walpro.autobuilder.core.build.DeclaredMembers#meantBy}. */
+    /** T4-CQ: see {@link com.walpro.autobuilder.build.DeclaredMembers#meantBy}. */
     static String meantMember(String missing, List<String> declared) {
-        return com.walpro.autobuilder.core.build.DeclaredMembers.meantBy(missing, declared);
+        return com.walpro.autobuilder.build.DeclaredMembers.meantBy(missing, declared);
     }
 
     private static String resolveTargetFile(String simpleType, Map<String, String> previousOutput) {

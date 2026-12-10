@@ -205,8 +205,8 @@ class PlannerProtocolContractTest {
         plannerCreated.setId("g-prefixed");
         plannerCreated.setDescription("[BUILD_FIX] Create ErrorResponse.java with constructor");
         plannerCreated.setMetadata(new java.util.HashMap<>(java.util.Map.of(
-                com.walpro.autobuilder.core.build.BlockerTypes.METADATA_KEY,
-                com.walpro.autobuilder.core.build.BlockerTypes.BUILD_FIX)));
+                com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY,
+                com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX)));
 
         String prompt = PlannerProtocolContract.getUserPrompt(base()
                 .remainingGoals(List.of(plannerCreated))
@@ -222,8 +222,8 @@ class PlannerProtocolContractTest {
         injected.setId("g-injected");
         injected.setDescription("Fix compile error in BookService.java: cannot find symbol");
         injected.setMetadata(new java.util.HashMap<>(java.util.Map.of(
-                com.walpro.autobuilder.core.build.BlockerTypes.METADATA_KEY,
-                com.walpro.autobuilder.core.build.BlockerTypes.BUILD_FIX)));
+                com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY,
+                com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX)));
 
         String prompt = PlannerProtocolContract.getUserPrompt(base()
                 .remainingGoals(List.of(injected))

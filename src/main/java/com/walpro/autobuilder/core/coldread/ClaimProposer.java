@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.coldread;
 
-import com.walpro.autobuilder.core.build.CriterionProbeSynthesizer.ProbeRequest;
+import com.walpro.autobuilder.build.CriterionProbeSynthesizer.ProbeRequest;
 import com.walpro.autobuilder.core.coldread.entry.EntryKind;
 import com.walpro.autobuilder.core.coldread.entry.EntryPoint;
 import com.walpro.autobuilder.core.investigate.LogInvestigator;

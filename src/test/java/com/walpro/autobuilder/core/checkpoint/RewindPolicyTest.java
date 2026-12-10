@@ -124,7 +124,7 @@ class RewindPolicyTest {
     void theForkPointIsChosenAgainstTheTreeNow() {
         BranchExplorer explorer = mock(BranchExplorer.class);
         policy.setBranchExplorer(explorer);
-        var now = new com.walpro.autobuilder.core.build.TreeTestMeasure(true, 4);
+        var now = new com.walpro.autobuilder.build.TreeTestMeasure(true, 4);
         when(rewindService.treeMeasureNow()).thenReturn(now);
         when(explorer.nextUntriedForkPoint(now)).thenReturn(Optional.empty());
 

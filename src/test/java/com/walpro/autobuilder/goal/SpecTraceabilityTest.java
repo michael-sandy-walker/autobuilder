@@ -2,7 +2,7 @@ package com.walpro.autobuilder.goal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery;
+import com.walpro.autobuilder.structure.EndpointSurfaceQuery;
 import com.walpro.autobuilder.goal.SpecTraceability.Binding;
 
 import java.util.List;

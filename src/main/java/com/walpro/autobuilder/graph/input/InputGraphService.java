@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.graph.input;
 
-import com.walpro.autobuilder.goal.purpose.InputEntry;
-import com.walpro.autobuilder.goal.purpose.InputEvent;
+import com.walpro.autobuilder.run.goal.InputEntry;
+import com.walpro.autobuilder.run.goal.InputEvent;
 
 import java.util.List;
 

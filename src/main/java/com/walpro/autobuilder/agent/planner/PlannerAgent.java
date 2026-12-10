@@ -6,7 +6,7 @@ import com.walpro.autobuilder.platform.StateHolder;
 
 import com.walpro.autobuilder.run.evolution.PlannerOutcome;
 import com.walpro.autobuilder.core.engine.ExecutionAgent;
-import com.walpro.autobuilder.core.grounding.SymbolGroundingService;
+import com.walpro.autobuilder.build.SymbolGroundingService;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.ChannelRequest;
 import com.walpro.autobuilder.run.CycleContextData;
@@ -538,11 +538,11 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                                 // given up when the subgoal exhausts — so this strands nothing; it
                                 // only removes the one route that discards the observation while
                                 // it still holds.
-                                if (com.walpro.autobuilder.core.build.BlockerTypes.isFromGate(g.getMetadata())) {
+                                if (com.walpro.autobuilder.run.build.BlockerTypes.isFromGate(g.getMetadata())) {
                                     log.warn("Refusing to prune subgoal [{}] — it was raised by {} from a "
                                                     + "direct observation of the artifact, so replanning cannot retire it",
                                             g.getId(),
-                                            g.getMetadata().get(com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY));
+                                            g.getMetadata().get(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY));
                                     return;
                                 }
                                 // T4-DY: a subgoal whose work is done is fulfilled, not superseded:

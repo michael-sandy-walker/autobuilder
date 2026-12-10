@@ -86,10 +86,10 @@ public final class GoalEntityMapping {
     private static final String PLAN_RATIONALE = "planRationale";
     private static final String UNDEFINED_SYMBOLS = "undefinedSymbols";
     private static final String CRITERIA_BINDING = "criteriaBinding";
-    private static final String ORIGINATING_GATE = com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY;
-    private static final String CLAIM = com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_KEY;
-    private static final String CLAIMED_CRITERIA = com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_CRITERIA_KEY;
-    private static final String BLOCKER_TYPE = com.walpro.autobuilder.core.build.BlockerTypes.METADATA_KEY;
+    private static final String ORIGINATING_GATE = com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY;
+    private static final String CLAIM = com.walpro.autobuilder.run.build.BlockerTypes.BOOT_CLAIM_KEY;
+    private static final String CLAIMED_CRITERIA = com.walpro.autobuilder.run.build.BlockerTypes.BOOT_CLAIM_CRITERIA_KEY;
+    private static final String BLOCKER_TYPE = com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY;
     private static final String INTENT_CHECK = com.walpro.autobuilder.core.merge.IntentCheck.WORK_ITEM_KEY;
 
     /**

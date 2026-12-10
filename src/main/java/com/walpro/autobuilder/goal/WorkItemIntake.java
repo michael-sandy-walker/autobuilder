@@ -115,15 +115,15 @@ final class WorkItemIntake {
         if (injected.injected().isEmpty()) return false;
         boolean attributed = refutedCriteria != null && !refutedCriteria.isEmpty();
         for (String id : injected.injectedIds()) {
-            planner.setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                    com.walpro.autobuilder.core.build.BlockerTypes.GATE_BOOT);
-            planner.setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_KEY,
+            planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
+                    com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT);
+            planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.BOOT_CLAIM_KEY,
                     claim != null ? claim
-                    : attributed ? com.walpro.autobuilder.core.build.BlockerTypes.CLAIM_CRITERION
-                               : com.walpro.autobuilder.core.build.BlockerTypes.CLAIM_SERVES);
+                    : attributed ? com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_CRITERION
+                               : com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_SERVES);
             if (attributed) {
                 planner.setGoalMetadataStrings(id,
-                        com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_CRITERIA_KEY,
+                        com.walpro.autobuilder.run.build.BlockerTypes.BOOT_CLAIM_CRITERIA_KEY,
                         refutedCriteria);
             }
         }
@@ -158,23 +158,23 @@ final class WorkItemIntake {
                 || !planner.endpointSurfaceQuery.specRequiresRunnableArtifact(planner.specification())) {
             return false;
         }
-        if (com.walpro.autobuilder.core.persistence.EntryPointScan
+        if (com.walpro.autobuilder.build.EntryPointScan
                 .hasJavaEntryPointInSources(outputFiles)) {
             return false;
         }
         CoverageReviewResult injected = injectCoverageGaps(root, List.of(
-                com.walpro.autobuilder.core.persistence.EntryPointScan.MISSING_ENTRY_POINT_WORK_ITEM), true);
+                com.walpro.autobuilder.build.EntryPointScan.MISSING_ENTRY_POINT_WORK_ITEM), true);
         if (injected.injected().isEmpty()) return false;
         for (String id : injected.injectedIds()) {
             planner.setAcceptanceCriteria(id, List.of(
-                    com.walpro.autobuilder.core.persistence.EntryPointScan.ENTRY_POINT_CRITERION));
-            planner.setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                    com.walpro.autobuilder.core.build.BlockerTypes.GATE_BOOT);
+                    com.walpro.autobuilder.build.EntryPointScan.ENTRY_POINT_CRITERION));
+            planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
+                    com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT);
             // T4-DW: a claim about the SOURCES, so the scan that raised it is the evidence that
             // retires it — no launch required, which matters because this item lives in runs whose
             // tree does not compile.
-            planner.setGoalMetadataString(id, com.walpro.autobuilder.core.build.BlockerTypes.BOOT_CLAIM_KEY,
-                    com.walpro.autobuilder.core.build.BlockerTypes.CLAIM_ENTRY_POINT);
+            planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.BOOT_CLAIM_KEY,
+                    com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_ENTRY_POINT);
         }
         log.warn("T4-CZ: the specification names endpoints and no source declares an entry point —"
                 + " requirement injected mid-run rather than waiting for a closure attempt");

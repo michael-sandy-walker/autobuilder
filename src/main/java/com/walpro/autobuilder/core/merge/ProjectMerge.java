@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.walpro.autobuilder.core.build.ProtectedPaths;
+import com.walpro.autobuilder.build.ProtectedPaths;
 import com.walpro.autobuilder.goal.SeedRequirements;
 
 import java.io.IOException;
@@ -241,7 +241,7 @@ public final class ProjectMerge {
 
     /**
      * T2-FN: whether a goal's criteria are requirements of the project that brings it. A goal its own run retired
-     * (subsumed, given up) or a repair item of its build ({@link com.walpro.autobuilder.core.build.BlockerTypes#METADATA_KEY})
+     * (subsumed, given up) or a repair item of its build ({@link com.walpro.autobuilder.run.build.BlockerTypes#METADATA_KEY})
      * says how that build was mended, not what the project does -- "Create TextField.java" from a compile fix the run
      * later replaced became the receiving project's requirement (gradient, 2026-11-13). The goal still lands in the
      * tree; its seed's lines still come as obligations.
@@ -250,7 +250,7 @@ public final class ProjectMerge {
         String status = goal.path("status").asText("");
         if (status.equals(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED.name())
                 || status.equals(com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP.name())) return false;
-        return goal.path("metadata").path(com.walpro.autobuilder.core.build.BlockerTypes.METADATA_KEY).asText("").isEmpty();
+        return goal.path("metadata").path(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY).asText("").isEmpty();
     }
 
     private static void add(Map<String, Criterion> criteria, String text, Origin origin) {

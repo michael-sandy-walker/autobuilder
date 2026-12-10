@@ -9,7 +9,7 @@ import com.walpro.autobuilder.analysis.heuristic.NegotiationResult;
 import com.walpro.autobuilder.run.analysis.ProblemContext;
 import com.walpro.autobuilder.analysis.problem.ProblemDetector;
 import com.walpro.autobuilder.run.build.BuildOutcome;
-import com.walpro.autobuilder.core.build.CompileProbeService;
+import com.walpro.autobuilder.build.CompileProbeService;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.mutation.RejectedProposalLedger;
@@ -79,7 +79,7 @@ class EvaluationAgentRepeatRefusalTest {
 
     @BeforeEach
     void setUp() {
-        com.walpro.autobuilder.core.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
+        com.walpro.autobuilder.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
         ledger = new RejectedProposalLedger();
         lenient().when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(
                 new CompileProbeService.ProbeResult(BuildOutcome.skipped("disabled in test"), null));

@@ -7,7 +7,7 @@ import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalTransitionLog;
-import com.walpro.autobuilder.goal.purpose.InputEntry;
+import com.walpro.autobuilder.run.goal.InputEntry;
 import com.walpro.autobuilder.goal.purpose.PurposeService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

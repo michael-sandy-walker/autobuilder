@@ -178,7 +178,7 @@ class MissingTypePromptBlockTest {
     private static final String ASKED_OF_ANOTHER_CLASS = String.join("\n",
             "[ERROR] /home/u/data/rule-extraction/output/src/main/java/com/walpro/autobuilder/core/coldread/ColdReadService.java:[78,42] cannot find symbol",
             "[ERROR]   symbol:   class Endpoint",
-            "[ERROR]   location: class com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery");
+            "[ERROR]   location: class com.walpro.autobuilder.structure.EndpointSurfaceQuery");
 
     /**
      * T6-T, field77: the code named EndpointSurfaceQuery.Endpoint, which the change moves out to a record of its own;

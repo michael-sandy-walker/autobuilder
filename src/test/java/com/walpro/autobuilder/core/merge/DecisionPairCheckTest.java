@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.merge;
 
-import com.walpro.autobuilder.goal.purpose.InputEvent;
+import com.walpro.autobuilder.run.goal.InputEvent;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

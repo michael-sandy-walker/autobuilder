@@ -76,10 +76,10 @@ class GoalPlannerServiceTest {
         service.addSubGoal("plain", "Implement the Foo feature", false, "root");
 
         assertThat(service.getGoalById("bf").getMetadata())
-                .containsEntry(com.walpro.autobuilder.core.build.BlockerTypes.METADATA_KEY,
-                        com.walpro.autobuilder.core.build.BlockerTypes.BUILD_FIX);
+                .containsEntry(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY,
+                        com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX);
         assertThat(service.getGoalById("plain").getMetadata())
-                .doesNotContainKey(com.walpro.autobuilder.core.build.BlockerTypes.METADATA_KEY);
+                .doesNotContainKey(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY);
     }
 
     @Test
@@ -186,8 +186,8 @@ class GoalPlannerServiceTest {
         service.resetInitialGoal("root", "Main Goal");
         service.addSubGoal(id, description, false, "root");
         GoalEntity g = service.getGoalById(id);
-        g.getMetadata().put(com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                com.walpro.autobuilder.core.build.BlockerTypes.GATE_TEST);
+        g.getMetadata().put(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
+                com.walpro.autobuilder.run.build.BlockerTypes.GATE_TEST);
         g.setStatus(GoalStatus.GIVEN_UP);
         GoalSimilarityService similarity = mock(GoalSimilarityService.class);
         when(similarity.countGivenUpMatches(anyString())).thenReturn(1L);
@@ -244,8 +244,8 @@ class GoalPlannerServiceTest {
         g.getMetadata().put("criteriaBinding", java.util.Map.of("1", "AUTHORED"));
         assertThat(service.countUnmetCriteria("suite")).as("an ordinary authored criterion earns nothing").isZero();
 
-        g.getMetadata().put(com.walpro.autobuilder.core.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                com.walpro.autobuilder.core.build.BlockerTypes.GATE_TEST);
+        g.getMetadata().put(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
+                com.walpro.autobuilder.run.build.BlockerTypes.GATE_TEST);
 
         assertThat(service.countUnmetCriteria("suite")).isEqualTo(1);
     }
@@ -288,7 +288,7 @@ class GoalPlannerServiceTest {
         // endpoint provably had no mapping — the closure gate then contradicted the completion
         // (262-reopen oscillation). Promotion of an endpoint work item now consults the same
         // deterministic query: mapping absent → refuse; mapping present → promote.
-        service.setEndpointSurfaceQuery(new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery());
+        service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
         service.resetInitialGoal("root", "Main Goal");
         String workItem = "Provide the POST /loans endpoint named in the goal specification — no request mapping for it exists in the output.";
         service.addSubGoal("wi", workItem, false, "root");
@@ -324,7 +324,7 @@ class GoalPlannerServiceTest {
     void applyGoalProgress_fulfilledEndpointWorkItem_promotesWhenQueryAbstains() {
         // No output on the context — the query has no opinion; promotion must not be blocked
         // on a missing observation (same abstain semantics as the closure edge).
-        service.setEndpointSurfaceQuery(new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery());
+        service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
         service.resetInitialGoal("root", "Main Goal");
         String workItem = "Provide the POST /loans endpoint named in the goal specification — no request mapping for it exists in the output.";
         service.addSubGoal("wi", workItem, false, "root");
@@ -342,7 +342,7 @@ class GoalPlannerServiceTest {
         // ABSENT — T3-BL re-fired its early exit on the stale bank every cycle for 63 minutes.
         // The FULFILLED application now reconciles the criteria against the structural view:
         // refuse the promotion AND correct the bank so the early exit yields next cycle.
-        service.setEndpointSurfaceQuery(new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery());
+        service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
         service.resetInitialGoal("root", "Main Goal");
         service.addSubGoal("s", "Provide loan creation in the controller layer", false, "root");
         service.setAcceptanceCriteria("s",
@@ -387,7 +387,7 @@ class GoalPlannerServiceTest {
     void applyGoalProgress_fulfilled_negatedEndpointCriterion_abstains() {
         // An absence requirement is satisfied by a missing endpoint — the reconciliation
         // must not read "does not expose DELETE /loans" as a contradicted claim.
-        service.setEndpointSurfaceQuery(new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery());
+        service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
         service.resetInitialGoal("root", "Main Goal");
         service.addSubGoal("s", "Restrict the loans surface", false, "root");
         service.setAcceptanceCriteria("s", List.of("The API does not expose DELETE /loans"));
@@ -412,7 +412,7 @@ class GoalPlannerServiceTest {
     void applyGoalProgress_fulfilled_endpointCriterion_promotesWhenNoOutputVisible() {
         // No output on the context — the structural query has no opinion; the promotion must
         // not be blocked on a missing observation (same abstain semantics as the closure edge).
-        service.setEndpointSurfaceQuery(new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery());
+        service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
         service.resetInitialGoal("root", "Main Goal");
         service.addSubGoal("s", "Provide loan creation in the controller layer", false, "root");
         service.setAcceptanceCriteria("s",
@@ -429,7 +429,7 @@ class GoalPlannerServiceTest {
     void isOpenStructuralRepairLeaf_trueOnlyWhileTheNamedGapIsOpen() {
         // T2-EM's recognition rule: description is a D2 work item AND the demanded endpoint is
         // definitively absent. Built endpoint, non-template description, or no output → false.
-        service.setEndpointSurfaceQuery(new com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery());
+        service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
         service.resetInitialGoal("root", "Main Goal");
         String workItem = "Provide the POST /loans endpoint named in the goal specification — no request mapping for it exists in the output.";
         service.addSubGoal("wi", workItem, false, "root");

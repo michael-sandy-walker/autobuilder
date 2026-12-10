@@ -98,7 +98,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("the derived peer differences are passed through when the analyzer finds any")
     void derivedStructuralDifferencesAreHandedOver() {
-        var analyzer = mock(com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer.class);
+        var analyzer = mock(com.walpro.autobuilder.structure.WiringFactsAnalyzer.class);
         when(analyzer.peerAnnotationAnomalies(any())).thenReturn(List.of("Thing differs from its peers"));
         ReflectionTestUtils.setField(service, "wiringFactsAnalyzer", analyzer);
         CycleContextData ctx = disagreeing(2).withPreviousOutput(Map.of("A.java", "class A {}"));
@@ -270,12 +270,12 @@ class AutobuilderServiceNoDiffEscalationTest {
     // ---- T4-FL: an 'already implemented' nothing could check, on adopted code nothing has changed ----
 
     private AutobuilderService abstaining(GoalPlannerService planner, java.util.Optional<
-            com.walpro.autobuilder.core.build.AdoptionManifest.Changes> changes) {
+            com.walpro.autobuilder.structure.AdoptionManifest.Changes> changes) {
         AutobuilderService s = serviceWithPlanner(planner);
         var verifier = mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
         when(verifier.verifyAndRecord(any(), anyString())).thenReturn(Map.of());
         ReflectionTestUtils.setField(s, "criteriaVerificationService", verifier);
-        var manifest = mock(com.walpro.autobuilder.core.build.AdoptionManifest.class);
+        var manifest = mock(com.walpro.autobuilder.structure.AdoptionManifest.class);
         when(manifest.changes()).thenReturn(changes);
         ReflectionTestUtils.setField(s, "adoptionManifest", manifest);
         return s;
@@ -292,8 +292,8 @@ class AutobuilderServiceNoDiffEscalationTest {
                         1.0, "evolution", 5));
     }
 
-    private static final java.util.Optional<com.walpro.autobuilder.core.build.AdoptionManifest.Changes> UNCHANGED =
-            java.util.Optional.of(new com.walpro.autobuilder.core.build.AdoptionManifest.Changes(List.of(), List.of(), List.of()));
+    private static final java.util.Optional<com.walpro.autobuilder.structure.AdoptionManifest.Changes> UNCHANGED =
+            java.util.Optional.of(new com.walpro.autobuilder.structure.AdoptionManifest.Changes(List.of(), List.of(), List.of()));
 
     @Test
     @DisplayName("T4-FL: adopted and unchanged, verification abstains -- the promotion is refused and counted")
@@ -326,7 +326,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @DisplayName("T4-FL: an adopted tree the loop has changed keeps the promotion when verification abstains")
     void aChangedAdoptedTreeKeepsThePromotion() {
         GoalPlannerService planner = mock(GoalPlannerService.class);
-        abstaining(planner, java.util.Optional.of(new com.walpro.autobuilder.core.build.AdoptionManifest.Changes(
+        abstaining(planner, java.util.Optional.of(new com.walpro.autobuilder.structure.AdoptionManifest.Changes(
                 List.of("src/main/java/a/A.java"), List.of(), List.of()))).promoteOnNoDiffOrRefuse(noDiffNothingBanked(0));
 
         verify(planner).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), anyString());

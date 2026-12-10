@@ -3,8 +3,8 @@ package com.walpro.autobuilder.agent.merge;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.run.merge.FileVariant;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
-import com.walpro.autobuilder.core.build.BuildExecutor;
-import com.walpro.autobuilder.core.merge.MergeRollbackService;
+import com.walpro.autobuilder.build.BuildExecutor;
+import com.walpro.autobuilder.build.MergeRollbackService;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.Signal;
@@ -55,9 +55,9 @@ class MergeAgentAdoptionIT {
         GoalPlannerService goalPlannerService = mock(GoalPlannerService.class);
         BuildExecutor buildExecutor =
                 mock(BuildExecutor.class);
-        com.walpro.autobuilder.core.build.BuildErrorClassifierAgent classifierAgent =
-                mock(com.walpro.autobuilder.core.build.BuildErrorClassifierAgent.class);
-        BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, classifierAgent, fileService, com.walpro.autobuilder.core.build.TestBuildToolRegistry.classifier());
+        com.walpro.autobuilder.build.BuildErrorClassifierAgent classifierAgent =
+                mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
+        BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, classifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
         when(buildExecutor.isEnabled()).thenReturn(true);
         when(buildExecutor.executeIn(anyString(), anyString(), isNull()))
                 .thenAnswer(call -> new com.walpro.autobuilder.run.build.BuildOutcome(

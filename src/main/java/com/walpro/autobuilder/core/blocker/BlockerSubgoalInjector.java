@@ -1,14 +1,14 @@
 package com.walpro.autobuilder.core.blocker;
 
-import com.walpro.autobuilder.core.build.BlockerTypes;
-import com.walpro.autobuilder.core.build.BootGate;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier;
-import com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification;
-import com.walpro.autobuilder.core.build.BuildErrorClassifierAgent;
+import com.walpro.autobuilder.run.build.BlockerTypes;
+import com.walpro.autobuilder.build.BootGate;
+import com.walpro.autobuilder.build.BuildErrorClassifier;
+import com.walpro.autobuilder.build.BuildErrorClassifier.Classification;
+import com.walpro.autobuilder.build.BuildErrorClassifierAgent;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.FileRoleClassifier;
-import com.walpro.autobuilder.core.build.BuildStderrLines;
+import com.walpro.autobuilder.build.FileRoleClassifier;
+import com.walpro.autobuilder.build.BuildStderrLines;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
@@ -49,7 +49,7 @@ public class BlockerSubgoalInjector {
      */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     @lombok.Setter
-    private com.walpro.autobuilder.core.build.inject.CoordinateSearchClient coordinateSearchClient;
+    private com.walpro.autobuilder.build.inject.CoordinateSearchClient coordinateSearchClient;
 
     /**
      * T1-DM: ensure exactly one active BUILD_FIX subgoal exists when the post-merge build fails.
@@ -603,7 +603,7 @@ public class BlockerSubgoalInjector {
      */
     public void clearEntryPointBuildFixSubgoals(Map<String, String> outputFiles) {
         if (outputFiles == null || outputFiles.isEmpty()) return;
-        if (!com.walpro.autobuilder.core.persistence.EntryPointScan.hasJavaEntryPointInSources(outputFiles)) {
+        if (!com.walpro.autobuilder.build.EntryPointScan.hasJavaEntryPointInSources(outputFiles)) {
             return;
         }
         retireGateStampedSubgoals(BlockerTypes.GATE_BOOT,
@@ -734,7 +734,7 @@ public class BlockerSubgoalInjector {
      * unreachable repository leaves today's behaviour exactly as it was.
      */
     private String unobtainablePackageSymbol(
-            com.walpro.autobuilder.core.build.BuildErrorClassifier.Classification classification,
+            com.walpro.autobuilder.build.BuildErrorClassifier.Classification classification,
             String stderr, String symbolFromSummary) {
         if (coordinateSearchClient == null || classification == null) return null;
         if (classification.kind() != com.walpro.autobuilder.run.build.BuildErrorKind.PACKAGE_DOES_NOT_EXIST) {
@@ -745,7 +745,7 @@ public class BlockerSubgoalInjector {
         // so reading it here silently disabled the whole branch (caught by its own test).
         String pkg = classification.missingArtifact() != null && !classification.missingArtifact().isBlank()
                 ? classification.missingArtifact()
-                : com.walpro.autobuilder.core.build.BuildErrorClassifier
+                : com.walpro.autobuilder.build.BuildErrorClassifier
                         .extractToken(stderr, classification.kind()).orElse(null);
         // The symbol comes from the FULL stderr, not the picked summary line: when the picker
         // chooses the "package … does not exist" line, that line carries no symbol at all, and
@@ -756,7 +756,7 @@ public class BlockerSubgoalInjector {
         if (pkg == null || symbol == null || symbol.isBlank()) return null;
         String fqn = pkg + "." + symbol;
         return coordinateSearchClient.publishesClass(fqn)
-                == com.walpro.autobuilder.core.build.inject.CoordinateSearchClient.Availability.ABSENT
+                == com.walpro.autobuilder.build.inject.CoordinateSearchClient.Availability.ABSENT
                 ? fqn : null;
     }
 }

@@ -8,8 +8,8 @@ import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.Node;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
-import com.walpro.autobuilder.analysis.structure.EndpointSurfaceQuery;
-import com.walpro.autobuilder.core.build.BootGate;
+import com.walpro.autobuilder.structure.EndpointSurfaceQuery;
+import com.walpro.autobuilder.build.BootGate;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.core.coldread.ClaimProposer.Claim;
 import com.walpro.autobuilder.core.coldread.ColdRead;
@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
-import com.walpro.autobuilder.analysis.structure.JavaSources;
+import com.walpro.autobuilder.structure.JavaSources;
 
 /**
  * T4-EK: a project that is STARTED -- one that has a program entry (a {@code main}). Started, it either keeps running and
@@ -160,7 +160,7 @@ public class ProgramAdapter implements EntryAdapter {
      */
     static List<Claim> readersFirst(List<Claim> claims) {
         List<Claim> ordered = new ArrayList<>(claims);
-        ordered.sort(Comparator.comparing(Claim::sequence, com.walpro.autobuilder.core.build.CriterionExercises.EXERCISE_ORDER));
+        ordered.sort(Comparator.comparing(Claim::sequence, com.walpro.autobuilder.build.CriterionExercises.EXERCISE_ORDER));
         return ordered;
     }
 

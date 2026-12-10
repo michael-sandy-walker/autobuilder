@@ -7,6 +7,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.StuckObservation;
 /** T4-DY slice B: the questions and their answers from structure. Invented coordinates only. */
 class StuckDiagnosisTest {
 

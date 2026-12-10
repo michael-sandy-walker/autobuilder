@@ -2,13 +2,13 @@ package com.walpro.autobuilder.agent.merge;
 
 import com.walpro.autobuilder.capability.adapter.JournalCandidateFixture;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
-import com.walpro.autobuilder.core.build.BuildErrorClassifierAgent;
-import com.walpro.autobuilder.core.build.BuildExecutor;
-import com.walpro.autobuilder.core.build.CompileProbeService;
-import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
-import com.walpro.autobuilder.core.build.TestBuildToolRegistry;
-import com.walpro.autobuilder.core.build.inject.CompileFixInjector;
-import com.walpro.autobuilder.core.merge.MergeRollbackService;
+import com.walpro.autobuilder.build.BuildErrorClassifierAgent;
+import com.walpro.autobuilder.build.BuildExecutor;
+import com.walpro.autobuilder.build.CompileProbeService;
+import com.walpro.autobuilder.build.PackageFragmentationCheck;
+import com.walpro.autobuilder.build.TestBuildToolRegistry;
+import com.walpro.autobuilder.build.inject.CompileFixInjector;
+import com.walpro.autobuilder.build.MergeRollbackService;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
@@ -37,7 +37,7 @@ final class StagedMergeFixture {
         var classifier = TestBuildToolRegistry.classifier();
         var errors = mock(BuildErrorClassifierAgent.class);
         when(errors.classify(anyString())).thenAnswer(call ->
-                com.walpro.autobuilder.core.build.BuildErrorClassifier.classify(call.getArgument(0)));
+                com.walpro.autobuilder.build.BuildErrorClassifier.classify(call.getArgument(0)));
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(files);
         var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);

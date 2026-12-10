@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import com.walpro.autobuilder.run.goal.InputEntry;
 /**
  * T4-EC slice 1, the proof that nothing moved: over every existing target's seed, the purpose every reader now
  * works from is byte-identical to the root goal's text the readers used to read -- for a seed-file bootstrap (the

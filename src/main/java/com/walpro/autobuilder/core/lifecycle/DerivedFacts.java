@@ -1,9 +1,9 @@
 package com.walpro.autobuilder.core.lifecycle;
 
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.RecurringDefectTracker;
-import com.walpro.autobuilder.core.build.TestOnlyCompileFailure;
-import com.walpro.autobuilder.core.build.TestRunGate;
+import com.walpro.autobuilder.build.RecurringDefectTracker;
+import com.walpro.autobuilder.build.TestOnlyCompileFailure;
+import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;

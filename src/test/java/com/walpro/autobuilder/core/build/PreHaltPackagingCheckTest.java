@@ -17,6 +17,7 @@ import static org.mockito.Mockito.when;
 
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.build.PackageGate;
 /**
  * T2-EQ: the packaging requirement binds at the halt edge, not per merge.
  *

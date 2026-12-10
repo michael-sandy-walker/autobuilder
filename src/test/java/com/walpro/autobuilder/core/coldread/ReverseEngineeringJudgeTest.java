@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.coldread;
 
-import com.walpro.autobuilder.core.build.CriterionProbeSynthesizer.ProbeRequest;
+import com.walpro.autobuilder.build.CriterionProbeSynthesizer.ProbeRequest;
 import com.walpro.autobuilder.core.coldread.ClaimProposer.Claim;
 import com.walpro.autobuilder.core.coldread.ReverseEngineeringService.Observation;
 import com.walpro.autobuilder.core.coldread.ReverseEngineeringService.Variant;

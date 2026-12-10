@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.lifecycle;
 
-import com.walpro.autobuilder.analysis.structure.DefaultProjectStructureSummarizer;
+import com.walpro.autobuilder.structure.DefaultProjectStructureSummarizer;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;

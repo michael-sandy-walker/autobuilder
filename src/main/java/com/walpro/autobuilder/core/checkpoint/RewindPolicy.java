@@ -117,7 +117,7 @@ public class RewindPolicy {
         // T6-T: and no point whose tree fails more of the operator's suite than the tree now. Field52
         // run 1 went back from 4 failing to 6 -- the path was abandoned and its progress with it.
         boolean branching = branchExplorer != null;
-        com.walpro.autobuilder.core.build.TreeTestMeasure currentTree = rewindService.treeMeasureNow();
+        com.walpro.autobuilder.build.TreeTestMeasure currentTree = rewindService.treeMeasureNow();
         Optional<CheckpointRecord> target = branching
                 ? branchExplorer.nextUntriedForkPoint(currentTree)
                 : rewindService.lastMergedBefore(lastTargetCycleId != null ? lastTargetCycleId : atCycleId,

@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.agent.evaluation;
 
-import com.walpro.autobuilder.core.build.TestRunGate;
-import com.walpro.autobuilder.core.build.TestRunPromptBlock;
+import com.walpro.autobuilder.build.TestRunGate;
+import com.walpro.autobuilder.build.TestRunPromptBlock;
 import com.walpro.autobuilder.run.build.TestRunReport;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.DeclaredTestSuite;

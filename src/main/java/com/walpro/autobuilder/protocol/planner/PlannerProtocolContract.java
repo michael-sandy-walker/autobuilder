@@ -202,7 +202,7 @@ public class PlannerProtocolContract {
                         "Omitting a universal constraint from criteria is a planning error — evaluators only enforce what appears as a criterion. " +
                         "A constraint that files must NOT change is checked against the files changed since the project was adopted, " +
                         "not read from the code, when its criterion is written in exactly one of these forms (fill in the path or class): " +
-                        String.join("; ", com.walpro.autobuilder.core.build.UnchangedClaims.TEMPLATES.stream()
+                        String.join("; ", com.walpro.autobuilder.build.UnchangedClaims.TEMPLATES.stream()
                                 .map(f -> "'" + f + "'").toList()) + ".",
                         """
                         Root Goal: Build a task manager. All errors must be reported with a human-readable reason. \
@@ -678,7 +678,7 @@ Data must never be written to disk.
         // (creation tags metadata off that very prefix) — don't render it twice.
         String description = goal.getDescription();
         if (isBuildFix(goal) && (description == null
-                || !description.trim().startsWith(com.walpro.autobuilder.core.build.BlockerTypes.BUILD_FIX_DESCRIPTION_PREFIX))) {
+                || !description.trim().startsWith(com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX_DESCRIPTION_PREFIX))) {
             sb.append("[BUILD_FIX] ");
         }
         sb.append(description);
@@ -698,8 +698,8 @@ Data must never be written to disk.
 
     private static boolean isBuildFix(GoalEntity goal) {
         if (goal == null || goal.getMetadata() == null) return false;
-        return com.walpro.autobuilder.core.build.BlockerTypes.BUILD_FIX
-                .equals(goal.getMetadata().get(com.walpro.autobuilder.core.build.BlockerTypes.METADATA_KEY));
+        return com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX
+                .equals(goal.getMetadata().get(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY));
     }
 
     @SuppressWarnings("unchecked")

@@ -13,18 +13,18 @@ import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.BootMeasurement;
-import com.walpro.autobuilder.core.build.FileRoleClassifier;
+import com.walpro.autobuilder.build.FileRoleClassifier;
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.GateStatus;
 import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.OriginatingGateObservation;
-import com.walpro.autobuilder.core.build.BlockerTypes;
+import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.core.build.CompileProbeService;
-import com.walpro.autobuilder.core.build.CompileProbeWorkspace;
-import com.walpro.autobuilder.core.build.TestRunGate;
-import com.walpro.autobuilder.core.build.PackageFragmentationCheck;
-import com.walpro.autobuilder.core.build.inject.FixProposal;
+import com.walpro.autobuilder.build.CompileProbeService;
+import com.walpro.autobuilder.build.CompileProbeWorkspace;
+import com.walpro.autobuilder.build.TestRunGate;
+import com.walpro.autobuilder.build.PackageFragmentationCheck;
+import com.walpro.autobuilder.build.inject.FixProposal;
 import com.walpro.autobuilder.run.build.InjectorFixRecord;
-import com.walpro.autobuilder.core.build.inject.WellKnownPackageRegistry;
+import com.walpro.autobuilder.build.inject.WellKnownPackageRegistry;
 import com.walpro.autobuilder.core.engine.ExecutionAgent;
 import com.walpro.autobuilder.run.merge.PackageFragmentationReport;
 import com.walpro.autobuilder.core.mutation.BlockerExtractor;
@@ -117,20 +117,20 @@ public class EvaluationAgent implements ExecutionAgent {
     /** T4-AN-5: optional build-tool diagnostic probe — wired in production, null in unit tests. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.BuildToolProbe buildToolProbe;
+    private com.walpro.autobuilder.build.BuildToolProbe buildToolProbe;
 
     /** T4-CC: completion-edge gates re-run against the staged candidate on gate-born blocker
      *  subgoals — the deterministic result takes precedence over the LLM assessment. Null in
      *  unit tests. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.PackageGate packageGate;
+    private com.walpro.autobuilder.build.PackageGate packageGate;
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.BootGate bootGate;
+    private com.walpro.autobuilder.build.BootGate bootGate;
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.TestRunGate testRunGate;
+    private com.walpro.autobuilder.build.TestRunGate testRunGate;
     /** T6-T: records the files rewritten whole to no effect on the failing tests; null in unit tests. */
     @Setter
     @Autowired(required = false)
@@ -1051,7 +1051,7 @@ public class EvaluationAgent implements ExecutionAgent {
                     if (testRunGate == null) return null;
                     GoalEntity root = goalPlannerService.getRootGoal();
                     boolean testsRequired = root != null
-                            && com.walpro.autobuilder.core.build.TestRunGate.specRequiresTests(goalPlannerService.specification());
+                            && com.walpro.autobuilder.build.TestRunGate.specRequiresTests(goalPlannerService.specification());
                     var inputs = originGateInputs(workspace, matched);
                     var candidate = inputs.isEmpty() ? testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired)
                             : testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired, gateFileRoles);
@@ -1605,7 +1605,7 @@ public class EvaluationAgent implements ExecutionAgent {
     }
 
     /**
-     * Merges deterministic compile fixes produced by {@link com.walpro.autobuilder.core.build.inject.CompileFixInjector}
+     * Merges deterministic compile fixes produced by {@link com.walpro.autobuilder.build.inject.CompileFixInjector}
      * back into the cycle context: appends the injector's file mutations to {@code evolutionOutcome}
      * (so diff/eval prompts see them) and records the {@link InjectorFixRecord}s on context (so
      * meta.json, the behaviour log, the graph layer, and the INJECTOR FIXES prompt section all see

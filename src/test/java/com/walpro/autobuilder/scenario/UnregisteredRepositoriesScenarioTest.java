@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.scenario;
 
-import com.walpro.autobuilder.analysis.structure.WiringFactsAnalyzer;
-import com.walpro.autobuilder.core.build.InjectedTypeRegistrationRepair;
+import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
+import com.walpro.autobuilder.build.InjectedTypeRegistrationRepair;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

@@ -25,6 +25,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.walpro.autobuilder.run.analysis.ScopeAssessment;
+import com.walpro.autobuilder.run.analysis.ScopeFit;
 @ExtendWith(MockitoExtension.class)
 class DefaultSubgoalScopeGuardTest {
 

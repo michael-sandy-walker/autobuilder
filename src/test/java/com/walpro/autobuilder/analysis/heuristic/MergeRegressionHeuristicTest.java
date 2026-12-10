@@ -11,6 +11,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 /**
  * T2-CI. The field case: run {@code 2026-07-27_01-01-01} merged one file six times in three
  * minutes, alternating between carrying {@code @RestController} and not carrying it. Every merge was

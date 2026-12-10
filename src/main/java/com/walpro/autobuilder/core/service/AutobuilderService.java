@@ -924,7 +924,7 @@ public class AutobuilderService implements CheckpointableState {
      */
     private void continueProject() {
         var standing = checkpointService != null
-                ? checkpointService.standing() : Optional.<com.walpro.autobuilder.core.checkpoint.CheckpointRecord>empty();
+                ? checkpointService.standing() : Optional.<com.walpro.autobuilder.run.checkpoint.CheckpointRecord>empty();
         if (standing.isEmpty() || rewindService == null) {
             log.info("T4-EG: continuing with no point to return to -- the tree and goals as they are on disk.");
             return;
@@ -959,7 +959,7 @@ public class AutobuilderService implements CheckpointableState {
      * flags and streaks fresh and re-ran a fulfilled terminal. Restored here, and the rewind's reports about it are
      * dropped once what was restored equals what the point recorded.
      */
-    private void restoreOwnDecisions(com.walpro.autobuilder.core.checkpoint.CheckpointRecord point, List<String> failures) {
+    private void restoreOwnDecisions(com.walpro.autobuilder.run.checkpoint.CheckpointRecord point, List<String> failures) {
         Object own = point.holders() == null ? null : point.holders().get(stateKey());
         if (own == null) return;
         com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();

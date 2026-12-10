@@ -5,7 +5,7 @@ import com.walpro.autobuilder.graph.HistorySpan;
 import com.walpro.autobuilder.graph.HistoryUse;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.checkpoint.CheckpointRecord;
+import com.walpro.autobuilder.run.checkpoint.CheckpointRecord;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.neo4j.core.Neo4jClient;
@@ -135,12 +135,12 @@ public class Neo4jCheckpointGraphService implements CheckpointGraphService {
         if (!(node instanceof org.neo4j.driver.types.Node c)) return null;
         try {
             Map<String, Object> holders = readMap(str(c, "holdersJson"));
-            com.walpro.autobuilder.core.checkpoint.StateFingerprint fingerprint = null;
+            com.walpro.autobuilder.run.checkpoint.StateFingerprint fingerprint = null;
             String fp = str(c, "fingerprintJson");
             if (fp != null && !fp.isBlank()) {
                 try {
                     fingerprint = objectMapper.readValue(fp,
-                            com.walpro.autobuilder.core.checkpoint.StateFingerprint.class);
+                            com.walpro.autobuilder.run.checkpoint.StateFingerprint.class);
                 } catch (Exception ignored) {
                     // A fingerprint this build cannot read costs the CHECK, never the point.
                     fingerprint = null;

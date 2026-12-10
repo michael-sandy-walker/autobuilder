@@ -12,7 +12,7 @@ import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.core.service.merge.MergeProcessor;
-import com.walpro.autobuilder.core.service.merge.MergeResult;
+import com.walpro.autobuilder.run.merge.MergeResult;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.graph.merge.MergeActionRegistrar;
 import com.walpro.autobuilder.model.MergeTrace;

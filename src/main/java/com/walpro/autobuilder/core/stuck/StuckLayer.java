@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.walpro.autobuilder.run.StuckObservation;
+import com.walpro.autobuilder.run.StuckPriors;
 /**
  * T4-DY slice B: the diagnostic layer in the loop -- one home for "stuck", consulted before the next
  * move is made.

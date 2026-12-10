@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.agent.interpretation.model;
+package com.walpro.autobuilder.run.evaluation;
 
 import java.util.List;
 

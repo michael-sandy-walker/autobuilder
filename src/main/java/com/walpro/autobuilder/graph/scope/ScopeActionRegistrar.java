@@ -8,7 +8,7 @@ import java.util.Map;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 
-import com.walpro.autobuilder.analysis.scope.ScopeAssessment;
+import com.walpro.autobuilder.run.analysis.ScopeAssessment;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.run.CycleContextData;
 

@@ -36,6 +36,7 @@ import com.walpro.autobuilder.run.goal.GoalKind;
 import com.walpro.autobuilder.run.goal.GoalProgressApplicationResult;
 import com.walpro.autobuilder.run.goal.ClaimRefutation;
 import com.walpro.autobuilder.build.ClosureClaimVerifier;
+import com.walpro.autobuilder.run.goal.GoalTransition;
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -3438,7 +3439,7 @@ public class GoalPlannerService {
             // T6-T: what the operator's suite said of the tree this was given up on -- the root give-up
             // asks whether the tree has moved past it since.
             if (g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.GIVEN_UP && suiteMeasure != null) {
-                com.walpro.autobuilder.build.TreeTestMeasure atGiveUp = suiteMeasure.ofTree();
+                com.walpro.autobuilder.run.build.TreeTestMeasure atGiveUp = suiteMeasure.ofTree();
                 if (atGiveUp != null) {
                     g.getMetadata().put(SUITE_AT_GIVE_UP_COMPILES, atGiveUp.testsCompile());
                     g.getMetadata().put(SUITE_AT_GIVE_UP_FAILING, atGiveUp.failing());

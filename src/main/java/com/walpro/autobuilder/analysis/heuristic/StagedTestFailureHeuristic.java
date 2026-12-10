@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.walpro.autobuilder.build.DeclaredSuite;
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 /**
  * T4-CQ: rejects a mutation whose OWN tests fail, on a target that declares its test suite passing
  * as an obligation ({@code gate: tests} in the obligations file).

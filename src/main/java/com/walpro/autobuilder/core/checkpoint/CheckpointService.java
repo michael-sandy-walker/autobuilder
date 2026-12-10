@@ -21,6 +21,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
+import com.walpro.autobuilder.run.checkpoint.CheckpointRecord;
 /**
  * T4-DQ slice 1: writes the points the loop can return to.
  *

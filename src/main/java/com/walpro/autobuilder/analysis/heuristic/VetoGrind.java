@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 /**
  * T6-T: a veto that keeps deciding without the work moving is a grind -- recognised as one, and from then on the
  * heuristic abstains on that finding: the evaluator's verdict stands unless another heuristic objects.

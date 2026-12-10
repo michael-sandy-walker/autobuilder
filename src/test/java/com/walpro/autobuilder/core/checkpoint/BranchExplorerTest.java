@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.checkpoint;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.build.TreeTestMeasure;
+import com.walpro.autobuilder.run.build.TreeTestMeasure;
 import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
@@ -28,6 +28,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.checkpoint.CheckpointRecord;
 /**
  * T4-DQ slice 4: exploring more than one path from the same point, and choosing between them on
  * what they achieved.

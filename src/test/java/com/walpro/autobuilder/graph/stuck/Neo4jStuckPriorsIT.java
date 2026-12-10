@@ -2,7 +2,7 @@ package com.walpro.autobuilder.graph.stuck;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.platform.RunIdentityService;
-import com.walpro.autobuilder.core.stuck.StuckPriors;
+import com.walpro.autobuilder.run.StuckPriors;
 import com.walpro.autobuilder.graph.SharedNeo4jTestContainer;
 import com.walpro.autobuilder.graph.agent.Neo4jAgentGraphService;
 import org.junit.jupiter.api.Assumptions;

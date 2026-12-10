@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.build.JavacDirectProbe;
-import com.walpro.autobuilder.build.TreeTestMeasure;
+import com.walpro.autobuilder.run.build.TreeTestMeasure;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;

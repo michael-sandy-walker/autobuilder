@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import com.walpro.autobuilder.agent.interpretation.model.InterpretationOutcome;
+import com.walpro.autobuilder.run.evaluation.InterpretationOutcome;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.ChannelRequest;
 

@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.analysis.ConfidenceLevel;
 /**
  * T2-FJ: the line at which a heuristic's confidence flips the mutation state is
  * {@link ConfidenceLevel#HIGH}, and it has exactly one home.

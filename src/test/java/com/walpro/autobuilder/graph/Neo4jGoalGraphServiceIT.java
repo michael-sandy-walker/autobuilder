@@ -116,9 +116,9 @@ class Neo4jGoalGraphServiceIT {
                 GoalStatus.ACTIVE, Instant.now(), null, Map.of());
         goalGraph.save(g);
 
-        goalGraph.recordStatusTransition(new com.walpro.autobuilder.goal.GoalTransition(
+        goalGraph.recordStatusTransition(new com.walpro.autobuilder.run.goal.GoalTransition(
                 7L, "cycle-3", "moved", "ACTIVE", "COMPLETED",
-                com.walpro.autobuilder.goal.GoalTransition.Kind.CHANGED, "done", Instant.now()));
+                com.walpro.autobuilder.run.goal.GoalTransition.Kind.CHANGED, "done", Instant.now()));
 
         try (Session s = driver.session()) {
             var record = s.run("""

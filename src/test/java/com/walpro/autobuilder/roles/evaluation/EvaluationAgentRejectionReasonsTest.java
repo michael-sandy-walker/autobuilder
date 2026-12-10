@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.roles.evaluation;
 
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
-import com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion;
-import com.walpro.autobuilder.analysis.heuristic.NegotiationResult;
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
+import com.walpro.autobuilder.run.analysis.NegotiationResult;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.Test;

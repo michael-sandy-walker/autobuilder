@@ -3,6 +3,7 @@ package com.walpro.autobuilder.build;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
+import com.walpro.autobuilder.run.build.TreeTestMeasure;
 /**
  * T6-T: the one place that says what the operator's suite measures of the tree as merged -- read by the
  * checkpoint, the snapshot stamp and the mid-run preserve, and told by the rewind when the tree was replaced.

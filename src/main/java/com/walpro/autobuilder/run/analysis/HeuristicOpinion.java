@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.analysis.heuristic;
+package com.walpro.autobuilder.run.analysis;
 
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;

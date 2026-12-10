@@ -23,6 +23,7 @@ import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.run.build.CandidateSuite;
 import com.walpro.autobuilder.run.build.TestRunReport;
+import com.walpro.autobuilder.run.build.TreeTestMeasure;
 /**
  * T4-AN-2: test-run gate at the completion edge. Compile probes prove the code builds; the
  * T4-AN-8 package gate proves it assembles into a startable artifact; neither proves the

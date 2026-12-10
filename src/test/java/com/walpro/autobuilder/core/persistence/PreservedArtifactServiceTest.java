@@ -56,7 +56,7 @@ class PreservedArtifactServiceTest {
     }
 
     private void measuredSnapshot(String cycle, Instant at, String markerFile,
-                                  com.walpro.autobuilder.build.TreeTestMeasure tests) throws IOException {
+                                  com.walpro.autobuilder.run.build.TreeTestMeasure tests) throws IOException {
         Path dir = tempDir.resolve("snapshots/" + cycle);
         Files.createDirectories(dir);
         Files.writeString(dir.resolve(markerFile), "content-of-" + cycle);
@@ -266,13 +266,13 @@ class PreservedArtifactServiceTest {
     @Test
     void prefersTheTreeLeavingFewestOfTheOperatorsTestsFailing() throws IOException {
         Instant t0 = Instant.parse("2026-10-08T16:27:00Z");
-        measuredSnapshot("cycle-a", t0, "six-failing.txt", new com.walpro.autobuilder.build.TreeTestMeasure(true, 6));
+        measuredSnapshot("cycle-a", t0, "six-failing.txt", new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 6));
         measuredSnapshot("cycle-b", t0.plusSeconds(1500), "four-failing.txt",
-                new com.walpro.autobuilder.build.TreeTestMeasure(true, 4));
+                new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 4));
         measuredSnapshot("cycle-c", t0.plusSeconds(1600), "seven-failing.txt",
-                new com.walpro.autobuilder.build.TreeTestMeasure(true, 7));
+                new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 7));
         measuredSnapshot("cycle-d", t0.plusSeconds(1700), "not-compiling.txt",
-                new com.walpro.autobuilder.build.TreeTestMeasure(false, 1));
+                new com.walpro.autobuilder.run.build.TreeTestMeasure(false, 1));
         snapshot("cycle-e", false, "COMPILE_OK", t0.plusSeconds(1800), "unmeasured.txt");
 
         service.preserve(haltContext());
@@ -283,21 +283,21 @@ class PreservedArtifactServiceTest {
         PreservedArtifactService.Provenance p = objectMapper.readValue(
                 tempDir.resolve("meta/preserved-artifact-provenance.json").toFile(), PreservedArtifactService.Provenance.class);
         assertThat(p.fromCycle()).isEqualTo("cycle-b");
-        assertThat(p.treeTests()).isEqualTo(new com.walpro.autobuilder.build.TreeTestMeasure(true, 4));
+        assertThat(p.treeTests()).isEqualTo(new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 4));
     }
 
     @Test
     void anImprovingMergeIsPreservedAtOnceAndAnEqualOneIsNot() throws IOException {
-        var four = new com.walpro.autobuilder.build.TreeTestMeasure(true, 4);
+        var four = new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 4);
         assertThat(service.improvesOnPreserved(null)).isFalse();
         assertThat(service.improvesOnPreserved(four)).isTrue();   // nothing preserved yet
 
         measuredSnapshot("cycle-a", Instant.parse("2026-10-08T16:27:00Z"), "six.txt",
-                new com.walpro.autobuilder.build.TreeTestMeasure(true, 6));
+                new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 6));
         service.preserve(haltContext());
 
         assertThat(service.improvesOnPreserved(four)).isTrue();
-        assertThat(service.improvesOnPreserved(new com.walpro.autobuilder.build.TreeTestMeasure(true, 6))).isFalse();
-        assertThat(service.improvesOnPreserved(new com.walpro.autobuilder.build.TreeTestMeasure(false, 0))).isFalse();
+        assertThat(service.improvesOnPreserved(new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 6))).isFalse();
+        assertThat(service.improvesOnPreserved(new com.walpro.autobuilder.run.build.TreeTestMeasure(false, 0))).isFalse();
     }
 }

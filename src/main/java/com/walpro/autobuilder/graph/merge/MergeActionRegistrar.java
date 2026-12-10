@@ -5,7 +5,7 @@ import com.walpro.autobuilder.graph.core.GraphActions;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.run.merge.PackageFragmentationReport;
 import com.walpro.autobuilder.run.merge.RolledBackReport;
-import com.walpro.autobuilder.core.service.merge.MergeResult;
+import com.walpro.autobuilder.run.merge.MergeResult;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.run.CycleContextData;
 

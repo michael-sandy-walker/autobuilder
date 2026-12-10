@@ -13,6 +13,7 @@ import java.util.Collection;
 import java.util.Map;
 
 import com.walpro.autobuilder.run.analysis.HeuristicFinding;
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 @Slf4j
 @Component
 public class DeterministicScoreHeuristic implements EvaluationHeuristic {

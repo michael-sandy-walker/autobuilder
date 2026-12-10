@@ -22,6 +22,7 @@ import java.util.Set;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalTransition;
 /**
  * T4-DQ blocker 1: the append-only history of goal-status changes, and the fold that reads a
  * lineage's goal state back as of any earlier point.

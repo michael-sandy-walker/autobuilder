@@ -104,7 +104,7 @@ class LegacyEvaluationObserverTest {
     void aDeterministicDefectIsARejectionEvenIfTheEvaluationAccepted() throws Exception {
         var candidate = observer.beforeProbe(context).orElseThrow();
         Files.writeString(project.resolve("output/file.txt"), "after");
-        var defect = com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion.ofDefectWithScore(
+        var defect = com.walpro.autobuilder.run.analysis.HeuristicOpinion.ofDefectWithScore(
                 "defect", 0.9, MutationAcceptanceState.REJECTED, GoalProgressState.NOT_EVALUATED,
                 "reported defect", 0.2
         );
@@ -214,7 +214,7 @@ class LegacyEvaluationObserverTest {
     void aWeightedRejectionStandsEvenWhenTheEvaluationAccepted() throws Exception {
         var candidate = observer.beforeProbe(context).orElseThrow();
         Files.writeString(project.resolve("output/file.txt"), "after");
-        var opinion = com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion.of(
+        var opinion = com.walpro.autobuilder.run.analysis.HeuristicOpinion.of(
                 "weighted-veto", 0.8, MutationAcceptanceState.REJECTED, GoalProgressState.NOT_EVALUATED, "veto");
         var id = observer.record(candidate, context, stagedProbe(), model, List.of(opinion),
                 MutationAcceptanceState.ACCEPTED, null).orElseThrow();
@@ -226,9 +226,9 @@ class LegacyEvaluationObserverTest {
     void replaysAnArchivedSplitVotePatternWithNoNamedOverride() throws Exception {
         var candidate = observer.beforeProbe(context).orElseThrow();
         Files.writeString(project.resolve("output/file.txt"), "after");
-        var rejection = com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion.of(
+        var rejection = com.walpro.autobuilder.run.analysis.HeuristicOpinion.of(
                 "ProblemReductionHeuristic", 0.85, MutationAcceptanceState.REJECTED, GoalProgressState.NOT_EVALUATED, "regression");
-        var acceptance = com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion.of(
+        var acceptance = com.walpro.autobuilder.run.analysis.HeuristicOpinion.of(
                 "DeterministicScoreHeuristic", 0.65, MutationAcceptanceState.ACCEPTED, GoalProgressState.NOT_EVALUATED, "score");
         var id = observer.record(candidate, context, stagedProbe(), model, List.of(rejection, acceptance),
                 MutationAcceptanceState.REJECTED, null).orElseThrow();

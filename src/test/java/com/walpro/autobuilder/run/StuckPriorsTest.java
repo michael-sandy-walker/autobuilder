@@ -1,6 +1,5 @@
-package com.walpro.autobuilder.core.stuck;
+package com.walpro.autobuilder.run;
 
-import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -12,7 +11,8 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.walpro.autobuilder.run.StuckObservation;
+import com.walpro.autobuilder.core.stuck.StuckLayer;
+import com.walpro.autobuilder.core.stuck.StuckLedger;
 /**
  * T4-CT: a stuck signature that earlier runs of the SAME task noticed is asked about at its first sighting
  * here, starting with the question that ended it there; nothing else changes.

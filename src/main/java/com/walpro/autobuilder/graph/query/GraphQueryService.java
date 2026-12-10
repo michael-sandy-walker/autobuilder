@@ -5,7 +5,6 @@ import com.walpro.autobuilder.platform.StateHolder;
 
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshot;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshotFormatter;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
@@ -41,7 +40,7 @@ public class GraphQueryService {
                 ctx.hasOpenRequest(BasicSignals.STAGNATION)
                         || ctx.hasStrongRequest(BasicSignals.LOW_CONFIDENCE, 0.20)
                         || ctx.hasStrongRequest(BasicSignals.REPLAN_REQUESTED, 0.20)
-                        || DerivedFacts.goalExhausted(ctx);
+                        || ctx.goalExhaustedReason() != null;
 
         return stuck;
     }

@@ -16,6 +16,8 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
+import com.walpro.autobuilder.run.analysis.ConfidenceLevel;
 class ScoreRegressionHeuristicTest {
 
     private final ScoreRegressionHeuristic heuristic = new ScoreRegressionHeuristic();

@@ -14,6 +14,7 @@ import com.walpro.autobuilder.model.MutationAcceptanceState;
 
 import lombok.RequiredArgsConstructor;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 @Component
 @RequiredArgsConstructor
 public class PlannerRepetitionHeuristic implements EvaluationHeuristic {

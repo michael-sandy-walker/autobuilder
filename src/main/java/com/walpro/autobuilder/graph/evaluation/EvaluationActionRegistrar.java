@@ -15,8 +15,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
-import com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion;
-import com.walpro.autobuilder.analysis.heuristic.NegotiationResult;
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
+import com.walpro.autobuilder.run.analysis.NegotiationResult;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.run.CycleContextData;
 

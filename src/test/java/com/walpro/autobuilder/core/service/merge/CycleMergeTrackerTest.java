@@ -18,6 +18,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.walpro.autobuilder.run.merge.MergeResult;
 @ExtendWith(MockitoExtension.class)
 class CycleMergeTrackerTest {
 

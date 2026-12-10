@@ -13,6 +13,8 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.walpro.autobuilder.run.analysis.HeuristicFinding;
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
+import com.walpro.autobuilder.run.analysis.ConfidenceLevel;
 class RedundantOutputHeuristicTest {
 
     private final RedundantOutputHeuristic heuristic = new RedundantOutputHeuristic();

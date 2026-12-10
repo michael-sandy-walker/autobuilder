@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
-import com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion;
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 import com.walpro.autobuilder.build.BootGate;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;

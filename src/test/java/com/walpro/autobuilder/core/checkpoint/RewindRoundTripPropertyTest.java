@@ -32,6 +32,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.walpro.autobuilder.platform.CheckpointableState;
+import com.walpro.autobuilder.run.checkpoint.CheckpointRecord;
+import com.walpro.autobuilder.run.checkpoint.StateFingerprint;
 /**
  * T4-DQ slice 2 — the round-trip property, stated as the design states it: checkpoint at N, move
  * forward, rewind to N, and assert the state is IDENTICAL. Backtracking is unsafe without this,

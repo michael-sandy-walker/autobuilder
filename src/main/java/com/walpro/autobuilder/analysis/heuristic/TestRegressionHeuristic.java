@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import com.walpro.autobuilder.build.DeclaredSuite;
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 /**
  * T6-T: rejects a change that makes MORE of the operator's tests fail than the project as it is, on a target
  * that declares its suite an authority.

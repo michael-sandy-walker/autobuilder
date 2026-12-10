@@ -12,6 +12,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
+import com.walpro.autobuilder.run.analysis.NegotiationResult;
 /**
  * T6-T, rule-extraction run 2026-10-18_19-33-28: one veto decided 22 of the last 27 candidates over 80 minutes, and
  * nothing counted it as stuck. The timeline here is that run's: started 19:33, the veto from 20:33 about every two

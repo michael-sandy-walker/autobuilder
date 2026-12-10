@@ -24,7 +24,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
-import com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion;
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 import com.walpro.autobuilder.analysis.heuristic.StoreCoherenceHeuristic;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;

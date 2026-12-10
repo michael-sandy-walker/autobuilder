@@ -336,12 +336,12 @@ public class GoalPlannerServiceClosureTest {
         ReflectionTestUtils.setField(service, "goalMap", goalMap);
         ReflectionTestUtils.setField(service, "rootGoalId", "G");
 
-        when(suite.ofTree()).thenReturn(new com.walpro.autobuilder.build.TreeTestMeasure(true, 6));
+        when(suite.ofTree()).thenReturn(new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 6));
         service.markGoalGivenUp("S");
         assertThat(item.getMetadata()).containsEntry("suiteAtGiveUpFailing", 6);
 
         // A sibling's merge takes the suite from 6 failing to 4.
-        when(suite.ofTree()).thenReturn(new com.walpro.autobuilder.build.TreeTestMeasure(true, 4));
+        when(suite.ofTree()).thenReturn(new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 4));
         service.autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -351,7 +351,7 @@ public class GoalPlannerServiceClosureTest {
 
         // Given up again, and the suite moves again: once only -- the root gives up honestly.
         service.markGoalGivenUp("S");
-        when(suite.ofTree()).thenReturn(new com.walpro.autobuilder.build.TreeTestMeasure(true, 2));
+        when(suite.ofTree()).thenReturn(new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 2));
         service.autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
     }
@@ -377,7 +377,7 @@ public class GoalPlannerServiceClosureTest {
         ReflectionTestUtils.setField(service, "goalMap", goalMap);
         ReflectionTestUtils.setField(service, "rootGoalId", "G");
 
-        when(suite.ofTree()).thenReturn(new com.walpro.autobuilder.build.TreeTestMeasure(true, 6));
+        when(suite.ofTree()).thenReturn(new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 6));
         service.markGoalGivenUp("S");
         service.autoCompleteRootIfSatisfied();
 

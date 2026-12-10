@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.agent.merge.model;
+package com.walpro.autobuilder.run.merge;
 
 import java.util.Set;
 

@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 /**
  * T2-DI: detects "parallel store" coherence violations — the same entity type stored in two or
  * more distinct enclosing classes (e.g. {@code List<Book>} declared in both {@code BookController}

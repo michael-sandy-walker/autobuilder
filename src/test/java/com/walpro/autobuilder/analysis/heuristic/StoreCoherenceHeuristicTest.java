@@ -13,6 +13,8 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
+import com.walpro.autobuilder.run.analysis.ConfidenceLevel;
 /**
  * T2-DI regression tests. The 20:35:35 Book scenario: BookController and BookService each declare
  * a static {@code List<Book>} field. Both are used, so file-level structural checks pass; the

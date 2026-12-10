@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 /**
  * T2-DI pattern 5: detects a container-managed component being MANUFACTURED with {@code new}
  * inside another container-managed component instead of being injected. Observed in the run-5

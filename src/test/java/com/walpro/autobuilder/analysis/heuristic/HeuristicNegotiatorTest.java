@@ -2,8 +2,8 @@ package com.walpro.autobuilder.analysis.heuristic;
 
 import com.walpro.autobuilder.analysis.heuristic.EvaluationHeuristic;
 import com.walpro.autobuilder.analysis.heuristic.HeuristicNegotiator;
-import com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion;
-import com.walpro.autobuilder.analysis.heuristic.NegotiationResult;
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
+import com.walpro.autobuilder.run.analysis.NegotiationResult;
 import com.walpro.autobuilder.analysis.heuristic.strategy.score.NoOpScoreAdjustmentStrategy;
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.run.CycleContextData;

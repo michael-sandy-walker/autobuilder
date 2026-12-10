@@ -3,6 +3,7 @@ package com.walpro.autobuilder.analysis.heuristic;
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.run.CycleContextData;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 public interface EvaluationHeuristic {
     /**
      * Returns a structured opinion about the mutation.

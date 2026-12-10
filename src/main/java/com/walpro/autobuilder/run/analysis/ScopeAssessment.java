@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.analysis.scope;
+package com.walpro.autobuilder.run.analysis;
 
 public record ScopeAssessment(
         ScopeFit fit,

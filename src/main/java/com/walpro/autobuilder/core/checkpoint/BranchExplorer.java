@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.checkpoint;
 
-import com.walpro.autobuilder.build.TreeTestMeasure;
+import com.walpro.autobuilder.run.build.TreeTestMeasure;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
+import com.walpro.autobuilder.run.checkpoint.CheckpointRecord;
 /**
  * T4-DQ slice 4: exploring more than one path forward from the same point, and choosing between
  * them on what they achieved rather than on which one happened to be last.

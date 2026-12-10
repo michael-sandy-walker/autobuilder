@@ -19,6 +19,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.checkpoint.CheckpointRecord;
 /**
  * T4-DQ slice 3: the bounds. A capability that lets a run go backwards has to be unable to spend
  * the run going backwards, and has to end exactly where it used to when there is nothing better
@@ -124,7 +125,7 @@ class RewindPolicyTest {
     void theForkPointIsChosenAgainstTheTreeNow() {
         BranchExplorer explorer = mock(BranchExplorer.class);
         policy.setBranchExplorer(explorer);
-        var now = new com.walpro.autobuilder.build.TreeTestMeasure(true, 4);
+        var now = new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 4);
         when(rewindService.treeMeasureNow()).thenReturn(now);
         when(explorer.nextUntriedForkPoint(now)).thenReturn(Optional.empty());
 

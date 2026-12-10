@@ -22,6 +22,7 @@ import com.walpro.autobuilder.model.MutationAcceptanceState;
 
 import lombok.extern.slf4j.Slf4j;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 /**
  * Detects method calls in changed files that reference methods not present in any known
  * project-local type. Uses name-inference heuristics (camelCase variable → PascalCase type)

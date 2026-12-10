@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.graph.checkpoint;
 
-import com.walpro.autobuilder.core.checkpoint.CheckpointRecord;
+import com.walpro.autobuilder.run.checkpoint.CheckpointRecord;
 
 import java.util.List;
 import java.util.Optional;

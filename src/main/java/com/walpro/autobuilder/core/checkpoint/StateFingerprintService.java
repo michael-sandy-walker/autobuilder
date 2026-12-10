@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+import com.walpro.autobuilder.run.checkpoint.StateFingerprint;
 /**
  * T4-DQ decision 4: computes {@link StateFingerprint}s, so completeness is a property that can be
  * falsified rather than an inventory somebody hopes is complete.

@@ -28,6 +28,7 @@ import static org.mockito.Mockito.verify;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
+import com.walpro.autobuilder.run.goal.GoalTransition;
 /**
  * T4-DQ blocker 1, the payoff: goal status was mutated in place, so a run could not return to
  * what a goal WAS. These are the two halves a rewind has to move — the status, and whether the

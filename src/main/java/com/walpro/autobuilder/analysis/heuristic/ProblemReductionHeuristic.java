@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 @Component
 public class ProblemReductionHeuristic implements EvaluationHeuristic {
 

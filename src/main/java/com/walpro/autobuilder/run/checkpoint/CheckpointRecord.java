@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.core.checkpoint;
+package com.walpro.autobuilder.run.checkpoint;
 
 import java.time.Instant;
 import java.util.List;
@@ -53,7 +53,7 @@ public record CheckpointRecord(
         Map<String, Object> holders,
         List<String> captureFailures,
         StateFingerprint fingerprint,
-        com.walpro.autobuilder.build.TreeTestMeasure treeTests,
+        com.walpro.autobuilder.run.build.TreeTestMeasure treeTests,
         Integer formatVersion) {
 
     /** T4-MJ: the checkpoint format this build writes. */

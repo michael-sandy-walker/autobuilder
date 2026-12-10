@@ -9,6 +9,7 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 @Component
 public class RedundantOutputHeuristic implements EvaluationHeuristic {
 

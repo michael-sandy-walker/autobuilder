@@ -13,6 +13,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 class NoMeaningfulChangeHeuristicTest {
 
     private final NoMeaningfulChangeHeuristic heuristic = new NoMeaningfulChangeHeuristic();

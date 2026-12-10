@@ -8,7 +8,7 @@ import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
-import com.walpro.autobuilder.goal.GoalTransition;
+import com.walpro.autobuilder.run.goal.GoalTransition;
 import com.walpro.autobuilder.goal.GoalTransitionLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -34,6 +34,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.walpro.autobuilder.platform.CheckpointableState;
+import com.walpro.autobuilder.run.checkpoint.CheckpointRecord;
 /**
  * T4-DQ: the four things a rewind moves — the tree, the goal state, the cache, and the
  * decision-bearing holders — plus the refusals, because a restore that is subtly wrong is worse
@@ -81,7 +82,7 @@ class RewindServiceTest {
     @Test
     @DisplayName("T6-T: after a rewind the tree's suite is the one measured at the point returned to, until it runs again")
     void theTreeMeasureAfterARewindIsThePointsOwn() throws IOException {
-        var four = new com.walpro.autobuilder.build.TreeTestMeasure(true, 4);
+        var four = new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 4);
         var suite = mock(com.walpro.autobuilder.build.OperatorSuiteMeasure.class);
         when(suite.ofTree()).thenReturn(four);
         checkpoints.setSuiteMeasure(suite);
@@ -96,7 +97,7 @@ class RewindServiceTest {
 
         org.mockito.Mockito.verify(suite).treeReplaced();
         assertThat(rewind.treeMeasureNow()).isEqualTo(four);
-        when(suite.ofTree()).thenReturn(new com.walpro.autobuilder.build.TreeTestMeasure(true, 3));
+        when(suite.ofTree()).thenReturn(new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 3));
         assertThat(rewind.treeMeasureNow()).as("the gate's own run wins once there is one").extracting(m -> m.failing()).isEqualTo(3);
     }
 
@@ -280,11 +281,11 @@ class RewindServiceTest {
         // newer merged point taken once the root had completed. "Newest that landed work" picks
         // the second, restores it faultlessly, and the next cycle halts on a finished root.
         log.append("g1", null, "ACTIVE",
-                com.walpro.autobuilder.goal.GoalTransition.Kind.CREATED, "cycle-1", null);
+                com.walpro.autobuilder.run.goal.GoalTransition.Kind.CREATED, "cycle-1", null);
         writeSnapshot("cycle-1", Map.of("src/A.java", "class A {}"));
         checkpoints.write(mergedContext("cycle-1"));
         log.append("g1", "ACTIVE", "COMPLETED",
-                com.walpro.autobuilder.goal.GoalTransition.Kind.CHANGED, "cycle-2", null);
+                com.walpro.autobuilder.run.goal.GoalTransition.Kind.CHANGED, "cycle-2", null);
         writeSnapshot("cycle-2", Map.of("src/A.java", "class A {}"));
         checkpoints.write(mergedContext("cycle-2"));
 
@@ -304,9 +305,9 @@ class RewindServiceTest {
     @DisplayName("with no open point left to return to, the policy accessors say so rather than offering a finished one")
     void nothingOpenLeftIsReportedAsNothing() throws IOException {
         log.append("g1", null, "ACTIVE",
-                com.walpro.autobuilder.goal.GoalTransition.Kind.CREATED, "cycle-0", null);
+                com.walpro.autobuilder.run.goal.GoalTransition.Kind.CREATED, "cycle-0", null);
         log.append("g1", "ACTIVE", "COMPLETED",
-                com.walpro.autobuilder.goal.GoalTransition.Kind.CHANGED, "cycle-1", null);
+                com.walpro.autobuilder.run.goal.GoalTransition.Kind.CHANGED, "cycle-1", null);
         writeSnapshot("cycle-1", Map.of("src/A.java", "class A {}"));
         checkpoints.write(mergedContext("cycle-1"));
 

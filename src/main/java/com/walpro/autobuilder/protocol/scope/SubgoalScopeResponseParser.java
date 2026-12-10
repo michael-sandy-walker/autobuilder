@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.protocol.scope;
 
-import com.walpro.autobuilder.analysis.scope.ScopeAssessment;
-import com.walpro.autobuilder.analysis.scope.ScopeFit;
+import com.walpro.autobuilder.run.analysis.ScopeAssessment;
+import com.walpro.autobuilder.run.analysis.ScopeFit;
 
 import java.util.Locale;
 import java.util.regex.Matcher;

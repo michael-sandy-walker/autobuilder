@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.analysis.heuristic;
+package com.walpro.autobuilder.run.analysis;
 
 public enum ConfidenceLevel {
     NONE(0.0),

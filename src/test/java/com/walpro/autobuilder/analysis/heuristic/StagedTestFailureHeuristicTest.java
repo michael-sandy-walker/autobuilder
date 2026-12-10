@@ -32,6 +32,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
+import com.walpro.autobuilder.run.analysis.ConfidenceLevel;
 /**
  * T4-CQ: a mutation whose own tests fail is rejected, with what the code returned, on a target
  * that declares its suite passing. Invented coordinates; the failure shape is structdiff run 3's.

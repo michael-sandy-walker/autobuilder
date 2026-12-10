@@ -25,6 +25,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.walpro.autobuilder.platform.CheckpointableState;
+import com.walpro.autobuilder.run.checkpoint.CheckpointRecord;
 /**
  * T4-DQ slice 1: a checkpoint is mostly references — what it must actually carry is the
  * decision-bearing holder state and the fold cut point, and it must refuse to look restorable
@@ -50,7 +51,7 @@ class CheckpointServiceTest {
         holder = new CountingHolder();
         StateManifest manifest = new StateManifest(factoryOf(holder));
         GoalTransitionLog log = new GoalTransitionLog(fileService, mapper);
-        log.append("g1", null, "ACTIVE", com.walpro.autobuilder.goal.GoalTransition.Kind.CREATED, "c1", null);
+        log.append("g1", null, "ACTIVE", com.walpro.autobuilder.run.goal.GoalTransition.Kind.CREATED, "c1", null);
         transitions = log;
         identity = mock(RunIdentityService.class);
         when(identity.runId()).thenReturn("run-1");
@@ -227,7 +228,7 @@ class CheckpointServiceTest {
     @DisplayName("a point whose root goal was already finished restores fine and is not somewhere to continue from")
     void aSettledRootIsNotContinuable() {
         transitions.append("g1", "ACTIVE", "COMPLETED",
-                com.walpro.autobuilder.goal.GoalTransition.Kind.CHANGED, "cycle-2", null);
+                com.walpro.autobuilder.run.goal.GoalTransition.Kind.CHANGED, "cycle-2", null);
         CheckpointRecord record = checkpoints.write(context("cycle-2", "snapshots/cycle-2")).orElseThrow();
 
         assertThat(checkpoints.rootGoalStatusAt(record)).contains(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
@@ -285,7 +286,7 @@ class CheckpointServiceTest {
     @DisplayName("the run boundary and the finished-root rule are independent — own run is not enough")
     void ownRunStillHasToBeSomewhereWorthGoing() {
         transitions.append("g1", "ACTIVE", "COMPLETED",
-                com.walpro.autobuilder.goal.GoalTransition.Kind.CHANGED, "cycle-2", null);
+                com.walpro.autobuilder.run.goal.GoalTransition.Kind.CHANGED, "cycle-2", null);
         checkpoints.write(context("cycle-2", "snapshots/cycle-2"));
 
         assertThat(checkpoints.autoRewindCandidates())
@@ -304,7 +305,7 @@ class CheckpointServiceTest {
     @DisplayName("a root given up is no more workable than one completed")
     void aGivenUpRootIsNotContinuableEither() {
         transitions.append("g1", "ACTIVE", "GIVEN_UP",
-                com.walpro.autobuilder.goal.GoalTransition.Kind.CHANGED, "cycle-2", null);
+                com.walpro.autobuilder.run.goal.GoalTransition.Kind.CHANGED, "cycle-2", null);
         CheckpointRecord record = checkpoints.write(context("cycle-2", "snapshots/cycle-2")).orElseThrow();
 
         assertThat(checkpoints.canContinueFrom(record)).isFalse();
@@ -315,7 +316,7 @@ class CheckpointServiceTest {
     void aLaterCompletionDoesNotDisqualifyAnEarlierPoint() {
         CheckpointRecord early = checkpoints.write(context("cycle-1", "snapshots/cycle-1")).orElseThrow();
         transitions.append("g1", "ACTIVE", "COMPLETED",
-                com.walpro.autobuilder.goal.GoalTransition.Kind.CHANGED, "cycle-2", null);
+                com.walpro.autobuilder.run.goal.GoalTransition.Kind.CHANGED, "cycle-2", null);
         CheckpointRecord late = checkpoints.write(context("cycle-2", "snapshots/cycle-2")).orElseThrow();
 
         assertThat(checkpoints.canContinueFrom(early))

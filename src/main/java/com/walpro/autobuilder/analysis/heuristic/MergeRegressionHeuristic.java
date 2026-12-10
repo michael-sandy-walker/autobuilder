@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 /**
  * T2-CI: rejects a mutation that takes an annotation off a type which already had it.
  *

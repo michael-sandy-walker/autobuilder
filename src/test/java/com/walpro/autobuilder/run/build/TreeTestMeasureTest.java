@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.build;
+package com.walpro.autobuilder.run.build;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;

@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.StuckPriors;
 /**
  * T4-EC slice 1: the stuck layer's cross-run priors were stored under the SHA-256 of the raw {@code bootstrap/seed.txt};
  * it now takes the key from the seed's input. Over every existing target's seed, the key is unchanged -- whether

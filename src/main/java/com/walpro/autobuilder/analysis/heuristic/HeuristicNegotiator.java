@@ -24,6 +24,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
+import com.walpro.autobuilder.run.analysis.NegotiationResult;
+import com.walpro.autobuilder.run.analysis.ConfidenceLevel;
 @Slf4j
 @Component
 public class HeuristicNegotiator {

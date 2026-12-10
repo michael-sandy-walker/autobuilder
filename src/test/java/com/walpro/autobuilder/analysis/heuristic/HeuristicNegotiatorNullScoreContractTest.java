@@ -3,7 +3,7 @@ package com.walpro.autobuilder.analysis.heuristic;
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.analysis.heuristic.strategy.score.ScoreAdjustmentStrategy;
 import com.walpro.autobuilder.analysis.heuristic.strategy.score.WeightedAverageScoreAdjustmentStrategy;
-import com.walpro.autobuilder.analysis.heuristic.NegotiationResult;
+import com.walpro.autobuilder.run.analysis.NegotiationResult;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;

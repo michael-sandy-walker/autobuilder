@@ -12,6 +12,7 @@ import java.util.Optional;
 
 import com.walpro.autobuilder.platform.StateHolder;
 import com.walpro.autobuilder.platform.StateBucket;
+import com.walpro.autobuilder.run.checkpoint.CheckpointRecord;
 /**
  * T4-DQ slice 3 — the first consumer: back out of a bad path instead of dying on it.
  *
@@ -117,7 +118,7 @@ public class RewindPolicy {
         // T6-T: and no point whose tree fails more of the operator's suite than the tree now. Field52
         // run 1 went back from 4 failing to 6 -- the path was abandoned and its progress with it.
         boolean branching = branchExplorer != null;
-        com.walpro.autobuilder.build.TreeTestMeasure currentTree = rewindService.treeMeasureNow();
+        com.walpro.autobuilder.run.build.TreeTestMeasure currentTree = rewindService.treeMeasureNow();
         Optional<CheckpointRecord> target = branching
                 ? branchExplorer.nextUntriedForkPoint(currentTree)
                 : rewindService.lastMergedBefore(lastTargetCycleId != null ? lastTargetCycleId : atCycleId,

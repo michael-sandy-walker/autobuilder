@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
 import com.walpro.autobuilder.run.build.CandidateSuite;
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 /**
  * T6-T: a change that makes more of the operator's tests fail than the project as it is, is rejected and names
  * what it broke; a partial fix, or a trade, still lands. Invented coordinates; the shape is ladder-rows run

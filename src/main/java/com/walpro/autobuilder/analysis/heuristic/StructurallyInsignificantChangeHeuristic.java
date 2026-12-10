@@ -11,6 +11,7 @@ import com.walpro.autobuilder.platform.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 @Slf4j
 @Component
 @RequiredArgsConstructor

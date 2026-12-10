@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.interpretation;
 
 import com.walpro.autobuilder.agent.interpretation.InterpretationAgent;
-import com.walpro.autobuilder.agent.interpretation.model.InterpretationOutcome;
+import com.walpro.autobuilder.run.evaluation.InterpretationOutcome;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.ChannelRequest;
 import com.walpro.autobuilder.run.CycleContextData;

@@ -15,6 +15,7 @@ import java.util.Collections;
 import java.util.Collection;
 import java.util.List;
 
+import com.walpro.autobuilder.run.merge.MergeResult;
 @Slf4j
 @Service
 @RequiredArgsConstructor

@@ -67,12 +67,7 @@ class LayerDependencyTest {
             Map.entry("capability -> goal", 3),
             Map.entry("core -> observability", 3),
             Map.entry("goal -> core", 5),
-            Map.entry("graph -> agent", 4),
-            Map.entry("graph -> analysis", 2),
-            Map.entry("graph -> core", 5),
-            Map.entry("graph -> goal", 2),
-            Map.entry("protocol -> agent", 2),
-            Map.entry("protocol -> analysis", 1),
+            Map.entry("protocol -> agent", 1),
             Map.entry("protocol -> core", 4),
             Map.entry("protocol -> goal", 1));
 

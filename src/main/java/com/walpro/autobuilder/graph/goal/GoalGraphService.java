@@ -49,7 +49,7 @@ public interface GoalGraphService {
      * loop can still rewind with the database unavailable. Default no-op so non-Neo4j test
      * doubles need no change.
      */
-    default void recordStatusTransition(com.walpro.autobuilder.goal.GoalTransition transition) {
+    default void recordStatusTransition(com.walpro.autobuilder.run.goal.GoalTransition transition) {
         // no-op: the file log is authoritative
     }
 
@@ -72,7 +72,7 @@ public interface GoalGraphService {
      * not. Read only when the file yields nothing, so a lost log degrades to a slower answer rather
      * than to a fold that silently restores no goal state at all.
      */
-    default java.util.List<com.walpro.autobuilder.goal.GoalTransition> transitionsForLineage(
+    default java.util.List<com.walpro.autobuilder.run.goal.GoalTransition> transitionsForLineage(
             String lineageId, int limit) {
         return java.util.List.of();
     }

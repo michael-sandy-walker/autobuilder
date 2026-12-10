@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.graph.merge;
 
 import com.walpro.autobuilder.graph.util.GraphWeights;
-import com.walpro.autobuilder.agent.merge.model.MergeNode;
+import com.walpro.autobuilder.run.merge.MergeNode;
 import com.walpro.autobuilder.graph.core.Graph;
 import com.walpro.autobuilder.graph.core.GraphEdge;
 import com.walpro.autobuilder.graph.core.GraphNode;

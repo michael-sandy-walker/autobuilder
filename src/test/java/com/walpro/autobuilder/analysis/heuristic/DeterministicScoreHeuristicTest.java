@@ -17,6 +17,8 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.data.Offset.offset;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
+import com.walpro.autobuilder.run.analysis.ConfidenceLevel;
 class DeterministicScoreHeuristicTest {
 
     private final DeterministicScoreHeuristic heuristic = new DeterministicScoreHeuristic();

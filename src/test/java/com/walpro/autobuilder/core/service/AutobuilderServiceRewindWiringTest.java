@@ -247,7 +247,7 @@ class AutobuilderServiceRewindWiringTest {
 
     private com.walpro.autobuilder.core.checkpoint.CheckpointService standingAt(String cycleId) {
         var checkpoints = mock(com.walpro.autobuilder.core.checkpoint.CheckpointService.class);
-        var record = mock(com.walpro.autobuilder.core.checkpoint.CheckpointRecord.class);
+        var record = mock(com.walpro.autobuilder.run.checkpoint.CheckpointRecord.class);
         when(record.cycleId()).thenReturn(cycleId);
         when(checkpoints.standing()).thenReturn(java.util.Optional.of(record));
         ReflectionTestUtils.setField(service, "checkpointService", checkpoints);

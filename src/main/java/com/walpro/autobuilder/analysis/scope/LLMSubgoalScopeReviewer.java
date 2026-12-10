@@ -5,8 +5,8 @@ import com.walpro.autobuilder.port.ResponseParser;
 import com.walpro.autobuilder.port.ModelPort;
 
 import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
-import com.walpro.autobuilder.analysis.scope.ScopeAssessment;
-import com.walpro.autobuilder.analysis.scope.ScopeFit;
+import com.walpro.autobuilder.run.analysis.ScopeAssessment;
+import com.walpro.autobuilder.run.analysis.ScopeFit;
 import com.walpro.autobuilder.analysis.scope.SubgoalScopeReviewer;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.goal.GoalEntity;

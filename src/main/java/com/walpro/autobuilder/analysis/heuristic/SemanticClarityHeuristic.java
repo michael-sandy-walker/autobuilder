@@ -14,6 +14,7 @@ import com.walpro.autobuilder.run.CycleContextData;
 
 import lombok.extern.slf4j.Slf4j;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 /**
  * Rewards structural simplification: when deletions outweigh additions the codebase is
  * getting cleaner, and the score is nudged up modestly.

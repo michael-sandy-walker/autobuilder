@@ -200,7 +200,7 @@ public class MutationSnapshotService {
      */
     public record SnapshotState(String cycleId, boolean entryPointPresent, String buildResult,
                                 boolean merged, java.time.Instant recordedAt,
-                                com.walpro.autobuilder.build.TreeTestMeasure treeTests) {
+                                com.walpro.autobuilder.run.build.TreeTestMeasure treeTests) {
         public SnapshotState(String cycleId, boolean entryPointPresent, String buildResult,
                              boolean merged, java.time.Instant recordedAt) {
             this(cycleId, entryPointPresent, buildResult, merged, recordedAt, null);

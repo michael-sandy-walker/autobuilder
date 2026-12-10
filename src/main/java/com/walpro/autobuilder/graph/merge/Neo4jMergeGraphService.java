@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.graph.merge;
 
-import com.walpro.autobuilder.agent.merge.model.MergeNode;
+import com.walpro.autobuilder.run.merge.MergeNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.neo4j.core.Neo4jClient;

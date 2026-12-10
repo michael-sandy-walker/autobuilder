@@ -5,7 +5,7 @@ import com.walpro.autobuilder.graph.core.GraphActions;
 
 import org.springframework.stereotype.Component;
 
-import com.walpro.autobuilder.agent.interpretation.model.InterpretationOutcome;
+import com.walpro.autobuilder.run.evaluation.InterpretationOutcome;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 

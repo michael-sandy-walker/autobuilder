@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Map;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 /**
  * T1-GX: refuses a merge of a file both projects have that drops what the side its decision named as the base declared.
  *

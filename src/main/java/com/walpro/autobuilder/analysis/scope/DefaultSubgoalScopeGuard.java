@@ -13,6 +13,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import com.walpro.autobuilder.run.analysis.ScopeAssessment;
+import com.walpro.autobuilder.run.analysis.ScopeFit;
 /**
  * Prevents committing goal-progress drift when the produced diff is out-of-scope for the current subgoal.
  *

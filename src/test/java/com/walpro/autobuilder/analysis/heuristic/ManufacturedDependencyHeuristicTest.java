@@ -14,6 +14,8 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
+import com.walpro.autobuilder.run.analysis.ConfidenceLevel;
 /**
  * T2-DI pattern 5 regression tests — the run-5 (2026-07-02) shape: {@code BookServiceImpl}
  * (a @Service) manufactured its own {@code BookRepositoryImpl} (a @Repository) with {@code new}

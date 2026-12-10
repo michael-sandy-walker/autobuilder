@@ -232,7 +232,7 @@ public class Neo4jGoalGraphService implements GoalGraphService {
      * reads the file log, never this.
      */
     @Override
-    public void recordStatusTransition(com.walpro.autobuilder.goal.GoalTransition t) {
+    public void recordStatusTransition(com.walpro.autobuilder.run.goal.GoalTransition t) {
         if (t == null || t.goalId() == null) return;
         neo4jClient.query("""
                 MATCH (g:Goal {id: $goalId})
@@ -273,7 +273,7 @@ public class Neo4jGoalGraphService implements GoalGraphService {
     @HistoryRead(span = HistorySpan.LINEAGE, use = HistoryUse.BINDING,
             note = "Rebuilds the goal-transition log from the graph when the file is gone, and folds the transitions of the lineage a rewind was directed at. Filtered to the lineage the caller names.")
     @Override
-    public java.util.List<com.walpro.autobuilder.goal.GoalTransition> transitionsForLineage(
+    public java.util.List<com.walpro.autobuilder.run.goal.GoalTransition> transitionsForLineage(
             String lineageId, int limit) {
         if (lineageId == null || lineageId.isBlank()) return java.util.List.of();
         return neo4jClient.query("""
@@ -313,19 +313,19 @@ public class Neo4jGoalGraphService implements GoalGraphService {
                 .toList();
     }
 
-    private com.walpro.autobuilder.goal.GoalTransition toTransition(Object node) {
+    private com.walpro.autobuilder.run.goal.GoalTransition toTransition(Object node) {
         if (!(node instanceof Node t)) return null;
         try {
             String kind = t.containsKey("kind") ? t.get("kind").asString(null) : null;
             String at = t.containsKey("at") ? t.get("at").asString(null) : null;
-            return new com.walpro.autobuilder.goal.GoalTransition(
+            return new com.walpro.autobuilder.run.goal.GoalTransition(
                     t.containsKey("seq") ? t.get("seq").asLong(0L) : 0L,
                     t.containsKey("cycleId") ? t.get("cycleId").asString(null) : null,
                     t.get("goalId").asString(null),
                     t.containsKey("fromStatus") ? t.get("fromStatus").asString(null) : null,
                     t.containsKey("toStatus") ? t.get("toStatus").asString(null) : null,
-                    kind == null ? com.walpro.autobuilder.goal.GoalTransition.Kind.CHANGED
-                            : com.walpro.autobuilder.goal.GoalTransition.Kind.valueOf(kind),
+                    kind == null ? com.walpro.autobuilder.run.goal.GoalTransition.Kind.CHANGED
+                            : com.walpro.autobuilder.run.goal.GoalTransition.Kind.valueOf(kind),
                     t.containsKey("resolution") ? t.get("resolution").asString(null) : null,
                     at == null ? null : Instant.parse(at));
         } catch (Exception e) {

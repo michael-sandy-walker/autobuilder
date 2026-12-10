@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 /** T1-GX: the merge of a file both projects have keeps what the side its decision named as the base declared. */
 class ResolutionBaseHeuristicTest {
 

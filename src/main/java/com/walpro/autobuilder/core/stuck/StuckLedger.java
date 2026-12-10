@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.walpro.autobuilder.run.StuckObservation;
+import com.walpro.autobuilder.run.StuckPriors;
 /**
  * T4-DY slice B: the one home every stuck detector reports to, and its memory of what was asked.
  *

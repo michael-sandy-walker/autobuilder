@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.analysis.heuristic.strategy.score;
 
-import com.walpro.autobuilder.analysis.heuristic.HeuristicOpinion;
+import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import org.springframework.stereotype.Component;
 

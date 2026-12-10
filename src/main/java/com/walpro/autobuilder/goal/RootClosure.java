@@ -828,7 +828,7 @@ final class RootClosure {
      */
     private int reopenGivenUpBlockersTheSuiteMovedPast(List<GoalEntity> allSubgoals) {
         if (!planner.reopenWhenSuiteMoved || planner.suiteMeasure == null) return 0;
-        com.walpro.autobuilder.build.TreeTestMeasure now = planner.suiteMeasure.ofTree();
+        com.walpro.autobuilder.run.build.TreeTestMeasure now = planner.suiteMeasure.ofTree();
         if (now == null) return 0;
         int reopened = 0;
         for (GoalEntity sg : allSubgoals) {
@@ -836,8 +836,8 @@ final class RootClosure {
             Object compiles = sg.getMetadata().get(GoalPlannerService.SUITE_AT_GIVE_UP_COMPILES);
             Object failing = sg.getMetadata().get(GoalPlannerService.SUITE_AT_GIVE_UP_FAILING);
             if (!(compiles instanceof Boolean c) || !(failing instanceof Number f)) continue;
-            com.walpro.autobuilder.build.TreeTestMeasure atGiveUp =
-                    new com.walpro.autobuilder.build.TreeTestMeasure(c, f.intValue());
+            com.walpro.autobuilder.run.build.TreeTestMeasure atGiveUp =
+                    new com.walpro.autobuilder.run.build.TreeTestMeasure(c, f.intValue());
             if (!atGiveUp.worseThan(now)) continue;
             if (planner.getGoalMetadataInt(sg, GoalPlannerService.SUITE_MOVED_REOPENS) >= 1) continue;
             if (checkSubgoalClosure(sg).passes()) continue;

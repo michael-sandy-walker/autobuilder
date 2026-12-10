@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.build;
+package com.walpro.autobuilder.run.build;
 
 import java.util.Comparator;
 import java.util.List;

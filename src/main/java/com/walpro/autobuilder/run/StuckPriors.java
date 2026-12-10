@@ -1,4 +1,4 @@
-package com.walpro.autobuilder.core.stuck;
+package com.walpro.autobuilder.run;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

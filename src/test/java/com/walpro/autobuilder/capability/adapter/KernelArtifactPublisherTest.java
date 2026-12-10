@@ -180,7 +180,6 @@ class KernelArtifactPublisherTest {
                 org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.CycleExecutor.class),
                 org.mockito.Mockito.mock(com.walpro.autobuilder.core.persistence.CyclePersistenceService.class),
                 org.mockito.Mockito.mock(com.walpro.autobuilder.core.service.CycleLoggingService.class),
-                org.mockito.Mockito.mock(com.walpro.autobuilder.memory.sms.SmsCycleIngestor.class),
                 goals,
                 org.mockito.Mockito.mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class),
                 org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class),

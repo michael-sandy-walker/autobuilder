@@ -285,7 +285,6 @@ class ProjectLauncherTest {
                 mock(com.walpro.autobuilder.core.lifecycle.CycleExecutor.class),
                 mock(com.walpro.autobuilder.core.persistence.CyclePersistenceService.class),
                 mock(com.walpro.autobuilder.core.service.CycleLoggingService.class),
-                mock(com.walpro.autobuilder.memory.sms.SmsCycleIngestor.class),
                 mock(com.walpro.autobuilder.goal.GoalPlannerService.class),
                 mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class),
                 mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class),

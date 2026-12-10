@@ -81,7 +81,7 @@ Context: reviewed 2026-11-20 after T5-BZ's divergence measurement; the divergenc
 
 ## Concern: recombination / divergence leftovers
 
-Classes: `EvolutionOutcome` -- `src/main/java/com/walpro/autobuilder/agent/evolution/model/EvolutionOutcome.java`; `EvolutionActionRegistrar` -- `src/main/java/com/walpro/autobuilder/graph/evolution/EvolutionActionRegistrar.java`; `CycleContextData` -- `src/main/java/com/walpro/autobuilder/core/lifecycle/CycleContextData.java`; `ContextLineageTracker` -- `src/main/java/com/walpro/autobuilder/core/lifecycle/ContextLineageTracker.java`; `SmsCycleIngestor` -- `src/main/java/com/walpro/autobuilder/memory/sms/SmsCycleIngestor.java`; `EvolutionAgent` -- `src/main/java/com/walpro/autobuilder/agent/evolution/EvolutionAgent.java`; `EvolutionProtocolContract` -- `src/main/java/com/walpro/autobuilder/protocol/evolution/EvolutionProtocolContract.java`
+Classes: `EvolutionOutcome` -- `src/main/java/com/walpro/autobuilder/agent/evolution/model/EvolutionOutcome.java`; `EvolutionActionRegistrar` -- `src/main/java/com/walpro/autobuilder/graph/evolution/EvolutionActionRegistrar.java`; `CycleContextData` -- `src/main/java/com/walpro/autobuilder/core/lifecycle/CycleContextData.java`; `ContextLineageTracker` -- `src/main/java/com/walpro/autobuilder/core/lifecycle/ContextLineageTracker.java`; `EvolutionAgent` -- `src/main/java/com/walpro/autobuilder/agent/evolution/EvolutionAgent.java`; `EvolutionProtocolContract` -- `src/main/java/com/walpro/autobuilder/protocol/evolution/EvolutionProtocolContract.java`
 
 Context: moved here 2026-11-21 when T5-BZ was deferred ("not the best idea to change so much within
 the core without having proven a clear benefit"). These change no behaviour; the divergence
@@ -93,7 +93,7 @@ mechanism itself (switch, ten request sites, texts) stays as it is -- see T5-BZ'
   contract's `divergent`. Suggested: delete the field and the label (check the graph's existing
   `RECOMBINATION` actions are not queried anywhere first).
 - 2026-11-21 -- `CycleContextData.lastRecombinationFingerprint` is never set anywhere: carried
-  forward by `ContextLineageTracker` and ingested always-null by `SmsCycleIngestor`.
+  forward by `ContextLineageTracker` (it was also ingested, always null, by the semantic-memory ingestor, removed 2026-12-10).
   `recombinationSourceCycleName` is written by `ContextLineageTracker` and read only by itself, to
   carry it forward. Suggested: delete both.
 - 2026-11-21 -- `EvolutionProtocolContract.getUserPrompt` has five overloads; production calls only

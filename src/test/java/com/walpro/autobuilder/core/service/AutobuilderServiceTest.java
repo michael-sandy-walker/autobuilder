@@ -18,7 +18,6 @@ import com.walpro.autobuilder.core.lifecycle.CycleExecutor;
 import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
-import com.walpro.autobuilder.memory.sms.SmsCycleIngestor;
 import com.walpro.autobuilder.agent.evaluation.model.EvaluationOutcome;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
@@ -70,8 +69,6 @@ class AutobuilderServiceTest {
     @Mock
     private CycleLoggingService cycleLoggingService;
 
-    @Mock
-    private SmsCycleIngestor smsCycleIngestor;
 
     @Mock
     private GoalPlannerService goalPlannerService;

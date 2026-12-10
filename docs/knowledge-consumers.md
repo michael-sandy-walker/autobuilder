@@ -64,10 +64,12 @@ None records which revision of the tree it read.
 `LogInvestigator` reads the current project files and the run's logs; an answer does not say which revision or run
 it read (refactoring-plan slice 19).
 
-## 5. Semantic memory
+## 5. Semantic memory (removed 2026-12-10)
 
-`SmsCycleIngestor` writes each cycle (episodes, artifacts, interpretations, relations) into the semantic graph store.
-**Nothing in the loop or the Observatory reads it.** Its one reader ticket, T5-C, was closed as subsumed on
+`SmsCycleIngestor` wrote each cycle (episodes, artifacts, interpretations, relations) into the semantic graph store,
+and **nothing in the loop or the Observatory read it.** Removed with everything it touched (the ingestor, its
+configuration and graph-store beans, the `semantic-memory-substrate` dependency, its setting) at the user's word;
+nodes it wrote stay in Neo4j as history. Its one reader ticket, T5-C, was closed as subsumed on
 2026-09-30 (the graph's evaluation records already answer it); T6-J once measured its synchronous ingest at about 78%
 of a run's wall clock.
 

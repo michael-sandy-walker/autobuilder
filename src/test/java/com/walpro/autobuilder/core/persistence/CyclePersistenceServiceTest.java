@@ -48,7 +48,7 @@ class CyclePersistenceServiceTest {
     @Test
     void persistSnapshot_whenEvolutionRan_setsMutationPathOnReturnedContext() throws IOException {
         // Even without calling writeMutationMeta, the returned context must carry mutationPath
-        // so downstream consumers (e.g. SmsCycleIngestor) can reference the folder.
+        // so downstream consumers (the checkpoint's mutation record) can reference the folder.
         CycleContextData input = ctx("cycle-42", true);
         when(mutationSnapshotService.writeSnapshot(any()))
                 .thenAnswer(inv -> inv.getArgument(0, CycleContextData.class));

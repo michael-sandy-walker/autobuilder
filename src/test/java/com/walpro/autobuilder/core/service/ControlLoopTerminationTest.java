@@ -12,7 +12,6 @@ import com.walpro.autobuilder.core.lifecycle.SeedCoordinator;
 import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
-import com.walpro.autobuilder.memory.sms.SmsCycleIngestor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
@@ -38,7 +37,6 @@ class ControlLoopTerminationTest {
     @Mock private CycleExecutor cycleExecutor;
     @Mock private CyclePersistenceService cyclePersistenceService;
     @Mock private CycleLoggingService cycleLoggingService;
-    @Mock private SmsCycleIngestor smsCycleIngestor;
     @Mock private GoalPlannerService goalPlannerService;
     @Mock private LlmCircuitBreaker llmCircuitBreaker;
     @Mock private com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker rootConvergenceTracker;
@@ -56,7 +54,6 @@ class ControlLoopTerminationTest {
                 cycleExecutor,
                 cyclePersistenceService,
                 cycleLoggingService,
-                smsCycleIngestor,
                 goalPlannerService,
                 llmCircuitBreaker,
                 rootConvergenceTracker,
@@ -87,7 +84,7 @@ class ControlLoopTerminationTest {
         service.runAutobuilderCycle();
 
         // Hard invariant: no more work after goal fulfilled
-        verifyNoInteractions(contextCoordinator, cycleExecutor, cyclePersistenceService, cycleLoggingService, smsCycleIngestor);
+        verifyNoInteractions(contextCoordinator, cycleExecutor, cyclePersistenceService, cycleLoggingService);
 
         // Context remains unchanged
         assertThat(service.getContext()).isPresent();
@@ -150,7 +147,7 @@ class ControlLoopTerminationTest {
 
         service.runAutobuilderCycle();
 
-        verifyNoInteractions(contextCoordinator, cycleExecutor, cyclePersistenceService, cycleLoggingService, smsCycleIngestor);
+        verifyNoInteractions(contextCoordinator, cycleExecutor, cyclePersistenceService, cycleLoggingService);
     }
 
     @Test
@@ -280,7 +277,7 @@ class ControlLoopTerminationTest {
         service.runAutobuilderCycle();
 
         verify(contextCoordinator).prepareRuntimeContext(any());
-        verifyNoInteractions(cycleExecutor, cyclePersistenceService, cycleLoggingService, smsCycleIngestor);
+        verifyNoInteractions(cycleExecutor, cyclePersistenceService, cycleLoggingService);
     }
 
     @Test
@@ -299,12 +296,11 @@ class ControlLoopTerminationTest {
 
         service.runAutobuilderCycle();
 
-        InOrder inOrder = inOrder(contextCoordinator, cycleExecutor, cyclePersistenceService, cycleLoggingService, smsCycleIngestor);
+        InOrder inOrder = inOrder(contextCoordinator, cycleExecutor, cyclePersistenceService, cycleLoggingService);
         inOrder.verify(contextCoordinator).prepareRuntimeContext(any());
         inOrder.verify(cycleExecutor).runCycle(prepared);
         inOrder.verify(cyclePersistenceService).persistSnapshot(executed);
         inOrder.verify(cycleLoggingService).logCycleSummary(persisted);
-        inOrder.verify(smsCycleIngestor).ingestCycle(persisted);
 
         assertThat(service.getContext()).isPresent();
         assertThat(service.getContext().get()).isSameAs(persisted);
@@ -320,7 +316,7 @@ class ControlLoopTerminationTest {
 
         service.runAutobuilderCycle();
 
-        verifyNoInteractions(contextCoordinator, cycleExecutor, cyclePersistenceService, cycleLoggingService, smsCycleIngestor);
+        verifyNoInteractions(contextCoordinator, cycleExecutor, cyclePersistenceService, cycleLoggingService);
 
         assertThat(service.getContext()).isPresent();
         assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(service.getContext().get())).isTrue();

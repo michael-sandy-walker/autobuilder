@@ -28,7 +28,7 @@ public class CyclePersistenceService {
             // evaluation-only cycles — MutationApplier is only called when evolution runs.
             //
             // If evolution ran this cycle, set mutationPath on the returned context so downstream
-            // consumers (e.g. SmsCycleIngestor) can reference the correct folder path.
+            // consumers (the checkpoint's mutation record) can reference the correct folder path.
             CycleContextData updated = context;
             if (context.evolutionRanThisCycle()) {
                 String mutationPath = "mutations/" + context.cycleName();

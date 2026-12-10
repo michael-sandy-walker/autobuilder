@@ -43,8 +43,7 @@ class AutobuilderServiceQueuedRewindTest {
     @BeforeEach
     void setUp() {
         tracker = mock(RootConvergenceTracker.class);
-        service = new AutobuilderService(null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null);
+        service = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         ReflectionTestUtils.setField(service, "rootConvergenceTracker", tracker);
         rewinds = mock(RewindService.class);
         service.setRewindService(rewinds);

@@ -7,7 +7,7 @@ default in the code, and the value `application.yml` sets when it sets one (prof
 What a key does is the first sentence of the comment on the field that reads it, so it is written once, in
 the code.
 
-136 keys.
+135 keys.
 
 ## `autobuilder.bootstrap`
 
@@ -147,12 +147,6 @@ the code.
 | Key | What it does | Default in code | application.yml | Read by |
 |---|---|---|---|---|
 | `autobuilder.log-consultation.enabled` | Whether an agent retrying rejected work is offered one question about the run's log and the project's files as they are now (T4-EE). | `true` | `true` | `LogConsultation` |
-
-## `autobuilder.memory`
-
-| Key | What it does | Default in code | application.yml | Read by |
-|---|---|---|---|---|
-| `autobuilder.memory.sms.async` | Whether each cycle is written to the graph's memory on a background thread instead of inside the cycle. | `true` |  | `SmsCycleIngestor` |
 
 ## `autobuilder.parser`
 

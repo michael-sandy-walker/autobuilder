@@ -15,7 +15,6 @@ import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.lifecycle.*;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshot;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
-import com.walpro.autobuilder.memory.sms.SmsCycleIngestor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -64,7 +63,6 @@ public class AutobuilderService implements CheckpointableState {
     private int cyclesSincePreserve;
     private final CyclePersistenceService cyclePersistenceService;
     private final CycleLoggingService cycleLoggingService;
-    private final SmsCycleIngestor smsCycleIngestor;
     private final GoalPlannerService goalPlannerService;
 
     @Setter
@@ -1768,8 +1766,6 @@ public class AutobuilderService implements CheckpointableState {
         }
 
         cycleLoggingService.logCycleSummary(context);
-
-        smsCycleIngestor.ingestCycle(context);
 
         log.info("Cycle {} complete. Result: {}, Merged: {}", context.cycleName(), context.cycleResultState(), context.merged());
 

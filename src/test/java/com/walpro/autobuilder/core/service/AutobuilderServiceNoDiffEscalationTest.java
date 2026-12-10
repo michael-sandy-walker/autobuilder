@@ -40,8 +40,7 @@ class AutobuilderServiceNoDiffEscalationTest {
 
     @BeforeEach
     void setUp() {
-        service = new AutobuilderService(null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null);
+        service = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         injector = mock(BlockerSubgoalInjector.class);
         when(injector.injectNoDiffDisagreementRedirection(any(), anyInt(), any()))
                 .thenReturn(BlockerSubgoalInjector.StructuralDefectEscalation.injected("goal-new"));
@@ -181,8 +180,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     // in 967 recorded cycles — so the field cannot cover it either. These drive the branch.
 
     private AutobuilderService serviceWithPlanner(GoalPlannerService planner) {
-        AutobuilderService s = new AutobuilderService(null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null);
+        AutobuilderService s = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         ReflectionTestUtils.setField(s, "goalPlannerService", planner);
         s.setBlockerSubgoalInjector(injector);
         return s;

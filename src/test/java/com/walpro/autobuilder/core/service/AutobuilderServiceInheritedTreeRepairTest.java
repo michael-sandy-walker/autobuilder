@@ -101,8 +101,7 @@ class AutobuilderServiceInheritedTreeRepairTest {
 
     /** The service with only the collaborators this path touches; the constructor takes sixteen. */
     private AutobuilderService serviceWith(FileService fileService, StagedLineageRepair repair) {
-        AutobuilderService service = new AutobuilderService(null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null);
+        AutobuilderService service = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         ReflectionTestUtils.setField(service, "fileService", fileService);
         service.setStagedLineageRepair(repair);
         return service;

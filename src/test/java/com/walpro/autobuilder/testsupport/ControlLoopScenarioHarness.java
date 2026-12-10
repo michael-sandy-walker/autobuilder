@@ -23,7 +23,6 @@ import com.walpro.autobuilder.goal.GoalStatus;
 import com.walpro.autobuilder.goal.GoalType;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
-import com.walpro.autobuilder.memory.sms.SmsCycleIngestor;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.lang.reflect.Field;
@@ -115,7 +114,6 @@ public final class ControlLoopScenarioHarness {
                 cycleExecutor,
                 cyclePersistenceService,
                 mock(CycleLoggingService.class),
-                mock(SmsCycleIngestor.class),
                 goalPlannerService,
                 mock(LlmCircuitBreaker.class),
                 rootConvergenceTracker,

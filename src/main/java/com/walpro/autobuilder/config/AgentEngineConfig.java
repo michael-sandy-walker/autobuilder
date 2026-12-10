@@ -3,7 +3,7 @@ package com.walpro.autobuilder.config;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
 import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 import com.walpro.autobuilder.core.engine.DeliberationExecutionGate;
-import com.walpro.autobuilder.core.engine.ExecutionAgent;
+import com.walpro.autobuilder.run.ExecutionAgent;
 import com.walpro.autobuilder.core.engine.ExecutionEligibilityExplainer;
 import com.walpro.autobuilder.core.engine.ExecutionEngine;
 import com.walpro.autobuilder.core.engine.ExecutionStrategy;

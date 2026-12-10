@@ -46,7 +46,7 @@ class GoalEntityMappingTest {
         m.put(com.walpro.autobuilder.run.build.BlockerTypes.BOOT_CLAIM_KEY, "criterion");
         m.put(com.walpro.autobuilder.run.build.BlockerTypes.BOOT_CLAIM_CRITERIA_KEY, java.util.List.of("GET /loans returns 200"));
         m.put(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY, "BUILD_FIX");
-        m.put(com.walpro.autobuilder.core.merge.IntentCheck.WORK_ITEM_KEY, "true");
+        m.put(com.walpro.autobuilder.goal.IntentCheck.WORK_ITEM_KEY, "true");
         m.put(SubsumptionReason.METADATA_KEY, "COVERED");
         m.put(GoalPlannerService.LET_GO_KEY, Boolean.TRUE);
 

@@ -16,6 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import com.walpro.autobuilder.run.goal.SeedRequirements;
+import com.walpro.autobuilder.run.goal.SeedObligationsFile;
 /**
  * T4-CQ: writes {@link SeedObligationsFile} for a root goal that has none, with each line already
  * carrying its {@code rule:} or {@code gate: tests} marker.

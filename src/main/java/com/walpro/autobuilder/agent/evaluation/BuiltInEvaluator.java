@@ -3,8 +3,8 @@ package com.walpro.autobuilder.agent.evaluation;
 import com.walpro.autobuilder.port.ModelPort;
 
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
-import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
-import com.walpro.autobuilder.agent.shared.LLMResponseResult;
+import com.walpro.autobuilder.protocol.LLMAgentProtocolInvoker;
+import com.walpro.autobuilder.protocol.LLMResponseResult;
 import com.walpro.autobuilder.capability.api.EvaluationCapability;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor;

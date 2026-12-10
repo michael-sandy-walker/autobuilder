@@ -17,8 +17,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
-import com.walpro.autobuilder.agent.shared.LLMResponseResult;
-import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
+import com.walpro.autobuilder.protocol.LLMResponseResult;
+import com.walpro.autobuilder.protocol.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.run.CycleContextData;

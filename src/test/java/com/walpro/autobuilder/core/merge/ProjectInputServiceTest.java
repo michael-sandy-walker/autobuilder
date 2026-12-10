@@ -33,6 +33,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.goal.IntentUse;
+import com.walpro.autobuilder.goal.InputComparison;
 /** T4-EC slice 4: one project brought into a finished one, as one operation on its live state. */
 class ProjectInputServiceTest {
 
@@ -65,7 +67,7 @@ class ProjectInputServiceTest {
         write(brought.resolve("output/src/main/java/org/knot/Knot.java"), "package org.knot;\npublic class Knot { }\n");
         write(brought.resolve("output/src/test/java/org/knot/KnotTest.java"), "package org.knot;\nclass KnotTest { }\n");
         write(brought.resolve("bootstrap/seed.txt"), "Tie knots.");
-        write(brought.resolve("bootstrap/seed.obligations.txt"), com.walpro.autobuilder.goal.SeedObligationsFile.render("Tie knots.",
+        write(brought.resolve("bootstrap/seed.obligations.txt"), com.walpro.autobuilder.run.goal.SeedObligationsFile.render("Tie knots.",
                 List.of("A knot holds.", "gate: tests The suite passes.")));
         write(brought.resolve("meta/GoalStack.json"), """
                 {"goalTree": {"id": "root-k", "description": "Tie knots", "type": "GOAL", "status": "COMPLETED",
@@ -335,8 +337,8 @@ class ProjectInputServiceTest {
     }
 
     private void seedLine() throws IOException {
-        files.writeFile(com.walpro.autobuilder.goal.SeedObligationsFile.PATH,
-                com.walpro.autobuilder.goal.SeedObligationsFile.render(SEED, List.of("A coil has at most 3 turns.")));
+        files.writeFile(com.walpro.autobuilder.run.goal.SeedObligationsFile.PATH,
+                com.walpro.autobuilder.run.goal.SeedObligationsFile.render(SEED, List.of("A coil has at most 3 turns.")));
     }
 
     private static final InputComparison.Difference TURNS = new InputComparison.Difference("the turn limit", "at most 3 turns", "at most 9 turns");
@@ -508,7 +510,7 @@ class ProjectInputServiceTest {
             for (int n = 0; n < asked.size(); n++) out.put(n + 1, !asked.get(n).equals("Knot is final"));
             return out;
         });
-        write(brought.resolve("bootstrap/seed.obligations.txt"), com.walpro.autobuilder.goal.SeedObligationsFile.render("Tie knots.",
+        write(brought.resolve("bootstrap/seed.obligations.txt"), com.walpro.autobuilder.run.goal.SeedObligationsFile.render("Tie knots.",
                 List.of("A knot holds.", "Knot is final")));
 
         ProjectInputService.Report r = bring();
@@ -580,7 +582,7 @@ class ProjectInputServiceTest {
     @SuppressWarnings("unchecked")
     void aDecisionForTheReceivingProject_retiresTheInputsLinesForTheRuleItRejected() throws IOException {
         seedLine();
-        write(brought.resolve("bootstrap/seed.obligations.txt"), com.walpro.autobuilder.goal.SeedObligationsFile.render("Tie knots.",
+        write(brought.resolve("bootstrap/seed.obligations.txt"), com.walpro.autobuilder.run.goal.SeedObligationsFile.render("Tie knots.",
                 List.of("A knot holds.", "A coil may have 9 turns.")));
         differs(TURNS, false);
         org.mockito.ArgumentCaptor<List<String>> asked = org.mockito.ArgumentCaptor.forClass(List.class);
@@ -604,7 +606,7 @@ class ProjectInputServiceTest {
     @SuppressWarnings("unchecked")
     void anOwnResolution_retiresTheInputsLinesItDoesNotKeep_butNeverAnotherDecisionsLine() throws IOException {
         seedLine();
-        write(brought.resolve("bootstrap/seed.obligations.txt"), com.walpro.autobuilder.goal.SeedObligationsFile.render("Tie knots.",
+        write(brought.resolve("bootstrap/seed.obligations.txt"), com.walpro.autobuilder.run.goal.SeedObligationsFile.render("Tie knots.",
                 List.of("A knot holds.", "A coil may have 9 turns.")));
         InputComparison.Difference colour = new InputComparison.Difference("the rope colour", "red", "blue");
         when(comparison.sameConcept(anyString(), any(), anyString())).thenReturn(List.of("Coil"));
@@ -710,7 +712,7 @@ class ProjectInputServiceTest {
             for (int n = 0; n < asked.size(); n++) out.put(n + 1, !asked.get(n).equals("Knot is final"));
             return out;
         });
-        write(brought.resolve("bootstrap/seed.obligations.txt"), com.walpro.autobuilder.goal.SeedObligationsFile.render("Tie knots.",
+        write(brought.resolve("bootstrap/seed.obligations.txt"), com.walpro.autobuilder.run.goal.SeedObligationsFile.render("Tie knots.",
                 List.of("A knot holds.", "Knot is final")));
         ProjectInputService.Report r = bring();
 

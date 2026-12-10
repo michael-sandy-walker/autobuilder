@@ -288,7 +288,7 @@ public class CycleContextCoordinator {
     private com.walpro.autobuilder.build.ExercisableCriterionQuery exercisableCriterionQuery;
 
     /** T2-EX: last reported counts, so a steady plan does not repeat the same line every cycle. */
-    private com.walpro.autobuilder.observability.CriteriaExecutabilityReadout.Counts lastExecutability;
+    private com.walpro.autobuilder.core.lifecycle.CriteriaExecutabilityReadout.Counts lastExecutability;
 
     /**
      * T2-EX: reports what share of the run's acceptance criteria can be turned into a request at
@@ -296,7 +296,7 @@ public class CycleContextCoordinator {
      * to say and a per-cycle repeat would bury it.
      */
     private void reportCriteriaExecutability() {
-        var counts = com.walpro.autobuilder.observability.CriteriaExecutabilityReadout
+        var counts = com.walpro.autobuilder.core.lifecycle.CriteriaExecutabilityReadout
                 .over(goalPlannerService.getAllGoals(), exercisableCriterionQuery,
                         goalPlannerService.specification());
         if (counts.isEmpty() || counts.equals(lastExecutability)) return;

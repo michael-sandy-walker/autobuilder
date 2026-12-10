@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.service.merge;
 
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
+import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.model.MergeTrace;
 import org.junit.jupiter.api.BeforeEach;
@@ -323,7 +323,7 @@ class CycleMergeTrackerTest {
     @Test
     void getMergedCycles_returnsEmptyList_whenMergeTraceNull() {
         CycleMergeTracker tracker = new CycleMergeTracker(mock(com.walpro.autobuilder.platform.FileService.class),
-                mock(com.walpro.autobuilder.core.persistence.MutationSnapshotService.class));
+                mock(com.walpro.autobuilder.build.MutationSnapshotService.class));
 
         CycleContextData context = CycleContextData.builder()
                 .cycleName("cycle-x")
@@ -336,7 +336,7 @@ class CycleMergeTrackerTest {
     @Test
     void getMergedCycles_returnsMergedCycles_whenMergeTracePresent() {
         CycleMergeTracker tracker = new CycleMergeTracker(mock(com.walpro.autobuilder.platform.FileService.class),
-                mock(com.walpro.autobuilder.core.persistence.MutationSnapshotService.class));
+                mock(com.walpro.autobuilder.build.MutationSnapshotService.class));
 
         List<String> mergedCycles = new ArrayList<>(List.of("c1", "c2"));
 

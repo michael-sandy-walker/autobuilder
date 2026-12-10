@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.agent.merge;
 
 import com.walpro.autobuilder.run.merge.FileVariant;
-import com.walpro.autobuilder.agent.merge.model.MergeOutcome;
+import com.walpro.autobuilder.run.merge.MergeOutcome;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.MergeCapability;
 import com.walpro.autobuilder.client.LLMClient;

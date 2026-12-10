@@ -6,6 +6,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.goal.SeedRequirements;
+import com.walpro.autobuilder.run.goal.SeedObligationsFile;
 /**
  * T4-CQ: a written obligation marked as a RULE guides the work but never blocks completion.
  * Invented wording; the shape is the first adopted project's seed.

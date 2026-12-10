@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
+import com.walpro.autobuilder.goal.InputComparison;
 /**
  * T4-EY step 2: the pair check replayed on a recorded landing, by the one code path ({@link ProjectInputService#pairsOf}
  * and {@link ProjectInputService#check}) with the run's model settings (local model, reasoning none; the screening

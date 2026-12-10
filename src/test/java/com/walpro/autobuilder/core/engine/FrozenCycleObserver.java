@@ -34,6 +34,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.withSettings;
 
 import com.walpro.autobuilder.run.goal.GoalKind;
+import com.walpro.autobuilder.run.ExecutionAgent;
 /**
  * T4-J Phase 3: frozen-cycle decision observer (T4-J Phase 3).
  *

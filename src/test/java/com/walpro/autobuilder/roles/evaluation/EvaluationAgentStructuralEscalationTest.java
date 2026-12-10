@@ -13,7 +13,7 @@ import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.build.CompileProbeService;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
+import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.graph.evaluation.EvaluationActionRegistrar;
 import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;

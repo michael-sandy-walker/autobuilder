@@ -2,7 +2,7 @@ package com.walpro.autobuilder.capability.adapter;
 
 import com.walpro.autobuilder.capability.api.Capability;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
-import com.walpro.autobuilder.core.engine.ExecutionAgent;
+import com.walpro.autobuilder.run.ExecutionAgent;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityContract;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor;

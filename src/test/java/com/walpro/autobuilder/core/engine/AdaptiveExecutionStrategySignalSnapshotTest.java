@@ -18,6 +18,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.ExecutionAgent;
 /**
  * T4-BO: the engine must emit a raw signal-presence snapshot ({@code signalSnapshot}) at the
  * SAME point it already emits {@code agentFitnessRanked} — before any agent in the fitness pass

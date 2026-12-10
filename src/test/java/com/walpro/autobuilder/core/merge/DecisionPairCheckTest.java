@@ -18,6 +18,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.goal.InputComparison;
 /**
  * T4-EY step 2: two decisions are checked against each other before an import is kept. Recorded case: the gradient
  * landing decided "Remove the menu bar entirely" and "paused and resumed via menu items" at once, and nothing said so.

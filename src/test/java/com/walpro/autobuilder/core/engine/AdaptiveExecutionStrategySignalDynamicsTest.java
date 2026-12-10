@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.ExecutionAgent;
 /**
  * T4-BZ-4: participation-window dynamics, numerically 1:1 with the stored-signal
  * reinforce/attenuate they replaced — progress re-grants the executed role's window

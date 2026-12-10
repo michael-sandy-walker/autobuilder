@@ -23,6 +23,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.goal.InputComparison;
 /**
  * T4-EG slice 4: a kept import's goals join the project's one tree. Structure first, the model only for what structure
  * leaves open; no second root; what the merged code already meets stays quiet.

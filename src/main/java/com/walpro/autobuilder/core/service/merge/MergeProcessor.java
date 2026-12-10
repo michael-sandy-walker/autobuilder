@@ -5,7 +5,7 @@ import com.walpro.autobuilder.graph.merge.MergeGraphFacade;
 import com.walpro.autobuilder.graph.merge.MergeGraphService;
 import com.walpro.autobuilder.run.merge.FileVariant;
 import com.walpro.autobuilder.run.merge.MergeNode;
-import com.walpro.autobuilder.agent.merge.model.MergeOutcome;
+import com.walpro.autobuilder.run.merge.MergeOutcome;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.util.HashingUtils;
 

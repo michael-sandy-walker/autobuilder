@@ -9,7 +9,7 @@ import java.util.Map;
 
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.mutation.BlockerExtractor;
+import com.walpro.autobuilder.build.BlockerExtractor;
 import com.walpro.autobuilder.run.build.ClassifiedDiagnostic;
 import com.walpro.autobuilder.run.build.CompileAuthorErrors;
 

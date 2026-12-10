@@ -11,7 +11,7 @@ import com.walpro.autobuilder.analysis.problem.GoalCompletionDecider;
 import com.walpro.autobuilder.analysis.scope.SubgoalScopeGuard;
 import com.walpro.autobuilder.core.engine.ExecutionEngine;
 import com.walpro.autobuilder.core.interpretation.InterpretationService;
-import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
+import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.goal.AttemptIds;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
@@ -96,7 +96,7 @@ public class CycleExecutor implements CheckpointableState {
      *  above: {@code CycleExecutorGoalLoopTest} constructs this class manually. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.observability.SignalLifetimeTracker signalLifetimeTracker;
+    private com.walpro.autobuilder.core.lifecycle.SignalLifetimeTracker signalLifetimeTracker;
 
     /** T4-BZ-3 Q-b: optional — verified early expiry of MISSING_SYMBOL requests reads the
      *  declaration scan; without it (manual test constructions) horizons alone govern expiry. */

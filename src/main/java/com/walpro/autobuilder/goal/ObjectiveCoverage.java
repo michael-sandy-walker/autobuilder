@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.goal.SeedRequirements;
 /**
  * T4-CQ: does a split of a specification into obligations still carry the specification's own
  * OBJECTIVE?

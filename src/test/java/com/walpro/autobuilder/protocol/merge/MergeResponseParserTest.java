@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.protocol.merge;
 
-import com.walpro.autobuilder.agent.merge.model.MergeOutcome;
+import com.walpro.autobuilder.run.merge.MergeOutcome;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

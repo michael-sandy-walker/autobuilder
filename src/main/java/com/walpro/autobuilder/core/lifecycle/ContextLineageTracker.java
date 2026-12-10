@@ -291,7 +291,7 @@ public class ContextLineageTracker {
         if (token != null) return kind + "|" + token;
         String line = com.walpro.autobuilder.build.BuildStderrLines.pickBestSingleLine(stderr);
         if (line == null || line.isBlank()) return null;
-        return kind + "|" + com.walpro.autobuilder.core.mutation.BlockerExtractor.normaliseShape(line);
+        return kind + "|" + com.walpro.autobuilder.build.BlockerExtractor.normaliseShape(line);
     }
 
     private static String rollbackKey(com.walpro.autobuilder.run.merge.RolledBackReport rb) {

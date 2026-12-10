@@ -8,7 +8,7 @@ import com.walpro.autobuilder.analysis.scope.SubgoalScopeGuard;
 import com.walpro.autobuilder.core.engine.ExecutionEngine;
 import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 import com.walpro.autobuilder.core.interpretation.InterpretationService;
-import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
+import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.goal.AttemptIds;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;

@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.checkpoint;
 
 import com.walpro.autobuilder.run.CycleContextData;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
+import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalTransitionLog;

@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.protocol.merge;
 
-import com.walpro.autobuilder.agent.merge.model.MergeOutcome;
+import com.walpro.autobuilder.run.merge.MergeOutcome;
 
 public class MergeResponseParser implements com.walpro.autobuilder.port.ResponseParser<MergeOutcome> {
 

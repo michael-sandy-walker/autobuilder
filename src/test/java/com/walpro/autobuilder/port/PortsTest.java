@@ -3,7 +3,7 @@ package com.walpro.autobuilder.port;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.run.evolution.FileMutation;
-import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
+import com.walpro.autobuilder.protocol.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.build.CompileProbeService;

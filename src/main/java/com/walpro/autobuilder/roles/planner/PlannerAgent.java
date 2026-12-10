@@ -5,7 +5,7 @@ import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 
 import com.walpro.autobuilder.run.evolution.PlannerOutcome;
-import com.walpro.autobuilder.core.engine.ExecutionAgent;
+import com.walpro.autobuilder.run.ExecutionAgent;
 import com.walpro.autobuilder.build.SymbolGroundingService;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.ChannelRequest;

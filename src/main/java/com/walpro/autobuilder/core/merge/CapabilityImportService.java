@@ -8,7 +8,7 @@ import com.walpro.autobuilder.core.merge.CapabilityCut.Capability;
 import com.walpro.autobuilder.core.merge.CapabilityCut.Choice;
 import com.walpro.autobuilder.core.merge.CapabilityCut.Mode;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.SeedRequirements;
+import com.walpro.autobuilder.run.goal.SeedRequirements;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.FileSystemUtils;

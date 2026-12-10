@@ -291,18 +291,18 @@ public class ReverseEngineeringConfirmation {
      */
     private void writeRules(String seed, List<String> rules) throws IOException {
         if (rules.isEmpty()) return;
-        Path file = base.resolve(com.walpro.autobuilder.goal.SeedObligationsFile.PATH);
+        Path file = base.resolve(com.walpro.autobuilder.run.goal.SeedObligationsFile.PATH);
         List<String> lines = new ArrayList<>();
         if (Files.isRegularFile(file)) {
-            var parsed = com.walpro.autobuilder.goal.SeedObligationsFile.read(Files.readString(file), seed);
+            var parsed = com.walpro.autobuilder.run.goal.SeedObligationsFile.read(Files.readString(file), seed);
             if (parsed.usable()) lines.addAll(parsed.obligations());
         }
         for (String r : rules) {
-            String line = com.walpro.autobuilder.goal.SeedRequirements.RULE_MARKER + " " + r;
+            String line = com.walpro.autobuilder.run.goal.SeedRequirements.RULE_MARKER + " " + r;
             if (lines.stream().noneMatch(l -> l.equalsIgnoreCase(line))) lines.add(line);
         }
         Files.createDirectories(file.getParent());
-        Files.writeString(file, com.walpro.autobuilder.goal.SeedObligationsFile.render(seed, lines));
+        Files.writeString(file, com.walpro.autobuilder.run.goal.SeedObligationsFile.render(seed, lines));
         log.warn("T4-EK: {} rule(s) on how work on this project is done written to {}", rules.size(), file);
     }
 

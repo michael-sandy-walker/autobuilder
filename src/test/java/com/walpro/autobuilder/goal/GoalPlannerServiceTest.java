@@ -25,6 +25,7 @@ import static org.mockito.Mockito.*;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalProgressApplicationResult;
+import com.walpro.autobuilder.protocol.RequirementPhrasingNormalizer;
 class GoalPlannerServiceTest {
 
     private GoalPlannerService service;

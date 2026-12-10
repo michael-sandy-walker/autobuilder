@@ -149,7 +149,7 @@ public class RunEndReportService {
 
             // Reuses the readout rather than recounting: it is the one place that knows how a
             // criterion is classified, and a second count here would drift from the T2-EX line.
-            var criteriaCounts = com.walpro.autobuilder.observability.CriteriaExecutabilityReadout
+            var criteriaCounts = com.walpro.autobuilder.core.lifecycle.CriteriaExecutabilityReadout
                     .over(goalPlannerService.getAllGoals(), exercisableCriterionQuery,
                             goalPlannerService.specification());
             RunEndReport endReport = new RunEndReport(

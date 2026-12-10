@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.walpro.autobuilder.run.goal.SeedObligationsFile;
 /** T4-CQ: the OBJECTIVE a seed states is carried by its obligations file, checked without a model. */
 class ObjectiveCoverageTest {
 

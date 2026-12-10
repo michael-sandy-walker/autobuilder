@@ -235,7 +235,7 @@ public class StateFingerprintService {
     /** What is not part of the state: the snapshot stamp, and whatever the diff excludes. */
     private boolean excludedFromState(String relativePath) {
         if (relativePath.equals(
-                com.walpro.autobuilder.core.persistence.MutationSnapshotService.SNAPSHOT_STATE_FILE)) {
+                com.walpro.autobuilder.build.MutationSnapshotService.SNAPSHOT_STATE_FILE)) {
             return true;
         }
         java.util.List<String> folders = diffConfig == null ? null : diffConfig.getExcludeFolders();

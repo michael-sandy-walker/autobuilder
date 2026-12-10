@@ -12,7 +12,7 @@ import com.walpro.autobuilder.run.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.SeedObligationsFile;
+import com.walpro.autobuilder.run.goal.SeedObligationsFile;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

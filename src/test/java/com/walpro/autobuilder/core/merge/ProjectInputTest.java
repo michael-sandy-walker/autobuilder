@@ -45,7 +45,7 @@ class ProjectInputTest {
         write(dir.resolve("output/src/test/java/org/knot/KnotTest.java"), "package org.knot;\nclass KnotTest { }\n");
         write(dir.resolve("meta/run-identity.json"), "{\"lineageId\":\"lineage-knots\"}");
         write(dir.resolve("bootstrap/seed.txt"), "Tie knots.");
-        write(dir.resolve("bootstrap/seed.obligations.txt"), com.walpro.autobuilder.goal.SeedObligationsFile.render("Tie knots.",
+        write(dir.resolve("bootstrap/seed.obligations.txt"), com.walpro.autobuilder.run.goal.SeedObligationsFile.render("Tie knots.",
                 List.of("A knot holds.", "rule: Keep it short.", "gate: tests The suite passes.")));
         write(dir.resolve("bootstrap/protected-paths.txt"), "# ours\nmembers: src/main/**\n");
         write(dir.resolve("meta/GoalStack.json"), """

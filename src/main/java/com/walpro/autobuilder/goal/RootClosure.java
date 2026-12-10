@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.ClaimRefutation;
+import com.walpro.autobuilder.run.goal.SeedRequirements;
 /**
  * Root closure: whether the root goal can complete now. The subgoals' closure checks form a ledger; required blockers
  * are recovered (reopened, or the root is given up); otherwise the gates run in order (coverage, packaging, boot, the
@@ -925,12 +926,12 @@ final class RootClosure {
      * frozen); one of them had reached 16/16. Asked here, the refusal comes once, when the work is otherwise done.
      */
     boolean completeRootUnlessUnanswerable(GoalEntity root) {
-        List<com.walpro.autobuilder.core.merge.IntentCheck.Missing> missing = planner.inputTypesUnused();
+        List<com.walpro.autobuilder.goal.IntentCheck.Missing> missing = planner.inputTypesUnused();
         if (!missing.isEmpty()) {
             // T1-GV: the refusal says what is missing; the work item's criteria say what would answer it.
-            List<String> unused = missing.stream().map(com.walpro.autobuilder.core.merge.IntentCheck.Missing::criterion).toList();
+            List<String> unused = missing.stream().map(com.walpro.autobuilder.goal.IntentCheck.Missing::criterion).toList();
             String reason = "the project's own code does not use what an input's intent says to use: "
-                    + String.join("; ", missing.stream().map(com.walpro.autobuilder.core.merge.IntentCheck.Missing::missing).toList());
+                    + String.join("; ", missing.stream().map(com.walpro.autobuilder.goal.IntentCheck.Missing::missing).toList());
             log.warn("T4-EC: root closure REFUSED -- {}", reason);
             planner.recordClosureRefusal("T4-EC", root.getId(), reason, unused);
             CoverageReviewResult injected = planner.workItems().injectCoverageGaps(root, List.of("[BUILD_FIX] Use what the input brought, in place"
@@ -940,7 +941,7 @@ final class RootClosure {
                 // Marker first, criteria second: see the T4-BP-3 work item.
                 planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
                         com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA);
-                planner.setGoalMetadataString(id, com.walpro.autobuilder.core.merge.IntentCheck.WORK_ITEM_KEY, "true");
+                planner.setGoalMetadataString(id, com.walpro.autobuilder.goal.IntentCheck.WORK_ITEM_KEY, "true");
                 planner.setAcceptanceCriteria(id, unused);
             }
             return false;

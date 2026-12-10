@@ -4,7 +4,7 @@ import com.walpro.autobuilder.port.ResponseParser;
 
 import com.walpro.autobuilder.port.ModelPort;
 
-import com.walpro.autobuilder.agent.merge.model.MergeOutcome;
+import com.walpro.autobuilder.run.merge.MergeOutcome;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.MergeCapability;
 import com.walpro.autobuilder.port.ChatResponse;

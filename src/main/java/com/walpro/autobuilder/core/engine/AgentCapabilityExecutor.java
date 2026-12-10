@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.walpro.autobuilder.run.ExecutionAgent;
 /** Executes the role chosen by orchestration through its versioned input and result contract. */
 final class AgentCapabilityExecutor {
     CycleContextData execute(ExecutionAgent agent, CycleContextData input) {

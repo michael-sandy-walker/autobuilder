@@ -66,7 +66,7 @@ class MergeAgentTest {
     protected com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviourLogger;
 
     @Mock
-    protected com.walpro.autobuilder.core.persistence.MutationSnapshotService mutationSnapshotService;
+    protected com.walpro.autobuilder.build.MutationSnapshotService mutationSnapshotService;
 
     @Mock
     protected com.walpro.autobuilder.build.CompileProbeService compileProbeService;

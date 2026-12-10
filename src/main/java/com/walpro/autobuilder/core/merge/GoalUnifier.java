@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import com.walpro.autobuilder.goal.InputComparison;
 /**
  * T4-EG slice 4: a kept import's goals join the project's ONE tree -- its own root is not copied (the user filed it:
  * "the graph is just patch-work, connected by an import node; root nodes are now duplicate").

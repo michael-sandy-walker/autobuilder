@@ -4,6 +4,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.SeedRequirements;
 /**
  * Whether the operator declared the project's own test suite an authority for this goal -- a
  * {@code gate: tests} line in {@code bootstrap/seed.obligations.txt} belonging to the root's seed.

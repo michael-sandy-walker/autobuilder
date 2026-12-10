@@ -11,9 +11,9 @@ import com.walpro.autobuilder.run.build.TestRunReport;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
-import com.walpro.autobuilder.goal.SeedObligationsFile;
+import com.walpro.autobuilder.run.goal.SeedObligationsFile;
 import com.walpro.autobuilder.goal.SeedObligationsGenerator;
-import com.walpro.autobuilder.goal.SeedRequirements;
+import com.walpro.autobuilder.run.goal.SeedRequirements;
 import com.walpro.autobuilder.run.goal.InputEntry;
 import com.walpro.autobuilder.run.goal.InputEvent;
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +31,8 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.TreeMap;
 
+import com.walpro.autobuilder.goal.IntentUse;
+import com.walpro.autobuilder.goal.InputComparison;
 /**
  * T4-EC slice 4: one project brought into the project this application is working on, as one operation over code,
  * goal tree, criteria and graph, on the live state. The caller holds the cycle lock, so a stopped project and a running

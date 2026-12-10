@@ -14,7 +14,7 @@ import com.walpro.autobuilder.build.PackageFragmentationCheck;
 import com.walpro.autobuilder.build.inject.CompileFixInjector;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.build.MergeRollbackService;
-import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
+import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
 import com.walpro.autobuilder.capability.adapter.JournalCandidateFixture;

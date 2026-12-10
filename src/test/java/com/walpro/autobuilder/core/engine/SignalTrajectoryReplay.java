@@ -23,6 +23,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.withSettings;
 
+import com.walpro.autobuilder.run.ExecutionAgent;
 /**
  * T4-J Phase 3d: multi-cycle replay with scripted agent effects.
  *

@@ -262,10 +262,10 @@ public class BranchExplorer {
         }
         if (tip != null) {
             var state = checkpointService.snapshotStateOf(tip);
-            tipBuild = state.map(com.walpro.autobuilder.core.persistence.MutationSnapshotService.SnapshotState::buildResult)
+            tipBuild = state.map(com.walpro.autobuilder.build.MutationSnapshotService.SnapshotState::buildResult)
                     .orElse(null);
             tipEntryPoint = state
-                    .map(com.walpro.autobuilder.core.persistence.MutationSnapshotService.SnapshotState::entryPointPresent)
+                    .map(com.walpro.autobuilder.build.MutationSnapshotService.SnapshotState::entryPointPresent)
                     .orElse(false);
         }
         int rootProgress = 0;

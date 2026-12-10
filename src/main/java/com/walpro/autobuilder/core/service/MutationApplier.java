@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.service;
 
 import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
+import com.walpro.autobuilder.build.MutationSnapshotService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

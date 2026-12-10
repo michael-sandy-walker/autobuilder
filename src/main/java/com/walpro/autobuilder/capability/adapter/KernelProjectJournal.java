@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.capability.adapter;
 
-import com.walpro.autobuilder.goal.ProjectJournal;
+import com.walpro.autobuilder.run.ProjectJournal;
 import com.walpro.autobuilder.kernel.KernelSubmissionService;
 import com.walpro.autobuilder.kernel.authority.AccessRequirement;
 import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;

@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.ExecutionAgent;
 class AgentCapabilityExecutorTest {
     @Test
     void acceptsAnInterchangeableImplementationOfTheSelectedRole() {

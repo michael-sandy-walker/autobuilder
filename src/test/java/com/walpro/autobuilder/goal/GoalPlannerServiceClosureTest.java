@@ -30,6 +30,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
+import com.walpro.autobuilder.run.goal.SeedRequirements;
+import com.walpro.autobuilder.run.goal.SeedObligationsFile;
 @ExtendWith(MockitoExtension.class)
 public class GoalPlannerServiceClosureTest {
 
@@ -1754,7 +1756,7 @@ public class GoalPlannerServiceClosureTest {
         service.autoCompleteRootIfSatisfied();
         GoalEntity item = service.getAllGoals().stream()
                 .filter(g -> g.getDescription().contains("Use what the input brought")).findFirst().orElseThrow();
-        assertThat(item.getMetadata().get(com.walpro.autobuilder.core.merge.IntentCheck.WORK_ITEM_KEY)).isEqualTo("true");
+        assertThat(item.getMetadata().get(com.walpro.autobuilder.goal.IntentCheck.WORK_ITEM_KEY)).isEqualTo("true");
 
         assertThat(service.markGoalCompleted(item.getId())).isInstanceOf(MarkCompletedResult.RefusedClaimRefuted.class);
         assertThat(item.getStatus()).as("Knot is still unused: the evaluation's word does not close it").isEqualTo(GoalStatus.ACTIVE);

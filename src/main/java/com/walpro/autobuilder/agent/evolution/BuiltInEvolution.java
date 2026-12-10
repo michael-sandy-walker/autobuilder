@@ -4,8 +4,8 @@ import com.walpro.autobuilder.port.ModelPort;
 
 import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.run.evolution.FileMutation;
-import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
-import com.walpro.autobuilder.agent.shared.LLMResponseResult;
+import com.walpro.autobuilder.protocol.LLMAgentProtocolInvoker;
+import com.walpro.autobuilder.protocol.LLMResponseResult;
 import com.walpro.autobuilder.capability.api.CandidateCapability;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.build.PackageConsolidationService;

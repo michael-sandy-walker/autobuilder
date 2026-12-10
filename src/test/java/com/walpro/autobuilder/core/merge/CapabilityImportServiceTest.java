@@ -38,6 +38,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.goal.InputComparison;
+import com.walpro.autobuilder.goal.IntentUse;
 /**
  * T4-EI: a capability import -- discovered, chosen, narrowed, and brought in through the ordinary import, which keeps and
  * cancels it as any other.

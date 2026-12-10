@@ -4,7 +4,7 @@ import com.walpro.autobuilder.run.evaluation.InterpretationResult;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.RequirementPhrasingNormalizer;
+import com.walpro.autobuilder.protocol.RequirementPhrasingNormalizer;
 import com.walpro.autobuilder.protocol.abandoned.RelatedAbandonedWorkBlock;
 import com.walpro.autobuilder.protocol.build.BuildResultPromptBlock;
 import com.walpro.autobuilder.protocol.build.RolledBackPromptBlock;

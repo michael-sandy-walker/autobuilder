@@ -22,7 +22,7 @@ import com.walpro.autobuilder.build.ProtectedPaths;
 import com.walpro.autobuilder.core.build.StructuralTreeRepair;
 import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.build.UnrequestedTestSourcePolicy;
-import com.walpro.autobuilder.core.engine.ExecutionAgent;
+import com.walpro.autobuilder.run.ExecutionAgent;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.CycleResultState;

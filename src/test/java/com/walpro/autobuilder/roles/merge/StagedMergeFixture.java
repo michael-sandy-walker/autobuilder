@@ -9,7 +9,7 @@ import com.walpro.autobuilder.build.PackageFragmentationCheck;
 import com.walpro.autobuilder.build.TestBuildToolRegistry;
 import com.walpro.autobuilder.build.inject.CompileFixInjector;
 import com.walpro.autobuilder.build.MergeRollbackService;
-import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
+import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;

@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.analysis.coverage;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.SeedRequirements;
+import com.walpro.autobuilder.run.goal.SeedRequirements;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

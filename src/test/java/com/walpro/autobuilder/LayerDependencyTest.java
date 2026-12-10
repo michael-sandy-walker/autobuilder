@@ -59,17 +59,12 @@ class LayerDependencyTest {
 
     /** The upward edges left to cut, as {@code "from -> to"} and the files making each, measured 2026-12-10. */
     private static final Map<String, Integer> UPWARD = Map.ofEntries(
-            Map.entry("analysis -> agent", 1),
-            Map.entry("analysis -> core", 3),
-            Map.entry("analysis -> goal", 4),
+            Map.entry("analysis -> core", 2),
+            Map.entry("analysis -> goal", 3),
             Map.entry("capability -> agent", 1),
-            Map.entry("capability -> core", 2),
-            Map.entry("capability -> goal", 3),
-            Map.entry("core -> observability", 3),
-            Map.entry("goal -> core", 5),
-            Map.entry("protocol -> agent", 1),
-            Map.entry("protocol -> core", 4),
-            Map.entry("protocol -> goal", 1));
+            Map.entry("capability -> goal", 2),
+            Map.entry("goal -> core", 2),
+            Map.entry("protocol -> core", 3));
 
     @Test
     void packagesDependOnlyDownward_exceptTheListedEdgesLeftToCut() throws IOException {

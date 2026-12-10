@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.walpro.autobuilder.build.ProtectedPaths;
-import com.walpro.autobuilder.goal.SeedRequirements;
+import com.walpro.autobuilder.run.goal.SeedRequirements;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

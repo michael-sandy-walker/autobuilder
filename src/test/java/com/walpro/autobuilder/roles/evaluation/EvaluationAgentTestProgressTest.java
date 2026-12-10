@@ -14,7 +14,7 @@ import com.walpro.autobuilder.build.PackageGate;
 import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.build.MergeRollbackService;
-import com.walpro.autobuilder.core.persistence.MutationSnapshotService;
+import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.graph.evaluation.EvaluationActionRegistrar;

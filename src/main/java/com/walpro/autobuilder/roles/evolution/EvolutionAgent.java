@@ -9,7 +9,7 @@ import com.walpro.autobuilder.analysis.diff.ProjectDiffService;
 import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.protocol.evolution.CompileDiagnosticPromptBlock;
 import com.walpro.autobuilder.protocol.evolution.EvolutionProtocolContract;
-import com.walpro.autobuilder.core.engine.ExecutionAgent;
+import com.walpro.autobuilder.run.ExecutionAgent;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.ChannelRequest;
 import com.walpro.autobuilder.run.CycleContextData;

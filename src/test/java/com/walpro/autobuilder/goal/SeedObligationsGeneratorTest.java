@@ -17,6 +17,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.run.goal.SeedRequirements;
+import com.walpro.autobuilder.run.goal.SeedObligationsFile;
 /**
  * T4-CQ: the obligations file is generated with its markers, and never over a usable file.
  * Invented wording; the answer shapes are the ones the local model gave on 2026-09-24.

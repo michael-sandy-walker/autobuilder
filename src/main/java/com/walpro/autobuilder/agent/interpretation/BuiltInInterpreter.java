@@ -5,8 +5,8 @@ import com.walpro.autobuilder.port.ResponseParser;
 import com.walpro.autobuilder.port.ModelPort;
 
 import com.walpro.autobuilder.run.evaluation.InterpretationOutcome;
-import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
-import com.walpro.autobuilder.agent.shared.LLMResponseResult;
+import com.walpro.autobuilder.protocol.LLMAgentProtocolInvoker;
+import com.walpro.autobuilder.protocol.LLMResponseResult;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.InterpretationCapability;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor;

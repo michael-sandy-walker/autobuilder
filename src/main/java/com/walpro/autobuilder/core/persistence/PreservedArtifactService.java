@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import com.walpro.autobuilder.build.MutationSnapshotService;
 /**
  * T4-CA: at an in-process halt, copy the newest snapshot that still passes the run's own
  * verification bar to {@code meta/preserved-artifact/}, so the run's terminal state includes the

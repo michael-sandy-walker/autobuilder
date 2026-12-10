@@ -51,7 +51,7 @@ Packages, by responsibility:
 | `goal` | the goal tree, the specification's obligations, coverage, closure |
 | `core.build` | everything that builds, runs or reads the target's code: probes, gates, guards, structural questions |
 | `core.build.inject` | deterministic compile fixes (section 6) |
-| `core.mutation` | rejected-proposal memory and the classification of compile blockers |
+| `core.mutation` | rejected-proposal memory (the classification of compile blockers is in `build`) |
 | `core.stuck` | the stuck layer: one home for "the loop is not getting anywhere" |
 | `core.investigate` | questions an agent asks of its own run: the run's logs and the project's files as they are now |
 | `core.checkpoint`, `core.merge`, `core.persistence`, `core.retention` | snapshots, rollback, rewind, branches, lineage merges, end-of-run state, pruning |
@@ -348,7 +348,7 @@ which published version to write; `WellKnownPackageRegistry` and the model looku
 (`LlmSymbolImportLookupService`, memoised in `SymbolImportCache`) answer only when discovery abstains.
 `BuildToolProbe` runs the build tool's own diagnostics instead of letting the model guess versions.
 
-**Compile blockers** (`core.mutation`). When the compile probe rejects a candidate, `BlockerExtractor` classifies
+**Compile blockers** (`build`). When the compile probe rejects a candidate, `BlockerExtractor` classifies
 each diagnostic (`DiagnosticClass`: a member or type that does not exist yet, or an author error; `MutationBlocker`
 is the structured form) and emits `blocker_extraction_outcome`; the author errors go onto the cycle context and the
 next evolution prompt renders them as PREVIOUS COMPILE ERRORS, beside the blocks that read the probe outcome itself

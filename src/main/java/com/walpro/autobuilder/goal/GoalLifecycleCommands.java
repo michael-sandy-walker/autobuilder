@@ -47,6 +47,7 @@ import java.util.stream.Collectors;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.ProjectJournal;
 /**
  * The goal lifecycle use cases: publish the planner's goal definitions, close a goal on current evidence, and record
  * a disposition. Each one is a kernel command; the kernel decides and the planner projects what it committed.

@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.agent.interpretation;
 
 import com.walpro.autobuilder.run.evaluation.InterpretationOutcome;
-import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
-import com.walpro.autobuilder.agent.shared.LLMResponseResult;
+import com.walpro.autobuilder.protocol.LLMAgentProtocolInvoker;
+import com.walpro.autobuilder.protocol.LLMResponseResult;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.ChannelRequest;
 import com.walpro.autobuilder.run.CycleContextData;

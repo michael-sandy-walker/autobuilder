@@ -187,7 +187,7 @@ public class CheckpointArchive {
      */
     private boolean excluded(String relativePath) {
         if (relativePath.equals(
-                com.walpro.autobuilder.core.persistence.MutationSnapshotService.SNAPSHOT_STATE_FILE)) {
+                com.walpro.autobuilder.build.MutationSnapshotService.SNAPSHOT_STATE_FILE)) {
             return true;
         }
         List<String> folders = diffConfig.getExcludeFolders();

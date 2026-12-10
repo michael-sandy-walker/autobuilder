@@ -4,7 +4,7 @@ import com.walpro.autobuilder.port.ResponseParser;
 
 import com.walpro.autobuilder.port.ModelPort;
 
-import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
+import com.walpro.autobuilder.protocol.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.run.analysis.ScopeAssessment;
 import com.walpro.autobuilder.run.analysis.ScopeFit;
 import com.walpro.autobuilder.analysis.scope.SubgoalScopeReviewer;
@@ -50,7 +50,7 @@ public class LLMSubgoalScopeReviewer implements SubgoalScopeReviewer {
         String systemPrompt = SubgoalScopeProtocolContract.getSystemPrompt();
         String userPrompt = SubgoalScopePromptBuilder.buildUserPrompt(ctx, remainingGoals, completedGoals);
 
-        com.walpro.autobuilder.agent.shared.LLMResponseResult<ScopeAssessment> result;
+        com.walpro.autobuilder.protocol.LLMResponseResult<ScopeAssessment> result;
         try (var llmPurpose = com.walpro.autobuilder.client.LlmCallContext.scopeIfUnscoped("scope-review")) {
             result = invoker.callWithValidation(
                     llmClient,

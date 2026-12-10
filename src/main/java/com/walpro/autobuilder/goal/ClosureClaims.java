@@ -278,18 +278,18 @@ final class ClosureClaims {
     private Optional<ClaimRefutation> refuteIntentCheckItem(String goalId) {
         GoalEntity g = planner.goalMap.get(goalId);
         if (g == null || g.getMetadata() == null
-                || !"true".equals(String.valueOf(g.getMetadata().get(com.walpro.autobuilder.core.merge.IntentCheck.WORK_ITEM_KEY)))) {
+                || !"true".equals(String.valueOf(g.getMetadata().get(com.walpro.autobuilder.goal.IntentCheck.WORK_ITEM_KEY)))) {
             return Optional.empty();
         }
-        List<com.walpro.autobuilder.core.merge.IntentCheck.Missing> still = planner.inputTypesUnused();
+        List<com.walpro.autobuilder.goal.IntentCheck.Missing> still = planner.inputTypesUnused();
         if (still.isEmpty()) {
             log.info("T1-GV: intent-check work item {} -- the intent check passes now", goalId);
             return Optional.empty();
         }
         String description = "the intent check still refuses: " + String.join("; ",
-                still.stream().map(com.walpro.autobuilder.core.merge.IntentCheck.Missing::missing).toList());
+                still.stream().map(com.walpro.autobuilder.goal.IntentCheck.Missing::missing).toList());
         log.warn("T1-GV: intent-check work item {} NOT completed -- {}", goalId, description);
         return Optional.of(new ClaimRefutation(description,
-                still.stream().map(com.walpro.autobuilder.core.merge.IntentCheck.Missing::criterion).toList()));
+                still.stream().map(com.walpro.autobuilder.goal.IntentCheck.Missing::criterion).toList()));
     }
 }

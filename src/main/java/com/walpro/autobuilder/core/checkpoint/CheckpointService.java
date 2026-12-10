@@ -131,7 +131,7 @@ public class CheckpointService {
     /** T4-EG: where a point outside a cycle gets its tree copy. Optional so a context without one writes cycle points only. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.persistence.MutationSnapshotService snapshotService;
+    private com.walpro.autobuilder.build.MutationSnapshotService snapshotService;
 
     public Optional<Position> position() {
         return Optional.ofNullable(position);
@@ -659,15 +659,15 @@ public class CheckpointService {
      * point, as recorded when the snapshot was written. Read rather than re-derived: the stamp is
      * a fact about the cycle, and re-probing it later would answer about a different moment.
      */
-    public Optional<com.walpro.autobuilder.core.persistence.MutationSnapshotService.SnapshotState>
+    public Optional<com.walpro.autobuilder.build.MutationSnapshotService.SnapshotState>
             snapshotStateOf(String cycleId) {
         return read(cycleId).flatMap(record -> {
             String path = record.snapshotPath() + "/"
-                    + com.walpro.autobuilder.core.persistence.MutationSnapshotService.SNAPSHOT_STATE_FILE;
+                    + com.walpro.autobuilder.build.MutationSnapshotService.SNAPSHOT_STATE_FILE;
             try {
                 if (!fileService.exists(path)) return Optional.empty();
                 return Optional.of(objectMapper.readValue(fileService.readString(path),
-                        com.walpro.autobuilder.core.persistence.MutationSnapshotService.SnapshotState.class));
+                        com.walpro.autobuilder.build.MutationSnapshotService.SnapshotState.class));
             } catch (IOException | RuntimeException e) {
                 log.debug("T4-DQ: snapshot state for {} unreadable: {}", cycleId, e.getMessage());
                 return Optional.empty();

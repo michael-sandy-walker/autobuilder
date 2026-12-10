@@ -47,6 +47,7 @@ import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.walpro.autobuilder.run.goal.SeedRequirements;
 /**
  * T6-U: the tests a change is held to, written from the requirements' own wording BEFORE the code changes, then
  * frozen -- for a target whose specification tests are withheld from the loop.

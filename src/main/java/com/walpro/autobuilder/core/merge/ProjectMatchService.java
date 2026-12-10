@@ -168,7 +168,7 @@ public class ProjectMatchService {
         if (Files.isRegularFile(seed)) {
             for (String line : ProjectMerge.parentObligations(Files.readString(seed),
                     Files.isRegularFile(obl) ? Files.readString(obl) : null)) {
-                if (!line.startsWith(com.walpro.autobuilder.goal.SeedRequirements.GATE_MARKER)) out.add(line);
+                if (!line.startsWith(com.walpro.autobuilder.run.goal.SeedRequirements.GATE_MARKER)) out.add(line);
             }
         }
         return List.copyOf(out);

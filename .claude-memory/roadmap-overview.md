@@ -597,7 +597,7 @@
 - [x] `T4-MH` -- Finish artifact, merge, repair and import boundaries
 - [x] `T4-MJ` -- Define durable state, data migrations and projections
 - [x] `T4-MK` -- Bound knowledge, memory, provenance and discovery
-- [ ] `T4-ML` -- Route interfaces and Observatory through project-scoped application services
+- [x] `T4-ML` -- Route interfaces and Observatory through project-scoped application services
 - [ ] `T4-MM` -- Enforce the control-plane and execution-plane boundary
 - [ ] `T4-MN` -- Deliver the basic modular monolith and retire migrated legacy paths
 - [ ] `T4-MO` -- Complete governed development of new capabilities

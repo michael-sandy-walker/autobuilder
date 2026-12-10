@@ -281,6 +281,8 @@ class Neo4jGoalGraphServiceIT {
         try (Session s = driver.session()) {
             s.run("""
                     CREATE (:Goal {id:'theirs', description:'Render the screensaver', status:'GIVEN_UP',
+                                   type:'SUBGOAL', role:'planner', lineageId:'lineage-another-project', runId:'run-x'}),
+                           (:Goal {id:'theirs-active', description:'Draw the stars', status:'ACTIVE',
                                    type:'SUBGOAL', role:'planner', lineageId:'lineage-another-project', runId:'run-x'})
                     """).consume();
         }
@@ -289,6 +291,7 @@ class Neo4jGoalGraphServiceIT {
         assertThat(goalGraph.findDescriptionsByStatus(GoalStatus.GIVEN_UP.name(), 200)).containsExactly("Parse ledger entries");
         goalGraph.save(new GoalEntity("ours-active", "Report the balance", "planner", GoalType.SUBGOAL,
                 GoalStatus.ACTIVE, null, null, Map.of()));
+        // The active foreign goal is what this read must leave out: it already drops GIVEN_UP goals by status.
         assertThat(goalGraph.findAllDescriptions(200)).containsExactly("Report the balance");
     }
 }

@@ -214,7 +214,8 @@
 - [x] `T1-GA` — The rejection-feedback relay renders on NO semantic rejection, and the run records cannot say why
 - [x] `T1-GB` — A `#Delete` directive is parsed and then dropped at every later stage (diff, heuristics' view, probe tree, merge); a mutation that removes one of two parallel stores is rejected for the store it removed. Fixed 2026-09-14, one invariant in four homes; found by the T2-ES rewind
 
-## Tier 2 — Steering quality (142)
+## Tier 2 — Steering quality (143)
+- [ ] `T2-FU` -- the planner and evolution prompts do not say how far each knowledge block can be trusted
 - [ ] `T2-FT` -- The loop's own T4-CV/T4-CZ entry-point gate and T4-CY behavioural self-check inject runnability subgoals (a `static void main` entry point, then a bootable jar with a main manifest) as mandatory work items for a spec that only names HTTP endpoints, so the run burns its deadline on packaging/startup work while all 23 functional smoke tests pass.; filed 2026-12-09 by Autobuilder, not yet reviewed
 - [x] `T2-FR` -- The mutation heuristic vetoes a package MOVE of the Spring Boot entry point as a CRITICAL "Core entry point deletion", because it only sees the old path in the deleted set and never checks that the same class was re-added at a new path.; filed 2026-12-07 by Autobuilder, not yet reviewed
 - [x] `T2-FS` -- a criterion the running application fails is relayed with its status only; the response body naming the cause never reaches the loop
@@ -595,7 +596,7 @@
 - [x] `T4-MG` -- Make evaluation and acceptance one decision pipeline
 - [x] `T4-MH` -- Finish artifact, merge, repair and import boundaries
 - [x] `T4-MJ` -- Define durable state, data migrations and projections
-- [ ] `T4-MK` -- Bound knowledge, memory, provenance and discovery
+- [x] `T4-MK` -- Bound knowledge, memory, provenance and discovery
 - [ ] `T4-ML` -- Route interfaces and Observatory through project-scoped application services
 - [ ] `T4-MM` -- Enforce the control-plane and execution-plane boundary
 - [ ] `T4-MN` -- Deliver the basic modular monolith and retire migrated legacy paths

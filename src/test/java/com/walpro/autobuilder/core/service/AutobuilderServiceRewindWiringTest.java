@@ -238,15 +238,6 @@ class AutobuilderServiceRewindWiringTest {
         verify(tracker, never()).resyncAfterRewind();
     }
 
-    @Test
-    @DisplayName("without the policy wired, the tail behaves exactly as it did before T4-DQ")
-    void withoutThePolicyNothingHappens() {
-        service = builder().with(RewindPolicy.class, null).build();
-        when(tracker.grinding()).thenReturn(true);
-
-        assertThat(service.rewindIfGrinding(cycle("cycle-30", null))).isFalse();
-    }
-
     // ---- T4-EG: Continue is the project as it was left ----
 
     private com.walpro.autobuilder.core.checkpoint.CheckpointService standingAt(String cycleId) {

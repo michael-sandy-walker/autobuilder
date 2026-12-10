@@ -78,8 +78,7 @@ public class AutobuilderService implements CheckpointableState {
     private final com.walpro.autobuilder.core.stuck.StuckLayer stuckLayer;
 
     /**
-     * T4-CA: optional — preserves the best verified snapshot at the pause transition. Null in
-     * pure-unit tests, where the halt path behaves exactly as before.
+     * T4-CA: preserves the best verified snapshot at the pause transition.
      */
     private final com.walpro.autobuilder.core.persistence.PreservedArtifactService preservedArtifactService;
 
@@ -87,27 +86,26 @@ public class AutobuilderService implements CheckpointableState {
     private final com.walpro.autobuilder.build.OperatorSuiteMeasure suiteMeasure;
 
     /**
-     * T2-EQ: optional — asks whether the artifact can be packaged before the run halts. Null in
-     * pure-unit tests, where the halt path behaves exactly as before.
+     * T2-EQ: asks whether the artifact can be packaged before the run halts.
      */
     private final com.walpro.autobuilder.core.build.PreHaltPackagingCheck preHaltPackagingCheck;
 
     /**
-     * T4-CD slice 2: optional — writes the run end report (terminal self-description) once per
-     * pause episode, at the same home as T4-CA preserve. Null in pure-unit tests.
+     * T4-CD slice 2: writes the run end report (terminal self-description) once per
+     * pause episode, at the same home as T4-CA preserve.
      */
     private final com.walpro.autobuilder.core.persistence.RunEndReportService runEndReportService;
 
     /**
      * T4-FC: after each end report, Autobuilder drafts what its own code should change from this run, checks the
-     * drafts and records them (off the cycle thread). Null in pure-unit tests.
+     * drafts and records them (off the cycle thread).
      */
     private final com.walpro.autobuilder.core.propose.ProposeStep proposeStep;
 
     /** T4-DP: names how this run begins and refuses a mode the tree cannot support. */
     private final com.walpro.autobuilder.core.init.StartModeService startModeService;
 
-    /** T4-CQ: records an adopted tree's member-protected text; optional, so narrow tests need not wire it. */
+    /** T4-CQ: records an adopted tree's member-protected text. */
     private final com.walpro.autobuilder.build.ProtectedPaths protectedPaths;
 
     /**
@@ -120,10 +118,10 @@ public class AutobuilderService implements CheckpointableState {
 
     private final com.walpro.autobuilder.adapter.LegacyProjectKernel projectKernel;
 
-    /** T2-ES: the one home for injecting work items. Optional, as in every other caller. */
+    /** T2-ES: the one home for injecting work items. */
     private final com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector blockerSubgoalInjector;
 
-    /** T2-ES: derives the peer differences the escalation names. Optional, as the other analyzers are. */
+    /** T2-ES: derives the peer differences the escalation names. */
     private final com.walpro.autobuilder.structure.WiringFactsAnalyzer wiringFactsAnalyzer;
 
     /** T2-ES: lets the disagreement threshold be tuned like the structural-defect one. */
@@ -392,32 +390,24 @@ public class AutobuilderService implements CheckpointableState {
     private boolean endReportWrittenThisEpisode = false;
 
     /**
-     * T4-DQ: takes the per-cycle checkpoint. Optional so the unit tests that construct this
-     * service by hand need no stub; without it the loop simply cannot rewind.
+     * T4-DQ: takes the per-cycle checkpoint.
      */
     private final com.walpro.autobuilder.core.checkpoint.CheckpointService checkpointService;
 
     /**
      * T4-DQ slice 3: consulted when the convergence brake decides the run is grinding, so it backs
-     * out to its last point that landed work instead of dying there. Optional for the same reason;
-     * absent means the halt behaves exactly as it always has.
+     * out to its last point that landed work instead of dying there.
      */
     private final com.walpro.autobuilder.core.checkpoint.RewindPolicy rewindPolicy;
 
     /**
      * T4-DQ: the operator's rewind goes through this service rather than straight to the
      * {@link com.walpro.autobuilder.core.checkpoint.RewindService}, because the restore alone is
-     * not the whole rewind — see {@link #settleAfterRewind}. Optional for the same reason as the policy.
+     * not the whole rewind — see {@link #settleAfterRewind}.
      */
     private final com.walpro.autobuilder.core.checkpoint.RewindService rewindService;
 
-    /**
-     * T4-DQ slice 4: optional — at the run terminal, ends the run on the path that got furthest
-     * rather than the one it was last on. Absent leaves the terminal exactly as it was.
-     */
-    private final com.walpro.autobuilder.core.checkpoint.BranchExplorer branchExplorer;
-
-    /** T4-BP step 1: criteria verification on the #NoDiff route — optional, wired by Spring if present. */
+    /** T4-BP step 1: criteria verification on the #NoDiff route. */
     private final com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService criteriaVerificationService;
 
     // ---------------------------------------------------------------------------------
@@ -687,10 +677,8 @@ public class AutobuilderService implements CheckpointableState {
         // T4-DP: how this run begins, said once and checked against what is actually in the tree.
         // The check is not ceremony: NEW_PROJECT clears output/, the standard entry point defaulted
         // to it, and on 2026-09-03 the target was a codebase the loop had not written.
-        StartModeService.Decision start = startModeService != null
-                ? startModeService.decide()
-                : null;
-        if (start != null && !start.allowed()) {
+        StartModeService.Decision start = startModeService.decide();
+        if (!start.allowed()) {
             log.warn("T4-DP: refusing to start in {} — {}", start.mode(), start.explanation());
             log.warn("T4-DP: nothing on disk has been touched. Set autobuilder.start.mode to a mode "
                     + "this tree supports, then restart.");
@@ -698,18 +686,17 @@ public class AutobuilderService implements CheckpointableState {
             return;
         }
         performStart(start);
-        StartMode startedAs = start != null ? start.mode() : StartMode.NEW_PROJECT;
+        StartMode startedAs = start.mode();
         // T4-CQ: the adopted text is the authority for "keep what exists"; it is recorded before any
         // cycle can write, and a baseline already there (a restart of the same adoption) is kept.
-        if (startedAs == StartMode.ADOPT_PROJECT && protectedPaths != null) protectedPaths.recordAdoptionBaseline();
+        if (startedAs == StartMode.ADOPT_PROJECT) protectedPaths.recordAdoptionBaseline();
         // T4-DK: and the digest of every adopted file, so "was anything changed?" is a fact, not a reading.
-        if (startedAs == StartMode.ADOPT_PROJECT && adoptionManifest != null) adoptionManifest.recordIfAbsent();
+        if (startedAs == StartMode.ADOPT_PROJECT) adoptionManifest.recordIfAbsent();
         if (startedAs == StartMode.ADOPT_PROJECT && goalPlannerService.getRootGoal() == null) {
             awaitingGoal = true;
             log.warn("T4-CQ: adopted {} and it has no goal yet, so the loop is waiting rather than "
                     + "cycling. Read it with GET /autobuilder/cold-read and set one with "
-                    + "POST /autobuilder/goal.", startModeService != null
-                            ? startModeService.situation() : "this tree");
+                    + "POST /autobuilder/goal.", startModeService.situation());
             return;
         }
         repairInheritedTree(startedAs);
@@ -752,12 +739,12 @@ public class AutobuilderService implements CheckpointableState {
      * where an adopted tree's findings belong. {@code ASK} touches nothing by definition.
      */
     void repairInheritedTree(StartMode startedAs) {
-        if (stagedLineageRepair == null || startedAs != StartMode.CONTINUE_LINEAGE) return;
+        if (startedAs != StartMode.CONTINUE_LINEAGE) return;
         try {
             log.info("T4-DR: continuing a lineage — checking the tree as found for structural "
                     + "findings the loop can already repair, before the first cycle.");
             // T4-MH: only staged -- repaired in a copy, built, then published; never written into output/ directly.
-            if (stagedLineageRepair != null) stagedLineageRepair.repair();
+            stagedLineageRepair.repair();
         } catch (Exception e) {
             // Best-effort, exactly as on the merge path: a repair that cannot run must never stop
             // a run from starting.
@@ -846,10 +833,6 @@ public class AutobuilderService implements CheckpointableState {
     }
 
     private StartModeService.Decision startNowLocked(StartMode requested) throws IOException {
-        if (startModeService == null) {
-            return new StartModeService.Decision(false, requested, StartModeService.Situation.EMPTY,
-                    "start modes are not enabled in this context");
-        }
         if (!startRefused) {
             return new StartModeService.Decision(false, startModeService.mode(),
                     startModeService.situation(),
@@ -884,9 +867,8 @@ public class AutobuilderService implements CheckpointableState {
      * <p>Not carried over, as for any rewind: the run's time and its allowance of rewinds, which are this run's own.
      */
     private void continueProject() {
-        var standing = checkpointService != null
-                ? checkpointService.standing() : Optional.<com.walpro.autobuilder.run.checkpoint.CheckpointRecord>empty();
-        if (standing.isEmpty() || rewindService == null) {
+        var standing = checkpointService.standing();
+        if (standing.isEmpty()) {
             log.info("T4-EG: continuing with no point to return to -- the tree and goals as they are on disk.");
             return;
         }
@@ -907,7 +889,7 @@ public class AutobuilderService implements CheckpointableState {
             pauseEventEmitted = false;
             endReportWrittenThisEpisode = false;
         }
-        if (rootConvergenceTracker != null) rootConvergenceTracker.resyncAfterRewind();
+        rootConvergenceTracker.resyncAfterRewind();
         log.warn("T4-EG: continued from {} as it was left{}{}", at,
                 stoppedByAPerson ? " -- the stop lifted" : systemPaused ? " -- halted, as it was" : "",
                 failures.isEmpty() ? "" : "; " + failures);
@@ -935,10 +917,8 @@ public class AutobuilderService implements CheckpointableState {
 
     /** The start actions themselves, shared by the boot path and the release. */
     private void performStart(StartModeService.Decision start) throws IOException {
-        StartMode mode = start != null ? start.mode() : StartMode.NEW_PROJECT;
-        if (start != null) {
-            log.info("T4-DP: starting in {} ({}) — {}", mode, start.situation(), start.explanation());
-        }
+        StartMode mode = start.mode();
+        log.info("T4-DP: starting in {} ({}) — {}", mode, start.situation(), start.explanation());
 
         // T4-DP: NEW_PROJECT is the only mode that may clear the tree, and ADOPT_PROJECT neither
         // clears it nor seeds over what someone else wrote. T4-EG: CONTINUE_LINEAGE is the project
@@ -959,9 +939,7 @@ public class AutobuilderService implements CheckpointableState {
 
         // T4-DP slice 3: after the start has actually happened, never before — NEW_PROJECT clears
         // meta/, so a record written first would be deleted by the step it describes.
-        if (start != null && startModeService != null) {
-            startModeService.recordStart(start, treeCleared);
-        }
+        startModeService.recordStart(start, treeCleared);
 
         if (mode != StartMode.ADOPT_PROJECT) {
             seedCoordinator.seedFromFileIfNecessary();
@@ -1079,7 +1057,7 @@ public class AutobuilderService implements CheckpointableState {
      * per pause episode regardless of how many producers and catch-alls see the same pause.
      */
     private void emitSystemPausedOnce(String cycleId, String reason, int consecutiveZeroWorkCycles) {
-        if (pauseEventEmitted || behaviourLogger == null) {
+        if (pauseEventEmitted) {
             return;
         }
         pauseEventEmitted = true;
@@ -1088,12 +1066,12 @@ public class AutobuilderService implements CheckpointableState {
 
     /** T4-CD slice 2: one end report per pause episode, at the terminal the episode settled on. */
     private void writeEndReportOnce(CycleContextData ctx, String terminalReason) {
-        if (endReportWrittenThisEpisode || runEndReportService == null) {
+        if (endReportWrittenThisEpisode) {
             return;
         }
         endReportWrittenThisEpisode = true;
         runEndReportService.write(ctx, terminalReason != null ? terminalReason : "paused");
-        if (proposeStep != null) proposeStep.atRunEnd();
+        proposeStep.atRunEnd();
     }
 
     /**
@@ -1167,9 +1145,7 @@ public class AutobuilderService implements CheckpointableState {
             log.info("LLM circuit breaker cooldown elapsed — resuming from the breaker pause (cycle {}).",
                     context.cycleName());
             context = context.withPausedReason(null);
-            if (behaviourLogger != null) {
-                behaviourLogger.systemResumed(context.cycleName(), "llm-circuit-breaker-cooldown-elapsed");
-            }
+            behaviourLogger.systemResumed(context.cycleName(), "llm-circuit-breaker-cooldown-elapsed");
             resumedFromLlmBreakerPause = true;
         }
 
@@ -1202,18 +1178,10 @@ public class AutobuilderService implements CheckpointableState {
                     // One-shot, shared with the rewind policy's own settle (see settleAtHalt): an
                     // unguarded adoption here re-adopted on every tick, because the adoption's rewind
                     // un-pauses the loop and the next tick halts again.
-                    if (rewindPolicy != null) {
-                        rewindPolicy.settleAtHalt(context.cycleName());
-                    } else if (branchExplorer != null) {
-                        branchExplorer.sealCurrent(context.cycleName());
-                        log.info("T4-DQ: paths explored this run — {}", branchExplorer.readout());
-                        branchExplorer.adoptMostAdvanced(context.cycleName());
-                    }
+                    rewindPolicy.settleAtHalt(context.cycleName());
                     // T4-CA: the run just reached an in-process terminal — preserve the best
                     // verified snapshot BEFORE the JVM idles (an external watcher may kill it).
-                    if (preservedArtifactService != null) {
-                        preservedArtifactService.preserve(context);
-                    }
+                    preservedArtifactService.preserve(context);
                     // T4-CD slice 2: end report AFTER preserve so the provenance on disk is this
                     // episode's own (the writer's haltCycle guard rejects a parent run's file).
                     writeEndReportOnce(context, context.pausedReason());
@@ -1237,9 +1205,7 @@ public class AutobuilderService implements CheckpointableState {
                         // carries no pausedReason and never enters it. Without this a successful
                         // lineage leaves no restorable artifact and no artifact_preserved record,
                         // the one in-process terminal missing from T4-CA's coverage.
-                        if (preservedArtifactService != null) {
-                            preservedArtifactService.preserve(context);
-                        }
+                        preservedArtifactService.preserve(context);
                         // T4-CD slice 2: a fulfilled terminal writes its end report too — the
                         // lineage's self-description says it finished, not just how it failed.
                         // AFTER preserve so the provenance on disk is this episode's own.
@@ -1307,9 +1273,7 @@ public class AutobuilderService implements CheckpointableState {
                     // "unmet criteria [1,2,3]" while the endpoint sat implemented on disk, taking
                     // the root to GIVEN_UP over finished work. A banked observation (above) is cheap
                     // and checked first; this is one focused LLM pass, only on the give-up edge.
-                    Map<Integer, Boolean> verified = criteriaVerificationService != null
-                            ? criteriaVerificationService.verifyAndRecord(context, subGoalId)
-                            : Map.<Integer, Boolean>of();
+                    Map<Integer, Boolean> verified = criteriaVerificationService.verifyAndRecord(context, subGoalId);
                     if (!verified.isEmpty() && verified.values().stream().allMatch(Boolean::booleanValue)) {
                         log.info("SUBGOAL_EXHAUSTED but output verification passed all {} criteria — promoting to FULFILLED instead of GIVEN_UP (subGoalId={}).",
                                 verified.size(), subGoalId);
@@ -1438,11 +1402,9 @@ public class AutobuilderService implements CheckpointableState {
                     if (consecutiveSubgoalExhaustionsWithoutMerge >= maxConsecutiveSubgoalExhaustionsWithoutMerge) {
                         log.error("Exhaustion runaway detected: {} consecutive subgoal exhaustions without a merge. Escalating to root exhaustion — manual input required.",
                                 consecutiveSubgoalExhaustionsWithoutMerge);
-                        if (stuckLayer != null) {
-                            stuckLayer.report(com.walpro.autobuilder.run.StuckObservation.Source.EXHAUSTION,
-                                    consecutiveSubgoalExhaustionsWithoutMerge + " subgoals in a row were given up without a merge",
-                                    java.util.List.of());
-                        }
+                        stuckLayer.report(com.walpro.autobuilder.run.StuckObservation.Source.EXHAUSTION,
+                                consecutiveSubgoalExhaustionsWithoutMerge + " subgoals in a row were given up without a merge",
+                                java.util.List.of());
                         // Emit GOAL_EXHAUSTED + SYSTEM_PAUSED signals; the cycle continues normally
                         // so deriveCycleResult picks up GOAL_EXHAUSTED → next scheduled run halts.
                         context = context
@@ -1470,10 +1432,8 @@ public class AutobuilderService implements CheckpointableState {
                     if (rootGoal != null && rootGoal.getStatus() == GoalStatus.COMPLETED) {
                         log.warn("T1-DJ: GOAL_EXHAUSTED handler reached with COMPLETED root (goalId={}) — " +
                                 "deriveCycleResult should have returned GOAL_FULFILLED. Possible regression.", rootGoalId);
-                        if (behaviourLogger != null) {
-                            behaviourLogger.guardViolated(context.cycleName(), "T1-DJ",
-                                    "GOAL_EXHAUSTED handler reached with COMPLETED root goalId=" + rootGoalId);
-                        }
+                        behaviourLogger.guardViolated(context.cycleName(), "T1-DJ",
+                                "GOAL_EXHAUSTED handler reached with COMPLETED root goalId=" + rootGoalId);
                     }
                     log.warn("Root goal exhausted (goalId={}). Pausing — manual input required.", rootGoalId);
                     context = context.withPausedReason("root-exhaustion");
@@ -1518,8 +1478,7 @@ public class AutobuilderService implements CheckpointableState {
                         }
                         // T2-EQ: same last question as the convergence-stall edge — can the build
                         // tool package this artifact? One home, both halt edges.
-                        if (preHaltPackagingCheck != null
-                                && preHaltPackagingCheck.rescueIfNotPackageable(context.cycleName())) {
+                        if (preHaltPackagingCheck.rescueIfNotPackageable(context.cycleName())) {
                             log.info("T2-EQ: the artifact does not package — repair work item injected at the stagnation-runaway edge; not halting.");
                             consecutiveStagnatingCyclesWithoutMerge = 0;
                             context = context.withStagnationCircuitBreakerActive(false);
@@ -1574,7 +1533,7 @@ public class AutobuilderService implements CheckpointableState {
 
         GoalPlannerService.SubGoalRepair repair = enterCycleBoundary();
         Optional<CycleContextData> initialContext = contextCoordinator.prepareRuntimeContext(context);
-        if (repair != null && behaviourLogger != null) {
+        if (repair != null) {
             behaviourLogger.currentSubgoalRepaired(initialContext.map(CycleContextData::cycleName).orElse(null),
                     repair.oldId(), repair.newId(), repair.reason());
         }
@@ -1670,15 +1629,13 @@ public class AutobuilderService implements CheckpointableState {
 
         // T4-EU: a closure refusal came back after everything that could be asked of it was asked. The next
         // cycle would hear the same words; the run pauses with the diagnosis request as the reason.
-        if (stuckLayer != null) {
-            Optional<String> unresolved = stuckLayer.takePauseRequest();
-            if (unresolved.isPresent() && context.pausedReason() == null && context.goalExhaustedReason() == null) {
-                log.error("T4-EU: a diagnosis ended without a fix and the refusal returned. Pausing for review -- the"
-                        + " request and what was read are in the log above and in {}.",
-                        com.walpro.autobuilder.core.stuck.StuckLayer.LEDGER_PATH);
-                emitSystemPausedOnce(context.cycleName(), unresolved.get(), 1);
-                context = context.withPausedReason(unresolved.get());
-            }
+        Optional<String> unresolved = stuckLayer.takePauseRequest();
+        if (unresolved.isPresent() && context.pausedReason() == null && context.goalExhaustedReason() == null) {
+            log.error("T4-EU: a diagnosis ended without a fix and the refusal returned. Pausing for review -- the"
+                    + " request and what was read are in the log above and in {}.",
+                    com.walpro.autobuilder.core.stuck.StuckLayer.LEDGER_PATH);
+            emitSystemPausedOnce(context.cycleName(), unresolved.get(), 1);
+            context = context.withPausedReason(unresolved.get());
         }
 
         // T4-I (root-scoped slice): convergence brake — activity without convergence. Unlike the
@@ -1731,9 +1688,7 @@ public class AutobuilderService implements CheckpointableState {
         // T4-DQ: take the checkpoint HERE, immediately after the tree snapshot the checkpoint
         // references — a checkpoint whose snapshot does not yet exist is a point that cannot be
         // returned to. Every cycle, matching the snapshot cadence, and bounded by retention.
-        if (checkpointService != null) {
-            checkpointService.write(context);
-        }
+        checkpointService.write(context);
 
         cycleLoggingService.logCycleSummary(context);
 
@@ -1756,9 +1711,8 @@ public class AutobuilderService implements CheckpointableState {
         //
         // T6-T: and at once when a merge leaves fewer of the operator's suite failing than the copy
         // already preserved -- the run's best tree must not wait for the interval it may not live to see.
-        if (preservedArtifactService != null && (dueForMidRunPreserve(context.merged())
-                || (context.merged() && suiteMeasure != null
-                        && preservedArtifactService.improvesOnPreserved(suiteMeasure.ofTree())))) {
+        if (dueForMidRunPreserve(context.merged())
+                || (context.merged() && preservedArtifactService.improvesOnPreserved(suiteMeasure.ofTree()))) {
             preservedArtifactService.preserve(context);
         }
 
@@ -1814,7 +1768,6 @@ public class AutobuilderService implements CheckpointableState {
      * unexplored — so neither caller needs to know them.
      */
     private boolean attemptRewind(CycleContextData context, String why) {
-        if (rewindPolicy == null) return false;
         var rewound = rewindPolicy.considerRewindInsteadOfHalting(
                 context.cycleName(), rootConvergenceTracker.cyclesSinceProgress());
         if (rewound.isEmpty()) return false;
@@ -1840,7 +1793,7 @@ public class AutobuilderService implements CheckpointableState {
      */
     public Optional<com.walpro.autobuilder.core.checkpoint.RewindService.Result> rewindAsOperator(
             String toCycleId, com.walpro.autobuilder.core.checkpoint.CacheMode mode) {
-        if (rewindService == null || !lock.tryLock()) return Optional.empty();
+        if (!lock.tryLock()) return Optional.empty();
         try {
             String at = context != null && context.cycleName() != null ? context.cycleName() : toCycleId;
             var result = rewindService.rewindTo(toCycleId, mode, "operator", at);
@@ -1863,7 +1816,6 @@ public class AutobuilderService implements CheckpointableState {
      */
     public OperatorRewindRequest requestOperatorRewind(String toCycleId,
                                                        com.walpro.autobuilder.core.checkpoint.CacheMode mode) {
-        if (rewindService == null) return new OperatorRewindRequest(null, false);
         var now = rewindAsOperator(toCycleId, mode);
         if (now.isPresent()) return new OperatorRewindRequest(now.get(), false);
         QueuedRewind previous = queuedOperatorRewind.getAndSet(new QueuedRewind(toCycleId, mode));
@@ -1875,7 +1827,7 @@ public class AutobuilderService implements CheckpointableState {
     /** T4-EL: performs a queued operator rewind, if any; true when the loop was moved back. Caller holds the lock. */
     private boolean performQueuedOperatorRewind() {
         QueuedRewind queued = queuedOperatorRewind.getAndSet(null);
-        if (queued == null || rewindService == null) return false;
+        if (queued == null) return false;
         String at = context != null && context.cycleName() != null ? context.cycleName() : queued.toCycleId();
         var result = rewindService.rewindTo(queued.toCycleId(), queued.mode(), "operator", at);
         if (!result.performed()) {
@@ -1915,9 +1867,7 @@ public class AutobuilderService implements CheckpointableState {
      *                      it; the policy's never fires under one — see {@code REWINDABLE_HALTS})
      */
     private void settleAfterRewind(CycleContextData current, CycleContextData restored, boolean keepUserPause) {
-        if (rootConvergenceTracker != null) {
-            rootConvergenceTracker.resyncAfterRewind();
-        }
+        rootConvergenceTracker.resyncAfterRewind();
         // A user pause is a fact about NOW, so it is read from the current context whatever the
         // restored one happened to record at the time it was taken.
         boolean userPaused = keepUserPause && current != null && "user-pause".equals(current.pausedReason());
@@ -2013,7 +1963,7 @@ public class AutobuilderService implements CheckpointableState {
             // refuse the promotion; the pass map is banked either way so the retry ladder and
             // the evolution prompt see exactly the unmet work. Abstain (empty map / failure)
             // keeps the promotion — the closure edge re-verifies with its own gates.
-            if (refusalReason == null && criteriaVerificationService != null) {
+            if (refusalReason == null) {
                 Map<Integer, Boolean> verifiedNow = Map.of();
                 try {
                     verifiedNow = criteriaVerificationService.verifyAndRecord(context, noOpSubGoalId);
@@ -2095,11 +2045,9 @@ public class AutobuilderService implements CheckpointableState {
         }
         int streak = context.noDiffRefusalStreak() + 1;
         context = context.withNoDiffRefusalStreak(streak);
-        int threshold = tuningParameterStore != null
-                ? (int) Math.round(tuningParameterStore.get(NODIFF_ESCALATION_PARAM, NODIFF_ESCALATION_DEFAULT))
-                : NODIFF_ESCALATION_DEFAULT;
+        int threshold = (int) Math.round(tuningParameterStore.get(NODIFF_ESCALATION_PARAM, NODIFF_ESCALATION_DEFAULT));
         log.info("T2-ES: #NoDiff disagreement {} of {} for subGoalId={}", streak, threshold, subGoalId);
-        if (streak < threshold || blockerSubgoalInjector == null) {
+        if (streak < threshold) {
             return context;
         }
 
@@ -2109,7 +2057,7 @@ public class AutobuilderService implements CheckpointableState {
             unmet = List.copyOf(context.currentSubGoalCriteria());
         }
         List<String> differences = List.of();
-        if (wiringFactsAnalyzer != null && context.previousOutput() != null) {
+        if (context.previousOutput() != null) {
             try {
                 differences = wiringFactsAnalyzer.peerAnnotationAnomalies(context.previousOutput());
             } catch (RuntimeException e) {
@@ -2118,10 +2066,8 @@ public class AutobuilderService implements CheckpointableState {
         }
 
         var escalation = blockerSubgoalInjector.injectNoDiffDisagreementRedirection(unmet, streak, differences);
-        if (behaviourLogger != null) {
-            behaviourLogger.noDiffDisagreementEscalated(context.cycleName(), subGoalId, streak,
-                    unmet, differences, escalation.injectedGoalId(), escalation.outcome());
-        }
+        behaviourLogger.noDiffDisagreementEscalated(context.cycleName(), subGoalId, streak,
+                unmet, differences, escalation.injectedGoalId(), escalation.outcome());
         // Whether it injected or was refused, the streak restarts: the next repeat is a new run at
         // the threshold rather than an escalation on every cycle from here on.
         return context.withNoDiffRefusalStreak(0);
@@ -2151,7 +2097,6 @@ public class AutobuilderService implements CheckpointableState {
 
     /** T4-FL: an adopted tree with no file changed or added since adoption; false for a tree the loop writes itself. */
     boolean adoptedAndUnchanged() {
-        if (adoptionManifest == null) return false;
         return adoptionManifest.changes().map(c -> c.changedOrAdded().isEmpty() && c.removed().isEmpty()).orElse(false);
     }
 
@@ -2297,7 +2242,7 @@ public class AutobuilderService implements CheckpointableState {
         lockForCommand();
         try {
             var report = inputs.take(text, by);
-            if (rootConvergenceTracker != null) rootConvergenceTracker.inputArrived();
+            rootConvergenceTracker.inputArrived();
             pointOutsideACycle("an input was stated");
             return report;
         } finally {
@@ -2311,7 +2256,7 @@ public class AutobuilderService implements CheckpointableState {
         lockForCommand();
         try {
             var event = inputs.cancel(id, by);
-            if (rootConvergenceTracker != null) rootConvergenceTracker.inputArrived();
+            rootConvergenceTracker.inputArrived();
             if (context != null) {
                 context = context.withPausedReason(null).withGoalExhaustedReason(null)
                         .withCycleResultState(CycleResultState.CONTINUE);
@@ -2336,7 +2281,7 @@ public class AutobuilderService implements CheckpointableState {
      * halt settles on the furthest branch, and that rewind would take the pending import away with it.
      */
     private boolean importPending() {
-        var purpose = goalPlannerService != null ? goalPlannerService.purpose() : null;
+        var purpose = goalPlannerService.purpose();
         return purpose != null && !purpose.pendingImports().isEmpty();
     }
 
@@ -2396,7 +2341,7 @@ public class AutobuilderService implements CheckpointableState {
         try {
             var event = inputs.keep(id, by);
             // Kept, it is the project: the loop goes on from the new state, a finished project included.
-            if (rootConvergenceTracker != null) rootConvergenceTracker.inputArrived();
+            rootConvergenceTracker.inputArrived();
             if (context != null) {
                 context = context.withPausedReason(null).withGoalExhaustedReason(null)
                         .withCycleResultState(CycleResultState.CONTINUE);
@@ -2414,7 +2359,7 @@ public class AutobuilderService implements CheckpointableState {
      * context the next tick reads. Without one the newest point is the end of the last cycle, from before the change.
      */
     private void pointOutsideACycle(String why) {
-        if (checkpointService != null) checkpointService.writePoint(context, why);
+        checkpointService.writePoint(context, why);
     }
 
     public CoverageReviewResult triggerCoverageReview() {

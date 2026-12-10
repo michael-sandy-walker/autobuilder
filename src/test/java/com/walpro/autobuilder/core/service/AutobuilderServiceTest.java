@@ -25,7 +25,6 @@ import com.walpro.autobuilder.model.MutationAcceptanceState;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -101,12 +100,12 @@ class AutobuilderServiceTest {
     @Mock
     private com.walpro.autobuilder.core.stuck.StuckLayer stuck;
 
-    /** Constructor injection: each collaborator above by type, null for the rest. */
-    @InjectMocks
     private AutobuilderService autobuilderService;
 
     @org.junit.jupiter.api.BeforeEach
     void stubVerificationDefaultEmpty() {
+        // Each collaborator above by type, an inert mock for the rest.
+        autobuilderService = com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder.service().withFieldsOf(this).build();
         org.mockito.Mockito.lenient().when(criteriaVerificationService.verifyAndRecord(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(java.util.Map.of());
@@ -1205,16 +1204,6 @@ class AutobuilderServiceTest {
         var inOrder = org.mockito.Mockito.inOrder(preservedService, endReportService);
         inOrder.verify(preservedService, times(1)).preserve(any());
         inOrder.verify(endReportService, times(1)).write(any(), org.mockito.ArgumentMatchers.eq("goal-fulfilled"));
-    }
-
-    @Test
-    void t4cd_noEndReportServiceWired_haltPathUnchanged() {
-        setStoredContext(contextWithResult(CycleResultState.STAGNATING)
-                .withPausedReason("user-pause"));
-
-        autobuilderService.runAutobuilderCycle(); // must not throw
-
-        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(getStoredContext())).isTrue();
     }
 
     @Test

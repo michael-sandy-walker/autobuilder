@@ -8,9 +8,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Builds an {@link AutobuilderService} from the collaborators a test names; every other one is null. The service's
- * constructor takes each collaborator once and each of a different type, so a collaborator is matched to its
- * parameter by type -- a test never counts positions.
+ * Builds an {@link AutobuilderService} from the collaborators a test names; every other one is an inert Mockito mock
+ * (every collaborator is required, as in the application) -- the tuning store a real one with nothing set. The service's constructor takes each collaborator once and
+ * each of a different type, so a collaborator is matched to its parameter by type -- a test never counts positions.
  *
  * <pre>{@code
  * AutobuilderService service = AutobuilderServiceBuilder.service()
@@ -35,15 +35,28 @@ public final class AutobuilderServiceBuilder {
         return this;
     }
 
+    /** Every field of {@code test} whose type is a constructor parameter -- the test's {@code @Mock}s, typically. */
+    public AutobuilderServiceBuilder withFieldsOf(Object test) {
+        java.util.Set<Class<?>> parameters = java.util.Set.of(constructor().getParameterTypes());
+        for (java.lang.reflect.Field field : test.getClass().getDeclaredFields()) {
+            if (!parameters.contains(field.getType())) continue;
+            field.setAccessible(true);
+            try {
+                given.put(field.getType(), field.get(test));
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return this;
+    }
+
     public AutobuilderService build() {
-        Constructor<?>[] constructors = AutobuilderService.class.getConstructors();
-        if (constructors.length != 1) throw new IllegalStateException("AutobuilderService has " + constructors.length + " public constructors");
-        Constructor<?> constructor = constructors[0];
+        Constructor<?> constructor = constructor();
         Class<?>[] types = constructor.getParameterTypes();
         Object[] arguments = new Object[types.length];
         Map<Class<?>, Object> unused = new HashMap<>(given);
         for (int i = 0; i < types.length; i++) {
-            arguments[i] = given.get(types[i]);
+            arguments[i] = given.containsKey(types[i]) ? given.get(types[i]) : standIn(types[i]);
             unused.remove(types[i]);
         }
         if (!unused.isEmpty()) throw new IllegalArgumentException("not a constructor parameter of AutobuilderService: " + unused.keySet());
@@ -52,5 +65,19 @@ public final class AutobuilderServiceBuilder {
         } catch (InstantiationException | IllegalAccessException | InvocationTargetException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** An inert mock, except the tuning store: unset, it answers each parameter's code default, as in the application. */
+    private static Object standIn(Class<?> type) {
+        if (type == com.walpro.autobuilder.platform.TuningParameterStore.class) {
+            return new com.walpro.autobuilder.platform.TuningParameterStore(new org.springframework.mock.env.MockEnvironment());
+        }
+        return org.mockito.Mockito.mock(type);
+    }
+
+    private static Constructor<?> constructor() {
+        Constructor<?>[] constructors = AutobuilderService.class.getConstructors();
+        if (constructors.length != 1) throw new IllegalStateException("AutobuilderService has " + constructors.length + " public constructors");
+        return constructors[0];
     }
 }

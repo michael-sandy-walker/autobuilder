@@ -124,16 +124,6 @@ class AutobuilderServiceNoDiffEscalationTest {
         verify(injector).injectNoDiffDisagreementRedirection(eq(List.of()), eq(3), eq(List.of()));
     }
 
-    @Test
-    @DisplayName("without an injector the streak is still counted — pre-T2-ES behaviour, not a crash")
-    void withoutAnInjectorNothingBreaks() {
-        service = AutobuilderServiceBuilder.service().build();
-
-        CycleContextData after = service.escalateNoDiffDisagreement(disagreeing(2), "sub-1", "criteria-unmet");
-
-        assertThat(after.noDiffRefusalStreak()).isEqualTo(3);
-    }
-
     /**
      * A refusal because the build is broken is a different problem with its own actuator. Sharing
      * this counter would raise an item with no criterion to name, and worse, the escalation attempt

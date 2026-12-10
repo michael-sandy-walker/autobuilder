@@ -89,7 +89,7 @@ class ProjectInputServiceTest {
         ObjectProvider<SeedObligationsGenerator> none = mock(ObjectProvider.class);
         service = new ProjectInputService(goals, files, manifest, gate, verifier, none, comparison);
         org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher",
-                com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture.unopened(files));
+                com.walpro.autobuilder.adapter.JournaledPublisherFixture.unopened(files));
     }
 
     /** T4-EG: the goal a kept import's intent landed as. */
@@ -226,7 +226,7 @@ class ProjectInputServiceTest {
      */
     @Test
     void withTheJournalOn_anImportLandsIsDecidedAndCancelsThroughThePublisher() throws IOException {
-        var journaled = new com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture(files, goals.getRootGoal());
+        var journaled = new com.walpro.autobuilder.adapter.JournaledPublisherFixture(files, goals.getRootGoal());
         org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", journaled.publisher);
         String pom = Files.readString(base.resolve("output/pom.xml"));
         String coil = Files.readString(base.resolve("output/src/main/java/org/warp/Coil.java"));

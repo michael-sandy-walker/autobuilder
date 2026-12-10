@@ -20,8 +20,7 @@ the product, and nothing in `src/` or `scripts/` depends on it.
     `move_classes.py <new.pkg> <old.pkg.Class>...` (package line, every qualified reference in main and test, the
     imports same-package use made unnecessary; moves untracked files too), `extract_nested.py <pkg.Outer> <Nested>
     [NewName]` (a nested type made top-level in its package), `fix_imports.py <maven log>` (imports the one class of
-    a name for each "cannot find symbol" / "package X does not exist"; run in a compile loop), `ratchet.py <maven log>`
-    (applies `LayerDependencyTest`'s "down to N" / "gone" report to its list), `closure.py <pkg.Class> [stop,pkgs]`
+    a name for each "cannot find symbol" / "package X does not exist"; run in a compile loop), `closure.py <pkg.Class> [stop,pkgs]`
     (the classes a class needs, transitively), `fix_doc_links.py <doc.md>...` (repoints links to moved `.java` files).
     Moved tests follow their class when they use package-private members; compile after every move.
 

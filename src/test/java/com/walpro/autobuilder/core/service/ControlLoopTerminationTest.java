@@ -60,8 +60,8 @@ class ControlLoopTerminationTest {
                 goalConsolidationService,
                 org.mockito.Mockito.mock(com.walpro.autobuilder.platform.RunIdentityService.class)
         );
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class));
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "projectKernel", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.LegacyProjectKernel.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "projectKernel", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.LegacyProjectKernel.class));
         // The convergence brake is a pass-through unless a test exercises it explicitly.
         lenient().when(rootConvergenceTracker.track(any()))
                 .thenAnswer(inv -> inv.getArgument(0));
@@ -167,7 +167,7 @@ class ControlLoopTerminationTest {
     @Test
     void cycleBoundary_recoversTheJournalAndRepairsThePointerBeforeTheContextIsRead() throws Exception {
         AutobuilderService service = newService();
-        var publisher = mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class);
+        var publisher = mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class);
         var behaviourLogger = mock(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class);
         setField(service, "kernelPublisher", publisher);
         setField(service, "behaviourLogger", behaviourLogger);
@@ -197,7 +197,7 @@ class ControlLoopTerminationTest {
             throws Exception {
         AutobuilderService service = newService();
         var files = new FileService(project.toString(), new com.fasterxml.jackson.databind.ObjectMapper());
-        setField(service, "projectKernel", new com.walpro.autobuilder.capability.adapter.LegacyProjectKernel(files,
+        setField(service, "projectKernel", new com.walpro.autobuilder.adapter.LegacyProjectKernel(files,
                 new com.walpro.autobuilder.build.FileRoleClassifier(new com.walpro.autobuilder.build.BuildToolProbeProperties()),
                 new com.walpro.autobuilder.platform.RunIdentityService(files, new com.fasterxml.jackson.databind.ObjectMapper()),
                 new com.walpro.autobuilder.persistence.ProjectKernelStorage(project)));
@@ -318,7 +318,7 @@ class ControlLoopTerminationTest {
         verifyNoInteractions(contextCoordinator, cycleExecutor, cyclePersistenceService, cycleLoggingService);
 
         assertThat(service.getContext()).isPresent();
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(service.getContext().get())).isTrue();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(service.getContext().get())).isTrue();
     }
 
     @Test

@@ -4,7 +4,7 @@ import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.SignalReadout;
+import com.walpro.autobuilder.run.SignalReadout;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.RequiredArgsConstructor;

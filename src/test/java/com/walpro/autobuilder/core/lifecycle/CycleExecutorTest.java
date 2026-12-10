@@ -40,6 +40,7 @@ import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.ChannelRequest;
 import com.walpro.autobuilder.run.ParticipationWindow;
+import com.walpro.autobuilder.run.DerivedFacts;
 @ExtendWith(MockitoExtension.class)
 class CycleExecutorTest {
 
@@ -63,7 +64,7 @@ class CycleExecutorTest {
 
     @BeforeEach
     void setUpMutationSnapshotService() throws Exception {
-        org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
         // T1-CT: persistEvaluationResultToMeta reads the existing meta.json to preserve
         // currentSubGoalId and merged=false. Return null to safely skip the write in unit
         // tests that do not exercise the filesystem path.
@@ -272,7 +273,7 @@ class CycleExecutorTest {
     /** T4-MH: the merge is asked for when the project journal holds an accepted, unintegrated candidate. */
     private void journalHoldsACandidate() {
         var collector = mock(com.walpro.autobuilder.core.service.merge.FileVariantCollector.class);
-        var pending = new com.walpro.autobuilder.capability.adapter.LegacyJournalContributors.Pending(
+        var pending = new com.walpro.autobuilder.adapter.LegacyJournalContributors.Pending(
                 com.walpro.autobuilder.kernel.domain.mutation.MutationId.random(), null, null,
                 java.util.Map.of("Ledger.txt", "journal content"), java.util.Set.of());
         when(collector.journalCandidates(any())).thenReturn(java.util.Map.of("cycle-1", pending));
@@ -284,7 +285,7 @@ class CycleExecutorTest {
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
         stubIdentityPipeline();
         var collector = mock(com.walpro.autobuilder.core.service.merge.FileVariantCollector.class);
-        var carried = new com.walpro.autobuilder.capability.adapter.LegacyJournalContributors.Pending(
+        var carried = new com.walpro.autobuilder.adapter.LegacyJournalContributors.Pending(
                 com.walpro.autobuilder.kernel.domain.mutation.MutationId.random(), null, null,
                 java.util.Map.of("Ledger.txt", "journal content"), java.util.Set.of());
         when(collector.journalCandidates(any())).thenReturn(java.util.Map.of("previous-cycle", carried));
@@ -431,7 +432,7 @@ class CycleExecutorTest {
     void runCycle_defersTheWholeClosureAttemptWhileAPublicationIsUnverified() throws Exception {
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
         stubIdentityPipeline();
-        var publisher = mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class);
+        var publisher = mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class);
         org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "kernelPublisher", publisher);
         when(publisher.hasUnverifiedPublication()).thenReturn(true, false);
         when(subGoalFulfillmentHeuristic.decide(any()))

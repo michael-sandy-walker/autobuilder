@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.build;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
-import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
+import com.walpro.autobuilder.adapter.LegacyCandidateObserver;
+import com.walpro.autobuilder.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,7 +42,7 @@ class StagedTestRepairsTest {
         staged = new StagedTestTree(files, new FileRoleClassifier(props),
                 new LegacyMergeObserver(files, new LegacyCandidateObserver(files)));
         org.springframework.test.util.ReflectionTestUtils.setField(staged, "kernelPublisher",
-                com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture.openOn(files));
+                com.walpro.autobuilder.adapter.JournaledPublisherFixture.openOn(files));
     }
 
     @ParameterizedTest
@@ -190,7 +190,7 @@ class StagedTestRepairsTest {
     private void reopenJournal() throws Exception {
         org.springframework.util.FileSystemUtils.deleteRecursively(project.resolve("meta/kernel"));
         org.springframework.test.util.ReflectionTestUtils.setField(staged, "kernelPublisher",
-                com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture.openOn(
+                com.walpro.autobuilder.adapter.JournaledPublisherFixture.openOn(
                         new com.walpro.autobuilder.platform.FileService(project.toString(), new com.fasterxml.jackson.databind.ObjectMapper())));
     }
 

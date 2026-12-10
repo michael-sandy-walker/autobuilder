@@ -30,7 +30,7 @@ import java.util.Objects;
 @com.walpro.autobuilder.platform.StateHolder(value = com.walpro.autobuilder.platform.StateBucket.ALREADY_PERSISTED,
         note = "what it mirrored lives in the merge session's own log; its fields cache that log and meta/merge-session.json"
                 + " -- after a rewind the next observation compares the restored tree with them and writes the difference")
-public class MergeSessionMirror {
+public class MergeSessionMirror implements com.walpro.autobuilder.goal.GoalTreeObserver {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final int MAX_FAILURES = 5;
@@ -51,6 +51,7 @@ public class MergeSessionMirror {
     }
 
     /** The goal tree as it stands; called where the loop records every goal's creation and status change. */
+    @Override
     public synchronized void observe(Collection<GoalEntity> goals, String rootId) {
         if (!enabled() || goals == null || goals.isEmpty()) return;
         try {

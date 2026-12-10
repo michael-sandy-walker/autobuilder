@@ -17,7 +17,7 @@ import com.walpro.autobuilder.run.analysis.NegotiationResult;
 import com.walpro.autobuilder.analysis.problem.ProblemDetector;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
+import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
 import com.walpro.autobuilder.run.DeliberationResult;

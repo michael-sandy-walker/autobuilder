@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.build;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
-import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
+import com.walpro.autobuilder.adapter.LegacyCandidateObserver;
+import com.walpro.autobuilder.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.Test;
@@ -344,7 +344,7 @@ class PackageGateTest {
     /** The project journal, opened on the tree the test laid out: a staged repair publishes through it. */
     private void openJournal() throws java.io.IOException {
         org.springframework.test.util.ReflectionTestUtils.setField(stagedRepair, "kernelPublisher",
-                com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture.openOn(stagedFiles));
+                com.walpro.autobuilder.adapter.JournaledPublisherFixture.openOn(stagedFiles));
     }
 
     @Test

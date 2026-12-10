@@ -83,7 +83,7 @@ class AdaptiveExecutionStrategyTest {
 
         verify(deliberationService, never()).deliberate(any());
         verify(agent, never()).execute(any());
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.goalExhausted(out)).isTrue();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.goalExhausted(out)).isTrue();
     }
 
     // ── T1-DU: BUILD_BROKEN depresses planner/evaluation fitness ──
@@ -146,6 +146,6 @@ class AdaptiveExecutionStrategyTest {
 
         verify(deliberationService, never()).deliberate(any());
         verify(agent, never()).execute(any());
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(out)).isTrue();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(out)).isTrue();
     }
 }

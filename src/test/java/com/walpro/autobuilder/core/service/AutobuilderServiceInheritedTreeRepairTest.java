@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.core.service;
 
 import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
-import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
-import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
+import com.walpro.autobuilder.adapter.LegacyCandidateObserver;
+import com.walpro.autobuilder.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.build.BuildExecutor;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
@@ -119,7 +119,7 @@ class AutobuilderServiceInheritedTreeRepairTest {
         StagedLineageRepair staged = new StagedLineageRepair(fileService, new FileRoleClassifier(new BuildToolProbeProperties()), build,
                 repair, new LegacyMergeObserver(fileService, new LegacyCandidateObserver(fileService)));
         ReflectionTestUtils.setField(staged, "kernelPublisher",
-                com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture.openOn(fileService));
+                com.walpro.autobuilder.adapter.JournaledPublisherFixture.openOn(fileService));
         return staged;
     }
 

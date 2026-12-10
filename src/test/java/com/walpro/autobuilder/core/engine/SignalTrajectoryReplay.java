@@ -123,8 +123,8 @@ public final class SignalTrajectoryReplay {
 
             ctx = resetCycleScopedFields(ctx, cycle);
 
-            boolean halted = com.walpro.autobuilder.core.lifecycle.DerivedFacts.goalExhausted(ctx)
-                    || com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(ctx);
+            boolean halted = com.walpro.autobuilder.run.DerivedFacts.goalExhausted(ctx)
+                    || com.walpro.autobuilder.run.DerivedFacts.systemPaused(ctx);
 
             ctx = engine.runCycle(ctx);
 

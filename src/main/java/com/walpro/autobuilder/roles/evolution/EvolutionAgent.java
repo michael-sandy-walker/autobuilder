@@ -29,7 +29,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.walpro.autobuilder.capability.adapter.JournalCandidateCapabilities;
+import com.walpro.autobuilder.adapter.JournalCandidateCapabilities;
 import com.walpro.autobuilder.capability.api.CandidateCapability;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.ResourceBudget;

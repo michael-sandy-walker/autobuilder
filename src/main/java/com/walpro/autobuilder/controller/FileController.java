@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher;
+import com.walpro.autobuilder.adapter.KernelArtifactPublisher;
 import com.walpro.autobuilder.model.FileInfo;
 import com.walpro.autobuilder.platform.FileService;
 

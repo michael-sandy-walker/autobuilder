@@ -11,7 +11,7 @@ import java.util.List;
  * the original authored sentences, shown to the LLM verbatim.
  *
  * <p>Returns {@code null} when no reasons are carried (single-cycle lifecycle enforced by
- * {@link com.walpro.autobuilder.core.lifecycle.ContextLineageTracker}, cleared on merge). Shared by
+ * {@code ContextLineageTracker}, cleared on merge). Shared by
  * the evolution and planner contracts.
  */
 public final class RejectionFeedbackPromptBlock {

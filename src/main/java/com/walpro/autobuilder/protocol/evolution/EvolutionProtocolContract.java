@@ -14,7 +14,7 @@ import com.walpro.autobuilder.run.evaluation.InterpretationResult;
 import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.run.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
+import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.protocol.build.BuildResultPromptBlock;
@@ -655,7 +655,7 @@ public class EvolutionProtocolContract {
         // Re-check against the same resolution the signal was derived from — the signal and the
         // outcome it was set from are always produced together in ContextLineageTracker, but this
         // keeps the invariant self-checking rather than trusting caller discipline.
-        if (!com.walpro.autobuilder.build.TestOnlyCompileFailure.isTestOnly(input)) return null;
+        if (!com.walpro.autobuilder.run.build.TestOnlyCompileFailure.isTestOnly(input)) return null;
         String buildBlock = BuildResultPromptBlock.render(input, BuildResultPromptBlock.Audience.EVOLUTION);
         if (buildBlock == null) return null;
 

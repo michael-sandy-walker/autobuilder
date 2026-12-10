@@ -191,7 +191,7 @@ class SelectionRulePreviewTest {
      * which the preview's first run showed does not outrank an active evolution today.
      */
     private static int constraintRank(String role, CycleContextData ctx) {
-        boolean buildBroken = com.walpro.autobuilder.core.lifecycle.DerivedFacts.buildBroken(ctx);
+        boolean buildBroken = com.walpro.autobuilder.run.DerivedFacts.buildBroken(ctx);
         if (!buildBroken) return 0;
         return switch (role) {
             case "analysis" -> 1;

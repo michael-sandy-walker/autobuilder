@@ -18,7 +18,7 @@ class KernelBoundaryTest {
 
     /**
      * The kernel's public contract: application use cases submit its commands and read its decisions, domain types,
-     * events and state. Its handlers, rules and storage stay behind it; adapters under capability/ may use those.
+     * events and state. Its handlers, rules and storage stay behind it; the adapters (adapter/) and the capability API may use those.
      */
     private static final java.util.List<String> PUBLIC_CONTRACT = java.util.List.of(
             KERNEL + "KernelSubmissionService", KERNEL + "command.", KERNEL + "decision.", KERNEL + "domain.",
@@ -41,7 +41,7 @@ class KernelBoundaryTest {
                     } else if (file.startsWith("persistence/")) {
                         if (!name.startsWith("java.") && !name.startsWith("com.fasterxml.jackson.")
                                 && !name.startsWith(KERNEL)) violations.add(edge);
-                    } else if (!file.startsWith("capability/") && name.startsWith(KERNEL)
+                    } else if (!file.startsWith("capability/") && !file.startsWith("adapter/") && name.startsWith(KERNEL)
                             && PUBLIC_CONTRACT.stream().noneMatch(name::startsWith)) {
                         violations.add(edge);
                     }

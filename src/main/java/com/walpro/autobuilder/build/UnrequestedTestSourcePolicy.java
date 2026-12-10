@@ -39,6 +39,6 @@ public final class UnrequestedTestSourcePolicy {
         boolean isTestSource = normalized.contains("src/test/") || normalized.startsWith("src/test/");
         if (!isTestSource) return false;
         if (specText == null || specText.isBlank()) return false; // nothing to judge against
-        return !TestRunGate.specRequiresTests(specText);
+        return !com.walpro.autobuilder.run.build.TestRequirement.statedIn(specText);
     }
 }

@@ -32,6 +32,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.DerivedFacts;
 @ExtendWith(MockitoExtension.class)
 class CycleContextCoordinatorTest {
 

@@ -5,7 +5,7 @@ import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.build.BaseDeclarations;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.analysis.GoalReadings;
 import com.walpro.autobuilder.run.goal.InputEvent;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
@@ -22,7 +22,7 @@ import com.walpro.autobuilder.run.analysis.HeuristicOpinion;
  *
  * <p>An own resolution of such a conflict records which side's file the merge starts from ({@link InputEvent#base()},
  * chosen with the decision, never read out of its wording), and its work item carries the conflict's id
- * ({@link GoalPlannerService#CONFLICT_ID}). While that work item is the one being worked, a change to that file keeps
+ * (its {@code conflictId} metadata). While that work item is the one being worked, a change to that file keeps
  * the base file's declarations ({@link BaseDeclarations}) or is refused, naming what it lost -- so the next attempt
  * knows what to keep. Only that file, only under that work item: every other change to a build file is the loop's own
  * business (attempt 2026-11-25_00-02-30 put such a guard on every adoption of a build file, which would have undone any
@@ -35,10 +35,10 @@ public class ResolutionBaseHeuristic implements EvaluationHeuristic {
     static final String NAME = "ResolutionBaseHeuristic";
     private static final int MAX_LISTED = 6;
 
-    private final ObjectProvider<GoalPlannerService> goals;
+    private final ObjectProvider<GoalReadings> goals;
     private final ObjectProvider<FileService> files;
 
-    public ResolutionBaseHeuristic(ObjectProvider<GoalPlannerService> goals, ObjectProvider<FileService> files) {
+    public ResolutionBaseHeuristic(ObjectProvider<GoalReadings> goals, ObjectProvider<FileService> files) {
         this.goals = goals;
         this.files = files;
     }
@@ -46,11 +46,9 @@ public class ResolutionBaseHeuristic implements EvaluationHeuristic {
     @Override
     public HeuristicOpinion evaluate(CycleContextData input, EvaluationOutcome outcome) {
         if (input == null || outcome == null || input.evolutionOutcome() == null) return HeuristicOpinion.none(NAME);
-        GoalPlannerService planner = goals.getIfAvailable();
+        GoalReadings planner = goals.getIfAvailable();
         if (planner == null || input.currentSubGoalId() == null) return HeuristicOpinion.none(NAME);
-        String conflictId = planner.getGoalMetadataString(input.currentSubGoalId(), GoalPlannerService.CONFLICT_ID);
-        if (conflictId == null || conflictId.isBlank() || planner.purpose() == null) return HeuristicOpinion.none(NAME);
-        InputEvent decided = planner.purpose().event(conflictId);
+        InputEvent decided = planner.decidedInput(input.currentSubGoalId());
         if (decided == null) return HeuristicOpinion.none(NAME);
         boolean receiving = decided.mergesOnto(InputEvent.FOR_RECEIVING);
         if (!receiving && !decided.mergesOnto(InputEvent.FOR_INPUT)) return HeuristicOpinion.none(NAME);

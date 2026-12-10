@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.controller;
 
-import com.walpro.autobuilder.capability.adapter.LegacyProjectKernel;
+import com.walpro.autobuilder.adapter.LegacyProjectKernel;
 import com.walpro.autobuilder.client.LlmUsageTracker;
 import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.run.CycleContextData;

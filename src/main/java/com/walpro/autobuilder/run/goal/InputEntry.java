@@ -30,4 +30,7 @@ public record InputEntry(String id, int sequence, String kind, String content, S
     public static final String KIND_SEED = "seed";
     public static final String KIND_TEXT = "text";
     public static final String KIND_PROJECT = "project";
+
+    /** Who gave a seed confirmed from a reverse-engineered account, as ledger entry 1 records it. */
+    public static final String BY_REVERSE_ENGINEERING = "reverse-engineered";
 }

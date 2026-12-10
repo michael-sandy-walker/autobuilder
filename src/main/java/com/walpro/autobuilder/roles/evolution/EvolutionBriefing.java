@@ -159,7 +159,7 @@ public class EvolutionBriefing {
         var goals = goalPlannerService == null ? null : goalPlannerService.getIfAvailable();
         if (gate == null || goals == null) return ctx;
         String spec = goals.specification();
-        boolean required = spec != null && TestRunGate.specRequiresTests(spec);
+        boolean required = spec != null && com.walpro.autobuilder.run.build.TestRequirement.statedIn(spec);
         boolean[] ran = {false};
         CycleContextData out = TestWorkItemNow.restate(ctx,
                 id -> goals.getGoalMetadataString(id, BlockerTypes.ORIGINATING_GATE_KEY),

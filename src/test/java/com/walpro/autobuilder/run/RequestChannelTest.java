@@ -8,7 +8,6 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.walpro.autobuilder.core.lifecycle.SignalReadout;
 import com.walpro.autobuilder.core.lifecycle.CycleStartSignalSeeder;
 /**
  * T4-BZ-3: the typed request channel — issue/raise/consume/tick semantics, the migration

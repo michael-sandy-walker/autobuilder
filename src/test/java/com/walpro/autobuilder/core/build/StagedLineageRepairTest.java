@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.core.build;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
-import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
+import com.walpro.autobuilder.adapter.LegacyCandidateObserver;
+import com.walpro.autobuilder.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.build.MergeRollbackService;
 import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.io.TempDir;
@@ -60,7 +60,7 @@ class StagedLineageRepairTest {
         var repair = new StagedLineageRepair(files, new FileRoleClassifier(new BuildToolProbeProperties()), build, structural,
                 observer);
         org.springframework.test.util.ReflectionTestUtils.setField(repair, "kernelPublisher",
-                com.walpro.autobuilder.capability.adapter.JournaledPublisherFixture.openOn(files));
+                com.walpro.autobuilder.adapter.JournaledPublisherFixture.openOn(files));
         repair.repair();
         if (compiles) {
             assertThat(output.resolve("New.java")).hasContent("class Old {}");

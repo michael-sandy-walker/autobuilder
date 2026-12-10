@@ -400,7 +400,7 @@ public class CheckpointService {
         CycleContextData fromOwn = readContextFile(own, cycleId);
         if (fromOwn != null) return new CarriedContext(fromOwn, "checkpoint", null);
 
-        String archiveDir = treeSource != null && treeSource.startsWith(CheckpointArchive.ARCHIVE_DIR + "/")
+        String archiveDir = treeSource != null && treeSource.startsWith(CheckpointRecord.ARCHIVE_DIR + "/")
                 ? treeSource
                 : archivePathOf(cycleId).orElse(null);
         if (archiveDir == null) return CarriedContext.none();
@@ -433,7 +433,7 @@ public class CheckpointService {
         if (record == null || record.cycleId() == null) return false;
         try {
             return fileService.exists(CHECKPOINTS_DIR + "/" + record.cycleId() + "/" + CONTEXT_FILE)
-                    || fileService.exists(CheckpointArchive.ARCHIVE_DIR + "/" + record.cycleId()
+                    || fileService.exists(CheckpointRecord.ARCHIVE_DIR + "/" + record.cycleId()
                             + "/" + CheckpointArchive.CONTEXT_FILE);
         } catch (IOException | RuntimeException e) {
             return false;
@@ -475,7 +475,7 @@ public class CheckpointService {
      */
     public Optional<String> archivePathOf(String cycleId) {
         if (cycleId == null || cycleId.isBlank()) return Optional.empty();
-        String conventional = CheckpointArchive.ARCHIVE_DIR + "/" + cycleId;
+        String conventional = CheckpointRecord.ARCHIVE_DIR + "/" + cycleId;
         if (checkpointArchive.has(conventional)) return Optional.of(conventional);
         if (checkpointGraphService == null) return Optional.empty();
         return checkpointGraphService.byCycleId(cycleId)

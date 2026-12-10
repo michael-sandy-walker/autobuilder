@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.checkpoint;
 
+import com.walpro.autobuilder.run.checkpoint.CheckpointRecord;
 import com.walpro.autobuilder.platform.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
@@ -35,9 +36,6 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class CheckpointArchive {
 
-    /** Relative to {@code file.base-path}. Survives reset and resume. */
-    public static final String ARCHIVE_DIR = "checkpoint-archive";
-
     private final FileService fileService;
     private final com.walpro.autobuilder.settings.DiffConfigProperties diffConfig;
 
@@ -72,7 +70,7 @@ public class CheckpointArchive {
      */
     public String archive(String cycleId, String snapshotPath, String contextSourcePath) {
         if (cycleId == null || snapshotPath == null || snapshotPath.isBlank()) return null;
-        String target = ARCHIVE_DIR + "/" + cycleId;
+        String target = CheckpointRecord.ARCHIVE_DIR + "/" + cycleId;
         try {
             if (!fileService.exists(snapshotPath)) return null;
             Path source = fileService.resolveSecurePath(snapshotPath);
@@ -171,8 +169,8 @@ public class CheckpointArchive {
     /** Archived cycle ids, oldest first. */
     public List<String> archivedCycles() {
         try {
-            if (!fileService.exists(ARCHIVE_DIR)) return List.of();
-            return fileService.listSubfolders(ARCHIVE_DIR).stream()
+            if (!fileService.exists(CheckpointRecord.ARCHIVE_DIR)) return List.of();
+            return fileService.listSubfolders(CheckpointRecord.ARCHIVE_DIR).stream()
                     .map(p -> p.getFileName().toString())
                     .sorted()
                     .toList();
@@ -205,7 +203,7 @@ public class CheckpointArchive {
         int excess = cycles.size() - retain;
         for (int i = 0; i < excess; i++) {
             try {
-                fileService.deleteRecursively(ARCHIVE_DIR + "/" + cycles.get(i));
+                fileService.deleteRecursively(CheckpointRecord.ARCHIVE_DIR + "/" + cycles.get(i));
             } catch (IOException e) {
                 log.debug("T4-DQ: could not prune archived tree {}: {}", cycles.get(i), e.getMessage());
             }

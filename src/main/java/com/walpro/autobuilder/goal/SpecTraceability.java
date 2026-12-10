@@ -28,7 +28,7 @@ import com.walpro.autobuilder.run.goal.GoalEntity;
  * at closure — the false-completion direction — so each rule must be individually defensible):
  * <ul>
  *   <li><b>EXTRA</b> — the subgoal is test-flavored while the spec never asks for tests
- *       ({@link TestRunGate#specRequiresTests}: the existing single home for that question);</li>
+ *       ({@link com.walpro.autobuilder.run.build.TestRequirement#statedIn}: the existing single home for that question);</li>
  *   <li><b>REQUIRED</b> — the subgoal names an endpoint the spec declares (verb-qualified match,
  *       or a bare path equal to a declared path — reuses {@link EndpointSurfaceQuery}'s
  *       normalization so spec and subgoal parse identically);</li>
@@ -59,7 +59,7 @@ public class SpecTraceability {
         String text = subgoalText(subgoal);
         if (text.isBlank()) return Binding.UNKNOWN;
 
-        if (TEST_FLAVORED.matcher(text).find() && !TestRunGate.specRequiresTests(specText)) {
+        if (TEST_FLAVORED.matcher(text).find() && !com.walpro.autobuilder.run.build.TestRequirement.statedIn(specText)) {
             return Binding.EXTRA;
         }
 

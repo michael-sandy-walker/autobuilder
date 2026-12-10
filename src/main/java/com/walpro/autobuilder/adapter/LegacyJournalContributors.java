@@ -1,0 +1,261 @@
+package com.walpro.autobuilder.adapter;
+
+import com.walpro.autobuilder.build.CompileProbeWorkspace;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactId;
+import com.walpro.autobuilder.kernel.domain.artifact.ArtifactReference;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactDeletion;
+import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
+import com.walpro.autobuilder.kernel.domain.authority.ActorId;
+import com.walpro.autobuilder.kernel.domain.content.ContentReference;
+import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
+import com.walpro.autobuilder.kernel.domain.mutation.Mutation;
+import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
+import com.walpro.autobuilder.kernel.domain.mutation.MutationStatus;
+import com.walpro.autobuilder.kernel.event.DomainEvent;
+import com.walpro.autobuilder.kernel.event.EventEnvelope;
+import com.walpro.autobuilder.kernel.event.EventId;
+import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeDeferred;
+import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeRejected;
+import com.walpro.autobuilder.kernel.event.mutation.MutationEvaluationObserved;
+import com.walpro.autobuilder.kernel.invariant.artifact.ArtifactBaseVersions;
+import com.walpro.autobuilder.kernel.persistence.CommitResult;
+import com.walpro.autobuilder.kernel.persistence.ArtifactStore;
+import com.walpro.autobuilder.kernel.state.KernelEventReducer;
+import com.walpro.autobuilder.kernel.state.KernelSnapshot;
+import com.walpro.autobuilder.model.SubgoalMetadata;
+import com.walpro.autobuilder.util.HashingUtils;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Component
+@Slf4j
+public final class LegacyJournalContributors {
+    private final LegacyProjectKernel project;
+
+    LegacyJournalContributors(LegacyProjectKernel project) {
+        this.project = project;
+    }
+
+    /** Resolves complete contributions at a single journal revision, independent of legacy verdict flags. */
+    Witness match(LegacyMergeObserver.Staged staged, LegacyMergeObserver.Manifest manifest) throws IOException {
+        var view = project.view().of(staged.project());
+        var state = view.state();
+        var observations = view.observations();
+        var decisions = view.decisions();
+        var matched = new HashMap<String, AcceptedContribution>();
+        var ambiguous = new HashSet<String>();
+        for (var mutation : state.mutations().values()) {
+            if (mutation.status() != MutationStatus.ACCEPTED || !decisions.containsKey(mutation.id())
+                    || !ArtifactBaseVersions.validate(mutation.changes(), state).isEmpty()
+                    || mutation.changes().stream().anyMatch(change -> state.isReserved(change.artifactId()))) continue;
+            for (var evidenceId : mutation.acceptance().orElseThrow().supportingEvidence()) {
+                var observed = observations.get(evidenceId);
+                if (observed == null || !mutation.id().equals(observed.proposal().id())) continue;
+                var cycle = observed.legacyCycle();
+                var contribution = manifest.contributions().get(cycle);
+                if (contribution == null || !matches(staged, manifest, observed, contribution)) continue;
+                var accepted = new AcceptedContribution(mutation.id(), evidenceId, decisions.get(mutation.id()));
+                var prior = matched.putIfAbsent(cycle, accepted);
+                if (prior != null && !prior.equals(accepted)) ambiguous.add(cycle);
+            }
+        }
+        ambiguous.forEach(matched::remove);
+        var unmatched = new HashSet<>(manifest.contributions().keySet());
+        unmatched.removeAll(matched.keySet());
+        return new Witness(state.revision(), Map.copyOf(matched), Set.copyOf(unmatched));
+    }
+
+    /** Reads the accepted candidate bytes from the journal content store for a single merge selection. */
+    public Map<String, Pending> pending(Path output) throws IOException {
+        var view = project.view();
+        var state = view.state();
+        var store = project.contentStore();
+        var pending = new LinkedHashMap<String, Pending>();
+        var ambiguous = new HashSet<String>();
+        for (var mutation : state.mutations().values()) {
+            if (mutation.status() != MutationStatus.ACCEPTED || !view.decisions().containsKey(mutation.id())
+                    || !ArtifactBaseVersions.validate(mutation.changes(), state).isEmpty()
+                    || mutation.changes().stream().anyMatch(change -> state.isReserved(change.artifactId()))) continue;
+            var goal = state.findGoal(mutation.goalId());
+            if (goal.isEmpty()) continue;
+            for (var evidenceId : mutation.acceptance().orElseThrow().supportingEvidence()) {
+                var observed = view.observations().get(evidenceId);
+                if (observed == null || !mutation.id().equals(observed.proposal().id())) continue;
+                Pending entry;
+                try {
+                    var scope = SubgoalMetadata.of(mutation.goalId().value().toString(), goal.get().specification().objective());
+                    entry = loadPending(output, state, store, mutation, observed, scope, view.goalSources().get(mutation.goalId()));
+                } catch (IOException | UncheckedIOException | IllegalArgumentException e) {
+                    log.warn("Skipping unreadable journal proposal {}: {}", mutation.id(), e.toString());
+                    continue;
+                }
+                if (entry == null) continue;
+                var previous = pending.putIfAbsent(observed.legacyCycle(), entry);
+                if (previous != null && !previous.equals(entry)) ambiguous.add(observed.legacyCycle());
+            }
+        }
+        ambiguous.forEach(pending::remove);
+        return Map.copyOf(pending);
+    }
+
+    private Pending loadPending(Path output, KernelSnapshot state, ArtifactStore store, Mutation mutation,
+                                MutationEvaluationObserved observed, SubgoalMetadata scope, String plannerGoalId)
+            throws IOException {
+        var writes = new LinkedHashMap<String, String>();
+        var deletes = new java.util.LinkedHashSet<String>();
+        for (var change : mutation.changes()) {
+            String path = change instanceof ArtifactCreation creation
+                    ? creation.artifact().name() : state.artifacts().get(change.artifactId()).name();
+            CompileProbeWorkspace.validatePath(output.toString(), path);
+            var live = output.resolve(path);
+            var base = observed.baseline().get(path);
+            if (base == null ? Files.exists(live)
+                    : !Files.isRegularFile(live) || !base.content().digest().value().equals(HashingUtils.hashFileSha256(live))) {
+                return null;
+            }
+            var revision = switch (change) {
+                case ArtifactCreation creation -> creation.candidate();
+                case ArtifactModification modification -> modification.candidate();
+                case ArtifactDeletion ignored -> null;
+            };
+            if (revision == null) {
+                deletes.add(path);
+            } else {
+                try (var stream = store.retrieve(revision.content())) {
+                    var bytes = stream.readAllBytes();
+                    if (!revision.content().digest().value().equals(HashingUtils.hashBytesSha256(bytes))) {
+                        throw new IOException("Journal content digest mismatch at " + path);
+                    }
+                    var content = new String(bytes, StandardCharsets.UTF_8);
+                    if (!java.util.Arrays.equals(bytes, content.getBytes(StandardCharsets.UTF_8))) {
+                        throw new IOException("Cannot synthesize a journal candidate with non-UTF-8 content at " + path);
+                    }
+                    writes.put(path, content);
+                }
+            }
+        }
+        return new Pending(mutation.id(), scope, plannerGoalId, Map.copyOf(writes), Set.copyOf(deletes));
+    }
+
+    /** A journal candidate is retired after this many merge attempts that left it unpublished. */
+    static final int MERGE_ATTEMPTS = 3;
+
+    /** Retires candidates whose staged merge failed its build, as the legacy merge rejects its contributors. */
+    void reject(String cycle, Set<MutationId> candidates, ActorId actor) throws IOException {
+        var view = project.view();
+        var accepted = stillAccepted(view, candidates);
+        if (accepted.isEmpty()) return;
+        append(view, actor, List.of(new LegacyMergeRejected(mergeId(cycle), accepted)));
+    }
+
+    /**
+     * Counts one merge attempt that ended with these candidates still accepted and unpublished (a partial match, a
+     * skipped or timed-out build, a changed verdict, nothing staged, a failure); the last allowed attempt retires them.
+     * Candidates already applied or rejected are left alone, so it can follow every journal-selected merge.
+     */
+    void defer(String cycle, Set<MutationId> candidates, String reason, ActorId actor) throws IOException {
+        var view = project.view();
+        var accepted = stillAccepted(view, candidates);
+        if (accepted.isEmpty()) return;
+        var retired = accepted.stream().filter(id -> view.deferrals().getOrDefault(id, 0) + 1 >= MERGE_ATTEMPTS)
+                .collect(Collectors.toSet());
+        var deferred = new HashSet<>(accepted);
+        deferred.removeAll(retired);
+        var events = new ArrayList<DomainEvent>();
+        if (!deferred.isEmpty()) events.add(new LegacyMergeDeferred(cycle, deferred, reason));
+        if (!retired.isEmpty()) events.add(new LegacyMergeRejected(mergeId(cycle), retired));
+        append(view, actor, events);
+    }
+
+    private static Set<MutationId> stillAccepted(LegacyJournalView view, Set<MutationId> candidates) {
+        return candidates.stream().filter(id -> {
+            var mutation = view.state().mutations().get(id);
+            return mutation != null && mutation.status() == MutationStatus.ACCEPTED;
+        }).collect(Collectors.toSet());
+    }
+
+    private static UUID mergeId(String cycle) {
+        return UUID.nameUUIDFromBytes(("legacy-merge:" + cycle).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void append(LegacyJournalView view, ActorId actor, List<DomainEvent> payloads) throws IOException {
+        var journal = project.journal();
+        var command = LegacyKernelIdentity.scopedId(UUID.randomUUID(), "command", "legacy-merge-outcome");
+        var revision = view.state().revision();
+        var events = new ArrayList<EventEnvelope>();
+        var state = view.state();
+        var reducer = new KernelEventReducer();
+        for (var payload : payloads) {
+            var event = EventEnvelope.current(EventId.random(), command, project.projectId(), Optional.empty(),
+                    state.revision() + 1, actor, Instant.now(), payload);
+            state = reducer.apply(state, event);
+            events.add(event);
+        }
+        if (journal.appendAtomically(command, revision, events) instanceof CommitResult.Conflict) {
+            throw new IOException("Journal changed while recording a merge outcome");
+        }
+    }
+
+    /** @param plannerGoalId the planner's id of the goal the candidate was made for (T4-MK); null when unknown */
+    public record Pending(MutationId mutation, SubgoalMetadata goal, String plannerGoalId, Map<String, String> writes,
+                          Set<String> deletions) {}
+
+    private boolean matches(LegacyMergeObserver.Staged staged, LegacyMergeObserver.Manifest manifest,
+                            MutationEvaluationObserved observed, LegacyMergeObserver.Contribution actual) {
+        var paths = new HashMap<ArtifactId, String>();
+        actual.writes().keySet().forEach(path -> paths.put(artifact(staged, path), path));
+        actual.deletions().forEach(path -> paths.put(artifact(staged, path), path));
+        if (paths.size() != observed.proposal().changeSet().changes().size()) return false;
+        for (var change : observed.proposal().changeSet().changes()) {
+            var path = paths.get(change.artifactId());
+            if (path == null) return false;
+            boolean matches = switch (change) {
+                case ArtifactCreation creation -> !manifest.baseline().containsKey(path)
+                        && sameContent(actual.writes().get(path), creation.candidate().content());
+                case ArtifactModification modification -> baseMatches(manifest, observed, path, modification.base())
+                        && sameContent(actual.writes().get(path), modification.candidate().content());
+                case ArtifactDeletion deletion -> actual.deletions().contains(path)
+                        && baseMatches(manifest, observed, path, deletion.base());
+            };
+            if (!matches) return false;
+        }
+        return true;
+    }
+
+    private static ArtifactId artifact(
+            LegacyMergeObserver.Staged staged, String path) {
+        return CandidateManifestCapture.artifactIdentity(staged.project(), path);
+    }
+
+    private static boolean baseMatches(LegacyMergeObserver.Manifest manifest, MutationEvaluationObserved observed,
+                                       String path, ArtifactReference expected) {
+        var base = observed.baseline().get(path);
+        return base != null && expected.equals(base.reference())
+                && base.content().digest().value().equals(manifest.baseline().get(path));
+    }
+
+    private static boolean sameContent(ContentReference actual, ContentReference expected) {
+        return actual != null && actual.id().equals(expected.id()) && actual.sizeBytes() == expected.sizeBytes();
+    }
+
+    record AcceptedContribution(MutationId mutation, EvidenceId evidence, long acceptanceRevision) {}
+    record Witness(long journalRevision, Map<String, AcceptedContribution> matched, Set<String> unmatched) {}
+}

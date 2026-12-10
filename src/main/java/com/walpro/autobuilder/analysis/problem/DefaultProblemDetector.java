@@ -4,7 +4,7 @@ import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.run.analysis.HeuristicFinding;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
+import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;

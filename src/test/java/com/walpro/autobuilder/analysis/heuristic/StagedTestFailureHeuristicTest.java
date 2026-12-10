@@ -57,6 +57,7 @@ class StagedTestFailureHeuristicTest {
         var purpose = com.walpro.autobuilder.goal.purpose.PurposeService.fileOnly(files);
         purpose.recordSeed(SEED, "test");
         when(planner.requirements()).thenReturn(purpose);
+        when(planner.writtenRequirementLines()).thenAnswer(i -> purpose.writtenLines());
         GoalEntity root = mock(GoalEntity.class);
         when(root.getDescription()).thenReturn(SEED);
         when(planner.getRootGoal()).thenReturn(root);

@@ -37,6 +37,8 @@ import com.walpro.autobuilder.run.ChannelRequest;
 import com.walpro.autobuilder.run.RequestChannel;
 import com.walpro.autobuilder.run.ParticipationWindow;
 import com.walpro.autobuilder.run.ParticipationWindows;
+import com.walpro.autobuilder.run.DerivedFacts;
+import com.walpro.autobuilder.run.SignalReadout;
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -154,7 +156,7 @@ public class CycleExecutor implements CheckpointableState {
     private com.walpro.autobuilder.core.stuck.StuckLayer stuckLayer;
 
     @Autowired
-    private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher kernelPublisher;
+    private com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
 
     @Autowired(required = false)
     private com.walpro.autobuilder.core.service.merge.FileVariantCollector journalVariants;

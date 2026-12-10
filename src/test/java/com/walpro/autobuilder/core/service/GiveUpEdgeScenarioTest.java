@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.service;
 
 import com.walpro.autobuilder.run.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
+import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.CycleResultState;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
@@ -126,7 +126,7 @@ class GiveUpEdgeScenarioTest {
         h.runCycle(); // at the cap: runaway → GOAL_EXHAUSTED + SYSTEM_PAUSED
 
         assertThat(DerivedFacts.goalExhausted(h.context())).isTrue();
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(h.context())).isTrue();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(h.context())).isTrue();
     }
 
     @Test

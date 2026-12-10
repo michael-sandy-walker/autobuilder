@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.kernel;
 
-import com.walpro.autobuilder.capability.adapter.CandidateManifestCapture;
+import com.walpro.autobuilder.adapter.CandidateManifestCapture;
 import com.walpro.autobuilder.kernel.authority.AccessRequirement;
 import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
 import com.walpro.autobuilder.kernel.command.CommandMetadata;

@@ -442,7 +442,7 @@ class CheckpointServiceTest {
         CheckpointRecord record = checkpoints.write(context).orElseThrow();
 
         assertThat(tmp.resolve("checkpoints/cycle-1/" + CheckpointService.CONTEXT_FILE)).exists();
-        assertThat(tmp.resolve(CheckpointArchive.ARCHIVE_DIR + "/cycle-1/" + CheckpointArchive.CONTEXT_FILE)).exists();
+        assertThat(tmp.resolve(CheckpointRecord.ARCHIVE_DIR + "/cycle-1/" + CheckpointArchive.CONTEXT_FILE)).exists();
         assertThat(checkpoints.hasCarriedContext(record)).isTrue();
         CycleContextData back = mapper.readValue(
                 tmp.resolve("checkpoints/cycle-1/" + CheckpointService.CONTEXT_FILE).toFile(), CycleContextData.class);

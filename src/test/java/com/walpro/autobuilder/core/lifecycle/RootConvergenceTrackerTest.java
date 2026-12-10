@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.DerivedFacts;
 @ExtendWith(MockitoExtension.class)
 class RootConvergenceTrackerTest {
 
@@ -39,7 +40,7 @@ class RootConvergenceTrackerTest {
         // Two stalled cycles, then progress, then two more stalled — never reaches limit 3.
         for (int i = 0; i < 5; i++) {
             CycleContextData result = tracker.track(ctx(false));
-            assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(result)).isFalse();
+            assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(result)).isFalse();
             assertThat(DerivedFacts.goalExhausted(result)).isFalse();
         }
     }
@@ -59,7 +60,7 @@ class RootConvergenceTrackerTest {
         }
 
         assertThat(DerivedFacts.goalExhausted(result)).isTrue();
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(result)).isTrue();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(result)).isTrue();
         // T5-BF follow-up: the tracker no longer emits system_paused itself — the reason on the
         // context is what the single AutobuilderService emit home consumes.
         assertThat(result.pausedReason()).isEqualTo("root-convergence-stall");
@@ -140,7 +141,7 @@ class RootConvergenceTrackerTest {
             result = tracker.track(ctx(false));
         }
 
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(result)).isFalse();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(result)).isFalse();
         assertThat(DerivedFacts.goalExhausted(result)).isFalse();
     }
 
@@ -160,7 +161,7 @@ class RootConvergenceTrackerTest {
             result = tracker.track(ctx(false));
         }
 
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(result)).isFalse();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(result)).isFalse();
     }
 
     @Test
@@ -180,7 +181,7 @@ class RootConvergenceTrackerTest {
             result = tracker.track(ctx(false)); // count frozen at 20 through the limit cycle
         }
 
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(result)).isTrue();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(result)).isTrue();
         assertThat(DerivedFacts.goalExhausted(result)).isTrue();
         assertThat(result.pausedReason()).isEqualTo("root-convergence-stall");
     }
@@ -194,8 +195,8 @@ class RootConvergenceTrackerTest {
         CycleContextData afterShrink = tracker.track(ctx(false)); // 0 → tree reset, resync
         CycleContextData next = tracker.track(ctx(false)); // 0 → stall 1 again
 
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(afterShrink)).isFalse();
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(next)).isFalse();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(afterShrink)).isFalse();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(next)).isFalse();
     }
 
     @Test
@@ -204,7 +205,7 @@ class RootConvergenceTrackerTest {
         tracker.track(ctx(false));
         CycleContextData result = tracker.track(ctx(false));
 
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(result)).isFalse();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(result)).isFalse();
         assertThat(DerivedFacts.goalExhausted(result)).isFalse();
     }
 
@@ -223,7 +224,7 @@ class RootConvergenceTrackerTest {
         tracker.track(ctx(false)); // stall 1
         CycleContextData result = tracker.track(ctx(false)); // stall 2 — still below limit 3
 
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(result)).isFalse();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(result)).isFalse();
     }
 
     @Test
@@ -243,7 +244,7 @@ class RootConvergenceTrackerTest {
             result = tracker.track(ctx(false)); // limit 3 reached on the last call
         }
 
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(result)).isFalse();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(result)).isFalse();
         verify(goalPlannerService).verifyAndPromoteBeforePause(any());
     }
 
@@ -263,7 +264,7 @@ class RootConvergenceTrackerTest {
             result = tracker.track(ctx(false)); // pure stall from here
         }
 
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(result)).isTrue();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(result)).isTrue();
     }
 
     // --- T2-EQ: the halt edge asks whether the artifact can be packaged at all ----------------

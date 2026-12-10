@@ -7,7 +7,7 @@ import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.run.build.TestRunReport;
 import com.walpro.autobuilder.build.ValueObservationProbe;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.analysis.GoalReadings;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import lombok.extern.slf4j.Slf4j;
@@ -51,12 +51,12 @@ public class StagedTestFailureHeuristic implements EvaluationHeuristic {
 
     private final ObjectProvider<TestRunGate> testRunGate;
     private final ObjectProvider<DeclaredSuite> declaredSuite;
-    private final ObjectProvider<GoalPlannerService> goalPlanner;
+    private final ObjectProvider<GoalReadings> goalPlanner;
     private final ObjectProvider<ValueObservationProbe> valueProbe;
 
     public StagedTestFailureHeuristic(ObjectProvider<TestRunGate> testRunGate,
                                       ObjectProvider<DeclaredSuite> declaredSuite,
-                                      ObjectProvider<GoalPlannerService> goalPlanner,
+                                      ObjectProvider<GoalReadings> goalPlanner,
                                       ObjectProvider<ValueObservationProbe> valueProbe) {
         this.testRunGate = testRunGate;
         this.declaredSuite = declaredSuite;
@@ -108,7 +108,7 @@ public class StagedTestFailureHeuristic implements EvaluationHeuristic {
         var planner = goalPlanner.getIfAvailable();
         if (probe == null || planner == null) return "";
         try {
-            List<String> obligations = planner.requirements().writtenLines();
+            List<String> obligations = planner.writtenRequirementLines();
             if (obligations.isEmpty()) return "";
             var observations = probe.observeFailing(own, obligations, cycleName + "-staged-observe");
             if (observations.isEmpty()) return "";

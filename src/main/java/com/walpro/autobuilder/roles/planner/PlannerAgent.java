@@ -10,7 +10,7 @@ import com.walpro.autobuilder.build.SymbolGroundingService;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.ChannelRequest;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
+import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.goal.AttemptIds;
 import com.walpro.autobuilder.run.goal.GoalEntity;

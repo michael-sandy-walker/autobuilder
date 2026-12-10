@@ -13,7 +13,7 @@ import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.core.lifecycle.SeedCoordinator;
 import com.walpro.autobuilder.core.lifecycle.CycleContextCoordinator;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
+import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.core.lifecycle.CycleExecutor;
 import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
 import com.walpro.autobuilder.goal.GoalPlannerService;
@@ -94,8 +94,8 @@ class AutobuilderServiceTest {
         // @InjectMocks uses constructor injection and does not also inject the optional
         // @Setter field — wire it explicitly.
         autobuilderService.setCriteriaVerificationService(criteriaVerificationService);
-        org.springframework.test.util.ReflectionTestUtils.setField(autobuilderService, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class));
-        org.springframework.test.util.ReflectionTestUtils.setField(autobuilderService, "projectKernel", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.LegacyProjectKernel.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(autobuilderService, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(autobuilderService, "projectKernel", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.LegacyProjectKernel.class));
         org.mockito.Mockito.lenient().when(criteriaVerificationService.verifyAndRecord(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(java.util.Map.of());
@@ -533,7 +533,7 @@ class AutobuilderServiceTest {
 
         // SYSTEM_PAUSED must be set on the stored context
         CycleContextData stored = getStoredContext();
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(stored)).isTrue();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(stored)).isTrue();
     }
 
     @Test
@@ -547,7 +547,7 @@ class AutobuilderServiceTest {
 
         verify(cycleExecutor, never()).runCycle(any());
         CycleContextData stored = getStoredContext();
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(stored)).isTrue();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(stored)).isTrue();
     }
 
     @Test
@@ -740,7 +740,7 @@ class AutobuilderServiceTest {
         verify(cycleExecutor, never()).runCycle(any());
         // System must be paused
         CycleContextData stored = getStoredContext();
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(stored)).isTrue();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(stored)).isTrue();
         assertThat(DerivedFacts.goalExhausted(stored)).isTrue();
     }
 
@@ -1058,12 +1058,12 @@ class AutobuilderServiceTest {
             autobuilderService.runAutobuilderCycle();
         }
         CycleContextData stored = getStoredContext();
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(stored)).isFalse();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(stored)).isFalse();
 
         // 5th zero-work cycle — halt fires
         autobuilderService.runAutobuilderCycle();
         stored = getStoredContext();
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(stored))
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(stored))
                 .as("SYSTEM_PAUSED must be set after N zero-work cycles with BUILD_BROKEN")
                 .isTrue();
         assertThat(DerivedFacts.goalExhausted(stored)).isTrue();
@@ -1097,7 +1097,7 @@ class AutobuilderServiceTest {
         for (int i = 0; i < 4; i++) {
             autobuilderService.runAutobuilderCycle();
         }
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(getStoredContext())).isFalse();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(getStoredContext())).isFalse();
     }
 
     @Test
@@ -1111,7 +1111,7 @@ class AutobuilderServiceTest {
         for (int i = 0; i < 10; i++) {
             autobuilderService.runAutobuilderCycle();
         }
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(getStoredContext())).isFalse();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(getStoredContext())).isFalse();
     }
 
     @Test
@@ -1128,7 +1128,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(cycleExecutor).runCycle(any());
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(getStoredContext())).isFalse();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(getStoredContext())).isFalse();
     }
 
     @Test
@@ -1140,7 +1140,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(cycleExecutor, never()).runCycle(any());
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(getStoredContext())).isTrue();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(getStoredContext())).isTrue();
     }
 
     @Test
@@ -1153,7 +1153,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(cycleExecutor, never()).runCycle(any());
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(getStoredContext())).isTrue();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(getStoredContext())).isTrue();
     }
 
     @Test
@@ -1213,7 +1213,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle(); // must not throw
 
-        assertThat(com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(getStoredContext())).isTrue();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(getStoredContext())).isTrue();
     }
 
     @Test

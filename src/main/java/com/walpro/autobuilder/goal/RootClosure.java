@@ -333,7 +333,7 @@ final class RootClosure {
             if (packagingFailure.isPresent() && planner.brokenTestQuarantine != null
                     && packagingFailure.get().contains("src/test/")
                     && !packagingFailure.get().contains("src/main/")
-                    && !com.walpro.autobuilder.build.TestRunGate.specRequiresTests(planner.specification())) {
+                    && !com.walpro.autobuilder.run.build.TestRequirement.statedIn(planner.specification())) {
                 List<String> quarantined = planner.brokenTestQuarantine.recordBlockedVisit(
                         root.getId(), packagingFailure.get(),
                         planner.currentCycleContext != null ? planner.currentCycleContext.cycleName() : "completion-edge");
@@ -490,8 +490,7 @@ final class RootClosure {
             // T4-AN-2b: when the goal spec itself calls for tests, their absence blocks closure —
             // otherwise `mvn test` passes vacuously and a test-required goal completes with zero
             // tests (observed 2026-06-22).
-            boolean testsRequired = com.walpro.autobuilder.build.TestRunGate
-                    .specRequiresTests(planner.specification());
+            boolean testsRequired = com.walpro.autobuilder.run.build.TestRequirement.statedIn(planner.specification());
             // T6-T: a run of the tree itself -- it is also the baseline candidates are compared with
             java.util.Optional<String> testFailure = planner.testRunGate.runOnTree(
                     planner.currentCycleContext != null ? planner.currentCycleContext.cycleName() : "completion-edge",

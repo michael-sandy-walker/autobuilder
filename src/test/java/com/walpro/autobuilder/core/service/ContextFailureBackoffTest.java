@@ -43,8 +43,8 @@ class ContextFailureBackoffTest {
         // By name rather than constructor position: sixteen collaborators, and counting positions
         // is how a test ends up asserting about the wrong one.
         ReflectionTestUtils.setField(service, "contextCoordinator", coordinator);
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class));
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "projectKernel", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.LegacyProjectKernel.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "projectKernel", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.LegacyProjectKernel.class));
         // Consulted on every tick before the context is prepared; a closed breaker is the
         // uninteresting case here and keeps this test about the backoff and nothing else.
         LlmCircuitBreaker breaker = mock(LlmCircuitBreaker.class);

@@ -11,7 +11,7 @@ import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.analysis.diff.ProjectDiffService;
 import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.run.BasicSignals;
-import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
+import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.core.service.FingerprintService;

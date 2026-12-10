@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.service.merge;
 
-import com.walpro.autobuilder.capability.adapter.LegacyJournalContributors;
+import com.walpro.autobuilder.adapter.LegacyJournalContributors;
 import com.walpro.autobuilder.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;

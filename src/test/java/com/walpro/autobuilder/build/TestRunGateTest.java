@@ -464,15 +464,6 @@ class TestRunGateTest {
         verify(buildExecutor, never()).executeIn(any(), any(), any());
     }
 
-    // --- T4-AN-2b: unenforced-test-requirement guard ---------------------------------------- //
-
-    @Test
-    void specRequiresTests_detectsGenericTestWording_notFrameworkNames() {
-        assertThat(TestRunGate.specRequiresTests("provide JUnit 5 tests for every endpoint")).isTrue();
-        assertThat(TestRunGate.specRequiresTests("write a unit test for the service logic")).isTrue();
-        assertThat(TestRunGate.specRequiresTests("Expose a REST API with three resources")).isFalse();
-        assertThat(TestRunGate.specRequiresTests(null)).isFalse();
-    }
 
     @Test
     void testsRequired_butNoTestSources_blocksWithoutEvenRunningTheSuite() throws Exception {

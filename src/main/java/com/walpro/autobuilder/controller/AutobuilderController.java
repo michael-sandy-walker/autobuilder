@@ -23,7 +23,7 @@ public class AutobuilderController {
 
     private final AutobuilderService autobuilderService;
     private final com.walpro.autobuilder.client.LlmUsageTracker llmUsageTracker;
-    private final com.walpro.autobuilder.capability.adapter.LegacyProjectKernel projectKernel;
+    private final com.walpro.autobuilder.adapter.LegacyProjectKernel projectKernel;
     private final com.walpro.autobuilder.platform.RunIdentityService runIdentityService;
     private final com.walpro.autobuilder.core.checkpoint.RewindService rewindService;
     private final com.walpro.autobuilder.core.checkpoint.CheckpointService checkpointService;
@@ -957,14 +957,14 @@ public class AutobuilderController {
         // read as requests: operator poke = ask) enqueue on the channel with strength as
         // urgency and the decay-implied lifetime as the validity horizon; the other families
         // still write the stored map until their migration slice.
-        com.walpro.autobuilder.core.lifecycle.SignalReadout.Family family =
-                com.walpro.autobuilder.core.lifecycle.SignalReadout.familyOf(type);
+        com.walpro.autobuilder.run.SignalReadout.Family family =
+                com.walpro.autobuilder.run.SignalReadout.familyOf(type);
         boolean now;
-        if (family == com.walpro.autobuilder.core.lifecycle.SignalReadout.Family.REQUEST) {
+        if (family == com.walpro.autobuilder.run.SignalReadout.Family.REQUEST) {
             now = autobuilderService.injectRequest(com.walpro.autobuilder.run.ChannelRequest.of(
                     type, strength, "user-edit",
                     com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(strength, decayPerCycle)));
-        } else if (family == com.walpro.autobuilder.core.lifecycle.SignalReadout.Family.WINDOW) {
+        } else if (family == com.walpro.autobuilder.run.SignalReadout.Family.WINDOW) {
             // T4-BZ-4 (Q-d): ROLE_* names grant/refresh the participation window; strength 0
             // is an explicit revocation (pause-and-poke keeps its full vocabulary).
             String role = com.walpro.autobuilder.run.BasicSignals.roleNameFor(type);
@@ -974,7 +974,7 @@ public class AutobuilderController {
                 now = autobuilderService.injectWindow(com.walpro.autobuilder.run.ParticipationWindow.of(
                         role, strength, decayPerCycle, "user-edit"));
             }
-        } else if (family == com.walpro.autobuilder.core.lifecycle.SignalReadout.Family.TOGGLE) {
+        } else if (family == com.walpro.autobuilder.run.SignalReadout.Family.TOGGLE) {
             // T4-BZ-5 (Q-d): toggles are set/cleared, not stored — SYSTEM_PAUSED records a
             // reason, the operator switches flip their booleans; strength 0 clears.
             if (com.walpro.autobuilder.run.BasicSignals.SYSTEM_PAUSED.equals(type)) {

@@ -74,7 +74,7 @@ public class RewindService {
     private com.walpro.autobuilder.build.OperatorSuiteMeasure suiteMeasure;
 
     @Autowired
-    private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher kernelPublisher;
+    private com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
 
     /**
      * Return the loop to the state captured at {@code toCycleId}.

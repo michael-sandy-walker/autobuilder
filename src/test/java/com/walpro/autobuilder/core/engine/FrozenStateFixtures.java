@@ -12,7 +12,7 @@ import com.walpro.autobuilder.run.ChannelRequest;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.ParticipationWindow;
 import com.walpro.autobuilder.run.Signal;
-import com.walpro.autobuilder.core.lifecycle.SignalReadout;
+import com.walpro.autobuilder.run.SignalReadout;
 import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalKindClassifier;

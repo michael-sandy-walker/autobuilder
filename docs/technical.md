@@ -39,13 +39,16 @@ at startup is started at once through the same launcher (`home/ProjectLauncher`)
 | `mutations/`, `snapshots/`, `checkpoints/`, `checkpoint-archive/` | candidate changes and tree copies for rollback, rewind and branching |
 | `logs/` | `autobuilder.log` and `behaviour.ndjson`, the structured event trace |
 
+The top-level packages form layers, and a package depends only on layers below its own (checked by a layer test, T4-MN), bottom first: `util`/`event`, `model`, `settings`, `kernel`, `persistence`, `platform`, `run` (the cycle context, signals and every record the context carries), `port`, `client`, `investigate`, `graph`, `structure`, `build`, `protocol`, `analysis`, `capability`, `agent`, `goal`, `adapter`, `core`, `roles`, `observability`, `config`, `controller`, `tools`, `home`, and the application class.
+
 Packages, by responsibility:
 
 | Package | Responsibility |
 |---|---|
 | `core.service`, `core.lifecycle`, `core.engine`, `core.deliberation` | the cycle: scheduling, the context it carries, which agent runs, convergence |
 | `kernel` | goal, mutation, integration and capability decisions committed to the project journal |
-| `capability.api`, `capability.adapter` | execution contracts and adapters between the Spring application and kernel decisions |
+| `capability.api` | execution contracts between the Spring application and kernel decisions |
+| `adapter` | the adapters between the Spring application and kernel decisions (above `goal`: they read the goal tree) |
 | `agent.*` | the agents (planner, evolution, evaluation, merge, interpretation) and their model adapters |
 | `protocol.*` | what each agent is asked (prompt contracts and prompt blocks) and how its answer is read (parsers) |
 | `goal` | the goal tree, the specification's obligations, coverage, closure |

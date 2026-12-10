@@ -4,10 +4,10 @@ import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.ChannelRequest;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
+import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.ScopeGuardResult;
 import com.walpro.autobuilder.run.Signal;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.analysis.GoalReadings;
 import com.walpro.autobuilder.graph.scope.ScopeActionRegistrar;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,7 +32,7 @@ public class DefaultSubgoalScopeGuard implements SubgoalScopeGuard {
     private static final double OUT_OF_SCOPE_THRESHOLD = 0.80;
 
     private final SubgoalScopeReviewer reviewer;
-    private final GoalPlannerService goalPlannerService;
+    private final GoalReadings goalPlannerService;
     private final ScopeActionRegistrar scopeActionRegistrar;
 
     @Override

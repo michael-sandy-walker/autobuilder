@@ -10,12 +10,12 @@ import com.walpro.autobuilder.run.analysis.NegotiationResult;
 import com.walpro.autobuilder.analysis.problem.ProblemDetector;
 import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.run.evolution.FileMutation;
-import com.walpro.autobuilder.capability.adapter.LegacyCandidateObserver;
-import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver;
-import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.BootMeasurement;
+import com.walpro.autobuilder.adapter.LegacyCandidateObserver;
+import com.walpro.autobuilder.adapter.LegacyEvaluationObserver;
+import com.walpro.autobuilder.adapter.LegacyEvaluationObserver.BootMeasurement;
 import com.walpro.autobuilder.build.FileRoleClassifier;
-import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.GateStatus;
-import com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.OriginatingGateObservation;
+import com.walpro.autobuilder.adapter.LegacyEvaluationObserver.GateStatus;
+import com.walpro.autobuilder.adapter.LegacyEvaluationObserver.OriginatingGateObservation;
 import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.build.CompileProbeService;
@@ -31,7 +31,7 @@ import com.walpro.autobuilder.build.BlockerExtractor;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.ChannelRequest;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
+import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
@@ -1055,7 +1055,7 @@ public class EvaluationAgent implements ExecutionAgent {
                     if (testRunGate == null) return null;
                     GoalEntity root = goalPlannerService.getRootGoal();
                     boolean testsRequired = root != null
-                            && com.walpro.autobuilder.build.TestRunGate.specRequiresTests(goalPlannerService.specification());
+                            && com.walpro.autobuilder.run.build.TestRequirement.statedIn(goalPlannerService.specification());
                     var inputs = originGateInputs(workspace, matched);
                     var candidate = inputs.isEmpty() ? testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired)
                             : testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired, gateFileRoles);

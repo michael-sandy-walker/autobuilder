@@ -41,12 +41,12 @@ public final class BuildResultPromptBlock {
         // "Compile probe failed:" prefix and rendered by a separate prompt block.
         // T4-BN-3: resolution factored into TestOnlyCompileFailure.resolveOutcome so the signal
         // emitter (ContextLineageTracker) and this renderer cannot disagree on ground truth.
-        BuildOutcome outcome = com.walpro.autobuilder.build.TestOnlyCompileFailure.resolveOutcome(ctx);
+        BuildOutcome outcome = com.walpro.autobuilder.run.build.TestOnlyCompileFailure.resolveOutcome(ctx);
         if (outcome == null) return null;
 
         // T4-BN-2 follow-up: a failure confined to test sources (main compiles) is steering, not a
         // blocker — the directive must say "fix your tests" rather than "the build is broken".
-        boolean testOnly = com.walpro.autobuilder.build.TestOnlyCompileFailure.isTestOnly(outcome);
+        boolean testOnly = com.walpro.autobuilder.run.build.TestOnlyCompileFailure.isTestOnly(outcome);
         // T1-HF: the outcome is a CANDIDATE's when it is the probe fallback, not the tree's own build. The probe keeps a
         // failing candidate's files only when it steers a test-only failure (CompileProbeService, the same isTestOnly);
         // any other failing candidate was rolled back, and the project as it stands compiles -- DerivedFacts.buildBroken

@@ -48,7 +48,7 @@ import com.walpro.autobuilder.run.build.TreeTestMeasure;
  * with a real main artifact but 0 test files). When the caller signals {@code testsRequired}, the
  * gate treats missing test sources as a completion blocker. The discriminator is the presence of
  * test sources on disk (deterministic, no test-runner-output parsing); the requirement itself is
- * read from the goal spec via {@link #specRequiresTests(String)} using the generic notion of a
+ * read from the goal spec via {@link com.walpro.autobuilder.run.build.TestRequirement#statedIn(String)} using the generic notion of a
  * "test" (no test-framework names — those are ecosystem data, not framework vocabulary).
  */
 @Slf4j
@@ -71,9 +71,6 @@ public class TestRunGate {
             Pattern.compile("Tests run:\\s*(\\d+),\\s*Failures:\\s*(\\d+),\\s*Errors:\\s*(\\d+)");
 
     private static final Pattern NO_TESTS = Pattern.compile("(?i)no tests to run|Tests run:\\s*0\\b");
-
-    /** Generic "the spec asks for tests" signal — the word test(s), never a framework name. */
-    private static final Pattern TEST_REQUIREMENT = Pattern.compile("(?i)\\btests?\\b");
 
     private static final int MAX_NAMED_FAILURES = 5;
 
@@ -916,9 +913,6 @@ public class TestRunGate {
      * code). Conservative direction: if a spec mentions tests at all, requiring them errs toward an
      * honest "tests missing" non-completion rather than a vacuous pass.
      */
-    public static boolean specRequiresTests(String spec) {
-        return spec != null && TEST_REQUIREMENT.matcher(spec).find();
-    }
 
     /** True when at least one {@code .java} file lives under a {@code src/test} dir in the project. */
     private boolean testSourcesPresent(Path projectRoot) {

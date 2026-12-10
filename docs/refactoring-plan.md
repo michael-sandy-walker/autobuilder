@@ -22,7 +22,7 @@ The kernel currently provides durable decisions for mutation acceptance, artifac
 | Capabilities | Planning and analysis proposals, evolution candidates, evaluation and verification evidence, integration proposals, and discovery results | `agent`, `capability`, `analysis`, `protocol`, `core/build`, `core/grounding` |
 | Artifacts and publishing | Versioned representations, validation and synthesis, published content materialization and readback | `CandidateManifestCapture`, `core/merge`, `FileVariantCollector`, `FencedTreePublisher`, `KernelArtifactPublisher`, repair and import paths |
 | Knowledge and projections | Query models, run history, provenance, references, semantic retrieval and read-side presentation data | `graph`, `memory`, `core/coldread`, `core/investigate`, `core/briefing`, `core/decisions`, `core/retention` |
-| Technology adapters | Model and tool transport, JVM/CLI/HTTP execution, Neo4j, filesystem, content and journal repositories, import/export | `client`, `tools`, `core/build`, `FileService`, `graph`, `capability/adapter`, infrastructure implementations currently in `kernel/persistence` |
+| Technology adapters | Model and tool transport, JVM/CLI/HTTP execution, Neo4j, filesystem, content and journal repositories, import/export | `client`, `tools`, `core/build`, `FileService`, `graph`, `adapter`, infrastructure implementations currently in `kernel/persistence` |
 | Governance | Capability admission, certification and promotion, then proposals and migrations for architecture contracts | `CapabilityCommandHandlers`, `CapabilityExecutionHandlers`, `JournalCandidateCapabilities` |
 | Interfaces and bootstrap | Project picker, REST, web UI and Observatory, CLI and preflight, telemetry and Spring composition | `home`, `controller`, `observability`, `config`, `core/bootstrap`, `src/main/resources`, `scripts` |
 
@@ -83,7 +83,7 @@ This table maps each responsibility group to its target owner and owning ticket.
 | Journal, blobs and replay · `kernel.persistence`, FileEventJournal, ReplayingStateRepository | Kernel ports and storage adapters | T4-MB | Trace construction and calls to file journal, content store and replay codec |
 | Authoritative decisions · `kernel`, KernelSubmissionService | Kernel | T4-MB | Trace command entry points and adapters that still make decisions |
 | Provider invocation contracts · `capability.api`, CandidateCapability | Capability contracts | T4-ME | Trace built-in evolution dispatch through AgentCapability |
-| Legacy-to-kernel bridge · `capability.adapter`, AgentCapability, JournalCandidateCapabilities | Role adapters, coordinator, execution adapter | T4-ME · T4-MF · T4-MM | Trace role dispatch, provider lookup, grant and result conversion |
+| Legacy-to-kernel bridge · `adapter`, AgentCapability, JournalCandidateCapabilities | Role adapters, coordinator, execution adapter | T4-ME · T4-MF · T4-MM | Trace role dispatch, provider lookup, grant and result conversion |
 | Adaptive selection and dispatch · `core.engine`, `core.deliberation` | Strategy and dispatcher | T4-MF | Trace ranking, eligibility and adaptive and direct role invocation |
 | Cycle preparation and run services · `core.lifecycle`, `core.service` | Runtime and cycle coordinator | T4-MC | Trace context assembly in CycleContextCoordinator, starting with stale-pointer repair (slice 07) |
 | Role implementations and role data · `agent` | Role capabilities | T4-ME | Trace each role boundary and related effect handlers; see the role table below |

@@ -456,7 +456,7 @@ class EvaluationAgentTest {
 
     /** The evaluation proposes ACCEPTED on a built candidate; the merge follows the journal, and the journal says no. */
     private CycleContextData evaluatedUnderJournal(EvaluationAgent agent, CompileProbeService.ProbeResult probe,
-                                                   com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.JournalVerdict journal) {
+                                                   com.walpro.autobuilder.adapter.LegacyEvaluationObserver.JournalVerdict journal) {
         EvaluationOutcome raw = new EvaluationOutcome(
                 0.87, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "the model accepts", null);
         when(evaluationHost.evaluate(any(CycleContextData.class))).thenReturn(new ParsedEvaluation(raw, List.of()));
@@ -469,7 +469,7 @@ class EvaluationAgentTest {
                     o.mutationState(), false, o.goalProgress());
         });
         when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(probe);
-        var observer = mock(com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.class);
+        var observer = mock(com.walpro.autobuilder.adapter.LegacyEvaluationObserver.class);
         when(observer.recordDecision(any(), any(), any(), any(), anyList(), any(), any(), any())).thenReturn(journal);
         var merge = mock(com.walpro.autobuilder.core.service.merge.FileVariantCollector.class);
         org.springframework.test.util.ReflectionTestUtils.setField(agent, "kernelEvaluationObserver", observer);
@@ -484,7 +484,7 @@ class EvaluationAgentTest {
 
     @Test
     void aJournalRefusal_isTheVerdictEveryReaderSees_notOnlyTheMerge() {
-        var journal = new com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.JournalVerdict(
+        var journal = new com.walpro.autobuilder.adapter.LegacyEvaluationObserver.JournalVerdict(
                 false, List.of("Recorded votes and gate evidence do not support acceptance"));
 
         CycleContextData result = evaluatedUnderJournal(newAgent(List.of()), built(), journal);
@@ -552,7 +552,7 @@ class EvaluationAgentTest {
 
     @Test
     void aJournalAcceptance_isTheVerdict() {
-        var journal = new com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.JournalVerdict(true, List.of());
+        var journal = new com.walpro.autobuilder.adapter.LegacyEvaluationObserver.JournalVerdict(true, List.of());
 
         CycleContextData result = evaluatedUnderJournal(newAgent(List.of()), built(), journal);
 
@@ -563,7 +563,7 @@ class EvaluationAgentTest {
 
     @Test
     void nothingBuilt_isNoVerdictOnACandidate_neitherAcceptedNorARejectionToRelay() {
-        var journal = new com.walpro.autobuilder.capability.adapter.LegacyEvaluationObserver.JournalVerdict(
+        var journal = new com.walpro.autobuilder.adapter.LegacyEvaluationObserver.JournalVerdict(
                 false, List.of("no evidence could be recorded for the candidate (NO_FRESH_PROBE)"));
 
         CycleContextData result = evaluatedUnderJournal(newAgent(List.of()),

@@ -2,11 +2,11 @@ package com.walpro.autobuilder.roles.merge;
 
 import com.walpro.autobuilder.port.BuildTool;
 
-import com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher;
+import com.walpro.autobuilder.adapter.KernelArtifactPublisher;
 import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.run.merge.FileVariant;
-import com.walpro.autobuilder.capability.adapter.LegacyJournalContributors;
-import com.walpro.autobuilder.capability.adapter.LegacyMergeObserver;
+import com.walpro.autobuilder.adapter.LegacyJournalContributors;
+import com.walpro.autobuilder.adapter.LegacyMergeObserver;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.build.BuildErrorClassifier;
 import com.walpro.autobuilder.build.BuildErrorClassifierAgent;

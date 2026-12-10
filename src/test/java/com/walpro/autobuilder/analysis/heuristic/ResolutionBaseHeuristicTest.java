@@ -5,9 +5,8 @@ import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.analysis.GoalReadings;
 import com.walpro.autobuilder.run.goal.InputEvent;
-import com.walpro.autobuilder.goal.purpose.PurposeService;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -27,23 +26,20 @@ class ResolutionBaseHeuristicTest {
     private static final String OURS = "<project><artifactId>app</artifactId><mainClass>com.example.RainbowFrame</mainClass></project>";
     private static final String THEIRS = "<project><artifactId>screensaver</artifactId><mainClass>com.example.Screen</mainClass></project>";
 
-    private final GoalPlannerService planner = mock(GoalPlannerService.class);
-    private final PurposeService purpose = mock(PurposeService.class);
+    private final GoalReadings planner = mock(GoalReadings.class);
     private final FileService files = mock(FileService.class);
 
     @SuppressWarnings("unchecked")
     private ResolutionBaseHeuristic heuristic() {
-        ObjectProvider<GoalPlannerService> goals = mock(ObjectProvider.class);
+        ObjectProvider<GoalReadings> goals = mock(ObjectProvider.class);
         when(goals.getIfAvailable()).thenReturn(planner);
         ObjectProvider<FileService> fs = mock(ObjectProvider.class);
         when(fs.getIfAvailable()).thenReturn(files);
-        when(planner.purpose()).thenReturn(purpose);
         return new ResolutionBaseHeuristic(goals, fs);
     }
 
     private void decided(String base) {
-        when(planner.getGoalMetadataString("work-1", GoalPlannerService.CONFLICT_ID)).thenReturn("event-1");
-        when(purpose.event("event-1")).thenReturn(new InputEvent("event-1", InputEvent.CONFLICT, "input-1", "app/pom.xml",
+        when(planner.decidedInput("work-1")).thenReturn(new InputEvent("event-1", InputEvent.CONFLICT, "input-1", "app/pom.xml",
                 null, null, null, "meta/inputs/input-1/held/app/pom.xml", List.of(), InputEvent.DECIDED, InputEvent.FOR_OWN,
                 "operator", Instant.now(), "use ours, add what theirs needs", true, base));
     }

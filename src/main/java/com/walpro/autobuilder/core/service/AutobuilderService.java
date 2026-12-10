@@ -43,6 +43,7 @@ import com.walpro.autobuilder.run.CycleResultState;
 import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.ChannelRequest;
+import com.walpro.autobuilder.run.DerivedFacts;
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -138,10 +139,10 @@ public class AutobuilderService implements CheckpointableState {
     private com.walpro.autobuilder.core.build.StagedLineageRepair stagedLineageRepair;
 
     @Autowired
-    private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher kernelPublisher;
+    private com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
 
     @Autowired
-    private com.walpro.autobuilder.capability.adapter.LegacyProjectKernel projectKernel;
+    private com.walpro.autobuilder.adapter.LegacyProjectKernel projectKernel;
 
     /** T2-ES: the one home for injecting work items. Optional, as in every other caller. */
     @Setter
@@ -1213,7 +1214,7 @@ public class AutobuilderService implements CheckpointableState {
         }
 
         if (!resumedFromLlmBreakerPause && context != null && context.cycleResultState() != null) {
-            if (com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(context)) {
+            if (com.walpro.autobuilder.run.DerivedFacts.systemPaused(context)) {
                 if (!systemPaused) {
                     // T4-DQ: every honest halt funnels through here — convergence stall, exhaustion
                     // runaway, empty-backlog limit, root exhaustion. Ask ONCE, at the one place

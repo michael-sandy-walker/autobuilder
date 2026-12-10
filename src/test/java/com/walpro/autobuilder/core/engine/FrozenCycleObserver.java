@@ -249,8 +249,8 @@ public final class FrozenCycleObserver {
         DefaultDeliberationValidator validator = new DefaultDeliberationValidator();
         DeliberationResult dr = validator.validate(proposer.propose(state));
 
-        boolean halted = com.walpro.autobuilder.core.lifecycle.DerivedFacts.goalExhausted(state)
-                || com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(state);
+        boolean halted = com.walpro.autobuilder.run.DerivedFacts.goalExhausted(state)
+                || com.walpro.autobuilder.run.DerivedFacts.systemPaused(state);
 
         // Post-proposal context: what ranking and eligibility actually see in production.
         CycleContextData ctxAfter = state;

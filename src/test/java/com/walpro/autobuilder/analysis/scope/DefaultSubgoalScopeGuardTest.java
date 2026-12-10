@@ -12,10 +12,10 @@ import java.util.Set;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
+import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.analysis.GoalReadings;
 import com.walpro.autobuilder.graph.scope.ScopeActionRegistrar;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +31,7 @@ import com.walpro.autobuilder.run.analysis.ScopeFit;
 class DefaultSubgoalScopeGuardTest {
 
     @Mock private SubgoalScopeReviewer reviewer;
-    @Mock private GoalPlannerService goalPlannerService;
+    @Mock private GoalReadings goalPlannerService;
     @Mock private ScopeActionRegistrar scopeActionRegistrar;
 
     private DefaultSubgoalScopeGuard guard;

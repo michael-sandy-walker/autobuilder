@@ -120,7 +120,7 @@ public class ProjectInputService {
     private final InputComparison comparison;
 
     @org.springframework.beans.factory.annotation.Autowired
-    private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher kernelPublisher;
+    private com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
 
     public ProjectInputService(GoalPlannerService goals, FileService files, AdoptionManifest manifest, TestRunGate testRunGate,
                                CriteriaVerificationService verifier, ObjectProvider<SeedObligationsGenerator> generator,

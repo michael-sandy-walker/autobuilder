@@ -15,13 +15,14 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * T4-MN: the top-level packages form layers, and a package may depend only on packages in layers below its own. The
- * edges that still point upward are listed in {@link #UPWARD} with the number of source files making each one; the list
- * may only shrink. A new upward edge, or more files on a listed one, fails; so does a listed count that is higher than
- * the code now needs -- lower it, so the list stays a true record of what is left to cut.
+ * T4-MN: the top-level packages form layers, and a package may depend only on packages in layers below its own, so
+ * the package graph has no cycle. A new top-level package must be placed in {@link #LAYERS}.
  *
- * <p>Counts references by name ({@code com.walpro.autobuilder.<package>.}) anywhere in a file, imports and fully
- * qualified uses alike; {@code KernelBoundaryTest} and {@code KernelIsolatedCompileTest} guard the kernel more finely.
+ * <p>Counts references by name ({@code com.walpro.autobuilder.<package>.}) anywhere in a file, imports, fully
+ * qualified uses and doc links alike; {@code KernelBoundaryTest} and {@code KernelIsolatedCompileTest} guard the
+ * kernel more finely. When a lower package needs something from a higher one, the usual cuts are: move a plain type
+ * down (most often to {@code run}), or give the lower package an interface the higher one implements
+ * ({@code analysis.GoalReadings}, {@code goal.GoalTreeObserver}, {@code build.StuckReporter}).
  */
 class LayerDependencyTest {
 
@@ -48,6 +49,7 @@ class LayerDependencyTest {
             List.of("capability"),
             List.of("agent"),
             List.of("goal"),
+            List.of("adapter"),
             List.of("core"),
             List.of("roles"),
             List.of("observability"),
@@ -57,17 +59,8 @@ class LayerDependencyTest {
             List.of("home"),
             List.of("(root)"));
 
-    /** The upward edges left to cut, as {@code "from -> to"} and the files making each, measured 2026-12-10. */
-    private static final Map<String, Integer> UPWARD = Map.ofEntries(
-            Map.entry("analysis -> core", 2),
-            Map.entry("analysis -> goal", 3),
-            Map.entry("capability -> agent", 1),
-            Map.entry("capability -> goal", 2),
-            Map.entry("goal -> core", 2),
-            Map.entry("protocol -> core", 3));
-
     @Test
-    void packagesDependOnlyDownward_exceptTheListedEdgesLeftToCut() throws IOException {
+    void packagesDependOnlyOnLowerLayers() throws IOException {
         Map<String, Integer> layer = new TreeMap<>();
         for (int i = 0; i < LAYERS.size(); i++) for (String p : LAYERS.get(i)) layer.put(p, i);
         Map<String, TreeSet<String>> upward = new TreeMap<>();
@@ -91,14 +84,7 @@ class LayerDependencyTest {
         assertThat(unplaced).as("packages with no layer -- place each new top-level package in LAYERS").isEmpty();
 
         List<String> problems = new ArrayList<>();
-        upward.forEach((edge, sources) -> {
-            Integer allowed = UPWARD.get(edge);
-            if (allowed == null) problems.add("new upward edge " + edge + " from " + sources);
-            else if (sources.size() > allowed) problems.add(edge + ": " + sources.size() + " files, listed " + allowed + " -- " + sources);
-            else if (sources.size() < allowed) problems.add(edge + ": down to " + sources.size() + " files -- lower its count to " + sources.size());
-        });
-        UPWARD.keySet().stream().filter(edge -> !upward.containsKey(edge))
-                .forEach(edge -> problems.add(edge + ": gone -- remove it from the list"));
-        assertThat(problems).as("layer violations against the recorded list").isEmpty();
+        upward.forEach((edge, sources) -> problems.add(edge + " from " + sources));
+        assertThat(problems).as("references to a package in the same or a higher layer").isEmpty();
     }
 }

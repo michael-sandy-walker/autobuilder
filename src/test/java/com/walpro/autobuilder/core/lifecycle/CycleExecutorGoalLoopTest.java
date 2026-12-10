@@ -107,7 +107,7 @@ class CycleExecutorGoalLoopTest {
                 subgoalScopeGuard,
                 mutationSnapshotService
         );
-        org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
 
         // identity-ish pipeline: keep CycleExecutor in control
         when(adaptiveExecutionEngine.runCycle(any()))

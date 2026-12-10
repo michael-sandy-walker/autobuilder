@@ -10,6 +10,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.BasicSignals;
+import com.walpro.autobuilder.run.DerivedFacts;
+import com.walpro.autobuilder.run.SignalReadout;
 class ContextLineageTrackerTest {
 
     private ContextLineageTracker tracker;

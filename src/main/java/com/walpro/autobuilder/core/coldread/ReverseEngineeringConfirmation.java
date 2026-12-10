@@ -39,8 +39,6 @@ import java.util.UUID;
 public class ReverseEngineeringConfirmation {
 
     static final String TEST_PREFIX = "Earned";
-    /** Who gave a seed confirmed from a reverse-engineered account, as ledger entry 1 records it. */
-    public static final String ADDED_BY = "reverse-engineered";
 
     private final GoalPlannerService goals;
     private final CriterionExercises exercises;
@@ -152,7 +150,7 @@ public class ReverseEngineeringConfirmation {
         Files.createDirectories(base.resolve("bootstrap"));
         Files.writeString(base.resolve("bootstrap/seed.txt"), seed);
         String root = "goal-" + UUID.randomUUID();
-        goals.addInitialGoal(root, seed, ADDED_BY);
+        goals.addInitialGoal(root, seed, com.walpro.autobuilder.run.goal.InputEntry.BY_REVERSE_ENGINEERING);
 
         writeRules(seed, lines.stream().filter(l -> l.kind().equals(SeedComposer.Line.RULE))
                 .map(SeedComposer.Line::text).distinct().toList());

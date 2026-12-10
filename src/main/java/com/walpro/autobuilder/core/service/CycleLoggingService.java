@@ -3,7 +3,7 @@ package com.walpro.autobuilder.core.service;
 import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
+import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.run.SignalType;
 import lombok.extern.slf4j.Slf4j;
@@ -28,13 +28,13 @@ public class CycleLoggingService {
         String mode = dr != null && dr.mode() != null ? dr.mode().name() : "NONE";
         String conf = dr != null ? String.format("%.2f", dr.confidence()) : "n/a";
 
-        boolean paused = com.walpro.autobuilder.core.lifecycle.DerivedFacts.systemPaused(ctx);
+        boolean paused = com.walpro.autobuilder.run.DerivedFacts.systemPaused(ctx);
         boolean exhausted = DerivedFacts.goalExhausted(ctx);
         boolean repetition = ctx.hasStrongRequest(BasicSignals.REPETITION_DETECTED, 0.50);
         boolean merged = ctx.merged();
         boolean promoted = ctx.subgoalPromoted();
 
-        String topSignals = topSignals(com.walpro.autobuilder.core.lifecycle.SignalReadout.of(ctx).raw(), 5);
+        String topSignals = topSignals(com.walpro.autobuilder.run.SignalReadout.of(ctx).raw(), 5);
 
         log.info(
                 "CYCLE {} goal={} sub={} prog={} mut={} result={} mode={} conf={} flags=[paused={},exhausted={},repetition={},merged={},promoted={}] signals={}",

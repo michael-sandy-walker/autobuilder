@@ -56,6 +56,10 @@ public record CheckpointRecord(
         com.walpro.autobuilder.run.build.TreeTestMeasure treeTests,
         Integer formatVersion) {
 
+    /** Where the cycles' checkpoints are archived, relative to {@code file.base-path}. Survives reset and resume. */
+    public static final String ARCHIVE_DIR = "checkpoint-archive";
+
+
     /** T4-MJ: the checkpoint format this build writes. */
     public static final int FORMAT_VERSION = 1;
 

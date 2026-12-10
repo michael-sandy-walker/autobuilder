@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.List;
 
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.lifecycle.SignalReadout;
+import com.walpro.autobuilder.run.SignalReadout;
 import com.walpro.autobuilder.graph.core.ArtifactEntity;
 import com.walpro.autobuilder.protocol.core.ContractRule;
 

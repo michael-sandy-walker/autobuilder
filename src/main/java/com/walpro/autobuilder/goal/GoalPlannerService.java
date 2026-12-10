@@ -45,7 +45,7 @@ import com.walpro.autobuilder.run.goal.SeedRequirements;
 @StateHolder(value = StateBucket.ALREADY_PERSISTED,
         note = "the goal tree persists to meta/GoalStack.json and the graph, and its status history "
                 + "to the T4-DQ transition log")
-public class GoalPlannerService {
+public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalReadings {
 
     /** The test gate's work item, followed by the gate's blocker as it was when the item was made. */
     public static final String TEST_SUITE_WORK_ITEM = "[BUILD_FIX] Make the project's own test suite pass — ";
@@ -328,6 +328,18 @@ public class GoalPlannerService {
     public com.walpro.autobuilder.goal.purpose.PurposeService requirements() {
         specification();
         return purpose();
+    }
+
+    @Override
+    public List<String> writtenRequirementLines() {
+        return requirements().writtenLines();
+    }
+
+    @Override
+    public com.walpro.autobuilder.run.goal.InputEvent decidedInput(String goalId) {
+        String eventId = getGoalMetadataString(goalId, CONFLICT_ID);
+        if (eventId == null || eventId.isBlank()) return null;
+        return purpose().event(eventId);
     }
 
     /**
@@ -1079,6 +1091,7 @@ public class GoalPlannerService {
      * landing while the D2 guard correctly refused closure on the same absent endpoint).
      * Abstains {@code false} on any uncertainty, keeping today's suppression behavior.
      */
+    @Override
     public boolean isOpenStructuralRepairLeaf(String goalId) {
         if (endpointSurfaceQuery == null) return false;
         GoalEntity goal = goalId != null ? goalMap.get(goalId) : null;
@@ -1811,6 +1824,7 @@ public class GoalPlannerService {
         return currentSubGoalId;
     }
 
+    @Override
     public List<GoalEntity> getRemainingGoals() {
         NextGoalSelection selection = selection();
         return goalMap.values().stream()
@@ -1828,6 +1842,7 @@ public class GoalPlannerService {
      * In practice the cascade in {@link #markGoalGivenUp} eliminates any pre-existing ACTIVE
      * children when a parent is given up, so this filter is a safety net for edge cases.
      */
+    @Override
     public List<GoalEntity> getCompletedGoals() {
         return goalMap.values().stream()
                 .filter(g -> g.getStatus() == GoalStatus.COMPLETED)
@@ -2624,7 +2639,7 @@ public class GoalPlannerService {
     public boolean seedIsEarned() {
         try {
             var seed = purpose().ledger().seed();
-            return seed != null && com.walpro.autobuilder.core.coldread.ReverseEngineeringConfirmation.ADDED_BY.equals(seed.addedBy());
+            return seed != null && com.walpro.autobuilder.run.goal.InputEntry.BY_REVERSE_ENGINEERING.equals(seed.addedBy());
         } catch (RuntimeException e) {
             return false;
         }
@@ -2862,7 +2877,7 @@ public class GoalPlannerService {
     /** T4-EC slice 4: optional -- inert unless the target records a merge session. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.merge.session.MergeSessionMirror mergeSessionMirror;
+    private GoalTreeObserver mergeSessionMirror;
 
     /**
      * T4-DQ blocker 1: the same chokepoint now also APPENDS the change to the goal-transition log,
@@ -2957,7 +2972,7 @@ public class GoalPlannerService {
 
     /** T4-DY slice B: repeated closure refusals are reported to the stuck layer; optional in narrow tests. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.stuck.StuckLayer stuckLayer;
+    private com.walpro.autobuilder.build.StuckReporter stuckLayer;
 
     /**
      * T4-CU: one home for "a closure gate refused, and this is what it refused on".
@@ -4066,7 +4081,7 @@ public class GoalPlannerService {
         try {
             String kept = inputDir + com.walpro.autobuilder.goal.IntentUse.USES_COPY_DIR + path;
             if (fileService.exists(kept)) return fileService.readFile(kept);
-            String archive = com.walpro.autobuilder.core.checkpoint.CheckpointArchive.ARCHIVE_DIR;
+            String archive = com.walpro.autobuilder.run.checkpoint.CheckpointRecord.ARCHIVE_DIR;
             if (!fileService.exists(archive)) return null;
             long since = importedAt == null ? 0 : importedAt.toEpochMilli();
             List<String> cycles = fileService.listSubfolders(archive).stream()

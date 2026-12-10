@@ -76,7 +76,7 @@ class RewindServiceTest {
         when(planner.restoreGoalStateAsOf(any(), any(), any(), any()))
                 .thenReturn(new GoalPlannerService.RewindResult(2, 1, "s1"));
         rewind = new RewindService(fileService, mapper, checkpoints, manifest, log, planner, fingerprints, identity);
-        org.springframework.test.util.ReflectionTestUtils.setField(rewind, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(rewind, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
     }
 
     @Test
@@ -224,7 +224,7 @@ class RewindServiceTest {
         writeSnapshot("cycle-1", Map.of("src/A.java", "class A {}"));
         checkpoints.write(context("cycle-1"));
         fileService.deleteRecursively("snapshots/cycle-1");
-        fileService.deleteRecursively(CheckpointArchive.ARCHIVE_DIR + "/cycle-1");
+        fileService.deleteRecursively(CheckpointRecord.ARCHIVE_DIR + "/cycle-1");
 
         RewindService.Result result = rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9");
 
@@ -242,8 +242,8 @@ class RewindServiceTest {
                 "target/maven-status/x.lst", "listing"));
         checkpoints.write(context("cycle-1"));
 
-        assertThat(tmp.resolve(CheckpointArchive.ARCHIVE_DIR + "/cycle-1/src/A.java")).exists();
-        assertThat(tmp.resolve(CheckpointArchive.ARCHIVE_DIR + "/cycle-1/target")).doesNotExist();
+        assertThat(tmp.resolve(CheckpointRecord.ARCHIVE_DIR + "/cycle-1/src/A.java")).exists();
+        assertThat(tmp.resolve(CheckpointRecord.ARCHIVE_DIR + "/cycle-1/target")).doesNotExist();
     }
 
     @Test
@@ -438,7 +438,7 @@ class RewindServiceTest {
         // either, so the restore has nothing to check rather than something to complain about.
         stripRecordedContextDigest("cycle-1");
         fileService.deleteFile("checkpoints/cycle-1/" + CheckpointService.CONTEXT_FILE);
-        fileService.deleteFile(CheckpointArchive.ARCHIVE_DIR + "/cycle-1/" + CheckpointArchive.CONTEXT_FILE);
+        fileService.deleteFile(CheckpointRecord.ARCHIVE_DIR + "/cycle-1/" + CheckpointArchive.CONTEXT_FILE);
 
         RewindService.Result result = rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9");
 
@@ -459,7 +459,7 @@ class RewindServiceTest {
         checkpoints.write(context("cycle-1"));
         fileService.deleteFile("checkpoints/cycle-1/" + CheckpointService.CONTEXT_FILE);
         // The archived file was written by a person from the run's logs, and says so.
-        Files.writeString(tmp.resolve(CheckpointArchive.ARCHIVE_DIR + "/cycle-1/" + CheckpointArchive.CONTEXT_PROVENANCE_FILE),
+        Files.writeString(tmp.resolve(CheckpointRecord.ARCHIVE_DIR + "/cycle-1/" + CheckpointArchive.CONTEXT_PROVENANCE_FILE),
                 "RECONSTRUCTED 2026-09-14 from autobuilder-2026-09-13_09-44-38.log\n");
 
         RewindService.Result result = rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9");
@@ -481,7 +481,7 @@ class RewindServiceTest {
         fileService.deleteRecursively("snapshots/cycle-1");
         // A file a person or a later build put beside the tree, under the reserved prefix but not
         // on any list of names — the first field rewind planted exactly such a file into output/.
-        Files.writeString(tmp.resolve(CheckpointArchive.ARCHIVE_DIR + "/cycle-1/__context.provenance.json"), "{}");
+        Files.writeString(tmp.resolve(CheckpointRecord.ARCHIVE_DIR + "/cycle-1/__context.provenance.json"), "{}");
 
         rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9");
 
@@ -534,7 +534,7 @@ class RewindServiceTest {
         checkpoints.write(context("cycle-1"));
         // The digest stays in the record; both copies of the file go.
         fileService.deleteFile("checkpoints/cycle-1/" + CheckpointService.CONTEXT_FILE);
-        fileService.deleteFile(CheckpointArchive.ARCHIVE_DIR + "/cycle-1/" + CheckpointArchive.CONTEXT_FILE);
+        fileService.deleteFile(CheckpointRecord.ARCHIVE_DIR + "/cycle-1/" + CheckpointArchive.CONTEXT_FILE);
 
         RewindService.Result result = rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9");
 

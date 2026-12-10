@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.roles.merge;
 
-import com.walpro.autobuilder.capability.adapter.JournalCandidateFixture;
+import com.walpro.autobuilder.adapter.JournalCandidateFixture;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.build.BuildErrorClassifierAgent;
 import com.walpro.autobuilder.build.BuildExecutor;

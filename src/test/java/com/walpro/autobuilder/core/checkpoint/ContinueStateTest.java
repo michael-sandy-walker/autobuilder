@@ -70,7 +70,7 @@ class ContinueStateTest {
             ReflectionTestUtils.setField(checkpoints, "retainCheckpoints", 40);
             checkpoints.setSnapshotService(new MutationSnapshotService(files, mapper));
             rewind = new RewindService(files, mapper, checkpoints, manifest, log, planner, fingerprints, identity);
-            org.springframework.test.util.ReflectionTestUtils.setField(rewind, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class));
+            org.springframework.test.util.ReflectionTestUtils.setField(rewind, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
         }
 
         /** A cycle ends: the tree is snapshotted and the point written, as the cycle tail does. */

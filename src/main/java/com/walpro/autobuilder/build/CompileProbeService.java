@@ -31,6 +31,7 @@ import java.util.Set;
 
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.run.build.TestOnlyCompileFailure;
 /**
  * T1-EC: the compile probe. Writes the proposed files into a disposable copy of the project
  * ({@link CompileProbeWorkspace}) and runs the configured build there; a failure may be repaired

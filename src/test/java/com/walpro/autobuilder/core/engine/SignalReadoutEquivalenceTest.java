@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.engine;
 
-import com.walpro.autobuilder.core.lifecycle.DerivedFacts;
-import com.walpro.autobuilder.core.lifecycle.SignalReadout;
+import com.walpro.autobuilder.run.DerivedFacts;
+import com.walpro.autobuilder.run.SignalReadout;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;

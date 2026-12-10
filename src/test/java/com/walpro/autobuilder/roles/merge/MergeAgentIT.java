@@ -9,7 +9,7 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
-import com.walpro.autobuilder.capability.adapter.JournalCandidateFixture;
+import com.walpro.autobuilder.adapter.JournalCandidateFixture;
 import com.walpro.autobuilder.core.service.merge.MergeProcessor;
 import com.walpro.autobuilder.run.merge.MergeResult;
 import com.walpro.autobuilder.goal.GoalPlannerService;

@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.engine;
 
-import com.walpro.autobuilder.capability.adapter.AgentCapability;
+import com.walpro.autobuilder.adapter.AgentCapability;
 import com.walpro.autobuilder.capability.api.Capability;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.ResourceBudget;

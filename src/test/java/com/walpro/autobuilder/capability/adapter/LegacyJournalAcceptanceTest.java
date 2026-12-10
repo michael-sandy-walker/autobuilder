@@ -202,6 +202,33 @@ class LegacyJournalAcceptanceTest {
     }
 
     @Test
+    void anAcceptedUnpublishedCandidateReturnsAfterARestartAsTheSameAttemptWithItsStoredContents() throws Exception {
+        // T4-MJ resume check: a candidate the journal accepted and no merge published survives a restart as the same
+        // proposal (its original mutation, its stored bytes), eligible for integration while its base versions hold.
+        // The legacy observation files are gone: the journal and its content store alone carry it.
+        var fixture = fixture("baseline", BuildResult.COMPILE_OK);
+        var id = new MutationId(fixture.candidate().id());
+        new LegacyJournalAcceptance(fixture.kernel(), ignored -> activeRoot()).record(fixture.candidate(), fixture.report());
+        var output = project.resolve("output");
+        var before = new LegacyJournalContributors(fixture.kernel()).pending(output);
+        var observations = new LegacyCandidateObserver(fixture.files()).storageDirectory();
+        try (var walk = Files.walk(observations)) {
+            walk.sorted(java.util.Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+        }
+
+        var restarted = new LegacyJournalContributors(legacyKernel(fixture.files())).pending(output);
+
+        assertThat(restarted).containsOnlyKeys("cycle").isEqualTo(before);
+        assertThat(restarted.get("cycle").mutation()).isEqualTo(id);
+        assertThat(restarted.get("cycle").writes()).containsExactly(Map.entry("Ledger.txt", "candidate"));
+        assertThat(legacyKernel(fixture.files()).open("root", "Objective").mutations().get(id).status())
+                .isEqualTo(MutationStatus.ACCEPTED);
+        // Subject to the current base: a change to the file it was built on makes it ineligible.
+        fixture.files().writeFile("output/Ledger.txt", "published since");
+        assertThat(new LegacyJournalContributors(legacyKernel(fixture.files())).pending(output)).isEmpty();
+    }
+
+    @Test
     void selectsReadableCandidatesWhenAnotherAcceptedBlobIsCorruptOrMissing() throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
         var acceptance = new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot());

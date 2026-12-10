@@ -47,6 +47,21 @@ class GoalTreeLoadTest {
     }
 
     @Test
+    void aGoalStackRecordsItsFormat_anUnversionedOneLoads_aNewerOneIsRefused() throws Exception {
+        var stored = planner(mock(GoalGraphService.class));
+        stored.resetInitialGoal("root", "Keep a balanced ledger");
+        var file = project.resolve("meta/GoalStack.json");
+        assertThat(Files.readString(file)).contains("\"formatVersion\" : 1");
+
+        Files.writeString(file, Files.readString(file).replace("\"formatVersion\" : 1,", ""));
+        assertThat(planner(mock(GoalGraphService.class)).getRootGoal().getId()).isEqualTo("root");
+
+        Files.writeString(file, Files.readString(file).replace("\"formatVersion\" : 1", "\"formatVersion\" : 2"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> planner(mock(GoalGraphService.class)))
+                .isInstanceOf(com.walpro.autobuilder.persistence.StoredFormat.NewerFormatException.class);
+    }
+
+    @Test
     void aProjectWhoseGoalStackIsGoneIsReadFromTheGraphAndItsGoalStackWrittenAgain() throws Exception {
         var root = new GoalEntity("root", "Keep a balanced ledger", "system", GoalType.GOAL, null);
         var parser = new GoalEntity("parser", "Parse ledger entries", "planner", GoalType.SUBGOAL, "root");

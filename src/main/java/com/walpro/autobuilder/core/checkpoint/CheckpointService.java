@@ -252,7 +252,8 @@ public class CheckpointService {
                     stateFingerprintService.of(capture, context),
                     // T6-T: only at a merge -- an unmerged cycle can leave injected writes on disk that
                     // no suite run has seen, and only merged points are rewound to anyway.
-                    merged && suiteMeasure != null ? suiteMeasure.ofTree() : null);
+                    merged && suiteMeasure != null ? suiteMeasure.ofTree() : null,
+                    CheckpointRecord.FORMAT_VERSION);
 
             fileService.writeJson(dir + "/" + CHECKPOINT_FILE, record);
             setPosition(new Position(record.cycleId(), record.at(), false, null));
@@ -324,6 +325,20 @@ public class CheckpointService {
             json = fileService.readString(path);
         } catch (IOException | RuntimeException e) {
             log.warn("T4-DQ: checkpoint {} is unreadable: {}", cycleId, e.getMessage());
+            return Optional.empty();
+        }
+        // T4-MJ: a checkpoint a newer build wrote is not restorable here; said, not guessed at.
+        Integer version = null;
+        try {
+            JsonNode declared = objectMapper.readTree(json).get(com.walpro.autobuilder.persistence.StoredFormat.FIELD);
+            if (declared != null && !declared.isNull()) version = declared.asInt();
+        } catch (Exception ignored) {
+            // an unparseable file is reported as unreadable below
+        }
+        try {
+            com.walpro.autobuilder.persistence.StoredFormat.requireReadable(path, version, CheckpointRecord.FORMAT_VERSION);
+        } catch (com.walpro.autobuilder.persistence.StoredFormat.NewerFormatException e) {
+            log.warn("T4-MJ: checkpoint {} is not restorable by this build: {}", cycleId, e.getMessage());
             return Optional.empty();
         }
         try {

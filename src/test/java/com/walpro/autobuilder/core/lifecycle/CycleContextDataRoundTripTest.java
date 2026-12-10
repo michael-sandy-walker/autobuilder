@@ -79,6 +79,19 @@ class CycleContextDataRoundTripTest {
     }
 
     @Test
+    void aContextStoredBeforeNovemberFourthStillReads() throws Exception {
+        // T4-MJ: contexts written before 2acdfe7f (2026-11-04) carry "priorRunEndReport"; such a checkpoint could not be
+        // restored at all.
+        var mapper = new com.walpro.autobuilder.config.JacksonConfig().objectMapper();
+        var context = mapper.readValue("""
+                {"cycleName" : "cycle-1", "priorRunEndReport" : {"reason" : "deadline"}, "merged" : true}
+                """, CycleContextData.class);
+
+        assertThat(context.cycleName()).isEqualTo("cycle-1");
+        assertThat(context.merged()).isTrue();
+    }
+
+    @Test
     void everyRecordOnTheContextCanBeReadBackAfterBeingWritten() {
         List<String> failures = new ArrayList<>();
         for (RecordComponent component : CycleContextData.class.getRecordComponents()) {

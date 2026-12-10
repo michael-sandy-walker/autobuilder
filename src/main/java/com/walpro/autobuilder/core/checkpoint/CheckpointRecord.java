@@ -34,6 +34,8 @@ import java.util.Map;
  *                           announces itself at the restore instead of being discovered later
  * @param treeTests          T6-T: how the operator's suite stood on the tree at a merged point, or null
  *                           when it was not known (no declared suite, no run since the merge, not a merge)
+ * @param formatVersion      T4-MJ: the format of this record and the context beside it; null when written before
+ *                           formats were versioned
  */
 public record CheckpointRecord(
         String cycleId,
@@ -50,7 +52,11 @@ public record CheckpointRecord(
         Map<String, Object> holders,
         List<String> captureFailures,
         StateFingerprint fingerprint,
-        com.walpro.autobuilder.core.build.TreeTestMeasure treeTests) {
+        com.walpro.autobuilder.core.build.TreeTestMeasure treeTests,
+        Integer formatVersion) {
+
+    /** T4-MJ: the checkpoint format this build writes. */
+    public static final int FORMAT_VERSION = 1;
 
     /** A point with no test measure: written before T6-T, or rebuilt from the graph index, which keeps none. */
     public CheckpointRecord(String cycleId, Instant at, String runId, String lineageId, String rootGoalId,
@@ -59,7 +65,7 @@ public record CheckpointRecord(
                             Map<String, Object> holders, List<String> captureFailures,
                             StateFingerprint fingerprint) {
         this(cycleId, at, runId, lineageId, rootGoalId, currentSubGoalId, goalTransitionSeq, snapshotPath,
-                mutationMetaPath, merged, cacheCaptured, holders, captureFailures, fingerprint, null);
+                mutationMetaPath, merged, cacheCaptured, holders, captureFailures, fingerprint, null, null);
     }
 
     /** A checkpoint is restorable only if it has a tree to restore. */

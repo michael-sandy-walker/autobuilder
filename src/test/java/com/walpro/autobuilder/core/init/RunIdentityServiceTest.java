@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * T4-CJ slice 1: run/lineage identity semantics — mint-on-absent, inherit-on-present (the
@@ -44,6 +45,21 @@ class RunIdentityServiceTest {
         assertThat(stored.mintedAt()).isNotBlank();
         // Stable within the JVM.
         assertThat(service.lineageId()).isEqualTo(lineage);
+    }
+
+    @Test
+    void anIdentityFromANewerBuildIsRefused_neverReplacedByAFreshLineage() throws IOException {
+        // T4-MJ: minting on an unreadable file would cut the project off from its lineage because an older build was
+        // started on it. An unversioned file (the resume test below) still reads.
+        Files.createDirectories(tmp.resolve("meta"));
+        String newer = "{\"lineageId\":\"lineage-parent\",\"mintedAt\":\"2026-12-10T00:00:00Z\",\"formatVersion\":"
+                + (RunIdentityService.FORMAT_VERSION + 1) + "}";
+        Files.writeString(tmp.resolve("meta/run-identity.json"), newer);
+        RunIdentityService service = new RunIdentityService(fileService, objectMapper);
+
+        assertThatThrownBy(service::lineageId)
+                .isInstanceOf(com.walpro.autobuilder.persistence.StoredFormat.NewerFormatException.class);
+        assertThat(Files.readString(tmp.resolve("meta/run-identity.json"))).isEqualTo(newer);
     }
 
     @Test

@@ -41,8 +41,9 @@ import lombok.With;
 @With
 // T4-MC: fields removed because nothing wrote or read them, and (2026-12-09) the analysis role's fields; checkpoints
 // and mutations/<cycle>/meta.json written before the removal still carry them, and the application mapper fails on
-// unknown properties.
-@JsonIgnoreProperties({"evaluationBias", "lastFitnessScores", "analysisScopeGoalId", "analysisScopeSubGoalId",
+// unknown properties. T4-MJ: "priorRunEndReport" (removed 2026-11-04, 2acdfe7f) for the same reason -- a checkpoint
+// written before then could not be restored.
+@JsonIgnoreProperties({"priorRunEndReport", "evaluationBias", "lastFitnessScores", "analysisScopeGoalId", "analysisScopeSubGoalId",
         "lastAnalysisScopeGoalId", "lastAnalysisScopeSubGoalId", "analysisOutcome", "lastAnalysisOutcome"})
 public record CycleContextData(
         String cycleName,

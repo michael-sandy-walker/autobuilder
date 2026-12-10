@@ -12,11 +12,14 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * {@code meta/GoalStack.json}: the goal tree, nested from the root, with the root and current-subgoal pointers. A view
- * derived from the planner's tree; the planner reads it at startup when the graph is not the source.
+ * {@code meta/GoalStack.json}: the planner's own record of its goal tree, nested from the root, with the root and
+ * current-subgoal pointers -- the order of its goals (children by creation), its pointer and its run-scoped working
+ * state. The planner loads it at startup; the journal is the source of every goal it holds (T4-MJ).
  */
 final class GoalStackFile {
     static final String PATH = "meta/GoalStack.json";
+    /** T4-MJ: the format this build writes; a file without a version predates versioning and reads as before. */
+    static final int FORMAT_VERSION = 1;
     private static final ObjectMapper MAPPER = new ObjectMapper().findAndRegisterModules();
 
     private final FileService files;
@@ -41,6 +44,9 @@ final class GoalStackFile {
         Path path = files.resolveSecurePath(PATH);
         if (!files.existsResolved(path)) return Optional.empty();
         ObjectNode json = (ObjectNode) MAPPER.readTree(path.toFile());
+        com.walpro.autobuilder.persistence.StoredFormat.requireReadable(PATH,
+                json.hasNonNull(com.walpro.autobuilder.persistence.StoredFormat.FIELD)
+                        ? json.get(com.walpro.autobuilder.persistence.StoredFormat.FIELD).asInt() : null, FORMAT_VERSION);
         GoalEntity root = null;
         if (json.has("goalTree")) {
             root = MAPPER.treeToValue(json.get("goalTree"), GoalEntity.class);
@@ -61,6 +67,7 @@ final class GoalStackFile {
      */
     void write(Collection<GoalEntity> goals, String rootGoalId, String currentSubGoalId) throws IOException {
         if (document == null) document = MAPPER.createObjectNode();
+        document.put(com.walpro.autobuilder.persistence.StoredFormat.FIELD, FORMAT_VERSION);
         document.put("currentGoalId", rootGoalId);
         document.put("currentSubGoalId", currentSubGoalId);
         GoalEntity root = rootGoalId == null ? null : goals.stream()

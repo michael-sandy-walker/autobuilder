@@ -82,11 +82,13 @@ public class RunIdentityService {
         if (cached != null) return java.util.Optional.of(cached);
         try {
             if (fileService.exists(IDENTITY_FILE)) {
-                Identity stored = objectMapper.readValue(fileService.readFile(IDENTITY_FILE), Identity.class);
+                Identity stored = readIdentity();
                 if (stored != null && stored.lineageId() != null && !stored.lineageId().isBlank()) {
                     return java.util.Optional.of(stored.lineageId());
                 }
             }
+        } catch (com.walpro.autobuilder.persistence.StoredFormat.NewerFormatException e) {
+            throw e;
         } catch (Exception e) {
             log.debug("T1-FM: could not read {} for the ownership check: {}", IDENTITY_FILE, e.getMessage());
         }
@@ -108,16 +110,28 @@ public class RunIdentityService {
     private String loadOrMint() {
         try {
             if (fileService.exists(IDENTITY_FILE)) {
-                Identity stored = objectMapper.readValue(fileService.readFile(IDENTITY_FILE), Identity.class);
+                Identity stored = readIdentity();
                 if (stored != null && stored.lineageId() != null && !stored.lineageId().isBlank()) {
                     log.info("T4-CJ: inherited lineageId={} (runId={})", stored.lineageId(), runId);
                     return stored.lineageId();
                 }
             }
+        } catch (com.walpro.autobuilder.persistence.StoredFormat.NewerFormatException e) {
+            // T4-MJ: minting here would sever the project from its lineage because an older build was started on it.
+            throw e;
         } catch (Exception e) {
             log.warn("T4-CJ: could not read {} — minting a fresh lineage: {}", IDENTITY_FILE, e.getMessage());
         }
         return mintAndPersist();
+    }
+
+    /** T4-MJ: the stored identity, refused when a newer build wrote it. */
+    private Identity readIdentity() throws java.io.IOException {
+        Identity stored = objectMapper.readValue(fileService.readFile(IDENTITY_FILE), Identity.class);
+        if (stored != null) {
+            com.walpro.autobuilder.persistence.StoredFormat.requireReadable(IDENTITY_FILE, stored.formatVersion(), FORMAT_VERSION);
+        }
+        return stored;
     }
 
     private String mintAndPersist() {
@@ -125,7 +139,7 @@ public class RunIdentityService {
         try {
             fileService.ensureFolderExists("meta");
             fileService.writeFile(IDENTITY_FILE, objectMapper.writerWithDefaultPrettyPrinter()
-                    .writeValueAsString(new Identity(minted, Instant.now().toString())));
+                    .writeValueAsString(new Identity(minted, Instant.now().toString(), FORMAT_VERSION)));
         } catch (Exception e) {
             log.warn("T4-CJ: could not persist {} — lineageId={} lives in-memory only this run: {}",
                     IDENTITY_FILE, minted, e.getMessage());
@@ -133,6 +147,10 @@ public class RunIdentityService {
         return minted;
     }
 
-    public record Identity(String lineageId, String mintedAt) {
+    /** @param formatVersion T4-MJ: null for a file written before formats were versioned */
+    public record Identity(String lineageId, String mintedAt, Integer formatVersion) {
     }
+
+    /** T4-MJ: the format of {@code meta/run-identity.json} this build writes. */
+    static final int FORMAT_VERSION = 1;
 }

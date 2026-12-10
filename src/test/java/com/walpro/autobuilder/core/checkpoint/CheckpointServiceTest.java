@@ -141,6 +141,24 @@ class CheckpointServiceTest {
     }
 
     @Test
+    @DisplayName("T4-MJ: a checkpoint records its format; an unversioned one reads, a newer one is not restorable")
+    void aCheckpointsFormatIsRecordedAndANewerOneIsNotRestorable() throws IOException {
+        checkpoints.write(context("cycle-1", "snapshots/cycle-1"));
+        String path = "checkpoints/cycle-1/" + CheckpointService.CHECKPOINT_FILE;
+        var node = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(fileService.readString(path));
+        assertThat(node.get("formatVersion").asInt()).isEqualTo(CheckpointRecord.FORMAT_VERSION);
+
+        node.remove("formatVersion");
+        fileService.writeString(path, mapper.writeValueAsString(node));
+        assertThat(checkpoints.read("cycle-1")).as("written before formats were versioned").isPresent();
+
+        node.put("formatVersion", CheckpointRecord.FORMAT_VERSION + 1);
+        node.put("somethingANewerBuildAdded", true);
+        fileService.writeString(path, mapper.writeValueAsString(node));
+        assertThat(checkpoints.read("cycle-1")).isEmpty();
+    }
+
+    @Test
     @DisplayName("a checkpoint whose fingerprint this build cannot read is kept, restorable but unverified")
     void anUnreadableFingerprintDoesNotCostThePoint() throws IOException {
         // Exactly what happened: the fingerprint's shape changed and every checkpoint on disk

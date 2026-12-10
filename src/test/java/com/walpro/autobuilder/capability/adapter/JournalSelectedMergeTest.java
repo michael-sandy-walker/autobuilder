@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.agent.merge.MergeAgent;
+import com.walpro.autobuilder.roles.merge.MergeAgent;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.build.BuildErrorClassifier;
 import com.walpro.autobuilder.build.BuildErrorClassifierAgent;

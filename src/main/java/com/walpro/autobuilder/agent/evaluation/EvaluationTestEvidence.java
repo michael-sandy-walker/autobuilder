@@ -4,7 +4,6 @@ import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.build.TestRunPromptBlock;
 import com.walpro.autobuilder.run.build.TestRunReport;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.goal.DeclaredTestSuite;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
@@ -13,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import com.walpro.autobuilder.build.DeclaredSuite;
 /**
  * The project's own test run, shown to the per-cycle evaluator as an OBSERVATION.
  *
@@ -23,7 +23,7 @@ import java.util.Optional;
  * completion verifier has seen the test run since 2026-09-24; the evaluator grading the same kind of
  * criterion every cycle never did -- a runtime fact asked of the one reader that cannot observe it.
  *
- * <p>Only where the operator declared the suite an authority ({@link DeclaredTestSuite}), the same
+ * <p>Only where the operator declared the suite an authority ({@code DeclaredTestSuite}), the same
  * condition the staged-test heuristic uses. A report of exactly this tree is reused; otherwise the
  * suite runs once. A run that left no report (its tests did not compile) is shown as its blocker; no run
  * and no report, no block: the prompt is then exactly what it was.
@@ -40,16 +40,16 @@ public class EvaluationTestEvidence {
     private static final int BUDGET_CHARS = 4_000;
 
     private final ObjectProvider<TestRunGate> testRunGate;
-    private final ObjectProvider<DeclaredTestSuite> declaredSuite;
+    private final ObjectProvider<DeclaredSuite> declaredSuite;
 
-    public EvaluationTestEvidence(ObjectProvider<TestRunGate> testRunGate, ObjectProvider<DeclaredTestSuite> declaredSuite) {
+    public EvaluationTestEvidence(ObjectProvider<TestRunGate> testRunGate, ObjectProvider<DeclaredSuite> declaredSuite) {
         this.testRunGate = testRunGate;
         this.declaredSuite = declaredSuite;
     }
 
     public Optional<String> block(CycleContextData context) {
         TestRunGate gate = testRunGate.getIfAvailable();
-        DeclaredTestSuite declared = declaredSuite.getIfAvailable();
+        DeclaredSuite declared = declaredSuite.getIfAvailable();
         if (context == null || gate == null || !gate.isLive() || declared == null || !declared.isDeclared()) {
             return Optional.empty();
         }

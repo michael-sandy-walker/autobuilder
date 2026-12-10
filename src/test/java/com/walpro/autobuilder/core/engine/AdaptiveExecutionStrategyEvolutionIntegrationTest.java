@@ -1,12 +1,12 @@
 package com.walpro.autobuilder.core.engine;
 
-import com.walpro.autobuilder.agent.evaluation.EvaluationAgent;
+import com.walpro.autobuilder.roles.evaluation.EvaluationAgent;
 import com.walpro.autobuilder.agent.evaluation.EvaluationInterpreter;
 import com.walpro.autobuilder.agent.evaluation.EvaluationHost;
 import com.walpro.autobuilder.agent.evaluation.ParsedEvaluation;
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.agent.evaluation.score.ScoringService;
-import com.walpro.autobuilder.agent.evolution.EvolutionAgent;
+import com.walpro.autobuilder.roles.evolution.EvolutionAgent;
 import com.walpro.autobuilder.agent.evolution.EvolutionScript;
 import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;

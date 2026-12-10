@@ -6,7 +6,7 @@ import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.structure.AdoptionManifest;
 import com.walpro.autobuilder.build.TestRunGate;
-import com.walpro.autobuilder.core.investigate.LogInvestigator;
+import com.walpro.autobuilder.investigate.LogInvestigator;
 import com.walpro.autobuilder.core.merge.CapabilityCut.Capability;
 import com.walpro.autobuilder.core.merge.CapabilityCut.Choice;
 import com.walpro.autobuilder.core.merge.CapabilityCut.Mode;

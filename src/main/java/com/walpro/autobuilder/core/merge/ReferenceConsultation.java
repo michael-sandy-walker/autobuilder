@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.walpro.autobuilder.run.goal.InputEntry;
 import com.walpro.autobuilder.client.PromptTokenBudget;
-import com.walpro.autobuilder.core.investigate.LogInvestigator;
+import com.walpro.autobuilder.investigate.LogInvestigator;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.platform.FileService;
@@ -35,7 +35,7 @@ import java.util.Set;
  */
 @Slf4j
 @Component
-public class ReferenceConsultation {
+public class ReferenceConsultation implements com.walpro.autobuilder.agent.evolution.ReferenceAnswers {
 
     static final String MARKER = "#ReferenceQuestion";
     static final int MAX_QUESTION_CHARS = 500;
@@ -156,6 +156,7 @@ public class ReferenceConsultation {
      * T4-ER: what the kept source already answered, for a prompt -- newest first within {@code budgetTokens}, the
      * rest counted; null when the current work has no kept source or nothing was answered yet.
      */
+    @Override
     public String answersBlock(int budgetTokens) {
         Reference r = answersFor();
         if (r == null) return null;
@@ -185,6 +186,7 @@ public class ReferenceConsultation {
     }
 
     /** The offer for a prompt, or null when the current work adapts nothing with a reference kept. */
+    @Override
     public String offerBlock() {
         Reference r = current();
         if (r == null) return null;
@@ -213,6 +215,7 @@ public class ReferenceConsultation {
     }
 
     /** The reply to send back when {@code reply} asks the reference a question, or null. Never throws. */
+    @Override
     public String answer(String reply, String cycleId) {
         String question = questionIn(reply);
         if (question == null) return null;

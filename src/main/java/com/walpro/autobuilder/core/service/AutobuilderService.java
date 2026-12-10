@@ -94,7 +94,7 @@ public class AutobuilderService implements CheckpointableState {
     /** T6-T: the operator's suite on the merged tree -- a merge that improves on the preserved copy preserves now. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.OperatorSuiteMeasure suiteMeasure;
+    private com.walpro.autobuilder.build.OperatorSuiteMeasure suiteMeasure;
 
     /**
      * T2-EQ: optional — asks whether the artifact can be packaged before the run halts. Null in
@@ -156,7 +156,7 @@ public class AutobuilderService implements CheckpointableState {
     /** T2-ES: lets the disagreement threshold be tuned like the structural-defect one. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.tuning.TuningParameterStore tuningParameterStore;
+    private com.walpro.autobuilder.platform.TuningParameterStore tuningParameterStore;
 
     private final LlmCircuitBreaker llmCircuitBreaker;
     private final com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker rootConvergenceTracker;

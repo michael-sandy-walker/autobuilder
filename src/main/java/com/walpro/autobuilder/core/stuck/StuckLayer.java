@@ -85,7 +85,7 @@ public class StuckLayer implements com.walpro.autobuilder.build.StuckReporter {
 
     /** T4-EU: reads the lines a refusal is about from the project's files; optional. */
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.investigate.EvidenceReader evidenceReader;
+    private com.walpro.autobuilder.investigate.EvidenceReader evidenceReader;
 
     /** Whether a closure refusal that comes back with no question left pauses the run, the diagnosis request being the reason (T4-EU). */
     @org.springframework.beans.factory.annotation.Value("${autobuilder.stuck.pause-on-unresolved-refusal:true}")

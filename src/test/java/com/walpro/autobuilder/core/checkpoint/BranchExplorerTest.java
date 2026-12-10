@@ -246,8 +246,8 @@ class BranchExplorerTest {
 
     /** A merged checkpoint whose tree left {@code failing} of the operator's tests failing. */
     private void measuredCheckpoint(String cycleId, int failing) throws IOException {
-        com.walpro.autobuilder.core.build.OperatorSuiteMeasure suite =
-                mock(com.walpro.autobuilder.core.build.OperatorSuiteMeasure.class);
+        com.walpro.autobuilder.build.OperatorSuiteMeasure suite =
+                mock(com.walpro.autobuilder.build.OperatorSuiteMeasure.class);
         when(suite.ofTree()).thenReturn(new TreeTestMeasure(true, failing));
         checkpoints.setSuiteMeasure(suite);
         try {

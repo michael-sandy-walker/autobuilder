@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.engine;
 
-import com.walpro.autobuilder.agent.evolution.EvolutionAgent;
-import com.walpro.autobuilder.agent.planner.PlannerAgent;
+import com.walpro.autobuilder.roles.evolution.EvolutionAgent;
+import com.walpro.autobuilder.roles.planner.PlannerAgent;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
 import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;

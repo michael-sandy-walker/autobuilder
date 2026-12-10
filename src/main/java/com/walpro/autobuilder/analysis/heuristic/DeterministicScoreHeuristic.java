@@ -37,7 +37,7 @@ public class DeterministicScoreHeuristic implements EvaluationHeuristic {
     /** T4-J Phase 2: optional — tests constructing this class directly keep the code default. */
     @lombok.Setter
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.tuning.TuningParameterStore tuningParameterStore;
+    private com.walpro.autobuilder.platform.TuningParameterStore tuningParameterStore;
 
     private double acceptanceThreshold() {
         return tuningParameterStore != null

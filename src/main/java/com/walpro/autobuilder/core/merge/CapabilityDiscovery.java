@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.merge;
 
-import com.walpro.autobuilder.core.investigate.LogInvestigator;
+import com.walpro.autobuilder.investigate.LogInvestigator;
 import com.walpro.autobuilder.core.merge.CapabilityCut.Capability;
 import com.walpro.autobuilder.core.merge.CapabilityCut.Declaration;
 import lombok.extern.slf4j.Slf4j;

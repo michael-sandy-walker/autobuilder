@@ -82,7 +82,7 @@ class RewindServiceTest {
     @DisplayName("T6-T: after a rewind the tree's suite is the one measured at the point returned to, until it runs again")
     void theTreeMeasureAfterARewindIsThePointsOwn() throws IOException {
         var four = new com.walpro.autobuilder.build.TreeTestMeasure(true, 4);
-        var suite = mock(com.walpro.autobuilder.core.build.OperatorSuiteMeasure.class);
+        var suite = mock(com.walpro.autobuilder.build.OperatorSuiteMeasure.class);
         when(suite.ofTree()).thenReturn(four);
         checkpoints.setSuiteMeasure(suite);
         rewind.setSuiteMeasure(suite);

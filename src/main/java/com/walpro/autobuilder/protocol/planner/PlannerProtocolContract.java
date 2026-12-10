@@ -314,7 +314,7 @@ Data must never be written to disk.
     }
 
     /** The planner's instructions with what the loop can check, as the planning model is asked them. */
-    public static String systemPrompt(com.walpro.autobuilder.config.SystemCapabilityManifest manifest) {
+    public static String systemPrompt(com.walpro.autobuilder.protocol.planner.SystemCapabilityManifest manifest) {
         return getSystemPrompt() + "\n\n" + manifest.render();
     }
 

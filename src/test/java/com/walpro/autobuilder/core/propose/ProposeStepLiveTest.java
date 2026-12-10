@@ -2,8 +2,7 @@ package com.walpro.autobuilder.core.propose;
 
 import com.walpro.autobuilder.client.LLMClient;
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
-import com.walpro.autobuilder.core.investigate.DraftChecker;
-import com.walpro.autobuilder.core.investigate.LogInvestigator;
+import com.walpro.autobuilder.investigate.LogInvestigator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -46,7 +45,7 @@ class ProposeStepLiveTest {
         init.setAccessible(true);
         init.invoke(llm);
         ProposeStep step = new ProposeStep(new TicketDrafter(llm), new DraftChecker(new LogInvestigator(llm)),
-                new com.walpro.autobuilder.core.investigate.TicketInvestigator(new LogInvestigator(llm)));
+                new com.walpro.autobuilder.core.propose.TicketInvestigator(new LogInvestigator(llm)));
         ReflectionTestUtils.setField(step, "roadmap", System.getProperty("t4fc.roadmap"));
         System.out.println("T4-FC outcome: " + step.propose(Path.of(System.getProperty("t4fc.propose"))));
     }

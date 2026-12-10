@@ -78,7 +78,7 @@ public class AdaptiveExecutionStrategy implements ExecutionStrategy {
     /** T4-J Phase 2: optional tuning-store hook for the re-grant decay-equivalent (see below). */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.tuning.TuningParameterStore tuningParameterStore;
+    private com.walpro.autobuilder.platform.TuningParameterStore tuningParameterStore;
 
     @Override
     public CycleContextData runCycle(CycleContextData context, ExecutionEngine roles) {

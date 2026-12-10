@@ -57,11 +57,11 @@ public class BuiltInEvolution implements CandidateCapability {
 
     /** T4-EE: one question of the run's log, offered on a retry; optional in narrow tests. */
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.investigate.LogConsultation logConsultation;
+    private com.walpro.autobuilder.investigate.LogConsultation logConsultation;
 
     /** T4-EI: one question of a capability's source, kept while it is adapted; optional in narrow tests. */
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.merge.ReferenceConsultation referenceConsultation;
+    private ReferenceAnswers referenceConsultation;
 
     /** The built-in's name in the journal; each build of it is a version of its own. */
     public static final CapabilityId ID = new CapabilityId("autobuilder", "evolution");
@@ -82,14 +82,14 @@ public class BuiltInEvolution implements CandidateCapability {
     @Override
     public java.time.Duration longestInvocation() {
         int asks = LLMAgentProtocolInvoker.mostAsks(true)
-                + com.walpro.autobuilder.core.investigate.LogInvestigator.mostAsks(
-                        com.walpro.autobuilder.core.investigate.LogInvestigator.DEFAULT_PROBES);
+                + com.walpro.autobuilder.investigate.LogInvestigator.mostAsks(
+                        com.walpro.autobuilder.investigate.LogInvestigator.DEFAULT_PROBES);
         return llmClient.longestAsk().multipliedBy(asks);
     }
 
     @Override
     public CapabilityResult<Answer> execute(Request request, ExecutionContext context) {
-        String userPrompt = EvolutionBriefing.prompt(request.evidence());
+        String userPrompt = prompt(request.evidence());
         Map<String, String> tree = request.files();
         Path project = request.projectDirectory() == null ? null : Path.of(request.projectDirectory());
 
@@ -219,5 +219,15 @@ public class BuiltInEvolution implements CandidateCapability {
         List<String> deleted = outcome.deletedFiles() == null ? List.of()
                 : outcome.deletedFiles().stream().filter(d -> !protectedPaths.refuseDelete("evolution", d)).toList();
         return outcome.withAddedOrChangedFiles(files).withDeletedFiles(deleted);
+    }
+
+    /** The user prompt the sections make: each one after the first follows a blank line. */
+    public static String prompt(List<CandidateCapability.Section> sections) {
+        StringBuilder text = new StringBuilder();
+        for (var section : sections) {
+            if (!text.isEmpty()) text.append("\n\n");
+            text.append(section.text());
+        }
+        return text.toString();
     }
 }

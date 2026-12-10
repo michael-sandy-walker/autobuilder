@@ -29,7 +29,7 @@ public class MutationSnapshotService {
     /** T6-T: the operator's suite on the merged tree, stamped on merged snapshots for the preserve to rank by. */
     @lombok.Setter
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.walpro.autobuilder.core.build.OperatorSuiteMeasure suiteMeasure;
+    private com.walpro.autobuilder.build.OperatorSuiteMeasure suiteMeasure;
     
     public CycleContextData writeMutationMeta(CycleContextData context) throws IOException {
         String mutationPath = "mutations/" + context.cycleName();

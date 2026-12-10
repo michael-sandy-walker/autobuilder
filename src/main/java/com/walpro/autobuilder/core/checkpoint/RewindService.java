@@ -70,7 +70,7 @@ public class RewindService {
     /** T6-T: told when the tree on disk is replaced, so no candidate is judged against the old tree's suite. */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.OperatorSuiteMeasure suiteMeasure;
+    private com.walpro.autobuilder.build.OperatorSuiteMeasure suiteMeasure;
 
     @Autowired
     private com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher kernelPublisher;

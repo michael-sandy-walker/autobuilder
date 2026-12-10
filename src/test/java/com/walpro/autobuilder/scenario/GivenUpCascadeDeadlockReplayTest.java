@@ -25,7 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.walpro.autobuilder.agent.planner.PlannerAgent;
+import com.walpro.autobuilder.roles.planner.PlannerAgent;
 import com.walpro.autobuilder.agent.planner.PlannerHost;
 import com.walpro.autobuilder.run.evolution.PlannerOutcome;
 import com.walpro.autobuilder.build.SymbolGroundingService;

@@ -5,8 +5,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 import com.walpro.autobuilder.core.decisions.DecisionRecord;
-import com.walpro.autobuilder.core.investigate.DraftChecker;
-import com.walpro.autobuilder.core.investigate.TicketInvestigator;
 import com.walpro.autobuilder.core.roadmap.RoadmapWriter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;

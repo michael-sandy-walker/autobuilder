@@ -130,7 +130,7 @@ public class GoalPlannerService {
     /** T6-T: the operator's suite on the merged tree, recorded at a give-up and read at the root give-up. */
     @Setter
     @Autowired(required = false)
-    com.walpro.autobuilder.core.build.OperatorSuiteMeasure suiteMeasure;
+    com.walpro.autobuilder.build.OperatorSuiteMeasure suiteMeasure;
 
     /** T6-T: the operator's suite on the tree when a subgoal was given up (see reopenGivenUpBlockersTheSuiteMovedPast). */
     static final String SUITE_AT_GIVE_UP_COMPILES = "suiteAtGiveUpCompiles";

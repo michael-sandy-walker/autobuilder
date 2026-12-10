@@ -9,7 +9,7 @@ import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.agent.shared.LLMResponseResult;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.PlanningCapability;
-import com.walpro.autobuilder.config.SystemCapabilityManifest;
+import com.walpro.autobuilder.protocol.planner.SystemCapabilityManifest;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityId;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;

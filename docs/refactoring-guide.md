@@ -369,7 +369,7 @@ Run the runtime tests named in the plan. Include closure and reverse-engineering
 
 ## Slice 6 — expose evaluation stages without changing precedence
 
-Primary source is [EvaluationAgent.java](/home/anugeshtu/IdeaProjects/autobuilder/src/main/java/com/walpro/autobuilder/agent/evaluation/EvaluationAgent.java).
+Primary source is [EvaluationAgent.java](/home/anugeshtu/IdeaProjects/autobuilder/src/main/java/com/walpro/autobuilder/roles/evaluation/EvaluationAgent.java).
 
 ### Step 1. Write an exit table before moving code
 

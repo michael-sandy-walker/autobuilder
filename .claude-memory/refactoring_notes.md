@@ -26,7 +26,7 @@ State facts as found on that date; re-check them before acting (premises expire,
 
 ---
 
-## `EvolutionBriefing` -- `src/main/java/com/walpro/autobuilder/agent/evolution/EvolutionBriefing.java`
+## `EvolutionBriefing` -- `src/main/java/com/walpro/autobuilder/roles/evolution/EvolutionBriefing.java`
 
 Context: these findings were made 2026-11-19 on `EvolutionLLMAdapter` (reviewed alongside T5-BZ); T4-ME split that
 class on 2026-12-07 into this host side (the request's evidence sections) and `BuiltInEvolution` (the model call), and
@@ -45,7 +45,7 @@ that talks to the model, `evolve`'s needless `IOException`, `evolveGraph`, `evol
   an ecosystem assumption in framework code ([[feedback-no-ecosystem-jargon-in-framework-code]]).
   Suggested: the file's base name without extension.
 
-## `EvolutionAgent` -- `src/main/java/com/walpro/autobuilder/agent/evolution/EvolutionAgent.java`
+## `EvolutionAgent` -- `src/main/java/com/walpro/autobuilder/roles/evolution/EvolutionAgent.java`
 
 Context: reviewed 2026-11-20 after T5-BZ's divergence measurement; the divergence switch itself
 (`useDivergent`, `isRegressing`, T2-AO's consumption check) is T5-BZ step 1's, not listed here.
@@ -81,7 +81,7 @@ Context: reviewed 2026-11-20 after T5-BZ's divergence measurement; the divergenc
 
 ## Concern: recombination / divergence leftovers
 
-Classes: `EvolutionOutcome` -- `src/main/java/com/walpro/autobuilder/run/evolution/EvolutionOutcome.java`; `EvolutionActionRegistrar` -- `src/main/java/com/walpro/autobuilder/graph/evolution/EvolutionActionRegistrar.java`; `CycleContextData` -- `src/main/java/com/walpro/autobuilder/run/CycleContextData.java`; `ContextLineageTracker` -- `src/main/java/com/walpro/autobuilder/core/lifecycle/ContextLineageTracker.java`; `EvolutionAgent` -- `src/main/java/com/walpro/autobuilder/agent/evolution/EvolutionAgent.java`; `EvolutionProtocolContract` -- `src/main/java/com/walpro/autobuilder/protocol/evolution/EvolutionProtocolContract.java`
+Classes: `EvolutionOutcome` -- `src/main/java/com/walpro/autobuilder/run/evolution/EvolutionOutcome.java`; `EvolutionActionRegistrar` -- `src/main/java/com/walpro/autobuilder/graph/evolution/EvolutionActionRegistrar.java`; `CycleContextData` -- `src/main/java/com/walpro/autobuilder/run/CycleContextData.java`; `ContextLineageTracker` -- `src/main/java/com/walpro/autobuilder/core/lifecycle/ContextLineageTracker.java`; `EvolutionAgent` -- `src/main/java/com/walpro/autobuilder/roles/evolution/EvolutionAgent.java`; `EvolutionProtocolContract` -- `src/main/java/com/walpro/autobuilder/protocol/evolution/EvolutionProtocolContract.java`
 
 Context: moved here 2026-11-21 when T5-BZ was deferred ("not the best idea to change so much within
 the core without having proven a clear benefit"). These change no behaviour; the divergence

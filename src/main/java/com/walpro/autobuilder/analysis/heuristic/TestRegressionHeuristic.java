@@ -6,7 +6,6 @@ import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.run.build.TestRunReport;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.goal.DeclaredTestSuite;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +17,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import com.walpro.autobuilder.build.DeclaredSuite;
 /**
  * T6-T: rejects a change that makes MORE of the operator's tests fail than the project as it is, on a target
  * that declares its suite an authority.
@@ -48,9 +48,9 @@ public class TestRegressionHeuristic implements EvaluationHeuristic {
     private static final int MAX_LISTED = 6;
 
     private final ObjectProvider<TestRunGate> testRunGate;
-    private final ObjectProvider<DeclaredTestSuite> declaredSuite;
+    private final ObjectProvider<DeclaredSuite> declaredSuite;
 
-    public TestRegressionHeuristic(ObjectProvider<TestRunGate> testRunGate, ObjectProvider<DeclaredTestSuite> declaredSuite) {
+    public TestRegressionHeuristic(ObjectProvider<TestRunGate> testRunGate, ObjectProvider<DeclaredSuite> declaredSuite) {
         this.testRunGate = testRunGate;
         this.declaredSuite = declaredSuite;
     }
@@ -63,7 +63,7 @@ public class TestRegressionHeuristic implements EvaluationHeuristic {
         // the failing tests of an earlier, rejected candidate.
         gate.candidateRan(null);
         if (input == null || outcome == null || !gate.isLive()) return HeuristicOpinion.none(NAME);
-        DeclaredTestSuite declared = declaredSuite.getIfAvailable();
+        DeclaredSuite declared = declaredSuite.getIfAvailable();
         if (declared == null || !declared.isDeclared()) return HeuristicOpinion.none(NAME);
         BuildOutcome probe = input.lastProbeOutcome();
         if (probe == null || probe.result() != BuildResult.COMPILE_OK) return HeuristicOpinion.none(NAME);

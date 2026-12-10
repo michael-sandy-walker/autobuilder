@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.capability.adapter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.agent.evolution.EvolutionAgent;
+import com.walpro.autobuilder.roles.evolution.EvolutionAgent;
 import com.walpro.autobuilder.agent.evolution.BuiltInEvolution;
 import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;

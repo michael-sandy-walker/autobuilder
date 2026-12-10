@@ -121,7 +121,7 @@ This is a domain-model issue that cannot be solved by an adapter alone.
 
 ### 4.2 EvaluationAgent — evidence producer and authoritative decision-maker
 
-The current [`EvaluationAgent`](https://github.com/michael-sandy-walker/autobuilder/blob/kernel-model/src/main/java/com/walpro/autobuilder/agent/evaluation/EvaluationAgent.java#L502-L515) performs several distinct operations:
+The current [`EvaluationAgent`](https://github.com/michael-sandy-walker/autobuilder/blob/kernel-model/src/main/java/com/walpro/autobuilder/roles/evaluation/EvaluationAgent.java#L502-L515) performs several distinct operations:
 
 - Produces evaluation outcomes.
 - Interprets those outcomes.
@@ -156,7 +156,7 @@ The Observatory can tolerate some projection delay. Same-cycle execution eligibi
 
 ### 4.3 MergeAgent — the most difficult authority boundary
 
-The current [`MergeAgent`](https://github.com/michael-sandy-walker/autobuilder/blob/kernel-model/src/main/java/com/walpro/autobuilder/agent/merge/MergeAgent.java) is probably the most challenging component to migrate safely.
+The current [`MergeAgent`](https://github.com/michael-sandy-walker/autobuilder/blob/kernel-model/src/main/java/com/walpro/autobuilder/roles/merge/MergeAgent.java) is probably the most challenging component to migrate safely.
 
 It does not simply apply an accepted mutation.
 
@@ -257,7 +257,7 @@ The eventual objective should be isolated working trees or equivalent staging en
 
 ### 4.4 EvolutionAgent — a relatively natural capability boundary
 
-The current [`EvolutionAgent`](https://github.com/michael-sandy-walker/autobuilder/blob/kernel-model/src/main/java/com/walpro/autobuilder/agent/evolution/EvolutionAgent.java#L190-L233) already has several useful concepts:
+The current [`EvolutionAgent`](https://github.com/michael-sandy-walker/autobuilder/blob/kernel-model/src/main/java/com/walpro/autobuilder/roles/evolution/EvolutionAgent.java#L190-L233) already has several useful concepts:
 
 - Evolution outcomes.
 - Added, modified and deleted files.

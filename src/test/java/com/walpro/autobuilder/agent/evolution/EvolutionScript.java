@@ -17,6 +17,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
+import com.walpro.autobuilder.roles.evolution.EvolutionBriefing;
 /**
  * The evolution model for tests of {@link EvolutionAgent}: the outcome it answers for a normal and for a divergent
  * request, and how often each was asked. The brief is a mock, so no prompt is rendered.

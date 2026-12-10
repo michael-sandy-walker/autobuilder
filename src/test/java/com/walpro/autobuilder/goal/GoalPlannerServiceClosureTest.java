@@ -319,7 +319,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
 
         GoalPlannerService service = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
-        var suite = mock(com.walpro.autobuilder.core.build.OperatorSuiteMeasure.class);
+        var suite = mock(com.walpro.autobuilder.build.OperatorSuiteMeasure.class);
         service.setSuiteMeasure(suite);
 
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
@@ -362,7 +362,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
 
         GoalPlannerService service = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
-        var suite = mock(com.walpro.autobuilder.core.build.OperatorSuiteMeasure.class);
+        var suite = mock(com.walpro.autobuilder.build.OperatorSuiteMeasure.class);
         service.setSuiteMeasure(suite);
 
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);

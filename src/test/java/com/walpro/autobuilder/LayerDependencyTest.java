@@ -39,6 +39,7 @@ class LayerDependencyTest {
             List.of("run"),
             List.of("port"),
             List.of("client"),
+            List.of("investigate"),
             List.of("graph"),
             List.of("structure"),
             List.of("build"),
@@ -48,6 +49,7 @@ class LayerDependencyTest {
             List.of("agent"),
             List.of("goal"),
             List.of("core"),
+            List.of("roles"),
             List.of("observability"),
             List.of("config"),
             List.of("controller"),
@@ -57,12 +59,9 @@ class LayerDependencyTest {
 
     /** The upward edges left to cut, as {@code "from -> to"} and the files making each, measured 2026-12-10. */
     private static final Map<String, Integer> UPWARD = Map.ofEntries(
-            Map.entry("agent -> config", 2),
-            Map.entry("agent -> core", 8),
-            Map.entry("agent -> goal", 7),
             Map.entry("analysis -> agent", 1),
-            Map.entry("analysis -> core", 5),
-            Map.entry("analysis -> goal", 5),
+            Map.entry("analysis -> core", 3),
+            Map.entry("analysis -> goal", 4),
             Map.entry("capability -> agent", 1),
             Map.entry("capability -> core", 2),
             Map.entry("capability -> goal", 3),
@@ -74,7 +73,6 @@ class LayerDependencyTest {
             Map.entry("graph -> goal", 2),
             Map.entry("protocol -> agent", 2),
             Map.entry("protocol -> analysis", 1),
-            Map.entry("protocol -> config", 1),
             Map.entry("protocol -> core", 4),
             Map.entry("protocol -> goal", 1));
 

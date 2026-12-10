@@ -7,7 +7,6 @@ import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.run.build.TestRunReport;
 import com.walpro.autobuilder.build.ValueObservationProbe;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.goal.DeclaredTestSuite;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
@@ -20,6 +19,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import com.walpro.autobuilder.build.DeclaredSuite;
 /**
  * T4-CQ: rejects a mutation whose OWN tests fail, on a target that declares its test suite passing
  * as an obligation ({@code gate: tests} in the obligations file).
@@ -49,12 +49,12 @@ public class StagedTestFailureHeuristic implements EvaluationHeuristic {
     private static final int MAX_MESSAGE = 240;
 
     private final ObjectProvider<TestRunGate> testRunGate;
-    private final ObjectProvider<DeclaredTestSuite> declaredSuite;
+    private final ObjectProvider<DeclaredSuite> declaredSuite;
     private final ObjectProvider<GoalPlannerService> goalPlanner;
     private final ObjectProvider<ValueObservationProbe> valueProbe;
 
     public StagedTestFailureHeuristic(ObjectProvider<TestRunGate> testRunGate,
-                                      ObjectProvider<DeclaredTestSuite> declaredSuite,
+                                      ObjectProvider<DeclaredSuite> declaredSuite,
                                       ObjectProvider<GoalPlannerService> goalPlanner,
                                       ObjectProvider<ValueObservationProbe> valueProbe) {
         this.testRunGate = testRunGate;
@@ -130,7 +130,7 @@ public class StagedTestFailureHeuristic implements EvaluationHeuristic {
     }
 
     private boolean suiteIsDeclared() {
-        DeclaredTestSuite declared = declaredSuite.getIfAvailable();
+        DeclaredSuite declared = declaredSuite.getIfAvailable();
         return declared != null && declared.isDeclared();
     }
 

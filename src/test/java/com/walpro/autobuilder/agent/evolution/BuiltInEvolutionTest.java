@@ -34,6 +34,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.roles.evolution.EvolutionBriefing;
 /** The built-in provider asked with the brief the host builds: what the model is shown, and what its answer becomes. */
 @ExtendWith(MockitoExtension.class)
 class BuiltInEvolutionTest {
@@ -185,7 +186,7 @@ class BuiltInEvolutionTest {
     @Test
     @SuppressWarnings("unchecked")
     void aRetryOffersOneLogQuestion_aFirstAttemptDoesNot() {
-        var consultation = mock(com.walpro.autobuilder.core.investigate.LogConsultation.class);
+        var consultation = mock(com.walpro.autobuilder.investigate.LogConsultation.class);
         when(consultation.offerBlock()).thenReturn("--- THIS RUN'S LOG --- offer");
         when(consultation.answer(eq("#LogQuestion q"), eq("evolution"), any(), any())).thenReturn("the answer");
         ReflectionTestUtils.setField(provider, "logConsultation", consultation);

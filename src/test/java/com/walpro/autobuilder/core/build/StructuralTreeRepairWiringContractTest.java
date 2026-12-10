@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.build;
 
 import com.walpro.autobuilder.AutobuilderApplication;
-import com.walpro.autobuilder.agent.merge.MergeAgent;
+import com.walpro.autobuilder.roles.merge.MergeAgent;
 import com.walpro.autobuilder.core.service.AutobuilderService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

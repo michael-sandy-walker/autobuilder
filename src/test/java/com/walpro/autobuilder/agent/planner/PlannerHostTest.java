@@ -3,7 +3,7 @@ package com.walpro.autobuilder.agent.planner;
 import com.walpro.autobuilder.run.evolution.PlannerOutcome;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.PlanningCapability;
-import com.walpro.autobuilder.config.SystemCapabilityManifest;
+import com.walpro.autobuilder.protocol.planner.SystemCapabilityManifest;
 import com.walpro.autobuilder.build.SymbolGroundingService;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.planner.PlannerActionRegistrar;

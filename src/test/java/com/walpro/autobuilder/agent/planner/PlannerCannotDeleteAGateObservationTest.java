@@ -32,6 +32,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.walpro.autobuilder.roles.planner.PlannerAgent;
 /**
  * Replays the prune that cost run {@code 2026-09-03_19-05-02} its artifact.
  *

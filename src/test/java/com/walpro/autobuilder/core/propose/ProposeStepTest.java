@@ -1,7 +1,6 @@
 package com.walpro.autobuilder.core.propose;
 
 import com.walpro.autobuilder.core.decisions.DecisionRecord;
-import com.walpro.autobuilder.core.investigate.DraftChecker;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.util.ReflectionTestUtils;

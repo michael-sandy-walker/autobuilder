@@ -5,7 +5,7 @@ import com.walpro.autobuilder.agent.shared.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.agent.shared.LLMResponseResult;
 import com.walpro.autobuilder.capability.api.PlanningCapability;
 import com.walpro.autobuilder.client.LLMClient;
-import com.walpro.autobuilder.config.SystemCapabilityManifest;
+import com.walpro.autobuilder.protocol.planner.SystemCapabilityManifest;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

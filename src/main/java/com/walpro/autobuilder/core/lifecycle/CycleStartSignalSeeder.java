@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.lifecycle;
 
-import com.walpro.autobuilder.core.tuning.TuningParameterStore;
+import com.walpro.autobuilder.platform.TuningParameterStore;
 import lombok.Setter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;

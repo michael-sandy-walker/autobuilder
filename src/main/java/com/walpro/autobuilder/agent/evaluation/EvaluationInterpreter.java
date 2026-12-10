@@ -20,7 +20,7 @@ public class EvaluationInterpreter {
 	/** T4-J Phase 2: optional — tests constructing this class directly keep the code default. */
 	@lombok.Setter
 	@org.springframework.beans.factory.annotation.Autowired(required = false)
-	private com.walpro.autobuilder.core.tuning.TuningParameterStore tuningParameterStore;
+	private com.walpro.autobuilder.platform.TuningParameterStore tuningParameterStore;
 
 	/**
 	 * The floor a score must reach to count as a successful evaluation, tuned or defaulted.

@@ -13,7 +13,7 @@ import com.walpro.autobuilder.run.goal.GoalEntity;
  * which line is the operator's declaration, never inferred from wording.
  */
 @Component
-public class DeclaredTestSuite {
+public class DeclaredTestSuite implements com.walpro.autobuilder.build.DeclaredSuite {
 
     private final ObjectProvider<GoalPlannerService> goalPlanner;
 
@@ -21,6 +21,7 @@ public class DeclaredTestSuite {
         this.goalPlanner = goalPlanner;
     }
 
+    @Override
     public boolean isDeclared() {
         GoalPlannerService planner = goalPlanner.getIfAvailable();
         if (planner == null) return false;

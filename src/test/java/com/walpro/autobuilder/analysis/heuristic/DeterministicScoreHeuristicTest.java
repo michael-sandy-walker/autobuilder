@@ -4,7 +4,7 @@ import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.run.evaluation.ScoringResult;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.tuning.TuningParameterStore;
+import com.walpro.autobuilder.platform.TuningParameterStore;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.Test;

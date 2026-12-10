@@ -83,7 +83,7 @@ public class CheckpointService {
     /** T6-T: the operator's suite on the merged tree, recorded with each merged point (see TreeTestMeasure). */
     @Setter
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.build.OperatorSuiteMeasure suiteMeasure;
+    private com.walpro.autobuilder.build.OperatorSuiteMeasure suiteMeasure;
 
     /** Off by default is the wrong default for a safety net; on by default, one switch to disable. */
     @Value("${autobuilder.checkpoint.enabled:true}")

@@ -1,8 +1,6 @@
 package com.walpro.autobuilder.core.propose;
 
 import com.walpro.autobuilder.core.decisions.DecisionRecord;
-import com.walpro.autobuilder.core.investigate.DraftChecker;
-import com.walpro.autobuilder.core.investigate.TicketInvestigator;
 import com.walpro.autobuilder.core.roadmap.RoadmapWriter;
 import com.walpro.autobuilder.core.roadmap.RoadmapWriterTest;
 import org.junit.jupiter.api.Test;

@@ -11,14 +11,15 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-10 (Opus 5.5, session of 2026-12-10) -- T4-MK, T4-ML AND T4-MM CLOSED; T5-CB FILED -- START HERE
+## 2026-12-10 (Opus 5.5, session of 2026-12-10) -- T4-MK, T4-ML AND T4-MM CLOSED; T4-MN 35 -> 11 EDGES (HANDOFF IN TICKET); T5-CB FILED -- START HERE
 
 - **Branch `kernel-model`.** Code head `35a13943` (later commits notes, scripts, evidence). Last full suite: 5,002 tests, 0 failures, 32 skipped. No run live. Docker Desktop was OOM-killed once (17:51) and restarted; Neo4j up.
 - **T4-MK CLOSED (`01c49f35`):** the isolation test now catches all three lineage filters (`findAllDescriptions`' went untested). Step 4b (prompt trust labels) left T4-MK at the user's word -> **T2-FU** (the first table did not fit: announced 3+3 values, used 7+8).
 - **T4-ML CLOSED (`ddcef0f7`), six steps:** shadow comparison deleted (`eb315e8d`); one FAIR run lock for every operator command -- between-cycles commands wait <= 90 s then 409 with nothing applied, pause/resume/signals apply now or at the lock's release (`1f2d65d9`); `/status` carries `journalRevision` (`4acfff39`, Observatory `f36fa0c`); proposals already pass one gate (step 4, read only); controller's 18 optional fields -> constructor (`35a13943`); A -> B -> A on the jar (`ebc4513c`). Field runs `2026-12-10_17-43-14` (jvm-stopped, Docker OOM) and `2026-12-10_18-01-46` (operator-stop: hand-over at the boundary and the mid-cycle pause shown).
 - **T5-CB filed:** journal sets re-serialise in per-JVM order on every append (atomic rewrite, so no corruption; byte comparisons need normalising).
 - **T4-MM CLOSED (`de851606`):** abandoned attempts (a crash mid-call) closed TIMED_OUT before the next starts; an interrupted call recorded CANCELLED; expiry test added; the direct journal appends read as host provisioning and observations, decisions all through the kernel. Suite 5,006 / 0 / 32.
-- **NEXT:** T4-MN, the milestone (carries `AutobuilderService`'s setter wiring). Open off the main line: T2-FU, T5-CB.
+- **T4-MN IN PROGRESS** (the user: "All the way" -- an acyclic package graph; Maven modules not adopted). `LayerDependencyTest` records the upward package edges and may only shrink: 35 -> 11 over steps 1-2f (`0d5328f1` .. `b8be1837`). New packages, bottom up: `settings`, `platform`, `run` (the run model: `CycleContextData`, signals, every carried record, by domain), `investigate`, `structure`, `build`, and `roles` above `core` (the four role coordinators). Suite 5,009 / 0 / 32. Tools: `process/tools/refactor/` (README in `process/README.md`).
+- **NEXT: read T4-MN's HANDOFF entry in the roadmap first** -- the last 11 edges (cheap moves, `DerivedFacts` split, the planner service's calls both ways), then `AutobuilderService` wiring, legacy paths, the DoD's end-to-end checks (free memory before runs). Open off the main line: T2-FU, T5-CB.
 
 ## 2026-12-09 (Opus 5.5, session of 2026-12-08/09) -- T4-MH CLOSED (IMPORTS FENCED, FIELD-HELD); SWITCH REMOVED; ANALYSIS ROLE REMOVED
 

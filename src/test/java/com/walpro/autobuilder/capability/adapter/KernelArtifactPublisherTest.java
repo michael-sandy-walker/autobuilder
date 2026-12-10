@@ -184,7 +184,6 @@ class KernelArtifactPublisherTest {
                 org.mockito.Mockito.mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class),
                 org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class),
                 org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalConsolidationService.class),
-                org.mockito.Mockito.mock(com.walpro.autobuilder.graph.core.OrchestrationSnapshotService.class),
                 org.mockito.Mockito.mock(com.walpro.autobuilder.core.init.RunIdentityService.class));
         org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", publisher(reopened));
 

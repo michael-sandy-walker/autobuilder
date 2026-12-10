@@ -15,12 +15,11 @@ or ADVISORY (informs a prompt). A dash means the read declares nothing.
 
 | Consumer | Reads | Store | Span · use |
 |---|---|---|---|
-| `AutobuilderService` (same-fingerprint closure of a criteria-less subgoal) | the latest anchored score and its `attemptRunId`, from the orchestration snapshot; only this run's evidence may promote | Neo4j | — |
 | `CriteriaVerificationService` | `findCriterionResults` | Neo4j | ALL_LINEAGES · BINDING |
 | `PlannerRepetitionHeuristic` | `findRecentPlannerActions` | Neo4j | RUN · BINDING |
 | `ScopeThrashSignalAnalyzer` | `findRecentScopeActions` | Neo4j | RUN · BINDING |
-| `EvolutionAgent` | `findLatestEvaluationStatusForSubgoal` | Neo4j | — |
-| `CycleContextCoordinator` | `findLatestAcceptedScoreForSubgoal`, `findScoreHistoryForSubgoal` | Neo4j | — · ADVISORY (history) |
+| `EvolutionAgent` | `findLatestEvaluationStatusForSubgoal` | Neo4j | KEY_OWNER · BINDING |
+| `CycleContextCoordinator` | `findLatestAcceptedScoreForSubgoal`, `findScoreHistoryForSubgoal` | Neo4j | KEY_OWNER · BINDING, KEY_OWNER · ADVISORY |
 | `DefaultInterpretationAgent` | `findRecentArtifactsForGoal` | Neo4j | RUN · ADVISORY |
 | `AbandonedGoalQueryService` (for `PlannerAgent`, `CycleContextCoordinator`) | all goals, similarity to a proposal | Neo4j | LINEAGE · BINDING |
 | `GoalSimilarityService` (for `SubgoalAdoption`, `GoalAdoptionService`, `GoalConsolidationService`, `GoalPlannerService`) | goal descriptions, by status | Neo4j | LINEAGE · BINDING |
@@ -29,9 +28,12 @@ or ADVISORY (informs a prompt). A dash means the read declares nothing.
 | `GoalPlannerService` | `findAll`, `getState` -- only when GoalStack is gone (T4-MJ) | Neo4j | LINEAGE · BINDING |
 | `PurposeService` | inputs and their events -- only when `meta/inputs.json` is gone | Neo4j | — |
 
-Moved off the graph (T4-MK step 2): whether evolution may run while an accepted candidate waits for merge was
+Every graph read the cycle still makes is declared with `@HistoryRead`. Moved off the graph (T4-MK step 2): whether evolution may run while an accepted candidate waits for merge was
 decided from the orchestration snapshot (`ExecutionEligibilityExplainer.isAcceptedNotMergedAttempt`); it now asks the
-journal, which holds the accepted, unintegrated candidates (`FileVariantCollector.hasPendingFor`). The run-control
+journal, which holds the accepted, unintegrated candidates (`FileVariantCollector.hasPendingFor`). Removed: the T2-CD
+promotion of a criteria-less subgoal on a stable graph score (`AutobuilderService`), which fired in none of 658
+archived runs -- with it, no cycle code reads the orchestration snapshot, whose reads carry no declaration and now
+serve only the Observatory's goal explorer and graph queries. The run-control
 counters `AutobuilderService` restores (`consecutiveStagnatingCycles` and the rest) come from its checkpoint state,
 not the graph; a first, generated pass of this map confused the two.
 

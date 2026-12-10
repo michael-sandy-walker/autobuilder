@@ -43,8 +43,8 @@ class AutobuilderServiceRewindWiringTest {
     void setUp() {
         tracker = mock(RootConvergenceTracker.class);
         policy = mock(RewindPolicy.class);
-        service = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
-        // Set by name rather than by constructor position: the constructor takes fifteen
+        service = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        // Set by name rather than by constructor position: the constructor takes fourteen
         // collaborators and counting positions is how a test ends up asserting about the wrong one.
         ReflectionTestUtils.setField(service, "rootConvergenceTracker", tracker);
         ReflectionTestUtils.setField(service, "rewindPolicy", policy);

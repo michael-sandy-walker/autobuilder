@@ -13,8 +13,6 @@ import java.util.concurrent.locks.ReentrantLock;
 import com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap;
 import com.walpro.autobuilder.core.build.BuildOutcome;
 import com.walpro.autobuilder.core.lifecycle.*;
-import com.walpro.autobuilder.graph.core.OrchestrationSnapshot;
-import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -157,7 +155,6 @@ public class AutobuilderService implements CheckpointableState {
     private final LlmCircuitBreaker llmCircuitBreaker;
     private final com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker rootConvergenceTracker;
     private final com.walpro.autobuilder.goal.GoalConsolidationService goalConsolidationService;
-    private final OrchestrationSnapshotService orchestrationSnapshotService;
     private final com.walpro.autobuilder.core.init.RunIdentityService runIdentityService;
 
     private final ReentrantLock lock = new ReentrantLock();
@@ -255,14 +252,6 @@ public class AutobuilderService implements CheckpointableState {
     private double lastEvaluatedScore = Double.NaN;
 
     /**
-     * T2-CD: consecutive cycles where evolution produced the same fingerprint (REPETITION_DETECTED).
-     * When this reaches SAME_FINGERPRINT_FULFILLED_THRESHOLD and the current subgoal has no
-     * acceptance criteria, the snapshot eval score is checked; if stable and above 0.75, the
-     * subgoal is promoted to FULFILLED rather than continuing to churn.
-     */
-    private int consecutiveSameFingerprintCycles = 0;
-
-    /**
      * T1-EB: consecutive cycles that produced zero useful work (no merge, no mutation proposed,
      * no agent executed) while BUILD_BROKEN is active. Reset on any merge or agent execution.
      * When this reaches zeroWorkDeadlockLimit, the loop emits GOAL_EXHAUSTED + SYSTEM_PAUSED.
@@ -277,28 +266,9 @@ public class AutobuilderService implements CheckpointableState {
      */
     private int consecutivePlannerEmptyOutputCycles = 0;
 
-    private static final int SAME_FINGERPRINT_FULFILLED_THRESHOLD = 3;
-
     /** T6-U: the halt reason when only a requirement no kept test answers stands between the root and closure. */
     static final String UNANSWERABLE_HALT = "requirement-no-test-answers";
 
-    /**
-     * T4-CJ slice 2: may this snapshot be used as proof of progress in the CURRENT run?
-     *
-     * <p>The orchestration graph accumulates across every run of a lineage and the snapshot's
-     * anchor is time-ordered, so on a resumed run the newest attempt for a goal can belong to a
-     * PREVIOUS run. That is legitimate continuation context to show an agent, but it is not this
-     * run's own evidence and must not drive a completion decision.
-     *
-     * <p>Fails CLOSED on a missing stamp: a row written before the stamp existed is unattributable,
-     * and an unattributable row is exactly the case this check exists to reject.
-     */
-    static boolean isThisRunsEvidence(OrchestrationSnapshot snapshot, String currentRunId) {
-        return snapshot != null
-                && snapshot.attemptRunId() != null
-                && currentRunId != null
-                && snapshot.attemptRunId().equals(currentRunId);
-    }
     private static final int PLATEAU_THRESHOLD = 5;
     private static final double PLATEAU_BAND = 0.03;
 
@@ -431,11 +401,13 @@ public class AutobuilderService implements CheckpointableState {
      * ({@code mutations/<cycleId>/meta.json}), which the checkpoint references rather than copies.
      * {@code preserveIntervalCycles} and the limit fields are configuration.
      */
+    // T4-MK: "consecutiveSameFingerprintCycles" went with the T2-CD promotion (2026-12-10); checkpoints written before
+    // still carry it.
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"consecutiveSameFingerprintCycles"})
     public record Snapshot(int cyclesSincePreserve,
                            int consecutiveSubgoalExhaustionsWithoutMerge,
                            int consecutiveStagnatingCyclesWithoutMerge,
                            double lastEvaluatedScore,
-                           int consecutiveSameFingerprintCycles,
                            int consecutiveZeroWorkCycles,
                            int consecutivePlannerEmptyOutputCycles,
                            java.util.Map<String, Integer> subgoalRetryCount,
@@ -451,8 +423,7 @@ public class AutobuilderService implements CheckpointableState {
     @Override
     public Object captureState() {
         return new Snapshot(cyclesSincePreserve, consecutiveSubgoalExhaustionsWithoutMerge,
-                consecutiveStagnatingCyclesWithoutMerge, lastEvaluatedScore,
-                consecutiveSameFingerprintCycles, consecutiveZeroWorkCycles,
+                consecutiveStagnatingCyclesWithoutMerge, lastEvaluatedScore, consecutiveZeroWorkCycles,
                 consecutivePlannerEmptyOutputCycles, new java.util.TreeMap<>(subgoalRetryCount),
                 systemPaused, pauseEventEmitted, endReportWrittenThisEpisode);
     }
@@ -464,7 +435,6 @@ public class AutobuilderService implements CheckpointableState {
         consecutiveSubgoalExhaustionsWithoutMerge = 0;
         consecutiveStagnatingCyclesWithoutMerge = 0;
         lastEvaluatedScore = Double.NaN;
-        consecutiveSameFingerprintCycles = 0;
         consecutiveZeroWorkCycles = 0;
         consecutivePlannerEmptyOutputCycles = 0;
         subgoalRetryCount.clear();
@@ -478,7 +448,6 @@ public class AutobuilderService implements CheckpointableState {
         consecutiveSubgoalExhaustionsWithoutMerge = snapshot.consecutiveSubgoalExhaustionsWithoutMerge();
         consecutiveStagnatingCyclesWithoutMerge = snapshot.consecutiveStagnatingCyclesWithoutMerge();
         lastEvaluatedScore = snapshot.lastEvaluatedScore();
-        consecutiveSameFingerprintCycles = snapshot.consecutiveSameFingerprintCycles();
         consecutiveZeroWorkCycles = snapshot.consecutiveZeroWorkCycles();
         consecutivePlannerEmptyOutputCycles = snapshot.consecutivePlannerEmptyOutputCycles();
         if (snapshot.subgoalRetryCount() != null) subgoalRetryCount.putAll(snapshot.subgoalRetryCount());
@@ -1690,64 +1659,10 @@ public class AutobuilderService implements CheckpointableState {
 
         context = trackScorePlateau(context);
 
-        // T2-CD: update consecutive same-fingerprint counter
-        if (context.merged()) {
-            consecutiveSameFingerprintCycles = 0;
-        } else if (context.hasOpenRequest(BasicSignals.REPETITION_DETECTED)) {
-            consecutiveSameFingerprintCycles++;
-        } else if (DerivedFacts.evolutionFingerprintChanged(context)) {
-            consecutiveSameFingerprintCycles = 0;
-        }
-
-        // T2-CD: fingerprint-repeat FULFILLED inference for criteria-less subgoals
-        if (!context.merged() && consecutiveSameFingerprintCycles >= SAME_FINGERPRINT_FULFILLED_THRESHOLD) {
-            String cdSubGoalId = context.currentSubGoalId();
-            java.util.List<String> cdCriteria = context.currentSubGoalCriteria();
-            boolean criteriaLess = (cdCriteria == null || cdCriteria.isEmpty());
-            if (cdSubGoalId != null && criteriaLess) {
-                var snap = orchestrationSnapshotService.fetchLatestSnapshot(context.currentGoalId(), cdSubGoalId, 5);
-                // T4-CJ slice 2: the graph accumulates across a lineage and the snapshot's anchor
-                // is time-ordered, so on a resumed run this score can belong to a PREVIOUS run's
-                // attempt. Promoting a subgoal to FULFILLED is a completion decision and must rest
-                // on THIS run's own evidence — a prior run's score is context, never proof.
-                boolean anchoredInThisRun = isThisRunsEvidence(snap, runIdentityService.runId());
-                if (snap != null && !anchoredInThisRun) {
-                    log.info("T4-CJ: skipping T2-CD fingerprint-repeat promotion for {} — newest attempt "
-                                    + "belongs to run {} , not this run ({}).",
-                            cdSubGoalId, snap.attemptRunId(), runIdentityService.runId());
-                }
-                Double scoreNow = anchoredInThisRun ? snap.evalScoreNow() : null;
-                Double scoreBefore = anchoredInThisRun ? snap.evalScoreBefore() : null;
-                if (scoreNow != null && scoreNow >= 0.75
-                        && (scoreBefore == null || scoreNow >= scoreBefore - 0.05)) {
-                    log.info("{} consecutive same-fingerprint cycles + stable score ({}) — promoting criteria-less subgoal to FULFILLED (subGoalId={}).",
-                            consecutiveSameFingerprintCycles, scoreNow, cdSubGoalId);
-                    consecutiveSameFingerprintCycles = 0;
-                    consecutiveStagnatingCyclesWithoutMerge = 0;
-                    lastEvaluatedScore = Double.NaN;
-                    context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
-                    String cdResolution = String.format(java.util.Locale.ROOT,
-                            "fingerprint-repeat FULFILLED: criteria-less subgoal with stable score=%.2f over %d cycles (T2-CD)",
-                            scoreNow, consecutiveSameFingerprintCycles);
-                    goalPlannerService.applyGoalProgress(cdSubGoalId, GoalProgressState.FULFILLED, cdResolution);
-                    context = context
-                            .consumeRequest(BasicSignals.REPETITION_DETECTED)
-                            .consumeRequest(BasicSignals.STAGNATION)
-                            .consumeRequest(BasicSignals.LOW_CONFIDENCE)
-                            .withStagnationCircuitBreakerActive(false)
-                            .withGoalProgress(GoalProgressState.NOT_EVALUATED);
-                } else {
-                    log.info("{} consecutive same-fingerprint cycles but score insufficient (scoreNow={}) — continuing (subGoalId={}).",
-                            consecutiveSameFingerprintCycles, scoreNow, cdSubGoalId);
-                }
-            }
-        }
-
         if (context.merged()) {
             consecutiveSubgoalExhaustionsWithoutMerge = 0;
             subgoalRetryCount.clear(); // T2-EI slice 1b: a merge means progress — refresh retry budgets
             consecutiveStagnatingCyclesWithoutMerge = 0;
-            consecutiveSameFingerprintCycles = 0;
             consecutiveZeroWorkCycles = 0;
             consecutivePlannerEmptyOutputCycles = 0;
             if (context.stagnationCircuitBreakerActive()) {
@@ -2070,8 +1985,7 @@ public class AutobuilderService implements CheckpointableState {
                 // The disagreement is over: this promotion was allowed to proceed.
                 context = context.withNoDiffRefusalStreak(0);
                 consecutiveStagnatingCyclesWithoutMerge = 0;
-                consecutiveSameFingerprintCycles = 0;
-                lastEvaluatedScore = Double.NaN;
+                    lastEvaluatedScore = Double.NaN;
                 context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
                 // Route through transitionGoal so banking the acceptance criteria is
                 // paired with the status flip; calling applyGoalProgress(FULFILLED)
@@ -2281,7 +2195,6 @@ public class AutobuilderService implements CheckpointableState {
 
             consecutiveSubgoalExhaustionsWithoutMerge = 0;
             consecutiveStagnatingCyclesWithoutMerge = 0;
-            consecutiveSameFingerprintCycles = 0;
             consecutiveZeroWorkCycles = 0;
             lastEvaluatedScore = Double.NaN;
             systemPaused = false;

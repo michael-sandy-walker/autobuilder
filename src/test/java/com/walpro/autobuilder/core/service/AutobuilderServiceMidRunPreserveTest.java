@@ -17,7 +17,7 @@ class AutobuilderServiceMidRunPreserveTest {
 
     private AutobuilderService serviceWithInterval(int interval) {
         // 16 collaborators, none of which this arithmetic touches.
-        AutobuilderService s = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        AutobuilderService s = new AutobuilderService(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         ReflectionTestUtils.setField(s, "preserveIntervalCycles", interval);
         return s;
     }

@@ -41,7 +41,6 @@ class ControlLoopTerminationTest {
     @Mock private LlmCircuitBreaker llmCircuitBreaker;
     @Mock private com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker rootConvergenceTracker;
     @Mock private com.walpro.autobuilder.goal.GoalConsolidationService goalConsolidationService;
-    @Mock private OrchestrationSnapshotService orchestrationSnapshotService;
 
     private AutobuilderService newService() {
         AutobuilderService service = new AutobuilderService(
@@ -58,7 +57,6 @@ class ControlLoopTerminationTest {
                 llmCircuitBreaker,
                 rootConvergenceTracker,
                 goalConsolidationService,
-                orchestrationSnapshotService,
                 org.mockito.Mockito.mock(com.walpro.autobuilder.core.init.RunIdentityService.class)
         );
         org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.capability.adapter.KernelArtifactPublisher.class));

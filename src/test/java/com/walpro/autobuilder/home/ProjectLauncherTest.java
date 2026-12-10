@@ -289,7 +289,6 @@ class ProjectLauncherTest {
                 mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class),
                 mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class),
                 mock(com.walpro.autobuilder.goal.GoalConsolidationService.class),
-                mock(com.walpro.autobuilder.graph.core.OrchestrationSnapshotService.class),
                 mock(com.walpro.autobuilder.core.init.RunIdentityService.class));
         java.lang.reflect.Field f = AutobuilderService.class.getDeclaredField("schedulerEnabled");
         f.setAccessible(true);

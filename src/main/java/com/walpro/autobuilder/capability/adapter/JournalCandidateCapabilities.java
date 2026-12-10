@@ -232,14 +232,21 @@ public final class JournalCandidateCapabilities {
             }
             return Optional.of(new Answered(answer, observation));
         } finally {
-            var finished = status;
-            journal.withWriteLock(() -> {
-                var kernel = runtime(journal);
-                var at = Instant.now();
-                requireCommit(kernel.submit(new Finish(metadata(kernel, before.projectId(), at), invocation.id(),
-                        finished, finished.name()), new AuthorityContext(invocation.orchestrator(), at, "adaptive-execution")));
-                return null;
-            });
+            // T4-MM: a call that ended because its thread was interrupted was cancelled, not failed. The flag is cleared
+            // while the attempt is recorded (an interrupted thread cannot be trusted with file I/O) and set again after.
+            boolean interrupted = Thread.interrupted();
+            var finished = interrupted && status == ExecutionStatus.FAILED ? ExecutionStatus.CANCELLED : status;
+            try {
+                journal.withWriteLock(() -> {
+                    var kernel = runtime(journal);
+                    var at = Instant.now();
+                    requireCommit(kernel.submit(new Finish(metadata(kernel, before.projectId(), at), invocation.id(),
+                            finished, finished.name()), new AuthorityContext(invocation.orchestrator(), at, "adaptive-execution")));
+                    return null;
+                });
+            } finally {
+                if (interrupted) Thread.currentThread().interrupt();
+            }
         }
     }
 
@@ -323,8 +330,9 @@ public final class JournalCandidateCapabilities {
         if (!selected.registered().equals(current) || !snapshot.isGoalActive(goal)) return Optional.empty();
         var orchestrator = new ActorId(scopedId(projectId, "actor", "adaptive-capability-strategy"));
         ensureOrchestratorGrant(journal, snapshot, orchestrator, goal);
-        var id = ExecutionAttemptId.random();
         var now = Instant.now();
+        closeAbandonedAttempts(kernel, projectId, orchestrator, now);
+        var id = ExecutionAttemptId.random();
         var expires = current.certification().orElseThrow().validUntil();
         var longest = now.plus(selected.provider().longestInvocation());
         var deadline = longest.isBefore(expires) ? longest : expires;
@@ -334,6 +342,27 @@ public final class JournalCandidateCapabilities {
         var started = kernel.submit(new Start(metadata(kernel, projectId, now), id, goal, selected.reference(), writable, deadline),
                 new AuthorityContext(orchestrator, now, "adaptive-execution"));
         return started instanceof SubmissionResult.Committed ? Optional.of(new Invocation(id, orchestrator, deadline)) : Optional.empty();
+    }
+
+    /**
+     * T4-MM: the attempts this orchestrator started that never reported back -- the JVM ended during the call, so the
+     * {@code finally} that records the outcome never ran -- are closed once their deadline has passed; the kernel
+     * records them {@code TIMED_OUT}. Calls run one at a time, so an attempt still {@code RUNNING} here and past its
+     * deadline is one nobody will finish.
+     */
+    private void closeAbandonedAttempts(KernelSubmissionService kernel, UUID projectId, ActorId orchestrator, Instant now) {
+        for (var attempt : List.copyOf(kernel.snapshot().attempts().values())) {
+            if (attempt.status() != ExecutionStatus.RUNNING) continue;
+            var grant = kernel.snapshot().authorityGrants().get(new GrantId(attempt.id().value()));
+            if (grant == null || !grant.grantedBy().equals(orchestrator) || now.isBefore(grant.expiresAt())) continue;
+            var closed = kernel.submit(new Finish(metadata(kernel, projectId, now), attempt.id(), ExecutionStatus.FAILED,
+                    "never reported back before its deadline"), new AuthorityContext(orchestrator, now, "adaptive-execution"));
+            if (closed instanceof SubmissionResult.Denied denied) {
+                log.warn("An abandoned capability attempt {} could not be closed: {}", attempt.id().value(), denied.rejection());
+            } else {
+                log.info("Closed capability attempt {}: it never reported back before its deadline", attempt.id().value());
+            }
+        }
     }
 
     private void ensureOrchestratorGrant(FileEventJournal journal, KernelSnapshot snapshot, ActorId orchestrator, GoalId goal) {

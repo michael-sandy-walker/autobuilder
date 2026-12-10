@@ -372,6 +372,95 @@ class JournalCandidateCapabilitiesTest {
         }
     }
 
+    // ---- T4-MM: how an attempt ends when its call does not answer ----
+
+    @Test
+    void aProviderThatThrowsEndsItsAttemptFailed_andProposesNothing() throws Exception {
+        var provider = new Writer(CandidateCapability.CONTRACT.input().version());
+        provider.during = () -> { throw new IllegalStateException("the provider broke"); };
+        var setup = installed(provider);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> setup.runtime().propose(attemptCycle("c1"), request("c1")))
+                .hasMessageContaining("the provider broke");
+
+        var state = setup.kernel().view().state();
+        assertThat(state.attempts().values()).singleElement()
+                .satisfies(attempt -> assertThat(attempt.status()).isEqualTo(ExecutionStatus.FAILED));
+        assertThat(state.mutations()).isEmpty();
+    }
+
+    @Test
+    void anInterruptedCallIsRecordedCancelled_andTheThreadStaysInterrupted() throws Exception {
+        var provider = new Writer(CandidateCapability.CONTRACT.input().version());
+        provider.during = () -> {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("interrupted while waiting for the model");
+        };
+        var setup = installed(provider);
+
+        try {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> setup.runtime().propose(attemptCycle("c1"), request("c1")))
+                    .hasMessageContaining("interrupted");
+            assertThat(Thread.currentThread().isInterrupted()).as("the interruption is handed back to the caller").isTrue();
+        } finally {
+            Thread.interrupted();
+        }
+        assertThat(setup.kernel().view().state().attempts().values()).singleElement()
+                .satisfies(attempt -> assertThat(attempt.status()).isEqualTo(ExecutionStatus.CANCELLED));
+    }
+
+    @Test
+    void anAttemptACrashLeftRunningIsClosedTimedOut_beforeTheNextOneStarts() throws Exception {
+        var provider = new Writer(CandidateCapability.CONTRACT.input().version());
+        provider.longest = java.time.Duration.ofMillis(300);
+        var journal = directory.resolve("meta/kernel/project-events.json");
+        var duringTheCall = directory.resolve("journal-during-the-call.json");
+        provider.during = () -> {
+            try {
+                java.nio.file.Files.copy(journal, duringTheCall, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        };
+        var setup = installed(provider);
+        setup.runtime().propose(attemptCycle("c1"), request("c1"));
+        // the JVM ended during the call: the journal is as it stood then, the attempt RUNNING and never finished
+        java.nio.file.Files.copy(duringTheCall, journal, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        var abandoned = setup.kernel().view().state().attempts().values().stream().findFirst().orElseThrow();
+        assertThat(abandoned.status()).isEqualTo(ExecutionStatus.RUNNING);
+        Thread.sleep(400);   // past its deadline
+
+        provider.during = () -> { };
+        setup.runtime().propose(attemptCycle("c2"), request("c2"));
+
+        var attempts = setup.kernel().view().state().attempts();
+        assertThat(attempts.get(abandoned.id()).status()).isEqualTo(ExecutionStatus.TIMED_OUT);
+        assertThat(attempts.values()).filteredOn(a -> !a.id().equals(abandoned.id())).singleElement()
+                .satisfies(next -> assertThat(next.status()).isEqualTo(ExecutionStatus.SUCCEEDED));
+    }
+
+    private record Installed(LegacyProjectKernel kernel, JournalCandidateCapabilities runtime) {}
+
+    private Installed installed(Writer provider) throws Exception {
+        var files = new FileService(directory.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "baseline");
+        var root = new GoalEntity("root", "Maintain a ledger", "system", GoalType.GOAL, null);
+        var kernel = legacyKernel(files);
+        kernel.open(root.getId(), root.getDescription(), List.of(root));
+        var observations = new LegacyCandidateObserver(files);
+        ReflectionTestUtils.setField(observations, "projectKernel", kernel);
+        return new Installed(kernel, promoted(kernel, observations, provider));
+    }
+
+    private CycleContextData attemptCycle(String name) {
+        return cycle(name).withLastAttemptId(name + "-attempt");
+    }
+
+    private CandidateCapability.Request request(String cycle) {
+        return new CandidateCapability.Request("Maintain a ledger", List.of(), Map.of("Ledger.txt", "baseline"),
+                Set.of("Ledger.txt"), false, List.of(), cycle, directory.toString(), false);
+    }
+
     private static BuiltInEvolution scriptedBuiltIn(String path, String content) {
         var invoker = mock(LLMAgentProtocolInvoker.class);
         when(invoker.callWithValidation(any(), any(), any(), any(), any(), any(), any())).thenReturn(LLMResponseResult.success(
@@ -441,6 +530,9 @@ class JournalCandidateCapabilitiesTest {
         private final CapabilityContract contract;
         private int calls;
         private String path = "Ledger.txt";
+        /** T4-MM: what happens during the call, before the answer (a failure, an interruption, a snapshot of the journal). */
+        private Runnable during = () -> { };
+        private java.time.Duration longest = java.time.Duration.ofMinutes(2);
 
         private Writer(ContractVersion version) {
             contract = new CapabilityContract(new ContractReference(CONTRACT.input().id(), version),
@@ -455,8 +547,14 @@ class JournalCandidateCapabilitiesTest {
         }
 
         @Override
+        public java.time.Duration longestInvocation() {
+            return longest;
+        }
+
+        @Override
         public CapabilityResult<Answer> execute(Request input, ExecutionContext context) {
             calls++;
+            during.run();
             assertThat(input.files()).containsEntry("Ledger.txt", "baseline");
             assertThat(input.writablePaths()).containsExactly("Ledger.txt");
             assertThat(context.goalId()).isNotNull();

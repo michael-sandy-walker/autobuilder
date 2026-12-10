@@ -144,13 +144,47 @@ class CapabilityLifecycleCommandsTest {
         assertThat(propose(replayed, executor, another, allowed)).isInstanceOf(SubmissionResult.Denied.class);
     }
 
+    /**
+     * T4-MM: an attempt's grant ends at its deadline. A proposal after it is refused, and the attempt's outcome reported
+     * after it is recorded as TIMED_OUT, whatever the orchestrator says.
+     */
+    @Test
+    void anAttemptPastItsDeadlineAdmitsNoProposalAndIsRecordedTimedOut() {
+        var kernel = kernel();
+        var attempt = ExecutionAttemptId.random();
+        var allowed = ArtifactId.random();
+        var deadline = now.plusSeconds(60);
+        assertThat(submit(kernel, developer, metadata -> new Register(metadata, descriptor, implementation, digest)))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(certify(kernel, certifier, digest)).isInstanceOf(SubmissionResult.Committed.class);
+        var certificate = kernel.snapshot().capabilities().get(reference).certification().orElseThrow().certificationId();
+        assertThat(submit(kernel, operator, metadata -> new Promote(metadata, reference, certificate, "approved")))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(submit(kernel, strategy, metadata -> new Start(metadata, attempt, goalId, reference,
+                new WriteScope.Artifacts(Set.of(allowed)), deadline))).isInstanceOf(SubmissionResult.Committed.class);
+        var executor = kernel.snapshot().capabilities().get(reference).executor();
+        var late = deadline.plusSeconds(1);
+
+        assertThat(proposeAt(kernel, executor, attempt, allowed, late)).as("the grant has expired")
+                .isInstanceOf(SubmissionResult.Denied.class);
+        assertThat(submitAt(kernel, strategy, late, metadata -> new Finish(metadata, attempt, ExecutionStatus.SUCCEEDED, "late")))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(kernel.snapshot().attempts().get(attempt).status()).isEqualTo(ExecutionStatus.TIMED_OUT);
+        assertThat(kernel.snapshot().mutations()).isEmpty();
+    }
+
     private SubmissionResult propose(KernelSubmissionService kernel, ActorId actor, ExecutionAttemptId attempt, ArtifactId artifact) {
+        return proposeAt(kernel, actor, attempt, artifact, now);
+    }
+
+    private SubmissionResult proposeAt(KernelSubmissionService kernel, ActorId actor, ExecutionAttemptId attempt,
+                                       ArtifactId artifact, Instant at) {
         var content = new FileContentStore(directory.resolve("content")).store(
                 new ByteArrayInputStream("contents".getBytes(StandardCharsets.UTF_8)), "text/plain");
         var candidate = new ArtifactRevision(new ArtifactReference(artifact, new ArtifactVersion("new")), content, Set.of(), actor, now);
         var creation = new ArtifactCreation(new Artifact(artifact, new ArtifactType("test", "source", 1),
                 "source", Optional.empty(), Map.of()), candidate);
-        return submit(kernel, actor, metadata -> new ProposeMutationCommand(metadata, MutationId.random(), goalId,
+        return submitAt(kernel, actor, at, metadata -> new ProposeMutationCommand(metadata, MutationId.random(), goalId,
                 attempt, new ArtifactChangeSet(List.of(creation)), "candidate"));
     }
 
@@ -198,7 +232,12 @@ class CapabilityLifecycleCommandsTest {
 
     private SubmissionResult submit(KernelSubmissionService kernel, ActorId actor,
                                     Function<CommandMetadata, KernelCommand> command) {
-        return kernel.submit(command.apply(new CommandMetadata(UUID.randomUUID(), project, null, kernel.snapshot().revision(), now)),
-                new AuthorityContext(actor, now, "test"));
+        return submitAt(kernel, actor, now, command);
+    }
+
+    private SubmissionResult submitAt(KernelSubmissionService kernel, ActorId actor, Instant at,
+                                      Function<CommandMetadata, KernelCommand> command) {
+        return kernel.submit(command.apply(new CommandMetadata(UUID.randomUUID(), project, null, kernel.snapshot().revision(), at)),
+                new AuthorityContext(actor, at, "test"));
     }
 }

@@ -1,0 +1,78 @@
+# Who consults what knowledge during a cycle (T4-MK)
+
+The read-side companion of [Who writes what during a cycle](kernel-write-ownership.md). For each class in the
+cycle's own code (`agent`, `goal`, `core`, `analysis`, `protocol`, `capability`), the knowledge it consults to
+decide something, where that knowledge lives, and how far back it may reach. Generated on 2026-12-10 at
+`95593d3a` from the code (field types and the methods called on them), then grouped by hand. Writes that only
+record history (the per-agent registrars and facades) are listed at the end; T4-MJ made the graph a view of
+committed state, so they are projections, not knowledge sources.
+
+**Span** and **use** are the `@HistoryRead` declarations where the graph method has one (`HistoryReadContractTest`
+checks them): span = how far back a read may reach (RUN, LINEAGE, KEY_OWNER, ALL_LINEAGES); use = BINDING (decides)
+or ADVISORY (informs a prompt). A dash means the read declares nothing.
+
+## 1. Graph history consulted to decide
+
+| Consumer | Reads | Store | Span · use |
+|---|---|---|---|
+| `ExecutionEligibilityExplainer.isAcceptedNotMergedAttempt` | `lastEvaluation`, `lastEvolution`, `lastMerge`, `mergedViaGraph` from the orchestration snapshot -- blocks a new evolution while an accepted attempt is unmerged (fails open on a graph error) | Neo4j | — |
+| `AutobuilderService` (same-fingerprint closure of a criteria-less subgoal) | the latest anchored score and its `attemptRunId`, from the orchestration snapshot; only this run's evidence may promote | Neo4j | — |
+| `CriteriaVerificationService` | `findCriterionResults` | Neo4j | ALL_LINEAGES · BINDING |
+| `PlannerRepetitionHeuristic` | `findRecentPlannerActions` | Neo4j | RUN · BINDING |
+| `ScopeThrashSignalAnalyzer` | `findRecentScopeActions` | Neo4j | RUN · BINDING |
+| `EvolutionAgent` | `findLatestEvaluationStatusForSubgoal` | Neo4j | — |
+| `CycleContextCoordinator` | `findLatestAcceptedScoreForSubgoal`, `findScoreHistoryForSubgoal` | Neo4j | — · ADVISORY (history) |
+| `DefaultInterpretationAgent` | `findRecentArtifactsForGoal` | Neo4j | RUN · ADVISORY |
+| `AbandonedGoalQueryService` (for `PlannerAgent`, `CycleContextCoordinator`) | all goals, similarity to a proposal | Neo4j | LINEAGE · BINDING |
+| `GoalSimilarityService` (for `SubgoalAdoption`, `GoalAdoptionService`, `GoalConsolidationService`, `GoalPlannerService`) | goal descriptions, by status | Neo4j | LINEAGE · BINDING |
+| `GoalTransitionLog` | `transitionsForLineage`, `goalsCreatedAtOrBefore` | Neo4j | LINEAGE · BINDING |
+| `CheckpointService` | `forLineage`, `byCycleId` | Neo4j | LINEAGE · ADVISORY, ALL_LINEAGES · BINDING |
+| `GoalPlannerService` | `findAll`, `getState` -- only when GoalStack is gone (T4-MJ) | Neo4j | LINEAGE · BINDING |
+| `PurposeService` | inputs and their events -- only when `meta/inputs.json` is gone | Neo4j | — |
+
+The first row decides whether evolution may run from the graph, which T4-MJ made a view: the journal itself holds
+the accepted, unintegrated candidates (`LegacyJournalContributors.pending`). (The run-control counters
+`AutobuilderService` restores -- `consecutiveStagnatingCycles` and the rest -- come from its checkpoint state, not
+the graph; a first, generated pass of this map confused the two.)
+
+## 2. Knowledge derived from the project tree (in-process)
+
+| Consumer | Reads | Source |
+|---|---|---|
+| `EvolutionBriefing`, `PlannerHost`, `RecurringDefectTracker`, `IdiomSkeletonResolver`, `CycleExecutor` | defined symbols, goal annotations | `SymbolGroundingService` over the published tree |
+| `CriteriaVerificationService`, `StructuralTreeRepair`, `AutobuilderService`, the boot gate, the evolution prompt, the ticket investigator, `RequestBodyContractQuery`, `PeerPlacementRelocation`, `MergeRegressionHeuristic` | wiring findings (scan reach, unscanned components, misplaced peers, unregistered injections) -- mostly as prose | `WiringFactsAnalyzer` over the published tree |
+| `ReverseEngineeringService`, `CapabilityImportService` | what an imported project can do | `CapabilityDiscovery` (a model probing the tree) |
+
+None records which revision of the tree it read.
+
+## 3. The run's own memory (in-process, file-backed)
+
+| Consumer | Reads | Store |
+|---|---|---|
+| `EvolutionBriefing`, `GrindDetector`, `CycleExecutor`, `AutobuilderService` | failing path, last failed change, pause requests | `StuckLayer` |
+| `StuckLayer` | entries, pending questions, delivered answers | `StuckLedger` (`meta/stuck-ledger.json`) |
+| `StuckLayer`, `DerivedTests` | specification, seed key, answered gates | `PurposeService` (`meta/inputs.json`, purpose files) |
+
+## 4. Investigation (a model probing logs and files)
+
+| Consumer | Asks | Through |
+|---|---|---|
+| `BuiltInEvolution` | one question of the run before a retry; consulted references | `LogConsultation`, `ReferenceConsultation` |
+| `ClaimProposer`, `DraftChecker`, `EvidenceReader`, `TicketInvestigator`, `CapabilityDiscovery`, `ReferenceConsultation`, `LogConsultation` | a question about the run's logs and the project's files | `LogInvestigator` |
+| `ProposeStep` | a draft's check and investigation | `DraftChecker`, `TicketInvestigator` |
+
+`LogInvestigator` reads the current project files and the run's logs; an answer does not say which revision or run
+it read (refactoring-plan slice 19).
+
+## 5. Semantic memory
+
+`SmsCycleIngestor` writes each cycle (episodes, artifacts, interpretations, relations) into the semantic graph store.
+**Nothing in the loop or the Observatory reads it.** Its one reader ticket, T5-C, was closed as subsumed on
+2026-09-30 (the graph's evaluation records already answer it); T6-J once measured its synchronous ingest at about 78%
+of a run's wall clock.
+
+## 6. Writes only (history recorded, not consulted)
+
+`DefaultSubgoalScopeGuard`, `DeliberationService`, `EvaluationAgent`, `GoalKindClassifier`, `InterpretationService`,
+`MergeAgent`, `MergeProcessor`, `RootConvergenceTracker`, `SeedCoordinator` -- through the per-agent registrars and
+facades.

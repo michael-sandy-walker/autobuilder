@@ -49,9 +49,11 @@ public final class GoalEntityMapping {
 
     /** An extra subgoal (an augmentation, T2-EI) is optional for its parent's closure; any other is required. */
     public static GoalRelationshipType relationshipType(GoalEntity entry) {
-        return entry.getMetadata() != null && GoalPlannerService.SUBGOAL_ORIGIN_EXTRA.equals(
-                entry.getMetadata().get(GoalPlannerService.SUBGOAL_ORIGIN_KEY))
-                ? GoalRelationshipType.OPTIONAL_SUBGOAL : GoalRelationshipType.REQUIRED_SUBGOAL;
+        var metadata = entry.getMetadata();
+        boolean optional = metadata != null && (GoalPlannerService.SUBGOAL_ORIGIN_EXTRA.equals(
+                metadata.get(GoalPlannerService.SUBGOAL_ORIGIN_KEY))
+                || metadata.get(GoalPlannerService.NOT_REQUIRED_KEY) != null);
+        return optional ? GoalRelationshipType.OPTIONAL_SUBGOAL : GoalRelationshipType.REQUIRED_SUBGOAL;
     }
 
     /**

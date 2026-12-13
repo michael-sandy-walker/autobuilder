@@ -16,6 +16,7 @@ metadata:
 - **Branch `kernel-model`.** Code head `11177232`. Last full suite: 4,980 tests, 0 failures, 36 skipped (32 + four `@Disabled` naming a journal-vs-planner conflict). Run context boots from the jar after each step. No run live; Neo4j up.
 - **Done (user: "Yes, do everything in one go, step by step"):** 4a `5b72d31e` dead legacy paths (two unwritten journal event types, uncalled meta.json writers, `GoalGraphService.promote`); 4b `07db89f7` the planner's journal required, no-journal branches gone (`testsupport.PlannerJournals`); 4c `08001353` meta.json no longer copies the verdict, explorer's "merged" from the journal; 4d `11177232` the roles' journal collaborators required (`testsupport.JournalStandIns`). Detail and the kept list on T4-MN.
 - **OPEN, the user's call (on T4-MN):** (1) three planner closure rules the journal overrules in the app (authored-criteria absorption, spec-traceability absorption, T6-T let-go) + the bank cleared on reopen -- record each in the journal or delete it; (2) the rename set for the production "Legacy*" adapters (proposed on the ticket). `LegacyCandidateObserver`'s optional kernel left (null = "no journal yet").
+- **Step 5 `e5cb397a`:** the eight adapters renamed (user: "Yes, they sound ok"). Closure rules: recommendation given, awaiting the go.
 - **NEXT:** those answers, then T4-MN (d) the DoD's end-to-end checks (free memory first).
 
 ## 2026-12-10 (Opus 5.5, evening session of 2026-12-10) -- T4-MN: NO UPWARD PACKAGE EDGE LEFT; AUTOBUILDERSERVICE CONSTRUCTOR-WIRED

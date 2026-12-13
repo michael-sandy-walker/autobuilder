@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.core.build;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.adapter.LegacyCandidateObserver;
-import com.walpro.autobuilder.adapter.LegacyMergeObserver;
+import com.walpro.autobuilder.adapter.CandidateRecords;
+import com.walpro.autobuilder.adapter.MergeRecorder;
 import com.walpro.autobuilder.build.MergeRollbackService;
 import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.io.TempDir;
@@ -56,8 +56,8 @@ class StagedLineageRepairTest {
             return new BuildOutcome(compiles ? BuildResult.COMPILE_OK : BuildResult.COMPILE_ERROR, "", 1,
                     "mvn compile", "lineage-resume-repair");
         });
-        var observer = new LegacyMergeObserver(files, new LegacyCandidateObserver(files),
-                new com.walpro.autobuilder.adapter.LegacyJournalContributors(com.walpro.autobuilder.testsupport.PlannerJournals.kernelFor(files)));
+        var observer = new MergeRecorder(files, new CandidateRecords(files),
+                new com.walpro.autobuilder.adapter.JournalContributors(com.walpro.autobuilder.testsupport.PlannerJournals.kernelFor(files)));
         var repair = new StagedLineageRepair(files, new FileRoleClassifier(new BuildToolProbeProperties()), build, structural,
                 observer);
         org.springframework.test.util.ReflectionTestUtils.setField(repair, "kernelPublisher",

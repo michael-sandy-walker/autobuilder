@@ -116,7 +116,7 @@ public class AutobuilderService implements CheckpointableState {
 
     private final com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
 
-    private final com.walpro.autobuilder.adapter.LegacyProjectKernel projectKernel;
+    private final com.walpro.autobuilder.adapter.ProjectKernel projectKernel;
 
     /** T2-ES: the one home for injecting work items. */
     private final com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector blockerSubgoalInjector;

@@ -28,34 +28,34 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.walpro.autobuilder.adapter.LegacyProjectKernelFixture.legacyKernel;
+import static com.walpro.autobuilder.adapter.ProjectKernelFixture.legacyKernel;
 import static org.assertj.core.api.Assertions.assertThat;
 
-class LegacyJournalAcceptanceTest {
+class JournalAcceptanceTest {
     @TempDir Path project;
 
     @Test
     void cleanPackagePassCannotOverrideRejectionInTheJournal() throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
         var report = com.walpro.autobuilder.persistence.KernelPersistenceJson.createMapper()
-                .readValue(fixture.report().toFile(), LegacyEvaluationObserver.Observation.class);
-        var packagePass = new LegacyEvaluationObserver.OriginatingGateObservation(
-                "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null,
+                .readValue(fixture.report().toFile(), EvaluationRecorder.Observation.class);
+        var packagePass = new EvaluationRecorder.OriginatingGateObservation(
+                "package-gate", EvaluationRecorder.GateStatus.PASSED, null,
                 Map.of("Ledger.txt", com.walpro.autobuilder.util.HashingUtils.hashSha256("candidate")), null, null);
         var rejected = new EvaluationOutcome(0.35, MutationAcceptanceState.REJECTED, GoalProgressState.PROGRESSING,
                 "Acceptance evidence is missing", null);
-        new LegacyCandidateObserver(fixture.files()).writeObservation(fixture.report(),
-                new LegacyEvaluationObserver.Observation(report.id(), report.candidateId(), report.cycle(),
+        new CandidateRecords(fixture.files()).writeObservation(fixture.report(),
+                new EvaluationRecorder.Observation(report.id(), report.candidateId(), report.cycle(),
                         report.observedAt(), report.build(), rejected, List.of(), MutationAcceptanceState.REJECTED, null, packagePass));
 
-        assertDenied(new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot())
+        assertDenied(new JournalAcceptance(fixture.kernel(), id -> activeRoot())
                 .record(fixture.candidate(), fixture.report()), RejectionCode.INSUFFICIENT_EVIDENCE);
     }
 
     @Test
     void commitsAcceptanceSynchronouslyAndDeduplicatesOnReopen() throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
-        var result = new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
+        var result = new JournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
         assertThat(result).isInstanceOf(SubmissionResult.Committed.class);
         long revision = ((SubmissionResult.Committed) result).revision();
         var reopened = legacyKernel(fixture.files());
@@ -63,7 +63,7 @@ class LegacyJournalAcceptanceTest {
         assertThat(state.revision()).isEqualTo(revision);
         assertThat(state.mutations().get(new MutationId(fixture.candidate().id())).status())
                 .isEqualTo(MutationStatus.ACCEPTED);
-        assertThat(new LegacyJournalAcceptance(reopened, id -> activeRoot()).record(fixture.candidate(), fixture.report()))
+        assertThat(new JournalAcceptance(reopened, id -> activeRoot()).record(fixture.candidate(), fixture.report()))
                 .isInstanceOfSatisfying(SubmissionResult.Committed.class, retry -> {
                     assertThat(retry.duplicate()).isTrue();
                     assertThat(retry.revision()).isEqualTo(revision);
@@ -75,7 +75,7 @@ class LegacyJournalAcceptanceTest {
     @Test
     void staleBaseHasDurableEvidenceButNoAcceptance() throws Exception {
         var fixture = fixture("obsolete", BuildResult.COMPILE_OK);
-        var result = new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
+        var result = new JournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
         assertDenied(result, RejectionCode.STALE_ARTIFACT_VERSION);
         assertThat(fixture.kernel().open("root", "Objective").mutations()
                 .get(new MutationId(fixture.candidate().id())).status()).isEqualTo(MutationStatus.PROPOSED);
@@ -85,7 +85,7 @@ class LegacyJournalAcceptanceTest {
     @Test
     void failedProbeDoesNotGetAcceptedEvenWithAPassingPackageObservation() throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_ERROR);
-        var acceptance = new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot());
+        var acceptance = new JournalAcceptance(fixture.kernel(), id -> activeRoot());
         assertDenied(acceptance.record(fixture.candidate(), fixture.report()), RejectionCode.INSUFFICIENT_EVIDENCE);
         var before = fixture.kernel().open("root", "Objective").revision();
         assertDenied(acceptance.record(fixture.candidate(), fixture.report()), RejectionCode.INSUFFICIENT_EVIDENCE);
@@ -95,11 +95,11 @@ class LegacyJournalAcceptanceTest {
     @Test
     void matchesOnlyTheCompleteAcceptedContributionInTheSameOrALaterCycle() throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
-        var decision = (SubmissionResult.Committed) new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot())
+        var decision = (SubmissionResult.Committed) new JournalAcceptance(fixture.kernel(), id -> activeRoot())
                 .record(fixture.candidate(), fixture.report());
         var candidate = fixture.candidate();
-        var observations = new LegacyCandidateObserver(fixture.files());
-        var merges = new LegacyMergeObserver(fixture.files(), observations, new LegacyJournalContributors(fixture.kernel()));
+        var observations = new CandidateRecords(fixture.files());
+        var merges = new MergeRecorder(fixture.files(), observations, new JournalContributors(fixture.kernel()));
         var baseline = Map.of("Ledger.txt", candidate.baseRevisions().get("Ledger.txt").content().digest().value());
         var writes = Map.of("cycle", Map.of("Ledger.txt", "candidate"));
         var sameCycle = staged(candidate, "cycle");
@@ -110,7 +110,7 @@ class LegacyJournalAcceptanceTest {
 
         var reopened = legacyKernel(fixture.files());
         org.springframework.test.util.ReflectionTestUtils.setField(merges, "journalContributors",
-                new LegacyJournalContributors(reopened));
+                new JournalContributors(reopened));
         var later = staged(candidate, "later-cycle");
         merges.recordManifest(later, baseline, Map.of(), writes, Map.of());
         assertThat(readWitness(observations, later)).isEqualTo(same);
@@ -126,29 +126,29 @@ class LegacyJournalAcceptanceTest {
         assertThat(readWitness(observations, extra).unmatched()).containsExactly("cycle");
     }
 
-    private static LegacyMergeObserver.Staged staged(LegacyCandidateObserver.Observation candidate, String mergeCycle) {
-        return new LegacyMergeObserver.Staged(UUID.randomUUID(), candidate.project(), ActorId.random(), mergeCycle,
+    private static MergeRecorder.Staged staged(CandidateRecords.Observation candidate, String mergeCycle) {
+        return new MergeRecorder.Staged(UUID.randomUUID(), candidate.project(), ActorId.random(), mergeCycle,
                 java.util.Set.of("cycle"), java.util.Set.of("Ledger.txt"), candidate.baseRevisions(),
                 java.util.Optional.of(candidate.changes()), Instant.now());
     }
 
-    private static LegacyJournalContributors.Witness readWitness(
-            LegacyCandidateObserver observations, LegacyMergeObserver.Staged staged) throws Exception {
+    private static JournalContributors.Witness readWitness(
+            CandidateRecords observations, MergeRecorder.Staged staged) throws Exception {
         var evidence = observations.storageDirectory().resolve("merge-kernel-contributors-" + staged.id() + ".json");
         return com.walpro.autobuilder.persistence.KernelPersistenceJson.createMapper()
-                .readValue(evidence.toFile(), LegacyJournalContributors.Witness.class);
+                .readValue(evidence.toFile(), JournalContributors.Witness.class);
     }
 
     @Test
     void importsGoalsPlannedSinceBootstrapAndRefusesAClosedLegacyGoal() throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
         var original = fixture.candidate();
-        var candidate = new LegacyCandidateObserver.Observation(original.id(), original.project(), "child",
+        var candidate = new CandidateRecords.Observation(original.id(), original.project(), "child",
                 original.legacyAttempt(), original.capturedAt(), original.baseRevisions(), original.changes(), null);
         var child = new GoalEntity("child", "New subgoal", "planner", GoalType.SUBGOAL, "root");
         var middle = new GoalEntity("middle", "Intermediate scope", "planner", GoalType.SUBGOAL, "root");
         child.setParentId("middle");
-        var adapter = new LegacyJournalAcceptance(fixture.kernel(), Map.of("child", child, "middle", middle)::get);
+        var adapter = new JournalAcceptance(fixture.kernel(), Map.of("child", child, "middle", middle)::get);
 
         assertThat(adapter.record(candidate, fixture.report())).isInstanceOf(SubmissionResult.Committed.class);
         var state = fixture.kernel().open("root", "Objective");
@@ -172,9 +172,9 @@ class LegacyJournalAcceptanceTest {
     @Test
     void journalSelectionIgnoresMissingLegacyMetadataAndRetiresFailedSynthesis() throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
-        new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
+        new JournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
         var reopened = legacyKernel(fixture.files());
-        var projection = new LegacyJournalContributors(reopened);
+        var projection = new JournalContributors(reopened);
         var collector = new com.walpro.autobuilder.core.service.merge.FileVariantCollector(fixture.files(), projection);
         var context = com.walpro.autobuilder.run.CycleContextData.builder()
                 .cycleName("later-cycle").outputPath("output").build();
@@ -188,7 +188,7 @@ class LegacyJournalAcceptanceTest {
         var candidate = fixture.candidate();
         var staged = staged(candidate, "later-cycle");
         var baseline = Map.of("Ledger.txt", candidate.baseRevisions().get("Ledger.txt").content().digest().value());
-        var merges = new LegacyMergeObserver(fixture.files(), new LegacyCandidateObserver(fixture.files()), projection);
+        var merges = new MergeRecorder(fixture.files(), new CandidateRecords(fixture.files()), projection);
         merges.recordManifest(staged, baseline, Map.of(), Map.of("cycle", Map.of("Ledger.txt", "candidate")), Map.of());
         merges.rejectJournalCandidates("later-cycle", java.util.Set.of(new MutationId(candidate.id())));
         assertThat(collector.hasAnyVariant(context)).isFalse();
@@ -204,15 +204,15 @@ class LegacyJournalAcceptanceTest {
         // The legacy observation files are gone: the journal and its content store alone carry it.
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
         var id = new MutationId(fixture.candidate().id());
-        new LegacyJournalAcceptance(fixture.kernel(), ignored -> activeRoot()).record(fixture.candidate(), fixture.report());
+        new JournalAcceptance(fixture.kernel(), ignored -> activeRoot()).record(fixture.candidate(), fixture.report());
         var output = project.resolve("output");
-        var before = new LegacyJournalContributors(fixture.kernel()).pending(output);
-        var observations = new LegacyCandidateObserver(fixture.files()).storageDirectory();
+        var before = new JournalContributors(fixture.kernel()).pending(output);
+        var observations = new CandidateRecords(fixture.files()).storageDirectory();
         try (var walk = Files.walk(observations)) {
             walk.sorted(java.util.Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
         }
 
-        var restarted = new LegacyJournalContributors(legacyKernel(fixture.files())).pending(output);
+        var restarted = new JournalContributors(legacyKernel(fixture.files())).pending(output);
 
         assertThat(restarted).containsOnlyKeys("cycle").isEqualTo(before);
         assertThat(restarted.get("cycle").mutation()).isEqualTo(id);
@@ -222,29 +222,29 @@ class LegacyJournalAcceptanceTest {
                 .isEqualTo(MutationStatus.ACCEPTED);
         // Subject to the current base: a change to the file it was built on makes it ineligible.
         fixture.files().writeFile("output/Ledger.txt", "published since");
-        assertThat(new LegacyJournalContributors(legacyKernel(fixture.files())).pending(output)).isEmpty();
+        assertThat(new JournalContributors(legacyKernel(fixture.files())).pending(output)).isEmpty();
     }
 
     @Test
     void selectsReadableCandidatesWhenAnotherAcceptedBlobIsCorruptOrMissing() throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
-        var acceptance = new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot());
+        var acceptance = new JournalAcceptance(fixture.kernel(), id -> activeRoot());
         assertThat(acceptance.record(fixture.candidate(), fixture.report())).isInstanceOf(SubmissionResult.Committed.class);
 
-        var observations = new LegacyCandidateObserver(fixture.files());
+        var observations = new CandidateRecords(fixture.files());
         fixture.files().writeFile("mutations/separate/Entry.txt", "independent candidate");
         var separate = observations.inspect(context("separate", List.of(new FileMutation("Entry.txt", "independent candidate")),
                 List.of()), UUID.randomUUID(), Instant.now()).orElseThrow();
-        var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), separate.id(), "separate", Instant.now(),
+        var evaluation = new EvaluationRecorder.Observation(UUID.randomUUID(), separate.id(), "separate", Instant.now(),
                 new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "separate"),
                 new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "accepted candidate", null), List.of(),
-                MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
-                "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
+                MutationAcceptanceState.ACCEPTED, null, new EvaluationRecorder.OriginatingGateObservation(
+                "package-gate", EvaluationRecorder.GateStatus.PASSED, null));
         var report = observations.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");
         observations.writeObservation(report, evaluation);
         assertThat(acceptance.record(separate, report)).isInstanceOf(SubmissionResult.Committed.class);
 
-        var projection = new LegacyJournalContributors(fixture.kernel());
+        var projection = new JournalContributors(fixture.kernel());
         var output = project.resolve("output");
         var blob = project.resolve("meta/kernel/content").resolve(HashingUtils.hashSha256("candidate"));
         assertThat(projection.pending(output)).containsOnlyKeys("cycle", "separate");
@@ -260,13 +260,13 @@ class LegacyJournalAcceptanceTest {
     @Test
     void retiresAJournalCandidateAfterItsLastUnpublishedMergeAttempt() throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
-        new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
+        new JournalAcceptance(fixture.kernel(), id -> activeRoot()).record(fixture.candidate(), fixture.report());
         var id = new MutationId(fixture.candidate().id());
-        var projection = new LegacyJournalContributors(legacyKernel(fixture.files()));
-        var merges = new LegacyMergeObserver(fixture.files(), new LegacyCandidateObserver(fixture.files()), projection);
+        var projection = new JournalContributors(legacyKernel(fixture.files()));
+        var merges = new MergeRecorder(fixture.files(), new CandidateRecords(fixture.files()), projection);
         var output = project.resolve("output");
 
-        for (int attempt = 1; attempt < LegacyJournalContributors.MERGE_ATTEMPTS; attempt++) {
+        for (int attempt = 1; attempt < JournalContributors.MERGE_ATTEMPTS; attempt++) {
             merges.deferJournalCandidates("merge-" + attempt, java.util.Set.of(id), "build SKIPPED");
             assertThat(projection.pending(output)).containsKey("cycle");
         }
@@ -287,10 +287,10 @@ class LegacyJournalAcceptanceTest {
     void replaysDirectGateMeasurementsBeforeAccepting(String gate, boolean passes, boolean matches) throws Exception {
         var fixture = fixture("baseline", BuildResult.COMPILE_OK);
         var original = com.walpro.autobuilder.persistence.KernelPersistenceJson.createMapper()
-                .readValue(fixture.report().toFile(), LegacyEvaluationObserver.Observation.class);
+                .readValue(fixture.report().toFile(), EvaluationRecorder.Observation.class);
         var staged = Map.of("Ledger.txt",
                 com.walpro.autobuilder.util.HashingUtils.hashSha256(matches ? "candidate" : "another candidate"));
-        var boot = gate.equals("boot-gate") ? new LegacyEvaluationObserver.BootMeasurement(
+        var boot = gate.equals("boot-gate") ? new EvaluationRecorder.BootMeasurement(
                 new com.walpro.autobuilder.build.PackageGate.PackageObservation(
                         BuildResult.COMPILE_OK, java.util.Optional.empty(), false),
                 new com.walpro.autobuilder.build.BootGate.BootObservation(
@@ -302,13 +302,13 @@ class LegacyJournalAcceptanceTest {
                 original.build(), java.util.Optional.of(new com.walpro.autobuilder.run.build.TestRunReport(
                         1, 0, 0, passes ? 0 : 1, List.of(), Map.of())), java.util.Optional.empty(), java.util.Set.of(),
                 staged) : null;
-        var gateObservation = new LegacyEvaluationObserver.OriginatingGateObservation(
-                gate, LegacyEvaluationObserver.GateStatus.PASSED, null, staged, boot, suite);
-        var evaluation = new LegacyEvaluationObserver.Observation(original.id(), original.candidateId(), original.cycle(),
+        var gateObservation = new EvaluationRecorder.OriginatingGateObservation(
+                gate, EvaluationRecorder.GateStatus.PASSED, null, staged, boot, suite);
+        var evaluation = new EvaluationRecorder.Observation(original.id(), original.candidateId(), original.cycle(),
                 original.observedAt(), original.build(), null, List.of(), MutationAcceptanceState.REJECTED, null,
                 gateObservation);
-        new LegacyCandidateObserver(fixture.files()).writeObservation(fixture.report(), evaluation);
-        var result = new LegacyJournalAcceptance(fixture.kernel(), id -> activeRoot())
+        new CandidateRecords(fixture.files()).writeObservation(fixture.report(), evaluation);
+        var result = new JournalAcceptance(fixture.kernel(), id -> activeRoot())
                 .record(fixture.candidate(), fixture.report());
         if (passes && matches) assertThat(result).isInstanceOf(SubmissionResult.Committed.class);
         else assertDenied(result, RejectionCode.INSUFFICIENT_EVIDENCE);
@@ -329,27 +329,27 @@ class LegacyJournalAcceptanceTest {
         var kernel = legacyKernel(files);
         var goal = new GoalEntity("root", "Objective", "system", GoalType.GOAL, null);
         kernel.open("root", "Objective", List.of(goal));
-        var observations = new LegacyCandidateObserver(files);
+        var observations = new CandidateRecords(files);
         var directory = observations.storageDirectory();
         var capture = new CandidateManifestCapture(new FileContentStore(directory.resolve("content")));
-        var projectId = LegacyKernelIdentity.projectId(LegacyKernelIdentity.identityOf(new FileService(project.toString(), new ObjectMapper())));
+        var projectId = KernelIdentity.projectId(KernelIdentity.identityOf(new FileService(project.toString(), new ObjectMapper())));
         var at = Instant.now();
         var baselines = Map.of("Ledger.txt", capture.captureBaseline(projectId, "Ledger.txt",
                 base.getBytes(StandardCharsets.UTF_8), ActorId.random(), at));
         var changes = capture.capture(projectId, baselines, Map.of("Ledger.txt", "candidate".getBytes(StandardCharsets.UTF_8)),
                 ActorId.random(), at).orElseThrow();
-        var candidate = new LegacyCandidateObserver.Observation(UUID.randomUUID(), projectId, "root", "cycle", at,
+        var candidate = new CandidateRecords.Observation(UUID.randomUUID(), projectId, "root", "cycle", at,
                 baselines, changes, null);
-        var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), candidate.id(), "cycle", at,
+        var evaluation = new EvaluationRecorder.Observation(UUID.randomUUID(), candidate.id(), "cycle", at,
                 new BuildOutcome(result, "", 1, "compile", "cycle"),
                 new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "accepted candidate", null), List.of(),
-                MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
-                "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
+                MutationAcceptanceState.ACCEPTED, null, new EvaluationRecorder.OriginatingGateObservation(
+                "package-gate", EvaluationRecorder.GateStatus.PASSED, null));
         var report = directory.resolve("evaluation-" + evaluation.id() + ".json");
         observations.writeObservation(report, evaluation);
         return new Fixture(files, kernel, candidate, report);
     }
 
-    private record Fixture(FileService files, LegacyProjectKernel kernel,
-                           LegacyCandidateObserver.Observation candidate, Path report) {}
+    private record Fixture(FileService files, ProjectKernel kernel,
+                           CandidateRecords.Observation candidate, Path report) {}
 }

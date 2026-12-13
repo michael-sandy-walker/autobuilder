@@ -38,7 +38,7 @@ import java.util.UUID;
  * not keep -- the evaluation evidence, the revision of each acceptance, the merge attempts per candidate and the bytes
  * of each file's current revision.
  */
-record LegacyJournalView(
+record JournalView(
         UUID projectId,
         GoalId rootGoalId,
         KernelSnapshot state,
@@ -50,7 +50,7 @@ record LegacyJournalView(
         Map<GoalId, GoalTransition> goalTransitions,
         boolean imported
 ) {
-    LegacyJournalView {
+    JournalView {
         observations = Map.copyOf(observations);
         decisions = Map.copyOf(decisions);
         deferrals = Map.copyOf(deferrals);
@@ -61,7 +61,7 @@ record LegacyJournalView(
 
     record GoalTransition(Instant at, String rationale) {}
 
-    static LegacyJournalView replay(List<EventEnvelope> events) throws IOException {
+    static JournalView replay(List<EventEnvelope> events) throws IOException {
         if (events.isEmpty() || !(events.getFirst().payload() instanceof ProjectBootstrapped bootstrap)) {
             throw new IOException("Project journal is missing its bootstrap");
         }
@@ -100,12 +100,12 @@ record LegacyJournalView(
                 default -> { }
             }
         }
-        return new LegacyJournalView(bootstrap.projectId(), bootstrap.rootGoal().id(), state, observations, decisions, deferrals, revisions,
+        return new JournalView(bootstrap.projectId(), bootstrap.rootGoal().id(), state, observations, decisions, deferrals, revisions,
                 goalSources, goalTransitions, imported);
     }
 
     /** Fails unless the journal belongs to {@code project}. */
-    LegacyJournalView of(UUID project) throws IOException {
+    JournalView of(UUID project) throws IOException {
         if (!projectId.equals(project)) throw new IOException("Project journal belongs to another lineage");
         return this;
     }

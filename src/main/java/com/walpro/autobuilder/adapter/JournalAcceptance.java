@@ -61,30 +61,30 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
-import static com.walpro.autobuilder.adapter.LegacyKernelIdentity.scopedId;
+import static com.walpro.autobuilder.adapter.KernelIdentity.scopedId;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-/** Records a synchronous decision in the project journal during the acceptance migration. */
+/** Submits a recorded evaluation to the project journal, which accepts or refuses the candidate. */
 @Component
-public final class LegacyJournalAcceptance {
+public final class JournalAcceptance {
     private static final Permission ACCEPT = new Permission("autobuilder", "accept-observed-mutation");
     private static final CapabilityReference EVOLUTION = new CapabilityReference(
             new CapabilityId("autobuilder", "legacy-evolution"), new CapabilityVersion("1"));
 
-    private final LegacyProjectKernel project;
+    private final ProjectKernel project;
     private final Function<String, GoalEntity> liveGoals;
 
     @Autowired
-    LegacyJournalAcceptance(LegacyProjectKernel project, ObjectProvider<GoalPlannerService> goals) {
+    JournalAcceptance(ProjectKernel project, ObjectProvider<GoalPlannerService> goals) {
         this(project, id -> goals.getObject().getGoalById(id));
     }
 
-    public LegacyJournalAcceptance(LegacyProjectKernel project, Function<String, GoalEntity> liveGoals) {
+    public JournalAcceptance(ProjectKernel project, Function<String, GoalEntity> liveGoals) {
         this.project = project;
         this.liveGoals = liveGoals;
     }
 
-    SubmissionResult record(LegacyCandidateObserver.Observation candidate, Path report) throws IOException {
+    SubmissionResult record(CandidateRecords.Observation candidate, Path report) throws IOException {
         var journal = project.journal();
         var first = journal.readAfter(0, 1).stream().findFirst();
         if (first.isEmpty() || !(first.get().payload() instanceof ProjectBootstrapped bootstrap)
@@ -92,7 +92,7 @@ public final class LegacyJournalAcceptance {
             throw new IOException("Evaluation has no initialized project journal");
         }
         var record = Files.readAllBytes(report);
-        var evaluation = KernelPersistenceJson.createMapper().readValue(record, LegacyEvaluationObserver.Observation.class);
+        var evaluation = KernelPersistenceJson.createMapper().readValue(record, EvaluationRecorder.Observation.class);
         if (!candidate.id().equals(evaluation.candidateId())) {
             throw new IOException("Evaluation refers to a different candidate");
         }
@@ -197,7 +197,7 @@ public final class LegacyJournalAcceptance {
      * the attempt that proposed the candidate it repaired: that one's journal attempt when the journal holds it, otherwise
      * the identity an observed original gets.
      */
-    private static ExecutionAttempt observedAttempt(LegacyCandidateObserver.Observation candidate, GoalId goal,
+    private static ExecutionAttempt observedAttempt(CandidateRecords.Observation candidate, GoalId goal,
                                                     KernelSnapshot snapshot) {
         var project = candidate.project();
         var observed = new ExecutionAttemptId(scopedId(project, "attempt", candidate.legacyAttempt()));
@@ -210,8 +210,8 @@ public final class LegacyJournalAcceptance {
         var parent = snapshot.findMutation(new MutationId(candidate.priorCandidateId()))
                 .map(original -> original.proposal().attemptId()).orElse(observed);
         var repair = new ExecutionAttemptId(scopedId(project, "repair-attempt", candidate.id().toString()));
-        return new ExecutionAttempt(repair, Optional.of(parent), goal, LegacyKernelIdentity.COMPILE_REPAIR,
-                LegacyKernelIdentity.repairAuthor(project), ExecutionStatus.SUCCEEDED, at, Optional.empty(), Optional.of(at));
+        return new ExecutionAttempt(repair, Optional.of(parent), goal, KernelIdentity.COMPILE_REPAIR,
+                KernelIdentity.repairAuthor(project), ExecutionStatus.SUCCEEDED, at, Optional.empty(), Optional.of(at));
     }
 
     private boolean legacyGoalActive(String id) {
@@ -220,7 +220,7 @@ public final class LegacyJournalAcceptance {
     }
 
     /** Records parent descriptions first when planning created a goal after project bootstrap. */
-    private List<GoalCreated> newGoalScope(LegacyCandidateObserver.Observation candidate, KernelSnapshot snapshot)
+    private List<GoalCreated> newGoalScope(CandidateRecords.Observation candidate, KernelSnapshot snapshot)
             throws IOException {
         var ancestry = new ArrayList<GoalCreated>();
         var visited = new HashSet<String>();

@@ -46,7 +46,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import static com.walpro.autobuilder.adapter.LegacyKernelIdentity.scopedId;
+import static com.walpro.autobuilder.adapter.KernelIdentity.scopedId;
 
 /** Captures the initial live tree and imports only proposals with an exact historical manifest. */
 final class LegacyProjectImport {
@@ -75,10 +75,10 @@ final class LegacyProjectImport {
                     new GoalRelationship(parent, goal.id(), GoalEntityMapping.relationshipType(entry))));
         }
 
-        var dir = new LegacyCandidateObserver(files).storageDirectory();
+        var dir = new CandidateRecords(files).storageDirectory();
         var legacyStore = new FileContentStore(dir.resolve("content"));
         var attempts = new LinkedHashMap<ExecutionAttemptId, ExecutionAttempt>();
-        var candidates = new LinkedHashMap<UUID, LegacyCandidateObserver.Observation>();
+        var candidates = new LinkedHashMap<UUID, CandidateRecords.Observation>();
         var proposals = new ArrayList<MutationProposal>();
         var evidence = new ArrayList<Evidence>();
         if (Files.isDirectory(dir)) {
@@ -90,7 +90,7 @@ final class LegacyProjectImport {
             for (var record : records) {
                 if (!record.getFileName().toString().matches("[0-9a-f-]{36}\\.json")) continue;
                 requireRegular(record);
-                var candidate = json.readValue(record.toFile(), LegacyCandidateObserver.Observation.class);
+                var candidate = json.readValue(record.toFile(), CandidateRecords.Observation.class);
                 if (!candidate.project().equals(project)) continue;
                 var goal = GoalEntityMapping.goalId(project, candidate.legacyGoal());
                 goals.putIfAbsent(goal, new Goal(goal, Optional.empty(), GoalEntityMapping.specification(candidate.legacyGoal()),
@@ -116,7 +116,7 @@ final class LegacyProjectImport {
             for (var record : records) {
                 if (!record.getFileName().toString().matches("evaluation-[0-9a-f-]{36}\\.json")) continue;
                 requireRegular(record);
-                var report = json.readValue(record.toFile(), LegacyEvaluationObserver.Observation.class);
+                var report = json.readValue(record.toFile(), EvaluationRecorder.Observation.class);
                 var candidate = candidates.get(report.candidateId());
                 if (candidate == null) continue;
                 try (var bytes = Files.newInputStream(record)) {

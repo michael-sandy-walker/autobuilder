@@ -37,17 +37,17 @@ public final class JournalCandidateFixture {
     private static final String GOAL = "root";
 
     private final FileService files;
-    private final LegacyProjectKernel kernel;
-    private final LegacyCandidateObserver observations;
-    private final LegacyJournalContributors contributors;
+    private final ProjectKernel kernel;
+    private final CandidateRecords observations;
+    private final JournalContributors contributors;
     private final CandidateManifestCapture capture;
     private boolean opened;
 
     private JournalCandidateFixture(FileService files) throws IOException {
         this.files = files;
-        this.kernel = LegacyProjectKernelFixture.legacyKernel(files);
-        this.observations = new LegacyCandidateObserver(files);
-        this.contributors = new LegacyJournalContributors(kernel);
+        this.kernel = ProjectKernelFixture.legacyKernel(files);
+        this.observations = new CandidateRecords(files);
+        this.contributors = new JournalContributors(kernel);
         this.capture = new CandidateManifestCapture(new FileContentStore(observations.storageDirectory().resolve("content")));
     }
 
@@ -56,8 +56,8 @@ public final class JournalCandidateFixture {
     }
 
     /** A merge observer that records into this journal. */
-    public LegacyMergeObserver mergeObserver() {
-        var merges = new LegacyMergeObserver(files, observations, contributors);
+    public MergeRecorder mergeObserver() {
+        var merges = new MergeRecorder(files, observations, contributors);
         return merges;
     }
 
@@ -107,24 +107,24 @@ public final class JournalCandidateFixture {
         var changes = capture.capture(projectId, base, candidate, ActorId.random(), at).orElseThrow();
         // The attempt has its own id: opening the journal imports the test's mutations/ folders as attempts of their
         // own goals; the merge selects by the evaluated cycle, which stays the cycle's name.
-        var observed = new LegacyCandidateObserver.Observation(UUID.randomUUID(), projectId, GOAL, "fixture-" + cycle, at,
+        var observed = new CandidateRecords.Observation(UUID.randomUUID(), projectId, GOAL, "fixture-" + cycle, at,
                 Map.copyOf(base), changes, null);
-        var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), observed.id(), cycle, at,
+        var evaluation = new EvaluationRecorder.Observation(UUID.randomUUID(), observed.id(), cycle, at,
                 new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", cycle),
                 new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING,
                         "accepted candidate", null), List.of(),
-                MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
-                "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
+                MutationAcceptanceState.ACCEPTED, null, new EvaluationRecorder.OriginatingGateObservation(
+                "package-gate", EvaluationRecorder.GateStatus.PASSED, null));
         var report = observations.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");
         observations.writeObservation(report, evaluation);
-        var result = new LegacyJournalAcceptance(kernel, id -> goal()).record(observed, report);
+        var result = new JournalAcceptance(kernel, id -> goal()).record(observed, report);
         if (!(result instanceof SubmissionResult.Committed)) {
             throw new IllegalStateException("The journal did not accept the candidate of " + cycle + ": " + result);
         }
         return new MutationId(observed.id());
     }
 
-    public LegacyProjectKernel kernel() {
+    public ProjectKernel kernel() {
         return kernel;
     }
 

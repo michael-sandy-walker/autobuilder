@@ -89,7 +89,7 @@ class AutobuilderServiceTest {
     private com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
 
     @Mock
-    private com.walpro.autobuilder.adapter.LegacyProjectKernel projectKernel;
+    private com.walpro.autobuilder.adapter.ProjectKernel projectKernel;
 
     @Mock
     private com.walpro.autobuilder.core.persistence.RunEndReportService endReportService;

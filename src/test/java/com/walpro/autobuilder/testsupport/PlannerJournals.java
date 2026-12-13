@@ -2,7 +2,7 @@ package com.walpro.autobuilder.testsupport;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.adapter.KernelProjectJournal;
-import com.walpro.autobuilder.adapter.LegacyProjectKernel;
+import com.walpro.autobuilder.adapter.ProjectKernel;
 import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
 import com.walpro.autobuilder.build.BuildToolProbeProperties;
 import com.walpro.autobuilder.build.FileRoleClassifier;
@@ -66,7 +66,7 @@ public final class PlannerJournals {
         return new GoalLifecycleCommands(new OpeningJournal(kernelFor(files), planner));
     }
 
-    public static LegacyProjectKernel kernelFor(FileService files) {
+    public static ProjectKernel kernelFor(FileService files) {
         FileService kernelFiles = files;
         if (files != null && !Mockito.mockingDetails(files).isMock()) {
             try {
@@ -85,7 +85,7 @@ public final class PlannerJournals {
                 throw new UncheckedIOException(e);
             }
         }
-        return new LegacyProjectKernel(kernelFiles, new FileRoleClassifier(new BuildToolProbeProperties()),
+        return new ProjectKernel(kernelFiles, new FileRoleClassifier(new BuildToolProbeProperties()),
                 new RunIdentityService(kernelFiles, new ObjectMapper()),
                 new ProjectKernelStorage(kernelFiles.getRootDir()));
     }
@@ -110,11 +110,11 @@ public final class PlannerJournals {
 
     /** The project journal, bootstrapped from the planner's root goal the first time it is read or written. */
     private static final class OpeningJournal implements ProjectJournal {
-        private final LegacyProjectKernel kernel;
+        private final ProjectKernel kernel;
         private final KernelProjectJournal journal;
         private final Supplier<GoalPlannerService> planner;
 
-        OpeningJournal(LegacyProjectKernel kernel, Supplier<GoalPlannerService> planner) {
+        OpeningJournal(ProjectKernel kernel, Supplier<GoalPlannerService> planner) {
             this.kernel = kernel;
             this.journal = new KernelProjectJournal(kernel);
             this.planner = planner;

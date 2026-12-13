@@ -121,7 +121,7 @@ public final class ControlLoopScenarioHarness {
                 .with(GoalConsolidationService.class, mock(GoalConsolidationService.class))
                 .with(com.walpro.autobuilder.platform.RunIdentityService.class, mock(com.walpro.autobuilder.platform.RunIdentityService.class))
                 .with(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class, mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class))
-                .with(com.walpro.autobuilder.adapter.LegacyProjectKernel.class, mock(com.walpro.autobuilder.adapter.LegacyProjectKernel.class))
+                .with(com.walpro.autobuilder.adapter.ProjectKernel.class, mock(com.walpro.autobuilder.adapter.ProjectKernel.class))
                 .with(CriteriaVerificationService.class, verifier)
                 .build();
         setField(service, "schedulerEnabled", true);

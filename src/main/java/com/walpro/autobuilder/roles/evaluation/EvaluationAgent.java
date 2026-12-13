@@ -10,12 +10,12 @@ import com.walpro.autobuilder.run.analysis.NegotiationResult;
 import com.walpro.autobuilder.analysis.problem.ProblemDetector;
 import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.run.evolution.FileMutation;
-import com.walpro.autobuilder.adapter.LegacyCandidateObserver;
-import com.walpro.autobuilder.adapter.LegacyEvaluationObserver;
-import com.walpro.autobuilder.adapter.LegacyEvaluationObserver.BootMeasurement;
+import com.walpro.autobuilder.adapter.CandidateRecords;
+import com.walpro.autobuilder.adapter.EvaluationRecorder;
+import com.walpro.autobuilder.adapter.EvaluationRecorder.BootMeasurement;
 import com.walpro.autobuilder.build.FileRoleClassifier;
-import com.walpro.autobuilder.adapter.LegacyEvaluationObserver.GateStatus;
-import com.walpro.autobuilder.adapter.LegacyEvaluationObserver.OriginatingGateObservation;
+import com.walpro.autobuilder.adapter.EvaluationRecorder.GateStatus;
+import com.walpro.autobuilder.adapter.EvaluationRecorder.OriginatingGateObservation;
 import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.build.CompileProbeService;
@@ -93,7 +93,7 @@ public class EvaluationAgent implements ExecutionAgent {
     /** T1-EC: compile the tentative merge before the LLM call; rollback on LLM rejection. */
     private final CompileProbeService compileProbeService;
     /** T4-MG, T4-MN: records the evaluation with its evidence; the project journal's answer is the verdict. */
-    private final LegacyEvaluationObserver kernelEvaluationObserver;
+    private final EvaluationRecorder kernelEvaluationObserver;
 
     /** T5-H: optional behaviour trace logger. */
     @Setter
@@ -340,7 +340,7 @@ public class EvaluationAgent implements ExecutionAgent {
         // LLM is a remote API call — cheap-before-expensive. On COMPILE_ERROR we short-circuit to
         // REJECTED without paying for an LLM call.
         CompileProbeService.ProbeResult probeResult = null;
-        LegacyCandidateObserver.Observation kernelCandidate = null;
+        CandidateRecords.Observation kernelCandidate = null;
         if (!fingerprintUnchanged) {
             kernelCandidate = kernelEvaluationObserver.beforeProbe(context).orElse(null);
             probeResult = compileProbeService.probeInWorkspace(context, workspace, true);
@@ -700,7 +700,7 @@ public class EvaluationAgent implements ExecutionAgent {
      */
     private EvaluationOutcome decide(CycleContextData context, CompileProbeWorkspace workspace,
                                      CompileProbeService.ProbeResult probeResult,
-                                     LegacyCandidateObserver.Observation candidate, EvaluationOutcome evaluatorWritten,
+                                     CandidateRecords.Observation candidate, EvaluationOutcome evaluatorWritten,
                                      NegotiationResult negotiation, EvaluationOutcome proposal,
                                      TestProgress testProgress, OriginatingGateCheck originatingGate) {
         var journal = kernelEvaluationObserver.recordDecision(candidate,
@@ -862,7 +862,7 @@ public class EvaluationAgent implements ExecutionAgent {
 
     private OriginatingGateCheck applyOriginatingGateCheck(CycleContextData context,
             NegotiationResult negotiationResult, EvaluationOutcome outcome, CompileProbeWorkspace workspace,
-            LegacyCandidateObserver.Observation candidate) {
+            CandidateRecords.Observation candidate) {
         var unchanged = new OriginatingGateCheck(outcome, null);
         if (outcome == null || outcome.mutationState() != MutationAcceptanceState.REJECTED) {
             return unchanged;

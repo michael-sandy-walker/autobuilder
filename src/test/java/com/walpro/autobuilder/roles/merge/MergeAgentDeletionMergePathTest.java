@@ -7,8 +7,8 @@ import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.build.CompileProbeService;
 import com.walpro.autobuilder.build.PackageFragmentationCheck;
 import com.walpro.autobuilder.build.inject.CompileFixInjector;
-import com.walpro.autobuilder.adapter.LegacyCandidateObserver;
-import com.walpro.autobuilder.adapter.LegacyMergeObserver;
+import com.walpro.autobuilder.adapter.CandidateRecords;
+import com.walpro.autobuilder.adapter.MergeRecorder;
 import com.walpro.autobuilder.persistence.FileContentStore;
 import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.util.HashingUtils;
@@ -356,7 +356,7 @@ class MergeAgentDeletionMergePathTest {
             assertThat(files.readFile("output/" + STORE_PATH)).isEqualTo(synthesis);
             assertThat(tempDir.resolve("output/" + REPO_PATH)).doesNotExist();
             verify(processor).recordMerge(eq(STORE_PATH), eq("cycle-current"), any());
-            var verified = readMergeRecord("merge-verified-", LegacyMergeObserver.VerifiedInputs.class);
+            var verified = readMergeRecord("merge-verified-", MergeRecorder.VerifiedInputs.class);
             assertThat(verified.build().result()).isEqualTo(BuildResult.COMPILE_OK);
             assertThat(verified.inputs()).containsEntry(STORE_PATH, HashingUtils.hashSha256(synthesis)).doesNotContainKey(REPO_PATH);
         } else {
@@ -373,7 +373,7 @@ class MergeAgentDeletionMergePathTest {
     }
 
     private void assertManifest(String deferred, String current, String synthesized) throws IOException {
-        var manifest = readMergeRecord("merge-manifest-", LegacyMergeObserver.Manifest.class);
+        var manifest = readMergeRecord("merge-manifest-", MergeRecorder.Manifest.class);
         assertThat(manifest.baseline()).containsKeys(REPO_PATH, "settings.txt");
         assertThat(manifest.synthesized()).containsEntry(STORE_PATH, HashingUtils.hashSha256(synthesized))
                 .containsEntry("settings.txt", HashingUtils.hashSha256("project setting")).doesNotContainKey(REPO_PATH);
@@ -454,7 +454,7 @@ class MergeAgentDeletionMergePathTest {
         verify(processor, never()).synthesize(any(), any(), anyList(), anyBoolean(), any());
         assertThat(tempDir.resolve("output").resolve(REPO_PATH)).doesNotExist();
         assertThat(collector.hasAnyVariant(context)).isFalse();
-        var manifest = readMergeRecord("merge-manifest-", LegacyMergeObserver.Manifest.class);
+        var manifest = readMergeRecord("merge-manifest-", MergeRecorder.Manifest.class);
         assertThat(manifest.contributions()).containsOnlyKeys(origin);
         assertThat(manifest.contributions().get(origin).writes()).isEmpty();
         assertThat(manifest.contributions().get(origin).deletions()).containsExactly(REPO_PATH);

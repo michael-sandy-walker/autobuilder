@@ -5,8 +5,8 @@ import com.walpro.autobuilder.port.BuildTool;
 import com.walpro.autobuilder.adapter.KernelArtifactPublisher;
 import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.run.merge.FileVariant;
-import com.walpro.autobuilder.adapter.LegacyJournalContributors;
-import com.walpro.autobuilder.adapter.LegacyMergeObserver;
+import com.walpro.autobuilder.adapter.JournalContributors;
+import com.walpro.autobuilder.adapter.MergeRecorder;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.build.BuildErrorClassifier;
 import com.walpro.autobuilder.build.BuildErrorClassifierAgent;
@@ -125,7 +125,7 @@ public class MergeAgent implements ExecutionAgent {
     private TestRunGate testRunGate;
 
     @Autowired
-    private LegacyMergeObserver kernelMergeObserver;
+    private MergeRecorder kernelMergeObserver;
 
     @Autowired
     private KernelArtifactPublisher kernelPublisher;
@@ -206,7 +206,7 @@ public class MergeAgent implements ExecutionAgent {
 
     private CycleContextData merge(CycleContextData context, Set<String> allPaths,
                                    Set<String> deletionOnly, StagedMergeAttempt staged,
-                                   Map<String, LegacyJournalContributors.Pending> journalSelection) throws IOException {
+                                   Map<String, JournalContributors.Pending> journalSelection) throws IOException {
         var workspace = staged.workspace;
         String outputPath = context.outputPath();
         String mergeTree = workspace.directory().toString();
@@ -367,8 +367,8 @@ public class MergeAgent implements ExecutionAgent {
         // T1-DX: track whether this cycle was rolled back so the trailer skips
         // marking the cycle merged + clears state instead of reporting phantom progress.
         boolean rolledBackThisCycle = false;
-        LegacyMergeObserver.Staged kernelStaged = null;
-        LegacyMergeObserver.Repaired kernelRepaired = null;
+        MergeRecorder.Staged kernelStaged = null;
+        MergeRecorder.Repaired kernelRepaired = null;
         boolean hasStagedEdits = !successfullyMergedPaths.isEmpty() || !deletedInMerge.isEmpty();
         kernelStaged = kernelMergeObserver.staged(context.withOutputPath(mergeTree), originalContents, newlyAddedPaths,
                 successfullyMergedPaths, deletedInMerge, contributingCyclesAccumulated, true).orElse(null);
@@ -386,7 +386,7 @@ public class MergeAgent implements ExecutionAgent {
                 log.info("Leaving staged merge {} pending without matching journal verdicts", cycleId);
                 return context.withMerged(false).revokeWindow("merge");
             }
-            LegacyMergeObserver.Manifest stagedManifest = recorded.manifest();
+            MergeRecorder.Manifest stagedManifest = recorded.manifest();
             // T1-DW: capture previous outcome BEFORE overwriting — rollback condition needs it.
             BuildOutcome previousBuildOutcome = context.buildOutcome();
             BuildOutcome buildOutcome = buildExecutor.executeIn(mergeTree, cycleId, null);
@@ -558,16 +558,16 @@ public class MergeAgent implements ExecutionAgent {
     }
 
     private static Set<MutationId> selectedMutations(
-            Set<String> cycles, Map<String, LegacyJournalContributors.Pending> selection) {
+            Set<String> cycles, Map<String, JournalContributors.Pending> selection) {
         return cycles.stream().map(selection::get).filter(Objects::nonNull)
-                .map(LegacyJournalContributors.Pending::mutation).collect(Collectors.toSet());
+                .map(JournalContributors.Pending::mutation).collect(Collectors.toSet());
     }
 
-    private record VerifiedRepair(StructuralTreeRepair.StagedRepairs repairs, LegacyMergeObserver.Repaired recorded,
+    private record VerifiedRepair(StructuralTreeRepair.StagedRepairs repairs, MergeRecorder.Repaired recorded,
                                   Map<String, String> inputs, BuildOutcome build) {}
 
     private VerifiedRepair verifyRepair(StagedMergeAttempt staged, CycleContextData synthesis,
-                                        LegacyMergeObserver.Staged observation, Map<String, String> synthesisInputs)
+                                        MergeRecorder.Staged observation, Map<String, String> synthesisInputs)
             throws IOException {
         String cycleId = synthesis.cycleName();
         try {
@@ -615,8 +615,8 @@ public class MergeAgent implements ExecutionAgent {
     }
 
     private void publishStaged(StagedMergeAttempt staged, String outputPath, MergeRollbackPoint rollbackPoint,
-                               VerifiedTree tree, LegacyMergeObserver.Staged observation,
-                               LegacyMergeObserver.Manifest manifest) throws IOException {
+                               VerifiedTree tree, MergeRecorder.Staged observation,
+                               MergeRecorder.Manifest manifest) throws IOException {
         staged.publicationStarted = true;
         try {
             kernelPublisher.publishMerge(fileService.resolveSecurePath(outputPath), tree, observation, manifest);
@@ -755,7 +755,7 @@ public class MergeAgent implements ExecutionAgent {
     private Set<String> applyDeletions(Set<String> contributingCycles, String outputPath,
                                        Map<String, String> originalContents,
                                        Map<String, Set<String>> contributingDeletions,
-                                       Map<String, LegacyJournalContributors.Pending> journalSelection)
+                                       Map<String, JournalContributors.Pending> journalSelection)
             throws IOException {
         Map<String, Set<String>> asked = deletionsAsked(contributingCycles, journalSelection);
         Set<String> deleted = new LinkedHashSet<>();
@@ -787,7 +787,7 @@ public class MergeAgent implements ExecutionAgent {
      * the journal's proposals.
      */
     private Map<String, Set<String>> deletionsAsked(Set<String> contributingCycles,
-                                                    Map<String, LegacyJournalContributors.Pending> journalSelection)
+                                                    Map<String, JournalContributors.Pending> journalSelection)
             throws IOException {
         Map<String, Set<String>> asked = new LinkedHashMap<>();
         for (String cycle : contributingCycles) {

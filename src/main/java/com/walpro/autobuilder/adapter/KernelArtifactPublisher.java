@@ -88,7 +88,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import static com.walpro.autobuilder.adapter.LegacyKernelIdentity.scopedId;
+import static com.walpro.autobuilder.adapter.KernelIdentity.scopedId;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import com.walpro.autobuilder.run.build.VerifiedTree;
@@ -103,23 +103,23 @@ public final class KernelArtifactPublisher implements com.walpro.autobuilder.bui
     private static final CapabilityReference VERIFIER = new CapabilityReference(
             new CapabilityId("autobuilder", "artifact-publication-verifier"), new CapabilityVersion("1"));
 
-    private final LegacyProjectKernel project;
+    private final ProjectKernel project;
     private final FileService files;
     private final FileRoleClassifier roles;
-    private final LegacyJournalContributors contributors;
+    private final JournalContributors contributors;
     private final Clock clock = Clock.systemUTC();
     private final com.fasterxml.jackson.databind.ObjectMapper json = KernelPersistenceJson.createMapper();
 
-    public KernelArtifactPublisher(LegacyProjectKernel project, FileService files, FileRoleClassifier roles,
-                                   LegacyJournalContributors contributors) {
+    public KernelArtifactPublisher(ProjectKernel project, FileService files, FileRoleClassifier roles,
+                                   JournalContributors contributors) {
         this.project = project;
         this.files = files;
         this.roles = roles;
         this.contributors = contributors;
     }
 
-    public void publishMerge(Path output, VerifiedTree tree, LegacyMergeObserver.Staged staged,
-                             LegacyMergeObserver.Manifest manifest) throws IOException {
+    public void publishMerge(Path output, VerifiedTree tree, MergeRecorder.Staged staged,
+                             MergeRecorder.Manifest manifest) throws IOException {
         var journal = project.journal();
         journal.withWriteLock(() -> {
             var transaction = new Transaction(journal, output);
@@ -128,7 +128,7 @@ public final class KernelArtifactPublisher implements com.walpro.autobuilder.bui
                     || witness.matched().isEmpty() || !manifest.baseline().equals(tree.baseline())) {
                 throw new IOException("Staged merge lacks a complete accepted contributor witness");
             }
-            var accepted = witness.matched().values().stream().map(LegacyJournalContributors.AcceptedContribution::mutation)
+            var accepted = witness.matched().values().stream().map(JournalContributors.AcceptedContribution::mutation)
                     .collect(Collectors.toUnmodifiableSet());
             transaction.publish(new IntegrationId(staged.id()), tree, accepted);
             return null;
@@ -312,7 +312,7 @@ public final class KernelArtifactPublisher implements com.walpro.autobuilder.bui
             }
         }
 
-        private StagedBuild capture(VerifiedTree tree, LegacyJournalView view) throws IOException {
+        private StagedBuild capture(VerifiedTree tree, JournalView view) throws IOException {
             requireInputs(tree.baseline());
             var revisions = view.publishedRevisions();
             var known = new HashMap<String, String>();

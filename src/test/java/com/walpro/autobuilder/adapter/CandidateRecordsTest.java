@@ -20,7 +20,7 @@ import java.util.List;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
-class LegacyCandidateObserverTest {
+class CandidateRecordsTest {
     @TempDir
     Path project;
 
@@ -78,8 +78,8 @@ class LegacyCandidateObserverTest {
                 .isEmpty();
     }
 
-    private LegacyCandidateObserver observer() {
-        return new LegacyCandidateObserver(new FileService(project.toString(), new ObjectMapper()));
+    private CandidateRecords observer() {
+        return new CandidateRecords(new FileService(project.toString(), new ObjectMapper()));
     }
 
     private void write(String path, String content) throws Exception {

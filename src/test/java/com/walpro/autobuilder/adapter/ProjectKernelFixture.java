@@ -6,15 +6,15 @@ import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.persistence.ProjectKernelStorage;
 
-final class LegacyProjectKernelFixture {
-    private LegacyProjectKernelFixture() {}
+final class ProjectKernelFixture {
+    private ProjectKernelFixture() {}
 
-    static LegacyProjectKernel legacyKernel(FileService files) {
+    static ProjectKernel legacyKernel(FileService files) {
         return legacyKernel(files, new FileRoleClassifier(new BuildToolProbeProperties()),
-                LegacyKernelIdentity.identityOf(files));
+                KernelIdentity.identityOf(files));
     }
 
-    static LegacyProjectKernel legacyKernel(FileService files, FileRoleClassifier roles, RunIdentityService identity) {
-        return new LegacyProjectKernel(files, roles, identity, new ProjectKernelStorage(files.getRootDir()));
+    static ProjectKernel legacyKernel(FileService files, FileRoleClassifier roles, RunIdentityService identity) {
+        return new ProjectKernel(files, roles, identity, new ProjectKernelStorage(files.getRootDir()));
     }
 }

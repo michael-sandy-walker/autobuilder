@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.build;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.adapter.LegacyCandidateObserver;
-import com.walpro.autobuilder.adapter.LegacyMergeObserver;
+import com.walpro.autobuilder.adapter.CandidateRecords;
+import com.walpro.autobuilder.adapter.MergeRecorder;
 import com.walpro.autobuilder.platform.FileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ class StagedTestRepairsTest {
         var props = new BuildToolProbeProperties();
         props.setOutputDirectories(Map.of("maven", List.of("target")));
         staged = new StagedTestTree(files, new FileRoleClassifier(props),
-                new LegacyMergeObserver(files, new LegacyCandidateObserver(files), new com.walpro.autobuilder.adapter.LegacyJournalContributors(com.walpro.autobuilder.testsupport.PlannerJournals.kernelFor(files))));
+                new MergeRecorder(files, new CandidateRecords(files), new com.walpro.autobuilder.adapter.JournalContributors(com.walpro.autobuilder.testsupport.PlannerJournals.kernelFor(files))));
         org.springframework.test.util.ReflectionTestUtils.setField(staged, "kernelPublisher",
                 com.walpro.autobuilder.adapter.JournaledPublisherFixture.openOn(files));
     }

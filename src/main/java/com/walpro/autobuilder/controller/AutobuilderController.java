@@ -23,7 +23,7 @@ public class AutobuilderController {
 
     private final AutobuilderService autobuilderService;
     private final com.walpro.autobuilder.client.LlmUsageTracker llmUsageTracker;
-    private final com.walpro.autobuilder.adapter.LegacyProjectKernel projectKernel;
+    private final com.walpro.autobuilder.adapter.ProjectKernel projectKernel;
     private final com.walpro.autobuilder.platform.RunIdentityService runIdentityService;
     private final com.walpro.autobuilder.core.checkpoint.RewindService rewindService;
     private final com.walpro.autobuilder.core.checkpoint.CheckpointService checkpointService;

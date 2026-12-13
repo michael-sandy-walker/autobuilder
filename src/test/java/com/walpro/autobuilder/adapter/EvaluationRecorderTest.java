@@ -33,11 +33,11 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class LegacyEvaluationObserverTest {
+class EvaluationRecorderTest {
     @TempDir
     Path project;
 
-    private LegacyEvaluationObserver observer;
+    private EvaluationRecorder observer;
     private CycleContextData context;
     private final EvaluationOutcome model = new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED,
             GoalProgressState.NOT_EVALUATED, "model opinion", null);
@@ -50,9 +50,9 @@ class LegacyEvaluationObserverTest {
         Files.writeString(project.resolve("output/file.txt"), "before");
         Files.writeString(project.resolve("mutations/cycle-1/file.txt"), "after");
         var files = new FileService(project.toString(), new ObjectMapper());
-        var candidates = new LegacyCandidateObserver(files);
-        observer = new LegacyEvaluationObserver(files, candidates,
-                new LegacyJournalAcceptance(LegacyProjectKernelFixture.legacyKernel(files), id -> null));
+        var candidates = new CandidateRecords(files);
+        observer = new EvaluationRecorder(files, candidates,
+                new JournalAcceptance(ProjectKernelFixture.legacyKernel(files), id -> null));
 
         context = CycleContextData.builder()
                 .cycleName("cycle-1")
@@ -74,7 +74,7 @@ class LegacyEvaluationObserverTest {
                 MutationAcceptanceState.REJECTED, null).orElseThrow();
         var report = KernelPersistenceJson.createMapper().readValue(
                 project.resolve("meta/kernel-shadow/evaluation-" + id + ".json").toFile(),
-                LegacyEvaluationObserver.Observation.class
+                EvaluationRecorder.Observation.class
         );
         assertThat(report.candidateId()).isEqualTo(candidate.id());
         assertThat(report.build()).isEqualTo(build);
@@ -176,7 +176,7 @@ class LegacyEvaluationObserverTest {
                 MutationAcceptanceState.ACCEPTED, null).orElseThrow();
         var report = KernelPersistenceJson.createMapper().readValue(
                 project.resolve("meta/kernel-shadow/evaluation-" + evaluationId + ".json").toFile(),
-                LegacyEvaluationObserver.Observation.class);
+                EvaluationRecorder.Observation.class);
         assertThat(report.candidateId()).isEqualTo(derived.id());
 
         Files.writeString(project.resolve("output/helper.txt"), "changed after build");
@@ -246,17 +246,17 @@ class LegacyEvaluationObserverTest {
             var coverage = files.filter(path -> path.getFileName().toString().startsWith("coverage-"))
                     .findFirst().orElseThrow();
             var row = KernelPersistenceJson.createMapper().readValue(
-                    coverage.toFile(), LegacyEvaluationObserver.Coverage.class);
+                    coverage.toFile(), EvaluationRecorder.Coverage.class);
             assertThat(row.cycle()).isEqualTo(context.cycleName());
             assertThat(row.originalCandidateId()).isEqualTo(context.kernelCandidateObservationId());
             assertThat(row.evaluationId()).isNull();
-            assertThat(row.reason()).isEqualTo(LegacyEvaluationObserver.CoverageReason.CANDIDATE_UNMATCHED);
+            assertThat(row.reason()).isEqualTo(EvaluationRecorder.CoverageReason.CANDIDATE_UNMATCHED);
         }
     }
 
     @ParameterizedTest
-    @EnumSource(LegacyEvaluationObserver.GateStatus.class)
-    void packageObservationIsRetainedWithoutOverridingRejection(LegacyEvaluationObserver.GateStatus status) throws Exception {
+    @EnumSource(EvaluationRecorder.GateStatus.class)
+    void packageObservationIsRetainedWithoutOverridingRejection(EvaluationRecorder.GateStatus status) throws Exception {
         org.springframework.test.util.ReflectionTestUtils.setField(observer, "gateFileRoles",
                 new com.walpro.autobuilder.build.FileRoleClassifier(
                         new com.walpro.autobuilder.build.BuildToolProbeProperties()));
@@ -266,7 +266,7 @@ class LegacyEvaluationObserverTest {
         assertThat(observer.matchesStagedCandidate(candidate, context)).isTrue();
         var rejected = new EvaluationOutcome(0.35, MutationAcceptanceState.REJECTED,
                 GoalProgressState.NOT_EVALUATED, "model opinion", null);
-        var gate = new LegacyEvaluationObserver.OriginatingGateObservation("package-gate", status, null,
+        var gate = new EvaluationRecorder.OriginatingGateObservation("package-gate", status, null,
                 Map.of("file.txt", com.walpro.autobuilder.util.HashingUtils.hashSha256("after")), null, null);
         observer.recordDecision(candidate, context, stagedProbe(), rejected, List.of(),
                 MutationAcceptanceState.REJECTED, null, gate);
@@ -275,21 +275,21 @@ class LegacyEvaluationObserverTest {
             var report = files.filter(path -> path.getFileName().toString().startsWith("evaluation-"))
                     .findFirst().orElseThrow();
             var mapper = KernelPersistenceJson.createMapper();
-            var evidence = mapper.readValue(report.toFile(), LegacyEvaluationObserver.Observation.class);
+            var evidence = mapper.readValue(report.toFile(), EvaluationRecorder.Observation.class);
             assertThat(evidence.originatingGate()).isEqualTo(gate);
             assertThat(journalRule(candidate, evidence.id())).isNotEmpty();
         }
     }
 
     /**
-     * The acceptance rule the project journal applies to a recorded evaluation ({@link LegacyJournalAcceptance}); no
+     * The acceptance rule the project journal applies to a recorded evaluation ({@link JournalAcceptance}); no
      * violations means the journal accepts.
      */
-    private List<Violation> journalRule(LegacyCandidateObserver.Observation candidate, java.util.UUID evaluationId)
+    private List<Violation> journalRule(CandidateRecords.Observation candidate, java.util.UUID evaluationId)
             throws Exception {
         var evaluation = KernelPersistenceJson.createMapper().readValue(
                 project.resolve("meta/kernel-shadow/evaluation-" + evaluationId + ".json").toFile(),
-                LegacyEvaluationObserver.Observation.class);
+                EvaluationRecorder.Observation.class);
         var evidence = EvidenceId.random();
         return LegacyMutationEvidence.evaluate(candidate, evaluation, evidence, Set.of(evidence));
     }
@@ -303,11 +303,11 @@ class LegacyEvaluationObserverTest {
         var archive = Path.of("docs/kernel-evidence/2026-12-03/packaging-override");
         var mapper = KernelPersistenceJson.createMapper();
         var report = archive.resolve("evaluation-85a6bba8-829f-4058-ace7-65c84579d19f.json");
-        var evaluation = mapper.readValue(report.toFile(), LegacyEvaluationObserver.Observation.class);
+        var evaluation = mapper.readValue(report.toFile(), EvaluationRecorder.Observation.class);
         var candidate = mapper.readValue(archive.resolve(evaluation.candidateId() + ".json").toFile(),
-                LegacyCandidateObserver.Observation.class);
+                CandidateRecords.Observation.class);
         assertThat(evaluation.modelOutcome().mutationState()).isEqualTo(MutationAcceptanceState.REJECTED);
-        assertThat(evaluation.originatingGate().status()).isEqualTo(LegacyEvaluationObserver.GateStatus.PASSED);
+        assertThat(evaluation.originatingGate().status()).isEqualTo(EvaluationRecorder.GateStatus.PASSED);
 
         var evidence = EvidenceId.random();
         assertThat(LegacyMutationEvidence.evaluate(candidate, evaluation, evidence, Set.of(evidence))).isNotEmpty();

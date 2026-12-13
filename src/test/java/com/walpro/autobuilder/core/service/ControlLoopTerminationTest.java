@@ -66,7 +66,7 @@ class ControlLoopTerminationTest {
                 .with(com.walpro.autobuilder.goal.GoalConsolidationService.class, goalConsolidationService)
                 .with(com.walpro.autobuilder.platform.RunIdentityService.class, org.mockito.Mockito.mock(com.walpro.autobuilder.platform.RunIdentityService.class))
                 .with(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class, org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class))
-                .with(com.walpro.autobuilder.adapter.LegacyProjectKernel.class, org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.LegacyProjectKernel.class)))
+                .with(com.walpro.autobuilder.adapter.ProjectKernel.class, org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.ProjectKernel.class)))
                 .build();
         // The convergence brake is a pass-through unless a test exercises it explicitly.
         lenient().when(rootConvergenceTracker.track(any()))
@@ -200,11 +200,11 @@ class ControlLoopTerminationTest {
     void cycleBoundary_opensTheOptInJournalFromTheLiveRootOnce(@org.junit.jupiter.api.io.TempDir java.nio.file.Path project)
             throws Exception {
         var files = new FileService(project.toString(), new com.fasterxml.jackson.databind.ObjectMapper());
-        var kernel = new com.walpro.autobuilder.adapter.LegacyProjectKernel(files,
+        var kernel = new com.walpro.autobuilder.adapter.ProjectKernel(files,
                 new com.walpro.autobuilder.build.FileRoleClassifier(new com.walpro.autobuilder.build.BuildToolProbeProperties()),
                 new com.walpro.autobuilder.platform.RunIdentityService(files, new com.fasterxml.jackson.databind.ObjectMapper()),
                 new com.walpro.autobuilder.persistence.ProjectKernelStorage(project));
-        AutobuilderService service = newService(b -> b.with(com.walpro.autobuilder.adapter.LegacyProjectKernel.class, kernel));
+        AutobuilderService service = newService(b -> b.with(com.walpro.autobuilder.adapter.ProjectKernel.class, kernel));
         var root = new com.walpro.autobuilder.run.goal.GoalEntity("goal-root", "Root goal", "system",
                 com.walpro.autobuilder.run.goal.GoalType.GOAL, null);
         when(goalPlannerService.getRootGoal()).thenReturn(root);

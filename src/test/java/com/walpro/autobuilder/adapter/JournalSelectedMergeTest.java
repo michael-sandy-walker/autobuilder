@@ -50,7 +50,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import static com.walpro.autobuilder.adapter.LegacyProjectKernelFixture.legacyKernel;
+import static com.walpro.autobuilder.adapter.ProjectKernelFixture.legacyKernel;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -86,15 +86,15 @@ class JournalSelectedMergeTest {
     }
 
     private void assertRetiredAfterFailedAttempts(Fixture fixture) throws Exception {
-        for (int attempt = 1; attempt <= LegacyJournalContributors.MERGE_ATTEMPTS; attempt++) {
+        for (int attempt = 1; attempt <= JournalContributors.MERGE_ATTEMPTS; attempt++) {
             assertThat(fixture.collector().hasAnyVariant(context("merge-" + attempt))).isTrue();
             assertThat(fixture.agent().mergeCompletedBranch(context("merge-" + attempt)).merged()).isFalse();
             var status = fixture.kernel().view().state().mutations().get(fixture.mutation()).status();
-            assertThat(status).isEqualTo(attempt < LegacyJournalContributors.MERGE_ATTEMPTS
+            assertThat(status).isEqualTo(attempt < JournalContributors.MERGE_ATTEMPTS
                     ? MutationStatus.ACCEPTED : MutationStatus.REJECTED);
         }
         assertThat(fixture.kernel().view().deferrals()).containsEntry(fixture.mutation(),
-                LegacyJournalContributors.MERGE_ATTEMPTS - 1);
+                JournalContributors.MERGE_ATTEMPTS - 1);
         assertThat(fixture.collector().hasAnyVariant(context("merge-after"))).isFalse();
         assertThat(project.resolve("output/Ledger.txt")).hasContent("baseline");
     }
@@ -118,7 +118,7 @@ class JournalSelectedMergeTest {
     void fencedMergeVerifiesTheAcceptedMutationInTheSameCycle() throws Exception {
         var fixture = fixture(BuildResult.COMPILE_OK);
         var publisher = new KernelArtifactPublisher(fixture.kernel(), fixture.files(), TestBuildToolRegistry.classifier(),
-                new LegacyJournalContributors(fixture.kernel()));
+                new JournalContributors(fixture.kernel()));
         ReflectionTestUtils.setField(fixture.agent(), "kernelPublisher", publisher);
 
         assertThat(fixture.agent().mergeCompletedBranch(context("merge-1")).merged()).isTrue();
@@ -187,7 +187,7 @@ class JournalSelectedMergeTest {
         var kernel = legacyKernel(files);
         kernel.open("root", "Objective", List.of(new GoalEntity("root", "Objective", "system", GoalType.GOAL, null)));
 
-        var observations = new LegacyCandidateObserver(files);
+        var observations = new CandidateRecords(files);
         var capture = new CandidateManifestCapture(new FileContentStore(observations.storageDirectory().resolve("content")));
         var projectId = observations.projectId();
         var at = Instant.now();
@@ -195,20 +195,20 @@ class JournalSelectedMergeTest {
                 "baseline".getBytes(StandardCharsets.UTF_8), ActorId.random(), at));
         var changes = capture.capture(projectId, base, Map.of(path, "candidate".getBytes(StandardCharsets.UTF_8)),
                 ActorId.random(), at).orElseThrow();
-        var candidate = new LegacyCandidateObserver.Observation(UUID.randomUUID(), projectId, "root", "cycle", at,
+        var candidate = new CandidateRecords.Observation(UUID.randomUUID(), projectId, "root", "cycle", at,
                 base, changes, null);
-        var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), candidate.id(), "cycle", at,
+        var evaluation = new EvaluationRecorder.Observation(UUID.randomUUID(), candidate.id(), "cycle", at,
                 new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle"),
                 new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "accepted candidate", null), List.of(),
-                MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
-                "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
+                MutationAcceptanceState.ACCEPTED, null, new EvaluationRecorder.OriginatingGateObservation(
+                "package-gate", EvaluationRecorder.GateStatus.PASSED, null));
         var report = observations.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");
         observations.writeObservation(report, evaluation);
-        assertThat(new LegacyJournalAcceptance(kernel, id -> new GoalEntity("root", "Objective", "system", GoalType.GOAL, null))
+        assertThat(new JournalAcceptance(kernel, id -> new GoalEntity("root", "Objective", "system", GoalType.GOAL, null))
                 .record(candidate, report)).isInstanceOf(SubmissionResult.Committed.class);
 
-        var contributors = new LegacyJournalContributors(kernel);
-        var merges = new LegacyMergeObserver(files, observations, contributors);
+        var contributors = new JournalContributors(kernel);
+        var merges = new MergeRecorder(files, observations, contributors);
 
         var snapshots = new MutationSnapshotService(files, mapper);
         var classifier = TestBuildToolRegistry.classifier();
@@ -236,6 +236,6 @@ class JournalSelectedMergeTest {
         return new Fixture(kernel, collector, agent, processor, goals, files, new MutationId(candidate.id()));
     }
 
-    private record Fixture(LegacyProjectKernel kernel, FileVariantCollector collector, MergeAgent agent, MergeProcessor processor,
+    private record Fixture(ProjectKernel kernel, FileVariantCollector collector, MergeAgent agent, MergeProcessor processor,
                            GoalPlannerService goals, FileService files, MutationId mutation) {}
 }

@@ -4,8 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
-import com.walpro.autobuilder.adapter.LegacyCandidateObserver;
-import com.walpro.autobuilder.adapter.LegacyEvaluationObserver;
+import com.walpro.autobuilder.adapter.CandidateRecords;
+import com.walpro.autobuilder.adapter.EvaluationRecorder;
 import com.walpro.autobuilder.adapter.RecordedCandidates;
 import com.walpro.autobuilder.run.build.BuildErrorKind;
 import com.walpro.autobuilder.build.inject.CompileFixInjector;
@@ -123,9 +123,9 @@ class CompileProbeServiceTest {
 
     @Test
     void firstFailedBuildCarriesAnExactInputWitness_andLeavesTheProjectUnwritten() throws IOException {
-        var candidates = new LegacyCandidateObserver(fileService);
-        var observer = new LegacyEvaluationObserver(fileService, candidates,
-                new com.walpro.autobuilder.adapter.LegacyJournalAcceptance(
+        var candidates = new CandidateRecords(fileService);
+        var observer = new EvaluationRecorder(fileService, candidates,
+                new com.walpro.autobuilder.adapter.JournalAcceptance(
                         com.walpro.autobuilder.testsupport.PlannerJournals.kernelFor(fileService), id -> null));
         ReflectionTestUtils.setField(probe, "kernelEvaluationObserver", observer);
         fileService.writeFile("mutations/cycle-current/" + MEMBER_CONTROLLER, LLM_CONTENT);

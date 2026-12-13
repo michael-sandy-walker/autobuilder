@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import static com.walpro.autobuilder.adapter.LegacyKernelIdentity.scopedId;
+import static com.walpro.autobuilder.adapter.KernelIdentity.scopedId;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** The project's file journal as the goal use cases see it, with the goal actor provisioned on first use. */
@@ -39,9 +39,9 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public final class KernelProjectJournal implements ProjectJournal {
     private static final Permission DEFINE = new Permission("autobuilder", "define-project-goal");
 
-    private final LegacyProjectKernel project;
+    private final ProjectKernel project;
 
-    public KernelProjectJournal(LegacyProjectKernel project) {
+    public KernelProjectJournal(ProjectKernel project) {
         this.project = project;
     }
 

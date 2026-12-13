@@ -75,7 +75,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
-import static com.walpro.autobuilder.adapter.LegacyProjectKernelFixture.legacyKernel;
+import static com.walpro.autobuilder.adapter.ProjectKernelFixture.legacyKernel;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -97,7 +97,7 @@ class JournalCandidateCapabilitiesTest {
         var root = new GoalEntity("root", "Maintain a ledger", "system", GoalType.GOAL, null);
         var kernel = legacyKernel(files);
         kernel.open(root.getId(), root.getDescription(), List.of(root));
-        var observations = new LegacyCandidateObserver(files);
+        var observations = new CandidateRecords(files);
         ReflectionTestUtils.setField(observations, "projectKernel", kernel);
         var provider = new Writer(new ContractVersion(contractVersion));
         var reference = provider.descriptor().reference();
@@ -154,30 +154,30 @@ class JournalCandidateCapabilitiesTest {
         var candidate = observations.load(id).orElseThrow();
         assertThat(observations.inspect(result, id, candidate.capturedAt())).contains(candidate);
 
-        var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), id, "cycle-approved", Instant.now(),
+        var evaluation = new EvaluationRecorder.Observation(UUID.randomUUID(), id, "cycle-approved", Instant.now(),
                 new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle-approved"),
                 new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "accepted candidate", null), List.of(),
-                MutationAcceptanceState.ACCEPTED, null, new LegacyEvaluationObserver.OriginatingGateObservation(
-                "package-gate", LegacyEvaluationObserver.GateStatus.PASSED, null));
+                MutationAcceptanceState.ACCEPTED, null, new EvaluationRecorder.OriginatingGateObservation(
+                "package-gate", EvaluationRecorder.GateStatus.PASSED, null));
         var evaluationPath = observations.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");
         observations.writeObservation(evaluationPath, evaluation);
-        assertThat(new LegacyJournalAcceptance(kernel, idOfGoal -> root).record(candidate, evaluationPath))
+        assertThat(new JournalAcceptance(kernel, idOfGoal -> root).record(candidate, evaluationPath))
                 .isInstanceOf(SubmissionResult.Committed.class);
         var mutation = legacyKernel(files).view().state().mutations().get(new MutationId(id));
         assertThat(mutation.proposal().proposer()).isEqualTo(registration.executor());
         assertThat(mutation.status()).isEqualTo(MutationStatus.ACCEPTED);
 
-        var contributors = new LegacyJournalContributors(kernel);
+        var contributors = new JournalContributors(kernel);
         var roles = new FileRoleClassifier(new BuildToolProbeProperties());
         var publisher = new KernelArtifactPublisher(kernel, files, roles, contributors);
         var baseline = Map.of("Ledger.txt", HashingUtils.hashSha256("baseline"));
         var changed = Map.of("Ledger.txt", HashingUtils.hashSha256("from provider"));
-        var staged = new LegacyMergeObserver.Staged(UUID.randomUUID(), candidate.project(), operator, "cycle-merge",
+        var staged = new MergeRecorder.Staged(UUID.randomUUID(), candidate.project(), operator, "cycle-merge",
                 Set.of("cycle-approved"), Set.of("Ledger.txt"), candidate.baseRevisions(), Optional.of(candidate.changes()),
                 Instant.now());
         var revision = ((ArtifactModification) candidate.changes().changes().getFirst()).candidate();
-        var manifest = new LegacyMergeObserver.Manifest(staged.id(), baseline, changed, Map.of("cycle-approved",
-                new LegacyMergeObserver.Contribution(Map.of("Ledger.txt", revision.content()), Set.of())));
+        var manifest = new MergeRecorder.Manifest(staged.id(), baseline, changed, Map.of("cycle-approved",
+                new MergeRecorder.Contribution(Map.of("Ledger.txt", revision.content()), Set.of())));
         var proof = new VerifiedTree("package-gate", evaluation.build(), baseline, changed,
                 Map.of("Ledger.txt", "from provider"), Set.of());
         publisher.publishMerge(directory.resolve("output"), proof, staged, manifest);
@@ -199,7 +199,7 @@ class JournalCandidateCapabilitiesTest {
         var root = new GoalEntity("root", "Maintain a ledger", "system", GoalType.GOAL, null);
         var kernel = legacyKernel(files);
         kernel.open(root.getId(), root.getDescription(), List.of(root));
-        var observations = new LegacyCandidateObserver(files);
+        var observations = new CandidateRecords(files);
         ReflectionTestUtils.setField(observations, "projectKernel", kernel);
         var provider = new Writer(CandidateCapability.CONTRACT.input().version());
         var runtime = promoted(kernel, observations, provider);
@@ -218,21 +218,21 @@ class JournalCandidateCapabilitiesTest {
         var repaired = observations.observeReprobe(original, probed, rollback).orElseThrow();
         assertThat(repaired.priorCandidateId()).isEqualTo(original.id());
 
-        var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), repaired.id(), "cycle-repaired",
+        var evaluation = new EvaluationRecorder.Observation(UUID.randomUUID(), repaired.id(), "cycle-repaired",
                 Instant.now(), new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle-repaired"),
                 new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "accepted", null),
                 List.of(), MutationAcceptanceState.ACCEPTED, null, null);
         var report = observations.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");
         observations.writeObservation(report, evaluation);
-        assertThat(new LegacyJournalAcceptance(kernel, id -> root).record(repaired, report))
+        assertThat(new JournalAcceptance(kernel, id -> root).record(repaired, report))
                 .isInstanceOf(SubmissionResult.Committed.class);
 
         var state = legacyKernel(files).view().state();
         var repair = state.mutations().get(new MutationId(repaired.id()));
         assertThat(repair.status()).isEqualTo(MutationStatus.ACCEPTED);
-        assertThat(repair.proposal().proposer()).isEqualTo(LegacyKernelIdentity.repairAuthor(kernel.projectId()));
+        assertThat(repair.proposal().proposer()).isEqualTo(KernelIdentity.repairAuthor(kernel.projectId()));
         var attempt = state.attempts().get(repair.proposal().attemptId());
-        assertThat(attempt.capability()).isEqualTo(LegacyKernelIdentity.COMPILE_REPAIR);
+        assertThat(attempt.capability()).isEqualTo(KernelIdentity.COMPILE_REPAIR);
         assertThat(attempt.parentAttemptId()).contains(providerAttempt);
         assertThat(state.mutations().get(new MutationId(original.id())).status()).isEqualTo(MutationStatus.PROPOSED);
 
@@ -250,15 +250,15 @@ class JournalCandidateCapabilitiesTest {
         }
         var baseline = Map.of("Ledger.txt", HashingUtils.hashSha256("baseline"));
         var changed = Map.of("Ledger.txt", HashingUtils.hashSha256("repaired"), "Helper.txt", HashingUtils.hashSha256("helper"));
-        var staged = new LegacyMergeObserver.Staged(UUID.randomUUID(), repaired.project(), ActorId.random(), "cycle-merge",
+        var staged = new MergeRecorder.Staged(UUID.randomUUID(), repaired.project(), ActorId.random(), "cycle-merge",
                 Set.of("cycle-repaired"), Set.of("Ledger.txt", "Helper.txt"), repaired.baseRevisions(),
                 Optional.of(repaired.changes()), Instant.now());
-        var manifest = new LegacyMergeObserver.Manifest(staged.id(), baseline, changed, Map.of("cycle-repaired",
-                new LegacyMergeObserver.Contribution(Map.copyOf(contents), Set.of())));
+        var manifest = new MergeRecorder.Manifest(staged.id(), baseline, changed, Map.of("cycle-repaired",
+                new MergeRecorder.Contribution(Map.copyOf(contents), Set.of())));
         var proof = new VerifiedTree("package-gate", evaluation.build(), baseline, changed,
                 Map.of("Ledger.txt", "repaired", "Helper.txt", "helper"), Set.of());
         new KernelArtifactPublisher(kernel, files, new FileRoleClassifier(new BuildToolProbeProperties()),
-                new LegacyJournalContributors(kernel)).publishMerge(directory.resolve("output"), proof, staged, manifest);
+                new JournalContributors(kernel)).publishMerge(directory.resolve("output"), proof, staged, manifest);
         assertThat(legacyKernel(files).view().state().mutations().get(new MutationId(repaired.id())).status())
                 .isEqualTo(MutationStatus.VERIFIED);
         assertThat(directory.resolve("output/Ledger.txt")).hasContent("repaired");
@@ -277,7 +277,7 @@ class JournalCandidateCapabilitiesTest {
         var root = new GoalEntity("root", "Maintain a ledger", "system", GoalType.GOAL, null);
         var kernel = legacyKernel(files);
         kernel.open(root.getId(), root.getDescription(), List.of(root));
-        var observations = new LegacyCandidateObserver(files);
+        var observations = new CandidateRecords(files);
         ReflectionTestUtils.setField(observations, "projectKernel", kernel);
         var provider = new Writer(CandidateCapability.CONTRACT.input().version());
         var builtIn = scriptedBuiltIn("Ledger.txt", "from provider");
@@ -338,7 +338,7 @@ class JournalCandidateCapabilitiesTest {
         var root = new GoalEntity("root", "Maintain a ledger", "system", GoalType.GOAL, null);
         var kernel = legacyKernel(files);
         kernel.open(root.getId(), root.getDescription(), List.of(root));
-        var observations = new LegacyCandidateObserver(files);
+        var observations = new CandidateRecords(files);
         ReflectionTestUtils.setField(observations, "projectKernel", kernel);
         var invoker = mock(LLMAgentProtocolInvoker.class);
         when(invoker.callWithValidation(any(), any(), any(), any(), any(), any(), any())).thenReturn(LLMResponseResult.success(
@@ -440,7 +440,7 @@ class JournalCandidateCapabilitiesTest {
                 .satisfies(next -> assertThat(next.status()).isEqualTo(ExecutionStatus.SUCCEEDED));
     }
 
-    private record Installed(LegacyProjectKernel kernel, JournalCandidateCapabilities runtime) {}
+    private record Installed(ProjectKernel kernel, JournalCandidateCapabilities runtime) {}
 
     private Installed installed(Writer provider) throws Exception {
         var files = new FileService(directory.toString(), new ObjectMapper());
@@ -448,7 +448,7 @@ class JournalCandidateCapabilitiesTest {
         var root = new GoalEntity("root", "Maintain a ledger", "system", GoalType.GOAL, null);
         var kernel = legacyKernel(files);
         kernel.open(root.getId(), root.getDescription(), List.of(root));
-        var observations = new LegacyCandidateObserver(files);
+        var observations = new CandidateRecords(files);
         ReflectionTestUtils.setField(observations, "projectKernel", kernel);
         return new Installed(kernel, promoted(kernel, observations, provider));
     }
@@ -473,7 +473,7 @@ class JournalCandidateCapabilitiesTest {
         return new BuiltInEvolution(client, invoker, consolidation, new PromptTokenBudget());
     }
 
-    private JournalCandidateCapabilities promoted(LegacyProjectKernel kernel, LegacyCandidateObserver observations,
+    private JournalCandidateCapabilities promoted(ProjectKernel kernel, CandidateRecords observations,
                                                   Writer provider) throws Exception {
         var reference = provider.descriptor().reference();
         var developer = ActorId.random();
@@ -519,7 +519,7 @@ class JournalCandidateCapabilitiesTest {
                 .currentGoalDescription("Maintain a ledger").outputPath("output").build();
     }
 
-    private void submit(JournalCandidateCapabilities runtime, LegacyProjectKernel kernel, ActorId actor,
+    private void submit(JournalCandidateCapabilities runtime, ProjectKernel kernel, ActorId actor,
                         Function<CommandMetadata, KernelCommand> request) throws Exception {
         var now = Instant.now();
         var metadata = new CommandMetadata(UUID.randomUUID(), kernel.projectId(), null, runtime.journalRevision(), now);

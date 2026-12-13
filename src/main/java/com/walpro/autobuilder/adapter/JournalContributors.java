@@ -47,15 +47,15 @@ import java.util.stream.Collectors;
 
 @Component
 @Slf4j
-public final class LegacyJournalContributors {
-    private final LegacyProjectKernel project;
+public final class JournalContributors {
+    private final ProjectKernel project;
 
-    public LegacyJournalContributors(LegacyProjectKernel project) {
+    public JournalContributors(ProjectKernel project) {
         this.project = project;
     }
 
     /** Resolves complete contributions at a single journal revision, independent of legacy verdict flags. */
-    Witness match(LegacyMergeObserver.Staged staged, LegacyMergeObserver.Manifest manifest) throws IOException {
+    Witness match(MergeRecorder.Staged staged, MergeRecorder.Manifest manifest) throws IOException {
         var view = project.view().of(staged.project());
         var state = view.state();
         var observations = view.observations();
@@ -185,7 +185,7 @@ public final class LegacyJournalContributors {
         append(view, actor, events);
     }
 
-    private static Set<MutationId> stillAccepted(LegacyJournalView view, Set<MutationId> candidates) {
+    private static Set<MutationId> stillAccepted(JournalView view, Set<MutationId> candidates) {
         return candidates.stream().filter(id -> {
             var mutation = view.state().mutations().get(id);
             return mutation != null && mutation.status() == MutationStatus.ACCEPTED;
@@ -196,9 +196,9 @@ public final class LegacyJournalContributors {
         return UUID.nameUUIDFromBytes(("legacy-merge:" + cycle).getBytes(StandardCharsets.UTF_8));
     }
 
-    private void append(LegacyJournalView view, ActorId actor, List<DomainEvent> payloads) throws IOException {
+    private void append(JournalView view, ActorId actor, List<DomainEvent> payloads) throws IOException {
         var journal = project.journal();
-        var command = LegacyKernelIdentity.scopedId(UUID.randomUUID(), "command", "legacy-merge-outcome");
+        var command = KernelIdentity.scopedId(UUID.randomUUID(), "command", "legacy-merge-outcome");
         var revision = view.state().revision();
         var events = new ArrayList<EventEnvelope>();
         var state = view.state();
@@ -218,8 +218,8 @@ public final class LegacyJournalContributors {
     public record Pending(MutationId mutation, SubgoalMetadata goal, String plannerGoalId, Map<String, String> writes,
                           Set<String> deletions) {}
 
-    private boolean matches(LegacyMergeObserver.Staged staged, LegacyMergeObserver.Manifest manifest,
-                            MutationEvaluationObserved observed, LegacyMergeObserver.Contribution actual) {
+    private boolean matches(MergeRecorder.Staged staged, MergeRecorder.Manifest manifest,
+                            MutationEvaluationObserved observed, MergeRecorder.Contribution actual) {
         var paths = new HashMap<ArtifactId, String>();
         actual.writes().keySet().forEach(path -> paths.put(artifact(staged, path), path));
         actual.deletions().forEach(path -> paths.put(artifact(staged, path), path));
@@ -241,11 +241,11 @@ public final class LegacyJournalContributors {
     }
 
     private static ArtifactId artifact(
-            LegacyMergeObserver.Staged staged, String path) {
+            MergeRecorder.Staged staged, String path) {
         return CandidateManifestCapture.artifactIdentity(staged.project(), path);
     }
 
-    private static boolean baseMatches(LegacyMergeObserver.Manifest manifest, MutationEvaluationObserved observed,
+    private static boolean baseMatches(MergeRecorder.Manifest manifest, MutationEvaluationObserved observed,
                                        String path, ArtifactReference expected) {
         var base = observed.baseline().get(path);
         return base != null && expected.equals(base.reference())

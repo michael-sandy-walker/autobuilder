@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.testsupport;
 
-import com.walpro.autobuilder.adapter.LegacyEvaluationObserver;
+import com.walpro.autobuilder.adapter.EvaluationRecorder;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.mockito.quality.Strictness;
 
@@ -23,13 +23,13 @@ import static org.mockito.Mockito.withSettings;
 public final class JournalStandIns {
     private JournalStandIns() {}
 
-    public static LegacyEvaluationObserver followsTheProposal() {
-        var observer = mock(LegacyEvaluationObserver.class, withSettings().strictness(Strictness.LENIENT));
+    public static EvaluationRecorder followsTheProposal() {
+        var observer = mock(EvaluationRecorder.class, withSettings().strictness(Strictness.LENIENT));
         when(observer.beforeProbe(any())).thenReturn(Optional.empty());
         when(observer.afterReprobe(any(), any(), any())).thenReturn(Optional.empty());
         when(observer.recordDecision(any(), any(), any(), any(), any(), any(), any(), any())).thenAnswer(call -> {
             MutationAcceptanceState proposed = call.getArgument(5);
-            return new LegacyEvaluationObserver.JournalVerdict(proposed == MutationAcceptanceState.ACCEPTED,
+            return new EvaluationRecorder.JournalVerdict(proposed == MutationAcceptanceState.ACCEPTED,
                     List.of("the evaluation proposed " + proposed));
         });
         return observer;

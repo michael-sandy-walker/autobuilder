@@ -3,8 +3,8 @@ package com.walpro.autobuilder.roles.merge;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.run.merge.FileVariant;
 import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
-import com.walpro.autobuilder.adapter.LegacyCandidateObserver;
-import com.walpro.autobuilder.adapter.LegacyMergeObserver;
+import com.walpro.autobuilder.adapter.CandidateRecords;
+import com.walpro.autobuilder.adapter.MergeRecorder;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
@@ -243,7 +243,7 @@ class MergeAgentRegistrationRepairMergePathTest {
                 assertThat(records).noneMatch(p -> p.getFileName().toString().startsWith("merge-repaired-"));
                 var verified = records.stream().filter(p -> p.getFileName().toString().startsWith("merge-verified-"))
                         .findFirst().orElseThrow();
-                var proof = KernelPersistenceJson.createMapper().readValue(verified.toFile(), LegacyMergeObserver.VerifiedInputs.class);
+                var proof = KernelPersistenceJson.createMapper().readValue(verified.toFile(), MergeRecorder.VerifiedInputs.class);
                 assertThat(proof.build().cycleId()).isEqualTo(currentCycle);
                 assertThat(proof.inputs()).containsEntry(REPO_PATH,
                         com.walpro.autobuilder.util.HashingUtils.hashSha256(PLAIN_BOOK_REPOSITORY));
@@ -267,14 +267,14 @@ class MergeAgentRegistrationRepairMergePathTest {
     private void assertRecordedRepair() throws Exception {
         var directory = tempDir.resolve("meta/kernel-shadow");
         var mapper = KernelPersistenceJson.createMapper();
-        LegacyMergeObserver.Repaired repaired;
+        MergeRecorder.Repaired repaired;
         try (var files = Files.list(directory)) {
             var path = files.filter(p -> p.getFileName().toString().startsWith("merge-repaired-"))
                     .findFirst().orElseThrow();
-            repaired = mapper.readValue(path.toFile(), LegacyMergeObserver.Repaired.class);
+            repaired = mapper.readValue(path.toFile(), MergeRecorder.Repaired.class);
         }
         var staged = mapper.readValue(directory.resolve("merge-staged-" + repaired.stagedId() + ".json").toFile(),
-                LegacyMergeObserver.Staged.class);
+                MergeRecorder.Staged.class);
         var creation = staged.synthesizedChanges().orElseThrow().changes().stream()
                 .map(ArtifactCreation.class::cast).filter(change -> change.artifact().name().equals(REPO_PATH))
                 .findFirst().orElseThrow();

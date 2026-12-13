@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.service.merge;
 
-import com.walpro.autobuilder.adapter.LegacyJournalContributors;
+import com.walpro.autobuilder.adapter.JournalContributors;
 import com.walpro.autobuilder.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
@@ -24,9 +24,9 @@ public class FileVariantCollector {
     private final FileService fileService;
 
     /** T4-MH, T4-MN: the project journal's accepted candidates are the merge's only selection. */
-    private final LegacyJournalContributors journalContributors;
+    private final JournalContributors journalContributors;
 
-    public Map<String, LegacyJournalContributors.Pending> journalCandidates(CycleContextData context) {
+    public Map<String, JournalContributors.Pending> journalCandidates(CycleContextData context) {
         try {
             var output = fileService.resolveSecurePath(context.outputPath());
             var root = fileService.getRootDir();

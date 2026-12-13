@@ -33,18 +33,18 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import static com.walpro.autobuilder.adapter.LegacyKernelIdentity.scopedId;
+import static com.walpro.autobuilder.adapter.KernelIdentity.scopedId;
 
-/** Opens the journal used by a live legacy project during kernel migration. */
+/** The selected project's journal: opens it (bootstrapping or importing an older project once) and replays it. */
 @Component
-public class LegacyProjectKernel {
+public class ProjectKernel {
     private final FileService files;
     private final RunIdentityService identity;
     private final ProjectKernelStorage storage;
     private final LegacyProjectImport importer;
     private final FileRoleClassifier roles;
 
-    public LegacyProjectKernel(FileService files, FileRoleClassifier roles, RunIdentityService identity,
+    public ProjectKernel(FileService files, FileRoleClassifier roles, RunIdentityService identity,
                                ProjectKernelStorage storage) {
         this.files = files;
         this.identity = identity;
@@ -60,7 +60,7 @@ public class LegacyProjectKernel {
     public KernelSnapshot open(String legacyRootGoalId, String specification, List<GoalEntity> legacyGoals)
             throws IOException {
         var journal = journal();
-        var project = LegacyKernelIdentity.projectId(identity);
+        var project = KernelIdentity.projectId(identity);
         if (journal.readAfter(0, 1).isEmpty()) {
             var command = scopedId(project, "command", "bootstrap-project");
             var goalId = new GoalId(scopedId(project, "goal", legacyRootGoalId));
@@ -94,7 +94,7 @@ public class LegacyProjectKernel {
     }
 
     private byte[] viewDigest;
-    private LegacyJournalView view;
+    private JournalView view;
 
     /**
      * The journal replayed once for the adapters. The replay is kept while the journal's bytes stay the same, so a
@@ -105,7 +105,7 @@ public class LegacyProjectKernel {
         return view().state().revision();
     }
 
-    synchronized LegacyJournalView view() throws IOException {
+    synchronized JournalView view() throws IOException {
         var journal = journal();
         var bytes = journal.readBytes();
         byte[] digest;
@@ -115,17 +115,17 @@ public class LegacyProjectKernel {
             throw new IllegalStateException("JVM does not support SHA-256", e);
         }
         if (view == null || !Arrays.equals(digest, viewDigest)) {
-            view = LegacyJournalView.replay(journal.parse(bytes));
+            view = JournalView.replay(journal.parse(bytes));
             viewDigest = digest;
         }
         return view.of(projectId());
     }
 
     UUID projectId() {
-        return LegacyKernelIdentity.projectId(identity);
+        return KernelIdentity.projectId(identity);
     }
 
-    Map<String, String> checkPublishedInputs(LegacyJournalView view) throws IOException {
+    Map<String, String> checkPublishedInputs(JournalView view) throws IOException {
         var known = new HashMap<String, String>();
         var revisions = view.publishedRevisions();
         for (var artifact : view.state().artifacts().values()) {
@@ -139,7 +139,7 @@ public class LegacyProjectKernel {
         return actual;
     }
 
-    Map<String, String> publishedFileContents(LegacyJournalView view) throws IOException {
+    Map<String, String> publishedFileContents(JournalView view) throws IOException {
         var files = new HashMap<String, String>();
         var store = contentStore();
         for (var revision : view.publishedRevisions().values()) {

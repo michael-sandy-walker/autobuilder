@@ -33,7 +33,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-import static com.walpro.autobuilder.adapter.LegacyProjectKernelFixture.legacyKernel;
+import static com.walpro.autobuilder.adapter.ProjectKernelFixture.legacyKernel;
 import static com.walpro.autobuilder.persistence.ProjectKernelStorage.JOURNAL_PATH;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -43,7 +43,7 @@ class KernelArtifactPublisherTest {
     @TempDir Path project;
     private final com.walpro.autobuilder.build.FileRoleClassifier roles = TestBuildToolRegistry.classifier();
     private FileService files;
-    private LegacyProjectKernel kernel;
+    private ProjectKernel kernel;
     private Path live;
 
     @BeforeEach
@@ -52,7 +52,7 @@ class KernelArtifactPublisherTest {
         files.writeFile("output/a.txt", "original");
         files.writeFile("output/z.txt", "remove");
         live = project.resolve("output");
-        kernel = legacyKernel(files, roles, LegacyKernelIdentity.identityOf(files));
+        kernel = legacyKernel(files, roles, KernelIdentity.identityOf(files));
         kernel.open("root", "Objective", java.util.List.of(new GoalEntity("root", "Objective", "system", GoalType.GOAL, null)));
     }
 
@@ -215,8 +215,8 @@ class KernelArtifactPublisherTest {
         assertThat(CompileProbeWorkspace.inputDigests(live, roles)).isEqualTo(proof.inputs());
     }
 
-    private LegacyProjectKernel reopen() {
-        return legacyKernel(files, roles, LegacyKernelIdentity.identityOf(files));
+    private ProjectKernel reopen() {
+        return legacyKernel(files, roles, KernelIdentity.identityOf(files));
     }
 
     private void keepJournalThrough(String eventType) throws IOException {
@@ -268,8 +268,8 @@ class KernelArtifactPublisherTest {
         }
     }
 
-    private KernelArtifactPublisher publisher(LegacyProjectKernel projectKernel) {
-        return new KernelArtifactPublisher(projectKernel, files, roles, new LegacyJournalContributors(projectKernel));
+    private KernelArtifactPublisher publisher(ProjectKernel projectKernel) {
+        return new KernelArtifactPublisher(projectKernel, files, roles, new JournalContributors(projectKernel));
     }
 
     private VerifiedTree proof() throws IOException {

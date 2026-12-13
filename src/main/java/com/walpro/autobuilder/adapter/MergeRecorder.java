@@ -33,17 +33,17 @@ import java.util.UUID;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-/** Observes the combined merge result and its disposition at the legacy write boundary. */
+/** Records the combined merge, its inputs and its disposition in the project journal. */
 @Slf4j
 @Component
-public class LegacyMergeObserver implements com.walpro.autobuilder.build.RepairRecorder {
+public class MergeRecorder implements com.walpro.autobuilder.build.RepairRecorder {
     private final FileService files;
-    private final LegacyCandidateObserver observations;
+    private final CandidateRecords observations;
 
-    private final LegacyJournalContributors journalContributors;
+    private final JournalContributors journalContributors;
 
-    public LegacyMergeObserver(FileService files, LegacyCandidateObserver observations,
-                               LegacyJournalContributors journalContributors) {
+    public MergeRecorder(FileService files, CandidateRecords observations,
+                               JournalContributors journalContributors) {
         this.files = files;
         this.observations = observations;
         this.journalContributors = journalContributors;

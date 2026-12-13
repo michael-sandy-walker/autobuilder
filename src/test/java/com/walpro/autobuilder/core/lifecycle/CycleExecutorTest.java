@@ -267,7 +267,7 @@ class CycleExecutorTest {
     /** T4-MH: the merge is asked for when the project journal holds an accepted, unintegrated candidate. */
     private void journalHoldsACandidate() {
         var collector = mock(com.walpro.autobuilder.core.service.merge.FileVariantCollector.class);
-        var pending = new com.walpro.autobuilder.adapter.LegacyJournalContributors.Pending(
+        var pending = new com.walpro.autobuilder.adapter.JournalContributors.Pending(
                 com.walpro.autobuilder.kernel.domain.mutation.MutationId.random(), null, null,
                 java.util.Map.of("Ledger.txt", "journal content"), java.util.Set.of());
         when(collector.journalCandidates(any())).thenReturn(java.util.Map.of("cycle-1", pending));
@@ -279,7 +279,7 @@ class CycleExecutorTest {
         stubGoalSync("goal-root", "Root goal", "sub-1", "Sub goal 1");
         stubIdentityPipeline();
         var collector = mock(com.walpro.autobuilder.core.service.merge.FileVariantCollector.class);
-        var carried = new com.walpro.autobuilder.adapter.LegacyJournalContributors.Pending(
+        var carried = new com.walpro.autobuilder.adapter.JournalContributors.Pending(
                 com.walpro.autobuilder.kernel.domain.mutation.MutationId.random(), null, null,
                 java.util.Map.of("Ledger.txt", "journal content"), java.util.Set.of());
         when(collector.journalCandidates(any())).thenReturn(java.util.Map.of("previous-cycle", carried));

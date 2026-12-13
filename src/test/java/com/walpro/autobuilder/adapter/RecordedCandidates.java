@@ -15,7 +15,7 @@ public final class RecordedCandidates {
     private RecordedCandidates() {}
 
     /** The record's id, or empty when the cycle state describes no candidate that can be recorded. */
-    public static Optional<UUID> record(LegacyCandidateObserver observer, CycleContextData context) {
+    public static Optional<UUID> record(CandidateRecords observer, CycleContextData context) {
         try {
             var observation = observer.inspect(context, UUID.randomUUID(), Instant.now());
             if (observation.isEmpty()) return Optional.empty();

@@ -37,7 +37,7 @@ import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
  */
 @Slf4j
 @Component
-public class LegacyCandidateObserver {
+public class CandidateRecords {
     private static final String STORAGE_PATH = "meta/kernel-shadow";
 
     private final FileService files;
@@ -45,21 +45,21 @@ public class LegacyCandidateObserver {
     private final com.fasterxml.jackson.databind.ObjectMapper json = KernelPersistenceJson.createMapper();
 
     @Autowired(required = false)
-    private LegacyProjectKernel projectKernel;
+    private ProjectKernel projectKernel;
 
     @Autowired
-    public LegacyCandidateObserver(FileService files, RunIdentityService identity) {
+    public CandidateRecords(FileService files, RunIdentityService identity) {
         this.files = files;
         this.identity = identity;
     }
 
-    public LegacyCandidateObserver(FileService files) {
-        this(files, LegacyKernelIdentity.identityOf(files));
+    public CandidateRecords(FileService files) {
+        this(files, KernelIdentity.identityOf(files));
     }
 
     /** The project identity every shadow and journal record of this project carries. */
     UUID projectId() {
-        return LegacyKernelIdentity.projectId(identity);
+        return KernelIdentity.projectId(identity);
     }
 
     Optional<Observation> inspect(CycleContextData context, UUID id, Instant createdAt) throws IOException {
@@ -143,7 +143,7 @@ public class LegacyCandidateObserver {
         var store = new FileContentStore(directory.resolve("content"));
         var capture = new CandidateManifestCapture(store);
         var project = original.project();
-        var actor = LegacyKernelIdentity.repairAuthor(project);
+        var actor = KernelIdentity.repairAuthor(project);
         var at = Instant.now();
         var current = publishedRevisions(project);
         var base = new HashMap<String, ArtifactRevision>();

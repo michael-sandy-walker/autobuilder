@@ -39,20 +39,20 @@ import java.util.UUID;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import com.walpro.autobuilder.run.build.CandidateSuite;
-/** Records a legacy evaluation only when its input can be tied to the captured candidate. */
+/** Records an evaluation with its evidence when its input can be tied to the captured candidate; the journal decides. */
 @Slf4j
 @Component
-public class LegacyEvaluationObserver implements com.walpro.autobuilder.build.BuildInputMatcher {
+public class EvaluationRecorder implements com.walpro.autobuilder.build.BuildInputMatcher {
     private final FileService files;
-    private final LegacyCandidateObserver candidates;
+    private final CandidateRecords candidates;
 
-    private final LegacyJournalAcceptance journalAcceptance;
+    private final JournalAcceptance journalAcceptance;
 
     @Autowired(required = false)
     private FileRoleClassifier gateFileRoles;
 
-    public LegacyEvaluationObserver(
-            FileService files, LegacyCandidateObserver candidates, LegacyJournalAcceptance journalAcceptance
+    public EvaluationRecorder(
+            FileService files, CandidateRecords candidates, JournalAcceptance journalAcceptance
     ) {
         this.files = files;
         this.candidates = candidates;
@@ -60,7 +60,7 @@ public class LegacyEvaluationObserver implements com.walpro.autobuilder.build.Bu
     }
 
     /** Recheck the proposal and its base before the compile probe can stage it. */
-    public Optional<LegacyCandidateObserver.Observation> beforeProbe(CycleContextData context) {
+    public Optional<CandidateRecords.Observation> beforeProbe(CycleContextData context) {
         if (context.kernelCandidateObservationId() == null) {
             return Optional.empty();
         }
@@ -97,8 +97,8 @@ public class LegacyEvaluationObserver implements com.walpro.autobuilder.build.Bu
         return null;
     }
 
-    public Optional<LegacyCandidateObserver.Observation> afterReprobe(
-            LegacyCandidateObserver.Observation original, CycleContextData context, ProbeResult probe
+    public Optional<CandidateRecords.Observation> afterReprobe(
+            CandidateRecords.Observation original, CycleContextData context, ProbeResult probe
     ) {
         if (probe.outcome().result() != BuildResult.COMPILE_OK) {
             return Optional.empty();
@@ -112,7 +112,7 @@ public class LegacyEvaluationObserver implements com.walpro.autobuilder.build.Bu
     }
 
     /** Matches the candidate immediately before an originating gate can run or repair it. */
-    public boolean matchesStagedCandidate(LegacyCandidateObserver.Observation candidate, CycleContextData context) {
+    public boolean matchesStagedCandidate(CandidateRecords.Observation candidate, CycleContextData context) {
         try {
             return matchesInputs(candidate, context, new FileContentStore(candidates.storageDirectory().resolve("content")));
         } catch (IOException | RuntimeException e) {
@@ -132,7 +132,7 @@ public class LegacyEvaluationObserver implements com.walpro.autobuilder.build.Bu
     }
 
     public JournalVerdict recordDecision(
-            LegacyCandidateObserver.Observation candidate, CycleContextData context, ProbeResult probe,
+            CandidateRecords.Observation candidate, CycleContextData context, ProbeResult probe,
             EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict,
             TestRunGate.Delta testDelta, OriginatingGateObservation originatingGate
     ) {
@@ -159,7 +159,7 @@ public class LegacyEvaluationObserver implements com.walpro.autobuilder.build.Bu
     }
 
     private CoverageReason coverageReason(
-            LegacyCandidateObserver.Observation candidate, CycleContextData context,
+            CandidateRecords.Observation candidate, CycleContextData context,
             ProbeResult probe, Optional<UUID> evaluation
     ) {
         if (evaluation.isPresent()) return CoverageReason.EVIDENCE_RECORDED;
@@ -188,7 +188,7 @@ public class LegacyEvaluationObserver implements com.walpro.autobuilder.build.Bu
     ) {}
 
     Optional<UUID> record(
-            LegacyCandidateObserver.Observation candidate, CycleContextData context, ProbeResult probe,
+            CandidateRecords.Observation candidate, CycleContextData context, ProbeResult probe,
             EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict,
             TestRunGate.Delta testDelta
     ) {
@@ -199,7 +199,7 @@ public class LegacyEvaluationObserver implements com.walpro.autobuilder.build.Bu
     private record RecordedEvaluation(UUID id, boolean journalAccepted, List<String> refusal) {}
 
     private Optional<RecordedEvaluation> record(
-            LegacyCandidateObserver.Observation candidate, CycleContextData context, ProbeResult probe,
+            CandidateRecords.Observation candidate, CycleContextData context, ProbeResult probe,
             EvaluationOutcome modelOutcome, List<HeuristicOpinion> opinions, MutationAcceptanceState verdict,
             TestRunGate.Delta testDelta, OriginatingGateObservation originatingGate
     ) {
@@ -301,7 +301,7 @@ public class LegacyEvaluationObserver implements com.walpro.autobuilder.build.Bu
     }
 
     private boolean matchesInputs(
-            LegacyCandidateObserver.Observation candidate, CycleContextData context, ArtifactStore store
+            CandidateRecords.Observation candidate, CycleContextData context, ArtifactStore store
     ) throws IOException {
         var diff = context.projectDiff();
         if (diff == null || diff.changedFiles() == null || diff.deletedPaths() == null) {

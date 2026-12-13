@@ -85,7 +85,7 @@ build output, not artifact state, and is left out below.
 | `AdoptionManifest` `:77`, `:95`, `:107`, `:219` | `AutobuilderService` at adoption; served claims | `meta/adoption-manifest.json`, `meta/adoption-served.json` | Claims, criteria verification | Bootstrap data for `T4-KH` |
 | `RunEndReportService` `:175` | `AutobuilderService` at run end | `meta/run-end-report.json` | Harness, Observatory | Operational |
 | `LlmExchangeRecorder` `:134` | `LLMClient` | LLM recording file | Replay | Operational |
-| `LegacyCandidateObserver` `:211`, `LegacyEvaluationObserver`, `LegacyMergeObserver`, `FileEventJournal`, `FileContentStore` | Shadow mode only | `meta/kernel-shadow/` | `kernel_shadow_report.py` | The kernel itself (shadow journal) |
+| `CandidateRecords` `:211`, `EvaluationRecorder`, `MergeRecorder`, `FileEventJournal`, `FileContentStore` | Shadow mode only | `meta/kernel-shadow/` | `kernel_shadow_report.py` | The kernel itself (shadow journal) |
 
 ## 3. Goal state
 
@@ -256,7 +256,7 @@ sets the direction for those removals and for mode configuration under T4-ML.
 
 The packaged checks bind the fence from `application.yml`. The smoke drivers
 prepare scratch projects and write report JSON. `kernel_shadow_report.py`
-reads shadow observations. `LegacyProjectKernelTest` and
+reads shadow observations. `ProjectKernelTest` and
 `KernelArtifactPublisherTest` write isolated fixtures to exercise import,
 journal replay, partial publication and recovery. T4-MJ owns preservation
 and versioning of the formats above as those production callers migrate.

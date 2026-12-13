@@ -53,15 +53,15 @@ import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static com.walpro.autobuilder.adapter.LegacyKernelIdentity.scopedId;
+import static com.walpro.autobuilder.adapter.KernelIdentity.scopedId;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** Binds installed candidate providers to journal admission and the existing evaluation path. */
 @Slf4j
 @Component
 public final class JournalCandidateCapabilities {
-    private final LegacyProjectKernel project;
-    private final LegacyCandidateObserver observations;
+    private final ProjectKernel project;
+    private final CandidateRecords observations;
     private final CapabilityExecutionProperties config;
     private final List<CandidateCapability> providers;
     private final CandidateCapability builtIn;
@@ -72,7 +72,7 @@ public final class JournalCandidateCapabilities {
      *                  promotion by the configured actors
      */
     @org.springframework.beans.factory.annotation.Autowired
-    public JournalCandidateCapabilities(LegacyProjectKernel project, LegacyCandidateObserver observations,
+    public JournalCandidateCapabilities(ProjectKernel project, CandidateRecords observations,
                                         CapabilityExecutionProperties config, List<CandidateCapability> providers,
                                         com.walpro.autobuilder.agent.evolution.BuiltInEvolution builtIn) {
         this.project = project;
@@ -86,7 +86,7 @@ public final class JournalCandidateCapabilities {
         }
     }
 
-    public JournalCandidateCapabilities(LegacyProjectKernel project, LegacyCandidateObserver observations,
+    public JournalCandidateCapabilities(ProjectKernel project, CandidateRecords observations,
                                         CapabilityExecutionProperties config, List<CandidateCapability> providers) {
         this(project, observations, config, providers, null);
     }
@@ -201,7 +201,7 @@ public final class JournalCandidateCapabilities {
     }
 
     /** One provider asked under its own attempt; empty when an installed provider gave nothing the journal admitted. */
-    private Optional<Answered> ask(Selection selected, LegacyJournalView before, Map<String, String> publishedInputs,
+    private Optional<Answered> ask(Selection selected, JournalView before, Map<String, String> publishedInputs,
                                    CycleContextData input, String legacyGoal, GoalId goal,
                                    CandidateCapability.Request request) throws IOException {
         var journal = project.journal();
@@ -394,7 +394,7 @@ public final class JournalCandidateCapabilities {
     }
 
     /** The journal proposal the changes became, under the attempt's grant; empty when the journal does not admit them. */
-    private Optional<UUID> admit(FileEventJournal journal, LegacyJournalView before,
+    private Optional<UUID> admit(FileEventJournal journal, JournalView before,
                                  Map<String, String> publishedInputs, CycleContextData input, String legacyGoal,
                                  Invocation invocation, Selection selected, CandidateCapability.Changes proposed) throws IOException {
         var paths = new TreeSet<String>();
@@ -454,7 +454,7 @@ public final class JournalCandidateCapabilities {
             }
         }
         observations.writeObservation(directory.resolve(id.value() + ".json"),
-                new LegacyCandidateObserver.Observation(id.value(), current.projectId(), legacyGoal, input.lastAttemptId(),
+                new CandidateRecords.Observation(id.value(), current.projectId(), legacyGoal, input.lastAttemptId(),
                         at, bases, changes.orElseThrow(), null));
         return Optional.of(id.value());
     }

@@ -22,19 +22,19 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class LegacyMergeObserverTest {
+class MergeRecorderTest {
     @TempDir
     Path project;
 
-    private LegacyMergeObserver observer;
+    private MergeRecorder observer;
     private CycleContextData context;
 
     @BeforeEach
     void createOutput() throws Exception {
         Files.createDirectory(project.resolve("output"));
         var files = new FileService(project.toString(), new ObjectMapper());
-        observer = new LegacyMergeObserver(files, new LegacyCandidateObserver(files),
-                new LegacyJournalContributors(LegacyProjectKernelFixture.legacyKernel(files)));
+        observer = new MergeRecorder(files, new CandidateRecords(files),
+                new JournalContributors(ProjectKernelFixture.legacyKernel(files)));
         context = CycleContextData.builder().outputPath("output").cycleName("merge-cycle").build();
     }
 
@@ -45,7 +45,7 @@ class LegacyMergeObserverTest {
         var staged = observer.staged(context, Map.of("edit.txt", "original", "delete.txt", "deleted"),
                 Set.of("new.txt"), List.of("edit.txt", "new.txt"), Set.of("delete.txt"),
                 Set.of("first", "second")).orElseThrow();
-        var persisted = read("merge-staged-" + staged.id(), LegacyMergeObserver.Staged.class);
+        var persisted = read("merge-staged-" + staged.id(), MergeRecorder.Staged.class);
         assertThat(persisted.contributingCycles()).containsExactlyInAnyOrder("first", "second");
         var changes = persisted.synthesizedChanges().orElseThrow().changes();
         assertThat(changes).hasExactlyElementsOfTypes(
@@ -66,7 +66,7 @@ class LegacyMergeObserverTest {
         var build = new BuildOutcome(BuildResult.COMPILE_ERROR, "failed", 10, "mvn compile", "merge-cycle");
         observer.completed(context, staged, build, true);
 
-        var outcome = read("merge-outcome-" + staged.id(), LegacyMergeObserver.Outcome.class);
+        var outcome = read("merge-outcome-" + staged.id(), MergeRecorder.Outcome.class);
         assertThat(outcome.rollbackReported()).isTrue();
         assertThat(outcome.remainingChanges()).isEmpty();
         assertThat(outcome.build()).isEqualTo(build);
@@ -80,7 +80,7 @@ class LegacyMergeObserverTest {
 
         write("edit.txt", "left behind");
         observer.completed(context, staged, null, true);
-        var outcome = read("merge-outcome-" + staged.id(), LegacyMergeObserver.Outcome.class);
+        var outcome = read("merge-outcome-" + staged.id(), MergeRecorder.Outcome.class);
 
         assertThat(outcome.rollbackReported()).isTrue();
         assertThat(outcome.remainingChanges()).isPresent();

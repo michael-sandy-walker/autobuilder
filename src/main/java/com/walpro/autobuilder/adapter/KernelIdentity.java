@@ -12,12 +12,12 @@ import java.util.UUID;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-final class LegacyKernelIdentity {
+final class KernelIdentity {
     /** What made a repaired candidate: the compile probe's fixes, run by the loop on a candidate it did not write. */
     static final CapabilityReference COMPILE_REPAIR = new CapabilityReference(
             new CapabilityId("autobuilder", "compile-repair"), new CapabilityVersion("1"));
 
-    private LegacyKernelIdentity() {}
+    private KernelIdentity() {}
 
     /** The author of a repaired candidate; the candidate it repaired keeps its own author. */
     static ActorId repairAuthor(UUID project) {

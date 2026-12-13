@@ -14,15 +14,15 @@ import java.util.Map;
 
 /** A project with its journal opened on the files it has now, and the publisher over it -- for callers outside this package. */
 public final class JournaledPublisherFixture {
-    private final LegacyProjectKernel kernel;
+    private final ProjectKernel kernel;
     public final KernelArtifactPublisher publisher;
 
     public JournaledPublisherFixture(FileService files, GoalEntity root) throws IOException {
         var roles = TestBuildToolRegistry.classifier();
-        kernel = new LegacyProjectKernel(files, roles, new RunIdentityService(files, new ObjectMapper()),
+        kernel = new ProjectKernel(files, roles, new RunIdentityService(files, new ObjectMapper()),
                 new ProjectKernelStorage(files.getRootDir()));
         kernel.open(root.getId(), root.getDescription(), List.of(root));
-        publisher = new KernelArtifactPublisher(kernel, files, roles, new LegacyJournalContributors(kernel));
+        publisher = new KernelArtifactPublisher(kernel, files, roles, new JournalContributors(kernel));
     }
 
     /**
@@ -31,9 +31,9 @@ public final class JournaledPublisherFixture {
      */
     public static KernelArtifactPublisher unopened(FileService files) {
         var roles = TestBuildToolRegistry.classifier();
-        var kernel = new LegacyProjectKernel(files, roles, new RunIdentityService(files, new ObjectMapper()),
+        var kernel = new ProjectKernel(files, roles, new RunIdentityService(files, new ObjectMapper()),
                 new ProjectKernelStorage(files.getRootDir()));
-        return new KernelArtifactPublisher(kernel, files, roles, new LegacyJournalContributors(kernel));
+        return new KernelArtifactPublisher(kernel, files, roles, new JournalContributors(kernel));
     }
 
     /** A publisher over a journal opened on the files {@code files} has now, under a plain root goal. */

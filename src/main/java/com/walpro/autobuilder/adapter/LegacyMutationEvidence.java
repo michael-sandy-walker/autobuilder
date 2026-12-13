@@ -26,13 +26,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import static com.walpro.autobuilder.adapter.LegacyKernelIdentity.scopedId;
+import static com.walpro.autobuilder.adapter.KernelIdentity.scopedId;
 
 final class LegacyMutationEvidence {
     private LegacyMutationEvidence() {}
 
-    static Evidence capture(LegacyCandidateObserver.Observation candidate,
-                            LegacyEvaluationObserver.Observation evaluation, ContentReference payload) {
+    static Evidence capture(CandidateRecords.Observation candidate,
+                            EvaluationRecorder.Observation evaluation, ContentReference payload) {
         if (!candidate.id().equals(evaluation.candidateId())) {
             throw new IllegalArgumentException("Evaluation refers to a different candidate");
         }
@@ -58,7 +58,7 @@ final class LegacyMutationEvidence {
     }
 
     static List<Violation> evaluate(
-            LegacyCandidateObserver.Observation candidate, LegacyEvaluationObserver.Observation evaluation,
+            CandidateRecords.Observation candidate, EvaluationRecorder.Observation evaluation,
             EvidenceId evidence, Set<EvidenceId> supporting
     ) {
         if (!supporting.contains(evidence) || evaluation.build().result() != BuildResult.COMPILE_OK) {
@@ -85,8 +85,8 @@ final class LegacyMutationEvidence {
                 "Recorded votes and gate evidence do not support acceptance", Map.of()));
     }
 
-    private static boolean measurementMatchesCandidate(LegacyEvaluationObserver.OriginatingGateObservation gate,
-                                                       LegacyCandidateObserver.Observation candidate) {
+    private static boolean measurementMatchesCandidate(EvaluationRecorder.OriginatingGateObservation gate,
+                                                       CandidateRecords.Observation candidate) {
         var paths = new HashMap<ArtifactReference, String>();
         candidate.baseRevisions().forEach((path, revision) -> paths.put(revision.reference(), path));
         return candidate.changes().changes().stream().allMatch(change -> switch (change) {

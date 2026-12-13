@@ -50,7 +50,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 
-import static com.walpro.autobuilder.adapter.LegacyProjectKernelFixture.legacyKernel;
+import static com.walpro.autobuilder.adapter.ProjectKernelFixture.legacyKernel;
 import static com.walpro.autobuilder.persistence.ProjectKernelStorage.JOURNAL_PATH;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -60,15 +60,15 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class LegacyProjectKernelTest {
+class ProjectKernelTest {
     @TempDir Path project;
 
     @Test
     void reopensTheOriginalProjectAndReplaysLaterEvents() throws Exception {
         var path = project.resolve(JOURNAL_PATH);
         var firstRun = newKernel().open("legacy-root", "Keep a balanced ledger");
-        var projectId = LegacyKernelIdentity.projectId(LegacyKernelIdentity.identityOf(new FileService(project.toString(), new ObjectMapper())));
-        var rootId = new GoalId(LegacyKernelIdentity.scopedId(projectId, "goal", "legacy-root"));
+        var projectId = KernelIdentity.projectId(KernelIdentity.identityOf(new FileService(project.toString(), new ObjectMapper())));
+        var rootId = new GoalId(KernelIdentity.scopedId(projectId, "goal", "legacy-root"));
         assertThat(firstRun.revision()).isEqualTo(1);
         assertThat(firstRun.findGoal(rootId).orElseThrow().specification().objective())
                 .isEqualTo("Keep a balanced ledger");
@@ -168,20 +168,20 @@ class LegacyProjectKernelTest {
         var output = Files.createDirectory(project.resolve("output"));
         var liveFile = Files.writeString(output.resolve("Ledger.txt"), "baseline");
         var files = new FileService(project.toString(), new ObjectMapper());
-        var observations = new LegacyCandidateObserver(files);
+        var observations = new CandidateRecords(files);
         var observationPath = observations.storageDirectory();
         var legacyStore = new FileContentStore(observationPath.resolve("content"));
         var capture = new CandidateManifestCapture(legacyStore);
         var actor = ActorId.random();
         var at = Instant.EPOCH.plusSeconds(5);
-        var projectId = LegacyKernelIdentity.projectId(LegacyKernelIdentity.identityOf(new FileService(project.toString(), new ObjectMapper())));
+        var projectId = KernelIdentity.projectId(KernelIdentity.identityOf(new FileService(project.toString(), new ObjectMapper())));
         var baseline = capture.captureBaseline(projectId, "Ledger.txt", Files.readAllBytes(liveFile), actor, at);
         var changes = capture.capture(projectId, Map.of("Ledger.txt", baseline),
                 Map.of("Ledger.txt", "candidate".getBytes(java.nio.charset.StandardCharsets.UTF_8)), actor, at).orElseThrow();
-        var candidate = new LegacyCandidateObserver.Observation(UUID.randomUUID(), projectId, "child", "cycle-1",
+        var candidate = new CandidateRecords.Observation(UUID.randomUUID(), projectId, "child", "cycle-1",
                 at, Map.of("Ledger.txt", baseline), changes, null);
         observations.writeObservation(observationPath.resolve(candidate.id() + ".json"), candidate);
-        var evaluation = new LegacyEvaluationObserver.Observation(UUID.randomUUID(), candidate.id(), "cycle-1", at,
+        var evaluation = new EvaluationRecorder.Observation(UUID.randomUUID(), candidate.id(), "cycle-1", at,
                 new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", "cycle-1"), null, List.of(),
                 MutationAcceptanceState.ACCEPTED, null, null);
         observations.writeObservation(observationPath.resolve("evaluation-" + evaluation.id() + ".json"), evaluation);
@@ -193,8 +193,8 @@ class LegacyProjectKernelTest {
         var mutationId = new MutationId(candidate.id());
         var evidenceId = new EvidenceId(evaluation.id());
         var artifact = baseline.reference().id();
-        var rootId = new GoalId(LegacyKernelIdentity.scopedId(projectId, "goal", "root"));
-        var childId = new GoalId(LegacyKernelIdentity.scopedId(projectId, "goal", "child"));
+        var rootId = new GoalId(KernelIdentity.scopedId(projectId, "goal", "root"));
+        var childId = new GoalId(KernelIdentity.scopedId(projectId, "goal", "child"));
         assertThat(imported.revision()).isEqualTo(2);
         assertThat(imported.hasIncompleteRequiredSubGoals(rootId)).isTrue();
         assertThat(imported.mutations().get(mutationId).status()).isEqualTo(MutationStatus.PROPOSED);
@@ -202,9 +202,9 @@ class LegacyProjectKernelTest {
         assertThat(proposal.goalId()).isEqualTo(childId);
         assertThat(imported.attempts()).containsKey(proposal.attemptId());
         assertThat(imported.evidence()).containsKeys(evidenceId,
-                new EvidenceId(LegacyKernelIdentity.scopedId(projectId, "mutation-snapshot", "cycle-unwitnessed")));
+                new EvidenceId(KernelIdentity.scopedId(projectId, "mutation-snapshot", "cycle-unwitnessed")));
         assertThat(imported.attempts()).containsKey(new com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId(
-                LegacyKernelIdentity.scopedId(projectId, "attempt", "unwitnessed")));
+                KernelIdentity.scopedId(projectId, "attempt", "unwitnessed")));
         assertThat(imported.mutations()).containsOnlyKeys(mutationId);
         assertThat(imported.currentVersion(artifact)).contains(baseline.reference().version());
 
@@ -582,7 +582,7 @@ class LegacyProjectKernelTest {
         assertThat(journaled.goalSources().values()).containsSubsequence(adopted);
         for (var id : adopted) {
             var goal = journaled.state().goals().get(new com.walpro.autobuilder.kernel.domain.goal.GoalId(
-                    LegacyKernelIdentity.scopedId(journaled.projectId(), "goal", id)));
+                    KernelIdentity.scopedId(journaled.projectId(), "goal", id)));
             assertThat(goal.completionCriteria()).hasSize(1);
         }
     }
@@ -631,7 +631,7 @@ class LegacyProjectKernelTest {
 
         var view = newKernel().view();
         var child = new com.walpro.autobuilder.kernel.domain.goal.GoalId(
-                LegacyKernelIdentity.scopedId(view.projectId(), "goal", "child"));
+                KernelIdentity.scopedId(view.projectId(), "goal", "child"));
         var fulfillments = kernel.journal().readAfter(0, 1000).stream().map(EventEnvelope::payload)
                 .filter(com.walpro.autobuilder.kernel.event.goal.GoalFulfilled.class::isInstance)
                 .map(com.walpro.autobuilder.kernel.event.goal.GoalFulfilled.class::cast)
@@ -912,7 +912,7 @@ class LegacyProjectKernelTest {
     }
 
     /** A root with two children, each with one criterion, the first current, and the journal opened on them. */
-    private GoalPlannerService ledgerWithTwoChildren(FileService files, LegacyProjectKernel kernel) throws Exception {
+    private GoalPlannerService ledgerWithTwoChildren(FileService files, ProjectKernel kernel) throws Exception {
         var planner = planner(files, goalCommands(kernel));
         planner.resetInitialGoal("root", "Keep a balanced ledger");
         planner.addSubGoal("debits", "Record debits", true, "root");
@@ -932,7 +932,7 @@ class LegacyProjectKernelTest {
         return newKernel().view().state().goals().get(kernelId(plannerId)).status();
     }
 
-    private long fulfillmentsOf(LegacyProjectKernel kernel, String plannerId) throws Exception {
+    private long fulfillmentsOf(ProjectKernel kernel, String plannerId) throws Exception {
         var id = kernelId(plannerId);
         return kernel.journal().readAfter(0, 10_000).stream().map(EventEnvelope::payload)
                 .filter(com.walpro.autobuilder.kernel.event.goal.GoalFulfilled.class::isInstance)
@@ -940,14 +940,14 @@ class LegacyProjectKernelTest {
                 .filter(fulfilled -> fulfilled.fulfillment().goalId().equals(id)).count();
     }
 
-    private List<GoalDispositionRecorded.Kind> dispositionsOf(LegacyProjectKernel kernel, String plannerId) throws Exception {
+    private List<GoalDispositionRecorded.Kind> dispositionsOf(ProjectKernel kernel, String plannerId) throws Exception {
         var id = kernelId(plannerId);
         return kernel.journal().readAfter(0, 10_000).stream().map(EventEnvelope::payload)
                 .filter(GoalDispositionRecorded.class::isInstance).map(GoalDispositionRecorded.class::cast)
                 .filter(disposition -> disposition.goalId().equals(id)).map(GoalDispositionRecorded::kind).toList();
     }
 
-    private static com.walpro.autobuilder.goal.GoalLifecycleCommands goalCommands(LegacyProjectKernel kernel) {
+    private static com.walpro.autobuilder.goal.GoalLifecycleCommands goalCommands(ProjectKernel kernel) {
         return new com.walpro.autobuilder.goal.GoalLifecycleCommands(new KernelProjectJournal(kernel));
     }
 
@@ -966,9 +966,9 @@ class LegacyProjectKernelTest {
     private com.walpro.autobuilder.platform.RunIdentityService identity;
 
     /** Kernels opened in one application share its single lineage service, as the Spring bean does. */
-    private synchronized LegacyProjectKernel newKernel() {
+    private synchronized ProjectKernel newKernel() {
         var files = new FileService(project.toString(), new ObjectMapper());
-        if (identity == null) identity = LegacyKernelIdentity.identityOf(files);
+        if (identity == null) identity = KernelIdentity.identityOf(files);
         return legacyKernel(files, new com.walpro.autobuilder.build.FileRoleClassifier(
                 new com.walpro.autobuilder.build.BuildToolProbeProperties()), identity);
     }
@@ -986,7 +986,7 @@ class LegacyProjectKernelTest {
         assertThatThrownBy(() -> first.of(java.util.UUID.randomUUID())).hasMessageContaining("another lineage");
 
         var roles = new com.walpro.autobuilder.build.FileRoleClassifier(new com.walpro.autobuilder.build.BuildToolProbeProperties());
-        new KernelArtifactPublisher(kernel, files, roles, new LegacyJournalContributors(kernel))
+        new KernelArtifactPublisher(kernel, files, roles, new JournalContributors(kernel))
                 .publishImport(files.resolveSecurePath("output"), java.util.Map.of("Ledger.txt", "rewritten"), java.util.Set.of());
         var after = kernel.view();
         assertThat(after).isNotSameAs(first);

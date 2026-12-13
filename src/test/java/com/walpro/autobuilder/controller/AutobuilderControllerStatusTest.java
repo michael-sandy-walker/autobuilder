@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.controller;
 
-import com.walpro.autobuilder.adapter.LegacyProjectKernel;
+import com.walpro.autobuilder.adapter.ProjectKernel;
 import com.walpro.autobuilder.client.LlmUsageTracker;
 import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.run.CycleContextData;
@@ -23,13 +23,13 @@ import static org.mockito.Mockito.when;
 class AutobuilderControllerStatusTest {
 
     private AutobuilderService service;
-    private LegacyProjectKernel kernel;
+    private ProjectKernel kernel;
     private AutobuilderController controller;
 
     @BeforeEach
     void setUp() {
         service = mock(AutobuilderService.class);
-        kernel = mock(LegacyProjectKernel.class);
+        kernel = mock(ProjectKernel.class);
         // the status readout reads only the service and the journal; the other collaborators stay unset
         controller = new AutobuilderController(service, mock(LlmUsageTracker.class), kernel, mock(RunIdentityService.class),
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);

@@ -51,7 +51,7 @@ worker protocol has its own versioning under T4-MM.
 | Responsibility | Kernel contract | Current production caller |
 |---|---|---|
 | Goals and criterion evidence | Goal definition, assessment, disposition and fulfillment commands | `GoalLifecycleCommands` (application use cases in `goal`) submits them through the `ProjectJournal` port; `KernelProjectJournal` adapts the project's file journal. `GoalEntityMapping` translates the planner's records while the planner keeps them. |
-| Mutation and acceptance | `MutationProposal`, `ArtifactChangeSet`, proposal and acceptance commands, and evidence references | `JournalCandidateCapabilities` submits promoted provider proposals. `LegacyJournalAcceptance` submits verdicts against captured legacy observations. |
+| Mutation and acceptance | `MutationProposal`, `ArtifactChangeSet`, proposal and acceptance commands, and evidence references | `JournalCandidateCapabilities` submits promoted provider proposals. `JournalAcceptance` submits verdicts against captured legacy observations. |
 | Artifact publication and recovery | Artifact revisions and digests, integration proposals, reservations, execution receipts and integration commands | `KernelArtifactPublisher` submits integration decisions. `FencedTreePublisher` applies reserved artifact writes. |
 | Policy and authority | `AuthorityContext`, `AccessRequirement`, `AuthorityVerifier`, invariants and `PolicyEngine` | Each submission adapter supplies the access rules and policies for the commands it handles. |
 | Capability lifecycle and execution | Versioned capability descriptors, registration and certification, start and finish commands | `JournalCandidateCapabilities` admits and tracks promoted providers. |
@@ -68,7 +68,7 @@ project history.
 |---|---|---|
 | `GoalLifecycle` and goal transition events | `GoalPlannerService` status writes and `LegacyGoalDefinitions` synchronization. Account for explicit reopening and the existing dispositions when making the kernel the owner of the transitions. | T4-MD |
 | Artifact registration, revision, publication and removal events | `MergeAgent`, `KernelArtifactPublisher` and the remaining `LegacyJournalPublication` writers. Preserve the verified integration as the publication boundary when expressing individual artifact changes. | T4-MH |
-| Evidence verification, revocation and mutation withdrawal | Recorded evaluation evidence, candidate eligibility and invalidation through `LegacyEvaluationObserver`, `LegacyJournalAcceptance` and the merge reader. | T4-MG, T4-MH |
+| Evidence verification, revocation and mutation withdrawal | Recorded evaluation evidence, candidate eligibility and invalidation through `EvaluationRecorder`, `JournalAcceptance` and the merge reader. | T4-MG, T4-MH |
 | Verified integration receipts and aborts | The receipt, failure and recovery transitions in `KernelArtifactPublisher`, `FencedTreePublisher` and the reducer. Carry reservation cleanup and write fencing through the same transition. | T4-MH, T4-MJ |
 | Actor deactivation and authority revocation | The runtime's provisioning of actors and attempt grants in `JournalCandidateCapabilities`, including expiry and revocation as results return. | T4-MM |
 | Capability suspension, resumption and retirement | The governance path through `JournalCandidateCapabilities.govern` and the registration and promotion handlers. Persist the transition before provider selection can rely on it. | T4-MO |

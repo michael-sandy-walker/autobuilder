@@ -47,7 +47,7 @@ class ContextFailureBackoffTest {
         service = AutobuilderServiceBuilder.service()
                 .with(CycleContextCoordinator.class, coordinator)
                 .with(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class, mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class))
-                .with(com.walpro.autobuilder.adapter.LegacyProjectKernel.class, mock(com.walpro.autobuilder.adapter.LegacyProjectKernel.class))
+                .with(com.walpro.autobuilder.adapter.ProjectKernel.class, mock(com.walpro.autobuilder.adapter.ProjectKernel.class))
                 .with(LlmCircuitBreaker.class, breaker)
                 // T4-MC: the cycle boundary asks the goal planner about a stale pointer before the context is prepared.
                 .with(com.walpro.autobuilder.goal.GoalPlannerService.class, mock(com.walpro.autobuilder.goal.GoalPlannerService.class))

@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.build;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.adapter.LegacyCandidateObserver;
-import com.walpro.autobuilder.adapter.LegacyMergeObserver;
+import com.walpro.autobuilder.adapter.CandidateRecords;
+import com.walpro.autobuilder.adapter.MergeRecorder;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.Test;
@@ -332,7 +332,7 @@ class PackageGateTest {
         var props = new BuildToolProbeProperties();
         props.setOutputDirectories(Map.of("maven", List.of("target")));
         stagedRepair = new StagedPomRepair(files, new FileRoleClassifier(props), new ProtectedPaths(files),
-                new LegacyMergeObserver(files, new LegacyCandidateObserver(files), new com.walpro.autobuilder.adapter.LegacyJournalContributors(com.walpro.autobuilder.testsupport.PlannerJournals.kernelFor(files))));
+                new MergeRecorder(files, new CandidateRecords(files), new com.walpro.autobuilder.adapter.JournalContributors(com.walpro.autobuilder.testsupport.PlannerJournals.kernelFor(files))));
         stagedFiles = files;
         gate.setStagedPomRepair(stagedRepair);
         return gate;

@@ -11,7 +11,14 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-10 (Opus 5.5, evening session of 2026-12-10) -- T4-MN: NO UPWARD PACKAGE EDGE LEFT; AUTOBUILDERSERVICE CONSTRUCTOR-WIRED -- START HERE
+## 2026-12-13 (Opus 5.5, session of 2026-12-13) -- T4-MN STEP 4: LEGACY PATHS RETIRED (4a-4d); TWO QUESTIONS OPEN -- START HERE
+
+- **Branch `kernel-model`.** Code head `11177232`. Last full suite: 4,980 tests, 0 failures, 36 skipped (32 + four `@Disabled` naming a journal-vs-planner conflict). Run context boots from the jar after each step. No run live; Neo4j up.
+- **Done (user: "Yes, do everything in one go, step by step"):** 4a `5b72d31e` dead legacy paths (two unwritten journal event types, uncalled meta.json writers, `GoalGraphService.promote`); 4b `07db89f7` the planner's journal required, no-journal branches gone (`testsupport.PlannerJournals`); 4c `08001353` meta.json no longer copies the verdict, explorer's "merged" from the journal; 4d `11177232` the roles' journal collaborators required (`testsupport.JournalStandIns`). Detail and the kept list on T4-MN.
+- **OPEN, the user's call (on T4-MN):** (1) three planner closure rules the journal overrules in the app (authored-criteria absorption, spec-traceability absorption, T6-T let-go) + the bank cleared on reopen -- record each in the journal or delete it; (2) the rename set for the production "Legacy*" adapters (proposed on the ticket). `LegacyCandidateObserver`'s optional kernel left (null = "no journal yet").
+- **NEXT:** those answers, then T4-MN (d) the DoD's end-to-end checks (free memory first).
+
+## 2026-12-10 (Opus 5.5, evening session of 2026-12-10) -- T4-MN: NO UPWARD PACKAGE EDGE LEFT; AUTOBUILDERSERVICE CONSTRUCTOR-WIRED
 
 - **Branch `kernel-model`.** Code head `a8bfff47`. Last full suite: 5,006 tests, 0 failures, 32 skipped (three tests of absent collaborators deleted). No run live; Neo4j up.
 - **T4-MN step 2g (`18fc7688`) and 2h (`32b23d14`):** 11 -> 0 upward edges. New: top-level `adapter` (was `capability.adapter`, above `goal`), `analysis.GoalReadings` and `goal.GoalTreeObserver` (implemented by the planner and `MergeSessionMirror`), `run.build.TestRequirement`, `DerivedFacts`/`SignalReadout` in `run`. `LayerDependencyTest` forbids any upward reference (no list any more; `ratchet.py` deleted); the check is top-level packages only.

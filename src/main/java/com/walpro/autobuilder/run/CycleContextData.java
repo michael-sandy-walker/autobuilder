@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonInclude;
 
 import com.walpro.autobuilder.run.evaluation.InterpretationResult;
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
@@ -43,7 +42,8 @@ import com.walpro.autobuilder.run.build.CandidateSuite;
 // unknown properties. T4-MJ: "priorRunEndReport" (removed 2026-11-04, 2acdfe7f) for the same reason -- a checkpoint
 // written before then could not be restored.
 @JsonIgnoreProperties({"priorRunEndReport", "evaluationBias", "lastFitnessScores", "analysisScopeGoalId", "analysisScopeSubGoalId",
-        "lastAnalysisScopeGoalId", "lastAnalysisScopeSubGoalId", "analysisOutcome", "lastAnalysisOutcome"})
+        "lastAnalysisScopeGoalId", "lastAnalysisScopeSubGoalId", "analysisOutcome", "lastAnalysisOutcome",
+        "stagedMergeAttempts"})
 public record CycleContextData(
         String cycleName,
         String outputPath,
@@ -111,8 +111,6 @@ public record CycleContextData(
         String mergedBaseContent,
         List<FileVariant> mergedVariants,
         MergeTrace mergeTrace,
-        // Persisted on legacy mutation metadata so a restart cannot reset staged merge retries.
-        @JsonInclude(JsonInclude.Include.NON_DEFAULT) int stagedMergeAttempts,
 
         // Evaluation context
         List<HeuristicFinding> findings,

@@ -334,11 +334,6 @@ public class Neo4jGoalGraphService implements GoalGraphService {
         }
     }
 
-    @Override
-    public void promote(String id) {
-        log.info("Promotion logic not yet implemented for goal: {}", id);
-    }
-
     // Helper to serialize GoalEntity to parameter map
     private Map<String, Object> serialize(GoalEntity g) {
         Map<String, Object> map = new HashMap<>();

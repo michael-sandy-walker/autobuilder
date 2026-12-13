@@ -130,8 +130,7 @@ class JournalSelectedMergeTest {
             assertThat(integration.status()).isEqualTo(com.walpro.autobuilder.kernel.domain.integration.IntegrationStatus.VERIFIED);
         });
         assertThat(fixture.kernel().journal().readAfter(0, 100)).extracting(event -> event.eventType())
-                .containsSubsequence("MutationAccepted", "IntegrationStarted", "IntegrationCompleted", "IntegrationVerified")
-                .doesNotContain("LegacyMergePublished");
+                .containsSubsequence("MutationAccepted", "IntegrationStarted", "IntegrationCompleted", "IntegrationVerified");
         assertThat(project.resolve("output/Ledger.txt")).hasContent("candidate");
 
         // Simulate a restart after verification committed but before the legacy metadata was updated.

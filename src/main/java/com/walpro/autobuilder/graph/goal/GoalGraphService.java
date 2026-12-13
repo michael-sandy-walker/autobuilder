@@ -29,12 +29,6 @@ public interface GoalGraphService {
     }
 
     /**
-     * Optional legacy hook (kept for compatibility).
-     * Domain promotion should live in GoalPlannerService, not in the graph service.
-     */
-    void promote(String id);
-
-    /**
      * T1-FM: the T4-CJ origin-lineage stamp of a goal node, used by the resume gate's
      * ownership check. Empty when the node is absent or carries no stamp. Default empty so
      * non-Neo4j test doubles need no change.

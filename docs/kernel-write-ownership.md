@@ -225,8 +225,9 @@ files stay outside the artifact change set. Normal graph history records the com
 recreates legacy mutation metadata for verified contributions.
 
 The per-agent `require-merge-verdicts` checks moved into the shared candidate selector. The fenced path skips
-`LegacyMergePublished` and live reconciliation through `LegacyLiveChangeObserved`. The historical event codecs
-and the legacy journal mode remain available for existing archives and comparisons.
+the old publication and live-reconciliation events. T4-MN (2026-12-13) removed both event types
+(`LegacyMergePublished`, `LegacyLiveChangeObserved`): no build writes them and no project journal holds them; only
+three of the 2026-12-04 evidence journals did, and those no longer replay.
 
 Compared with `36ab25d0`, `EvaluationAgent` went from 1,687 to 1,695 lines and retains two probe routes,
 in-place and disposable. `MergeAgent` went from 1,138 to 1,150 lines and has three publication routes across

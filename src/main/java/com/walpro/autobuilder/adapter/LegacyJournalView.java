@@ -18,9 +18,7 @@ import com.walpro.autobuilder.kernel.event.goal.GoalFailed;
 import com.walpro.autobuilder.kernel.event.goal.GoalSubsumed;
 import com.walpro.autobuilder.kernel.event.goal.GoalFulfilled;
 import com.walpro.autobuilder.kernel.event.integration.IntegrationCompleted;
-import com.walpro.autobuilder.kernel.event.mutation.LegacyLiveChangeObserved;
 import com.walpro.autobuilder.kernel.event.mutation.LegacyMergeDeferred;
-import com.walpro.autobuilder.kernel.event.mutation.LegacyMergePublished;
 import com.walpro.autobuilder.kernel.event.mutation.MutationAccepted;
 import com.walpro.autobuilder.kernel.event.mutation.MutationEvaluationObserved;
 import com.walpro.autobuilder.kernel.state.KernelEventReducer;
@@ -88,8 +86,6 @@ record LegacyJournalView(
                     initial.baseline().values().forEach(revision -> revisions.put(revision.reference().id(), revision));
                     initial.goalSources().forEach((source, id) -> goalSources.put(id, source));
                 }
-                case LegacyMergePublished published -> apply(revisions, published.changes());
-                case LegacyLiveChangeObserved observed -> apply(revisions, observed.changes());
                 case IntegrationCompleted completed -> apply(revisions, state.integrations()
                         .get(completed.proof().receipt().integrationId()).proposal().changes());
                 case GoalDefinitionChanged definition -> goalSources.put(definition.goal().id(), definition.sourceReference());

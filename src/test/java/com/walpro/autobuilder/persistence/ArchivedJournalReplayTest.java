@@ -33,9 +33,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * T4-MB: project journals written by the 2026-12-04 builds still read and replay through the kernel contracts alone
- * (file journal, reducer, replaying repository; no Spring, no legacy view), and an event schema this build does not
- * read is refused without touching the stored bytes.
+ * T4-MB: the fenced-publication journal written by a 2026-12-04 build still reads and replays through the kernel
+ * contracts alone (file journal, reducer, replaying repository; no Spring, no legacy view), and an event schema this
+ * build does not read is refused without touching the stored bytes. T4-MN: the three other journals of that day
+ * recorded publications as {@code LegacyMergePublished}, which no build writes any more; the type is gone and those
+ * archives no longer replay.
  */
 class ArchivedJournalReplayTest {
 
@@ -52,11 +54,7 @@ class ArchivedJournalReplayTest {
     static Stream<Archived> archives() {
         return Stream.of(
                 new Archived("fenced-publication", 24, 3, Map.of(MutationStatus.VERIFIED, 2L),
-                        Map.of(IntegrationStatus.VERIFIED, 2L)),
-                new Archived("journal-selected-merges", 12, 3, Map.of(MutationStatus.APPLIED, 2L), Map.of()),
-                new Archived("test-gate-acceptance", 12, 3, Map.of(MutationStatus.APPLIED, 2L), Map.of()),
-                new Archived("restart-carried-candidate", 9, 2,
-                        Map.of(MutationStatus.APPLIED, 1L, MutationStatus.PROPOSED, 1L), Map.of()));
+                        Map.of(IntegrationStatus.VERIFIED, 2L)));
     }
 
     @ParameterizedTest

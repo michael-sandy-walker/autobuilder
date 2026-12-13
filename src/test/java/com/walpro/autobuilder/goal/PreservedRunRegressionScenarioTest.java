@@ -71,36 +71,6 @@ class PreservedRunRegressionScenarioTest {
     }
 
     @Test
-    @org.junit.jupiter.api.Disabled("T4-MN: the journal overrules this planner rule in the app -- a given-up subgoal is FAILED in the journal, and the kernel will not fulfil a root over a failed required subgoal, whatever the planner absorbs. Which rule decides is open on T4-MN.")
-    void run19_authoredBlocker_withGroundingStamps_rootCompletes_withoutThem_rootDies() {
-        // The 2026-07-07 run-19 terminal state: a GIVEN_UP subgoal whose 3 unmet criteria were
-        // all minted by the planner from a transient compile diagnostic. Same real tree twice;
-        // the only difference is the criteriaBinding stamp the grounding gate would have
-        // written at authoring time. Without it the root dies (the recorded field outcome);
-        // with it the invented requirement is advisory and the root completes honestly.
-        ControlLoopScenarioHarness withoutStamps = ControlLoopScenarioHarness.create();
-        Map<String, GoalEntity> bare = GoalStackFixtureLoader.load(withoutStamps, "endgame-authored-blocker-run19");
-        GoalStackFixtureLoader.reactivateRoot(bare, RUN19_ROOT);
-        assertThat(bare.get(RUN19_BLOCKER).getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
-
-        withoutStamps.goalPlannerService.autoCompleteRootIfSatisfied();
-        assertThat(bare.get(RUN19_ROOT).getStatus())
-                .as("baseline: unmet spec-default criteria on a GIVEN_UP blocker doom the root (run 19's field outcome)")
-                .isEqualTo(GoalStatus.GIVEN_UP);
-
-        ControlLoopScenarioHarness withStamps = ControlLoopScenarioHarness.create();
-        Map<String, GoalEntity> stamped = GoalStackFixtureLoader.load(withStamps, "endgame-authored-blocker-run19");
-        GoalStackFixtureLoader.reactivateRoot(stamped, RUN19_ROOT);
-        stamped.get(RUN19_BLOCKER).getMetadata().put("criteriaBinding",
-                Map.of("1", "AUTHORED", "2", "AUTHORED", "3", "AUTHORED"));
-
-        withStamps.goalPlannerService.autoCompleteRootIfSatisfied();
-        assertThat(stamped.get(RUN19_ROOT).getStatus())
-                .as("with the grounding stamp the invented requirement cannot kill the root")
-                .isEqualTo(GoalStatus.COMPLETED);
-    }
-
-    @Test
     void run20_fixture_loads_theLivelockContradictionShape() {
         // The 2026-07-07 run-20 mid-spin state: a structural repair leaf ("Provide the POST /loans
         // endpoint … no request mapping … exists in the output") stays ACTIVE while one of its

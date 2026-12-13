@@ -165,6 +165,42 @@ public class GoalPlannerServiceClosureTest {
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
+    /**
+     * T4-MN: a given-up required subgoal blocks the root whatever its bank says -- all criteria banked, or only
+     * planner-authored ones unmet (run 19's shape). The journal holds it FAILED, and the kernel fulfils no root over a
+     * failed required subgoal; the planner does not close the root around it.
+     */
+    @Test
+    void autoCompleteRoot_aGivenUpRequiredSubgoalBlocks_whateverItsBankSays() throws IOException {
+        for (boolean authoredOnly : new boolean[] {false, true}) {
+            lenient().doNothing().when(fileService).writeFile(anyString(), anyString());
+            lenient().doNothing().when(goalGraphService).setState(anyString(), any());
+            GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+
+            GoalEntity root = new GoalEntity("G", "root spec", "system", GoalType.GOAL, null);
+            root.setStatus(GoalStatus.ACTIVE);
+            GoalEntity done = new GoalEntity("S", "loans endpoint", "planner", GoalType.SUBGOAL, "G");
+            done.setStatus(GoalStatus.COMPLETED);
+            GoalEntity givenUp = new GoalEntity("A", "validate ids are strings", "planner", GoalType.SUBGOAL, "G");
+            givenUp.setStatus(GoalStatus.GIVEN_UP);
+            givenUp.getMetadata().put("acceptanceCriteria", java.util.List.of("bookId is validated as a string"));
+            givenUp.getMetadata().put("criteriaPassStatus", Map.of("1", !authoredOnly));
+            if (authoredOnly) givenUp.getMetadata().put("criteriaBinding", Map.of("1", "AUTHORED"));
+
+            Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
+            goalMap.put(root.getId(), root);
+            goalMap.put(done.getId(), done);
+            goalMap.put(givenUp.getId(), givenUp);
+            ReflectionTestUtils.setField(service, "goalMap", goalMap);
+            ReflectionTestUtils.setField(service, "rootGoalId", "G");
+
+            service.autoCompleteRootIfSatisfied();
+
+            assertThat(service.getGoalById("G").getStatus()).as(authoredOnly ? "authored-only unmet" : "all banked")
+                    .isEqualTo(GoalStatus.GIVEN_UP);
+        }
+    }
+
     @Test
     void autoCompleteRoot_givenUpWithoutCriteria_blocks() throws IOException {
         // The other half of the test above, on a tree of its own (one root per project journal): a criteria-less GIVEN_UP leaf blocks.
@@ -189,58 +225,6 @@ public class GoalPlannerServiceClosureTest {
 
         service.autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
-    }
-
-    @Test
-    @org.junit.jupiter.api.Disabled("T4-MN: the journal overrules this planner rule in the app -- a given-up subgoal is FAILED in the journal, and the kernel will not fulfil a root over a failed required subgoal, whatever the planner absorbs. Which rule decides is open on T4-MN.")
-    void autoCompleteRoot_unmetAuthoredCriteria_doNotBlockClosure_andJoinNoCompletionSet() throws IOException {
-        // Run 19 (2026-07-07): the sole root blocker was a GIVEN_UP subgoal whose 3 unmet
-        // criteria were all invented by the planner from a transient compile diagnostic
-        // ("bookId and memberId are strings" — spec-contradicting). AUTHORED-stamped unmet
-        // criteria are advisory: they cannot block closure, and they never join the
-        // completion-verification set (a false ✗ on an invented requirement at the root edge
-        // was what gave up run 18's root).
-        doNothing().when(fileService).writeFile(anyString(), anyString());
-        lenient().doNothing().when(goalGraphService).setState(anyString(), any());
-
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
-        var verification = mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
-        when(verification.verifyCompletion(any(), any(), any()))
-                .thenReturn(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
-        service.setCriteriaVerificationService(verification);
-        PlannerJournals.confirmsOnTheSecondLook(verification);
-
-        GoalEntity root = new GoalEntity("G", "root spec", "system", GoalType.GOAL, null);
-        root.setStatus(GoalStatus.ACTIVE);
-        // Spec-bound goal: met SPEC criterion (no binding stamp = SPEC default).
-        GoalEntity specGoal = new GoalEntity("S", "loans endpoint", "planner", GoalType.SUBGOAL, "G");
-        specGoal.setStatus(GoalStatus.COMPLETED);
-        specGoal.getMetadata().put("acceptanceCriteria", java.util.List.of("POST /loans returns 422 at the loan limit"));
-        specGoal.getMetadata().put("criteriaPassStatus", Map.of("1", true));
-        // The run-19 shape: GIVEN_UP goal, all unmet criteria stamped AUTHORED.
-        GoalEntity authoredGoal = new GoalEntity("A", "validate ids are strings", "planner", GoalType.SUBGOAL, "G");
-        authoredGoal.setStatus(GoalStatus.GIVEN_UP);
-        authoredGoal.getMetadata().put("acceptanceCriteria", java.util.List.of(
-                "bookId and memberId are validated as strings", "type validation before business logic"));
-        authoredGoal.getMetadata().put("criteriaPassStatus", Map.of("1", false, "2", false));
-        authoredGoal.getMetadata().put("criteriaBinding", Map.of("1", "AUTHORED", "2", "AUTHORED"));
-
-        Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
-        goalMap.put(root.getId(), root);
-        goalMap.put(specGoal.getId(), specGoal);
-        goalMap.put(authoredGoal.getId(), authoredGoal);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
-
-        service.autoCompleteRootIfSatisfied();
-
-        assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
-        // Only the SPEC criterion reached completion verification — never the authored ones.
-        @SuppressWarnings("unchecked")
-        org.mockito.ArgumentCaptor<java.util.List<String>> captor =
-                org.mockito.ArgumentCaptor.forClass(java.util.List.class);
-        verify(verification).verifyCompletion(any(), captor.capture(), any());
-        assertThat(captor.getValue()).containsExactly("POST /loans returns 422 at the loan limit");
     }
 
     @Test
@@ -777,44 +761,6 @@ public class GoalPlannerServiceClosureTest {
 
         service.autoCompleteRootIfSatisfied();
 
-        assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
-    }
-
-    @Test
-    @org.junit.jupiter.api.Disabled("T4-MN: the journal overrules this planner rule in the app -- a given-up subgoal is FAILED in the journal, and the kernel will not fulfil a root over a failed required subgoal, whatever the planner absorbs. Which rule decides is open on T4-MN.")
-    void autoCompleteRoot_specTraceability_absorbsMisBinnedTestSubgoal() throws IOException {
-        // T4-BT: the T2-EJ field-run-1 failure — an unrequested unit-test subgoal created at top
-        // level was stamped REQUIRED by the origin rule and doomed the root. With traceability,
-        // a test-flavored subgoal on a spec that never asks for tests is EXTRA regardless of the
-        // stamp, so its failure is absorbed under depth-first.
-        doNothing().when(fileService).writeFile(anyString(), anyString());
-        lenient().doNothing().when(goalGraphService).setState(anyString(), any());
-        lenient().doNothing().when(goalGraphService).markCompleted(anyString());
-
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
-        service.setSpecTraceability(new SpecTraceability(
-                new com.walpro.autobuilder.structure.EndpointSurfaceQuery()));
-
-        GoalEntity root = new GoalEntity("G",
-                "Library service. POST /books creates a book.", "system", GoalType.GOAL, null);
-        root.setStatus(GoalStatus.ACTIVE);
-        GoalEntity done = new GoalEntity("D", "Implement POST /books", "planner", GoalType.SUBGOAL, "G");
-        done.setStatus(GoalStatus.COMPLETED);
-        done.getMetadata().put(GoalPlannerService.SUBGOAL_ORIGIN_KEY, GoalPlannerService.SUBGOAL_ORIGIN_REQUIRED);
-        // The mis-binned blocker: top-level test subgoal, stamped REQUIRED, GIVEN_UP.
-        GoalEntity testLeaf = new GoalEntity("T", "Add unit tests for the book endpoints",
-                "planner", GoalType.SUBGOAL, "G");
-        testLeaf.setStatus(GoalStatus.GIVEN_UP);
-        testLeaf.getMetadata().put(GoalPlannerService.SUBGOAL_ORIGIN_KEY, GoalPlannerService.SUBGOAL_ORIGIN_REQUIRED);
-
-        Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
-        goalMap.put(root.getId(), root);
-        goalMap.put(done.getId(), done);
-        goalMap.put(testLeaf.getId(), testLeaf);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
-
-        service.autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
@@ -1614,8 +1560,7 @@ public class GoalPlannerServiceClosureTest {
      * confirmed, it is fulfilled as any confirmed item.
      */
     @Test
-    @org.junit.jupiter.api.Disabled("T4-MN: the journal overrules this planner rule in the app -- the let-go closes the item as fulfilled, and the journal closes a goal only on a second reading that confirms its criteria. Which rule decides is open on T4-MN.")
-    void aCriteriaGateItemRefusedAgainOnAnUnchangedTree_getsASecondReading_thenIsLetGoOrFulfilled() throws IOException {
+    void aCriteriaGateItemRefusedAgainOnAnUnchangedTree_getsASecondReading_thenStallsOrIsFulfilled() throws IOException {
         for (boolean secondConfirms : new boolean[] {false, true}) {
             lenient().doNothing().when(fileService).writeFile(anyString(), anyString());
             GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
@@ -1656,8 +1601,11 @@ public class GoalPlannerServiceClosureTest {
             verify(verifier, never()).verifySecondOpinion(anyString(), anyList(), anyMap());
 
             service.applyGoalProgress("C", com.walpro.autobuilder.model.GoalProgressState.FULFILLED, "score-based closure");
-            assertThat(service.getGoalById("C").getStatus()).as("second refusal, same tree").isNotEqualTo(GoalStatus.ACTIVE);
-            verify(verifier).verifySecondOpinion(anyString(), anyList(), anyMap());
+            // T4-MN: a stalled item is not fulfilled -- it stays open, marked, with its stall recorded; a confirming
+            // second reading fulfils it, and the journal's close then asks the verifier once more itself.
+            assertThat(service.getGoalById("C").getStatus()).as("second refusal, same tree")
+                    .isEqualTo(secondConfirms ? GoalStatus.COMPLETED : GoalStatus.ACTIVE);
+            verify(verifier, secondConfirms ? times(2) : times(1)).verifySecondOpinion(anyString(), anyList(), anyMap());
             assertThat(objective.allStalled(java.util.List.of("Nib is one unit wide"))).isEqualTo(!secondConfirms);
             // T4-EC: a let-go stalls ALL the item's criteria -- the reading refused one of two; the root may refuse both
             // (ledger-import-dependency run 2026-10-21_14-42-26: 23 refused by the item's check, 24 by the root's).

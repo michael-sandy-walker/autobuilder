@@ -4442,12 +4442,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                                     stalled = true;
                                 }
                             }
-                            if (!stalled && !confirmedOnSecondReading) {
-                                log.warn("T6-T: refusing FULFILLED for criteria-gate work item [{}] -- the verifier that raised it"
-                                        + " still does not confirm: {}", goalId, check.unconfirmed().get());
-                                unbank(g, criteria, check.unconfirmedCriteria());
-                                return new GoalProgressApplicationResult(goalId, false, currentSubGoalId, currentSubGoalId, false);
-                            }
                             if (stalled) {
                                 // T4-EC: a let-go is final. ALL of the item's criteria are stalled, not only the ones this
                                 // reading refused -- ledger-import-dependency run 2026-10-21_14-42-26 let its item go on 23
@@ -4458,8 +4452,17 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                                 var beforeLetGo = DefinitionState.of(g);
                                 g.getMetadata().put(LET_GO_KEY, Boolean.TRUE);
                                 admitDefinitionChange(List.of(beforeLetGo));
-                                log.warn("T6-T: criteria-gate work item [{}] let go -- the objective is met by the project's own"
+                                log.warn("T6-T: criteria-gate work item [{}] stalled -- the objective is met by the project's own"
                                         + " tests and the same criteria are refused again and again: {}", goalId, check.unconfirmed().get());
+                            }
+                            // T4-MN: a stalled item is not fulfilled -- the journal closes a goal only on a confirming
+                            // reading. It stays open (the retry ladder decides it); the mark keeps the coverage review
+                            // from reopening it once given up, and the stall stays recorded for the root's closure.
+                            if (!confirmedOnSecondReading) {
+                                log.warn("T6-T: refusing FULFILLED for criteria-gate work item [{}] -- the verifier that raised it"
+                                        + " still does not confirm: {}", goalId, check.unconfirmed().get());
+                                unbank(g, criteria, check.unconfirmedCriteria());
+                                return new GoalProgressApplicationResult(goalId, false, currentSubGoalId, currentSubGoalId, false);
                             }
                         }
                     }

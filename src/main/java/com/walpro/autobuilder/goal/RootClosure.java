@@ -214,7 +214,12 @@ final class RootClosure {
                         if (c != null && !planner.isAuthoredCriterion(sg, ci + 1)) passingCriteria.add(c.toString());
                     }
                 }
-            } else if (planner.isExtraForClosure(sg)) {
+            } else if (GoalEntityMapping.relationshipType(sg)
+                    == com.walpro.autobuilder.kernel.domain.goal.GoalRelationshipType.OPTIONAL_SUBGOAL
+                    && planner.isExtraForClosure(sg)) {
+                // T4-MN: absorbed only when the journal holds the subgoal as optional (extra origin, decided when it was
+                // made) AND the planner does not need it -- spec traceability may make the planner stricter (a subgoal
+                // naming a spec endpoint is required whatever its origin), never looser than the kernel.
                 absorbedExtra++;
                 log.info("T2-EI: absorbing EXTRA-origin closure failure for subgoal [{}] ({}) — not a root blocker",
                         sg.getId(), check.reason());
@@ -868,6 +873,10 @@ final class RootClosure {
         GoalStatus s = sg.getStatus();
         if (s == GoalStatus.SUBSUMED) return ClosureCheck.pass("subsumed");
         if (s == GoalStatus.ACTIVE) return ClosureCheck.block("still ACTIVE");
+        // T4-MN: a given-up subgoal is FAILED in the journal, and the kernel fulfils no root over a failed required
+        // subgoal -- banked criteria, or unmet ones the planner wrote itself, do not change that. Only an optional
+        // subgoal (extra origin) is let go, by the ledger's absorption.
+        if (s == GoalStatus.GIVEN_UP) return ClosureCheck.block("given up");
 
         Object raw = sg.getMetadata() != null ? sg.getMetadata().get("acceptanceCriteria") : null;
         if (!(raw instanceof List<?> l) || l.isEmpty()) {
@@ -875,12 +884,8 @@ final class RootClosure {
             // promoted it — its description was the requirement and the completion is the
             // observation. Blocking it starves root closure on bookkeeping (observed 2026-06-11
             // 23:57: 2 of the 4 final blockers were COMPLETED goals whose only fault was
-            // declaring no criteria). GIVEN_UP without criteria stays a blocker: abandoned
-            // work with no observation of coverage.
-            if (s == GoalStatus.COMPLETED) {
-                return ClosureCheck.pass("completed; description was the requirement");
-            }
-            return ClosureCheck.block("no acceptanceCriteria declared");
+            // declaring no criteria).
+            return ClosureCheck.pass("completed; description was the requirement");
         }
 
         Map<Integer, Boolean> passStatus = planner.getCriteriaPassStatus(sg);
@@ -889,11 +894,10 @@ final class RootClosure {
         for (int i = 1; i <= l.size(); i++) {
             Boolean passing = passStatus.get(i);
             if (passing == null || !passing) {
-                // Spec-grounding (run 19): an unmet AUTHORED criterion cannot block root
-                // closure — it is a requirement the loop invented (compile-diagnostic
-                // fossil, unrequested test, minted type constraint), not something the
-                // specification asks for. Runs 17/18/19 each died at this exact edge on
-                // authored requirements while the spec-level behaviour worked.
+                // Spec-grounding (run 19): an unmet AUTHORED criterion does not reopen a completed
+                // goal — it is a requirement the loop invented (compile-diagnostic fossil,
+                // unrequested test, minted type constraint), not something the specification
+                // asks for. (T4-MN: a GIVEN_UP goal is not saved by it -- see above.)
                 if (planner.isAuthoredCriterion(sg, i)) {
                     authoredUnmet++;
                 } else {
@@ -906,7 +910,7 @@ final class RootClosure {
                 return ClosureCheck.pass("spec-bound criteria banked (" + authoredUnmet
                         + " unmet AUTHORED criterion(s) advisory, not blocking)");
             }
-            return ClosureCheck.pass(s == GoalStatus.COMPLETED ? "all criteria banked" : "criteria banked despite " + s);
+            return ClosureCheck.pass("all criteria banked");
         }
         return ClosureCheck.block(s + " with unmet criteria " + unmet);
     }

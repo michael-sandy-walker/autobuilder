@@ -11,7 +11,14 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-13 (Opus 5.5, session of 2026-12-13) -- T4-MN STEP 4: LEGACY PATHS RETIRED (4a-4d), NAMES; T4-MN CLOSED (LEGACY PATHS RETIRED, CLOSURE RULES THE JOURNAL'S, END-TO-END CHECKS PASSED) -- START HERE
+## 2026-12-13 (Opus 5.5, late session of 2026-12-13) -- T4-KO SLICE 1: CHECKPOINTS BOUND TO THE JOURNAL REVISION, CHECKED BEFORE ANY WRITE -- START HERE
+
+- **Branch `kernel-model`.** Code head `0eac8905`. Suite 4,984 / 0 / 32. No run live; Neo4j up.
+- **T4-KO `[~]`, slice 1 built** (user: "Yes, go ahead with T4-KO"): each point records `journalRevision` (checkpoint format 2); `RewindService.prepare` refuses foreign-lineage, incomplete, goal-history-gone, context-gone and journal-mismatched points before any write; operator listing is this lineage only. Measured on `data/firestarter`: 14/14 points and archives match the journal at their revision. Detail on the ticket.
+- **Still refused:** any journaled project (all of them) after the checks pass -- rewind and Continue's restore wait for slice 2.
+- **NEXT:** T4-KO slice 2, the journaled fenced restore (ticket DoD). Open off the main line: T2-FU, T5-CB.
+
+## 2026-12-13 (Opus 5.5, session of 2026-12-13) -- T4-MN STEP 4: LEGACY PATHS RETIRED (4a-4d), NAMES; T4-MN CLOSED (LEGACY PATHS RETIRED, CLOSURE RULES THE JOURNAL'S, END-TO-END CHECKS PASSED)
 
 - **Branch `kernel-model`.** Code head `11177232`. Last full suite: 4,980 tests, 0 failures, 36 skipped (32 + four `@Disabled` naming a journal-vs-planner conflict). Run context boots from the jar after each step. No run live; Neo4j up.
 - **Done (user: "Yes, do everything in one go, step by step"):** 4a `5b72d31e` dead legacy paths (two unwritten journal event types, uncalled meta.json writers, `GoalGraphService.promote`); 4b `07db89f7` the planner's journal required, no-journal branches gone (`testsupport.PlannerJournals`); 4c `08001353` meta.json no longer copies the verdict, explorer's "merged" from the journal; 4d `11177232` the roles' journal collaborators required (`testsupport.JournalStandIns`). Detail and the kept list on T4-MN.

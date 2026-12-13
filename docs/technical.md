@@ -468,6 +468,11 @@ return to (references to the per-cycle snapshot and serialised context, plus the
 cut point in the goal history); `CheckpointArchive` keeps a source-only copy of each tree so a rewind can reach
 past the run that took it; `RewindService` restores, and `StateFingerprintService` recomputes the state's
 fingerprint after restoring and compares it with the checkpoint's, so uncaptured state shows up as a mismatch.
+Each point names the project journal revision it was taken at (T4-KO). Before anything is written, a restore
+refuses a point of another lineage (another project), an incomplete one, one whose goal history or recorded
+context is gone, and, once the project has a journal, one whose files are not the ones the journal had
+published at that revision. A project whose files the journal owns is refused even when the point passes,
+until the restore itself goes through the journal.
 `BranchExplorer` and `BranchLedger` explore more than one path from the same fork, one after another, and adopt
 the branch that achieved most. `POST /autobuilder/rewind` does the same on request.
 

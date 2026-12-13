@@ -37,6 +37,9 @@ import com.walpro.autobuilder.platform.StateBucket;
  *                           when it was not known (no declared suite, no run since the merge, not a merge)
  * @param formatVersion      T4-MJ: the format of this record and the context beside it; null when written before
  *                           formats were versioned
+ * @param journalRevision    T4-KO: the revision the project journal had committed when the point was taken -- the
+ *                           journal state its tree and goals belong to; null when the project had no journal then,
+ *                           or the point was written before format 2
  */
 public record CheckpointRecord(
         String cycleId,
@@ -54,23 +57,25 @@ public record CheckpointRecord(
         List<String> captureFailures,
         StateFingerprint fingerprint,
         com.walpro.autobuilder.run.build.TreeTestMeasure treeTests,
-        Integer formatVersion) {
+        Integer formatVersion,
+        Long journalRevision) {
 
     /** Where the cycles' checkpoints are archived, relative to {@code file.base-path}. Survives reset and resume. */
     public static final String ARCHIVE_DIR = "checkpoint-archive";
 
 
     /** T4-MJ: the checkpoint format this build writes. */
-    public static final int FORMAT_VERSION = 1;
+    public static final int FORMAT_VERSION = 2;
 
     /** A point with no test measure: written before T6-T, or rebuilt from the graph index, which keeps none. */
     public CheckpointRecord(String cycleId, Instant at, String runId, String lineageId, String rootGoalId,
                             String currentSubGoalId, long goalTransitionSeq, String snapshotPath,
                             String mutationMetaPath, boolean merged, boolean cacheCaptured,
                             Map<String, Object> holders, List<String> captureFailures,
-                            StateFingerprint fingerprint) {
+                            StateFingerprint fingerprint, Long journalRevision) {
         this(cycleId, at, runId, lineageId, rootGoalId, currentSubGoalId, goalTransitionSeq, snapshotPath,
-                mutationMetaPath, merged, cacheCaptured, holders, captureFailures, fingerprint, null, null);
+                mutationMetaPath, merged, cacheCaptured, holders, captureFailures, fingerprint, null, null,
+                journalRevision);
     }
 
     /** A checkpoint is restorable only if it has a tree to restore. */

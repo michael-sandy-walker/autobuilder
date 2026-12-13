@@ -66,6 +66,7 @@ class ContinueStateTest {
             CheckpointArchive archive = new CheckpointArchive(files, diff);
             ReflectionTestUtils.setField(archive, "retain", 500);
             checkpoints = new CheckpointService(files, mapper, manifest, log, identity, fingerprints, planner, archive);
+            org.springframework.test.util.ReflectionTestUtils.setField(checkpoints, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
             ReflectionTestUtils.setField(checkpoints, "enabled", true);
             ReflectionTestUtils.setField(checkpoints, "retainCheckpoints", 40);
             checkpoints.setSnapshotService(new MutationSnapshotService(files, mapper));

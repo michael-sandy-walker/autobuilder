@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -85,64 +86,28 @@ public class RewindService {
      * @param atCycleId the cycle the rewind is being performed in, for the trace
      */
     public Result rewindTo(String toCycleId, CacheMode mode, String trigger, String atCycleId) {
+        Prepared prepared = prepare(toCycleId);
+        if (prepared.refusal() != null) return Result.refused(toCycleId, prepared.refusal());
         try {
-            if (kernelPublisher.hasJournal()) return Result.refused(toCycleId, "the live artifact tree is owned by the kernel journal");
+            if (kernelPublisher.hasJournal()) {
+                return Result.refused(toCycleId, "the point can be restored, but the project's files are owned by its "
+                        + "journal, and a restore through the journal is not built yet");
+            }
         } catch (IOException e) {
             return Result.refused(toCycleId, "could not check publication ownership: " + e.getMessage());
         }
+        CheckpointRecord record = prepared.record();
+        String treeSource = prepared.treeSource();
+        GoalTransitionLog.Fold fold = prepared.fold();
+        CheckpointService.CarriedContext carried = prepared.carried();
         List<String> failures = new ArrayList<>();
-        Optional<CheckpointRecord> found = checkpointService.readAnyRun(toCycleId);
-        if (found.isEmpty()) {
-            return Result.refused(toCycleId, "no checkpoint for that cycle");
-        }
-        CheckpointRecord record = found.get();
-        if (!record.restorable()) {
-            return Result.refused(toCycleId, "checkpoint has no tree snapshot to restore");
-        }
-        // The run's own snapshot when it survives, the archived source-only copy otherwise. The
-        // second is what lets a rewind reach a point from an earlier run, whose snapshots/ was
-        // cleared at that run's boundary by design.
-        String treeSource = checkpointService.treeStillPresent(record)
-                ? record.snapshotPath()
-                : checkpointService.archivePathOf(toCycleId).orElse(null);
-        if (treeSource == null) {
-            return Result.refused(toCycleId,
-                    "neither the checkpoint's tree snapshot nor an archived copy is on disk");
-        }
-        if (!record.complete()) {
-            // Not a refusal — an operator may deliberately want a point that is the best available.
-            // But it is carried into the result so the rewind never reads as clean: a holder that
-            // refused capture comes back as its start-of-run value, not the value it actually had.
-            failures.add("checkpoint was incomplete when taken: " + record.captureFailures());
-        }
 
         boolean treeRestored = restoreTree(treeSource, failures);
         if (!treeRestored) {
             return Result.refused(toCycleId, "the tree could not be restored: " + failures);
         }
 
-        // One read of the log for all three views — statuses, existence and how much is undone —
-        // so a rewind cannot restore a goal it also believes never existed.
-        GoalTransitionLog.Fold fold =
-                goalTransitionLog.foldAtForLineage(record.goalTransitionSeq(), record.lineageId(),
-                        record.at() != null ? record.at().toString() : null);
-        if (!fold.historyAvailable()) {
-            // Refuse rather than half-restore, as everywhere else here. A point from a lineage a
-            // reset severed carries a cut point into a history that no longer exists; folding it
-            // against the CURRENT log would restore this run's goals beside that run's tree and
-            // report it clean.
-            return Result.refused(toCycleId, "this point belongs to lineage " + record.lineageId()
-                    + ", whose goal history is not on record — its tree could be restored but its "
-                    + "goal state could not, and a tree without its goals is not a state to continue from");
-        }
         int undone = fold.transitionsUndone();
-        // A point taken after goal history existed, folding to nothing, means the history is gone.
-        // The restore then touches no goal state at all — and would otherwise report success, which
-        // is the silent partial restore this whole design exists to make impossible.
-        if (record.goalTransitionSeq() > 0 && fold.statuses().isEmpty()) {
-            failures.add("goal history is unavailable — the fold at seq " + record.goalTransitionSeq()
-                    + " yielded nothing, so no goal state was restored");
-        }
         GoalPlannerService.RewindResult goals;
         try {
             goals = goalPlannerService.restoreGoalStateAsOf(
@@ -160,19 +125,12 @@ public class RewindService {
         applyCacheMode(record, mode, failures, treeSource);
 
         // The carried context: what the next tick reads, and the one part of the state that is
-        // neither a holder nor a goal. Absent, the caller settles from the context of the cycle
-        // just backed out of — reported here, because every consecutive-cycle counter then
-        // restarts and the prompt describes a tree that is no longer there. A supplied context
-        // (see CheckpointArchive#CONTEXT_PROVENANCE_FILE) is relayed with its provenance so the
-        // rewind never reads as a capture of something nobody captured.
-        CheckpointService.CarriedContext carried = checkpointService.readCarriedContext(toCycleId, treeSource);
-        boolean contextWasRecorded = record.fingerprint() != null && record.fingerprint().context() != null;
-        if (!carried.present() && contextWasRecorded) {
-            // Different from never having captured one: the checkpoint's own fingerprint says it
-            // had a context, and it is not there now. That is a loss, not an old point.
-            failures.add("carried cycle context is MISSING — this checkpoint recorded one, and "
-                    + "neither its own copy nor the archived copy is on disk");
-        } else if (!carried.present()) {
+        // neither a holder nor a goal. A point taken before contexts were captured has none, and the
+        // caller settles from the context of the cycle just backed out of -- reported here, because
+        // every consecutive-cycle counter then restarts and the prompt describes a tree that is no
+        // longer there. A supplied context (see CheckpointArchive#CONTEXT_PROVENANCE_FILE) is relayed
+        // with its provenance so the rewind never reads as a capture of something nobody captured.
+        if (!carried.present()) {
             failures.add("carried cycle context was not captured by this point — the next cycle "
                     + "carries forward from the context of the cycle just backed out of");
         } else if (carried.provenance() != null) {
@@ -210,6 +168,106 @@ public class RewindService {
         return result;
     }
 
+    /** What a restore needs, all of it found before anything is written; or why the point cannot be restored. */
+    private record Prepared(String refusal, CheckpointRecord record, String treeSource, GoalTransitionLog.Fold fold,
+                            CheckpointService.CarriedContext carried) {
+        static Prepared refused(String why) {
+            return new Prepared(why, null, null, null, null);
+        }
+    }
+
+    /**
+     * T4-KO: check that the point is this project's own and that everything it restores is there -- its files, its
+     * goal history, the loop's captured state and the context the next tick reads -- and, once the project has a
+     * journal, that its files are the ones the journal had published at the revision the point names. Nothing is
+     * written here: a point that fails any of it is refused before the live tree is touched.
+     */
+    private Prepared prepare(String toCycleId) {
+        Optional<CheckpointRecord> found = checkpointService.readAnyRun(toCycleId);
+        if (found.isEmpty()) return Prepared.refused("no checkpoint for that cycle");
+        CheckpointRecord record = found.get();
+        String lineage = runIdentityService.lineageId();
+        if (!java.util.Objects.equals(record.lineageId(), lineage)) {
+            return Prepared.refused("this point belongs to another project (lineage " + record.lineageId()
+                    + "); only this project's own points can be restored");
+        }
+        if (!record.restorable()) return Prepared.refused("checkpoint has no tree snapshot to restore");
+        // The run's own snapshot when it survives, the archived source-only copy otherwise. The
+        // second is what lets a rewind reach a point from an earlier run, whose snapshots/ was
+        // cleared at that run's boundary by design.
+        String treeSource = checkpointService.treeStillPresent(record)
+                ? record.snapshotPath()
+                : checkpointService.archivePathOf(toCycleId).orElse(null);
+        if (treeSource == null) {
+            return Prepared.refused("neither the checkpoint's tree snapshot nor an archived copy is on disk");
+        }
+        if (!record.complete()) {
+            // A holder that refused capture would come back as its start-of-run value, not the value
+            // it had: a restore that silently changes a decision.
+            return Prepared.refused("the checkpoint is incomplete -- these parts of the loop's state were not "
+                    + "captured: " + record.captureFailures());
+        }
+
+        // One read of the log for all three views — statuses, existence and how much is undone —
+        // so a rewind cannot restore a goal it also believes never existed.
+        GoalTransitionLog.Fold fold = goalTransitionLog.foldAtForLineage(record.goalTransitionSeq(),
+                record.lineageId(), record.at() != null ? record.at().toString() : null);
+        if (!fold.historyAvailable() || (record.goalTransitionSeq() > 0 && fold.statuses().isEmpty())) {
+            // A point taken after goal history existed, folding to nothing, means the history is
+            // gone: its tree could be restored but its goals could not, and a tree without its goals
+            // is not a state to continue from.
+            return Prepared.refused("the goal history this point needs is not on record (fold at seq "
+                    + record.goalTransitionSeq() + ")");
+        }
+
+        CheckpointService.CarriedContext carried = checkpointService.readCarriedContext(toCycleId, treeSource);
+        boolean contextWasRecorded = record.fingerprint() != null && record.fingerprint().context() != null;
+        if (!carried.present() && contextWasRecorded) {
+            // Different from never having captured one: the checkpoint's own fingerprint says it
+            // had a context, and it is not there now. That is a loss, not an old point.
+            return Prepared.refused("carried cycle context is MISSING — this checkpoint recorded one, and "
+                    + "neither its own copy nor the archived copy is on disk");
+        }
+
+        String unbound = journalMismatch(record, treeSource);
+        if (unbound != null) return Prepared.refused(unbound);
+        return new Prepared(null, record, treeSource, fold, carried);
+    }
+
+    /**
+     * T4-KO: null when the point's files are the ones the project journal had published at the revision the point
+     * names, or when the project has no journal to bind to; otherwise what is wrong. Reads only.
+     */
+    private String journalMismatch(CheckpointRecord record, String treeSource) {
+        try {
+            Long live = kernelPublisher.committedRevision();
+            if (live == null) return null;
+            Long revision = record.journalRevision();
+            if (revision == null) {
+                return "the point names no journal revision (it was taken before checkpoints recorded one), so its "
+                        + "files cannot be checked against the project journal";
+            }
+            if (revision > live) {
+                return "the point names journal revision " + revision + ", beyond the " + live
+                        + " the project journal has committed";
+            }
+            Map<String, String> published = kernelPublisher.publishedInputsAt(revision);
+            Map<String, String> tree = new java.util.TreeMap<>(kernelPublisher.treeInputs(fileService.resolveSecurePath(treeSource)));
+            tree.keySet().removeIf(path -> path.equals(MutationSnapshotService.SNAPSHOT_STATE_FILE)
+                    || path.startsWith(CheckpointArchive.RESERVED_PREFIX));
+            if (published.equals(tree)) return null;
+            java.util.TreeSet<String> paths = new java.util.TreeSet<>(published.keySet());
+            paths.addAll(tree.keySet());
+            List<String> differing = paths.stream()
+                    .filter(path -> !java.util.Objects.equals(published.get(path), tree.get(path)))
+                    .limit(5).toList();
+            return "the point's files are not the ones the project journal had published at revision " + revision
+                    + " (differing: " + differing + ")";
+        } catch (IOException | RuntimeException e) {
+            return "the point could not be checked against the project journal: " + e.getMessage();
+        }
+    }
+
     /**
      * Recompute the fingerprint and name every component that does not match what the checkpoint
      * recorded. The cache is deliberately outside the fingerprint: FRESH mode clears it ON PURPOSE,
@@ -228,13 +286,11 @@ public class RewindService {
     }
 
     /**
-     * The points an OPERATOR could return to right now, newest first: this run's, every earlier
-     * run's, and points from before a reset severed the lineage. Everything whose tree is still on
-     * disk or in the archive.
+     * The points an OPERATOR could return to right now, newest first: this project's own, from this run and earlier
+     * ones, whose tree is still on disk or in the archive.
      *
      * <p>Deliberately wider than what the loop may choose on its own — see
-     * {@link CheckpointService#autoRewindCandidates()}. Reaching back across a run, or across a
-     * reset, is exactly the thing that stays a person's call.
+     * {@link CheckpointService#autoRewindCandidates()}. Reaching back across a run is a person's call.
      */
     public List<CheckpointRecord> available() {
         return checkpointService.allRestorablePoints(CheckpointService.ACROSS_RUN_LIMIT);

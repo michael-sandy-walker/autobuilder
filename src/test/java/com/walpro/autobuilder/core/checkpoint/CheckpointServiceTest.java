@@ -61,6 +61,7 @@ class CheckpointServiceTest {
         fingerprints =
                 new StateFingerprintService(fileService, mapper, planner, manifest, diffConfig());
         checkpoints = new CheckpointService(fileService, mapper, manifest, log, identity, fingerprints, planner, archiveFor(fileService));
+        org.springframework.test.util.ReflectionTestUtils.setField(checkpoints, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
         ReflectionTestUtils.setField(checkpoints, "enabled", true);
         ReflectionTestUtils.setField(checkpoints, "retainCheckpoints", 40);
     }

@@ -62,7 +62,8 @@ public class Neo4jCheckpointGraphService implements CheckpointGraphService {
                         c.cacheCaptured = $cacheCaptured,
                         c.holdersJson = $holdersJson,
                         c.fingerprintJson = $fingerprintJson,
-                        c.captureFailuresJson = $captureFailuresJson
+                        c.captureFailuresJson = $captureFailuresJson,
+                        c.journalRevision = $journalRevision
                     """)
                     .bind(record.cycleId()).to("cycleId")
                     .bind(record.runId()).to("runId")
@@ -86,6 +87,9 @@ public class Neo4jCheckpointGraphService implements CheckpointGraphService {
                     // cross-run rewind is exactly when nobody can check the local file, because a
                     // reset has already removed it.
                     .bind(writeJson(record.captureFailures())).to("captureFailuresJson")
+                    // T4-KO: the journal revision the point belongs to, so a point read back from the index
+                    // can still be checked against the journal before a restore.
+                    .bind(record.journalRevision()).to("journalRevision")
                     .run();
         } catch (Exception e) {
             log.warn("T4-DQ: could not index checkpoint {} in the graph (the local point is "
@@ -116,7 +120,7 @@ public class Neo4jCheckpointGraphService implements CheckpointGraphService {
 
     @HistoryRead(span = HistorySpan.ALL_LINEAGES, use = HistoryUse.BINDING,
             note = "Resolves the point a rewind returns to, and its archived tree. The cycle id is not filtered to the lineage, so it can name any retained point.",
-            crossLineageBecause = "The key is an operator's explicit choice of a point to return to. Restoring another lineage's point is a branch the operator asked for, not a measurement deciding on their behalf.")
+            crossLineageBecause = "The key is an operator's explicit choice of a point to return to. The lookup is not filtered so the restore can name a point of another lineage when it refuses it (T4-KO: another lineage is another project).")
     @Override
     public Optional<StoredCheckpoint> byCycleId(String cycleId) {
         if (cycleId == null || cycleId.isBlank()) return Optional.empty();
@@ -153,7 +157,9 @@ public class Neo4jCheckpointGraphService implements CheckpointGraphService {
                     str(c, "snapshotPath"), str(c, "mutationMetaPath"),
                     c.containsKey("merged") && c.get("merged").asBoolean(false),
                     c.containsKey("cacheCaptured") && c.get("cacheCaptured").asBoolean(false),
-                    holders, readStringList(str(c, "captureFailuresJson")), fingerprint);
+                    holders, readStringList(str(c, "captureFailuresJson")), fingerprint,
+                    c.containsKey("journalRevision") && !c.get("journalRevision").isNull()
+                            ? c.get("journalRevision").asLong() : null);
             return new StoredCheckpoint(record, str(c, "archivePath"));
         } catch (Exception e) {
             log.debug("T4-DQ: unreadable checkpoint node: {}", e.getMessage());

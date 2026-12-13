@@ -52,6 +52,9 @@ class RewindServiceTest {
     private GoalTransitionLog log;
     private GoalPlannerService planner;
     private CheckpointServiceTest.CountingHolder holder;
+    private RunIdentityService identity;
+    /** The project journal; without stubbing it answers as a project that has none. */
+    private com.walpro.autobuilder.adapter.KernelArtifactPublisher journal;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -60,7 +63,9 @@ class RewindServiceTest {
         holder = new CheckpointServiceTest.CountingHolder();
         StateManifest manifest = new StateManifest(factoryOf(holder));
         log = new GoalTransitionLog(fileService, mapper);
-        RunIdentityService identity = mock(RunIdentityService.class);
+        journal = mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class);
+        when(journal.committedRevision()).thenReturn(null);
+        identity = mock(RunIdentityService.class);
         when(identity.runId()).thenReturn("run-1");
         when(identity.lineageId()).thenReturn("lineage-1");
         planner = mock(GoalPlannerService.class);
@@ -71,12 +76,13 @@ class RewindServiceTest {
         StateFingerprintService fingerprints =
                 new StateFingerprintService(fileService, mapper, planner, manifest, diffConfig());
         checkpoints = new CheckpointService(fileService, mapper, manifest, log, identity, fingerprints, planner, archiveFor(fileService));
+        org.springframework.test.util.ReflectionTestUtils.setField(checkpoints, "kernelPublisher", journal);
         ReflectionTestUtils.setField(checkpoints, "enabled", true);
         ReflectionTestUtils.setField(checkpoints, "retainCheckpoints", 40);
         when(planner.restoreGoalStateAsOf(any(), any(), any(), any()))
                 .thenReturn(new GoalPlannerService.RewindResult(2, 1, "s1"));
         rewind = new RewindService(fileService, mapper, checkpoints, manifest, log, planner, fingerprints, identity);
-        org.springframework.test.util.ReflectionTestUtils.setField(rewind, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(rewind, "kernelPublisher", journal);
     }
 
     @Test
@@ -536,12 +542,102 @@ class RewindServiceTest {
         fileService.deleteFile("checkpoints/cycle-1/" + CheckpointService.CONTEXT_FILE);
         fileService.deleteFile(CheckpointRecord.ARCHIVE_DIR + "/cycle-1/" + CheckpointArchive.CONTEXT_FILE);
 
+        Files.createDirectories(tmp.resolve("output/src"));
+        Files.writeString(tmp.resolve("output/src/B.java"), "class B {}");
+
         RewindService.Result result = rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9");
 
-        assertThat(result.performed()).isTrue();
-        assertThat(result.clean()).isFalse();
-        assertThat(result.failures()).anyMatch(f -> f.contains("carried cycle context is MISSING"));
-        assertThat(result.failures()).noneMatch(f -> f.contains("was not captured by this point"));
+        // T4-KO: refused before any write -- the loop's state at that point is not all there.
+        assertThat(result.performed()).isFalse();
+        assertThat(result.refusedBecause()).contains("carried cycle context is MISSING");
+        assertThat(tmp.resolve("output/src/B.java")).as("the live tree is untouched").exists();
+    }
+
+    // ---- T4-KO: a point is checked before anything is written ----
+
+    @Test
+    @DisplayName("T4-KO: another project's point is refused before the live tree is touched")
+    void anotherProjectsPointIsRefused() throws IOException {
+        writeSnapshot("cycle-1", Map.of("src/A.java", "class A {}"));
+        checkpoints.write(context("cycle-1"));
+        Files.createDirectories(tmp.resolve("output/src"));
+        Files.writeString(tmp.resolve("output/src/B.java"), "class B {}");
+        // A reset mints a new lineage, and with it a new project journal.
+        when(identity.lineageId()).thenReturn("lineage-2");
+
+        RewindService.Result result = rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9");
+
+        assertThat(result.performed()).isFalse();
+        assertThat(result.refusedBecause()).contains("another project").contains("lineage-1");
+        assertThat(tmp.resolve("output/src/B.java")).exists();
+        assertThat(rewind.available()).as("and it is not offered").isEmpty();
+    }
+
+    @Test
+    @DisplayName("T4-KO: an incomplete point is refused before the live tree is touched")
+    void anIncompletePointIsRefused() throws IOException {
+        writeSnapshot("cycle-1", Map.of("src/A.java", "class A {}"));
+        holder.explode = true;
+        checkpoints.write(context("cycle-1"));
+        Files.createDirectories(tmp.resolve("output/src"));
+        Files.writeString(tmp.resolve("output/src/B.java"), "class B {}");
+
+        RewindService.Result result = rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9");
+
+        assertThat(result.performed()).isFalse();
+        assertThat(result.refusedBecause()).contains("incomplete");
+        assertThat(tmp.resolve("output/src/B.java")).exists();
+    }
+
+    @Test
+    @DisplayName("T4-KO: a point records the journal revision it was taken at")
+    void aPointRecordsItsJournalRevision() throws IOException {
+        when(journal.committedRevision()).thenReturn(42L);
+        writeSnapshot("cycle-1", Map.of("src/A.java", "class A {}"));
+
+        assertThat(checkpoints.write(context("cycle-1")).orElseThrow().journalRevision()).isEqualTo(42L);
+        assertThat(checkpoints.read("cycle-1").orElseThrow().journalRevision()).as("and reads it back").isEqualTo(42L);
+    }
+
+    @Test
+    @DisplayName("T4-KO: with a journal, a point is refused unless its files are the journal's at its revision")
+    void aJournaledPointIsCheckedAgainstTheJournal() throws IOException {
+        Map<String, String> files = Map.of("src/A.java", "digest-a");
+        when(journal.hasJournal()).thenReturn(true);
+        when(journal.committedRevision()).thenReturn(7L);
+        writeSnapshot("cycle-1", Map.of("src/A.java", "class A {}"));
+        checkpoints.write(context("cycle-1"));
+        Files.createDirectories(tmp.resolve("output/src"));
+        Files.writeString(tmp.resolve("output/src/B.java"), "class B {}");
+        when(journal.treeInputs(any())).thenReturn(Map.of("src/A.java", "digest-a",
+                MutationSnapshotService.SNAPSHOT_STATE_FILE, "stamp", CheckpointArchive.CONTEXT_FILE, "context"));
+
+        when(journal.publishedInputsAt(7L)).thenReturn(Map.of("src/A.java", "digest-other"));
+        assertThat(rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9").refusedBecause())
+                .contains("not the ones the project journal had published at revision 7").contains("src/A.java");
+
+        when(journal.publishedInputsAt(7L)).thenReturn(files);
+        when(journal.committedRevision()).thenReturn(5L);
+        assertThat(rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9").refusedBecause())
+                .contains("revision 7, beyond the 5");
+
+        when(journal.committedRevision()).thenReturn(9L);
+        assertThat(rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9").refusedBecause())
+                .as("the point is ready; only the journaled restore itself is still missing")
+                .contains("a restore through the journal is not built yet");
+        assertThat(tmp.resolve("output/src/B.java")).as("no attempt touched the live tree").exists();
+    }
+
+    @Test
+    @DisplayName("T4-KO: with a journal, a point that names no revision is refused")
+    void aPointWithoutARevisionIsRefusedOnceTheProjectHasAJournal() throws IOException {
+        writeSnapshot("cycle-1", Map.of("src/A.java", "class A {}"));
+        checkpoints.write(context("cycle-1"));
+        when(journal.hasJournal()).thenReturn(true);
+        when(journal.committedRevision()).thenReturn(3L);
+
+        assertThat(rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9").refusedBecause())
+                .contains("names no journal revision");
     }
 
     /** Make a checkpoint look like one written before contexts were fingerprinted. */

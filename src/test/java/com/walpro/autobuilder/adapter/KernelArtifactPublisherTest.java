@@ -77,6 +77,22 @@ class KernelArtifactPublisherTest {
     }
 
     @Test
+    void namesThePublishedFilesAtEachCommittedRevision() throws Exception {
+        var publisher = publisher(kernel);
+        long before = publisher.committedRevision();
+        var original = publisher.treeInputs(live);
+        publisher.publishRepair(live, proof());
+        long after = publisher.committedRevision();
+
+        assertThat(after).isGreaterThan(before);
+        assertThat(publisher.publishedInputsAt(before)).as("T4-KO: the files as they were at the earlier revision")
+                .isEqualTo(original);
+        assertThat(publisher.publishedInputsAt(after)).isEqualTo(publisher.treeInputs(live));
+        assertThatThrownBy(() -> publisher.publishedInputsAt(after + 1))
+                .hasMessageContaining("no committed revision " + (after + 1));
+    }
+
+    @Test
     void rejectsUnaccountedChangesAndLiveDriftBeforeReservation() throws Exception {
         var proof = proof();
         var wrongUpdates = new VerifiedTree(proof.gate(), proof.build(), proof.baseline(),

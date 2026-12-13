@@ -173,6 +173,24 @@ public final class KernelArtifactPublisher implements com.walpro.autobuilder.bui
         return !project.journal().readAfter(0, 1).isEmpty();
     }
 
+    /** T4-KO: the revision the project journal has committed, or null while the project has no journal. */
+    public Long committedRevision() throws IOException {
+        return hasJournal() ? project.committedRevision() : null;
+    }
+
+    /**
+     * T4-KO: the published files at {@code revision}, by path -> content digest -- what a checkpoint bound to that
+     * revision must hold. Fails when the journal never committed that revision or belongs to another project.
+     */
+    public Map<String, String> publishedInputsAt(long revision) throws IOException {
+        return project.publishedDigestsAt(revision);
+    }
+
+    /** T4-KO: a tree's files as publication counts them, by path -> content digest (build output left out). */
+    public Map<String, String> treeInputs(Path tree) throws IOException {
+        return CompileProbeWorkspace.inputDigests(tree, roles);
+    }
+
     public boolean hasUnverifiedPublication() throws IOException {
         return hasJournal() && project.view().state().integrations().values().stream().anyMatch(KernelArtifactPublisher::pending);
     }

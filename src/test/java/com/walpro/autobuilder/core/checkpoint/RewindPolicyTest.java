@@ -196,7 +196,7 @@ class RewindPolicyTest {
     private static CheckpointRecord checkpoint(String cycleId, boolean merged) {
         return new CheckpointRecord(cycleId, Instant.now(), "run-1", "lineage-1", "root", "s1",
                 1L, "snapshots/" + cycleId, "mutations/" + cycleId + "/meta.json", merged, true,
-                Map.of(), List.of(), null);
+                Map.of(), List.of(), null, null);
     }
 
     private static RewindService.Result performed(String toCycleId) {

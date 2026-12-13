@@ -86,6 +86,10 @@ public class CheckpointService {
     @Autowired(required = false)
     private com.walpro.autobuilder.build.OperatorSuiteMeasure suiteMeasure;
 
+    /** T4-KO: the project journal, whose committed revision each point is bound to. */
+    @Autowired
+    private com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
+
     /** Off by default is the wrong default for a safety net; on by default, one switch to disable. */
     @Value("${autobuilder.checkpoint.enabled:true}")
     private boolean enabled = true;
@@ -254,7 +258,10 @@ public class CheckpointService {
                     // T6-T: only at a merge -- an unmerged cycle can leave injected writes on disk that
                     // no suite run has seen, and only merged points are rewound to anyway.
                     merged && suiteMeasure != null ? suiteMeasure.ofTree() : null,
-                    CheckpointRecord.FORMAT_VERSION);
+                    CheckpointRecord.FORMAT_VERSION,
+                    // T4-KO: read after the tree snapshot, so the point names the journal state its tree came from;
+                    // a restore checks the two against each other before it writes anything.
+                    kernelPublisher.committedRevision());
 
             fileService.writeJson(dir + "/" + CHECKPOINT_FILE, record);
             setPosition(new Position(record.cycleId(), record.at(), false, null));
@@ -496,6 +503,7 @@ public class CheckpointService {
     public List<CheckpointRecord> restorableAcrossRuns(String lineageId, int limit) {
         java.util.LinkedHashMap<String, CheckpointRecord> byCycle = new java.util.LinkedHashMap<>();
         for (CheckpointRecord local : restorableCheckpoints()) {
+            if (lineageId != null && !lineageId.equals(local.lineageId())) continue;
             byCycle.put(local.cycleId(), local);
         }
         if (checkpointGraphService != null) {
@@ -516,21 +524,14 @@ public class CheckpointService {
     }
 
     /**
-     * Every point a PERSON may return to, newest first — this run's, earlier runs', and points
-     * from earlier LINEAGES, which is to say from before a reset.
+     * Every point a PERSON may return to, newest first: this project's own, from this run and earlier ones.
      *
-     * <p><b>Why the operator listing is not lineage-scoped.</b> A reset severs the lineage and
-     * clears the checkpoint directory, so scoping this to the current lineage made every point the
-     * archive had deliberately preserved vanish from the one surface built to offer them — the
-     * archive exists precisely so a point outlives the run, and the reset, that produced it. The
-     * restore has always crossed lineages ({@link #readAnyRun} looks up any run of any lineage),
-     * so this only stops the listing being narrower than the operation it lists.
-     *
-     * <p>The loop's own rewinds are a separate question and stay scoped: see
-     * {@link #autoRewindCandidates()}.
+     * <p>T4-KO: a point from before a reset belongs to another lineage, which is another project with its own journal,
+     * and the restore refuses it; listing it would offer a restore that cannot happen. Wider than what the loop may
+     * choose on its own -- see {@link #autoRewindCandidates()}.
      */
     public List<CheckpointRecord> allRestorablePoints(int limit) {
-        return restorableAcrossRuns(null, limit);
+        return restorableAcrossRuns(runIdentityService.lineageId(), limit);
     }
 
     /** Every checkpoint cycle id present on disk, oldest first (cycle ids sort chronologically). */

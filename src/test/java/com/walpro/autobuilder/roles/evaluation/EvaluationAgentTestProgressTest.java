@@ -76,7 +76,7 @@ class EvaluationAgentTestProgressTest {
         agent = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.of(), graphFacade, evaluationActionRegistrar,
-                goalPlannerService, mutationSnapshotService, compileProbeService);
+                goalPlannerService, compileProbeService);
         agent.setTestRunGate(testRunGate);
         agent.setDeclaredTestSuite(declared);
         lenient().when(testRunGate.isLive()).thenReturn(true);

@@ -123,7 +123,7 @@ class MergeAgentRegistrationRepairMergePathTest {
         MutationSnapshotService snapshotService = new MutationSnapshotService(fileService, om);
         var journal = JournalCandidateFixture.open(fileService);
         FileVariantCollector collector = journal.selecting(new FileVariantCollector(fileService));
-        CycleMergeTracker tracker = new CycleMergeTracker(fileService, snapshotService);
+        CycleMergeTracker tracker = new CycleMergeTracker();
 
         MergeProcessor mergeProcessor = mock(MergeProcessor.class);
         MergeActionRegistrar registrar = mock(MergeActionRegistrar.class);

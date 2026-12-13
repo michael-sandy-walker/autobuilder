@@ -33,7 +33,6 @@ import com.walpro.autobuilder.run.ChannelRequest;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.SignalType;
-import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
@@ -92,7 +91,6 @@ public class EvaluationAgent implements ExecutionAgent {
     private final EvaluationGraphFacade graphFacade;
     private final EvaluationActionRegistrar evaluationActionRegistrar;
     private final GoalPlannerService goalPlannerService;
-    private final MutationSnapshotService mutationSnapshotService;
 
     /** T1-EC: compile the tentative merge before the LLM call; rollback on LLM rejection. */
     private final CompileProbeService compileProbeService;
@@ -687,12 +685,6 @@ public class EvaluationAgent implements ExecutionAgent {
                     .withLastRollbackPoint(null);
         }
 
-        // T1-DI: persist mutationState to meta.json now so FileVariantCollector can find
-        // ACCEPTED variants within the same cycle (meta-step path). Without this,
-        // CycleExecutor.persistEvaluationResultToMeta runs post-cycle — too late for the
-        // fitness-ranked merge pass that follows meta-step execution.
-        persistMutationStateToMeta(context);
-
         if (result.goalProgress() == GoalProgressState.STAGNATING) {
             context = context.issueRequest(ChannelRequest.of(BasicSignals.STAGNATION, 1.0,
                     "evaluation", ChannelRequest.horizonFromDecay(1.0, 0.2)));
@@ -757,10 +749,6 @@ public class EvaluationAgent implements ExecutionAgent {
 
     private CycleContextData inWorkspace(CycleContextData context, CompileProbeWorkspace workspace) {
         return context.withOutputPath(workspace.directory().toString());
-    }
-
-    private void persistMutationStateToMeta(CycleContextData ctx) {
-        mutationSnapshotService.persistMutationState(ctx, behaviourLogger);
     }
 
     /**
@@ -1330,15 +1318,6 @@ public class EvaluationAgent implements ExecutionAgent {
             out = out.issueRequest(ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0,
                     "repeat-proposal-refused", ChannelRequest.horizonFromDecay(1.0, 0.2)));
         }
-
-        // The rejection must reach meta.json even though no evaluation ran. Evolution has already
-        // written this cycle's mutation directory, so a meta.json left without a state describes
-        // a refused proposal as unjudged — and the preserved-artifact selection reads exactly
-        // those snapshots. Leaving it out would let a refused mutation be chosen as a run's best
-        // artifact. This is the same file whose unreadability sterilised run 17-37-09; the failure
-        // mode there was a state that could not be read back, here it would be a state never
-        // written, and both end with the record disagreeing with what happened.
-        persistMutationStateToMeta(out);
 
         // Deliberately NOT recorded to the graph as an evaluation. No evaluation happened — the
         // verdict is the earlier one, which is already in the graph. Recording a second would

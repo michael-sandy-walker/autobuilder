@@ -76,7 +76,6 @@ class EvaluationAgentBlockerExtractionOutcomeTest {
                 graphFacade,
                 evaluationActionRegistrar,
                 goalPlannerService,
-                mutationSnapshotService,
                 compileProbeService
         );
         agent.setBehaviourLogger(behaviourLogger);

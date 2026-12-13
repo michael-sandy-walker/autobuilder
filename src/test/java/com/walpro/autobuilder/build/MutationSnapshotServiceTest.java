@@ -39,109 +39,6 @@ class MutationSnapshotServiceTest {
         service = new MutationSnapshotService(fileService, objectMapper);
     }
 
-    // --- persistMutationState ------------------------------------------------
-
-    @Test
-    void persistMutationState_noOp_whenMutationStateNull() throws Exception {
-        CycleContextData ctx = CycleContextData.builder().cycleName("c").build();
-        service.persistMutationState(ctx, null);
-        verifyNoInteractions(fileService);
-    }
-
-    @Test
-    void persistMutationState_noOp_whenNoEvolutionAndNoMutationPath() throws Exception {
-        CycleContextData ctx = CycleContextData.builder()
-                .cycleName("c")
-                .mutationState(MutationAcceptanceState.ACCEPTED)
-                .evolutionRanThisCycle(false)
-                .build();
-        service.persistMutationState(ctx, null);
-        verifyNoInteractions(fileService);
-    }
-
-    @Test
-    void persistMutationState_updatesExistingMeta_withMutationState() throws Exception {
-        // Normal path: meta.json exists → read it, update mutationState, write back.
-        CycleContextData ctx = CycleContextData.builder()
-                .cycleName("cycle-16")
-                .mutationState(MutationAcceptanceState.ACCEPTED)
-                .evolutionRanThisCycle(true)
-                .build();
-
-        Path metaPath = Path.of("/abs/mutations/cycle-16/meta.json");
-        when(fileService.resolveSecurePath("mutations/cycle-16/meta.json")).thenReturn(metaPath);
-        when(fileService.existsResolved(metaPath)).thenReturn(true);
-
-        String existingJson = "{}";
-        when(fileService.readStringResolved(metaPath)).thenReturn(existingJson);
-        CycleContextData existingMeta = CycleContextData.builder()
-                .cycleName("cycle-16")
-                .currentSubGoalId("goal-X")
-                .build();
-        when(objectMapper.readValue(existingJson, CycleContextData.class)).thenReturn(existingMeta);
-
-        service.persistMutationState(ctx, null);
-
-        ArgumentCaptor<Object> written = ArgumentCaptor.forClass(Object.class);
-        verify(fileService).writeJson(eq("mutations/cycle-16/meta.json"), written.capture());
-        CycleContextData saved = (CycleContextData) written.getValue();
-        assertThat(saved.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
-        assertThat(saved.currentSubGoalId()).isEqualTo("goal-X");
-    }
-
-    @Test
-    void persistMutationState_fallbackCreate_whenMetaMissing_cycle2Scenario() throws Exception {
-        // T1-ED regression (cycle-2): meta.json doesn't exist when persistMutationState fires.
-        // evolutionRanThisCycle=true means "wrote files" (T2-DH), so a fallback create is safe.
-        // Must create meta.json from the current context with mutationState=ACCEPTED and emit a
-        // behaviour event rather than swallowing the IOException silently.
-        CycleContextData ctx = CycleContextData.builder()
-                .cycleName("cycle-2")
-                .currentSubGoalId("goal-ce1310f7")
-                .mutationState(MutationAcceptanceState.ACCEPTED)
-                .evolutionRanThisCycle(true)
-                .build();
-
-        Path metaPath = Path.of("/abs/mutations/cycle-2/meta.json");
-        when(fileService.resolveSecurePath("mutations/cycle-2/meta.json")).thenReturn(metaPath);
-        when(fileService.existsResolved(metaPath)).thenReturn(false);
-
-        service.persistMutationState(ctx, behaviourLogger);
-
-        // fallback write: writeJson must be called with the current context
-        ArgumentCaptor<Object> written = ArgumentCaptor.forClass(Object.class);
-        verify(fileService).writeJson(eq("mutations/cycle-2/meta.json"), written.capture());
-        CycleContextData saved = (CycleContextData) written.getValue();
-        assertThat(saved.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
-        assertThat(saved.cycleName()).isEqualTo("cycle-2");
-
-        // behaviour event must be emitted so the operator can see this in behaviour-*.ndjson
-        verify(behaviourLogger).mutationMetaPersistFailed(eq("cycle-2"),
-                eq("mutations/cycle-2/meta.json"), contains("not_found_fallback_created"));
-    }
-
-    @Test
-    void persistMutationState_silentForCrossCycleCarryoverMissing() throws Exception {
-        // T1-CX: when evolution did NOT run this cycle and the carried-over mutationPath points
-        // to a meta.json that no longer exists, the failure should be silent (debug only).
-        CycleContextData ctx = CycleContextData.builder()
-                .cycleName("cycle-5")
-                .mutationPath("mutations/cycle-3")
-                .mutationState(MutationAcceptanceState.ACCEPTED)
-                .evolutionRanThisCycle(false)
-                .build();
-
-        Path metaPath = Path.of("/abs/mutations/cycle-3/meta.json");
-        when(fileService.resolveSecurePath("mutations/cycle-3/meta.json")).thenReturn(metaPath);
-        when(fileService.existsResolved(metaPath)).thenReturn(false);
-
-        service.persistMutationState(ctx, behaviourLogger);
-
-        // no write, no behaviour event
-        verify(fileService, never()).writeJson(any(), any());
-        verifyNoInteractions(behaviourLogger);
-    }
-
     // --- JSON round-trip regression -----------------------------------------
 
     @Test
@@ -149,7 +46,7 @@ class MutationSnapshotServiceTest {
         // T1-ED regression (2026-05-14 21:58 run): MergeRollbackPoint.isEmpty() was serialised
         // by Jackson as an "empty" JSON field because Jackson treats isXxx() as a JavaBean getter.
         // On deserialisation the 3-component record rejected it (UnrecognizedPropertyException),
-        // which our persistMutationState fallback caught as IOException → wrote another corrupt
+        // which the (since removed) meta.json state writer caught as IOException → wrote another corrupt
         // meta.json → infinite cascade. T1-EC sets ctx.lastRollbackPoint on every probe, so any
         // meta.json write after the probe runs hits this path.
         // Strict mode: any extraneous field produced by serialisation will trip deserialisation.

@@ -85,7 +85,7 @@ class EvaluationAgentRejectionRelayTest {
         agent = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.of(), graphFacade, evaluationActionRegistrar,
-                goalPlannerService, mutationSnapshotService, compileProbeService);
+                goalPlannerService, compileProbeService);
     }
 
     private CycleContextData contextWithACandidate() {

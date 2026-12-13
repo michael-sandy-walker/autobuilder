@@ -87,7 +87,7 @@ class EvaluationAgentStructuralEscalationTest {
         agent = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.<EvaluationHeuristic>of(), graphFacade,
-                evaluationActionRegistrar, goalPlannerService, mutationSnapshotService,
+                evaluationActionRegistrar, goalPlannerService,
                 compileProbeService);
         agent.setBlockerSubgoalInjector(blockerSubgoalInjector);
         lenient().when(blockerSubgoalInjector.injectStructuralDefectRedirection(anyString(), anyString(), any(), anyInt()))

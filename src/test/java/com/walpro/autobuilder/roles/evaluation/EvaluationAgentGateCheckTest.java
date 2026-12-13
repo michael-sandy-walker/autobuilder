@@ -74,7 +74,7 @@ class EvaluationAgentGateCheckTest {
         agent = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.of(), graphFacade, evaluationActionRegistrar,
-                goalPlannerService, mutationSnapshotService, compileProbeService);
+                goalPlannerService, compileProbeService);
         agent.setPackageGate(packageGate);
         agent.setBootGate(bootGate);
         agent.setTestRunGate(testRunGate);

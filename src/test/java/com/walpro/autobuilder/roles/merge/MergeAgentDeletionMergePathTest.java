@@ -257,7 +257,7 @@ class MergeAgentDeletionMergePathTest {
             var rollback = new MergeRollbackService();
             var fragmentation = new PackageFragmentationCheck(files);
             var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
-            var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(files, snapshots),
+            var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
                     mock(MergeActionRegistrar.class), goals, build,
                     new BlockerSubgoalInjector(goals, errors, files, classifier), rollback,
                     probe, errors, fragmentation, classifier);
@@ -267,7 +267,6 @@ class MergeAgentDeletionMergePathTest {
             assertThat(collector.hasAnyVariant(context)).isTrue();
             var result = agent.mergeCompletedBranch(context);
             assertThat(result.merged()).isFalse();
-            snapshots.persistMutationState(context, null); // a late legacy write cannot resurrect an exhausted candidate
             assertThat(collector.hasAnyVariant(context)).isEqualTo(attempt < 3);
         }
         assertThat(tempDir.resolve("output").resolve(STORE_PATH)).hasContent("baseline");
@@ -280,7 +279,7 @@ class MergeAgentDeletionMergePathTest {
         var files = new FileService(tempDir.toString(), mapper);
         files.ensureDefaultFolders();
         var snapshots = new MutationSnapshotService(files, mapper);
-        var tracker = new CycleMergeTracker(files, snapshots);
+        var tracker = new CycleMergeTracker();
         var classifier = com.walpro.autobuilder.build.TestBuildToolRegistry.classifier();
         var journal = JournalCandidateFixture.open(files);
         var collector = journal.selecting(new FileVariantCollector(files));
@@ -441,7 +440,7 @@ class MergeAgentDeletionMergePathTest {
         var processor = mock(MergeProcessor.class);
         var goals = mock(GoalPlannerService.class);
         var errors = mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
-        var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(files, snapshots),
+        var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
                 mock(MergeActionRegistrar.class), goals, build,
                 new BlockerSubgoalInjector(goals, errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
@@ -454,7 +453,6 @@ class MergeAgentDeletionMergePathTest {
         verify(build).executeIn(anyString(), eq("cycle-publish"), isNull());
         verify(processor, never()).synthesize(any(), any(), anyList(), anyBoolean(), any());
         assertThat(tempDir.resolve("output").resolve(REPO_PATH)).doesNotExist();
-        assertThat(snapshots.readMutationMeta("mutations/" + origin + "/meta.json").merged()).isTrue();
         assertThat(collector.hasAnyVariant(context)).isFalse();
         var manifest = readMergeRecord("merge-manifest-", LegacyMergeObserver.Manifest.class);
         assertThat(manifest.contributions()).containsOnlyKeys(origin);

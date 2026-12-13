@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -86,6 +87,10 @@ public class GoalExplorerService {
      */
     @Autowired(required = false)
     private MutationSnapshotService mutationSnapshotService;
+
+    /** T4-MN: whether a cycle merged is the journal's record of its candidate, published and verified. */
+    @Autowired(required = false)
+    private com.walpro.autobuilder.adapter.KernelArtifactPublisher publisher;
 
     /** Wire or override for tests. */
     public void setSnapshotService(OrchestrationSnapshotService snapshotService) {
@@ -167,6 +172,13 @@ public class GoalExplorerService {
         Path mutations = fileService.getRootDir().resolve("mutations");
         if (!Files.isDirectory(mutations)) return List.of();
 
+        Set<String> published;
+        try {
+            published = publisher == null ? Set.of() : publisher.publishedCycles();
+        } catch (Exception e) {
+            log.debug("getCyclesForGoal: journal unreadable: {}", e.getMessage());
+            published = Set.of();
+        }
         List<GoalCycleDto> out = new ArrayList<>();
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(mutations)) {
             for (Path cycleDir : stream) {
@@ -187,7 +199,7 @@ public class GoalExplorerService {
 
                 out.add(new GoalCycleDto(
                         cycleDir.getFileName().toString(),
-                        ctx.merged(),
+                        published.contains(cycleDir.getFileName().toString()),
                         Files.getLastModifiedTime(cycleDir).toMillis(),
                         listCycleFiles(cycleDir)
                 ));

@@ -127,7 +127,6 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 graphFacade,
                 evaluationActionRegistrar,
                 goalPlannerService,
-                mutationSnapshotService,
                 compileProbeService
         );
 
@@ -285,7 +284,6 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 graphFacade,
                 evaluationActionRegistrar,
                 goalPlannerService,
-                mutationSnapshotService,
                 compileProbeService
         );
 

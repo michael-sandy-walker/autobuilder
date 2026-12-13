@@ -2,17 +2,12 @@ package com.walpro.autobuilder.core.service.merge;
 
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.model.MergeTrace;
-import com.walpro.autobuilder.build.MutationSnapshotService;
-import com.walpro.autobuilder.platform.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Collection;
 import java.util.List;
 
 import com.walpro.autobuilder.run.merge.MergeResult;
@@ -21,8 +16,6 @@ import com.walpro.autobuilder.run.merge.MergeResult;
 @RequiredArgsConstructor
 public class CycleMergeTracker {
 
-    private final FileService fileService;
-    private final MutationSnapshotService mutationSnapshotService;
 
     public CycleContextData track(CycleContextData context, String path, MergeResult result) {
         if (!result.wasSuccessful()) return context;
@@ -50,43 +43,6 @@ public class CycleMergeTracker {
                 path, result.merged(), result.adopted(), result.contributingCycles());
 
         return context;
-    }
-
-    public CycleContextData markCyclesAsMerged(CycleContextData context, Collection<String> publishedCycles) {
-        for (String cycleId : publishedCycles) {
-            try {
-                Path mutationMetaPath = fileService.resolveSecurePath("mutations/" + cycleId + "/meta.json");
-                CycleContextData ctx = mutationSnapshotService.readMutationMetaResolved(mutationMetaPath);
-
-                if (ctx != null && !ctx.merged()) {
-                    mutationSnapshotService.writeMutationMeta(ctx.withMerged(true));
-                    log.info("Marked cycle {} as merged", cycleId);
-                } else if (ctx != null) {
-                    log.debug("Cycle {} already marked as merged", cycleId);
-                }
-            } catch (IOException e) {
-                log.warn("Failed to mark cycle {} as merged: {}", cycleId, e.getMessage());
-            }
-        }
-
-        return context.withMerged(true);
-    }
-
-    public boolean isAlreadyMerged(String cycleId) {
-        try {
-            Path metaPath = fileService.resolveSecurePath("mutations/" + cycleId + "/meta.json");
-
-            if (!fileService.existsResolved(metaPath)) {
-                log.debug("Merge status unknown for {} (meta.json not present yet) -> treating as not merged", cycleId);
-                return false;
-            }
-
-            CycleContextData ctx = mutationSnapshotService.readMutationMetaResolved(metaPath);
-            return ctx != null && ctx.merged();
-        } catch (IOException e) {
-            log.warn("Could not check merge status for {}: {}", cycleId, e.getMessage());
-            return false;
-        }
     }
 
     public List<String> getMergedCycles(CycleContextData context) {

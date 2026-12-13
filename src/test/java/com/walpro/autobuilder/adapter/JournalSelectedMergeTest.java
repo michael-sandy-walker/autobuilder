@@ -133,16 +133,8 @@ class JournalSelectedMergeTest {
                 .containsSubsequence("MutationAccepted", "IntegrationStarted", "IntegrationCompleted", "IntegrationVerified");
         assertThat(project.resolve("output/Ledger.txt")).hasContent("candidate");
 
-        // Simulate a restart after verification committed but before the legacy metadata was updated.
-        var snapshots = new MutationSnapshotService(fixture.files(), new ObjectMapper().findAndRegisterModules());
-        snapshots.writeMutationMeta(context("cycle").withMutationState(MutationAcceptanceState.REJECTED));
-        var projections = mock(org.springframework.beans.factory.ObjectProvider.class);
-        when(projections.getIfAvailable()).thenReturn(snapshots);
-        ReflectionTestUtils.setField(publisher, "mutationSnapshots", projections);
-        publisher.recover();
-        var projection = snapshots.readMutationMeta("mutations/cycle/meta.json");
-        assertThat(projection.merged()).isTrue();
-        assertThat(projection.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
+        // T4-MN: what reads "merged" asks the journal; meta.json keeps no copy of the verdict.
+        assertThat(publisher.publishedCycles()).containsExactly("cycle");
     }
 
     @ParameterizedTest
@@ -237,7 +229,7 @@ class JournalSelectedMergeTest {
         var goals = mock(GoalPlannerService.class);
         var errors = mock(BuildErrorClassifierAgent.class);
         when(errors.classify(anyString())).thenAnswer(call -> BuildErrorClassifier.classify(call.getArgument(0)));
-        var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(files, snapshots),
+        var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
                 mock(MergeActionRegistrar.class), goals, build,
                 new BlockerSubgoalInjector(goals, errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);

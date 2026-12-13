@@ -431,7 +431,7 @@ Clear lastRollbackPoint after the rollback in the same place as before.
 
 ### Step 8. Keep same-cycle persistence visible
 
-Retain persistMutationStateToMeta before later same-cycle consumers need accepted variants. Keep graphFacade.recordEvaluation and action registration in their existing relation to interpretation and rollback.
+Retain persistMutationStateToMeta before later same-cycle consumers need accepted variants. (T4-MN, 2026-12-13: removed -- the merge selects from the journal, and no reader of the copy remained.) Keep graphFacade.recordEvaluation and action registration in their existing relation to interpretation and rollback.
 
 Avoid combining these into a generic persistence helper that hides ordering.
 

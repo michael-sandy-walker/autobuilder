@@ -365,7 +365,7 @@ public class MergeAgent implements ExecutionAgent {
         // rolled-back cycles so T3-BL's criteria-banked early-exit doesn't fire on phantom merges.
 
         // T1-DX: track whether this cycle was rolled back so the trailer skips
-        // markCyclesAsMerged + clears state instead of reporting phantom progress.
+        // marking the cycle merged + clears state instead of reporting phantom progress.
         boolean rolledBackThisCycle = false;
         LegacyMergeObserver.Staged kernelStaged = null;
         LegacyMergeObserver.Repaired kernelRepaired = null;
@@ -527,7 +527,7 @@ public class MergeAgent implements ExecutionAgent {
             kernelMergeObserver.completed(context, kernelStaged, kernelRepaired, observedMergeBuild, rolledBackThisCycle);
         }
 
-        // T1-DX: on the rollback path, skip markCyclesAsMerged (the cycle did NOT merge)
+        // T1-DX: on the rollback path, do not mark the cycle merged (it did NOT merge)
         // and clear cycle-level state that downstream closure helpers in CycleExecutor would
         // otherwise read as phantom progress (mutationState=ACCEPTED, merged=true, score>=0.75).
         if (rolledBackThisCycle) {
@@ -552,7 +552,7 @@ public class MergeAgent implements ExecutionAgent {
         if (!hasStagedEdits) {
             return context.withMerged(false).revokeWindow("merge");
         }
-        return cycleMergeTracker.markCyclesAsMerged(context, contributingCyclesAccumulated)
+        return context.withMerged(true)
                 .withLastAcceptedMutationFileCount(mergedFileCount)
                 .revokeWindow("merge");
     }

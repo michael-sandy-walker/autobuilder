@@ -65,12 +65,6 @@ class CycleExecutorTest {
     @BeforeEach
     void setUpMutationSnapshotService() throws Exception {
         org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
-        // T1-CT: persistEvaluationResultToMeta reads the existing meta.json to preserve
-        // currentSubGoalId and merged=false. Return null to safely skip the write in unit
-        // tests that do not exercise the filesystem path.
-        org.mockito.Mockito.lenient()
-                .when(mutationSnapshotService.readMutationMeta(org.mockito.ArgumentMatchers.anyString()))
-                .thenReturn(null);
     }
 
     private CycleContextData baseContext(String cycleName) {

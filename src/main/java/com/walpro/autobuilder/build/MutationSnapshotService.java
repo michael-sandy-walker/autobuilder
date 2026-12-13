@@ -38,10 +38,6 @@ public class MutationSnapshotService {
     }
 
 
-    public CycleContextData readMutationMeta(CycleContextData context) throws IOException {
-       return(readMutationMeta("mutations/" + context.cycleName() + "/meta.json"));
-    }
-    
     public CycleContextData readMutationMeta(String relativePath) throws IOException {
 //    	String relativePath = "mutations/" + cycleName + "/meta.json";
         Path path = fileService.resolveSecurePath(relativePath);
@@ -54,92 +50,6 @@ public class MutationSnapshotService {
         }
         String json = fileService.readStringResolved(path);
         return objectMapper.readValue(json, CycleContextData.class);
-    }
-
-    public List<CycleContextData> listAllMutations(CycleContextData context) {
-    	String currentCycleId = context.cycleName();
-        List<CycleContextData> mutations = new ArrayList<>();
-        try {
-            List<Path> folders = fileService.listSubfolders("mutations");
-            for (Path folder : folders) {
-            	if (folder.endsWith(currentCycleId)) {
-            		log.debug("Skipping current cycle dir {}", currentCycleId);
-            		continue;
-            	}
-                try {
-                	mutations.add(readMutationMeta(folder.toString() + "/meta.json"));
-                } catch (IOException e) {
-                    log.warn("Skipping invalid snapshot at {}: {}", folder, e.getMessage());
-                }
-            }
-        } catch (IOException e) {
-            log.error("Failed to list snapshot folders", e);
-        }
-        return mutations;
-    }
-
-    /**
-     * T1-ED: Persists {@code ctx.mutationState()} to the mutation meta.json on disk.
-     *
-     * <p>Path resolution: current-cycle meta when {@code evolutionRanThisCycle=true};
-     * cross-cycle carryover via {@code mutationPath} otherwise. {@code evolutionRanThisCycle}
-     * means "wrote files" (T2-DH), so the flag being true implies mutation files exist and
-     * a fallback create is safe. Cross-cycle missing-file failures are silent (T1-CX).
-     */
-    public void persistMutationState(CycleContextData ctx, @Nullable BehaviourLogger behaviourLogger) {
-        if (ctx.mutationState() == null) return;
-        boolean thisCycle = ctx.evolutionRanThisCycle();
-        String metaRelativePath;
-        if (thisCycle) {
-            metaRelativePath = "mutations/" + ctx.cycleName() + "/meta.json";
-        } else if (ctx.mutationPath() != null && !ctx.mutationPath().isBlank()) {
-            metaRelativePath = ctx.mutationPath() + "/meta.json";
-        } else {
-            return;
-        }
-        try {
-            CycleContextData existingMeta;
-            try {
-                existingMeta = readMutationMeta(metaRelativePath);
-            } catch (IOException notFound) {
-                if (thisCycle) {
-                    log.warn("T1-ED: meta.json not found at {} — creating with mutationState={}; cause: {}",
-                            metaRelativePath, ctx.mutationState(), notFound.getMessage());
-                    if (behaviourLogger != null) {
-                        behaviourLogger.mutationMetaPersistFailed(ctx.cycleName(), metaRelativePath,
-                                "not_found_fallback_created: " + notFound.getMessage());
-                    }
-                    writeMutationMeta(ctx);
-                } else {
-                    log.debug("T1-CX: meta.json not found at {} (cross-cycle carryover): {}",
-                            metaRelativePath, notFound.getMessage());
-                }
-                return;
-            }
-            if (existingMeta == null) return;
-            writeMutationMeta(existingMeta.withMutationState(ctx.mutationState()));
-            log.debug("persisted mutationState={} to {}", ctx.mutationState(), metaRelativePath);
-        } catch (IOException e) {
-            if (thisCycle) {
-                log.warn("T1-ED: could not persist mutationState={} to {}: {}",
-                        ctx.mutationState(), metaRelativePath, e.getMessage());
-                if (behaviourLogger != null) {
-                    behaviourLogger.mutationMetaPersistFailed(ctx.cycleName(), metaRelativePath, e.getMessage());
-                }
-            } else {
-                log.debug("could not update mutationState in {}: {}", metaRelativePath, e.getMessage());
-            }
-        }
-    }
-
-    /** Recreates the legacy view of a mutation already verified by the project journal. */
-    public void projectVerifiedMutation(String cycle) throws IOException {
-        var path = fileService.resolveSecurePath("mutations/" + cycle + "/meta.json");
-        if (!fileService.existsResolved(path)) return;
-        var meta = readMutationMetaResolved(path);
-        if (meta != null && (!meta.merged() || meta.mutationState() != MutationAcceptanceState.ACCEPTED)) {
-            writeMutationMeta(meta.withMerged(true).withMutationState(MutationAcceptanceState.ACCEPTED));
-        }
     }
 
     public CycleContextData writeSnapshot(CycleContextData context) throws IOException {

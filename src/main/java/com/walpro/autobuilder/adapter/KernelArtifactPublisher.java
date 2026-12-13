@@ -4,7 +4,6 @@ import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.build.FileRoleClassifier;
-import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.kernel.KernelSubmissionService;
@@ -70,8 +69,6 @@ import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.util.HashingUtils;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
@@ -98,8 +95,6 @@ import com.walpro.autobuilder.run.build.VerifiedTree;
 /** Publishes a tree that passed its staged gate and recovers abandoned reservations on reopen. */
 @Component
 @Slf4j
-@com.walpro.autobuilder.platform.StateHolder(value = com.walpro.autobuilder.platform.StateBucket.DERIVED_DO_NOT_RESTORE,
-        note = "the cycles whose verified mutation was already projected; an empty set only projects again")
 public final class KernelArtifactPublisher implements com.walpro.autobuilder.build.RepairPublisher {
     private static final Permission EXECUTE = new Permission("autobuilder", "execute-publication");
     private static final Permission VERIFY = new Permission("autobuilder", "verify-publication");
@@ -114,10 +109,6 @@ public final class KernelArtifactPublisher implements com.walpro.autobuilder.bui
     private final LegacyJournalContributors contributors;
     private final Clock clock = Clock.systemUTC();
     private final com.fasterxml.jackson.databind.ObjectMapper json = KernelPersistenceJson.createMapper();
-    private final Set<String> projectedCycles = new HashSet<>();
-
-    @Autowired(required = false)
-    private ObjectProvider<MutationSnapshotService> mutationSnapshots;
 
     public KernelArtifactPublisher(LegacyProjectKernel project, FileService files, FileRoleClassifier roles,
                                    LegacyJournalContributors contributors) {
@@ -217,26 +208,23 @@ public final class KernelArtifactPublisher implements com.walpro.autobuilder.bui
                     default -> { }
                 }
             }
-            projectVerifiedMutations(project.view());
             return null;
         });
     }
 
-    private void projectVerifiedMutations(LegacyJournalView view) {
-        if (mutationSnapshots == null) return;
-        var snapshots = mutationSnapshots.getIfAvailable();
-        if (snapshots == null) return;
+    /**
+     * T4-MN: the evolution cycles whose candidate the journal records as published and verified -- what the goal
+     * explorer shows as merged (the copy in {@code mutations/<cycle>/meta.json} is no longer written).
+     */
+    public Set<String> publishedCycles() throws IOException {
+        if (!hasJournal()) return Set.of();
+        var view = project.view();
+        var cycles = new HashSet<String>();
         for (var observation : view.observations().values()) {
             var mutation = view.state().mutations().get(observation.proposal().id());
-            String cycle = observation.legacyCycle();
-            if (mutation.status() != MutationStatus.VERIFIED || projectedCycles.contains(cycle)) continue;
-            try {
-                snapshots.projectVerifiedMutation(cycle);
-                projectedCycles.add(cycle);
-            } catch (IOException e) {
-                log.warn("Could not project verified mutation {}: {}", cycle, e.toString());
-            }
+            if (mutation != null && mutation.status() == MutationStatus.VERIFIED) cycles.add(observation.legacyCycle());
         }
+        return cycles;
     }
 
     private record StagedBuild(String gate, BuildOutcome build, Map<String, String> baseline, Map<String, String> inputs,

@@ -79,7 +79,6 @@ class EvaluationAgentTest {
                 graphFacade,
                 evaluationActionRegistrar,
                 goalPlannerService,
-                mutationSnapshotService,
                 compileProbeService
         );
     }
@@ -708,99 +707,6 @@ class EvaluationAgentTest {
     // T1-DI: EvaluationAgent must persist mutationState to meta.json immediately so
     // FileVariantCollector can find ACCEPTED variants within the same cycle (meta-step path).
 
-    @Test
-    void execute_whenAcceptedAndEvolutionRanThisCycle_delegatesPersistWithAcceptedState() {
-        // persistMutationStateToMeta delegates to MutationSnapshotService.persistMutationState;
-        // the real persistence logic is unit-tested in MutationSnapshotServiceTest.
-        EvaluationAgent agent = newAgent(List.of());
-
-        CycleContextData ctx = baseContext().toBuilder()
-                .currentGoalId("goal-1")
-                .currentSubGoalId("sub-1")
-                .evolutionRanThisCycle(true)
-                .build();
-
-        EvaluationOutcome raw = new EvaluationOutcome(
-                0.85, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "ok", null);
-
-        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(raw, List.of()));
-        when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
-        when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
-                .thenReturn(new NegotiationResult(raw, List.of(), List.of()));
-
-        InterpretationResult interp = mock(InterpretationResult.class);
-        when(interp.success()).thenReturn(true);
-        when(interp.mutationState()).thenReturn(MutationAcceptanceState.ACCEPTED);
-        when(interp.goalProgress()).thenReturn(GoalProgressState.PROGRESSING);
-        when(evaluationInterpreter.interpret(any(), anyDouble(), anyBoolean())).thenReturn(interp);
-
-        agent.execute(ctx);
-
-        ArgumentCaptor<CycleContextData> captor = ArgumentCaptor.forClass(CycleContextData.class);
-        verify(mutationSnapshotService).persistMutationState(captor.capture(), any());
-        assertThat(captor.getValue().mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
-    }
-
-    @Test
-    void execute_whenRejectedAndEvolutionRanThisCycle_delegatesPersistWithRejectedState() {
-        EvaluationAgent agent = newAgent(List.of());
-
-        CycleContextData ctx = baseContext().toBuilder()
-                .currentGoalId("goal-1")
-                .evolutionRanThisCycle(true)
-                .build();
-
-        EvaluationOutcome raw = new EvaluationOutcome(
-                0.3, MutationAcceptanceState.REJECTED, GoalProgressState.STAGNATING, "bad", null);
-
-        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(raw, List.of()));
-        when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
-        when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
-                .thenReturn(new NegotiationResult(raw, List.of(), List.of()));
-
-        InterpretationResult interp = mock(InterpretationResult.class);
-        when(interp.success()).thenReturn(false);
-        when(interp.mutationState()).thenReturn(MutationAcceptanceState.REJECTED);
-        when(interp.goalProgress()).thenReturn(GoalProgressState.STAGNATING);
-        when(evaluationInterpreter.interpret(any(), anyDouble(), anyBoolean())).thenReturn(interp);
-
-        agent.execute(ctx);
-
-        ArgumentCaptor<CycleContextData> captor = ArgumentCaptor.forClass(CycleContextData.class);
-        verify(mutationSnapshotService).persistMutationState(captor.capture(), any());
-        assertThat(captor.getValue().mutationState()).isEqualTo(MutationAcceptanceState.REJECTED);
-    }
-
-    @Test
-    void execute_alwaysDelegatesPersistRegardlessOfEvolution() {
-        // persistMutationStateToMeta is always called; MutationSnapshotService decides internally
-        // whether to do anything based on evolutionRanThisCycle / mutationPath.
-        EvaluationAgent agent = newAgent(List.of());
-
-        CycleContextData ctx = baseContext().toBuilder()
-                .currentGoalId("goal-1")
-                .evolutionRanThisCycle(false)
-                .build();
-
-        EvaluationOutcome raw = new EvaluationOutcome(
-                0.85, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "ok", null);
-
-        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(raw, List.of()));
-        when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
-        when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
-                .thenReturn(new NegotiationResult(raw, List.of(), List.of()));
-
-        InterpretationResult interp = mock(InterpretationResult.class);
-        when(interp.success()).thenReturn(true);
-        when(interp.mutationState()).thenReturn(MutationAcceptanceState.ACCEPTED);
-        when(interp.goalProgress()).thenReturn(GoalProgressState.PROGRESSING);
-        when(evaluationInterpreter.interpret(any(), anyDouble(), anyBoolean())).thenReturn(interp);
-
-        agent.execute(ctx);
-
-        verify(mutationSnapshotService).persistMutationState(any(), any());
-    }
-
     // T3-BR: criteria-aware fingerprint-repeat handling --------------------------
 
     @Test
@@ -1264,40 +1170,6 @@ class EvaluationAgentTest {
         CycleContextData result = agent.execute(ctx);
 
         verify(evaluationHost).evaluate(any());
-        assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
-    }
-
-    @Test
-    void persistMutationStateToMeta_delegatesToService_cycle2Scenario() {
-        // T1-ED: EvaluationAgent delegates to MutationSnapshotService.persistMutationState.
-        // The fallback-create behavior (meta.json missing) is tested in MutationSnapshotServiceTest.
-        EvaluationAgent agent = newAgent(List.of());
-
-        EvaluationOutcome raw = new EvaluationOutcome(
-                0.86, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING, "ok", null);
-        when(evaluationHost.evaluate(any())).thenReturn(new ParsedEvaluation(raw, List.of()));
-        when(problemDetector.detectAndUpdate(any(), eq(raw), any())).thenReturn(ProblemContext.empty());
-        when(heuristicNegotiator.negotiate(any(), eq(raw), anyList()))
-                .thenReturn(new NegotiationResult(raw, List.of(), List.of()));
-        InterpretationResult interp = mock(InterpretationResult.class);
-        when(interp.success()).thenReturn(true);
-        when(interp.mutationState()).thenReturn(MutationAcceptanceState.ACCEPTED);
-        when(interp.goalProgress()).thenReturn(GoalProgressState.PROGRESSING);
-        when(evaluationInterpreter.interpret(any(), anyDouble(), anyBoolean())).thenReturn(interp);
-
-        CycleContextData ctx = CycleContextData.builder()
-                .cycleName("cycle-2")
-                .projectDiff(new ProjectDiffResult(null, Map.of("src/BookController.java", "class BookController {}"), Set.of()))
-                .previousOutput(Map.of())
-                .currentSubGoalId("goal-ce1310f7")
-                .evolutionRanThisCycle(true)
-                .build();
-
-        CycleContextData result = agent.execute(ctx);
-
-        ArgumentCaptor<CycleContextData> captor = ArgumentCaptor.forClass(CycleContextData.class);
-        verify(mutationSnapshotService).persistMutationState(captor.capture(), any());
-        assertThat(captor.getValue().mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
         assertThat(result.mutationState()).isEqualTo(MutationAcceptanceState.ACCEPTED);
     }
 

@@ -11,7 +11,6 @@ import com.walpro.autobuilder.analysis.problem.GoalCompletionDecider;
 import com.walpro.autobuilder.analysis.scope.SubgoalScopeGuard;
 import com.walpro.autobuilder.core.engine.ExecutionEngine;
 import com.walpro.autobuilder.core.interpretation.InterpretationService;
-import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.goal.AttemptIds;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalPlannerService;
@@ -71,7 +70,6 @@ public class CycleExecutor implements CheckpointableState {
     private final EmptyDiffDetector emptyDiffDetector;
     private final ScopeThrashSignalAnalyzer scopeThrashSignalAnalyzer;
     private final SubgoalScopeGuard subgoalScopeGuard;
-    private final MutationSnapshotService mutationSnapshotService;
 
     /**
      * T4-AM: at the end of {@link #runCycle(CycleContextData)} a {@link CycleEndedEvent} is published; the live goal
@@ -227,13 +225,6 @@ public class CycleExecutor implements CheckpointableState {
         // so the signal-driven loop's downstream agents (planner, merge, analysis) see fresh
         // state in the same cycle. The previous post-runCycle writer (applyEvaluationInterpretationIfPresent)
         // made T1-DA's guard structurally unreachable and starved the signal-driven merge agent.
-
-        // T1-CT: After evaluation sets mutationState, persist it to meta.json so that
-        // FileVariantCollector can find ACCEPTED variants for both same-cycle and
-        // cross-cycle merge. MutationApplier wrote meta.json at evolution time with
-        // mutationState=null (evaluation hadn't run yet). We update ONLY mutationState here,
-        // preserving the correct pre-promotion currentSubGoalId and merged=false.
-        persistEvaluationResultToMeta(context);
 
         context = emptyDiffDetector.detect(context);
         // T5-BL: ReplanPatternDetector removed here, and PlanningThrashSignalAnalyzer before it
@@ -719,17 +710,6 @@ public class CycleExecutor implements CheckpointableState {
                 .withCompletedGoals(goalPlannerService.getCompletedGoals())
                 .withLastGoalProgressApplication(applied)
                 .withCurrentSubGoalDescription(nextGoalEntity != null ? nextGoalEntity.getDescription() : null);
-    }
-
-    /**
-     * T1-CT: Persists the evaluation result (mutationState) to the mutation meta.json written
-     * by MutationApplier at evolution time. FileVariantCollector reads meta.json from disk to
-     * filter ACCEPTED variants, so the mutationState must be on disk before merge runs — both
-     * for same-cycle merge and cross-cycle recovery. Delegates to
-     * {@link MutationSnapshotService#persistMutationState} (T1-ED logic lives there).
-     */
-    private void persistEvaluationResultToMeta(CycleContextData ctx) {
-        mutationSnapshotService.persistMutationState(ctx, behaviourLogger);
     }
 
     private CycleContextData applyMergeOnAcceptedMutation(CycleContextData ctx) {

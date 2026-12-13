@@ -43,7 +43,7 @@ class MergeAgentIT {
 
         MutationSnapshotService snapshotService = new MutationSnapshotService(fileService, om);
         JournalCandidateFixture journal = JournalCandidateFixture.open(fileService);
-        CycleMergeTracker tracker = new CycleMergeTracker(fileService, snapshotService);
+        CycleMergeTracker tracker = new CycleMergeTracker();
 
         // Mock merge processor and registrar (keeps IT deterministic)
         MergeProcessor mergeProcessor = mock(MergeProcessor.class);
@@ -99,12 +99,8 @@ class MergeAgentIT {
         assertThat(fileService.readStringResolved(outFile)).isEqualTo("MERGED");
 
         // Assert cycles marked as merged on disk
-        CycleContextData metaA = snapshotService.readMutationMeta("mutations/cycle-a/meta.json");
-        CycleContextData metaB = snapshotService.readMutationMeta("mutations/cycle-b/meta.json");
-        assertThat(metaA.merged()).isTrue();
-        assertThat(metaB.merged()).isTrue();
 
-        // markCyclesAsMerged always sets merged=true on the context to signal that this
+        // a published merge sets merged=true on the context to signal that this
         // cycle completed a merge, regardless of whether its own cycleName was a contributor.
         assertThat(out.merged()).isTrue();
         assertThat(out.hasWindow("merge")).isFalse();

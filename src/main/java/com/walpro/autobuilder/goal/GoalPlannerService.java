@@ -4113,14 +4113,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         }
     }
 
-    /**
-     * T4-MN: metadata mark of a subgoal the root's closure ledger does not need -- its unmet criteria are all ones the
-     * planner wrote itself, or the specification does not require it (traceability, an extra origin). The value says
-     * why. The journal records such a subgoal as optional (GoalEntityMapping.relationshipType), so the kernel closes the
-     * root over it as the ledger does; the ledger sets and clears the mark on every closure attempt.
-     */
-    public static final String NOT_REQUIRED_KEY = "notRequiredByRoot";
-
     /** T4-EC: metadata mark of a criteria-gate work item let go with the objective met; it is never reopened. */
     static final String LET_GO_KEY = "letGoWithObjectiveMet";
 
@@ -4468,13 +4460,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                                 admitDefinitionChange(List.of(beforeLetGo));
                                 log.warn("T6-T: criteria-gate work item [{}] let go -- the objective is met by the project's own"
                                         + " tests and the same criteria are refused again and again: {}", goalId, check.unconfirmed().get());
-                                // T4-MN: a let-go is not a fulfilment -- the criteria are exactly what the verifier will not
-                                // confirm, and the journal closes a goal only on a confirming reading. What happened is
-                                // that the project's own tests cover the item's objective: a subsumption, with the reason.
-                                return transitionGoal(goalId, GoalStatus.SUBSUMED,
-                                        "let go: the objective is met by the project's own tests; still unconfirmed: "
-                                                + String.join("; ", check.unconfirmedCriteria()),
-                                        com.walpro.autobuilder.goal.SubsumptionReason.COVERED);
                             }
                         }
                     }

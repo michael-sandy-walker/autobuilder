@@ -9,23 +9,6 @@ import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 class GoalEntityMappingTest {
-    /** T4-MN: a subgoal the closure ledger does not need, or of extra origin, is an optional subgoal in the journal. */
-    @Test
-    void aSubgoalTheRootDoesNotNeedIsOptionalInTheJournal() {
-        var required = new GoalEntity("S", "the loans endpoint", "planner", GoalType.SUBGOAL, "G");
-        assertThat(GoalEntityMapping.relationshipType(required))
-                .isEqualTo(com.walpro.autobuilder.kernel.domain.goal.GoalRelationshipType.REQUIRED_SUBGOAL);
-
-        required.getMetadata().put(GoalPlannerService.NOT_REQUIRED_KEY, "given up, and its closure check passes");
-        assertThat(GoalEntityMapping.relationshipType(required))
-                .isEqualTo(com.walpro.autobuilder.kernel.domain.goal.GoalRelationshipType.OPTIONAL_SUBGOAL);
-
-        var extra = new GoalEntity("E", "an unrequested test", "planner", GoalType.SUBGOAL, "G");
-        extra.getMetadata().put(GoalPlannerService.SUBGOAL_ORIGIN_KEY, GoalPlannerService.SUBGOAL_ORIGIN_EXTRA);
-        assertThat(GoalEntityMapping.relationshipType(extra))
-                .isEqualTo(com.walpro.autobuilder.kernel.domain.goal.GoalRelationshipType.OPTIONAL_SUBGOAL);
-    }
-
 
     @Test
     void everyCommittedStatusThePlannerCanHoldMapsAndTheOthersFailLoudly() {

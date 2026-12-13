@@ -173,12 +173,6 @@ final class RootClosure {
         java.util.LinkedHashSet<String> passingCriteria = new java.util.LinkedHashSet<>();
         for (GoalEntity sg : allSubgoals) {
             ClosureCheck check = checkSubgoalClosure(sg);
-            // T4-MN: what the ledger does not need, the journal must not require either -- else the kernel refuses
-            // the root over a given-up subgoal the ledger let pass or absorbed (FAILED is no fulfilment).
-            notRequired(sg, check.passes() && sg.getStatus() == GoalStatus.GIVEN_UP
-                    ? "given up, and its closure check passes: " + check.reason()
-                    : !check.passes() && planner.isExtraForClosure(sg)
-                    ? "not required by the specification (absorbed): " + check.reason() : null);
             if (check.passes()) {
                 passing++;
                 if (sg.getStatus() == GoalStatus.SUBSUMED) subsumed++;
@@ -233,13 +227,6 @@ final class RootClosure {
                     absorbedExtra, blockers.size());
         }
         return new ClosureLedger(blockers, passing, subsumed, passingCriteria);
-    }
-
-    /** Sets or clears the mark that publishes {@code sg} to the journal as an optional subgoal (null: required). */
-    private static void notRequired(GoalEntity sg, String why) {
-        if (sg.getMetadata() == null) return;
-        if (why == null) sg.getMetadata().remove(GoalPlannerService.NOT_REQUIRED_KEY);
-        else sg.getMetadata().put(GoalPlannerService.NOT_REQUIRED_KEY, why);
     }
 
     /** Coverage: the entry point and every endpoint the specification names exist (T4-CV, T2-EI D2). */
@@ -784,11 +771,12 @@ final class RootClosure {
     /**
      * Run 18: reopens COMPLETED subgoals that block root closure because their banked criteria
      * contain an unmet entry — the completion claim and the bank contradict each other, so the
-     * completion is unproven and the work goes back to the ladder. The journal's reopen clears
-     * the goal's bank (T4-MN: reopened work earns its closure again,
-     * GoalEntityMapping.applyCommittedStatus), as the T1-FG twin reopen does; the run-9
-     * oscillation is held by the shared {@code closureEdgeReopens} counter -- one reopen per
-     * goal, then the give-up below.
+     * completion is unproven and the work goes back to the ladder. Unlike the T1-FG twin reopen
+     * (which clears the whole pass-map because the re-detected gap contradicts the completion
+     * wholesale), the bank here IS the diagnosis: verification marked specific criteria unmet
+     * against current code. Keeping it blocks the "all criteria banked" early exit (the run-9
+     * oscillation cannot start) and keeps retry budget and division focused on the unmet work.
+     * Bounded to one reopen per goal via the shared {@code closureEdgeReopens} counter.
      */
     private int reopenClosedButUnmetBlockers(List<GoalEntity> allSubgoals) {
         int reopened = 0;

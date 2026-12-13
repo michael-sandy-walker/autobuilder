@@ -582,7 +582,7 @@
 - [x] `T4-KJ` -- Route live publication through the kernel and fenced publisher
 - [x] `T4-KK` -- Transfer goal lifecycle authority
 - [x] `T4-KL` -- Route capability execution and promotion through versioned contracts
-- [>] `T4-KO` -- Restore checkpoints through the kernel journal (deferred until T4-MN)
+- [ ] `T4-KO` -- Restore checkpoints through the kernel journal (released 2026-12-13: T4-MN closed)
 
 ### Modular architecture refactoring
 
@@ -599,7 +599,7 @@
 - [x] `T4-MK` -- Bound knowledge, memory, provenance and discovery
 - [x] `T4-ML` -- Route interfaces and Observatory through project-scoped application services
 - [x] `T4-MM` -- Enforce the control-plane and execution-plane boundary
-- [ ] `T4-MN` -- Deliver the basic modular monolith and retire migrated legacy paths
+- [x] `T4-MN` -- Deliver the basic modular monolith and retire migrated legacy paths
 - [ ] `T4-MO` -- Complete governed development of new capabilities
 - [ ] `T4-MP` -- Govern changes to architecture contracts
 - [>] `T4-MQ` -- A second artifact type through the one decision boundary (deferred until a second kind of artifact needs its own handling)

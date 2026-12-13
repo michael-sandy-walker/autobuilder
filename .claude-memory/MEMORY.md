@@ -92,6 +92,7 @@ How to work:
 - `feedback_tickets_direct_loop_as_toy_cases.md`: implement tickets directly; loop measured on VERSIONED toy cases. (reviewed 2026-09-27)
 - `feedback_design_for_the_class_not_the_case.md`: enumerate abstract kinds, one pipeline + adapters; toy cases only measure; offer name SETS. (reviewed 2026-11-09)
 - `feedback_switch_off_before_deleting_a_role.md`: "delete the role" is not removing its signals/engine rules/prompt blocks; ask the extent first (2026-12-07: switched off; 2026-12-09: "everything it touches" -- the analysis role is gone). (reviewed 2026-12-09)
+- `feedback_decide_requiredness_before_the_outcome.md`: never make closure pass by reclassifying failed work (required -> optional, open -> subsumed); the journal's rule wins; relax only before the outcome (step 6 reverted, 2026-12-13). (reviewed 2026-12-13)
 - `feedback_when_a_guard_needs_a_guard_simplify.md`: a guard for a guard = propose the simpler cut (mostly deletion); twice in T4-EK. (reviewed 2026-11-10)
 - `feedback_local_means_no_call_cost.md`: token cost is free; wall-clock, context and memory are not. (reviewed 2026-09-27)
 - `feedback_never_edit_a_running_script.md`: never edit preflight.sh or its inputs mid-run (git ops count). (reviewed 2026-09-24)

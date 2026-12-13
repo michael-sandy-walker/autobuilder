@@ -149,3 +149,10 @@ They are fixed.
   reading the current subgoal first). Any other caller that reopens and then reads the pointer can do the same.
   Suggested: split the read from the recovery (pointer repair and root closure become an explicit step the cycle
   calls), when T4-MD remaining item 6 or the selection work next touches the pointer.
+- 2026-12-13 -- The planner's helpers hold the real instance, not a Mockito spy of it: `RootClosure` (and the other
+  collaborators built with `this`) keep the object the constructor made, so `spy(planner)` gives a second object whose
+  fields are a copy. A setter called on the spy (the criteria verifier) never reaches the root closure, which read the
+  real one's null and refused every root ("verifier is unavailable"); found in T4-MN step 4b,
+  `testsupport.PlannerJournals.spiedPlanner` sets collaborators before spying. Any test stubbing the planner by spy has
+  the same split. Suggested: when the helpers are next touched, pass them what they read instead of the planner
+  itself, or drop the spies in `CycleExecutorGoalLoopTest`.

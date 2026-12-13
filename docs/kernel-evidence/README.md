@@ -97,3 +97,38 @@ with `System.nanoTime()` on the saved Cashbook journal using the packaged
 classes and JDK 21. The first call includes class and codec initialization.
 Use the replay and staged verification timings for comparisons that need to
 exclude model response time.
+
+## T4-MN end-to-end checks, December 13, 2026
+
+At `93bc07bb`, after the legacy paths were retired, the three drivers ran against the packaged app with
+disposable Neo4j instances and `qwen3.8` for auxiliary calls.
+
+- [Cycle rerun](2026-12-13/fenced-cycle-rerun.json): the same candidate digests, verdicts (Entry accepted,
+  Ledger rejected), published inputs, readback digest and role order as the T4-MA rerun. The journal holds 53
+  events through the second cycle against 29 then; the difference is what later tickets journal (goal definitions,
+  execution attempts, the provider path), with one publication, one fulfilment and one subsumption.
+- [Project switch](2026-12-13/project-switch.json): A -> B -> A keeps A's identity, lineage and publication (two
+  regrounding events per Continue, revisions 53, 55, 57), B starts at revision 2 with its own lineage, and the
+  pre-journal Continue of B imports its file.
+- [Interrupted publication](2026-12-13/publication-recovery.json), new driver
+  [`kernel_publication_recovery.py`](../../scripts/kernel_publication_recovery.py): the Cashbook journal cut back to
+  just after its publication started, with the created file written; Continue in the packaged app appends
+  `IntegrationFailed` and `IntegrationRecovered`, removes the created file and records nothing completed or
+  verified; the other inputs keep their recorded digests. The driver cuts the stored bytes (re-serialising rounds the
+  stored decimals) and compares events after sorting the sets the journal re-serialises in per-JVM order (T5-CB).
+
+| Timing | T4-MA (`9c5d6182`) | T4-MN (`93bc07bb`) |
+|---|---:|---:|
+| Accepted cycle, start to end (rerun; includes model calls) | 65.535 s | 61.182 s |
+| Rejected cycle, start to end (rerun; includes model calls) | 46.846 s | 31.289 s |
+| Builds in the accepted cycle | 5.779 s | 4.828 s |
+| Builds in the rejected cycle | 2.606 s | 2.257 s |
+| Journal replay from revision zero, first load | 392.374 ms (42 events) | 362.424 ms (53 events) |
+| Same replay, median of 20 later loads | 7.138 ms | 5.831 ms |
+
+```bash
+mvn -o -DskipTests package
+python3 scripts/kernel_cycle_baseline.py target/autobuilder-1.0.1-SNAPSHOT.jar
+python3 scripts/kernel_project_switch.py target/autobuilder-1.0.1-SNAPSHOT.jar <cycle scratch path>
+(cd scripts && python3 kernel_publication_recovery.py ../target/autobuilder-1.0.1-SNAPSHOT.jar <cycle scratch path>)
+```

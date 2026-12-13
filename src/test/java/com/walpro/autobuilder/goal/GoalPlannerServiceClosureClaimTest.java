@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
@@ -57,7 +59,7 @@ class GoalPlannerServiceClosureClaimTest {
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
 
-        service = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
+        service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         ReflectionTestUtils.setField(service, "behaviourLogger", behaviour);
 
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);

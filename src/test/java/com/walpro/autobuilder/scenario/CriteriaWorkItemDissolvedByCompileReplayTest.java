@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.scenario;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -79,7 +81,7 @@ class CriteriaWorkItemDissolvedByCompileReplayTest {
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
 
-        goalPlanner = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
+        goalPlanner = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         injector = new BlockerSubgoalInjector(goalPlanner, buildErrorClassifierAgent, fileService,
                 TestBuildToolRegistry.classifier());
 

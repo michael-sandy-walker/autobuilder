@@ -786,11 +786,7 @@ final class RootClosure {
             if (check.passes()) continue;
             Object prior = sg.getMetadata().get("closureEdgeReopens");
             if (prior instanceof Number n && n.intValue() >= 1) continue;
-            if (!planner.recordGoalDisposition(sg, GoalDisposition.REOPENED, List.of(), check.reason())) {
-                sg.setStatus(GoalStatus.ACTIVE);
-                sg.setCompleted(null);
-                sg.setGivenUp(null);
-            }
+            planner.recordGoalDisposition(sg, GoalDisposition.REOPENED, List.of(), check.reason());
             sg.getMetadata().put("closureEdgeReopens", 1);
             reopened++;
             // First reopen of a goal is a convergence-brake observation, same class as the T1-FG reopen.
@@ -841,10 +837,7 @@ final class RootClosure {
             if (!atGiveUp.worseThan(now)) continue;
             if (planner.getGoalMetadataInt(sg, GoalPlannerService.SUITE_MOVED_REOPENS) >= 1) continue;
             if (checkSubgoalClosure(sg).passes()) continue;
-            if (!planner.recordGoalDisposition(sg, GoalDisposition.REOPENED, List.of(), "The published suite has improved")) {
-                sg.setStatus(GoalStatus.ACTIVE);
-                sg.setGivenUp(null);
-            }
+            planner.recordGoalDisposition(sg, GoalDisposition.REOPENED, List.of(), "The published suite has improved");
             sg.getMetadata().put(GoalPlannerService.SUITE_MOVED_REOPENS, 1);
             sg.getMetadata().put("cumulativeStagnatingCycles", 0);
             reopened++;

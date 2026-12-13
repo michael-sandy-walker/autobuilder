@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.scenario;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -58,7 +60,7 @@ class PlacementMoveInvalidatesCriteriaReplayTest {
         Path goalFile = tempDir.resolve("GoalStack.json");
         when(fileService.resolveSecurePath("meta/GoalStack.json")).thenReturn(goalFile);
         when(fileService.existsResolved(goalFile)).thenReturn(false);
-        goals = new GoalPlannerService(fileService, goalGraphService, config);
+        goals = PlannerJournals.planner(fileService, goalGraphService, config);
         goals.setCurrentCycleContext(CycleContextData.builder().build());
         goals.init();
     }

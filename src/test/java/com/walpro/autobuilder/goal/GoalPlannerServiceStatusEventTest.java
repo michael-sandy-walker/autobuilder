@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
@@ -58,7 +60,7 @@ class GoalPlannerServiceStatusEventTest {
         when(fileService.existsResolved(goalFile)).thenReturn(false);
 
         behaviourLogger = mock(BehaviourLogger.class);
-        service = new GoalPlannerService(fileService, goalGraphService, config);
+        service = PlannerJournals.planner(fileService, goalGraphService, config);
         service.setBehaviourLogger(behaviourLogger);
         service.setCurrentCycleContext(CycleContextData.builder().cycleName("cycle-t5i").build());
         service.init();
@@ -90,12 +92,11 @@ class GoalPlannerServiceStatusEventTest {
     }
 
     @Test
-    void giveUpWithSubsumptionPromotion_emitsBothDurableTransitions() {
+    void giveUp_emitsOneDurableTransition() {
         service.resetInitialGoal("root", "Main Goal");
         service.addSubGoal("sub-1", "Implement the Book resource", true, "root");
-        // All criteria banked → T2-DR promotes the give-up to SUBSUMED. The give-up itself
-        // persists BEFORE the promotion does, so BOTH transitions are durable and both reach
-        // the stream — the trace shows the T2-DR promotion instead of hiding it.
+        // T4-MN: a give-up is the journal's ABANDONED, banked criteria or not -- no second transition follows it
+        // (the T2-DR promotion to SUBSUMED ran only without a journal and is gone).
         service.setAcceptanceCriteria("sub-1", List.of("done"));
         service.saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true));
 
@@ -103,8 +104,8 @@ class GoalPlannerServiceStatusEventTest {
 
         verify(behaviourLogger, times(1)).goalStatusChanged(
                 eq("cycle-t5i"), eq("sub-1"), eq("ACTIVE"), eq("GIVEN_UP"), any());
-        verify(behaviourLogger, times(1)).goalStatusChanged(
-                eq("cycle-t5i"), eq("sub-1"), eq("GIVEN_UP"), eq("SUBSUMED"), any());
+        verify(behaviourLogger, never()).goalStatusChanged(
+                anyString(), eq("sub-1"), eq("GIVEN_UP"), eq("SUBSUMED"), any());
     }
 
     @Test
@@ -134,20 +135,21 @@ class GoalPlannerServiceStatusEventTest {
     }
 
     @Test
-    void closureEdgeReopen_isVisibleInTheStatusStream() {
-        // The T1-FG shape: a leaf completed with UNBANKED criteria is reopened at the closure
-        // edge and re-picked as current. Before T5-I this was reconstructible only from log
-        // prose; now both flips and the self-promotion are events.
+    void aReopen_isVisibleInTheStatusStream() {
+        // A completed leaf reopened: before T5-I this was reconstructible only from log prose; now both flips are events.
+        // (T4-MN: was the T1-FG closure-edge shape, a leaf completed with unbanked criteria; the journal banks every
+        // criterion when it closes a goal, and closing the last leaf closes the root, so the reopen is asked directly.)
         service.resetInitialGoal("root", "Main Goal");
         service.addSubGoal("sub-1", "Implement the Book resource", true, "root");
+        service.addSubGoal("sub-2", "Implement the Member resource", false, "root");
         service.setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
 
         service.promoteCurrentSubGoal();
+        service.reactivateGoal("sub-1");
 
         verify(behaviourLogger, times(1)).goalStatusChanged(
                 eq("cycle-t5i"), eq("sub-1"), eq("ACTIVE"), eq("COMPLETED"), any());
         verify(behaviourLogger, times(1)).goalStatusChanged(
                 eq("cycle-t5i"), eq("sub-1"), eq("COMPLETED"), eq("ACTIVE"), any());
-        verify(behaviourLogger, times(1)).subgoalPromoted(eq("cycle-t5i"), eq("sub-1"), eq("sub-1"));
     }
 }

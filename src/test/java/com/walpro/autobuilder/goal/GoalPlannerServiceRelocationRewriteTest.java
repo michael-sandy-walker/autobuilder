@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -50,7 +52,7 @@ class GoalPlannerServiceRelocationRewriteTest {
         Path goalFile = tempDir.resolve("GoalStack.json");
         when(fileService.resolveSecurePath("meta/GoalStack.json")).thenReturn(goalFile);
         when(fileService.existsResolved(goalFile)).thenReturn(false);
-        service = new GoalPlannerService(fileService, goalGraphService, config);
+        service = PlannerJournals.planner(fileService, goalGraphService, config);
         service.setCurrentCycleContext(CycleContextData.builder().build());
         service.init();
     }

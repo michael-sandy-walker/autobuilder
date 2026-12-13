@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.walpro.autobuilder.analysis.coverage.CoverageRetrospectiveService;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.run.BasicSignals;
@@ -52,7 +54,7 @@ class GoalPlannerServiceTest {
         when(fileService.resolveSecurePath("meta/GoalStack.json")).thenReturn(goalFile);
         when(fileService.existsResolved(goalFile)).thenReturn(false);
 
-        service = new GoalPlannerService(fileService, goalGraphService, config);
+        service = PlannerJournals.planner(fileService, goalGraphService, config);
         service.setCurrentCycleContext(CycleContextData.builder().build());
         service.init(); // Manually initialize
     }
@@ -486,16 +488,13 @@ class GoalPlannerServiceTest {
         service.resetInitialGoal("root", "Main Goal");
         service.addSubGoal("m", "merged work", false, "root");
         service.incrementGoalMergeCount("m");
-        service.getGoalById("m").setStatus(GoalStatus.COMPLETED);
-
         service.addSubGoal("v", "verified rescue promotion", false, "root");
         service.setAcceptanceCriteria("v", List.of("c1", "c2"));
         service.saveCriteriaPassStatus("v", java.util.Map.of(1, true, 2, true));
-        service.getGoalById("v").setStatus(GoalStatus.COMPLETED);
-
         // Completed but neither merged nor verified — must NOT count.
         service.addSubGoal("n", "bare completion", false, "root");
-        service.getGoalById("n").setStatus(GoalStatus.COMPLETED);
+        // Statuses set last: each new goal is admitted to the journal, which restores the committed statuses.
+        for (var id : List.of("m", "v", "n")) service.getGoalById(id).setStatus(GoalStatus.COMPLETED);
 
         assertThat(service.countCompletedSubgoalsWithMerges()).isEqualTo(2);
     }
@@ -870,9 +869,8 @@ class GoalPlannerServiceTest {
 
     @Test
     void autoCompleteRootIfSatisfied_T2DR_allCompletedAndSubsumed_marksRootCompleted() {
-        // T2-DR: 4 COMPLETED with banked criteria + 1 GIVEN_UP whose criteria were already
-        // banked-true at give-up time (which auto-promotes it to SUBSUMED). The observation-
-        // ledger closure rule accepts both states and marks root COMPLETED.
+        // T2-DR: 4 COMPLETED with banked criteria + 1 SUBSUMED. The observation-ledger closure
+        // rule accepts both states and marks root COMPLETED.
         service.resetInitialGoal("root", "Root");
         service.addSubGoal("g1", "Child one valid text", false, "root");
         service.addSubGoal("g2", "Child two valid text", false, "root");
@@ -884,8 +882,7 @@ class GoalPlannerServiceTest {
         service.markGoalCompleted("g2");
         service.markGoalCompleted("g3");
         service.markGoalCompleted("g4");
-        // g5 was given up but its criteria are already banked-true → promoted to SUBSUMED
-        service.markGoalGivenUp("g5");
+        service.transitionGoal("g5", GoalStatus.SUBSUMED, "covered by its siblings");
         assertThat(service.getGoalById("g5").getStatus()).isEqualTo(GoalStatus.SUBSUMED);
 
         CycleContextData ctx = CycleContextData.builder().evaluationFeedback("test").build();
@@ -1707,7 +1704,7 @@ class GoalPlannerServiceTest {
     void autoCompleteRootIfSatisfied_T2DR_allWavesBankedTrue_marksRootCompleted() {
         // T2-DR: planning-wave grouping is irrelevant under the observation-ledger rule. Any
         // mix of waves passes closure as long as every subgoal is COMPLETED-with-banked or
-        // SUBSUMED. Here a later wave is given up with all criteria pre-banked → SUBSUMED.
+        // SUBSUMED. Here a later wave is subsumed.
         service.resetInitialGoal("root", "Root");
 
         for (int i = 1; i <= 8; i++) {
@@ -1720,7 +1717,7 @@ class GoalPlannerServiceTest {
         for (int i = 1; i <= 7; i++) {
             service.addSubGoal("sw" + i, "Second wave subgoal " + i, false, "root");
             seedCriteriaPassed("sw" + i);
-            service.markGoalGivenUp("sw" + i);
+            service.transitionGoal("sw" + i, GoalStatus.SUBSUMED, "covered by the first wave");
             assertThat(service.getGoalById("sw" + i).getStatus()).isEqualTo(GoalStatus.SUBSUMED);
         }
 
@@ -1892,12 +1889,11 @@ class GoalPlannerServiceTest {
         seedCriteriaPassed("g1", "g2", "g3");
         service.markGoalCompleted("g1");
         service.markGoalCompleted("g2");
-        // g3 already has banked criteria → markGoalGivenUp auto-promotes to SUBSUMED
-        service.markGoalGivenUp("g3");
-        // Replacement under g3 — also subsumed via the same path
+        service.transitionGoal("g3", GoalStatus.SUBSUMED, "covered by its siblings");
+        // Replacement under g3 — also subsumed
         service.addSubGoal("r1", "Replacement for child three", false, "g3");
         seedCriteriaPassed("r1");
-        service.markGoalGivenUp("r1");
+        service.transitionGoal("r1", GoalStatus.SUBSUMED, "covered by its siblings");
 
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
@@ -2065,7 +2061,7 @@ class GoalPlannerServiceTest {
         seedCriteriaPassed("g1", "g2", "g3");
         service.markGoalCompleted("g1");
         service.markGoalCompleted("g2");
-        service.markGoalGivenUp("g3"); // promoted to SUBSUMED
+        service.transitionGoal("g3", GoalStatus.SUBSUMED, "covered by its siblings");
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
         service.autoCompleteRootIfSatisfied();
@@ -2273,7 +2269,7 @@ class GoalPlannerServiceTest {
     // ── T2-DR: observation-ledger closure rule ────────────────────────────────────
 
     @Test
-    void autoCompleteRootIfSatisfied_T2DR_criteriaLessStatusesSplit_completedPasses_givenUpBlocks() {
+    void autoCompleteRootIfSatisfied_T2DR_criteriaLessCompletedPasses() {
         // Revised 2026-06-12 (was: criteria-less blocks regardless of status). A COMPLETED
         // goal with no declared criteria was accepted by the evaluation that promoted it —
         // blocking it starves root closure on bookkeeping (2 of the 4 final blockers in the
@@ -2289,9 +2285,13 @@ class GoalPlannerServiceTest {
         service.setCurrentCycleContext(CycleContextData.builder().build());
         service.autoCompleteRootIfSatisfied();
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
+    }
 
-        // Criteria-less GIVEN_UP still blocks.
+    @Test
+    void autoCompleteRootIfSatisfied_T2DR_criteriaLessGivenUpBlocks() {
+        // The other half of the split above (one root per project journal): a criteria-less GIVEN_UP still blocks.
         service.resetInitialGoal("root2", "Root2");
+        service.setCurrentCycleContext(CycleContextData.builder().build());
         service.addSubGoal("h1", "Subgoal valid description", false, "root2");
         seedCriteriaPassed("h1");
         service.markGoalCompleted("h1");
@@ -2320,19 +2320,6 @@ class GoalPlannerServiceTest {
 
         // r1 is still ACTIVE → closure must defer
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.ACTIVE);
-    }
-
-    @Test
-    void markGoalGivenUp_T2DR_subgoalWithBankedCriteria_promotesToSubsumed() {
-        // T2-DR: when a subgoal goes GIVEN_UP but its own criteria are already banked-true,
-        // it auto-promotes to SUBSUMED so the observation ledger no longer treats it as failed.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "Subgoal valid description", false, "root");
-        seedCriteriaPassed("g1");
-
-        service.markGoalGivenUp("g1");
-
-        assertThat(service.getGoalById("g1").getStatus()).isEqualTo(GoalStatus.SUBSUMED);
     }
 
     @Test

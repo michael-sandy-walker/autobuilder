@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.lifecycle;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.walpro.autobuilder.analysis.heuristic.SubGoalFulfillmentHeuristic;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.analysis.pattern.EmptyDiffDetector;
@@ -83,7 +85,7 @@ class CycleExecutorGoalLoopTest {
         when(fileService.existsResolved(goalFile)).thenReturn(false);
 
         // real service, but spy so we can keep attempt-ids deterministic
-        goalPlannerService = spy(new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig));
+        goalPlannerService = PlannerJournals.spiedPlanner(fileService, goalGraphService, goalPlannerConfig);
         goalPlannerService.setCurrentCycleContext(CycleContextData.builder().build());
         goalPlannerService.init();
 

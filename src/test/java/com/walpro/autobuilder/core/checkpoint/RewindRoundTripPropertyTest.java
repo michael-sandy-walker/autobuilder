@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.checkpoint;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
@@ -64,7 +66,7 @@ class RewindRoundTripPropertyTest {
     void setUp() {
         fileService = new FileService(tmp.toString(), mapper);
         GoalGraphService graph = mock(GoalGraphService.class);
-        planner = new GoalPlannerService(fileService, graph, mock(GoalPlannerConfigProperties.class));
+        planner = PlannerJournals.planner(fileService, graph, mock(GoalPlannerConfigProperties.class));
         log = new GoalTransitionLog(fileService, mapper);
         planner.setGoalTransitionLog(log);
         planner.setCurrentCycleContext(CycleContextData.builder().cycleName("cycle-1").build());

@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
@@ -23,7 +25,7 @@ class GoalPlannerServiceTerminalParentGuardTest {
         fileService = Mockito.mock(FileService.class);
         goalGraphService = Mockito.mock(GoalGraphService.class);
         config = Mockito.mock(GoalPlannerConfigProperties.class);
-        service = new GoalPlannerService(fileService, goalGraphService, config);
+        service = PlannerJournals.planner(fileService, goalGraphService, config);
     }
 
     @Test

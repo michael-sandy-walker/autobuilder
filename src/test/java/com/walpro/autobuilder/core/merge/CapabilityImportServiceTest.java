@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.merge;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
@@ -117,7 +119,7 @@ class CapabilityImportServiceTest {
                 """);
         write(source.resolve("meta/run-identity.json"), "{\"lineageId\": \"must-not-travel\"}");
 
-        goals = new GoalPlannerService(files, mock(GoalGraphService.class), mock(GoalPlannerConfigProperties.class));
+        goals = PlannerJournals.planner(files, mock(GoalGraphService.class), mock(GoalPlannerConfigProperties.class));
         goals.init();
         goals.addInitialGoal("root", "Keep a ledger.");
         goals.getRootGoal().setStatus(GoalStatus.COMPLETED);

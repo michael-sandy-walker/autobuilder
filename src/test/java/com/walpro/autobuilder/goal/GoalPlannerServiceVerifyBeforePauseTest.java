@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -44,8 +46,9 @@ class GoalPlannerServiceVerifyBeforePauseTest {
 
     @BeforeEach
     void setUp() {
-        service = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
+        service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         ReflectionTestUtils.setField(service, "criteriaVerificationService", criteriaVerificationService);
+        PlannerJournals.confirmsOnTheSecondLook(criteriaVerificationService);
     }
 
     private GoalEntity subgoalWithCriteria(String id, String parentId, String criterion) {

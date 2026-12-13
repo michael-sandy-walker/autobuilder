@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
@@ -52,14 +54,14 @@ class ResumeRegroundingTest {
         when(fileService.resolveSecurePath("meta/GoalStack.json")).thenReturn(goalFile);
         when(fileService.existsResolved(goalFile)).thenReturn(false);
 
-        service = new GoalPlannerService(fileService, goalGraphService, config);
+        service = PlannerJournals.planner(fileService, goalGraphService, config);
         service.init();
     }
 
     @Test
     void aResumedPlannerChoosesTheSameGoalsInTheSameOrderAfterACompletedSibling() throws IOException {
         var files = new FileService(tempDir.resolve("project").toString(), new com.fasterxml.jackson.databind.ObjectMapper());
-        var live = new GoalPlannerService(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
+        var live = PlannerJournals.planner(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
         live.init();
         live.resetInitialGoal("root", "Keep a balanced ledger");
         for (var id : List.of("debits", "credits", "balance")) {
@@ -68,7 +70,7 @@ class ResumeRegroundingTest {
         live.applyGoalProgress("debits", GoalProgressState.FULFILLED, "debits recorded");
         assertThat(live.getCurrentSubGoalId()).isEqualTo("credits");
 
-        var resumed = new GoalPlannerService(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
+        var resumed = PlannerJournals.planner(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
         resumed.init();
         assertThat(resumed.getCurrentSubGoalId()).isEqualTo("credits");
         for (var planner : List.of(live, resumed)) {

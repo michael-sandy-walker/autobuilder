@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.platform.FileService;
@@ -29,7 +31,7 @@ class GoalTreeLoadTest {
     Path project;
 
     private GoalPlannerService planner(GoalGraphService graph) throws Exception {
-        var planner = new GoalPlannerService(new FileService(project.toString(), new ObjectMapper()), graph,
+        var planner = PlannerJournals.planner(new FileService(project.toString(), new ObjectMapper()), graph,
                 new GoalPlannerConfigProperties());
         planner.init();
         return planner;

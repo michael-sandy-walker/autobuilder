@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.platform.FileService;
@@ -22,7 +24,7 @@ class GoalCounterNamesTest {
     Path project;
 
     private GoalPlannerService planner() throws Exception {
-        var planner = new GoalPlannerService(new FileService(project.toString(), new ObjectMapper()),
+        var planner = PlannerJournals.planner(new FileService(project.toString(), new ObjectMapper()),
                 mock(GoalGraphService.class), new GoalPlannerConfigProperties());
         planner.init();
         return planner;

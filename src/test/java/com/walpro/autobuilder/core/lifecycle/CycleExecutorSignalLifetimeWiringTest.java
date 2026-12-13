@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.lifecycle;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.walpro.autobuilder.analysis.heuristic.SubGoalFulfillmentHeuristic;
 import com.walpro.autobuilder.analysis.pattern.EmptyDiffDetector;
 import com.walpro.autobuilder.analysis.pattern.ScopeThrashSignalAnalyzer;
@@ -70,7 +72,7 @@ class CycleExecutorSignalLifetimeWiringTest {
         when(fileService.resolveSecurePath("meta/GoalStack.json")).thenReturn(goalFile);
         when(fileService.existsResolved(goalFile)).thenReturn(false);
 
-        GoalPlannerService goalPlannerService = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
+        GoalPlannerService goalPlannerService = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         goalPlannerService.setCurrentCycleContext(CycleContextData.builder().build());
         goalPlannerService.init();
         goalPlannerService.resetInitialGoal("root", "Root");

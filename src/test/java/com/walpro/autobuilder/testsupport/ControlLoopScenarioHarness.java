@@ -89,7 +89,7 @@ public final class ControlLoopScenarioHarness {
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
         GoalPlannerService goalPlannerService =
-                new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
+                PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
 
         CycleExecutor cycleExecutor = mock(CycleExecutor.class);
         CycleContextCoordinator contextCoordinator = mock(CycleContextCoordinator.class);

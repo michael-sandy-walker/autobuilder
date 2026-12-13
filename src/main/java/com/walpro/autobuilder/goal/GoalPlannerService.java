@@ -102,8 +102,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     @Autowired(required = false)
     com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService criteriaVerificationService;
 
-    @Autowired(required = false)
-    private GoalLifecycleCommands journalGoals;
+    /** T4-MJ, T4-MN: the project journal, the source of every goal it holds; required. */
+    private final GoalLifecycleCommands journalGoals;
 
     /** T6-T: the objective met by the project's own tests, with the criteria still open no longer moving. */
     @Setter
@@ -367,11 +367,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         GoalEntity current = getCurrentSubGoal();
         GoalEntity root = getRootGoal();
         if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
-            if (!recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New project input")) {
-                root.setStatus(GoalStatus.ACTIVE);
-                root.setCompleted(null);
-                root.setGivenUp(null);
-            }
+            recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New project input");
             goalGraphService.save(root);
             log.info("T4-EC: root goal reset to ACTIVE: an input arrived");
         }
@@ -402,14 +398,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (passStatus != null && !passStatus.isEmpty()) saveCriteriaPassStatus(id, passStatus);
         if (met) {
             GoalEntity g = goalMap.get(id);
-            if (journalGoals != null) {
-                markGoalCompleted(id, "already met when its import was kept");
-            } else {
-                g.setStatus(GoalStatus.COMPLETED);
-                g.setCompleted(java.time.Instant.now());
-                g.setResolution("already met when its import was kept");
-                goalGraphService.save(g);
-            }
+            markGoalCompleted(id, "already met when its import was kept");
         }
         persist();
         return id;
@@ -467,10 +456,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             if (g.getMetadata() == null || !inputId.equals(g.getMetadata().get("inputId"))) continue;
             carried.addAll(acceptanceCriteriaOf(g));
             if (g.getStatus() == GoalStatus.ACTIVE || g.getStatus() == GoalStatus.COMPLETED) {
-                if (!recordGoalDisposition(g, GoalDisposition.SUBSUMED, List.of(), "its import was cancelled")) {
-                    g.setStatus(GoalStatus.SUBSUMED);
-                    g.setResolution("its import was cancelled");
-                }
+                recordGoalDisposition(g, GoalDisposition.SUBSUMED, List.of(), "its import was cancelled");
                 goalGraphService.save(g);
             }
         }
@@ -494,11 +480,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     public String addDecidedWork(String description, String inputId, String conflictId) {
         GoalEntity root = getRootGoal();
         if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
-            if (!recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New decided work")) {
-                root.setStatus(GoalStatus.ACTIVE);
-                root.setCompleted(null);
-                root.setGivenUp(null);
-            }
+            recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New decided work");
             goalGraphService.save(root);
         }
         unanswerableAtClosure = null;
@@ -594,7 +576,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (goal == null) return;
         // T4-MJ: a definition key set directly on the goal (a work item's gate, a criteria binding) reaches the
         // journal here, before the views; an unchanged definition submits nothing.
-        if (journalGoals != null && goalMap.containsKey(goal.getId())) admitDefinitionChange(List.of(DefinitionState.of(goal)));
+        if (goalMap.containsKey(goal.getId())) admitDefinitionChange(List.of(DefinitionState.of(goal)));
         goalGraphService.save(goal);
         publishTreePersisted();   // T5-BO: criteria met, merge count, description -- the view shows them all
     }
@@ -1527,13 +1509,13 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             String microGoalId = "micro-" + java.util.UUID.randomUUID();
             String description = "Satisfy remaining criterion: " + criterionText;
             addSubGoal(microGoalId, description, false, parentId, "graduation", null);
-            if (journalGoals != null && !isExtraOrigin(graduating)) {
+            if (!isExtraOrigin(graduating)) {
                 goalMap.get(microGoalId).getMetadata().put(SUBGOAL_ORIGIN_KEY, SUBGOAL_ORIGIN_REQUIRED);
             }
             setAcceptanceCriteria(microGoalId, List.of(criterionText));
             followUp.add(microGoalId);
         }
-        if (journalGoals == null || followUp.isEmpty()) return Optional.empty();
+        if (followUp.isEmpty()) return Optional.empty();
         return Optional.of(transitionToSubsumed(graduating, "Remaining criteria transferred to graduation follow-ups",
                 SubsumptionReason.COVERED, GoalDisposition.GRADUATED, followUp));
     }
@@ -2948,7 +2930,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 if (refuted.isPresent()) {
                     yield closureClaims.refuseClosure(goalId, refuted.get());
                 }
-                if (journalGoals == null) bankAllCriteriaTrueIfDefined(goalId);
                 yield applyGoalProgress(goalId, GoalProgressState.FULFILLED, resolution);
             }
             case GIVEN_UP -> applyGoalProgress(goalId, GoalProgressState.GIVEN_UP, resolution);
@@ -3033,14 +3014,9 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 ? goalMap.get(rootGoalId).getStatus()
                 : null;
 
-        boolean journaled = recordGoalDisposition(g, kind, followUp, resolution);
+        recordGoalDisposition(g, kind, followUp, resolution);
         var beforeReason = DefinitionState.of(g);
         markGoalStatus(goalId, gx -> {
-            if (!journaled) {
-                gx.setResolutionIfAbsent(resolution);
-                gx.setStatus(GoalStatus.SUBSUMED);
-                gx.setGivenUp(java.time.Instant.now());
-            }
             if (subsumptionReason != null) {
                 gx.getMetadata().put(SubsumptionReason.METADATA_KEY, subsumptionReason.name());
             }
@@ -3130,22 +3106,14 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             return new MarkCompletedResult.RefusedClaimRefuted(id, refuted.get());
         }
 
-        if (journalGoals != null) {
-            var refusal = completeJournalGoal(g, resolution);
-            if (refusal.isPresent()) {
-                log.info("Goal {} awaits kernel fulfillment: {}", id, refusal.get());
-                return new MarkCompletedResult.RefusedByKernel(id, refusal.get());
-            }
-            bankAllCriteriaTrueIfDefined(id);
-            projectJournalStatus(g);
-            persist();
-        } else {
-            markGoalStatus(id, gx -> {
-                gx.setResolutionIfAbsent(resolution);
-                gx.markCompleted();
-                return null;
-            });
+        var refusal = completeJournalGoal(g, resolution);
+        if (refusal.isPresent()) {
+            log.info("Goal {} awaits kernel fulfillment: {}", id, refusal.get());
+            return new MarkCompletedResult.RefusedByKernel(id, refusal.get());
         }
+        bankAllCriteriaTrueIfDefined(id);
+        projectJournalStatus(g);
+        persist();
         if (resolution != null) {
             goalGraphService.markCompleted(id, resolution);
         } else {
@@ -3201,7 +3169,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * statuses at once. Publishes only the changed goals: each publication replays the journal.
      */
     void admitDefinitionChange(List<DefinitionState> before) {
-        if (journalGoals == null || before.isEmpty()) return;
+        if (before.isEmpty()) return;
         try {
             journalGoals.define(before.stream().map(DefinitionState::goal).toList());
         } catch (IOException | RuntimeException e) {
@@ -3224,7 +3192,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * A changed definition of a fulfilled goal reopens it there; {@link #recoverJournalGoals()} brings that back.
      */
     public synchronized void publishGoalDefinitions() throws IOException {
-        if (journalGoals != null) journalGoals.define(goalMap.values());
+        journalGoals.define(goalMap.values());
     }
 
     private Optional<String> completeJournalGoal(GoalEntity goal, String resolution) {
@@ -3266,13 +3234,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         }
     }
 
-    /**
-     * Submits a disposition to the journal and mirrors the committed status onto the goal.
-     *
-     * @return false when there is no journal, and the caller writes the status itself
-     */
-    boolean recordGoalDisposition(GoalEntity goal, GoalDisposition kind, List<String> followUp, String rationale) {
-        if (journalGoals == null) return false;
+    /** Submits a disposition to the journal and mirrors the committed status onto the goal. */
+    void recordGoalDisposition(GoalEntity goal, GoalDisposition kind, List<String> followUp, String rationale) {
         try {
             publishGoalDefinitions();
             journalGoals.dispose(goal.getId(), kind, followUp, rationale);
@@ -3280,7 +3243,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             throw new java.io.UncheckedIOException(e);
         }
         projectJournalStatus(goal);
-        return true;
     }
 
     /** Sets the goal's status, timestamps and resolution from the journal, as recovery does after a restart. */
@@ -3302,7 +3264,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * here: a view behind the journal (an interrupted projection) would overwrite the committed definition.
      */
     public synchronized void importGoalsTheJournalLacks() throws IOException {
-        if (journalGoals == null) return;
         var held = new HashMap<String, GoalLifecycleCommands.CommittedGoal>();
         for (var committed : journalGoals.committedGoals(goalMap.values())) held.put(committed.source(), committed);
         // A goal the journal recorded before it held planning (envelope schema 1) takes the view's planning once.
@@ -3317,7 +3278,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * each goal's wording, declared criteria, kind, parent and status are the journal's (T4-MJ).
      */
     public synchronized void recoverJournalGoals() throws IOException {
-        if (journalGoals == null) return;
         var goals = journalGoals.committedGoals(goalMap.values());
         if (goals.isEmpty()) return;
 
@@ -3389,14 +3349,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         List<String> flipped = GoalRetirement.reopenedByReactivating(id, goalMap);
         for (String reopenedId : flipped) {
             GoalEntity cursor = goalMap.get(reopenedId);
-            if (recordGoalDisposition(cursor, GoalDisposition.REOPENED, List.of(), "Goal reactivated")) {
-                clearCriteriaBankAfterRefutation(cursor.getId());
-            } else {
-                cursor.setStatus(GoalStatus.ACTIVE);
-                cursor.setCompleted(null);
-                cursor.setGivenUp(null);
-                cursor.setResolution(null);
-            }
+            recordGoalDisposition(cursor, GoalDisposition.REOPENED, List.of(), "Goal reactivated");
+            clearCriteriaBankAfterRefutation(cursor.getId());
             try {
                 goalGraphService.save(cursor);
             } catch (HttpServerErrorException e) {
@@ -3431,28 +3385,10 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     void markGoalGivenUp(String id, String resolution) {
         GoalEntity g = goalMap.get(id);
         if (g == null) return;
-        // A legacy criteria bank alone cannot account for a required goal in the journal.
-        boolean legacySubsumption = journalGoals == null && g.getType() == GoalType.SUBGOAL
-                && allCriteriaDefinedAndBanked(id);
-        if (recordGoalDisposition(g, GoalDisposition.ABANDONED, List.of(), resolution)) {
-            persist();
-        } else {
-            markGoalStatus(id, goal -> {
-                goal.setResolutionIfAbsent(resolution);
-                goal.markGivenUp();
-                return null;
-            });
-        }
+        recordGoalDisposition(g, GoalDisposition.ABANDONED, List.of(), resolution);
+        persist();
 
         if (g != null) {
-            // T2-DR: promote to SUBSUMED when the subgoal's own acceptance criteria are
-            // already all banked-true. Distinguishes "given up but work already done" from
-            // "given up because we failed" so the observation-ledger closure rule can pass
-            // over it instead of blocking root completion.
-            if (legacySubsumption) {
-                g.setStatus(GoalStatus.SUBSUMED);
-                log.info("T2-DR: subgoalId={} promoted GIVEN_UP -> SUBSUMED (all criteria banked at give-up)", id);
-            }
             // T6-T: what the operator's suite said of the tree this was given up on -- the root give-up
             // asks whether the tree has moved past it since.
             if (g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.GIVEN_UP && suiteMeasure != null) {
@@ -4532,17 +4468,16 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 // means "criteria are met", so the ledger must reflect that. Centralising the
                 // bank here covers every FULFILLED entry point (transitionGoal, the T2-CC
                 // #NoDiff close, the T3-BL early-exit, etc.) so no caller can drift apart.
-                if (journalGoals == null) bankAllCriteriaTrueIfDefined(goalId);
                 if (goalId.equals(currentSubGoalId)) {
                     log.info("applyGoalProgress: FULFILLED for currentSubGoalId={} -> promoting branch.", goalId);
 
                     // promoteCurrentSubGoal() already marks current as completed and advances currentSubGoalId
                     boolean advanced = promoteCurrentSubGoal();
-                    promoted = journalGoals == null || advanced;
+                    promoted = advanced;
                 } else {
                     log.info("applyGoalProgress: FULFILLED for non-current goalId={} -> marking completed.", goalId);
                     MarkCompletedResult nonCurrentResult = markGoalCompleted(goalId,
-                            journalGoals == null ? null : pendingFulfillmentResolution);
+                            pendingFulfillmentResolution);
                     // T1-ET Part B: the result carries the T1-DD refusal directly — no need to
                     // re-read goalMap state to infer what markGoalCompleted just did. The
                     // post-hoc {@code getStatus() == ACTIVE} check was both fragile (other
@@ -4563,7 +4498,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             }
             case GIVEN_UP -> {
                 log.info("applyGoalProgress: GIVEN_UP for goalId={} -> marking given up.", goalId);
-                markGoalGivenUp(goalId, journalGoals == null ? null : g.getResolution());
+                markGoalGivenUp(goalId, g.getResolution());
                 if (goalId.equals(currentSubGoalId)) {
                     String next = selection().nextAfter(goalId);
                     if (next == null) {

@@ -952,14 +952,13 @@ class LegacyProjectKernelTest {
     }
 
     private GoalPlannerService planner(FileService files, com.walpro.autobuilder.goal.GoalLifecycleCommands definitions) throws Exception {
-        var planner = new GoalPlannerService(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
+        var planner = new GoalPlannerService(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties(), definitions);
         var verifier = mock(CriteriaVerificationService.class);
         when(verifier.verifyCompletion(anyString(), anyList(), anyMap()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
         when(verifier.verifySecondOpinion(anyString(), anyList(), anyMap()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
         planner.setCriteriaVerificationService(verifier);
-        ReflectionTestUtils.setField(planner, "journalGoals", definitions);
         planner.init();
         return planner;
     }

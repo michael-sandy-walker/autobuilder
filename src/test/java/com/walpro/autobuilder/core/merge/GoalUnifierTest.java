@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.merge;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
@@ -40,7 +42,7 @@ class GoalUnifierTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        goals = new GoalPlannerService(new FileService(base.toString(), mapper), mock(GoalGraphService.class),
+        goals = PlannerJournals.planner(new FileService(base.toString(), mapper), mock(GoalGraphService.class),
                 mock(GoalPlannerConfigProperties.class));
         goals.init();
         goals.addInitialGoal("root", "A library API.");

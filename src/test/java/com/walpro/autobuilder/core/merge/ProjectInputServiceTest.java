@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.merge;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
@@ -75,7 +77,7 @@ class ProjectInputServiceTest {
                   "subGoals": []}}
                 """);
 
-        goals = new GoalPlannerService(files, mock(GoalGraphService.class), mock(GoalPlannerConfigProperties.class));
+        goals = PlannerJournals.planner(files, mock(GoalGraphService.class), mock(GoalPlannerConfigProperties.class));
         goals.init();
         goals.addInitialGoal("root", SEED);
         goals.getRootGoal().setStatus(GoalStatus.COMPLETED);

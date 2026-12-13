@@ -348,11 +348,7 @@ final class WorkItemIntake {
 
     /** Reopens a completion the re-detected gap contradicts; returns its reopen count. */
     private int reopenContradictedCompletion(GoalEntity twin, String desc) {
-        if (!planner.recordGoalDisposition(twin, GoalDisposition.REOPENED, List.of(), desc)) {
-            twin.setStatus(GoalStatus.ACTIVE);
-            twin.setCompleted(null);
-            twin.setGivenUp(null);
-        }
+        planner.recordGoalDisposition(twin, GoalDisposition.REOPENED, List.of(), desc);
         // The banked pass-map is part of the contradicted completion — without clearing
         // it, T3-BL's "all criteria banked" early exit re-promotes the reopened goal the
         // next cycle with zero work, and the edge oscillates (run 9, 2026-07-04: 262
@@ -374,11 +370,7 @@ final class WorkItemIntake {
     /** Reactivates a terminal root so the loop can work the gaps. */
     private void reopenRootForCoverageWork(GoalEntity root) {
         if (root.getStatus() != GoalStatus.COMPLETED && root.getStatus() != GoalStatus.GIVEN_UP) return;
-        if (!planner.recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "Coverage review found remaining work")) {
-            root.setStatus(GoalStatus.ACTIVE);
-            root.setCompleted(null);
-            root.setGivenUp(null);
-        }
+        planner.recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "Coverage review found remaining work");
         log.info("coverage-review: root goal reset to ACTIVE to allow new subgoals to be worked on");
     }
 
@@ -400,11 +392,7 @@ final class WorkItemIntake {
 
     /** Reopens a given-up gate item under the gate's current observation; returns its reopen count. */
     private int reopenForGateObservation(GoalEntity g, String observation) {
-        if (!planner.recordGoalDisposition(g, GoalDisposition.REOPENED, List.of(), observation)) {
-            g.setStatus(GoalStatus.ACTIVE);
-            g.setGivenUp(null);
-            g.setCompleted(null);
-        }
+        planner.recordGoalDisposition(g, GoalDisposition.REOPENED, List.of(), observation);
         var before = GoalPlannerService.DefinitionState.of(g);
         g.setDescription(observation);
         planner.admitDefinitionChange(List.of(before));

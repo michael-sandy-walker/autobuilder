@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -76,7 +78,7 @@ class CompletionEdgeExecutionRefutationTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
+        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         service.setCriteriaVerificationService(verifier);
         service.setClosureClaimVerifier(closureVerifier);
         service.setExercisableCriterionQuery(new ExercisableCriterionQuery(new CommandSurfaceQuery(), "java -jar {artifact}"));

@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.platform.FileService;
@@ -57,7 +59,7 @@ class GoalPlannerServiceOriginatingObservationTest {
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
 
-        service = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
+        service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
         leaf = new GoalEntity("A", DEFECT, "coverage-retro", GoalType.SUBGOAL, "G");

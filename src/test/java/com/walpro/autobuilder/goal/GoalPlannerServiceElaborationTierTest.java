@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
@@ -50,7 +52,7 @@ class GoalPlannerServiceElaborationTierTest {
     @Mock private ClosureClaimVerifier verifier;
 
     private GoalPlannerService serviceWith(GoalEntity g) {
-        GoalPlannerService service = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
+        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         ReflectionTestUtils.setField(service, "closureClaimVerifier", verifier);
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(g.getId(), g);

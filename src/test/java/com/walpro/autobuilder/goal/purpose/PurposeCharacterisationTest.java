@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal.purpose;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.platform.FileService;
@@ -31,7 +33,7 @@ class PurposeCharacterisationTest {
     }
 
     private static GoalPlannerService planner(Path dir) throws Exception {
-        GoalPlannerService s = new GoalPlannerService(new FileService(dir.toString(), new ObjectMapper()),
+        GoalPlannerService s = PlannerJournals.planner(new FileService(dir.toString(), new ObjectMapper()),
                 mock(GoalGraphService.class), mock(GoalPlannerConfigProperties.class));
         s.init();
         return s;

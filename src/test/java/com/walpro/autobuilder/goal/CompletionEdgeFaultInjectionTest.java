@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -55,8 +57,9 @@ class CompletionEdgeFaultInjectionTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = new GoalPlannerService(fileService, goalGraphService, goalPlannerConfig);
+        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         service.setCriteriaVerificationService(verifier);
+        PlannerJournals.confirmsOnTheSecondLook(verifier);
         // The completion edge reads the artifact from the live cycle context — feed the fixture map
         // through exactly the path production uses (currentCycleContext.previousOutput()).
         service.setCurrentCycleContext(CycleContextData.builder()

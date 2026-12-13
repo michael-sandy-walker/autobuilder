@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.PlannerJournals;
+
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
@@ -53,7 +55,7 @@ class GoalPlannerServiceTreeChangeEventTest {
         when(fileService.existsResolved(goalFile)).thenReturn(false);
 
         events = mock(ApplicationEventPublisher.class);
-        service = new GoalPlannerService(fileService, goalGraphService, config);
+        service = PlannerJournals.planner(fileService, goalGraphService, config);
         service.setApplicationEventPublisher(events);
         service.init();
     }

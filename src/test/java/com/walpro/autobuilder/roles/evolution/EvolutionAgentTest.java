@@ -72,7 +72,7 @@ class EvolutionAgentTest {
                 evolutionGraphService,
                 evaluationGraphFacade,
                 goalPlannerService,
-                new com.walpro.autobuilder.client.PromptTokenBudget()
+                new com.walpro.autobuilder.client.PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath()
         );
     }
 

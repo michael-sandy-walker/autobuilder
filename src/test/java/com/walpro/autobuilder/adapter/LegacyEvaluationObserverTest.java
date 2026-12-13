@@ -51,7 +51,8 @@ class LegacyEvaluationObserverTest {
         Files.writeString(project.resolve("mutations/cycle-1/file.txt"), "after");
         var files = new FileService(project.toString(), new ObjectMapper());
         var candidates = new LegacyCandidateObserver(files);
-        observer = new LegacyEvaluationObserver(files, candidates);
+        observer = new LegacyEvaluationObserver(files, candidates,
+                new LegacyJournalAcceptance(LegacyProjectKernelFixture.legacyKernel(files), id -> null));
 
         context = CycleContextData.builder()
                 .cycleName("cycle-1")

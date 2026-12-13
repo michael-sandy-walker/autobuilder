@@ -74,8 +74,6 @@ public class EvaluationAgent implements ExecutionAgent {
     private boolean relayEvaluatorDiagnosis = true;
 
 
-    @Autowired(required = false)
-    private LegacyEvaluationObserver kernelEvaluationObserver;
 
     @Autowired(required = false)
     private FileRoleClassifier gateFileRoles;
@@ -94,6 +92,8 @@ public class EvaluationAgent implements ExecutionAgent {
 
     /** T1-EC: compile the tentative merge before the LLM call; rollback on LLM rejection. */
     private final CompileProbeService compileProbeService;
+    /** T4-MG, T4-MN: records the evaluation with its evidence; the project journal's answer is the verdict. */
+    private final LegacyEvaluationObserver kernelEvaluationObserver;
 
     /** T5-H: optional behaviour trace logger. */
     @Setter
@@ -167,9 +167,6 @@ public class EvaluationAgent implements ExecutionAgent {
     static final int ESCALATION_THRESHOLD_DEFAULT = 3;
 
     private static final String AGENT_ID = "StaticEvaluationAgent";
-
-    @Autowired(required = false)
-    private com.walpro.autobuilder.core.service.merge.FileVariantCollector mergeCandidates;
 
     /**
      * Every candidate is probed and judged in a disposable copy of the project (T4-MI, 2026-12-08: the live-tree
@@ -345,9 +342,7 @@ public class EvaluationAgent implements ExecutionAgent {
         CompileProbeService.ProbeResult probeResult = null;
         LegacyCandidateObserver.Observation kernelCandidate = null;
         if (!fingerprintUnchanged) {
-            if (kernelEvaluationObserver != null) {
-                kernelCandidate = kernelEvaluationObserver.beforeProbe(context).orElse(null);
-            }
+            kernelCandidate = kernelEvaluationObserver.beforeProbe(context).orElse(null);
             probeResult = compileProbeService.probeInWorkspace(context, workspace, true);
             // T4-BD: thread the probe outcome onto context so downstream consumers
             // (BuildResultPromptBlock fallback, CompileDiagnosticPromptBlock,
@@ -701,19 +696,17 @@ public class EvaluationAgent implements ExecutionAgent {
      * T4-MG: the one verdict on the candidate. The evaluation's proposal is recorded with its evidence; where the merge
      * follows the project journal, the journal's answer is the verdict -- REJECTED with the journal's reasons, or
      * NOT_EVALUATED when nothing was built to judge (an evaluation without a probe build, e.g. a carried-over candidate
-     * re-assessed to bank its criteria, is no candidate the journal can admit, and no rejection either). Without the
-     * journal the proposal stands and the record is a shadow.
+     * re-assessed to bank its criteria, is no candidate the journal can admit, and no rejection either).
      */
     private EvaluationOutcome decide(CycleContextData context, CompileProbeWorkspace workspace,
                                      CompileProbeService.ProbeResult probeResult,
                                      LegacyCandidateObserver.Observation candidate, EvaluationOutcome evaluatorWritten,
                                      NegotiationResult negotiation, EvaluationOutcome proposal,
                                      TestProgress testProgress, OriginatingGateCheck originatingGate) {
-        var journal = kernelEvaluationObserver == null ? null : kernelEvaluationObserver.recordDecision(candidate,
+        var journal = kernelEvaluationObserver.recordDecision(candidate,
                 inWorkspace(context, workspace), probeResult, evaluatorWritten, negotiation.allOpinions(),
                 proposal.mutationState(), testProgress.delta(), originatingGate.observation());
-        if (mergeCandidates == null) return proposal;
-        if (journal != null && journal.accepted()) {
+        if (journal.accepted()) {
             return proposal.mutationState() == MutationAcceptanceState.ACCEPTED ? proposal
                     : new EvaluationOutcome(proposal.score(), MutationAcceptanceState.ACCEPTED, proposal.goalProgress(),
                     proposal.feedbackMessage(), proposal.recommendation());
@@ -722,7 +715,7 @@ public class EvaluationAgent implements ExecutionAgent {
                 && probeResult.outcome().result() != BuildResult.SKIPPED;
         var state = built ? MutationAcceptanceState.REJECTED : MutationAcceptanceState.NOT_EVALUATED;
         if (proposal.mutationState() == state) return proposal;
-        String why = journal == null || journal.reasons().isEmpty() ? "no decision was recorded"
+        String why = journal.reasons().isEmpty() ? "no decision was recorded"
                 : String.join("; ", journal.reasons());
         log.info("T4-MG: the evaluation proposed {}, the project journal's verdict is {} -- {}",
                 proposal.mutationState(), state, why);
@@ -889,7 +882,7 @@ public class EvaluationAgent implements ExecutionAgent {
         if (probe == null || probe.result() != BuildResult.COMPILE_OK) {
             return unchanged;
         }
-        boolean matched = candidate != null && kernelEvaluationObserver != null
+        boolean matched = candidate != null
                 && kernelEvaluationObserver.matchesStagedCandidate(candidate, inWorkspace(context, workspace));
         var run = runOriginatingGate(gate, context, workspace, matched);
         if (run == null) {

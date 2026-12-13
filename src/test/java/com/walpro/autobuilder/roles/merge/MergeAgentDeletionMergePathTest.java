@@ -156,7 +156,7 @@ class MergeAgentDeletionMergePathTest {
         assertThat(after.packageFragmentation().conflicts()).hasSize(1);
         assertThat(fileService.exists("output/" + NEW_APP)).isFalse();
         assertThat(fileService.exists("output/" + OLD_APP)).isTrue();
-        assertThat(journal.selecting(new FileVariantCollector(fileService)).hasAnyVariant(after))
+        assertThat(journal.collector(fileService).hasAnyVariant(after))
                 .as("the rejected fragment is not selected again").isFalse();
     }
 
@@ -217,7 +217,7 @@ class MergeAgentDeletionMergePathTest {
         assertThat(after.merged()).isFalse();
         assertThat(fileService.exists("output/" + REPO_PATH)).as("the deleted file is still in the live tree").isTrue();
         assertThat(fileService.exists("output/" + STORE_PATH)).as("the added file never reached the live tree").isFalse();
-        assertThat(journal.selecting(new FileVariantCollector(fileService)).hasAnyVariant(after))
+        assertThat(journal.collector(fileService).hasAnyVariant(after))
                 .as("the rejected candidate is not selected again").isFalse();
     }
 
@@ -251,7 +251,7 @@ class MergeAgentDeletionMergePathTest {
         for (int attempt = 1; attempt <= 3; attempt++) {
             var snapshots = new MutationSnapshotService(files, mapper);
             var classifier = com.walpro.autobuilder.build.TestBuildToolRegistry.classifier();
-            var collector = journal.selecting(new FileVariantCollector(files));
+            var collector = journal.collector(files);
             var goals = mock(GoalPlannerService.class);
             var errors = mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
             var rollback = new MergeRollbackService();
@@ -282,7 +282,7 @@ class MergeAgentDeletionMergePathTest {
         var tracker = new CycleMergeTracker();
         var classifier = com.walpro.autobuilder.build.TestBuildToolRegistry.classifier();
         var journal = JournalCandidateFixture.open(files);
-        var collector = journal.selecting(new FileVariantCollector(files));
+        var collector = journal.collector(files);
         var processor = mock(MergeProcessor.class);
         var goals = mock(GoalPlannerService.class);
         var errors = mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
@@ -425,7 +425,7 @@ class MergeAgentDeletionMergePathTest {
         var journal = JournalCandidateFixture.open(files);
         journal.accept(origin, Map.of(), Set.of(REPO_PATH));
         var classifier = com.walpro.autobuilder.build.TestBuildToolRegistry.classifier();
-        var collector = journal.selecting(new FileVariantCollector(files));
+        var collector = journal.collector(files);
         var build = mock(com.walpro.autobuilder.build.BuildExecutor.class);
         when(build.isEnabled()).thenReturn(true);
         when(build.executeIn(anyString(), anyString(), isNull())).thenAnswer(call -> {

@@ -33,7 +33,8 @@ class LegacyMergeObserverTest {
     void createOutput() throws Exception {
         Files.createDirectory(project.resolve("output"));
         var files = new FileService(project.toString(), new ObjectMapper());
-        observer = new LegacyMergeObserver(files, new LegacyCandidateObserver(files));
+        observer = new LegacyMergeObserver(files, new LegacyCandidateObserver(files),
+                new LegacyJournalContributors(LegacyProjectKernelFixture.legacyKernel(files)));
         context = CycleContextData.builder().outputPath("output").cycleName("merge-cycle").build();
     }
 

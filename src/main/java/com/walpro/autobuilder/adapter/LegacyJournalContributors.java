@@ -50,7 +50,7 @@ import java.util.stream.Collectors;
 public final class LegacyJournalContributors {
     private final LegacyProjectKernel project;
 
-    LegacyJournalContributors(LegacyProjectKernel project) {
+    public LegacyJournalContributors(LegacyProjectKernel project) {
         this.project = project;
     }
 

@@ -56,7 +56,8 @@ class StagedLineageRepairTest {
             return new BuildOutcome(compiles ? BuildResult.COMPILE_OK : BuildResult.COMPILE_ERROR, "", 1,
                     "mvn compile", "lineage-resume-repair");
         });
-        var observer = new LegacyMergeObserver(files, new LegacyCandidateObserver(files));
+        var observer = new LegacyMergeObserver(files, new LegacyCandidateObserver(files),
+                new com.walpro.autobuilder.adapter.LegacyJournalContributors(com.walpro.autobuilder.testsupport.PlannerJournals.kernelFor(files)));
         var repair = new StagedLineageRepair(files, new FileRoleClassifier(new BuildToolProbeProperties()), build, structural,
                 observer);
         org.springframework.test.util.ReflectionTestUtils.setField(repair, "kernelPublisher",

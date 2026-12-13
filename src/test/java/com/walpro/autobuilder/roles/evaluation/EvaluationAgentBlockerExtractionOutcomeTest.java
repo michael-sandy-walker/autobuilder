@@ -76,7 +76,7 @@ class EvaluationAgentBlockerExtractionOutcomeTest {
                 graphFacade,
                 evaluationActionRegistrar,
                 goalPlannerService,
-                compileProbeService
+                compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal()
         );
         agent.setBehaviourLogger(behaviourLogger);
     }

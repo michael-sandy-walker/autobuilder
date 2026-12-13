@@ -66,7 +66,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** Records a synchronous decision in the project journal during the acceptance migration. */
 @Component
-final class LegacyJournalAcceptance {
+public final class LegacyJournalAcceptance {
     private static final Permission ACCEPT = new Permission("autobuilder", "accept-observed-mutation");
     private static final CapabilityReference EVOLUTION = new CapabilityReference(
             new CapabilityId("autobuilder", "legacy-evolution"), new CapabilityVersion("1"));
@@ -79,7 +79,7 @@ final class LegacyJournalAcceptance {
         this(project, id -> goals.getObject().getGoalById(id));
     }
 
-    LegacyJournalAcceptance(LegacyProjectKernel project, Function<String, GoalEntity> liveGoals) {
+    public LegacyJournalAcceptance(LegacyProjectKernel project, Function<String, GoalEntity> liveGoals) {
         this.project = project;
         this.liveGoals = liveGoals;
     }

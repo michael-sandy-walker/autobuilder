@@ -74,7 +74,7 @@ class EvaluationAgentGateCheckTest {
         agent = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.of(), graphFacade, evaluationActionRegistrar,
-                goalPlannerService, compileProbeService);
+                goalPlannerService, compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal());
         agent.setPackageGate(packageGate);
         agent.setBootGate(bootGate);
         agent.setTestRunGate(testRunGate);

@@ -57,8 +57,7 @@ public final class JournalCandidateFixture {
 
     /** A merge observer that records into this journal. */
     public LegacyMergeObserver mergeObserver() {
-        var merges = new LegacyMergeObserver(files, observations);
-        ReflectionTestUtils.setField(merges, "journalContributors", contributors);
+        var merges = new LegacyMergeObserver(files, observations, contributors);
         return merges;
     }
 
@@ -74,10 +73,9 @@ public final class JournalCandidateFixture {
         return mergeAgent;
     }
 
-    /** Lets the collector select from this journal. */
-    public FileVariantCollector selecting(FileVariantCollector collector) {
-        ReflectionTestUtils.setField(collector, "journalContributors", contributors);
-        return collector;
+    /** A collector that selects from this journal. */
+    public FileVariantCollector collector(com.walpro.autobuilder.platform.FileService files) {
+        return new FileVariantCollector(files, contributors);
     }
 
     public MutationId accept(String cycle, Map<String, String> writes) throws IOException {

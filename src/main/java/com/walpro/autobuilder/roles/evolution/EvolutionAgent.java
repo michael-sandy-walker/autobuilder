@@ -73,14 +73,14 @@ public class EvolutionAgent implements ExecutionAgent {
     private final EvaluationGraphFacade evaluationGraphFacade;
     private final GoalPlannerService goalPlannerService;
     private final com.walpro.autobuilder.client.PromptTokenBudget promptTokenBudget;
+    /** T4-ME, T4-MN: a candidate is the project journal's proposal, made through the provider path. */
+    private final JournalCandidateCapabilities candidateCapabilities;
 
     /** T5-H: optional behaviour trace logger. */
     @Setter
     @Autowired(required = false)
     private BehaviourLogger behaviourLogger;
 
-    @Autowired(required = false)
-    private JournalCandidateCapabilities candidateCapabilities;
 
     @Override
     public CycleContextData execute(CycleContextData context) {
@@ -141,12 +141,10 @@ public class EvolutionAgent implements ExecutionAgent {
 
         var request = briefing.brief(context, divergent);
         java.util.Optional<JournalCandidateCapabilities.Answered> answered = java.util.Optional.empty();
-        if (candidateCapabilities != null) {
-            try {
-                answered = candidateCapabilities.propose(context, request);
-            } catch (IOException | RuntimeException e) {
-                log.warn("Evolution: the provider path failed ({}); asking the built-in directly", e.toString());
-            }
+        try {
+            answered = candidateCapabilities.propose(context, request);
+        } catch (IOException | RuntimeException e) {
+            log.warn("Evolution: the provider path failed ({}); asking the built-in directly", e.toString());
         }
         var asked = context;
         var answer = answered.map(JournalCandidateCapabilities.Answered::answer).orElseGet(() -> askBuiltIn(asked, request));
@@ -248,7 +246,7 @@ public class EvolutionAgent implements ExecutionAgent {
             context = context.withProjectDiff(diff);
 
             recordEvolutionAttempt(context, divergent);
-            if (changed && candidateCapabilities != null && context.kernelCandidateObservationId() == null) {
+            if (changed && context.kernelCandidateObservationId() == null) {
                 log.warn("Evolution: this candidate has no journal proposal, so it cannot be merged (the provider path"
                         + " refused it or did not run -- the lines above say which)");
             }

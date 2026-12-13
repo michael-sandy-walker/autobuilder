@@ -118,7 +118,7 @@ class AutobuilderServiceInheritedTreeRepairTest {
         when(build.executeIn(anyString(), anyString(), isNull())).thenAnswer(call -> new BuildOutcome(
                 BuildResult.COMPILE_OK, "", 1, "compile", call.getArgument(1)));
         StagedLineageRepair staged = new StagedLineageRepair(fileService, new FileRoleClassifier(new BuildToolProbeProperties()), build,
-                repair, new LegacyMergeObserver(fileService, new LegacyCandidateObserver(fileService)));
+                repair, new LegacyMergeObserver(fileService, new LegacyCandidateObserver(fileService), new com.walpro.autobuilder.adapter.LegacyJournalContributors(com.walpro.autobuilder.testsupport.PlannerJournals.kernelFor(fileService))));
         ReflectionTestUtils.setField(staged, "kernelPublisher",
                 com.walpro.autobuilder.adapter.JournaledPublisherFixture.openOn(fileService));
         return staged;

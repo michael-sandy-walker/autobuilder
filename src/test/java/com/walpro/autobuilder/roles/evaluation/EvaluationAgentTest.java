@@ -79,7 +79,7 @@ class EvaluationAgentTest {
                 graphFacade,
                 evaluationActionRegistrar,
                 goalPlannerService,
-                compileProbeService
+                compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal()
         );
     }
 
@@ -470,9 +470,7 @@ class EvaluationAgentTest {
         when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(probe);
         var observer = mock(com.walpro.autobuilder.adapter.LegacyEvaluationObserver.class);
         when(observer.recordDecision(any(), any(), any(), any(), anyList(), any(), any(), any())).thenReturn(journal);
-        var merge = mock(com.walpro.autobuilder.core.service.merge.FileVariantCollector.class);
         org.springframework.test.util.ReflectionTestUtils.setField(agent, "kernelEvaluationObserver", observer);
-        org.springframework.test.util.ReflectionTestUtils.setField(agent, "mergeCandidates", merge);
         return agent.execute(baseContext().toBuilder().currentGoalId("goal-123").build());
     }
 
@@ -516,6 +514,7 @@ class EvaluationAgentTest {
             EvaluationOutcome o = call.getArgument(0);
             return new InterpretationResult(o.score(), 0.0, 0.0, false, o.mutationState(), false, o.goalProgress());
         });
+        when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(built());
 
         CycleContextData result = newAgent(List.of()).execute(baseContext().toBuilder()
                 .currentGoalId("goal-123").recommendation("advice from an earlier cycle").build());
@@ -696,6 +695,8 @@ class EvaluationAgentTest {
         when(interpretation.mutationState()).thenReturn(MutationAcceptanceState.REJECTED);
         when(interpretation.goalProgress()).thenReturn(GoalProgressState.STAGNATING);
         when(evaluationInterpreter.interpret(eq(negotiated), anyDouble(), anyBoolean())).thenReturn(interpretation);
+        // A built candidate: the journal's rule calls an unaccepted proposal on an unbuilt one NOT_EVALUATED (T4-MG).
+        when(compileProbeService.probeInWorkspace(any(), any(), anyBoolean())).thenReturn(built());
 
         CycleContextData result = agent.execute(ctx);
 

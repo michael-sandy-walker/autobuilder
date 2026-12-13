@@ -124,7 +124,9 @@ class CompileProbeServiceTest {
     @Test
     void firstFailedBuildCarriesAnExactInputWitness_andLeavesTheProjectUnwritten() throws IOException {
         var candidates = new LegacyCandidateObserver(fileService);
-        var observer = new LegacyEvaluationObserver(fileService, candidates);
+        var observer = new LegacyEvaluationObserver(fileService, candidates,
+                new com.walpro.autobuilder.adapter.LegacyJournalAcceptance(
+                        com.walpro.autobuilder.testsupport.PlannerJournals.kernelFor(fileService), id -> null));
         ReflectionTestUtils.setField(probe, "kernelEvaluationObserver", observer);
         fileService.writeFile("mutations/cycle-current/" + MEMBER_CONTROLLER, LLM_CONTENT);
 

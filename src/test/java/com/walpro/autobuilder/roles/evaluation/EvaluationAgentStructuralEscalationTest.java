@@ -88,7 +88,7 @@ class EvaluationAgentStructuralEscalationTest {
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.<EvaluationHeuristic>of(), graphFacade,
                 evaluationActionRegistrar, goalPlannerService,
-                compileProbeService);
+                compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal());
         agent.setBlockerSubgoalInjector(blockerSubgoalInjector);
         lenient().when(blockerSubgoalInjector.injectStructuralDefectRedirection(anyString(), anyString(), any(), anyInt()))
                 .thenReturn(BlockerSubgoalInjector.StructuralDefectEscalation.injected("goal-injected"));

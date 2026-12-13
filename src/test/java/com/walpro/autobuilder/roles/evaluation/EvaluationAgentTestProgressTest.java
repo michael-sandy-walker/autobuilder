@@ -76,7 +76,7 @@ class EvaluationAgentTestProgressTest {
         agent = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.of(), graphFacade, evaluationActionRegistrar,
-                goalPlannerService, compileProbeService);
+                goalPlannerService, compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal());
         agent.setTestRunGate(testRunGate);
         agent.setDeclaredTestSuite(declared);
         lenient().when(testRunGate.isLive()).thenReturn(true);

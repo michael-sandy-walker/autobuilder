@@ -6,7 +6,6 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -24,11 +23,10 @@ public class FileVariantCollector {
 
     private final FileService fileService;
 
-    @Autowired(required = false)
-    private LegacyJournalContributors journalContributors;
+    /** T4-MH, T4-MN: the project journal's accepted candidates are the merge's only selection. */
+    private final LegacyJournalContributors journalContributors;
 
     public Map<String, LegacyJournalContributors.Pending> journalCandidates(CycleContextData context) {
-        if (journalContributors == null) return Map.of();
         try {
             var output = fileService.resolveSecurePath(context.outputPath());
             var root = fileService.getRootDir();

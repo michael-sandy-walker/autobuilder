@@ -46,17 +46,17 @@ public class LegacyEvaluationObserver implements com.walpro.autobuilder.build.Bu
     private final FileService files;
     private final LegacyCandidateObserver candidates;
 
-    @Autowired(required = false)
-    private LegacyJournalAcceptance journalAcceptance;
+    private final LegacyJournalAcceptance journalAcceptance;
 
     @Autowired(required = false)
     private FileRoleClassifier gateFileRoles;
 
     public LegacyEvaluationObserver(
-            FileService files, LegacyCandidateObserver candidates
+            FileService files, LegacyCandidateObserver candidates, LegacyJournalAcceptance journalAcceptance
     ) {
         this.files = files;
         this.candidates = candidates;
+        this.journalAcceptance = journalAcceptance;
     }
 
     /** Recheck the proposal and its base before the compile probe can stage it. */
@@ -236,17 +236,15 @@ public class LegacyEvaluationObserver implements com.walpro.autobuilder.build.Bu
             var report = directory.resolve("evaluation-" + observation.id() + ".json");
             candidates.writeObservation(report, observation);
             boolean journalAccepted = false;
-            List<String> refusal = List.of("the project journal is not recording decisions");
-            if (journalAcceptance != null) {
-                try {
-                    var submitted = journalAcceptance.record(candidate, report);
-                    journalAccepted = submitted instanceof SubmissionResult.Committed;
-                    refusal = submitted instanceof SubmissionResult.Denied denied
-                            ? denied.rejection().violations().stream().map(v -> v.message()).toList() : List.of();
-                } catch (IOException | RuntimeException e) {
-                    log.warn("Unable to record project journal decision for {}: {}", candidate.id(), e.toString());
-                    refusal = List.of("the decision could not be recorded: " + e.getMessage());
-                }
+            List<String> refusal;
+            try {
+                var submitted = journalAcceptance.record(candidate, report);
+                journalAccepted = submitted instanceof SubmissionResult.Committed;
+                refusal = submitted instanceof SubmissionResult.Denied denied
+                        ? denied.rejection().violations().stream().map(v -> v.message()).toList() : List.of();
+            } catch (IOException | RuntimeException e) {
+                log.warn("Unable to record project journal decision for {}: {}", candidate.id(), e.toString());
+                refusal = List.of("the decision could not be recorded: " + e.getMessage());
             }
             return Optional.of(new RecordedEvaluation(observation.id(), journalAccepted, refusal));
         } catch (IOException | RuntimeException e) {

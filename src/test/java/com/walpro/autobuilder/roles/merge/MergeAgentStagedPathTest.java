@@ -156,6 +156,6 @@ class MergeAgentStagedPathTest {
 
         assertThat(after.merged()).isFalse();
         assertThat(tempDir.resolve("output").resolve(PATH)).doesNotExist();
-        assertThat(journal.selecting(new FileVariantCollector(files)).hasAnyVariant(after)).isFalse();
+        assertThat(journal.collector(files).hasAnyVariant(after)).isFalse();
     }
 }

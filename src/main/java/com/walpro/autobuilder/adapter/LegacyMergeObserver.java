@@ -15,7 +15,6 @@ import com.walpro.autobuilder.persistence.FileContentStore;
 import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.util.HashingUtils;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
@@ -41,12 +40,13 @@ public class LegacyMergeObserver implements com.walpro.autobuilder.build.RepairR
     private final FileService files;
     private final LegacyCandidateObserver observations;
 
-    @Autowired(required = false)
-    private LegacyJournalContributors journalContributors;
+    private final LegacyJournalContributors journalContributors;
 
-    public LegacyMergeObserver(FileService files, LegacyCandidateObserver observations) {
+    public LegacyMergeObserver(FileService files, LegacyCandidateObserver observations,
+                               LegacyJournalContributors journalContributors) {
         this.files = files;
         this.observations = observations;
+        this.journalContributors = journalContributors;
     }
 
     /** Stores the exact variants consumed by synthesis and the digests of the two complete input trees. */
@@ -75,7 +75,6 @@ public class LegacyMergeObserver implements com.walpro.autobuilder.build.RepairR
 
     /** Rechecks contributor acceptance before publication and refreshes the recorded journal revision. */
     public boolean recordJournalVerdicts(Staged staged, Manifest manifest) {
-        if (journalContributors == null) return false;
         try {
             var witness = journalContributors.match(staged, manifest);
             observations.writeObservation(observations.storageDirectory()
@@ -89,7 +88,7 @@ public class LegacyMergeObserver implements com.walpro.autobuilder.build.RepairR
 
     /** Retires journal-selected candidates whose staged merge failed its build. */
     public void rejectJournalCandidates(String cycle, Set<MutationId> candidates) {
-        if (journalContributors == null || candidates.isEmpty()) return;
+        if (candidates.isEmpty()) return;
         try {
             journalContributors.reject(cycle, candidates, observations.legacyWriter(observations.projectId()));
         } catch (IOException | RuntimeException e) {
@@ -99,7 +98,7 @@ public class LegacyMergeObserver implements com.walpro.autobuilder.build.RepairR
 
     /** Counts a merge attempt for every journal-selected candidate it left accepted and unpublished. */
     public void deferJournalCandidates(String cycle, Set<MutationId> candidates, String reason) {
-        if (journalContributors == null || candidates.isEmpty()) return;
+        if (candidates.isEmpty()) return;
         try {
             journalContributors.defer(cycle, candidates, reason, observations.legacyWriter(observations.projectId()));
         } catch (IOException | RuntimeException e) {

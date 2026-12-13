@@ -109,7 +109,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 evolutionGraphService,
                 graphFacade,
                 goalPlannerService,
-                new com.walpro.autobuilder.client.PromptTokenBudget()
+                new com.walpro.autobuilder.client.PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath()
         );
 
         // If you have an EvaluationExecutionAgent in your refactor, use it here.
@@ -127,7 +127,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 graphFacade,
                 evaluationActionRegistrar,
                 goalPlannerService,
-                compileProbeService
+                compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal()
         );
 
         ExecutionEngine engine = new ExecutionEngine(List.of(evoExecAgent, evalExecAgent),
@@ -232,7 +232,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 evolutionGraphService,
                 graphFacade,
                 goalPlannerService,
-                new com.walpro.autobuilder.client.PromptTokenBudget()
+                new com.walpro.autobuilder.client.PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath()
         ));
 
         ExecutionEngine engine = new ExecutionEngine(List.of(evoExecAgent),
@@ -268,7 +268,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 evolutionGraphService,
                 graphFacade,
                 goalPlannerService,
-                new com.walpro.autobuilder.client.PromptTokenBudget()
+                new com.walpro.autobuilder.client.PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath()
         );
 
         com.walpro.autobuilder.build.ProbeWorkspaces.serveEmpty(compileProbeService, probeRoot);
@@ -284,7 +284,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 graphFacade,
                 evaluationActionRegistrar,
                 goalPlannerService,
-                compileProbeService
+                compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal()
         );
 
         ExecutionAgent mergeAgent = mock(ExecutionAgent.class);

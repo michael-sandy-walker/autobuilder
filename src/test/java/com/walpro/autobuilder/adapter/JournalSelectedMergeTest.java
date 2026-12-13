@@ -208,13 +208,11 @@ class JournalSelectedMergeTest {
                 .record(candidate, report)).isInstanceOf(SubmissionResult.Committed.class);
 
         var contributors = new LegacyJournalContributors(kernel);
-        var merges = new LegacyMergeObserver(files, observations);
-        ReflectionTestUtils.setField(merges, "journalContributors", contributors);
+        var merges = new LegacyMergeObserver(files, observations, contributors);
 
         var snapshots = new MutationSnapshotService(files, mapper);
         var classifier = TestBuildToolRegistry.classifier();
-        var collector = new FileVariantCollector(files);
-        ReflectionTestUtils.setField(collector, "journalContributors", contributors);
+        var collector = new FileVariantCollector(files, contributors);
 
         var build = mock(BuildExecutor.class);
         when(build.isEnabled()).thenReturn(true);

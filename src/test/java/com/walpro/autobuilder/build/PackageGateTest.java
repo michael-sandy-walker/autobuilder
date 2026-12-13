@@ -332,7 +332,7 @@ class PackageGateTest {
         var props = new BuildToolProbeProperties();
         props.setOutputDirectories(Map.of("maven", List.of("target")));
         stagedRepair = new StagedPomRepair(files, new FileRoleClassifier(props), new ProtectedPaths(files),
-                new LegacyMergeObserver(files, new LegacyCandidateObserver(files)));
+                new LegacyMergeObserver(files, new LegacyCandidateObserver(files), new com.walpro.autobuilder.adapter.LegacyJournalContributors(com.walpro.autobuilder.testsupport.PlannerJournals.kernelFor(files))));
         stagedFiles = files;
         gate.setStagedPomRepair(stagedRepair);
         return gate;

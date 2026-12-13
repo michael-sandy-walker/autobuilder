@@ -40,7 +40,7 @@ class StagedTestRepairsTest {
         var props = new BuildToolProbeProperties();
         props.setOutputDirectories(Map.of("maven", List.of("target")));
         staged = new StagedTestTree(files, new FileRoleClassifier(props),
-                new LegacyMergeObserver(files, new LegacyCandidateObserver(files)));
+                new LegacyMergeObserver(files, new LegacyCandidateObserver(files), new com.walpro.autobuilder.adapter.LegacyJournalContributors(com.walpro.autobuilder.testsupport.PlannerJournals.kernelFor(files))));
         org.springframework.test.util.ReflectionTestUtils.setField(staged, "kernelPublisher",
                 com.walpro.autobuilder.adapter.JournaledPublisherFixture.openOn(files));
     }

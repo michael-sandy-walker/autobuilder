@@ -41,7 +41,7 @@ final class StagedMergeFixture {
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(files);
         var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
-        var agent = new MergeAgent(files, journal.selecting(new FileVariantCollector(files)), processor,
+        var agent = new MergeAgent(files, journal.collector(files), processor,
                 new CycleMergeTracker(), registrar, goals, build,
                 new BlockerSubgoalInjector(goals, errors, files, classifier), rollback, probe, errors,
                 fragmentation, classifier);

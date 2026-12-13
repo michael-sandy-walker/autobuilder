@@ -11,7 +11,7 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-13 (Opus 5.5, session of 2026-12-13) -- T4-MN STEP 4: LEGACY PATHS RETIRED (4a-4d), NAMES; CLOSURE RULES NOW THE JOURNAL'S (6 REVERTED, 6b DELETED THE OVERRULED ONES) -- START HERE
+## 2026-12-13 (Opus 5.5, session of 2026-12-13) -- T4-MN STEP 4: LEGACY PATHS RETIRED (4a-4d), NAMES; CLOSURE RULES NOW THE JOURNAL'S; END-TO-END CHECKS PASSED -- START HERE
 
 - **Branch `kernel-model`.** Code head `11177232`. Last full suite: 4,980 tests, 0 failures, 36 skipped (32 + four `@Disabled` naming a journal-vs-planner conflict). Run context boots from the jar after each step. No run live; Neo4j up.
 - **Done (user: "Yes, do everything in one go, step by step"):** 4a `5b72d31e` dead legacy paths (two unwritten journal event types, uncalled meta.json writers, `GoalGraphService.promote`); 4b `07db89f7` the planner's journal required, no-journal branches gone (`testsupport.PlannerJournals`); 4c `08001353` meta.json no longer copies the verdict, explorer's "merged" from the journal; 4d `11177232` the roles' journal collaborators required (`testsupport.JournalStandIns`). Detail and the kept list on T4-MN.
@@ -19,7 +19,8 @@ metadata:
 - **Step 5 `e5cb397a`:** the eight adapters renamed (user: "Yes, they sound ok").
 - **Step 6 `9faff920` (user: "Yes, go ahead"):** closure ledger publishes subgoals it does not need as optional (`NOT_REQUIRED_KEY`); the let-go subsumes. Suite 4,981 / 0 / 32. Both open items closed.
 - **Step 6 REVERTED `6fd39823` (user: "Ok, revert it"):** it let a root close over a failed subgoal (planner reclassified it after it failed) -- the false-completion shape. Journal rule stays sole authority. Then step 6b `93bc07bb` (user: "Yes, delete them"): the overruled rules deleted; given-up subgoal always blocks; planner may be stricter than the kernel, never looser. Suite 4,978 / 0 / 32; no test disabled.
-- **NEXT:** T4-MN (d) the DoD's end-to-end checks (free memory first).
+- **(d) end-to-end checks DONE (`cef126d7`, `0c84e3fc`):** cycle, A -> B -> A, pre-journal import, continue, interrupted-publication recovery (new driver `scripts/kernel_publication_recovery.py`), performance vs T4-MA; field run `2026-12-13_21-21-02` (firestarter v3) GOAL_FULFILLED ~11.5 min, 23/23, 11 publications all VERIFIED.
+- **NEXT:** the user's word on closing T4-MN (DoD reading offered); closing it releases T4-KO.
 
 ## 2026-12-10 (Opus 5.5, evening session of 2026-12-10) -- T4-MN: NO UPWARD PACKAGE EDGE LEFT; AUTOBUILDERSERVICE CONSTRUCTOR-WIRED
 

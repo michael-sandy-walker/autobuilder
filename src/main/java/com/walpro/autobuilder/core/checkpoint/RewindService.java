@@ -88,11 +88,9 @@ public class RewindService {
     public Result rewindTo(String toCycleId, CacheMode mode, String trigger, String atCycleId) {
         Prepared prepared = prepare(toCycleId);
         if (prepared.refusal() != null) return Result.refused(toCycleId, prepared.refusal());
+        boolean journaled;
         try {
-            if (kernelPublisher.hasJournal()) {
-                return Result.refused(toCycleId, "the point can be restored, but the project's files are owned by its "
-                        + "journal, and a restore through the journal is not built yet");
-            }
+            journaled = kernelPublisher.hasJournal();
         } catch (IOException e) {
             return Result.refused(toCycleId, "could not check publication ownership: " + e.getMessage());
         }
@@ -102,17 +100,26 @@ public class RewindService {
         CheckpointService.CarriedContext carried = prepared.carried();
         List<String> failures = new ArrayList<>();
 
-        boolean treeRestored = restoreTree(treeSource, failures);
+        // T4-KO: a journaled restore is several writes -- files, journal goals, planner, holders -- so it is marked
+        // first; a restore interrupted between them is finished at the next tick (see interruptedRestore()).
+        if (journaled && !markRestore(new InterruptedRestore(toCycleId, mode, trigger), failures)) {
+            return Result.refused(toCycleId, "the restore could not be marked as begun: " + failures);
+        }
+        boolean treeRestored = journaled ? publishTree(record, treeSource, failures) : restoreTree(treeSource, failures);
         if (!treeRestored) {
+            // A publication that failed was rolled back, so nothing of the restore happened.
+            if (journaled) clearRestoreMark();
             return Result.refused(toCycleId, "the tree could not be restored: " + failures);
         }
 
         int undone = fold.transitionsUndone();
         GoalPlannerService.RewindResult goals;
         try {
-            goals = goalPlannerService.restoreGoalStateAsOf(
-                    fold.statuses(), fold.existingGoalIds(), record.currentSubGoalId(),
-                    record.rootGoalId());
+            goals = journaled
+                    ? goalPlannerService.restoreGoalStateAt(record.journalRevision(), toCycleId,
+                            fold.statuses(), fold.existingGoalIds(), record.currentSubGoalId(), record.rootGoalId())
+                    : goalPlannerService.restoreGoalStateAsOf(
+                            fold.statuses(), fold.existingGoalIds(), record.currentSubGoalId(), record.rootGoalId());
         } catch (Exception e) {
             failures.add("goal state: " + e.getMessage());
             goals = new GoalPlannerService.RewindResult(0, 0, record.currentSubGoalId());
@@ -149,6 +156,7 @@ public class RewindService {
         // The loop's state is now that of the target, whatever the checkpoint listing says is newest.
         checkpointService.notePositionAfterRewind(toCycleId, atCycleId);
         if (suiteMeasure != null) suiteMeasure.treeReplaced();
+        if (journaled) clearRestoreMark();
 
         Result result = new Result(true, toCycleId, null, mode, holders.restored().size(),
                 holders.reset().size(), goals.statusesRestored(), goals.goalsRewoundOut(), undone,
@@ -166,6 +174,49 @@ public class RewindService {
                     undone, true, carried.source(), result.failures());
         }
         return result;
+    }
+
+    /** T4-KO: where a journaled restore is marked while it runs, relative to {@code file.base-path}. */
+    public static final String RESTORE_MARK = "meta/restore-in-progress.json";
+
+    /** T4-KO: a journaled restore that began and has not finished: the point, the cache mode and who asked. */
+    public record InterruptedRestore(String toCycleId, CacheMode mode, String trigger) {}
+
+    /**
+     * T4-KO: the journaled restore that began and did not finish -- the JVM stopped between its writes. Restoring
+     * to the same point again finishes it: each step leaves alone what already holds. Empty when none is pending.
+     */
+    public Optional<InterruptedRestore> interruptedRestore() {
+        try {
+            if (!fileService.exists(RESTORE_MARK)) return Optional.empty();
+            return Optional.of(objectMapper.readValue(fileService.readString(RESTORE_MARK), InterruptedRestore.class));
+        } catch (IOException | RuntimeException e) {
+            log.warn("T4-KO: the restore mark is unreadable ({}) -- leaving it for a person to look at", e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    /** T4-KO: drops the mark of an interrupted restore that cannot be finished. */
+    public void abandonInterruptedRestore() {
+        clearRestoreMark();
+    }
+
+    private boolean markRestore(InterruptedRestore restore, List<String> failures) {
+        try {
+            fileService.writeJson(RESTORE_MARK, restore);
+            return true;
+        } catch (IOException | RuntimeException e) {
+            failures.add("mark: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private void clearRestoreMark() {
+        try {
+            fileService.deleteFile(RESTORE_MARK);
+        } catch (IOException | RuntimeException e) {
+            log.warn("T4-KO: the restore finished but its mark could not be removed: {}", e.getMessage());
+        }
     }
 
     /** What a restore needs, all of it found before anything is written; or why the point cannot be restored. */
@@ -360,19 +411,54 @@ public class RewindService {
      * only removed once there is a complete replacement to put in its place.
      */
     private boolean restoreTree(String treeSource, List<String> failures) {
-        String staging = "output.rewind-staging";
+        Path staged = stageTree(treeSource, failures);
+        if (staged == null) return false;
         try {
-            Path stagingPath = fileService.resolveSecurePath(staging);
+            Path output = fileService.resolveSecurePath("output");
+            if (Files.exists(output)) deleteRecursive(output);
+            Files.move(staged, output);
+            return true;
+        } catch (IOException | RuntimeException e) {
+            failures.add("tree: " + e.getMessage());
+            clearStaging();
+            return false;
+        }
+    }
+
+    /**
+     * T4-KO: put the checkpoint's files back through the project journal -- one fenced publication of the staged
+     * copy, so the history stays and an interrupted one is rolled back on reopen. True when the live tree holds them.
+     */
+    private boolean publishTree(CheckpointRecord record, String treeSource, List<String> failures) {
+        Path staged = stageTree(treeSource, failures);
+        if (staged == null) return false;
+        try {
+            kernelPublisher.publishRestore(fileService.resolveSecurePath("output"), staged, record.journalRevision());
+            return true;
+        } catch (IOException | RuntimeException e) {
+            failures.add("tree: " + e.getMessage());
+            return false;
+        } finally {
+            clearStaging();
+        }
+    }
+
+    private static final String STAGING = "output.rewind-staging";
+
+    /** The checkpoint's tree copied beside {@code output/}, with everything that is not project source removed. */
+    private Path stageTree(String treeSource, List<String> failures) {
+        try {
+            Path stagingPath = fileService.resolveSecurePath(STAGING);
             if (Files.exists(stagingPath)) deleteRecursive(stagingPath);
-            fileService.ensureFolderExists(staging);
-            fileService.copyFolder(treeSource, staging);
+            fileService.ensureFolderExists(STAGING);
+            fileService.copyFolder(treeSource, STAGING);
             // The snapshot directory carries T4-CA's state stamp, which belongs to the snapshot
             // rather than to the project — restoring it would plant a stray file in the tree the
             // loop then reads back as source.
-            fileService.deleteFile(staging + "/" + MutationSnapshotService.SNAPSHOT_STATE_FILE);
+            fileService.deleteFile(STAGING + "/" + MutationSnapshotService.SNAPSHOT_STATE_FILE);
             // An archived point keeps its cache alongside the tree; it is state, not source, and
             // must not be planted into output/ where the loop would read it back as project files.
-            fileService.deleteRecursively(staging + "/" + CheckpointArchive.CACHE_SUBDIR);
+            fileService.deleteRecursively(STAGING + "/" + CheckpointArchive.CACHE_SUBDIR);
             // Likewise everything else the archive keeps beside the tree under its reserved prefix
             // — the carried context, its provenance note, and whatever a later build adds. Named
             // deletes were the first version, and the first field rewind planted a third file a
@@ -382,23 +468,23 @@ public class RewindService {
             if (isEmptyTree(stagingPath)) {
                 failures.add("tree: the checkpoint's snapshot staged empty — refusing to replace a "
                         + "live tree with nothing");
-                deleteRecursive(stagingPath);
-                return false;
+                clearStaging();
+                return null;
             }
-
-            Path output = fileService.resolveSecurePath("output");
-            if (Files.exists(output)) deleteRecursive(output);
-            Files.move(stagingPath, output);
-            return true;
+            return stagingPath;
         } catch (IOException | RuntimeException e) {
             failures.add("tree: " + e.getMessage());
-            try {
-                Path stagingPath = fileService.resolveSecurePath(staging);
-                if (Files.exists(stagingPath)) deleteRecursive(stagingPath);
-            } catch (IOException | RuntimeException cleanup) {
-                log.debug("T4-DQ: could not clear the rewind staging directory: {}", cleanup.getMessage());
-            }
-            return false;
+            clearStaging();
+            return null;
+        }
+    }
+
+    private void clearStaging() {
+        try {
+            Path stagingPath = fileService.resolveSecurePath(STAGING);
+            if (Files.exists(stagingPath)) deleteRecursive(stagingPath);
+        } catch (IOException | RuntimeException cleanup) {
+            log.debug("T4-DQ: could not clear the rewind staging directory: {}", cleanup.getMessage());
         }
     }
 

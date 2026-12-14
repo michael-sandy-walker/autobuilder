@@ -242,6 +242,54 @@ public class GoalLifecycleCommands {
         });
     }
 
+    /**
+     * T4-KO: brings each goal the journal holds back to the status it had at {@code revision}, for a checkpoint
+     * restore. Decided by the user before building (2026-12-14): a goal created since is retired as rewound out,
+     * since in the restored project it never existed; a goal fulfilled then but not now becomes or stays active --
+     * nothing is closed again on evidence the restore brought back, the loop confirms it afresh.
+     *
+     * @return how many goals changed status
+     */
+    public int restoreStatusesTo(long revision, String point) throws IOException {
+        var then = journal.goalStatusesAt(revision);
+        var committed = journal.committed().orElseThrow(() -> new IOException("The project has no journal"));
+        int changed = 0;
+        for (var goal : committed.state().goals().values()) {
+            String source = committed.sources().get(goal.id());
+            if (source == null) continue;
+            var before = then.get(goal.id());
+            String rationale = before == null ? "rewound out by the restore to " + point
+                    : "restored to its status at " + point;
+            var steps = restoring(before, goal.status());
+            for (var step : steps) dispose(source, step, List.of(), rationale);
+            if (!steps.isEmpty()) changed++;
+        }
+        return changed;
+    }
+
+    /** The dispositions that take a goal from {@code now} back to {@code then}; null {@code then} = created since. */
+    static List<GoalDisposition> restoring(com.walpro.autobuilder.kernel.domain.goal.GoalStatus then,
+                                           com.walpro.autobuilder.kernel.domain.goal.GoalStatus now) {
+        boolean openNow = now == com.walpro.autobuilder.kernel.domain.goal.GoalStatus.CREATED
+                || now == com.walpro.autobuilder.kernel.domain.goal.GoalStatus.ACTIVE
+                || now == com.walpro.autobuilder.kernel.domain.goal.GoalStatus.SUSPENDED;
+        if (then == null) {
+            return now == com.walpro.autobuilder.kernel.domain.goal.GoalStatus.SUBSUMED
+                    ? List.of() : List.of(GoalDisposition.SUBSUMED);
+        }
+        if (then == now) return List.of();
+        return switch (then) {
+            // Open then, or fulfilled then: open now (the loop confirms a fulfilled one again).
+            case CREATED, ACTIVE, SUSPENDED, FULFILLED -> openNow ? List.of() : List.of(GoalDisposition.REOPENED);
+            case FAILED -> openNow ? List.of(GoalDisposition.ABANDONED)
+                    : List.of(GoalDisposition.REOPENED, GoalDisposition.ABANDONED);
+            case SUBSUMED -> List.of(GoalDisposition.SUBSUMED);
+            // No disposition cancels a goal; a goal cancelled then is retired like one covered by other work.
+            case CANCELLED -> now == com.walpro.autobuilder.kernel.domain.goal.GoalStatus.SUBSUMED
+                    ? List.of() : List.of(GoalDisposition.SUBSUMED);
+        };
+    }
+
     private static boolean alreadyReflected(KernelSnapshot state, com.walpro.autobuilder.kernel.domain.goal.GoalStatus status,
                                             GoalId id, GoalDisposition disposition, Set<GoalId> targets) {
         return switch (disposition) {

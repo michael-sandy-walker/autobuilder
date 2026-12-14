@@ -169,6 +169,40 @@ public final class KernelArtifactPublisher implements com.walpro.autobuilder.bui
         });
     }
 
+    /** The gate a checkpoint restore publishes under: files the journal published once already. */
+    public static final String RESTORE_GATE = "checkpoint-restore";
+
+    /**
+     * T4-KO: puts back the files the journal had published at {@code revision}, read from {@code tree} (a checkpoint's
+     * copy), as one fenced publication: the history stays, and an interrupted one is rolled back on reopen like any
+     * other. Refused unless {@code tree} holds exactly those files; nothing is published when the live tree already
+     * does. Files are text, as in every publication.
+     */
+    public void publishRestore(Path output, Path tree, long revision) throws IOException {
+        var journal = project.journal();
+        journal.withWriteLock(() -> {
+            var inputs = CompileProbeWorkspace.inputDigests(tree, roles);
+            if (!inputs.equals(project.publishedDigestsAt(revision))) {
+                throw new IOException("The checkpoint's files are not the ones the journal published at revision " + revision);
+            }
+            var baseline = CompileProbeWorkspace.inputDigests(output, roles);
+            if (inputs.equals(baseline)) return null;
+            var writes = new HashMap<String, String>();
+            for (var entry : inputs.entrySet()) {
+                if (!entry.getValue().equals(baseline.get(entry.getKey()))) {
+                    writes.put(entry.getKey(), Files.readString(tree.resolve(entry.getKey()), UTF_8));
+                }
+            }
+            var removed = baseline.keySet().stream().filter(path -> !inputs.containsKey(path))
+                    .collect(Collectors.toUnmodifiableSet());
+            var unbuilt = BuildOutcome.skipped("a restore puts back files the journal published at revision " + revision
+                    + "; they passed their gate then");
+            new Transaction(journal, output).publish(IntegrationId.random(),
+                    new VerifiedTree(RESTORE_GATE, unbuilt, baseline, inputs, writes, removed), Set.of());
+            return null;
+        });
+    }
+
     public boolean hasJournal() throws IOException {
         return !project.journal().readAfter(0, 1).isEmpty();
     }
@@ -413,11 +447,13 @@ public final class KernelArtifactPublisher implements com.walpro.autobuilder.bui
         private StagedBuild stagedProof(IntegrationProposal proposal, KernelSnapshot snapshot) throws IOException {
             var build = readEvidence(proposal.id(), proposal.supportingEvidence(), snapshot, STAGED, proposal.changes(), StagedBuild.class);
             var result = build.build().result();
-            // Two standalone publications carry no passing build by design: a derived-test restoration (the tests it
-            // restores are what fails to compile) and an import (the operator's keep decides it).
+            // Three standalone publications carry no passing build by design: a derived-test restoration (the tests it
+            // restores are what fails to compile), an import (the operator's keep decides it), and a checkpoint restore
+            // (T4-KO: it puts back files this journal published before, checked against that revision under the lock).
             boolean unbuiltByDesign = proposal.standaloneRepair()
                     && (build.gate().equals("derived-test-restoration") && result == BuildResult.COMPILE_ERROR
-                    || build.gate().equals(IMPORT_GATE) && result == BuildResult.SKIPPED);
+                    || (build.gate().equals(IMPORT_GATE) || build.gate().equals(RESTORE_GATE))
+                    && result == BuildResult.SKIPPED);
             if (!build.changes().equals(proposal.changes()) || !(result == BuildResult.COMPILE_OK || unbuiltByDesign)) {
                 throw new IOException("The staged gate did not approve these changes");
             }

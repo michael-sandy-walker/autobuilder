@@ -403,6 +403,54 @@ class ProjectKernelTest {
     }
 
     @Test
+    void aRestoreBringsTheJournalsGoalsBackToTheirStatusAtThePointAndRetiresLaterOnes() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var planner = planner(files, goalCommands(kernel));
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        planner.addSubGoal("parser", "Parse ledger entries", false, "root");
+        planner.addSubGoal("report", "Report the balance", false, "root");
+        kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
+        long point = kernel.committedRevision();
+
+        planner.transitionGoal("parser", com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP, "stuck on the format");
+        planner.addSubGoal("export", "Export the ledger", false, "root");
+        planner.transitionGoal("export", com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP, "no exporter");
+        assertThat(kernel.committedRevision()).isGreaterThan(point);
+
+        planner.restoreGoalStateAt(point, "cycle-1", Map.of(), Set.of("root", "parser", "report"), "parser", "root");
+
+        var goals = kernel.view().state().goals();
+        var sources = kernel.view().goalSources();
+        java.util.function.Function<String, com.walpro.autobuilder.kernel.domain.goal.GoalStatus> status = source ->
+                goals.get(sources.entrySet().stream().filter(e -> e.getValue().equals(source)).findFirst().orElseThrow().getKey()).status();
+        assertThat(status.apply("parser")).as("given up after the point: open again")
+                .isEqualTo(com.walpro.autobuilder.kernel.domain.goal.GoalStatus.ACTIVE);
+        assertThat(status.apply("export")).as("created after the point, failed since: rewound out, not blocking")
+                .isEqualTo(com.walpro.autobuilder.kernel.domain.goal.GoalStatus.SUBSUMED);
+        assertThat(status.apply("report")).isEqualTo(com.walpro.autobuilder.kernel.domain.goal.GoalStatus.ACTIVE);
+        assertThat(planner.getGoalById("parser").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
+        assertThat(planner.getGoalById("export").getStatus()).as("the planner takes the journal's word")
+                .isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED);
+        assertThat(planner.getGoalById("export").getResolution()).contains("rewound out by the restore to cycle-1");
+        assertThat(planner.getCurrentSubGoalId()).isEqualTo("parser");
+
+        // History stays: the journal only grew, and a restart reads the restored statuses back.
+        assertThat(kernel.journal().readAfter(0, 1000).stream().map(EventEnvelope::payload)
+                .filter(GoalDispositionRecorded.class::isInstance).count()).isGreaterThanOrEqualTo(4);
+        Files.delete(project.resolve("meta/GoalStack.json"));
+        var replayed = planner(files, goalCommands(newKernel()));
+        replayed.recoverJournalGoals();
+        assertThat(replayed.getGoalById("parser").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
+
+        // Run again -- as when an interrupted restore is finished -- it changes nothing more.
+        long after = kernel.committedRevision();
+        assertThat(goalCommands(kernel).restoreStatusesTo(point, "cycle-1")).isZero();
+        assertThat(kernel.committedRevision()).isEqualTo(after);
+    }
+
+    @Test
     void aViewBehindTheJournalTakesTheJournalsDefinitionsAndIsNeverWrittenBackIntoIt() throws Exception {
         // T4-MJ: the journal is the source of the goals it holds. A GoalStack saved before a definition change stands
         // in for a projection the change never reached (an interrupted write). The boundary used to publish the

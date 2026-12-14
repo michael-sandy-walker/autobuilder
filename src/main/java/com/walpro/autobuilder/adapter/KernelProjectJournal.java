@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -52,6 +53,15 @@ public final class KernelProjectJournal implements ProjectJournal {
         var changes = new HashMap<com.walpro.autobuilder.kernel.domain.goal.GoalId, StatusChange>();
         view.goalTransitions().forEach((id, change) -> changes.put(id, new StatusChange(change.at(), change.rationale())));
         return Optional.of(new Committed(view.projectId(), view.rootGoalId(), view.state(), view.goalSources(), changes));
+    }
+
+    @Override
+    public Map<com.walpro.autobuilder.kernel.domain.goal.GoalId, com.walpro.autobuilder.kernel.domain.goal.GoalStatus>
+            goalStatusesAt(long revision) throws IOException {
+        var statuses = new HashMap<com.walpro.autobuilder.kernel.domain.goal.GoalId,
+                com.walpro.autobuilder.kernel.domain.goal.GoalStatus>();
+        project.viewAt(revision).state().goals().forEach((id, goal) -> statuses.put(id, goal.status()));
+        return statuses;
     }
 
     @Override

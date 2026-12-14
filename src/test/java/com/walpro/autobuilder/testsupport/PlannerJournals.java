@@ -137,6 +137,12 @@ public final class PlannerJournals {
         }
 
         @Override
+        public java.util.Map<com.walpro.autobuilder.kernel.domain.goal.GoalId, com.walpro.autobuilder.kernel.domain.goal.GoalStatus>
+                goalStatusesAt(long revision) throws IOException {
+            return journal.goalStatusesAt(revision);
+        }
+
+        @Override
         public PublishedTree publishedTree(Committed committed) throws IOException {
             return journal.publishedTree(committed);
         }

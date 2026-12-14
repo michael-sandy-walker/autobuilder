@@ -93,6 +93,55 @@ class KernelArtifactPublisherTest {
     }
 
     @Test
+    void restoresAnEarlierRevisionAsANewFencedPublicationAndFencesOffLaterCandidates() throws Exception {
+        var publisher = publisher(kernel);
+        long point = publisher.committedRevision();
+        Path copy = project.resolve("checkpoint-copy");
+        Files.createDirectories(copy);
+        Files.writeString(copy.resolve("a.txt"), "original");
+        Files.writeString(copy.resolve("z.txt"), "remove");
+        var later = proof();
+        publisher.publishRepair(live, later);
+        int integrations = kernel.view().state().integrations().size();
+
+        publisher.publishRestore(live, copy, point);
+
+        assertThat(Files.readString(live.resolve("a.txt"))).isEqualTo("original");
+        assertThat(live.resolve("z.txt")).exists();
+        assertThat(live.resolve("b.txt")).doesNotExist();
+        assertThat(publisher.treeInputs(live)).isEqualTo(publisher.publishedInputsAt(point));
+        assertThat(kernel.view().state().integrations()).as("history kept: a new publication, verified")
+                .hasSize(integrations + 1)
+                .allSatisfy((id, integration) -> assertThat(integration.status()).isEqualTo(IntegrationStatus.VERIFIED));
+        assertThat(publisher.publishedInputsAt(publisher.committedRevision())).isEqualTo(publisher.treeInputs(live));
+
+        long restored = publisher.committedRevision();
+        publisher.publishRestore(live, copy, point);
+        assertThat(publisher.committedRevision()).as("already there: nothing published").isEqualTo(restored);
+
+        // A candidate verified against the superseded tree cannot land on the restored one.
+        var stale = new VerifiedTree("lineage-resume", later.build(), later.inputs(),
+                Map.of("a.txt", HashingUtils.hashSha256("again"), "b.txt", HashingUtils.hashSha256("added")),
+                Map.of("a.txt", "again"), Set.of());
+        assertThatThrownBy(() -> publisher.publishRepair(live, stale)).isInstanceOf(IOException.class);
+        assertThat(Files.readString(live.resolve("a.txt"))).isEqualTo("original");
+    }
+
+    @Test
+    void refusesToRestoreFilesTheJournalNeverPublishedAtThatRevision() throws Exception {
+        var publisher = publisher(kernel);
+        long point = publisher.committedRevision();
+        Path copy = project.resolve("checkpoint-copy");
+        Files.createDirectories(copy);
+        Files.writeString(copy.resolve("a.txt"), "something else");
+        publisher.publishRepair(live, proof());
+
+        assertThatThrownBy(() -> publisher.publishRestore(live, copy, point))
+                .hasMessageContaining("not the ones the journal published at revision " + point);
+        assertThat(Files.readString(live.resolve("a.txt"))).isEqualTo("edited");
+    }
+
+    @Test
     void rejectsUnaccountedChangesAndLiveDriftBeforeReservation() throws Exception {
         var proof = proof();
         var wrongUpdates = new VerifiedTree(proof.gate(), proof.build(), proof.baseline(),

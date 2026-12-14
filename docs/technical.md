@@ -471,8 +471,11 @@ fingerprint after restoring and compares it with the checkpoint's, so uncaptured
 Each point names the project journal revision it was taken at (T4-KO). Before anything is written, a restore
 refuses a point of another lineage (another project), an incomplete one, one whose goal history or recorded
 context is gone, and, once the project has a journal, one whose files are not the ones the journal had
-published at that revision. A project whose files the journal owns is refused even when the point passes,
-until the restore itself goes through the journal.
+published at that revision. With a journal, the restore goes through it: the point's files return as one
+fenced publication (gate `checkpoint-restore`), each goal's journal status returns to the one it had at the
+point -- a goal created since is retired as rewound out, a goal fulfilled then is left open for the loop to
+confirm again -- and the planner then takes the journal's statuses. `meta/restore-in-progress.json` marks a
+restore while it runs; the next tick finishes one the JVM stopped in the middle of.
 `BranchExplorer` and `BranchLedger` explore more than one path from the same fork, one after another, and adopt
 the branch that achieved most. `POST /autobuilder/rewind` does the same on request.
 

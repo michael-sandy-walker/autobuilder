@@ -3776,6 +3776,31 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return new RewindResult(restored, removed, currentSubGoalId);
     }
 
+    /**
+     * T4-KO: the same restore for a project whose goals the journal holds. The journal is brought back first (see
+     * {@link GoalLifecycleCommands#restoreStatusesTo}), then the planner's own records from the fold, and last the
+     * planner takes every status the journal now commits to -- the planner may be stricter than the journal, never
+     * looser, so a goal the journal keeps open is open here too.
+     */
+    public synchronized RewindResult restoreGoalStateAt(long journalRevision, String point,
+                                                        Map<String, GoalStatus> statuses,
+                                                        java.util.Set<String> existing,
+                                                        String restoredSubGoalId,
+                                                        String restoredRootGoalId) throws IOException {
+        int journalChanged = journalGoals.restoreStatusesTo(journalRevision, point);
+        RewindResult planner = restoreGoalStateAsOf(statuses, existing, restoredSubGoalId, restoredRootGoalId);
+        recoverJournalGoals();
+        // The pointer is resolved again once the statuses are the journal's: the point's own subgoal, when it is open.
+        GoalEntity wanted = restoredSubGoalId == null ? null : goalMap.get(restoredSubGoalId);
+        if (wanted != null && wanted.getStatus() == GoalStatus.ACTIVE && !restoredSubGoalId.equals(currentSubGoalId)) {
+            currentSubGoalId = restoredSubGoalId;
+            persistPointersToGraph();
+            persist();
+        }
+        log.info("T4-KO: {} goal(s) restored in the journal to their status at revision {}", journalChanged, journalRevision);
+        return new RewindResult(planner.statusesRestored(), planner.goalsRewoundOut(), currentSubGoalId);
+    }
+
     /** What {@link #restoreGoalStateAsOf} did. */
     public record RewindResult(int statusesRestored, int goalsRewoundOut, String currentSubGoalId) {}
 

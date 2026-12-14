@@ -1127,6 +1127,10 @@ public class AutobuilderService implements CheckpointableState {
         // Every path that resumes a run clears systemPaused, so the guard reads both.
         if (pausedWithoutScheduler != null && systemPaused) return;
 
+        // T4-KO: a restore through the journal that the JVM stopped in the middle of is finished first, from the same
+        // point, before anything else reads the half-restored state.
+        if (finishInterruptedRestore()) return;
+
         // T4-EL: a rewind the operator asked for while the previous cycle ran. Done here, at the
         // boundary, under the lock this tick already holds -- and then the tick ends, so the next one
         // starts from the restored state exactly as an immediate operator rewind would leave it.
@@ -1822,6 +1826,34 @@ public class AutobuilderService implements CheckpointableState {
         log.info("T4-EL: operator rewind to {} queued for the next cycle boundary{}", toCycleId,
                 previous == null ? "" : " (replaces the queued rewind to " + previous.toCycleId() + ")");
         return new OperatorRewindRequest(null, true);
+    }
+
+    /**
+     * T4-KO: finishes a journaled restore that began and did not end. An interrupted publication is settled first;
+     * then the same restore runs again, and each of its steps leaves alone what already holds. When the point can no
+     * longer be restored, the mark is dropped and said loudly: the journal is consistent, but not the point's state.
+     * Caller holds the lock; true when the restore was finished.
+     */
+    private boolean finishInterruptedRestore() {
+        var pending = rewindService.interruptedRestore();
+        if (pending.isEmpty()) return false;
+        try {
+            recoverJournal();
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException("The project must recover its journal before finishing the restore", e);
+        }
+        var restore = pending.get();
+        String at = context != null && context.cycleName() != null ? context.cycleName() : restore.toCycleId();
+        var result = rewindService.rewindTo(restore.toCycleId(), restore.mode(), restore.trigger(), at);
+        if (!result.performed()) {
+            rewindService.abandonInterruptedRestore();
+            log.warn("T4-KO: the interrupted restore to {} could not be finished ({}) -- the project goes on from the "
+                    + "state on disk, which is not that point's", restore.toCycleId(), result.refusedBecause());
+            return false;
+        }
+        settleAfterRewind(context, result.carriedContext(), true);
+        log.warn("T4-KO: the interrupted restore to {} was finished", restore.toCycleId());
+        return true;
     }
 
     /** T4-EL: performs a queued operator rewind, if any; true when the loop was moved back. Caller holds the lock. */

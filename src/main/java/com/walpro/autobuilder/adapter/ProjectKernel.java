@@ -140,16 +140,21 @@ public class ProjectKernel {
     }
 
     /**
-     * T4-KO: the project's published files as the journal had them at {@code revision}, by path -> content digest.
-     * Fails when the journal never committed that revision, or belongs to another project.
+     * T4-KO: the journal replayed up to and including {@code revision}. Fails when the journal never committed that
+     * revision, or belongs to another project.
      */
-    Map<String, String> publishedDigestsAt(long revision) throws IOException {
+    JournalView viewAt(long revision) throws IOException {
         var journal = journal();
         var prefix = journal.parse(journal.readBytes()).stream().filter(e -> e.sequence() <= revision).toList();
         if (prefix.isEmpty() || prefix.getLast().sequence() != revision) {
             throw new IOException("the project journal has no committed revision " + revision);
         }
-        var view = JournalView.replay(prefix).of(projectId());
+        return JournalView.replay(prefix).of(projectId());
+    }
+
+    /** T4-KO: the project's published files at {@code revision}, by path -> content digest. */
+    Map<String, String> publishedDigestsAt(long revision) throws IOException {
+        var view = viewAt(revision);
         var digests = new java.util.TreeMap<String, String>();
         for (var entry : view.publishedRevisions().entrySet()) {
             var artifact = view.state().artifacts().get(entry.getKey());

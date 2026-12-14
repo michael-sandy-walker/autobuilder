@@ -32,6 +32,9 @@ public interface ProjectJournal {
 
     record StatusChange(Instant at, String reason) {}
 
+    /** T4-KO: each goal's status as the journal had it at {@code revision}; a goal created later is absent. */
+    Map<GoalId, com.walpro.autobuilder.kernel.domain.goal.GoalStatus> goalStatusesAt(long revision) throws IOException;
+
     /** The published tree as the committed state records it. Fails when a live file no longer matches its record. */
     PublishedTree publishedTree(Committed committed) throws IOException;
 

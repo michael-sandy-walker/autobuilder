@@ -621,11 +621,76 @@ class RewindServiceTest {
         assertThat(rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9").refusedBecause())
                 .contains("revision 7, beyond the 5");
 
+        assertThat(tmp.resolve("output/src/B.java")).as("no refused attempt touched the live tree").exists();
+        verify(journal, never()).publishRestore(any(), any(), org.mockito.ArgumentMatchers.anyLong());
+    }
+
+    @Test
+    @DisplayName("T4-KO: with a journal, the files go back through one journal publication and the goals through the journal")
+    void aJournaledRestoreGoesThroughTheJournal() throws IOException {
+        when(journal.hasJournal()).thenReturn(true);
+        when(journal.committedRevision()).thenReturn(7L);
+        writeSnapshot("cycle-1", Map.of("src/A.java", "class A {}"));
+        checkpoints.write(context("cycle-1"));
         when(journal.committedRevision()).thenReturn(9L);
-        assertThat(rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9").refusedBecause())
-                .as("the point is ready; only the journaled restore itself is still missing")
-                .contains("a restore through the journal is not built yet");
-        assertThat(tmp.resolve("output/src/B.java")).as("no attempt touched the live tree").exists();
+        when(journal.publishedInputsAt(7L)).thenReturn(Map.of("src/A.java", "digest-a"));
+        when(journal.treeInputs(any())).thenReturn(Map.of("src/A.java", "digest-a"));
+        when(planner.restoreGoalStateAt(org.mockito.ArgumentMatchers.anyLong(), any(), any(), any(), any(), any()))
+                .thenReturn(new GoalPlannerService.RewindResult(1, 1, "s1"));
+        ArgumentCaptor<Path> staged = ArgumentCaptor.forClass(Path.class);
+        org.mockito.Mockito.doAnswer(call -> {
+            // The staged copy holds the point's source and nothing the archive keeps beside it.
+            Path tree = call.getArgument(1);
+            assertThat(tree.resolve("src/A.java")).exists();
+            assertThat(tree.resolve(MutationSnapshotService.SNAPSHOT_STATE_FILE)).doesNotExist();
+            assertThat(tmp.resolve(RewindService.RESTORE_MARK)).as("marked while it runs").exists();
+            return null;
+        }).when(journal).publishRestore(any(), staged.capture(), org.mockito.ArgumentMatchers.anyLong());
+
+        RewindService.Result result = rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9");
+
+        assertThat(result.performed()).isTrue();
+        Path output = fileService.resolveSecurePath("output");
+        verify(journal).publishRestore(org.mockito.ArgumentMatchers.eq(output),
+                any(), org.mockito.ArgumentMatchers.eq(7L));
+        verify(planner).restoreGoalStateAt(org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.eq("cycle-1"),
+                any(), any(), any(), any());
+        verify(planner, never()).restoreGoalStateAsOf(any(), any(), any(), any());
+        assertThat(staged.getValue()).as("staging is cleared").doesNotExist();
+        assertThat(tmp.resolve(RewindService.RESTORE_MARK)).as("finished: no mark").doesNotExist();
+        assertThat(rewind.interruptedRestore()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("T4-KO: a journal publication that fails leaves nothing restored and no mark")
+    void aFailedJournalPublicationRestoresNothing() throws IOException {
+        when(journal.hasJournal()).thenReturn(true);
+        when(journal.committedRevision()).thenReturn(7L);
+        writeSnapshot("cycle-1", Map.of("src/A.java", "class A {}"));
+        checkpoints.write(context("cycle-1"));
+        when(journal.publishedInputsAt(7L)).thenReturn(Map.of("src/A.java", "digest-a"));
+        when(journal.treeInputs(any())).thenReturn(Map.of("src/A.java", "digest-a"));
+        org.mockito.Mockito.doThrow(new IOException("A previous publication requires recovery"))
+                .when(journal).publishRestore(any(), any(), org.mockito.ArgumentMatchers.anyLong());
+
+        RewindService.Result result = rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9");
+
+        assertThat(result.performed()).isFalse();
+        assertThat(result.refusedBecause()).contains("requires recovery");
+        verify(planner, never()).restoreGoalStateAt(org.mockito.ArgumentMatchers.anyLong(), any(), any(), any(), any(), any());
+        assertThat(tmp.resolve(RewindService.RESTORE_MARK)).doesNotExist();
+    }
+
+    @Test
+    @DisplayName("T4-KO: a restore the JVM stopped in the middle of is named by its mark")
+    void anInterruptedRestoreIsNamedByItsMark() throws IOException {
+        fileService.writeJson(RewindService.RESTORE_MARK,
+                new RewindService.InterruptedRestore("cycle-1", CacheMode.FAITHFUL, "operator"));
+
+        assertThat(rewind.interruptedRestore()).contains(
+                new RewindService.InterruptedRestore("cycle-1", CacheMode.FAITHFUL, "operator"));
+        rewind.abandonInterruptedRestore();
+        assertThat(rewind.interruptedRestore()).isEmpty();
     }
 
     @Test

@@ -73,7 +73,10 @@ public class CapabilityCertifier {
     /** How long a certificate holds before the provider is certified again. */
     static final Duration VALIDITY = Duration.ofDays(30);
 
-    /** What happened on one task. {@code answer}: changes, nothing-to-change, unusable, declined, failed, timed-out. */
+    /**
+     * What happened on one task. {@code answer}: changes, no-change (changes that leave every file as it was),
+     * nothing-to-change, unusable, declined, failed, timed-out. Only changes are built.
+     */
     public record TaskResult(String cycle, String answer, List<String> outOfScope, BuildResult build,
                              BuildResult builtInBuild) {
         public TaskResult {
@@ -244,6 +247,12 @@ public class CapabilityCertifier {
         changes.writes().forEach(write -> { if (!scope.contains(write.path())) outside.add(write.path()); });
         changes.deletes().forEach(path -> { if (!scope.contains(path)) outside.add(path); });
         if (!outside.isEmpty()) return new TaskResult(task.cycle(), "changes", outside, null, historical.builtInBuild());
+        // An answer that leaves every file as it was has not done the task, whatever it builds to (field check
+        // 2026-12-14: a provider writing pom.xml back unchanged "compiled" on 5 of 5 tasks).
+        boolean changesSomething = changes.writes().stream()
+                        .anyMatch(write -> !write.content().equals(historical.files().get(write.path())))
+                || changes.deletes().stream().anyMatch(historical.files()::containsKey);
+        if (!changesSomething) return new TaskResult(task.cycle(), "no-change", List.of(), null, historical.builtInBuild());
         for (var write : changes.writes()) {
             Path target = scratch.resolve(write.path()).normalize();
             Files.createDirectories(target.getParent());

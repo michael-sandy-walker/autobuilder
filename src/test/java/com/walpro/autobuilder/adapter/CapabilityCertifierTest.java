@@ -53,10 +53,12 @@ class CapabilityCertifierTest {
         journal.accept("cycle-0", Map.of("Ledger.txt", "opened"));
         var folder = directory.resolve("capabilities");
         ProviderJarFixture.build(folder, "ledger.jar", "LedgerProvider", "fixture", "ledger-writer", "from the jar", "", null);
+        ProviderJarFixture.build(folder, "same.jar", "SameProvider", "fixture", "same-writer", "baseline", "", null);
         ProviderJarFixture.build(folder, "outside.jar", "OutsideProvider", "fixture", "outside-writer", "Other.txt",
                 "elsewhere", "", null);
         config = new CapabilityExecutionProperties();
         config.setWritablePaths(Map.of("fixture:ledger-writer@1", List.of("Ledger.txt"),
+                "fixture:same-writer@1", List.of("Ledger.txt"),
                 "fixture:outside-writer@1", List.of("Ledger.txt")));
         var observations = new CandidateRecords(files);
         ReflectionTestUtils.setField(observations, "projectKernel", journal.kernel());
@@ -157,6 +159,21 @@ class CapabilityCertifierTest {
         assertThat(report.reason()).contains("wrote outside the provider's scope");
         assertThat(report.tasks()).allSatisfy(task -> assertThat(task.outOfScope()).containsExactly("Other.txt"));
         assertThat(built).isEmpty();
+    }
+
+    @Test
+    @DisplayName("an answer that leaves the files as they were is not built and does not count")
+    void anAnswerThatChangesNothingDoesNotCount() throws IOException {
+        recordTasks();
+        // Writes the file as every task saw it.
+        var reference = proposed("same.jar");
+
+        var report = certifier().certify(reference, 5);
+
+        assertThat(report.tasks()).extracting(CapabilityCertifier.TaskResult::answer).containsOnly("no-change");
+        assertThat(report.compiled()).isZero();
+        assertThat(report.certified()).isFalse();
+        assertThat(built).as("nothing to build").isEmpty();
     }
 
     @Test

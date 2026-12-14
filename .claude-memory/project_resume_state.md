@@ -11,7 +11,13 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, evening) -- T4-MO SLICE 2: THE CERTIFIER -- START HERE
+## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, night) -- T4-MO SLICE 2 DONE: CERTIFIED ON THE LOOP'S EVALUATOR -- START HERE
+
+- **Branch `kernel-model`.** Code head `33b5dfe7` (evidence `f5948866`). Suite 5,009 / 0 / 32. No run live; Neo4j up.
+- **T4-MO `[~]`:** slices 1-2 done. Bar (user, 12-14: "Do as you recommend"): the loop's evaluator verdict on replayed answers vs its recorded verdicts on the built-in's. Packaged: comment-only provider refused 0/5 vs 5/5.
+- **NEXT:** slice 3 -- promote / revoke / roll back endpoints, approvals bound to the operator (promotion always the user's).
+
+## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, evening) -- T4-MO SLICE 2: THE CERTIFIER
 
 - **Branch `kernel-model`.** Code head `37038ff2` (evidence `e18c837a`). Suite 5,008 / 0 / 32. No run live; Neo4j up.
 - **T4-MO `[~]`:** slices 1-2 built. User decided (12-14): certification automatic, promotion always theirs; first real second provider = evolution provider on a different local model. Certifier replays recorded tasks (`meta/capability-tasks/`) against the built-in's recorded build results; packaged driver `scripts/kernel_capability_proposal.py` covers proposal and certification.

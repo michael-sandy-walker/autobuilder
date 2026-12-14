@@ -11,7 +11,13 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, end) -- T4-KO CLOSED -- START HERE
+## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, later) -- T4-MO SLICE 1: PROVIDER JARS PROPOSED WITH PROVENANCE -- START HERE
+
+- **Branch `kernel-model`.** Code head `f9ce344e` (evidence `8cfcd702`). Suite 5,002 / 0 / 32. No run live; Neo4j up.
+- **T4-MO `[~]`:** plan of four slices agreed (ticket); slice 1 built -- jars in `~/.autobuilder/capabilities`, isolated class loader, proposal endpoint registering the proposer's candidate with provenance evidence; packaged-app driver `scripts/kernel_capability_proposal.py` passed.
+- **NEXT:** slice 2 (certifier + historical-task replay). Ask the user first: certification automatic with promotion always theirs? first real second implementation = an evolution provider on a different local model?
+
+## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, end) -- T4-KO CLOSED
 
 - **Branch `kernel-model`.** Head `f6312a50`. Suite 4,995 / 0 / 32. No run live; Neo4j up.
 - **T4-KO CLOSED** (user: "Yes, please"): Neo4j projection checked (field graph 20/20, tombstone present); automatic rewind shown by `JournaledAutomaticRewindTest` -- two probe runs with short grind windows (`2026-12-14_11-59-08`, `12-14-23`, both 23/23) never ground. Detail and DoD reading on the ticket.

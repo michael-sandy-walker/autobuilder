@@ -11,7 +11,13 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, night) -- T4-MO SLICE 2 DONE: CERTIFIED ON THE LOOP'S EVALUATOR -- START HERE
+## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, late night) -- T4-MO SLICE 3: OPERATOR DECISIONS -- START HERE
+
+- **Branch `kernel-model`.** Code head `8b76d885`. Suite 5,012 / 0 / 32. No run live; Neo4j up.
+- **T4-MO `[~]`:** slices 1-3 done -- propose (jar + provenance), certify (evaluator bar), promote / withdraw / revoke / roll back (operator actor; one active version per capability; Suspend/Resume kernel commands). Driver `scripts/kernel_capability_proposal.py` covers all three in the packaged app.
+- **NEXT:** slice 4 -- build the real second provider (an evolution provider asking a different local model with the same prompts) as a jar, certify it on recorded tasks, the USER promotes it, see it selected in a field run, withdraw it. Which model: ask the user (see what the local endpoint serves).
+
+## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, night) -- T4-MO SLICE 2 DONE: CERTIFIED ON THE LOOP'S EVALUATOR
 
 - **Branch `kernel-model`.** Code head `33b5dfe7` (evidence `f5948866`). Suite 5,009 / 0 / 32. No run live; Neo4j up.
 - **T4-MO `[~]`:** slices 1-2 done. Bar (user, 12-14: "Do as you recommend"): the loop's evaluator verdict on replayed answers vs its recorded verdicts on the built-in's. Packaged: comment-only provider refused 0/5 vs 5/5.

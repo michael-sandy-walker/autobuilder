@@ -33,6 +33,12 @@ public final class ProviderJarFixture {
     /** As above, writing {@code written} to {@code path}. */
     public static Path build(Path folder, String jarName, String simpleName, String namespace, String name, String path,
                              String written, String constructor, String sourceRevision) throws IOException {
+        return build(folder, jarName, simpleName, namespace, name, "1", path, written, constructor, sourceRevision);
+    }
+
+    /** As above, of capability version {@code version}. */
+    public static Path build(Path folder, String jarName, String simpleName, String namespace, String name, String version,
+                             String path, String written, String constructor, String sourceRevision) throws IOException {
         Path work = Files.createTempDirectory("provider-jar");
         Path source = work.resolve("src/fixture/" + simpleName + ".java");
         Files.createDirectories(source.getParent());
@@ -46,7 +52,7 @@ public final class ProviderJarFixture {
                     public %s() { %s }
                     public CapabilityDescriptor descriptor() {
                         return new CapabilityDescriptor(new CapabilityReference(new CapabilityId(new QualifiedName("%s", "%s")),
-                                new CapabilityVersion("1")), "%s from a jar", Set.of(new CapabilityType("autobuilder", "evolution", 1)),
+                                new CapabilityVersion("%s")), "%s from a jar", Set.of(new CapabilityType("autobuilder", "evolution", 1)),
                                 Set.of(), Set.of(CONTRACT), Set.of(CandidateWrite.ARTIFACT_WRITE));
                     }
                     public CapabilityResult<Answer> execute(Request input, ExecutionContext context) {
@@ -54,7 +60,7 @@ public final class ProviderJarFixture {
                                 "update ledger", null), List.of(), Map.of());
                     }
                 }
-                """.formatted(simpleName, simpleName, constructor, namespace, name, name, path, written));
+                """.formatted(simpleName, simpleName, constructor, namespace, name, version, name, path, written));
         Path classes = work.resolve("classes");
         Files.createDirectories(classes);
         int status = ToolProvider.getSystemJavaCompiler().run(null, null, null, "-classpath",

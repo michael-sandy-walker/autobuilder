@@ -41,7 +41,9 @@ public final class CapabilityCommandHandlers {
         return List.of(handler(Register.class, CapabilityCommandHandlers::register),
                 handler(Certify.class, CapabilityCommandHandlers::certify),
                 handler(Promote.class, CapabilityCommandHandlers::promote),
-                handler(Revoke.class, CapabilityCommandHandlers::revoke));
+                handler(Revoke.class, CapabilityCommandHandlers::revoke),
+                handler(Suspend.class, CapabilityCommandHandlers::suspend),
+                handler(Resume.class, CapabilityCommandHandlers::resume));
     }
 
     public static Optional<List<AccessRequirement>> access(KernelCommand command) {
@@ -50,6 +52,9 @@ public final class CapabilityCommandHandlers {
             case Certify certify -> access(CERTIFY, certify.capability());
             case Promote promote -> access(PROMOTE, promote.capability());
             case Revoke revoke -> access(REVOKE, revoke.capability());
+            // Taking a version out of selection is a withdrawal; putting one back is a promotion.
+            case Suspend suspend -> access(REVOKE, suspend.capability());
+            case Resume resume -> access(PROMOTE, resume.capability());
             default -> Optional.empty();
         };
     }
@@ -122,8 +127,49 @@ public final class CapabilityCommandHandlers {
             return Rejected.of(RejectionCode.INSUFFICIENT_AUTHORITY);
         }
         if (command.rationale() == null || command.rationale().isBlank()) return Rejected.of(RejectionCode.INVALID_COMMAND);
-        return Accepted.of(new CapabilityPromoted(new CapabilityPromotion(command.capability(), certificate.certificationId(),
+        var events = new java.util.ArrayList<com.walpro.autobuilder.kernel.event.DomainEvent>();
+        events.add(new CapabilityPromoted(new CapabilityPromotion(command.capability(), certificate.certificationId(),
                 context.actor(), context.evaluatedPolicies(), command.rationale(), context.decisionTime())));
+        events.addAll(supersede(snapshot, command.capability()));
+        return new com.walpro.autobuilder.kernel.decision.Accepted(events);
+    }
+
+    /** One version of a capability is selectable at a time: the others that are active are suspended, reversibly. */
+    private static List<CapabilitySuspended> supersede(KernelSnapshot snapshot, CapabilityReference selected) {
+        return snapshot.capabilities().values().stream()
+                .map(registered -> registered.descriptor().reference())
+                .filter(other -> other.id().equals(selected.id()) && !other.equals(selected))
+                .filter(other -> snapshot.capabilities().get(other).status() == CapabilityStatus.ACTIVE)
+                .map(other -> new CapabilitySuspended(other, "Superseded by version " + selected.version().value()))
+                .toList();
+    }
+
+    private static KernelDecision suspend(Suspend command, KernelSnapshot snapshot, DecisionContext context) {
+        var capability = snapshot.capabilities().get(command.capability());
+        if (capability == null) return Rejected.of(RejectionCode.CAPABILITY_NOT_FOUND);
+        if (capability.status() != CapabilityStatus.ACTIVE) return Rejected.of(RejectionCode.INVALID_STATE_TRANSITION);
+        if (command.rationale() == null || command.rationale().isBlank()) return Rejected.of(RejectionCode.INVALID_COMMAND);
+        return Accepted.of(new CapabilitySuspended(command.capability(), command.rationale()));
+    }
+
+    /** As a promotion: an independent actor, a certificate that still holds; the other active versions step aside. */
+    private static KernelDecision resume(Resume command, KernelSnapshot snapshot, DecisionContext context) {
+        var capability = snapshot.capabilities().get(command.capability());
+        if (capability == null) return Rejected.of(RejectionCode.CAPABILITY_NOT_FOUND);
+        var certificate = capability.certification().orElse(null);
+        if (capability.status() != CapabilityStatus.SUSPENDED) return Rejected.of(RejectionCode.INVALID_STATE_TRANSITION);
+        if (certificate == null || context.decisionTime().isBefore(certificate.certifiedAt())
+                || !context.decisionTime().isBefore(certificate.validUntil())) {
+            return Rejected.of(RejectionCode.CAPABILITY_NOT_CERTIFIED);
+        }
+        if (!independent(context, snapshot, capability) || context.actor().equals(certificate.certifiedBy())) {
+            return Rejected.of(RejectionCode.INSUFFICIENT_AUTHORITY);
+        }
+        if (command.rationale() == null || command.rationale().isBlank()) return Rejected.of(RejectionCode.INVALID_COMMAND);
+        var events = new java.util.ArrayList<com.walpro.autobuilder.kernel.event.DomainEvent>();
+        events.add(new CapabilityResumed(command.capability(), certificate.certificationId(), command.rationale()));
+        events.addAll(supersede(snapshot, command.capability()));
+        return new com.walpro.autobuilder.kernel.decision.Accepted(events);
     }
 
     private static KernelDecision revoke(Revoke command, KernelSnapshot snapshot, DecisionContext context) {

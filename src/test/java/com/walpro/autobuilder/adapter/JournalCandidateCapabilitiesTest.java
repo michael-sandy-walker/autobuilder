@@ -18,8 +18,6 @@ import com.walpro.autobuilder.run.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.capability.api.CandidateCapability;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.settings.CapabilityExecutionProperties;
-import com.walpro.autobuilder.settings.CapabilityExecutionProperties.GovernanceGrant;
-import com.walpro.autobuilder.settings.CapabilityExecutionProperties.Operation;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.build.BuildToolProbeProperties;
@@ -44,6 +42,7 @@ import com.walpro.autobuilder.kernel.command.KernelCommand;
 import com.walpro.autobuilder.kernel.command.capability.CapabilityCommands.*;
 import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
+import com.walpro.autobuilder.kernel.domain.authority.ActorType;
 import com.walpro.autobuilder.kernel.domain.authority.AuthorityContext;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
 import com.walpro.autobuilder.kernel.domain.capability.*;
@@ -101,17 +100,13 @@ class JournalCandidateCapabilitiesTest {
         ReflectionTestUtils.setField(observations, "projectKernel", kernel);
         var provider = new Writer(new ContractVersion(contractVersion));
         var reference = provider.descriptor().reference();
-        var developer = ActorId.random();
-        var tester = ActorId.random();
-        var operator = ActorId.random();
         var config = new CapabilityExecutionProperties();
         config.setWritablePaths(Map.of("test:ledger-writer@1", List.of("Ledger.txt")));
-        config.setGovernance(Map.of("test:ledger-writer@1", List.of(
-                new GovernanceGrant(developer.value(), Set.of(Operation.REGISTER)),
-                new GovernanceGrant(tester.value(), Set.of(Operation.CERTIFY)),
-                new GovernanceGrant(operator.value(), Set.of(Operation.PROMOTE, Operation.REVOKE)))));
         var runtime = new JournalCandidateCapabilities(kernel, observations, config, List.of(provider));
-        runtime.provisionConfiguredAuthorities(reference);
+        var developer = runtime.hostActor("test-developer", "Developer", ActorType.HUMAN, CapabilityCommandHandlers.REGISTER, reference);
+        var tester = runtime.hostActor("test-tester", "Tester", ActorType.HUMAN, CapabilityCommandHandlers.CERTIFY, reference);
+        var operator = runtime.hostActor("operator", "Operator", ActorType.HUMAN, CapabilityCommandHandlers.PROMOTE, reference);
+        runtime.hostActor("operator", "Operator", ActorType.HUMAN, CapabilityCommandHandlers.REVOKE, reference);
         var implementation = runtime.implementation(provider);
         submit(runtime, kernel, developer, metadata ->
                 new Register(metadata, provider.descriptor(), implementation.artifact(), implementation.digest()));
@@ -476,17 +471,13 @@ class JournalCandidateCapabilitiesTest {
     private JournalCandidateCapabilities promoted(ProjectKernel kernel, CandidateRecords observations,
                                                   Writer provider) throws Exception {
         var reference = provider.descriptor().reference();
-        var developer = ActorId.random();
-        var tester = ActorId.random();
-        operator = ActorId.random();
         var config = new CapabilityExecutionProperties();
         config.setWritablePaths(Map.of("test:ledger-writer@1", List.of("Ledger.txt")));
-        config.setGovernance(Map.of("test:ledger-writer@1", List.of(
-                new GovernanceGrant(developer.value(), Set.of(Operation.REGISTER)),
-                new GovernanceGrant(tester.value(), Set.of(Operation.CERTIFY)),
-                new GovernanceGrant(operator.value(), Set.of(Operation.PROMOTE, Operation.REVOKE)))));
         var runtime = new JournalCandidateCapabilities(kernel, observations, config, List.of(provider));
-        runtime.provisionConfiguredAuthorities(reference);
+        var developer = runtime.hostActor("test-developer", "Developer", ActorType.HUMAN, CapabilityCommandHandlers.REGISTER, reference);
+        var tester = runtime.hostActor("test-tester", "Tester", ActorType.HUMAN, CapabilityCommandHandlers.CERTIFY, reference);
+        operator = runtime.hostActor("operator", "Operator", ActorType.HUMAN, CapabilityCommandHandlers.PROMOTE, reference);
+        runtime.hostActor("operator", "Operator", ActorType.HUMAN, CapabilityCommandHandlers.REVOKE, reference);
         var implementation = runtime.implementation(provider);
         submit(runtime, kernel, developer, metadata ->
                 new Register(metadata, provider.descriptor(), implementation.artifact(), implementation.digest()));
@@ -516,13 +507,8 @@ class JournalCandidateCapabilitiesTest {
                 "fixture", "ledger-writer", "from the jar", "", "abc1234");
         com.walpro.autobuilder.testsupport.ProviderJarFixture.build(folder, "host.jar", "HostProvider",
                 "autobuilder", "evolution-imitation", "x", "", null);
-        var tester = ActorId.random();
-        var operator = ActorId.random();
         var config = new CapabilityExecutionProperties();
         config.setWritablePaths(Map.of("fixture:ledger-writer@1", List.of("Ledger.txt")));
-        config.setGovernance(Map.of("fixture:ledger-writer@1", List.of(
-                new GovernanceGrant(tester.value(), Set.of(Operation.CERTIFY)),
-                new GovernanceGrant(operator.value(), Set.of(Operation.PROMOTE, Operation.REVOKE)))));
         var jars = new ProviderJars(folder);
         var runtime = new JournalCandidateCapabilities(kernel, observations, config, List.of(), null, jars);
 
@@ -553,7 +539,7 @@ class JournalCandidateCapabilitiesTest {
         // Registered is not selectable; certified by one actor and promoted by another, it is.
         var engine = engine(files, runtime);
         assertThat(engine.tryExecuteRole("evolution", cycle("cycle-registered")).kernelCandidateObservationId()).isNull();
-        runtime.provisionConfiguredAuthorities(reference);
+        var tester = runtime.hostActor("test-tester", "Tester", ActorType.HUMAN, CapabilityCommandHandlers.CERTIFY, reference);
         var provider = jars.of(reference).orElseThrow().provider();
         var implementation = runtime.implementation(provider);
         var report = new Evidence(EvidenceId.random(), CapabilityCommandHandlers.CERTIFICATION_REPORT,
@@ -562,16 +548,81 @@ class JournalCandidateCapabilitiesTest {
                 runtime.storeCertificationReport("independent run passed".getBytes(UTF_8)), Instant.now());
         submit(runtime, kernel, tester, metadata -> new Certify(metadata, reference, implementation.digest(),
                 CapabilityDescriptorDigest.of(provider.descriptor()), report, metadata.submittedAt().plusSeconds(120)));
-        var certification = runtime.registered(reference).orElseThrow().certification().orElseThrow().certificationId();
-        submit(runtime, kernel, operator, metadata -> new Promote(metadata, reference, certification, "ready"));
+        assertThat(runtime.promote(reference, "ready")).as("the operator promotes").isEmpty();
 
         assertThat(engine.tryExecuteRole("evolution", cycle("cycle-jar")).kernelCandidateObservationId()).isNotNull();
         assertThat(directory.resolve("mutations/cycle-jar/Ledger.txt")).hasContent("from the jar");
         assertThat(directory.resolve(CandidateTasks.DIRECTORY + "/cycle-jar.json"))
                 .as("the task is recorded as the providers were asked it").exists();
 
-        submit(runtime, kernel, operator, metadata -> new Revoke(metadata, reference, "withdrawn"));
+        assertThat(runtime.withdraw(reference, "withdrawn")).isEmpty();
         assertThat(engine.tryExecuteRole("evolution", cycle("cycle-withdrawn")).kernelCandidateObservationId()).isNull();
+        assertThat(runtime.rollBackTo(reference, "back")).as("withdrawn, not revoked: it can come back").isEmpty();
+        assertThat(engine.tryExecuteRole("evolution", cycle("cycle-back")).kernelCandidateObservationId()).isNotNull();
+        assertThat(runtime.revoke(reference, "for good")).isEmpty();
+        assertThat(runtime.rollBackTo(reference, "again")).hasValueSatisfying(why -> assertThat(why).contains("REVOKED"));
+    }
+
+    @Test
+    void approvalsDoNotCarryAcrossVersionsAndARollbackBringsTheEarlierOneBack() throws Exception {
+        var files = new FileService(directory.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "baseline");
+        var root = new GoalEntity("root", "Maintain a ledger", "system", GoalType.GOAL, null);
+        var kernel = legacyKernel(files);
+        kernel.open(root.getId(), root.getDescription(), List.of(root));
+        var observations = new CandidateRecords(files);
+        ReflectionTestUtils.setField(observations, "projectKernel", kernel);
+        var folder = directory.resolve("capabilities");
+        com.walpro.autobuilder.testsupport.ProviderJarFixture.build(folder, "ledger-1.jar", "LedgerOne", "fixture",
+                "ledger-writer", "1", "Ledger.txt", "from version 1", "", null);
+        com.walpro.autobuilder.testsupport.ProviderJarFixture.build(folder, "ledger-2.jar", "LedgerTwo", "fixture",
+                "ledger-writer", "2", "Ledger.txt", "from version 2", "", null);
+        var config = new CapabilityExecutionProperties();
+        config.setWritablePaths(Map.of("fixture:ledger-writer@1", List.of("Ledger.txt"),
+                "fixture:ledger-writer@2", List.of("Ledger.txt")));
+        var jars = new ProviderJars(folder);
+        var runtime = new JournalCandidateCapabilities(kernel, observations, config, List.of(), null, jars);
+        var engine = engine(files, runtime);
+        var one = runtime.proposeJar("ledger-1.jar", "operator").getFirst().reference();
+        var two = runtime.proposeJar("ledger-2.jar", "operator").getFirst().reference();
+        certifyAsTester(runtime, jars, one);
+        assertThat(runtime.promote(one, "version 1")).isEmpty();
+        assertThat(engine.tryExecuteRole("evolution", cycle("cycle-one")).kernelCandidateObservationId()).isNotNull();
+        assertThat(directory.resolve("mutations/cycle-one/Ledger.txt")).hasContent("from version 1");
+
+        assertThat(runtime.promote(two, "version 2")).as("version 1's certificate is not version 2's")
+                .hasValueSatisfying(why -> assertThat(why).contains("no certificate"));
+        certifyAsTester(runtime, jars, two);
+        assertThat(runtime.promote(two, "version 2")).isEmpty();
+        assertThat(runtime.registered(one).orElseThrow().status()).isEqualTo(CapabilityStatus.SUSPENDED);
+        engine.tryExecuteRole("evolution", cycle("cycle-two"));
+        assertThat(directory.resolve("mutations/cycle-two/Ledger.txt")).hasContent("from version 2");
+
+        assertThat(runtime.rollBackTo(one, "version 2 regressed")).isEmpty();
+        assertThat(runtime.registered(two).orElseThrow().status()).isEqualTo(CapabilityStatus.SUSPENDED);
+        engine.tryExecuteRole("evolution", cycle("cycle-rolled-back"));
+        assertThat(directory.resolve("mutations/cycle-rolled-back/Ledger.txt")).hasContent("from version 1");
+    }
+
+    /** An independent tester certifies the version, as the certifier would on a passing report. */
+    private void certifyAsTester(JournalCandidateCapabilities runtime, ProviderJars jars, CapabilityReference reference)
+            throws Exception {
+        var tester = runtime.hostActor("test-tester", "Tester", ActorType.HUMAN, CapabilityCommandHandlers.CERTIFY, reference);
+        var provider = jars.of(reference).orElseThrow().provider();
+        var implementation = runtime.implementation(provider);
+        var report = new Evidence(EvidenceId.random(), CapabilityCommandHandlers.CERTIFICATION_REPORT,
+                new EvidenceSubject.CapabilitySubject(reference),
+                Map.of(implementation.artifact().id(), implementation.artifact().version()), tester, Optional.empty(),
+                runtime.storeCertificationReport("independent run passed".getBytes(UTF_8)), Instant.now());
+        var now = Instant.now();
+        var metadata = new CommandMetadata(UUID.randomUUID(), projectOf(runtime), null, runtime.journalRevision(), now);
+        assertThat(runtime.govern(new Certify(metadata, reference, implementation.digest(),
+                CapabilityDescriptorDigest.of(provider.descriptor()), report, now.plusSeconds(120)),
+                new AuthorityContext(tester, now, "test"))).isInstanceOf(SubmissionResult.Committed.class);
+    }
+
+    private static UUID projectOf(JournalCandidateCapabilities runtime) {
+        return ((ProjectKernel) ReflectionTestUtils.getField(runtime, "project")).projectId();
     }
 
     private ExecutionEngine engine(FileService files, JournalCandidateCapabilities runtime) throws Exception {

@@ -139,39 +139,63 @@ public final class JournalCandidateCapabilities {
         return Optional.ofNullable(project.view().state().capabilities().get(reference));
     }
 
-    /** Provisions only the authority configured by the host for the supplied capability version. */
-    public void provisionConfiguredAuthorities(CapabilityReference reference) throws IOException {
-        var journal = project.journal();
-        journal.withWriteLock(() -> {
-            var snapshot = project.view().state();
-            var scope = new ResourceScope(Set.of(CapabilityCommandHandlers.resource(reference)));
-            var grants = config.getGovernance().getOrDefault(key(reference), List.of());
-            var knownActors = new HashSet<>(snapshot.actors().keySet());
-            var knownGrants = new HashSet<>(snapshot.authorityGrants().keySet());
-            var bootstrap = journal.readAfter(0, 1).getFirst().actor();
-            var events = new ArrayList<DomainEvent>();
-            for (var configured : grants) {
-                var actor = new ActorId(configured.actor());
-                if (knownActors.add(actor)) {
-                    events.add(new ActorRegistered(new Actor(actor, "Capability governance", ActorType.HUMAN, Set.of(), true)));
-                }
-                for (var operation : configured.operations()) {
-                    var permission = switch (operation) {
-                        case REGISTER -> CapabilityCommandHandlers.REGISTER;
-                        case CERTIFY -> CapabilityCommandHandlers.CERTIFY;
-                        case PROMOTE -> CapabilityCommandHandlers.PROMOTE;
-                        case REVOKE -> CapabilityCommandHandlers.REVOKE;
-                    };
-                    var id = new GrantId(scopedId(configured.actor(), "capability-governance-grant", key(reference) + ":" + operation));
-                    if (knownGrants.add(id)) {
-                        events.add(new AuthorityGranted(new AuthorityGrant(id, actor, bootstrap, permission, scope, Instant.EPOCH, Instant.MAX)));
-                    }
-                }
-            }
-            appendBootstrapEvents(journal, snapshot.revision(), UUID.randomUUID(), events);
-            return null;
-        });
+    /**
+     * T4-MO slice 3: the operator's decisions on a version, each taken by the {@code operator} actor through the
+     * kernel -- which refuses it when the operator proposed or certified that version under that role, when the
+     * certificate does not hold, or when the version's status does not allow it. Empty when done, else why not.
+     */
+    public Optional<String> promote(CapabilityReference reference, String rationale) throws IOException {
+        var registered = registered(reference);
+        if (registered.isEmpty()) return Optional.of("this version is not registered");
+        if (registered.get().certification().isEmpty()) return Optional.of("this version has no certificate");
+        var certificate = registered.get().certification().get().certificationId();
+        return decide(reference, CapabilityCommandHandlers.PROMOTE, metadata ->
+                new com.walpro.autobuilder.kernel.command.capability.CapabilityCommands.Promote(metadata, reference,
+                        certificate, rationale));
     }
+
+    /** Takes the version out of selection, reversibly: a later rollback can resume it while its certificate holds. */
+    public Optional<String> withdraw(CapabilityReference reference, String rationale) throws IOException {
+        return decide(reference, CapabilityCommandHandlers.REVOKE, metadata ->
+                new com.walpro.autobuilder.kernel.command.capability.CapabilityCommands.Suspend(metadata, reference, rationale));
+    }
+
+    /** Takes the version out for good. */
+    public Optional<String> revoke(CapabilityReference reference, String rationale) throws IOException {
+        return decide(reference, CapabilityCommandHandlers.REVOKE, metadata ->
+                new com.walpro.autobuilder.kernel.command.capability.CapabilityCommands.Revoke(metadata, reference, rationale));
+    }
+
+    /**
+     * Puts a withdrawn or superseded version back into selection; the version selected until now steps aside. Its jar
+     * must still be in the capabilities folder, or nothing could be selected.
+     */
+    public Optional<String> rollBackTo(CapabilityReference reference, String rationale) throws IOException {
+        if (jars.of(reference).isEmpty() && providers.stream().noneMatch(p -> p.descriptor().reference().equals(reference))) {
+            return Optional.of("the jar of this version is not in the capabilities folder");
+        }
+        return decide(reference, CapabilityCommandHandlers.PROMOTE, metadata ->
+                new com.walpro.autobuilder.kernel.command.capability.CapabilityCommands.Resume(metadata, reference, rationale));
+    }
+
+    private Optional<String> decide(CapabilityReference reference, Permission permission,
+                                    java.util.function.Function<CommandMetadata, KernelCommand> command) throws IOException {
+        if (registered(reference).isEmpty()) return Optional.of("this version is not registered");
+        var operator = hostActor("operator", "Operator", ActorType.HUMAN, permission, reference);
+        var now = Instant.now();
+        var result = govern(command.apply(new CommandMetadata(UUID.randomUUID(), project.projectId(), null,
+                journalRevision(), now)), new AuthorityContext(operator, now, "operator"));
+        if (!(result instanceof SubmissionResult.Denied denied)) return Optional.empty();
+        var status = registered(reference).map(registered -> registered.status().name()).orElse("unknown");
+        return Optional.of(denied.rejection().violations().stream().map(violation -> switch (violation.code()) {
+            case CAPABILITY_NOT_CERTIFIED -> "this version has no certificate that holds now";
+            case INSUFFICIENT_AUTHORITY -> "the operator may not decide this for this version";
+            case INVALID_STATE_TRANSITION -> "not possible while the version is " + status;
+            case INVALID_COMMAND -> "a reason is needed";
+            default -> violation.message();
+        }).distinct().collect(Collectors.joining("; ")));
+    }
+
 
     /** T4-MO: the evidence that records where a proposed provider came from. */
     public static final com.walpro.autobuilder.kernel.domain.evidence.EvidenceType PROVENANCE =

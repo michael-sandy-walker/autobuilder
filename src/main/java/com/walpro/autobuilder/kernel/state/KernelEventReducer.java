@@ -99,6 +99,14 @@ public final class KernelEventReducer {
                 var previous = snapshot.capabilities().get(revoked.capability());
                 return withCapability(snapshot, event.sequence(), previous.withStatus(CapabilityStatus.REVOKED));
             }
+            case com.walpro.autobuilder.kernel.event.capability.CapabilitySuspended suspended -> {
+                var previous = snapshot.capabilities().get(suspended.capability());
+                return withCapability(snapshot, event.sequence(), previous.withStatus(CapabilityStatus.SUSPENDED));
+            }
+            case com.walpro.autobuilder.kernel.event.capability.CapabilityResumed resumed -> {
+                var previous = snapshot.capabilities().get(resumed.capability());
+                return withCapability(snapshot, event.sequence(), previous.withStatus(CapabilityStatus.ACTIVE));
+            }
             case ExecutionRequested requested -> {
                 return withAttempt(snapshot, event.sequence(), requested.attempt());
             }

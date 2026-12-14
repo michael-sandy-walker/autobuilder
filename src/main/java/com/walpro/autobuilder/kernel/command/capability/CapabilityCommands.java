@@ -26,4 +26,10 @@ public final class CapabilityCommands {
                           UUID certificationId, String rationale) implements KernelCommand {}
 
     public record Revoke(CommandMetadata metadata, CapabilityReference capability, String rationale) implements KernelCommand {}
+
+    /** Takes an active version out of selection, reversibly: it stays certified, and can be resumed. */
+    public record Suspend(CommandMetadata metadata, CapabilityReference capability, String rationale) implements KernelCommand {}
+
+    /** Puts a suspended version back into selection while its certificate holds -- a rollback's step. */
+    public record Resume(CommandMetadata metadata, CapabilityReference capability, String rationale) implements KernelCommand {}
 }

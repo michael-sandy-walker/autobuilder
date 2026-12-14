@@ -63,6 +63,19 @@ class CapabilityControllerTest {
     }
 
     @Test
+    void theOperatorsDecisionsSayWhatHappenedOrWhyNot() throws IOException {
+        when(capabilities.promote(reference, "ready")).thenReturn(Optional.empty());
+        when(capabilities.rollBackTo(reference, "back")).thenReturn(Optional.of("not possible while the version is REVOKED"));
+
+        assertThat(controller.promote("fixture:ledger-writer@1", "ready").getBody())
+                .containsEntry("ok", true).containsEntry("message", "promoted fixture:ledger-writer@1");
+        var refused = controller.rollBack("fixture:ledger-writer@1", "back");
+        assertThat(refused.getStatusCode().value()).isEqualTo(400);
+        assertThat(refused.getBody()).containsEntry("refusedBecause", "not possible while the version is REVOKED");
+        assertThat(controller.withdraw("nonsense", "x").getStatusCode().value()).isEqualTo(400);
+    }
+
+    @Test
     void aCertificationIsStartedOncePerCapabilityAtATime() {
         when(certifier.start(reference, 5)).thenReturn(true, false);
 

@@ -106,10 +106,13 @@ Neo4j and GoalStack receive the committed goal status and are repaired from the 
 The adaptive engine invokes the agents through `AgentCapability`. When the strategy selects evolution,
 `JournalCandidateCapabilities` can invoke an installed `CandidateCapability` instead of the legacy language
 model provider. A compatible version must be registered, independently certified and separately promoted.
-The host sets `autobuilder.kernel.capability-execution.writable-paths` by `namespace:name@version` and provisions
-the actors specified under `autobuilder.kernel.capability-execution.governance`. A trusted host adapter submits
-governance commands with the authenticated actor. Certification binds the descriptor and installed class bytes
-to the stored report. A candidate carries the executor, goal and attempt recorded by the journal, and follows
+The host sets `autobuilder.kernel.capability-execution.writable-paths` by `namespace:name@version`. Each
+governance decision is taken by an actor of its own role, granted for that version only: the proposer registers,
+the certifier certifies (T4-MO), and the operator promotes, withdraws, revokes and rolls back through the
+endpoints below. The kernel refuses a promotion or rollback by the version's proposer or certifier. One version of
+a capability is selectable at a time: promoting or resuming one suspends the others that were active; a suspended
+version can be resumed while its certificate holds, a revoked one cannot. Certification binds the descriptor and
+installed implementation bytes to the stored report. A candidate carries the executor, goal and attempt recorded by the journal, and follows
 the usual staging, evaluation and fenced publication path. The current provider contract runs installed Java
 code in-process. The kernel checks the candidate's write scope and deadline when it admits the proposal.
 
@@ -678,6 +681,9 @@ accept the provider's answers at least as often as it accepted the built-in's on
 verdict, not the final one, which also weighed run state a replay lacks). Passing, it submits the certificate
 itself with the report as evidence; otherwise the refusal and its report are recorded. Promotion stays the
 operator's.
+`POST /autobuilder/capabilities/promotions`, `/withdrawals`, `/revocations` and `/rollbacks`, each with
+`capability=<namespace:name@version>&reason=<why>`, are the operator's decisions; a refusal names why (no valid
+certificate, not possible in the version's status, not the operator's to decide).
 
 `GET /autobuilder/live` (`BehaviourLogger.live()`): the session's counts (cycles, merges, rejections, refused closures), the current subgoal, the latest 50 notable events newest first, and the closure refusal that recurred most -- relayed as `/home/run/live`; `GET /autobuilder/live/events?before=<instant>` (`BehaviourHistory`) reads older ones back from the run's `logs/behaviour.ndjson`, worded by the same `BehaviourLogger.row`, relayed as `/home/run/live/events`.
 `HomeController` (home context only): `GET /` (redirects to `home.html`), `GET /home/state`, `GET /home/projects`,

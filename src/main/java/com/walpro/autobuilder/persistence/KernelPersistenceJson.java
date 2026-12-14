@@ -110,6 +110,8 @@ public final class KernelPersistenceJson {
             @JsonSubTypes.Type(value = CapabilityCertified.class, name = "CapabilityCertified"),
             @JsonSubTypes.Type(value = CapabilityPromoted.class, name = "CapabilityPromoted"),
             @JsonSubTypes.Type(value = CapabilityRevoked.class, name = "CapabilityRevoked"),
+            @JsonSubTypes.Type(value = com.walpro.autobuilder.kernel.event.capability.CapabilitySuspended.class, name = "CapabilitySuspended"),
+            @JsonSubTypes.Type(value = com.walpro.autobuilder.kernel.event.capability.CapabilityResumed.class, name = "CapabilityResumed"),
             @JsonSubTypes.Type(value = ExecutionRequested.class, name = "ExecutionRequested"),
             @JsonSubTypes.Type(value = ExecutionStarted.class, name = "ExecutionStarted"),
             @JsonSubTypes.Type(value = ExecutionCompleted.class, name = "ExecutionCompleted"),

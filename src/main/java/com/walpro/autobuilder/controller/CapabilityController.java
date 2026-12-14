@@ -107,6 +107,52 @@ public class CapabilityController {
                 "certifying " + capability + "; GET /autobuilder/capabilities shows the report when it ends"));
     }
 
+    /** The operator promotes a certified version: it becomes the one selected, any other active version steps aside. */
+    @PostMapping("/promotions")
+    public ResponseEntity<Map<String, Object>> promote(@RequestParam String capability, @RequestParam String reason) {
+        return decided(capability, reference -> capabilities.promote(reference, reason), "promoted");
+    }
+
+    /** The operator withdraws the selected version, reversibly. */
+    @PostMapping("/withdrawals")
+    public ResponseEntity<Map<String, Object>> withdraw(@RequestParam String capability, @RequestParam String reason) {
+        return decided(capability, reference -> capabilities.withdraw(reference, reason), "withdrawn");
+    }
+
+    /** The operator revokes a version for good. */
+    @PostMapping("/revocations")
+    public ResponseEntity<Map<String, Object>> revoke(@RequestParam String capability, @RequestParam String reason) {
+        return decided(capability, reference -> capabilities.revoke(reference, reason), "revoked");
+    }
+
+    /** The operator rolls back to an earlier version that is withdrawn or superseded and still certified. */
+    @PostMapping("/rollbacks")
+    public ResponseEntity<Map<String, Object>> rollBack(@RequestParam String capability, @RequestParam String reason) {
+        return decided(capability, reference -> capabilities.rollBackTo(reference, reason), "rolled back to");
+    }
+
+    private interface Decision {
+        java.util.Optional<String> take(CapabilityReference reference) throws IOException;
+    }
+
+    private ResponseEntity<Map<String, Object>> decided(String capability, Decision decision, String done) {
+        var reference = parse(capability);
+        if (reference == null) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message",
+                    "name a capability as namespace:name@version"));
+        }
+        try {
+            var refused = decision.take(reference);
+            if (refused.isPresent()) {
+                return ResponseEntity.badRequest().body(Map.of("ok", false, "capability", capability,
+                        "refusedBecause", refused.get()));
+            }
+            return ResponseEntity.ok(Map.of("ok", true, "capability", capability, "message", done + " " + capability));
+        } catch (IOException e) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
+        }
+    }
+
     static CapabilityReference parse(String capability) {
         if (capability == null) return null;
         int colon = capability.indexOf(':');

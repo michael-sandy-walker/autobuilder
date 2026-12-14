@@ -63,6 +63,12 @@ class CapabilityLifecycleCommandsTest {
     private final CapabilityDescriptor descriptor = new CapabilityDescriptor(reference, "Write entries",
             Set.of(new CapabilityType("test", "write", 1)), Set.of(), Set.of(new CapabilityContract(contract, contract)),
             Set.of(CandidateWrite.ARTIFACT_WRITE));
+    /** T4-MO: a second version of the same capability. */
+    private final CapabilityReference second = new CapabilityReference(
+            new CapabilityId("test", "writer"), new CapabilityVersion("2"));
+    private final CapabilityDescriptor secondDescriptor = new CapabilityDescriptor(second, "Write entries, again",
+            Set.of(new CapabilityType("test", "write", 1)), Set.of(), Set.of(new CapabilityContract(contract, contract)),
+            Set.of(CandidateWrite.ARTIFACT_WRITE));
 
     @Test
     void promotionRequiresIndependentChecksAndReplaysExpirationAndRevocation() {
@@ -93,6 +99,50 @@ class CapabilityLifecycleCommandsTest {
                 .isInstanceOf(SubmissionResult.Committed.class);
         assertThat(kernel().snapshot().capabilities().get(reference).status()).isEqualTo(CapabilityStatus.REVOKED);
         assertThat(certify(replayed, certifier, digest)).isInstanceOf(SubmissionResult.Denied.class);
+    }
+
+    @Test
+    void aNewVersionNeedsItsOwnCertificateAndPromotionAndSupersedesTheActiveOneUntilRolledBack() {
+        var kernel = kernel();
+        var later = new ArtifactReference(ArtifactId.random(), new ArtifactVersion("2"));
+        var laterDigest = new ContentDigest("sha256", "c".repeat(64));
+        submit(kernel, developer, metadata -> new Register(metadata, descriptor, implementation, digest));
+        certify(kernel, certifier, digest);
+        var first = kernel.snapshot().capabilities().get(reference).certification().orElseThrow().certificationId();
+        assertThat(submit(kernel, operator, metadata -> new Promote(metadata, reference, first, "version 1")))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(submit(kernel, developer, metadata -> new Register(metadata, secondDescriptor, later, laterDigest)))
+                .isInstanceOf(SubmissionResult.Committed.class);
+
+        // Version 1's certificate and promotion are not version 2's.
+        assertThat(submit(kernel, operator, metadata -> new Promote(metadata, second, first, "carry it over")))
+                .isInstanceOf(SubmissionResult.Denied.class);
+        assertThat(certify(kernel, certifier, laterDigest, second, secondDescriptor, later)).isInstanceOf(SubmissionResult.Committed.class);
+        var secondCertificate = kernel.snapshot().capabilities().get(second).certification().orElseThrow().certificationId();
+        assertThat(submit(kernel, operator, metadata -> new Promote(metadata, second, secondCertificate, "version 2")))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(kernel.snapshot().capabilities().get(reference).status()).as("superseded").isEqualTo(CapabilityStatus.SUSPENDED);
+        assertThat(kernel.snapshot().capabilities().get(reference).eligibleAt(now)).isFalse();
+        assertThat(kernel.snapshot().capabilities().get(second).eligibleAt(now)).isTrue();
+
+        // A rollback: the earlier version resumes -- by an independent actor, while its certificate holds.
+        assertThat(submit(kernel, certifier, metadata -> new Resume(metadata, reference, "roll back")))
+                .isInstanceOf(SubmissionResult.Denied.class);
+        assertThat(submit(kernel, developer, metadata -> new Resume(metadata, reference, "roll back")))
+                .isInstanceOf(SubmissionResult.Denied.class);
+        assertThat(submitAt(kernel, operator, now.plusSeconds(90), metadata -> new Resume(metadata, reference, "roll back")))
+                .as("its certificate has expired").isInstanceOf(SubmissionResult.Denied.class);
+        assertThat(submit(kernel, operator, metadata -> new Resume(metadata, reference, "roll back")))
+                .isInstanceOf(SubmissionResult.Committed.class);
+
+        var replayed = kernel();
+        assertThat(replayed.snapshot().capabilities().get(reference).status()).isEqualTo(CapabilityStatus.ACTIVE);
+        assertThat(replayed.snapshot().capabilities().get(second).status()).isEqualTo(CapabilityStatus.SUSPENDED);
+        assertThat(submit(replayed, operator, metadata -> new Suspend(metadata, reference, "withdraw")))
+                .isInstanceOf(SubmissionResult.Committed.class);
+        assertThat(submit(replayed, operator, metadata -> new Suspend(metadata, reference, "again")))
+                .as("only an active version is suspended").isInstanceOf(SubmissionResult.Denied.class);
+        assertThat(kernel().snapshot().capabilities().values()).noneMatch(registered -> registered.eligibleAt(now));
     }
 
     @Test
@@ -189,6 +239,12 @@ class CapabilityLifecycleCommandsTest {
     }
 
     private SubmissionResult certify(KernelSubmissionService kernel, ActorId actor, ContentDigest checked) {
+        return certify(kernel, actor, checked, reference, descriptor, implementation);
+    }
+
+    private SubmissionResult certify(KernelSubmissionService kernel, ActorId actor, ContentDigest checked,
+                                     CapabilityReference reference, CapabilityDescriptor descriptor,
+                                     ArtifactReference implementation) {
         var content = new FileContentStore(directory.resolve("content")).store(
                 new ByteArrayInputStream("independent test report".getBytes(StandardCharsets.UTF_8)), "text/plain");
         var report = new Evidence(EvidenceId.random(), CapabilityCommandHandlers.CERTIFICATION_REPORT,
@@ -200,7 +256,8 @@ class CapabilityLifecycleCommandsTest {
 
     private KernelSubmissionService kernel() {
         var grants = new HashMap<GrantId, AuthorityGrant>();
-        var scope = new ResourceScope(Set.of(CapabilityCommandHandlers.resource(reference)));
+        var scope = new ResourceScope(Set.of(CapabilityCommandHandlers.resource(reference),
+                CapabilityCommandHandlers.resource(second)));
         for (var actor : List.of(developer, certifier, operator)) {
             for (var permission : List.of(CapabilityCommandHandlers.REGISTER, CapabilityCommandHandlers.CERTIFY,
                     CapabilityCommandHandlers.PROMOTE, CapabilityCommandHandlers.REVOKE)) {

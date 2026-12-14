@@ -69,7 +69,7 @@ False completions and diagnosis lenses:
 - `project_grounding_night_insight.md`: prefer belief-to-verification moves. (reviewed 2026-07-09)
 - `project_agent_diagnosis_not_shared.md`: T4-BX relays evaluator rejection reasons verbatim. (reviewed 2026-07-09)
 - `project_delete_debt_pattern.md`: delete work filed as T5 follow-up never reaches the top. (reviewed 2026-07-09)
-- `project_local_first_constraint.md`: local execution is HARD; no hosted-model upgrade. (reviewed 2026-07-09)
+- `project_local_first_constraint.md`: local execution is HARD; no hosted-model upgrade; one model fits the GPU -- no per-role model switching, per-request options (reasoning) reload nothing (2026-12-14). (reviewed 2026-12-14)
 - `project_meta_concrete_target_hint_idea.md`: historical; only if reviving a non-LLM concrete-target hint. (reviewed 2026-07-09)
 Operations:
 - `project_run_lifecycle_runbook.md`: start/stop/monitor runs, watcher traps, `early_stop.sh`, `bundle.py`, versioned toy cases; another agent may run in parallel; preflight posts an adopted seed itself (T6-W). (reviewed 2026-11-27)

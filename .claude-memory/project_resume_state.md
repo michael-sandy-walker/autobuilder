@@ -11,7 +11,13 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, late night) -- T4-MO SLICE 3: OPERATOR DECISIONS -- START HERE
+## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, end) -- T4-MO SLICE 4 DECIDED IN PART; ONE FORK OPEN -- START HERE
+
+- **Branch `kernel-model`.** Code head `8b76d885` (notes after it). Suite 5,012 / 0 / 32. No run live; Neo4j up; tree clean after the notes commit.
+- **T4-MO `[~]`:** slices 1-3 done. Slice 4 decided (ticket entry of 12-14 "slice 4 -- decisions and an open fork"): second provider = `qwen3.8` with reasoning `medium` (not a second model: one model fits the GPU), with an on/off flag; a whole-project write scope for it; "whole project" split from "is the built-in".
+- **FIRST THING NEXT SESSION:** ask the user the open fork -- option 1 (recommended): an installed in-app provider wrapping `BuiltInEvolution`, governed like a jar, behind the flag; option 2: a jar with its own copy of prompts and parser. Then build slice 4.
+
+## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, late night) -- T4-MO SLICE 3: OPERATOR DECISIONS
 
 - **Branch `kernel-model`.** Code head `8b76d885`. Suite 5,012 / 0 / 32. No run live; Neo4j up.
 - **T4-MO `[~]`:** slices 1-3 done -- propose (jar + provenance), certify (evaluator bar), promote / withdraw / revoke / roll back (operator actor; one active version per capability; Suspend/Resume kernel commands). Driver `scripts/kernel_capability_proposal.py` covers all three in the packaged app.

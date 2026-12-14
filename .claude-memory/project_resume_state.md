@@ -11,7 +11,13 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-14 (Opus 5.5, session of 2026-12-13/14) -- T4-KO SLICE 2: RESTORE THROUGH THE JOURNAL, FIELD + DRIVER CHECKED -- START HERE
+## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, end) -- T4-KO CLOSED -- START HERE
+
+- **Branch `kernel-model`.** Head `f6312a50`. Suite 4,995 / 0 / 32. No run live; Neo4j up.
+- **T4-KO CLOSED** (user: "Yes, please"): Neo4j projection checked (field graph 20/20, tombstone present); automatic rewind shown by `JournaledAutomaticRewindTest` -- two probe runs with short grind windows (`2026-12-14_11-59-08`, `12-14-23`, both 23/23) never ground. Detail and DoD reading on the ticket.
+- **NEXT:** the next queue item from `scripts/next_work.py` (T4-MO, T4-MP on the T4-M line). Open off the main line: T2-FU, T5-CB.
+
+## 2026-12-14 (Opus 5.5, session of 2026-12-13/14) -- T4-KO SLICE 2: RESTORE THROUGH THE JOURNAL, FIELD + DRIVER CHECKED
 
 - **Branch `kernel-model`.** Code head `ef388d3f` (evidence `31e7e475`). Suite 4,994 / 0 / 32. No run live; Neo4j up.
 - **T4-KO `[~]`:** slice 2 built at the user's word ("Yes, go on with that"), with the user's two decisions recorded on the ticket (rewound-out goals retired as SUBSUMED; goals fulfilled then stay open). Field run `2026-12-14_11-08-13` GOAL_FULFILLED 23/23 with an operator rewind performed at a cycle boundary mid-run; driver `scripts/kernel_checkpoint_restore.py` passed (operator rewind, foreign point refused, interrupted restore finished after restart).

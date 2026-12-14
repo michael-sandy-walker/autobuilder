@@ -671,10 +671,13 @@ come after it.
 It checks the jar against its registration and the candidate contract, then replays the newest recorded tasks
 (`CandidateTasks`: each request the loop made, kept under `meta/capability-tasks/` with the journal revision whose
 files it saw) that carry the built-in's evaluation, each in a scratch copy: an answer must stay inside the
-configured write scope, an answer that changes nothing does not count, no call may fail or time out, and built
-with the configured command the answers must compile at least as often as the built-in's did. Passing, it submits
-the certificate itself with the report as evidence; otherwise the refusal and its report are recorded. Promotion
-stays the operator's.
+configured write scope, an answer that changes nothing does not count, and no call may fail or time out. An answer
+that compiles with the configured command goes to the loop's evaluator (`EvaluationHost`, with the diff the loop's
+`ProjectDiffService` takes between scratch trees under `meta/capability-certification/`), and the evaluator must
+accept the provider's answers at least as often as it accepted the built-in's on the same tasks (its recorded
+verdict, not the final one, which also weighed run state a replay lacks). Passing, it submits the certificate
+itself with the report as evidence; otherwise the refusal and its report are recorded. Promotion stays the
+operator's.
 
 `GET /autobuilder/live` (`BehaviourLogger.live()`): the session's counts (cycles, merges, rejections, refused closures), the current subgoal, the latest 50 notable events newest first, and the closure refusal that recurred most -- relayed as `/home/run/live`; `GET /autobuilder/live/events?before=<instant>` (`BehaviourHistory`) reads older ones back from the run's `logs/behaviour.ndjson`, worded by the same `BehaviourLogger.row`, relayed as `/home/run/live/events`.
 `HomeController` (home context only): `GET /` (redirects to `home.html`), `GET /home/state`, `GET /home/projects`,

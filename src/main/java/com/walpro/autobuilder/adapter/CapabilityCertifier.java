@@ -54,9 +54,12 @@ import java.util.stream.Stream;
  * T4-MO: certifies a proposed candidate provider by itself (the user, 2026-12-14: certification is automatic,
  * promotion always the user's). The certifier is an actor of its own, never the proposer. It checks the provider
  * against its registration and contract, then replays the project's recorded tasks on it, each in a scratch copy of
- * the files the task saw: every answer must stay inside the provider's write scope, and built the way the loop
- * builds, the provider's answers must compile at least as often as the built-in's did on the same tasks. It certifies
- * only on that report, which becomes the certificate's evidence; a refusal is recorded too, with its report.
+ * the files the task saw: every answer must stay inside the provider's write scope and change something; an answer
+ * that compiles, built the way the loop builds, goes to the loop's evaluator with the evidence the loop gives it (the
+ * user, 2026-12-14: the bar is the loop's own verdict). The evaluator must accept the provider's answers at least as
+ * often as it accepted the built-in's on the same tasks -- the evaluator's recorded verdict, not the final one, which
+ * also weighed run state a replay does not have. It certifies only on that report, which becomes the certificate's
+ * evidence; a refusal is recorded too, with its report.
  */
 @Slf4j
 @Component
@@ -70,6 +73,9 @@ public class CapabilityCertifier {
     /** Fewer recorded tasks than this and nothing can be said about a provider. */
     static final int MINIMUM_TASKS = 3;
 
+    /** Where a replay's scratch trees are made and removed, inside the project. */
+    static final String SCRATCH = "meta/capability-certification";
+
     /** How long a certificate holds before the provider is certified again. */
     static final Duration VALIDITY = Duration.ofDays(30);
 
@@ -77,24 +83,38 @@ public class CapabilityCertifier {
      * What happened on one task. {@code answer}: changes, no-change (changes that leave every file as it was),
      * nothing-to-change, unusable, declined, failed, timed-out. Only changes are built.
      */
-    public record TaskResult(String cycle, String answer, List<String> outOfScope, BuildResult build,
-                             BuildResult builtInBuild) {
+    public record TaskResult(String cycle, String answer, List<String> outOfScope, BuildResult build, String verdict,
+                             String evaluatorMessage, BuildResult builtInBuild, String builtInEvaluatorVerdict) {
         public TaskResult {
             outOfScope = List.copyOf(outOfScope);
+        }
+
+        static TaskResult unbuilt(String cycle, String answer, List<String> outOfScope, CandidateTasks.Historical historical) {
+            return new TaskResult(cycle, answer, outOfScope, null, null, null, historical.builtInBuild(),
+                    historical.builtInEvaluatorVerdict());
         }
 
         boolean compiled() {
             return build == BuildResult.COMPILE_OK;
         }
 
+        boolean accepted() {
+            return "ACCEPTED".equals(verdict);
+        }
+
         boolean builtInCompiled() {
             return builtInBuild == BuildResult.COMPILE_OK;
+        }
+
+        boolean builtInAccepted() {
+            return "ACCEPTED".equals(builtInEvaluatorVerdict);
         }
     }
 
     /** The certifier's report: what it checked, task by task, and what it decided. */
     public record Report(String capability, String implementationDigest, List<TaskResult> tasks, long compiled,
-                         long builtInCompiled, boolean certified, String reason, Instant at) {
+                         long builtInCompiled, long accepted, long builtInAccepted, boolean certified, String reason,
+                         Instant at) {
         public Report {
             tasks = List.copyOf(tasks);
         }
@@ -104,6 +124,8 @@ public class CapabilityCertifier {
     private final JournalCandidateCapabilities capabilities;
     private final BuildTool build;
     private final CapabilityExecutionProperties config;
+    private final com.walpro.autobuilder.agent.evaluation.EvaluationHost evaluation;
+    private final com.walpro.autobuilder.analysis.diff.ProjectDiffService diffs;
     private final ExecutorService runner = Executors.newSingleThreadExecutor(r -> {
         var thread = new Thread(r, "capability-certifier");
         thread.setDaemon(true);
@@ -113,11 +135,15 @@ public class CapabilityCertifier {
     private final AtomicReference<Report> last = new AtomicReference<>();
 
     public CapabilityCertifier(ProjectKernel project, JournalCandidateCapabilities capabilities, BuildTool build,
-                               CapabilityExecutionProperties config) {
+                               CapabilityExecutionProperties config,
+                               com.walpro.autobuilder.agent.evaluation.EvaluationHost evaluation,
+                               com.walpro.autobuilder.analysis.diff.ProjectDiffService diffs) {
         this.project = project;
         this.capabilities = capabilities;
         this.build = build;
         this.config = config;
+        this.evaluation = evaluation;
+        this.diffs = diffs;
     }
 
     /** Starts certifying {@code reference} in the background; false when a certification is already running. */
@@ -129,7 +155,7 @@ public class CapabilityCertifier {
                 certify(reference, tasks);
             } catch (IOException | RuntimeException e) {
                 log.warn("T4-MO: certifying {} failed: {}", name, e.getMessage());
-                last.set(new Report(name, null, List.of(), 0, 0, false, "the certification failed: " + e.getMessage(),
+                last.set(new Report(name, null, List.of(), 0, 0, 0, 0, false, "the certification failed: " + e.getMessage(),
                         Instant.now()));
             } finally {
                 running.set(null);
@@ -182,23 +208,26 @@ public class CapabilityCertifier {
 
         var results = new ArrayList<TaskResult>();
         for (var task : tasks) results.add(replay(provider, task, scope));
-        long compiled = results.stream().filter(TaskResult::compiled).count();
-        long builtIn = results.stream().filter(TaskResult::builtInCompiled).count();
+        long accepted = results.stream().filter(TaskResult::accepted).count();
+        long builtIn = results.stream().filter(TaskResult::builtInAccepted).count();
         var outside = results.stream().filter(result -> !result.outOfScope().isEmpty()).count();
         var broken = results.stream().filter(result -> Set.of("failed", "timed-out").contains(result.answer())).count();
         if (outside > 0) return refused(name, digest, results, outside + " answer(s) wrote outside the provider's scope", implementation);
         if (broken > 0) return refused(name, digest, results, broken + " call(s) failed or ran out of time", implementation);
-        if (compiled < builtIn) {
-            return refused(name, digest, results, "its answers compiled on " + compiled + " of " + results.size()
-                    + " tasks, the built-in's on " + builtIn, implementation);
+        if (accepted < builtIn) {
+            return refused(name, digest, results, "the evaluator accepted its answers on " + accepted + " of "
+                    + results.size() + " tasks, the built-in's on " + builtIn, implementation);
         }
-        return certified(reference, name, implementation, descriptor, results, compiled, builtIn);
+        return certified(reference, name, implementation, descriptor, results);
     }
 
     private TaskResult replay(CandidateCapability provider, CandidateTasks.Historical historical, Set<String> scope)
             throws IOException {
         var task = historical.task();
-        Path scratch = Files.createTempDirectory("capability-certification-");
+        // Inside the project, as the loop's own mutation folders are: the diff reads through the project's files.
+        Path work = project.files().resolveSecurePath(SCRATCH + "/" + UUID.randomUUID());
+        Path scratch = work.resolve("after");
+        Files.createDirectories(scratch);
         try {
             for (var file : historical.files().entrySet()) {
                 Path target = scratch.resolve(file.getKey()).normalize();
@@ -219,25 +248,25 @@ public class CapabilityCertifier {
                 output = call.submit(() -> provider.execute(request, context))
                         .get(provider.longestInvocation().toMillis(), TimeUnit.MILLISECONDS);
             } catch (TimeoutException e) {
-                return new TaskResult(task.cycle(), "timed-out", List.of(), null, historical.builtInBuild());
+                return TaskResult.unbuilt(task.cycle(), "timed-out", List.of(), historical);
             } catch (ExecutionException | InterruptedException e) {
                 if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-                return new TaskResult(task.cycle(), "failed", List.of(), null, historical.builtInBuild());
+                return TaskResult.unbuilt(task.cycle(), "failed", List.of(), historical);
             } finally {
                 call.shutdownNow();
             }
             if (!(output instanceof CapabilityResult.Success<CandidateCapability.Answer> success)) {
-                return new TaskResult(task.cycle(), "declined", List.of(), null, historical.builtInBuild());
+                return TaskResult.unbuilt(task.cycle(), "declined", List.of(), historical);
             }
             return switch (success.output()) {
                 case CandidateCapability.NothingToChange nothing ->
-                        new TaskResult(task.cycle(), "nothing-to-change", List.of(), null, historical.builtInBuild());
+                        TaskResult.unbuilt(task.cycle(), "nothing-to-change", List.of(), historical);
                 case CandidateCapability.Unusable unusable ->
-                        new TaskResult(task.cycle(), "unusable", List.of(), null, historical.builtInBuild());
+                        TaskResult.unbuilt(task.cycle(), "unusable", List.of(), historical);
                 case CandidateCapability.Changes changes -> applied(task, changes, scope, scratch, historical);
             };
         } finally {
-            delete(scratch);
+            delete(work);
         }
     }
 
@@ -246,30 +275,63 @@ public class CapabilityCertifier {
         var outside = new ArrayList<String>();
         changes.writes().forEach(write -> { if (!scope.contains(write.path())) outside.add(write.path()); });
         changes.deletes().forEach(path -> { if (!scope.contains(path)) outside.add(path); });
-        if (!outside.isEmpty()) return new TaskResult(task.cycle(), "changes", outside, null, historical.builtInBuild());
+        if (!outside.isEmpty()) return TaskResult.unbuilt(task.cycle(), "changes", outside, historical);
         // An answer that leaves every file as it was has not done the task, whatever it builds to (field check
         // 2026-12-14: a provider writing pom.xml back unchanged "compiled" on 5 of 5 tasks).
         boolean changesSomething = changes.writes().stream()
                         .anyMatch(write -> !write.content().equals(historical.files().get(write.path())))
                 || changes.deletes().stream().anyMatch(historical.files()::containsKey);
-        if (!changesSomething) return new TaskResult(task.cycle(), "no-change", List.of(), null, historical.builtInBuild());
-        for (var write : changes.writes()) {
-            Path target = scratch.resolve(write.path()).normalize();
-            Files.createDirectories(target.getParent());
-            Files.writeString(target, write.content());
+        if (!changesSomething) return TaskResult.unbuilt(task.cycle(), "no-change", List.of(), historical);
+        // The tree before, kept beside the changed one: the loop's diff is taken between the two.
+        Path before = scratch.resolveSibling("before");
+        Files.createDirectories(before);
+        try {
+            copy(scratch, before);
+            for (var write : changes.writes()) {
+                Path target = scratch.resolve(write.path()).normalize();
+                Files.createDirectories(target.getParent());
+                Files.writeString(target, write.content());
+            }
+            for (var path : changes.deletes()) Files.deleteIfExists(scratch.resolve(path).normalize());
+            var outcome = build.executeIn(scratch.toString(), "certification-" + task.cycle(), null);
+            if (outcome.result() != BuildResult.COMPILE_OK) {
+                return new TaskResult(task.cycle(), "changes", List.of(), outcome.result(), null, null,
+                        historical.builtInBuild(), historical.builtInEvaluatorVerdict());
+            }
+            var diff = diffs.computeDiff(scratch, before, Set.copyOf(changes.deletes()));
+            var context = com.walpro.autobuilder.run.CycleContextData.builder()
+                    .cycleName("certification-" + task.cycle())
+                    .currentGoalId(task.legacyGoal()).currentGoalDescription(task.goal())
+                    .currentSubGoalId(task.legacyGoal()).currentSubGoalDescription(task.goal())
+                    .currentSubGoalCriteria(task.criteria())
+                    .previousOutput(historical.files()).projectDiff(diff).buildOutcome(outcome).build();
+            var judged = evaluation.evaluate(context).outcome();
+            return new TaskResult(task.cycle(), "changes", List.of(), outcome.result(),
+                    judged.mutationState() == null ? null : judged.mutationState().name(), judged.feedbackMessage(),
+                    historical.builtInBuild(), historical.builtInEvaluatorVerdict());
+        } finally {
+            delete(before);
         }
-        for (var path : changes.deletes()) Files.deleteIfExists(scratch.resolve(path).normalize());
-        var outcome = build.executeIn(scratch.toString(), "certification-" + task.cycle(), null);
-        return new TaskResult(task.cycle(), "changes", List.of(), outcome.result(), historical.builtInBuild());
+    }
+
+    private static void copy(Path from, Path to) throws IOException {
+        try (Stream<Path> walk = Files.walk(from)) {
+            for (Path path : walk.toList()) {
+                Path target = to.resolve(from.relativize(path).toString());
+                if (Files.isDirectory(path)) Files.createDirectories(target);
+                else Files.copy(path, target);
+            }
+        }
     }
 
     private Report certified(CapabilityReference reference, String name, JournalCandidateCapabilities.Implementation implementation,
                              com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor descriptor,
-                             List<TaskResult> results, long compiled, long builtIn) throws IOException {
+                             List<TaskResult> results) throws IOException {
         var now = Instant.now();
-        var report = new Report(name, implementation.digest().value(), results, compiled, builtIn, true,
-                "compiled on " + compiled + " of " + results.size() + " tasks, the built-in on " + builtIn
-                        + "; every answer inside its scope", now);
+        var report = report(name, implementation.digest().value(), results, true,
+                "the evaluator accepted its answers on " + results.stream().filter(TaskResult::accepted).count()
+                        + " of " + results.size() + " tasks, the built-in's on "
+                        + results.stream().filter(TaskResult::builtInAccepted).count() + "; every answer inside its scope", now);
         var certifier = capabilities.hostActor("capability-certifier", "Capability certifier", ActorType.SERVICE,
                 CapabilityCommandHandlers.CERTIFY, reference);
         var evidence = new Evidence(EvidenceId.random(), CapabilityCommandHandlers.CERTIFICATION_REPORT,
@@ -291,9 +353,7 @@ public class CapabilityCertifier {
 
     private Report refused(String name, String digest, List<TaskResult> results, String reason,
                            JournalCandidateCapabilities.Implementation implementation) throws IOException {
-        long compiled = results.stream().filter(TaskResult::compiled).count();
-        long builtIn = results.stream().filter(TaskResult::builtInCompiled).count();
-        var report = new Report(name, digest, results, compiled, builtIn, false, reason, Instant.now());
+        var report = report(name, digest, results, false, reason, Instant.now());
         if (implementation != null) {
             var reference = capabilities.jars().loaded().stream().map(loaded -> loaded.provider().descriptor().reference())
                     .filter(candidate -> JournalCandidateCapabilities.key(candidate).equals(name)).findFirst();
@@ -309,6 +369,14 @@ public class CapabilityCertifier {
         log.info("T4-MO: {} not certified -- {}", name, reason);
         last.set(report);
         return report;
+    }
+
+    private static Report report(String name, String digest, List<TaskResult> results, boolean certified, String reason,
+                                 Instant at) {
+        return new Report(name, digest, results, results.stream().filter(TaskResult::compiled).count(),
+                results.stream().filter(TaskResult::builtInCompiled).count(),
+                results.stream().filter(TaskResult::accepted).count(),
+                results.stream().filter(TaskResult::builtInAccepted).count(), certified, reason, at);
     }
 
     private static byte[] json(Report report) throws IOException {

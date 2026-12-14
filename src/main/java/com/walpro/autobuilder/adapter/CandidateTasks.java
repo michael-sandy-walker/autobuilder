@@ -42,8 +42,12 @@ public class CandidateTasks {
         }
     }
 
-    /** A task with the project's files at its revision and the built-in's outcome on it. */
-    public record Historical(Task task, Map<String, String> files, BuildResult builtInBuild, String builtInVerdict) {}
+    /**
+     * A task with the project's files at its revision and the built-in's outcome on it: its build, the evaluator's
+     * verdict on its answer, and the final verdict after the host's own checks.
+     */
+    public record Historical(Task task, Map<String, String> files, BuildResult builtInBuild, String builtInEvaluatorVerdict,
+                             String builtInVerdict) {}
 
     private final FileService files;
     private final ProjectKernel project;
@@ -77,7 +81,8 @@ public class CandidateTasks {
             if (evaluation == null) continue;
             try {
                 var view = project.viewAt(task.journalRevision());
-                out.add(new Historical(task, project.publishedFileContents(view), evaluation.build(), evaluation.verdict()));
+                out.add(new Historical(task, project.publishedFileContents(view), evaluation.build(),
+                        evaluation.evaluatorVerdict(), evaluation.verdict()));
             } catch (IOException e) {
                 log.debug("T4-MO: task {} left out: {}", task.cycle(), e.getMessage());
             }
@@ -104,7 +109,7 @@ public class CandidateTasks {
         return tasks;
     }
 
-    private record Evaluation(BuildResult build, String verdict) {}
+    private record Evaluation(BuildResult build, String evaluatorVerdict, String verdict) {}
 
     /** The evaluation the journal recorded for each cycle's candidate, by cycle. */
     private Map<String, Evaluation> builtInEvaluations() throws IOException {
@@ -127,6 +132,8 @@ public class CandidateTasks {
                 var evaluation = mapper.readValue(bytes.readAllBytes(), EvaluationRecorder.Observation.class);
                 out.putIfAbsent(observed.legacyCycle(), new Evaluation(
                         evaluation.build() == null ? null : evaluation.build().result(),
+                        Optional.ofNullable(evaluation.modelOutcome()).map(model -> model.mutationState())
+                                .map(Enum::name).orElse(null),
                         Optional.ofNullable(evaluation.verdict()).map(Enum::name).orElse(null)));
             }
         }

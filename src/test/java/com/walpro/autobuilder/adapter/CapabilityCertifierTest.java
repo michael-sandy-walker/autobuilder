@@ -44,6 +44,9 @@ class CapabilityCertifierTest {
     private CapabilityExecutionProperties config;
     private final List<String> built = new ArrayList<>();
     private BuildResult builds = BuildResult.COMPILE_OK;
+    private com.walpro.autobuilder.capability.api.EvaluationCapability.Acceptance judged =
+            com.walpro.autobuilder.capability.api.EvaluationCapability.Acceptance.ACCEPTED;
+    private final List<String> shown = new ArrayList<>();
 
     @BeforeEach
     void setUp() throws IOException {
@@ -93,7 +96,30 @@ class CapabilityCertifierTest {
                 return new BuildOutcome(builds, "", 1, "compile", cycleId);
             }
         };
-        return new CapabilityCertifier(journal.kernel(), capabilities, tool, config);
+        var evaluator = new com.walpro.autobuilder.capability.api.EvaluationCapability() {
+            public com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor descriptor() {
+                return new com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor(new CapabilityReference(
+                        new com.walpro.autobuilder.kernel.domain.capability.CapabilityId("test", "evaluator"),
+                        new com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion("1")), "Stand-in evaluator",
+                        Set.of(new com.walpro.autobuilder.kernel.domain.capability.CapabilityType("autobuilder", "evaluation", 1)),
+                        Set.of(), Set.of(CONTRACT), Set.of());
+            }
+
+            public com.walpro.autobuilder.kernel.domain.capability.CapabilityResult<Answer> execute(
+                    Request request, com.walpro.autobuilder.capability.api.ExecutionContext context) {
+                shown.add(com.walpro.autobuilder.agent.evaluation.EvaluationHost.prompt(request.evidence()));
+                return new com.walpro.autobuilder.kernel.domain.capability.CapabilityResult.Success<>(new Assessment(0.9, judged,
+                        Progress.PROGRESSING, "judged", null, List.of(), null), List.of(), Map.of());
+            }
+        };
+        var diffConfig = new com.walpro.autobuilder.settings.DiffConfigProperties();
+        diffConfig.setExcludeFolders(List.of("target"));
+        diffConfig.setExcludeFiles(List.of());
+        var diffs = new com.walpro.autobuilder.analysis.diff.ProjectDiffService(files,
+                new com.walpro.autobuilder.analysis.diff.DiffService(files, diffConfig));
+        var host = new com.walpro.autobuilder.agent.evaluation.EvaluationHost(evaluator);
+        ReflectionTestUtils.setField(host, "fileContentMaxLines", 40000);
+        return new CapabilityCertifier(journal.kernel(), capabilities, tool, config, host, diffs);
     }
 
     private CapabilityReference proposed(String jar) throws IOException {
@@ -113,8 +139,14 @@ class CapabilityCertifierTest {
         assertThat(report.certified()).as(report.reason()).isTrue();
         assertThat(report.tasks()).hasSize(3).allSatisfy(task -> assertThat(task.answer()).isEqualTo("changes"));
         assertThat(report.compiled()).isEqualTo(3);
-        assertThat(report.builtInCompiled()).isEqualTo(2);
+        assertThat(report.accepted()).isEqualTo(3);
+        assertThat(report.builtInAccepted()).as("the evaluator's verdict on the built-in's answers").isEqualTo(2);
         assertThat(built).as("each answer built in a scratch copy of the task's files").containsOnly("from the jar");
+        assertThat(shown).as("the loop's evaluator is shown each answer").hasSize(3)
+                .allSatisfy(prompt -> assertThat(prompt).contains("from the jar").contains("Ledger.txt holds the balance")
+                        .contains("Updated Files: [Ledger.txt]"));
+        assertThat(directory.resolve(CapabilityCertifier.SCRATCH)).as("scratch trees removed")
+                .satisfiesAnyOf(path -> assertThat(path).doesNotExist(), path -> assertThat(path).isEmptyDirectory());
         assertThat(files.readString("output/Ledger.txt")).as("the live tree untouched").isEqualTo("baseline");
         var registered = capabilities.registered(reference).orElseThrow();
         assertThat(registered.status()).isEqualTo(CapabilityStatus.CERTIFIED);
@@ -141,10 +173,25 @@ class CapabilityCertifierTest {
         var report = certifier().certify(reference, 5);
 
         assertThat(report.certified()).isFalse();
-        assertThat(report.reason()).contains("compiled on 0 of 3 tasks, the built-in's on 2");
+        assertThat(report.reason()).contains("accepted its answers on 0 of 3 tasks, the built-in's on 2");
+        assertThat(shown).as("an answer that does not compile is not evaluated").isEmpty();
         assertThat(capabilities.registered(reference).orElseThrow().status()).isEqualTo(CapabilityStatus.REGISTERED);
         assertThat(journal.kernel().view().state().evidence().values())
                 .anyMatch(recorded -> recorded.type().equals(CapabilityCertifier.REFUSAL));
+    }
+
+    @Test
+    @DisplayName("answers that compile but the evaluator rejects are not certified")
+    void answersTheEvaluatorRejectsAreRefused() throws IOException {
+        recordTasks();
+        var reference = proposed("ledger.jar");
+        judged = com.walpro.autobuilder.capability.api.EvaluationCapability.Acceptance.REJECTED;
+
+        var report = certifier().certify(reference, 5);
+
+        assertThat(report.certified()).isFalse();
+        assertThat(report.compiled()).isEqualTo(3);
+        assertThat(report.reason()).contains("accepted its answers on 0 of 3 tasks, the built-in's on 2");
     }
 
     @Test

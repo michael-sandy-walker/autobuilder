@@ -127,6 +127,17 @@ def planner_statuses(project):
     return found
 
 
+def graph_goals(container):
+    """id -> {status, rewoundOutInCycle} of every Goal node in the disposable Neo4j."""
+    rows = docker("exec", container, "cypher-shell", "-a", "bolt://localhost:7687", "--format", "plain",
+                  "MATCH (g:Goal) RETURN g.id, g.status, g.rewoundOutInCycle").splitlines()[1:]
+    goals = {}
+    for row in rows:
+        goal, status, out = [None if v.strip() == "NULL" else v.strip().strip('"') for v in row.split(", ")]
+        goals[goal] = {"status": status, "rewoundOutInCycle": out}
+    return goals
+
+
 def checkpoint(project, cycle):
     return json.loads((project / "checkpoints" / cycle / "checkpoint.json").read_text())
 
@@ -263,6 +274,16 @@ def main():
             report.update({"eventsAppendedByRewind": kinds, "goalsAfter": goals_after, "rewoundOut": rewound_out,
                            "plannerAfter": planner})
             assert not (project / RESTORE_MARK).exists()
+
+            # The goal projection in Neo4j says what the planner says, for every goal the graph holds.
+            graph = graph_goals(container)
+            in_graph = {g: v for g, v in graph.items() if g in planner}
+            stale = {g: (v["status"], planner[g]) for g, v in in_graph.items() if v["status"] != planner[g]}
+            assert not stale, f"the graph's goal statuses differ from the planner's: {stale}"
+            assert all(g in graph for g in rewound_out), "a rewound-out goal is missing from the graph"
+            report["graphGoals"] = {"held": len(in_graph), "ofPlanner": len(planner),
+                                    "rewoundOutTombstoned": sum(1 for g in rewound_out if graph[g]["rewoundOutInCycle"]),
+                                    "rewoundOut": len(rewound_out)}
 
             # 3. Interrupted: the journal cut right after the restore's publication started, the mark left behind.
             cut(project / "meta/kernel/project-events.json", restore_started + 1)

@@ -153,3 +153,17 @@ python3 scripts/kernel_project_switch.py target/autobuilder-1.0.1-SNAPSHOT.jar <
 mvn -o -DskipTests package
 python3 scripts/kernel_checkpoint_restore.py target/autobuilder-1.0.1-SNAPSHOT.jar data/firestarter data/firestarter-3
 ```
+
+Closing checks, the same day:
+
+- Neo4j: after the field run's operator rewind, all 20 of the run's goals in the persistent graph carry the planner's
+  final status, and the rewound-out goal carries its tombstone (`rewoundOutInCycle`); it was reopened at 11:13:18 by
+  the coverage review (the restored tree no longer built a runnable jar) and completed at 11:26. The driver now
+  compares the disposable graph with the planner after its rewind (20 of 20 held, none differing; its empty graph
+  holds no node to tombstone before the restore, so tombstones are read from the field run).
+- Automatic rewind: two probe runs with a two- and a five-cycle grind window (`2026-12-14_11-59-08`,
+  `2026-12-14_12-14-23`, both GOAL_FULFILLED 23/23) never went more than two cycles without a merge, so the loop
+  never reached its rewind. `JournaledAutomaticRewindTest` makes the case happen with real parts -- the rewind
+  policy at the halt edge over a real project journal, publisher, checkpoints and journal-backed planner: the loop
+  goes back to its last merged point, the journal's published files are the point's, the given-up subgoal is open,
+  the later one retired as rewound out, the restore clean.

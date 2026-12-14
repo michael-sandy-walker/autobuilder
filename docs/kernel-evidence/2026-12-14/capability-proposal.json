@@ -1,0 +1,40 @@
+{
+  "jarDigest": "38e3f7e2ed5c5addec54eacb3f022adfb136031f5a482acc9ab6d3b111f2cce7",
+  "proposal": {
+    "ok": true,
+    "proposals": [
+      {
+        "capability": "fixture:ledger-writer@1",
+        "jarDigest": "38e3f7e2ed5c5addec54eacb3f022adfb136031f5a482acc9ab6d3b111f2cce7",
+        "sourceRevision": "abc1234",
+        "registered": true
+      }
+    ]
+  },
+  "refusals": [
+    "this version is already registered; a changed provider is proposed as a new version",
+    "the namespace autobuilder is the host's own"
+  ],
+  "registered": {
+    "capability": "fixture:ledger-writer@1",
+    "description": "ledger-writer from a jar",
+    "status": "REGISTERED",
+    "implementationDigest": "38e3f7e2ed5c5addec54eacb3f022adfb136031f5a482acc9ab6d3b111f2cce7",
+    "certified": false,
+    "provenance": {
+      "jar": "ledger.jar",
+      "jarDigest": "38e3f7e2ed5c5addec54eacb3f022adfb136031f5a482acc9ab6d3b111f2cce7",
+      "sourceRevision": "abc1234",
+      "proposedBy": "operator",
+      "proposedAt": "2026-12-14T12:36:12.458383826Z"
+    }
+  },
+  "journalEvents": [
+    "EvidenceRecorded",
+    "ActorRegistered",
+    "AuthorityGranted",
+    "ActorRegistered",
+    "CapabilityRegistered",
+    "EvidenceRecorded"
+  ]
+}

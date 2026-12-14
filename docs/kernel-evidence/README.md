@@ -167,3 +167,19 @@ Closing checks, the same day:
   policy at the halt edge over a real project journal, publisher, checkpoints and journal-backed planner: the loop
   goes back to its last merged point, the journal's published files are the point's, the given-up subgoal is open,
   the later one retired as rewound out, the restore clean.
+
+## T4-MO slice 1: proposing a provider jar, December 14, 2026
+
+[Proposal driver](2026-12-14/capability-proposal.json), new
+[`kernel_capability_proposal.py`](../../scripts/kernel_capability_proposal.py): a provider compiled against the
+packaged jar's own classes, put in a scratch home's capabilities folder beside one in the host's namespace; the
+packaged app on a copy of the firestarter project and a disposable Neo4j lists both jars, registers the proposed
+provider as the operator's candidate (pinned to the jar's digest, provenance with source revision `abc1234`,
+status REGISTERED, not certified), refuses proposing it again and refuses the host-namespace jar, and after a
+restart loads the jar again and still matches its registration.
+
+```bash
+mvn -o -DskipTests package
+(cd scripts && python3 kernel_capability_proposal.py ../target/autobuilder-1.0.1-SNAPSHOT.jar ../data/firestarter)
+```
+

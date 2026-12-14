@@ -3656,12 +3656,14 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                                                           String restoredRootGoalId) {
         int restored = 0;
         int removed = 0;
+        java.util.List<String> toRemoveIds = new java.util.ArrayList<>();
         rewindInProgress = true;
         try {
             java.util.List<String> toRemove = new java.util.ArrayList<>();
             for (String id : goalMap.keySet()) {
                 if (existing != null && !existing.isEmpty() && !existing.contains(id)) toRemove.add(id);
             }
+            toRemoveIds.addAll(toRemove);
             for (String id : toRemove) {
                 GoalEntity g = goalMap.remove(id);
                 if (g != null && goalTransitionLog != null) {
@@ -3773,7 +3775,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         persist();
         log.info("T4-DQ: goal state rewound — {} statuses restored, {} goals rewound out, currentSubGoalId={}",
                 restored, removed, currentSubGoalId);
-        return new RewindResult(restored, removed, currentSubGoalId);
+        return new RewindResult(restored, removed, currentSubGoalId, new java.util.HashSet<>(toRemoveIds));
     }
 
     /**
@@ -3798,11 +3800,21 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             persist();
         }
         log.info("T4-KO: {} goal(s) restored in the journal to their status at revision {}", journalChanged, journalRevision);
-        return new RewindResult(planner.statusesRestored(), planner.goalsRewoundOut(), currentSubGoalId);
+        return new RewindResult(planner.statusesRestored(), planner.goalsRewoundOut(), currentSubGoalId,
+                planner.rewoundOutIds());
     }
 
-    /** What {@link #restoreGoalStateAsOf} did. */
-    public record RewindResult(int statusesRestored, int goalsRewoundOut, String currentSubGoalId) {}
+    /** What {@link #restoreGoalStateAsOf} did; {@code rewoundOutIds} are the goals planned after the point. */
+    public record RewindResult(int statusesRestored, int goalsRewoundOut, String currentSubGoalId,
+                               java.util.Set<String> rewoundOutIds) {
+        public RewindResult {
+            rewoundOutIds = rewoundOutIds == null ? java.util.Set.of() : java.util.Set.copyOf(rewoundOutIds);
+        }
+
+        public RewindResult(int statusesRestored, int goalsRewoundOut, String currentSubGoalId) {
+            this(statusesRestored, goalsRewoundOut, currentSubGoalId, java.util.Set.of());
+        }
+    }
 
     private String currentCycleName() {
         return currentCycleContext != null ? currentCycleContext.cycleName() : null;

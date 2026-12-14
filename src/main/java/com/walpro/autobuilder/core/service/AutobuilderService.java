@@ -1122,14 +1122,13 @@ public class AutobuilderService implements CheckpointableState {
         // T4-CQ: adopted with no goal is the same restraint for a different reason — there is
         // nothing to work towards, and the planner's fallback would invent goals that do not exist.
         if (startRefused || awaitingGoal || importPending()) return;
+        // T4-KO: a restore through the journal that the JVM stopped in the middle of is finished first, from the same
+        // point, before anything else reads the half-restored state -- also under a pause, which a restore keeps.
+        if (finishInterruptedRestore()) return;
         // T1-GO: a stop taken at once because the scheduler is off. The tick still fires with the scheduler
         // off (it returns further down) and would otherwise clear the halt on its way there.
         // Every path that resumes a run clears systemPaused, so the guard reads both.
         if (pausedWithoutScheduler != null && systemPaused) return;
-
-        // T4-KO: a restore through the journal that the JVM stopped in the middle of is finished first, from the same
-        // point, before anything else reads the half-restored state.
-        if (finishInterruptedRestore()) return;
 
         // T4-EL: a rewind the operator asked for while the previous cycle ran. Done here, at the
         // boundary, under the lock this tick already holds -- and then the tick ends, so the next one

@@ -73,8 +73,23 @@ public class StateFingerprintService {
 
     public StateFingerprint of(StateManifest.Capture capture,
                                com.walpro.autobuilder.run.CycleContextData context) {
-        Map<String, String> canonicalIds = canonicalGoalIds();
-        return new StateFingerprint(treeDigest("output"), pointerKey(), goalDigests(),
+        return of(capture, context, java.util.Set.of());
+    }
+
+    /**
+     * T4-KO: the live state's fingerprint without the goals {@code leaveOut} names -- after a journaled restore, the
+     * goals it retired as rewound out: the journal keeps them, the point never had them, so they are not a divergence.
+     */
+    public StateFingerprint current(com.walpro.autobuilder.run.CycleContextData context, java.util.Set<String> leaveOut) {
+        return of(stateManifest.capture(), context, leaveOut);
+    }
+
+    private StateFingerprint of(StateManifest.Capture capture, com.walpro.autobuilder.run.CycleContextData context,
+                                java.util.Set<String> leaveOut) {
+        List<GoalEntity> goals = goalPlannerService.getAllGoals().stream()
+                .filter(g -> !leaveOut.contains(g.getId())).toList();
+        Map<String, String> canonicalIds = canonicalGoalIds(goals);
+        return new StateFingerprint(treeDigest("output"), pointerKey(goals), goalDigests(goals),
                 holderDigests(capture, canonicalIds), contextDigest(context));
     }
 
@@ -109,16 +124,16 @@ public class StateFingerprintService {
      * source — the planner's, which is the authoritative goal state at checkpoint time; the
      * context's is a copy taken earlier in the cycle.
      */
-    private String pointerKey() {
+    private String pointerKey(List<GoalEntity> goals) {
         String current = goalPlannerService.getCurrentSubGoalId();
         if (current == null) return "-";
         GoalEntity g = goalPlannerService.getGoalById(current);
-        return g == null ? "-" : goalKey(g, index());
+        return g == null ? "-" : goalKey(g, index(goals));
     }
 
-    private Map<String, GoalEntity> index() {
+    private static Map<String, GoalEntity> index(List<GoalEntity> goals) {
         Map<String, GoalEntity> byId = new HashMap<>();
-        goalPlannerService.getAllGoals().forEach(g -> byId.put(g.getId(), g));
+        goals.forEach(g -> byId.put(g.getId(), g));
         return byId;
     }
 
@@ -158,10 +173,10 @@ public class StateFingerprintService {
      * text was re-grounded mid-run is then reported as that goal changing, not as one goal
      * vanishing and another appearing.
      */
-    private Map<String, String> goalDigests() {
-        Map<String, GoalEntity> byId = index();
+    private Map<String, String> goalDigests(List<GoalEntity> goals) {
+        Map<String, GoalEntity> byId = index(goals);
         Map<String, String> digests = new TreeMap<>();
-        for (GoalEntity g : goalPlannerService.getAllGoals()) {
+        for (GoalEntity g : goals) {
             GoalEntity parent = g.getParentId() == null ? null : byId.get(g.getParentId());
             digests.put(goalKey(g, byId), sha256(g.getType()
                     + "|" + g.getStatus()
@@ -198,8 +213,8 @@ public class StateFingerprintService {
      * Goal id to canonical position. The ordering is by parent chain then description, so it is a
      * property of what the tree says rather than of when the ids were minted.
      */
-    private Map<String, String> canonicalGoalIds() {
-        List<GoalEntity> goals = new ArrayList<>(goalPlannerService.getAllGoals());
+    private Map<String, String> canonicalGoalIds(List<GoalEntity> all) {
+        List<GoalEntity> goals = new ArrayList<>(all);
         Map<String, GoalEntity> byId = new HashMap<>();
         goals.forEach(g -> byId.put(g.getId(), g));
         goals.sort(Comparator

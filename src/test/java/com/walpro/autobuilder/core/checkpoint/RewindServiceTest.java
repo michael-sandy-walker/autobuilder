@@ -635,8 +635,13 @@ class RewindServiceTest {
         when(journal.committedRevision()).thenReturn(9L);
         when(journal.publishedInputsAt(7L)).thenReturn(Map.of("src/A.java", "digest-a"));
         when(journal.treeInputs(any())).thenReturn(Map.of("src/A.java", "digest-a"));
+        // A goal planned after the point: the journal keeps it, retired as rewound out, so the planner still lists it.
+        var late = new com.walpro.autobuilder.run.goal.GoalEntity("late", "Export the ledger", "planner",
+                com.walpro.autobuilder.run.goal.GoalType.SUBGOAL, null);
+        late.setStatus(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED);
+        when(planner.getAllGoals()).thenReturn(java.util.List.of(late));
         when(planner.restoreGoalStateAt(org.mockito.ArgumentMatchers.anyLong(), any(), any(), any(), any(), any()))
-                .thenReturn(new GoalPlannerService.RewindResult(1, 1, "s1"));
+                .thenReturn(new GoalPlannerService.RewindResult(1, 1, "s1", Set.of("late")));
         ArgumentCaptor<Path> staged = ArgumentCaptor.forClass(Path.class);
         org.mockito.Mockito.doAnswer(call -> {
             // The staged copy holds the point's source and nothing the archive keeps beside it.
@@ -650,6 +655,8 @@ class RewindServiceTest {
         RewindService.Result result = rewind.rewindTo("cycle-1", CacheMode.FRESH, "test", "cycle-9");
 
         assertThat(result.performed()).isTrue();
+        assertThat(result.failures()).as("a goal the restore rewound out is not a divergence")
+                .noneMatch(f -> f.contains("goal["));
         Path output = fileService.resolveSecurePath("output");
         verify(journal).publishRestore(org.mockito.ArgumentMatchers.eq(output),
                 any(), org.mockito.ArgumentMatchers.eq(7L));

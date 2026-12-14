@@ -148,7 +148,7 @@ public class RewindService {
         // design time. Anything the checkpoint failed to capture, and that actually matters, shows
         // up here as a named diverging component — and the caller is told, rather than continuing
         // on a state that only looks restored.
-        List<String> divergences = verifyRestoredState(record, carried.context());
+        List<String> divergences = verifyRestoredState(record, carried.context(), goals.rewoundOutIds());
         for (String component : divergences) {
             failures.add("state diverged after restore: " + component);
         }
@@ -324,13 +324,15 @@ public class RewindService {
      * recorded. The cache is deliberately outside the fingerprint: FRESH mode clears it ON PURPOSE,
      * so a mode difference is not a divergence.
      */
-    private List<String> verifyRestoredState(CheckpointRecord record, CycleContextData restoredContext) {
+    private List<String> verifyRestoredState(CheckpointRecord record, CycleContextData restoredContext,
+                                             java.util.Set<String> rewoundOut) {
         if (record.fingerprint() == null) {
             // Not silence: a rewind nobody could check is a different thing from a clean one.
             return List.of("not verified — this checkpoint carries no readable fingerprint");
         }
         try {
-            return stateFingerprintService.current(restoredContext).divergencesFrom(record.fingerprint());
+            // T4-KO: a goal the restore rewound out is kept by the journal as retired, but the point never had it.
+            return stateFingerprintService.current(restoredContext, rewoundOut).divergencesFrom(record.fingerprint());
         } catch (Exception e) {
             return List.of("fingerprint could not be recomputed: " + e.getMessage());
         }

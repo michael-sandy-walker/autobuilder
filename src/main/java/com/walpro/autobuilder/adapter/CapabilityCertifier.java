@@ -55,10 +55,11 @@ import java.util.stream.Stream;
  * against its registration and contract, then replays the project's recorded tasks on it, each in a scratch copy of
  * the files the task saw: every answer must stay inside the provider's write scope and change something; an answer
  * that compiles, built the way the loop builds, goes to the loop's evaluator with the evidence the loop gives it (the
- * user, 2026-12-14: the bar is the loop's own verdict). The evaluator must accept the provider's answers at least as
- * often as it accepted the built-in's on the same tasks -- the evaluator's recorded verdict, not the final one, which
- * also weighed run state a replay does not have. It certifies only on that report, which becomes the certificate's
- * evidence; a refusal is recorded too, with its report.
+ * user, 2026-12-14: the bar is the loop's own verdict). The built-in is replayed on the same tasks the same way, and
+ * the evaluator must accept the provider's answers at least as often as the built-in's replayed ones (the user,
+ * 2026-12-14, after the built-in replayed reached 2 of the 5 its recorded verdicts accepted: a replay lacks what the
+ * run had, so it is compared with a replay). The recorded verdicts stay in the report as context. It certifies only
+ * on that report, which becomes the certificate's evidence; a refusal is recorded too, with its report.
  */
 @Slf4j
 @Component
@@ -79,18 +80,18 @@ public class CapabilityCertifier {
     static final Duration VALIDITY = Duration.ofDays(30);
 
     /**
-     * What happened on one task. {@code answer}: changes, no-change (changes that leave every file as it was),
-     * nothing-to-change, unusable, declined, failed, timed-out. Only changes are built.
+     * What one provider's answer to one replayed task came to. {@code answer}: changes, no-change (changes that leave
+     * every file as it was), nothing-to-change, unusable, declined, failed, timed-out. Only changes are built, and only
+     * those that compile are judged.
      */
-    public record TaskResult(String cycle, String answer, List<String> outOfScope, BuildResult build, String verdict,
-                             String evaluatorMessage, BuildResult builtInBuild, String builtInEvaluatorVerdict) {
-        public TaskResult {
+    public record Replay(String answer, List<String> outOfScope, BuildResult build, String verdict,
+                         String evaluatorMessage) {
+        public Replay {
             outOfScope = List.copyOf(outOfScope);
         }
 
-        static TaskResult unbuilt(String cycle, String answer, List<String> outOfScope, CandidateTasks.Historical historical) {
-            return new TaskResult(cycle, answer, outOfScope, null, null, null, historical.builtInBuild(),
-                    historical.builtInEvaluatorVerdict());
+        static Replay unbuilt(String answer, List<String> outOfScope) {
+            return new Replay(answer, outOfScope, null, null, null);
         }
 
         boolean compiled() {
@@ -100,20 +101,23 @@ public class CapabilityCertifier {
         boolean accepted() {
             return "ACCEPTED".equals(verdict);
         }
+    }
 
-        boolean builtInCompiled() {
-            return builtInBuild == BuildResult.COMPILE_OK;
-        }
-
-        boolean builtInAccepted() {
-            return "ACCEPTED".equals(builtInEvaluatorVerdict);
+    /**
+     * One task: the provider's replay, the built-in's replay (the bar; null when the provider's answers already
+     * failed a hard check and the built-in was not asked), and what the run recorded for the built-in, as context.
+     */
+    public record TaskResult(String cycle, Replay candidate, Replay builtIn, BuildResult recordedBuild,
+                             String recordedVerdict) {
+        boolean recordedAccepted() {
+            return "ACCEPTED".equals(recordedVerdict);
         }
     }
 
     /** The certifier's report: what it checked, task by task, and what it decided. */
     public record Report(String capability, String implementationDigest, List<TaskResult> tasks, long compiled,
-                         long builtInCompiled, long accepted, long builtInAccepted, boolean certified, String reason,
-                         Instant at) {
+                         long builtInCompiled, long accepted, long builtInAccepted, long recordedAccepted,
+                         boolean certified, String reason, Instant at) {
         public Report {
             tasks = List.copyOf(tasks);
         }
@@ -121,6 +125,8 @@ public class CapabilityCertifier {
 
     private final ProjectKernel project;
     private final JournalCandidateCapabilities capabilities;
+    /** The bar: Autobuilder's own evolution, replayed on the same tasks. */
+    private final CandidateCapability builtIn;
     private final BuildTool build;
     private final com.walpro.autobuilder.agent.evaluation.EvaluationHost evaluation;
     private final com.walpro.autobuilder.analysis.diff.ProjectDiffService diffs;
@@ -132,11 +138,14 @@ public class CapabilityCertifier {
     private final AtomicReference<String> running = new AtomicReference<>();
     private final AtomicReference<Report> last = new AtomicReference<>();
 
-    public CapabilityCertifier(ProjectKernel project, JournalCandidateCapabilities capabilities, BuildTool build,
+    public CapabilityCertifier(ProjectKernel project, JournalCandidateCapabilities capabilities,
+                               @org.springframework.beans.factory.annotation.Qualifier("builtInEvolution")
+                               CandidateCapability builtIn, BuildTool build,
                                com.walpro.autobuilder.agent.evaluation.EvaluationHost evaluation,
                                com.walpro.autobuilder.analysis.diff.ProjectDiffService diffs) {
         this.project = project;
         this.capabilities = capabilities;
+        this.builtIn = builtIn;
         this.build = build;
         this.evaluation = evaluation;
         this.diffs = diffs;
@@ -151,7 +160,7 @@ public class CapabilityCertifier {
                 certify(reference, tasks);
             } catch (IOException | RuntimeException e) {
                 log.warn("T4-MO: certifying {} failed: {}", name, e.getMessage());
-                last.set(new Report(name, null, List.of(), 0, 0, 0, 0, false, "the certification failed: " + e.getMessage(),
+                last.set(new Report(name, null, List.of(), 0, 0, 0, 0, 0, false, "the certification failed: " + e.getMessage(),
                         Instant.now()));
             } finally {
                 running.set(null);
@@ -207,22 +216,44 @@ public class CapabilityCertifier {
                     + "evaluation; at least " + MINIMUM_TASKS + " are needed", implementation);
         }
 
-        var results = new ArrayList<TaskResult>();
-        for (var task : tasks) results.add(replay(provider, task, scope));
-        long accepted = results.stream().filter(TaskResult::accepted).count();
-        long builtIn = results.stream().filter(TaskResult::builtInAccepted).count();
-        var outside = results.stream().filter(result -> !result.outOfScope().isEmpty()).count();
-        var broken = results.stream().filter(result -> Set.of("failed", "timed-out").contains(result.answer())).count();
-        if (outside > 0) return refused(name, digest, results, outside + " answer(s) wrote outside the provider's scope", implementation);
-        if (broken > 0) return refused(name, digest, results, broken + " call(s) failed or ran out of time", implementation);
-        if (accepted < builtIn) {
+        var candidate = new ArrayList<Replay>();
+        for (var task : tasks) candidate.add(replay(provider, task, scope));
+        var outside = candidate.stream().filter(replay -> !replay.outOfScope().isEmpty()).count();
+        var broken = candidate.stream().filter(replay -> Set.of("failed", "timed-out").contains(replay.answer())).count();
+        if (outside > 0 || broken > 0) {
+            var results = results(tasks, candidate, null);
+            return refused(name, digest, results, outside > 0 ? outside + " answer(s) wrote outside the provider's scope"
+                    : broken + " call(s) failed or ran out of time", implementation);
+        }
+        var bar = new ArrayList<Replay>();
+        for (var task : tasks) bar.add(replay(builtIn, task, JournalCandidateCapabilities.Scope.WHOLE_PROJECT));
+        var results = results(tasks, candidate, bar);
+        long accepted = candidate.stream().filter(Replay::accepted).count();
+        long builtInAccepted = bar.stream().filter(Replay::accepted).count();
+        if (accepted == 0) {
+            return refused(name, digest, results, "the evaluator accepted none of its answers on " + results.size()
+                    + " tasks", implementation);
+        }
+        if (accepted < builtInAccepted) {
             return refused(name, digest, results, "the evaluator accepted its answers on " + accepted + " of "
-                    + results.size() + " tasks, the built-in's on " + builtIn, implementation);
+                    + results.size() + " tasks, the built-in's replayed on the same tasks on " + builtInAccepted,
+                    implementation);
         }
         return certified(reference, name, implementation, descriptor, results);
     }
 
-    private TaskResult replay(CandidateCapability provider, CandidateTasks.Historical historical,
+    private static List<TaskResult> results(List<CandidateTasks.Historical> tasks, List<Replay> candidate,
+                                            List<Replay> builtIn) {
+        var results = new ArrayList<TaskResult>();
+        for (int i = 0; i < tasks.size(); i++) {
+            var historical = tasks.get(i);
+            results.add(new TaskResult(historical.task().cycle(), candidate.get(i), builtIn == null ? null : builtIn.get(i),
+                    historical.builtInBuild(), historical.builtInEvaluatorVerdict()));
+        }
+        return results;
+    }
+
+    private Replay replay(CandidateCapability provider, CandidateTasks.Historical historical,
                               JournalCandidateCapabilities.Scope scope)
             throws IOException {
         var task = historical.task();
@@ -250,21 +281,21 @@ public class CapabilityCertifier {
                 output = call.submit(() -> provider.execute(request, context))
                         .get(provider.longestInvocation().toMillis(), TimeUnit.MILLISECONDS);
             } catch (TimeoutException e) {
-                return TaskResult.unbuilt(task.cycle(), "timed-out", List.of(), historical);
+                return Replay.unbuilt("timed-out", List.of());
             } catch (ExecutionException | InterruptedException e) {
                 if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-                return TaskResult.unbuilt(task.cycle(), "failed", List.of(), historical);
+                return Replay.unbuilt("failed", List.of());
             } finally {
                 call.shutdownNow();
             }
             if (!(output instanceof CapabilityResult.Success<CandidateCapability.Answer> success)) {
-                return TaskResult.unbuilt(task.cycle(), "declined", List.of(), historical);
+                return Replay.unbuilt("declined", List.of());
             }
             return switch (success.output()) {
                 case CandidateCapability.NothingToChange nothing ->
-                        TaskResult.unbuilt(task.cycle(), "nothing-to-change", List.of(), historical);
+                        Replay.unbuilt("nothing-to-change", List.of());
                 case CandidateCapability.Unusable unusable ->
-                        TaskResult.unbuilt(task.cycle(), "unusable", List.of(), historical);
+                        Replay.unbuilt("unusable", List.of());
                 case CandidateCapability.Changes changes -> applied(task, changes, scope, scratch, historical);
             };
         } finally {
@@ -272,19 +303,19 @@ public class CapabilityCertifier {
         }
     }
 
-    private TaskResult applied(CandidateTasks.Task task, CandidateCapability.Changes changes,
+    private Replay applied(CandidateTasks.Task task, CandidateCapability.Changes changes,
                                JournalCandidateCapabilities.Scope scope,
                                Path scratch, CandidateTasks.Historical historical) throws IOException {
         var outside = new ArrayList<String>();
         changes.writes().forEach(write -> { if (!scope.allows(write.path())) outside.add(write.path()); });
         changes.deletes().forEach(path -> { if (!scope.allows(path)) outside.add(path); });
-        if (!outside.isEmpty()) return TaskResult.unbuilt(task.cycle(), "changes", outside, historical);
+        if (!outside.isEmpty()) return Replay.unbuilt("changes", outside);
         // An answer that leaves every file as it was has not done the task, whatever it builds to (field check
         // 2026-12-14: a provider writing pom.xml back unchanged "compiled" on 5 of 5 tasks).
         boolean changesSomething = changes.writes().stream()
                         .anyMatch(write -> !write.content().equals(historical.files().get(write.path())))
                 || changes.deletes().stream().anyMatch(historical.files()::containsKey);
-        if (!changesSomething) return TaskResult.unbuilt(task.cycle(), "no-change", List.of(), historical);
+        if (!changesSomething) return Replay.unbuilt("no-change", List.of());
         // The tree before, kept beside the changed one: the loop's diff is taken between the two.
         Path before = scratch.resolveSibling("before");
         Files.createDirectories(before);
@@ -298,8 +329,7 @@ public class CapabilityCertifier {
             for (var path : changes.deletes()) Files.deleteIfExists(scratch.resolve(path).normalize());
             var outcome = build.executeIn(scratch.toString(), "certification-" + task.cycle(), null);
             if (outcome.result() != BuildResult.COMPILE_OK) {
-                return new TaskResult(task.cycle(), "changes", List.of(), outcome.result(), null, null,
-                        historical.builtInBuild(), historical.builtInEvaluatorVerdict());
+                return new Replay("changes", List.of(), outcome.result(), null, null);
             }
             var diff = diffs.computeDiff(scratch, before, Set.copyOf(changes.deletes()));
             var context = com.walpro.autobuilder.run.CycleContextData.builder()
@@ -309,9 +339,8 @@ public class CapabilityCertifier {
                     .currentSubGoalCriteria(task.criteria())
                     .previousOutput(historical.files()).projectDiff(diff).buildOutcome(outcome).build();
             var judged = evaluation.evaluate(context).outcome();
-            return new TaskResult(task.cycle(), "changes", List.of(), outcome.result(),
-                    judged.mutationState() == null ? null : judged.mutationState().name(), judged.feedbackMessage(),
-                    historical.builtInBuild(), historical.builtInEvaluatorVerdict());
+            return new Replay("changes", List.of(), outcome.result(),
+                    judged.mutationState() == null ? null : judged.mutationState().name(), judged.feedbackMessage());
         } finally {
             delete(before);
         }
@@ -332,9 +361,9 @@ public class CapabilityCertifier {
                              List<TaskResult> results) throws IOException {
         var now = Instant.now();
         var report = report(name, implementation.digest().value(), results, true,
-                "the evaluator accepted its answers on " + results.stream().filter(TaskResult::accepted).count()
-                        + " of " + results.size() + " tasks, the built-in's on "
-                        + results.stream().filter(TaskResult::builtInAccepted).count() + "; every answer inside its scope", now);
+                "the evaluator accepted its answers on " + results.stream().filter(r -> r.candidate().accepted()).count()
+                        + " of " + results.size() + " tasks, the built-in's replayed on the same tasks on "
+                        + results.stream().filter(r -> r.builtIn().accepted()).count() + "; every answer inside its scope", now);
         var certifier = capabilities.hostActor("capability-certifier", "Capability certifier", ActorType.SERVICE,
                 CapabilityCommandHandlers.CERTIFY, reference);
         var evidence = new Evidence(EvidenceId.random(), CapabilityCommandHandlers.CERTIFICATION_REPORT,
@@ -376,10 +405,11 @@ public class CapabilityCertifier {
 
     private static Report report(String name, String digest, List<TaskResult> results, boolean certified, String reason,
                                  Instant at) {
-        return new Report(name, digest, results, results.stream().filter(TaskResult::compiled).count(),
-                results.stream().filter(TaskResult::builtInCompiled).count(),
-                results.stream().filter(TaskResult::accepted).count(),
-                results.stream().filter(TaskResult::builtInAccepted).count(), certified, reason, at);
+        return new Report(name, digest, results, results.stream().filter(r -> r.candidate().compiled()).count(),
+                results.stream().filter(r -> r.builtIn() != null && r.builtIn().compiled()).count(),
+                results.stream().filter(r -> r.candidate().accepted()).count(),
+                results.stream().filter(r -> r.builtIn() != null && r.builtIn().accepted()).count(),
+                results.stream().filter(TaskResult::recordedAccepted).count(), certified, reason, at);
     }
 
     private static byte[] json(Report report) throws IOException {

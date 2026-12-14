@@ -125,7 +125,7 @@ public class CapabilityController {
      */
     @PostMapping("/certifications")
     public ResponseEntity<Map<String, Object>> certify(@RequestParam String capability,
-                                                       @RequestParam(defaultValue = "5") int tasks) {
+                                                       @RequestParam(defaultValue = "10") int tasks) {
         var reference = parse(capability);
         if (reference == null) {
             return ResponseEntity.badRequest().body(Map.of("ok", false, "message",

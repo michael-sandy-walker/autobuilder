@@ -96,17 +96,18 @@ def certify(run):
             time.sleep(2)
         results[capability] = request(run, "/autobuilder/capabilities")["certification"]["last"]
     ledger, echo, comment = (results[c] for c in ("fixture:ledger-writer@1", "fixture:echo@1", "fixture:comment@1"))
-    assert not ledger["certified"] and "the built-in's on" in ledger["reason"], ledger
-    assert not echo["certified"] and all(t["answer"] == "no-change" for t in echo["tasks"]), echo
+    assert not ledger["certified"], ledger
+    assert not echo["certified"] and all(t["candidate"]["answer"] == "no-change" for t in echo["tasks"]), echo
     assert not comment["certified"] and "the evaluator accepted" in comment["reason"], comment
     assert comment["compiled"] == len(comment["tasks"]), comment
-    assert all(t["verdict"] is not None for t in comment["tasks"]), "every compiling answer goes to the evaluator"
+    assert all(t["candidate"]["verdict"] is not None for t in comment["tasks"]), \
+        "every compiling answer goes to the evaluator"
     registered = {r["capability"]: r for r in request(run, "/autobuilder/capabilities")["registered"]}
     for name in ("fixture:ledger-writer@1", "fixture:echo@1", "fixture:comment@1"):
         assert registered[name]["status"] == "REGISTERED", registered[name]
     summary = {name: {k: v[k] for k in ("certified", "reason", "compiled", "accepted", "builtInAccepted")}
                | {"tasks": len(v["tasks"])} for name, v in results.items()}
-    summary["fixture:comment@1"]["evaluatorSaid"] = [t["evaluatorMessage"] for t in comment["tasks"]]
+    summary["fixture:comment@1"]["evaluatorSaid"] = [t["candidate"]["evaluatorMessage"] for t in comment["tasks"]]
     return summary
 
 

@@ -7,7 +7,8 @@ app against it and a disposable Neo4j, with the local model the configuration na
   scope, not registered;
 - proposing it registers it as the operator's candidate, pinned to its class bytes, the class named in its
   provenance; proposing it again is refused;
-- the certifier replays the newest recorded tasks on it (the evolution call at reasoning effort medium) and decides;
+- the certifier replays the newest recorded tasks on it (the evolution call at reasoning effort medium) and on the
+  built-in, and decides on the two replays (the run's recorded verdicts are context);
   the report, the time it took and every answer the model cut short or ran away with are kept;
 - nothing is promoted: that is the operator's;
 - restarted with the provider switched off, it is not in the application: not listed, a proposal is refused.
@@ -49,7 +50,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("jar", type=Path)
     parser.add_argument("project", type=Path, help="a project with recorded tasks")
-    parser.add_argument("--tasks", type=int, default=5)
+    parser.add_argument("--tasks", type=int, default=10)
     parser.add_argument("--effort", default=None,
                         help="the provider's effort instead of the configured one; 'none' replays the built-in's own"
                              " call through the certifier -- the baseline the replay itself sets")
@@ -104,11 +105,9 @@ def main():
                                if re.search(r"LLM answer (was cut clean|RAN AWAY|FILLED THE CONTEXT)", line)]
                 report["certification"] = {k: certification[k] for k in
                                            ("certified", "reason", "compiled", "builtInCompiled", "accepted",
-                                            "builtInAccepted")}
+                                            "builtInAccepted", "recordedAccepted")}
                 report["certification"]["seconds"] = seconds
-                report["certification"]["tasks"] = [
-                    {k: t[k] for k in ("cycle", "answer", "build", "verdict", "builtInBuild", "builtInEvaluatorVerdict",
-                                       "evaluatorMessage")} for t in certification["tasks"]]
+                report["certification"]["tasks"] = certification["tasks"]
                 report["certification"]["answersBounded"] = bounded
                 status = {r["capability"]: r for r in request(run, "/autobuilder/capabilities")["registered"]}[capability]
                 report["statusAfter"] = status["status"]

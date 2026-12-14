@@ -686,9 +686,11 @@ It checks the provider (a loaded jar's or the application's) against its registr
 files it saw) that carry the built-in's evaluation, each in a scratch copy: an answer must stay inside the
 configured write scope, an answer that changes nothing does not count, and no call may fail or time out. An answer
 that compiles with the configured command goes to the loop's evaluator (`EvaluationHost`, with the diff the loop's
-`ProjectDiffService` takes between scratch trees under `meta/capability-certification/`), and the evaluator must
-accept the provider's answers at least as often as it accepted the built-in's on the same tasks (its recorded
-verdict, not the final one, which also weighed run state a replay lacks). Passing, it submits the certificate
+`ProjectDiffService` takes between scratch trees under `meta/capability-certification/`). The built-in is then
+replayed on the same tasks the same way, and the evaluator must accept the provider's answers at least once and at
+least as often as the built-in's replayed ones: a replay lacks run state the run had (measured 2026-12-14, the
+built-in replayed reached 2 of the 5 its recorded verdicts accepted), so a replay is compared with a replay. The
+run's recorded verdicts stay in the report as context. Default 10 tasks. Passing, it submits the certificate
 itself with the report as evidence; otherwise the refusal and its report are recorded. Promotion stays the
 operator's.
 `POST /autobuilder/capabilities/promotions`, `/withdrawals`, `/revocations` and `/rollbacks`, each with

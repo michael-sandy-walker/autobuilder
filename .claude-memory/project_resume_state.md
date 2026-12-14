@@ -11,7 +11,13 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, later) -- T4-MO SLICE 1: PROVIDER JARS PROPOSED WITH PROVENANCE -- START HERE
+## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, evening) -- T4-MO SLICE 2: THE CERTIFIER -- START HERE
+
+- **Branch `kernel-model`.** Code head `37038ff2` (evidence `e18c837a`). Suite 5,008 / 0 / 32. No run live; Neo4j up.
+- **T4-MO `[~]`:** slices 1-2 built. User decided (12-14): certification automatic, promotion always theirs; first real second provider = evolution provider on a different local model. Certifier replays recorded tasks (`meta/capability-tasks/`) against the built-in's recorded build results; packaged driver `scripts/kernel_capability_proposal.py` covers proposal and certification.
+- **Open for the user:** the bar is compile-only (a comment-appending provider is certified 5/5) -- ask what it should be before slice 4. Then slice 3 (promote / revoke / roll back endpoints, approvals bound to the operator).
+
+## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, later) -- T4-MO SLICE 1: PROVIDER JARS PROPOSED WITH PROVENANCE
 
 - **Branch `kernel-model`.** Code head `f9ce344e` (evidence `8cfcd702`). Suite 5,002 / 0 / 32. No run live; Neo4j up.
 - **T4-MO `[~]`:** plan of four slices agreed (ticket); slice 1 built -- jars in `~/.autobuilder/capabilities`, isolated class loader, proposal endpoint registering the proposer's candidate with provenance evidence; packaged-app driver `scripts/kernel_capability_proposal.py` passed.

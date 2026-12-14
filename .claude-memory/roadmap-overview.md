@@ -582,7 +582,7 @@
 - [x] `T4-KJ` -- Route live publication through the kernel and fenced publisher
 - [x] `T4-KK` -- Transfer goal lifecycle authority
 - [x] `T4-KL` -- Route capability execution and promotion through versioned contracts
-- [~] `T4-KO` -- Restore checkpoints through the kernel journal (slice 1 built 2026-12-13: points bound to the journal revision, checked before any write)
+- [~] `T4-KO` -- Restore checkpoints through the kernel journal (slices 1-2 built 2026-12-14: restore through the journal, checked end to end; automatic rewind not yet shown)
 
 ### Modular architecture refactoring
 

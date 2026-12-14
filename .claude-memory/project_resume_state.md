@@ -11,7 +11,13 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-13 (Opus 5.5, late session of 2026-12-13) -- T4-KO SLICE 1: CHECKPOINTS BOUND TO THE JOURNAL REVISION, CHECKED BEFORE ANY WRITE -- START HERE
+## 2026-12-14 (Opus 5.5, session of 2026-12-13/14) -- T4-KO SLICE 2: RESTORE THROUGH THE JOURNAL, FIELD + DRIVER CHECKED -- START HERE
+
+- **Branch `kernel-model`.** Code head `ef388d3f` (evidence `31e7e475`). Suite 4,994 / 0 / 32. No run live; Neo4j up.
+- **T4-KO `[~]`:** slice 2 built at the user's word ("Yes, go on with that"), with the user's two decisions recorded on the ticket (rewound-out goals retired as SUBSUMED; goals fulfilled then stay open). Field run `2026-12-14_11-08-13` GOAL_FULFILLED 23/23 with an operator rewind performed at a cycle boundary mid-run; driver `scripts/kernel_checkpoint_restore.py` passed (operator rewind, foreign point refused, interrupted restore finished after restart).
+- **NEXT (offer to the user):** the DoD items not yet shown -- an automatic rewind on a journaled project (RewindPolicy / BranchExplorer), a Neo4j query of the goal projection after a restore; then close T4-KO. Open off the main line: T2-FU, T5-CB.
+
+## 2026-12-13 (Opus 5.5, late session of 2026-12-13) -- T4-KO SLICE 1: CHECKPOINTS BOUND TO THE JOURNAL REVISION, CHECKED BEFORE ANY WRITE
 
 - **Branch `kernel-model`.** Code head `0eac8905`. Suite 4,984 / 0 / 32. No run live; Neo4j up.
 - **T4-KO `[~]`, slice 1 built** (user: "Yes, go ahead with T4-KO"): each point records `journalRevision` (checkpoint format 2); `RewindService.prepare` refuses foreign-lineage, incomplete, goal-history-gone, context-gone and journal-mismatched points before any write; operator listing is this lineage only. Measured on `data/firestarter`: 14/14 points and archives match the journal at their revision. Detail on the ticket.

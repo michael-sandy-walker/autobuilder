@@ -132,3 +132,24 @@ python3 scripts/kernel_cycle_baseline.py target/autobuilder-1.0.1-SNAPSHOT.jar
 python3 scripts/kernel_project_switch.py target/autobuilder-1.0.1-SNAPSHOT.jar <cycle scratch path>
 (cd scripts && python3 kernel_publication_recovery.py ../target/autobuilder-1.0.1-SNAPSHOT.jar <cycle scratch path>)
 ```
+
+## T4-KO checkpoint restore through the journal, December 14, 2026
+
+- Field run `2026-12-14_11-08-13` (firestarter v3, new project, build `49746948`): an operator rewind asked for
+  mid-cycle at 11:11:30 was queued and performed at the next cycle boundary (11:12:11) back to the point at journal
+  revision 60: one `checkpoint-restore` publication, two goals reopened, one retired as rewound out. The run went
+  on to GOAL_FULFILLED at 11:37:59, SMOKE 23/23, preserved 23/23, 16 merges.
+- [Restore driver](2026-12-14/checkpoint-restore.json), new
+  [`kernel_checkpoint_restore.py`](../../scripts/kernel_checkpoint_restore.py), on a copy of that project (live
+  revision 458) and a point of another lineage: (1) an operator rewind to the merged point at revision 194 puts
+  back the 17 files that differed as one verified publication, leaves every earlier journal event unchanged, brings
+  each goal to the status the rule gives (13 created since retired as rewound out, none closed again), the planner's
+  GoalStack agrees, the rewind reports clean, no mark is left; (2) the other lineage's point is not listed and is
+  refused ("belongs to another project"), the journal unchanged; (3) with the journal cut right after the restore's
+  `IntegrationStarted` and the mark left behind, startup rolls the publication back (`IntegrationFailed`,
+  `IntegrationRecovered`) and the first tick finishes the restore, the same files and goals as (1).
+
+```bash
+mvn -o -DskipTests package
+python3 scripts/kernel_checkpoint_restore.py target/autobuilder-1.0.1-SNAPSHOT.jar data/firestarter data/firestarter-3
+```

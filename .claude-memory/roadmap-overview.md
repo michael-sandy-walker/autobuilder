@@ -600,7 +600,7 @@
 - [x] `T4-ML` -- Route interfaces and Observatory through project-scoped application services
 - [x] `T4-MM` -- Enforce the control-plane and execution-plane boundary
 - [x] `T4-MN` -- Deliver the basic modular monolith and retire migrated legacy paths
-- [ ] `T4-MO` -- Complete governed development of new capabilities
+- [~] `T4-MO` -- Complete governed development of new capabilities (slice 1 started 2026-12-14)
 - [ ] `T4-MP` -- Govern changes to architecture contracts
 - [>] `T4-MQ` -- A second artifact type through the one decision boundary (deferred until a second kind of artifact needs its own handling)
 

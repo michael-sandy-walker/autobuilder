@@ -106,7 +106,10 @@ Neo4j and GoalStack receive the committed goal status and are repaired from the 
 The adaptive engine invokes the agents through `AgentCapability`. When the strategy selects evolution,
 `JournalCandidateCapabilities` can invoke an installed `CandidateCapability` instead of the legacy language
 model provider. A compatible version must be registered, independently certified and separately promoted.
-The host sets `autobuilder.kernel.capability-execution.writable-paths` by `namespace:name@version`. Each
+The host sets `autobuilder.kernel.capability-execution.writable-paths` by `namespace:name@version`, or names a
+provider in `whole-project` (`namespace:name`, every version) to let it write any file of the project. Only the
+built-in's answer is taken when the journal does not admit it; any other provider's then falls through to the next,
+the built-in last. Each
 governance decision is taken by an actor of its own role, granted for that version only: the proposer registers,
 the certifier certifies (T4-MO), and the operator promotes, withdraws, revokes and rolls back through the
 endpoints below. The kernel refuses a promotion or rollback by the version's proposer or certifier. One version of
@@ -662,7 +665,14 @@ a goal's activity. `BehaviourEventController` and `EventController` (`/events/..
 (`autobuilder.kernel.capability-execution.directory`, default `~/.autobuilder/capabilities`) and every provider
 version the project journal holds, with its status and, for a proposed one, its provenance;
 `POST /autobuilder/capabilities/proposals?jar=<name>&proposedBy=<who>` proposes the candidate providers in one of
-the folder's jars. `ProviderJars` loads each jar in a class loader of its own that sees only the JDK and the
+the folder's jars; `POST /autobuilder/capabilities/proposals/installed?capability=<namespace:name>&proposedBy=<who>`
+proposes a provider the application carries itself (pinned to its class bytes, the class named in its provenance),
+which from there is governed like a jar's. The one there is now is `ReasoningEvolution`
+(`autobuilder:evolution-reasoning`, T4-MO slice 4): the built-in's evolution, same prompts, checks and parser, with
+the model asked at `reasoning-evolution.effort` (default `medium`) -- the same loaded model, the effort sent per
+request. Its version is derived from its class, the built-in's version and the effort, so a new build of either or
+another effort needs a new certificate. `reasoning-evolution.enabled: false` leaves it out of the application:
+never asked, even when promoted. `ProviderJars` loads each jar in a class loader of its own that sees only the JDK and the
 capability contract (`capability.api`, `kernel.domain`) -- a separation, not a sandbox: the provider runs in the
 host's JVM. A proposal registers each provider in the journal as the proposer's candidate, pinned to the jar's
 digest and its descriptor, with its provenance (jar, digest, the jar manifest's `Autobuilder-Source-Revision`,
@@ -671,7 +681,7 @@ version already registered is refused. Registration selects nothing: certificati
 come after it.
 `POST /autobuilder/capabilities/certifications?capability=<namespace:name@version>&tasks=<n>` starts the certifier
 (`CapabilityCertifier`, an actor of its own) in the background; the listing shows it running and its last report.
-It checks the jar against its registration and the candidate contract, then replays the newest recorded tasks
+It checks the provider (a loaded jar's or the application's) against its registration and the candidate contract, then replays the newest recorded tasks
 (`CandidateTasks`: each request the loop made, kept under `meta/capability-tasks/` with the journal revision whose
 files it saw) that carry the built-in's evaluation, each in a scratch copy: an answer must stay inside the
 configured write scope, an answer that changes nothing does not count, and no call may fail or time out. An answer

@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.adapter;
 
+import com.walpro.autobuilder.agent.evolution.BuiltInEvolution;
 import com.walpro.autobuilder.capability.api.CandidateCapability;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.ResourceBudget;
@@ -77,7 +78,7 @@ public final class JournalCandidateCapabilities {
     @org.springframework.beans.factory.annotation.Autowired
     public JournalCandidateCapabilities(ProjectKernel project, CandidateRecords observations,
                                         CapabilityExecutionProperties config, List<CandidateCapability> providers,
-                                        com.walpro.autobuilder.agent.evolution.BuiltInEvolution builtIn,
+                                        BuiltInEvolution builtIn,
                                         ProviderJars jars) {
         this.project = project;
         this.observations = observations;
@@ -201,13 +202,19 @@ public final class JournalCandidateCapabilities {
     public static final com.walpro.autobuilder.kernel.domain.evidence.EvidenceType PROVENANCE =
             new com.walpro.autobuilder.kernel.domain.evidence.EvidenceType("autobuilder", "capability-provenance", 1);
 
-    /** One provider of a proposed jar, and what became of it: registered, or why not. */
-    public record Proposal(CapabilityReference reference, String jar, String jarDigest, Optional<String> sourceRevision,
+    /**
+     * One proposed provider, and what became of it: registered, or why not. {@code digest}: the jar's, or for a
+     * provider the application carries ({@code jar} null) its class's.
+     */
+    public record Proposal(CapabilityReference reference, String jar, String digest, Optional<String> sourceRevision,
                            Optional<String> refused) {}
 
-    /** Where a registered provider came from, as its proposal recorded it. */
+    /**
+     * Where a registered provider came from, as its proposal recorded it: a jar, or ({@code installedClass}) a provider
+     * the application carries itself.
+     */
     public record Provenance(String jar, String jarDigest, Optional<String> sourceRevision, String proposedBy,
-                             Instant proposedAt) {}
+                             Instant proposedAt, String installedClass) {}
 
     /**
      * T4-MO: proposes the providers in the capabilities folder's jar {@code name}. Each is registered in the project
@@ -223,6 +230,72 @@ public final class JournalCandidateCapabilities {
                     loaded.sourceRevision(), register(loaded, proposer.strip())));
         }
         return proposals;
+    }
+
+    /**
+     * T4-MO slice 4: proposes the application's own provider {@code capability} ({@code namespace:name}) in its version
+     * of this build -- registered as {@code proposer}'s candidate, pinned to its class bytes, and governed from there
+     * like a jar's: nothing about it is selectable until it is certified and the operator promotes it.
+     */
+    public Proposal proposeInstalled(String capability, String proposer) throws IOException {
+        if (proposer == null || proposer.isBlank()) throw new IllegalArgumentException("A proposal names who proposes it");
+        var provider = providers.stream().filter(candidate -> name(candidate.descriptor().reference()).equals(capability))
+                .findFirst().orElseThrow(() -> new IllegalArgumentException("The application has no provider "
+                        + capability + " to propose: the built-in installs itself, and one switched off is not in it"));
+        var reference = provider.descriptor().reference();
+        var implementation = implementation(provider);
+        Optional<String> refused = registered(reference).isPresent()
+                ? Optional.of("this version is already registered")
+                : register(provider, implementation, proposer.strip(), now -> new Provenance(null, null, Optional.empty(),
+                        proposer.strip(), now, provider.getClass().getName()));
+        return new Proposal(reference, null, implementation.digest().value(), Optional.empty(), refused);
+    }
+
+    /** T4-MO: the providers the application carries itself, the built-in apart -- each proposed like a jar's. */
+    public List<CandidateCapability> installedByTheApplication() {
+        return providers;
+    }
+
+    /**
+     * The installed provider of {@code reference} -- the application's own or a jar's -- whichever the loop would ask.
+     */
+    public Optional<CandidateCapability> provider(CapabilityReference reference) {
+        return installed().stream().filter(provider -> provider.descriptor().reference().equals(reference)).findFirst();
+    }
+
+    /**
+     * Where a provider other than the built-in may write: the whole project when it is named in
+     * {@code whole-project}, else its configured paths; empty when nothing is configured -- then it is never asked.
+     */
+    public Optional<Scope> scope(CapabilityReference reference) {
+        if (config.getWholeProject().contains(name(reference.id()))) return Optional.of(Scope.WHOLE_PROJECT);
+        var paths = config.getWritablePaths().getOrDefault(key(reference), List.of());
+        return paths.isEmpty() ? Optional.empty() : Optional.of(new Scope(false, Set.copyOf(paths)));
+    }
+
+    /** A provider's write scope: every file of the project, or the paths listed. */
+    public record Scope(boolean wholeProject, Set<String> paths) {
+        static final Scope WHOLE_PROJECT = new Scope(true, Set.of());
+
+        public Scope {
+            paths = Set.copyOf(paths);
+        }
+
+        /** Whether a write to {@code path}, as a provider names it, falls inside this scope. */
+        public boolean allows(String path) {
+            if (!wholeProject) return paths.contains(path);
+            if (path == null || path.isBlank()) return false;
+            var normal = java.nio.file.Path.of(path).normalize();
+            return !normal.isAbsolute() && !normal.startsWith("..");
+        }
+    }
+
+    private static String name(CapabilityId id) {
+        return id.value().namespace() + ":" + id.value().name();
+    }
+
+    private static String name(CapabilityReference reference) {
+        return name(reference.id());
     }
 
     /** T4-MO: every provider version the project journal holds, the built-in's included. */
@@ -262,9 +335,17 @@ public final class JournalCandidateCapabilities {
         if (registered(reference).isPresent()) {
             return Optional.of("this version is already registered; a changed provider is proposed as a new version");
         }
+        return register(loaded.provider(), implementation(loaded.provider()), proposer,
+                now -> new Provenance(loaded.jar(), loaded.digest(), loaded.sourceRevision(), proposer, now, null));
+    }
+
+    /** Registers {@code provider} as {@code proposer}'s candidate and records where it came from. */
+    private Optional<String> register(CandidateCapability provider, Implementation implementation, String proposer,
+                                      java.util.function.Function<Instant, Provenance> provenance) throws IOException {
+        var descriptor = provider.descriptor();
+        var reference = descriptor.reference();
         var proposerActor = hostActor("capability-proposer:" + proposer, "Capability proposer " + proposer,
                 ActorType.HUMAN, CapabilityCommandHandlers.REGISTER, reference);
-        var implementation = implementation(loaded.provider());
         var now = Instant.now();
         var result = govern(new com.walpro.autobuilder.kernel.command.capability.CapabilityCommands.Register(
                         new CommandMetadata(UUID.randomUUID(), project.projectId(), null, journalRevision(), now),
@@ -273,8 +354,7 @@ public final class JournalCandidateCapabilities {
         if (result instanceof SubmissionResult.Denied denied) {
             return Optional.of(String.valueOf(denied.rejection().violations()));
         }
-        recordProvenance(reference, implementation, proposerActor,
-                new Provenance(loaded.jar(), loaded.digest(), loaded.sourceRevision(), proposer, now));
+        recordProvenance(reference, implementation, proposerActor, provenance.apply(now));
         return Optional.empty();
     }
 
@@ -381,7 +461,7 @@ public final class JournalCandidateCapabilities {
         for (var selected : selections) {
             var request = new CandidateCapability.Request(definition.specification().objective(),
                     definition.requiredCriteria().stream().map(criterion -> criterion.description()).toList(),
-                    selected.wholeProject() ? host.files() : files, selected.paths(), host.divergent(), host.evidence(),
+                    selected.scope().wholeProject() ? host.files() : files, selected.scope().paths(), host.divergent(), host.evidence(),
                     host.cycle(), host.projectDirectory(), host.retry());
             var answered = ask(selected, before, publishedInputs, input, legacyGoal, goal, request);
             if (answered.isPresent()) return answered;
@@ -415,7 +495,8 @@ public final class JournalCandidateCapabilities {
                         legacyGoal, invocation, selected, changes)).orElse(null);
             }
             if (observation != null || answer instanceof CandidateCapability.NothingToChange) status = ExecutionStatus.SUCCEEDED;
-            if (observation == null && !selected.wholeProject()) {
+            // Only the built-in's answer is taken unadmitted; any other provider's falls through to the next one.
+            if (observation == null && !selected.builtIn()) {
                 log.info("Capability {} proposed nothing the journal admitted", selected.reference());
                 return Optional.empty();
             }
@@ -482,20 +563,23 @@ public final class JournalCandidateCapabilities {
         });
     }
 
-    /** The installed providers whose journal registration matches the code here, in order, then the built-in. */
+    /**
+     * The installed providers with a write scope whose journal registration matches the code here, in order, then the
+     * built-in.
+     */
     private List<Selection> select(KernelSnapshot snapshot) throws IOException {
         var now = Instant.now();
         var selections = new ArrayList<Selection>();
         for (var provider : installed()) {
-            var paths = Set.copyOf(config.getWritablePaths().getOrDefault(key(provider.descriptor().reference()), List.of()));
-            if (!paths.isEmpty()) eligible(snapshot, provider, now, paths, false).ifPresent(selections::add);
+            var scope = scope(provider.descriptor().reference());
+            if (scope.isPresent()) eligible(snapshot, provider, now, scope.get(), false).ifPresent(selections::add);
         }
-        if (builtIn != null) eligible(snapshot, builtIn, now, Set.of(), true).ifPresent(selections::add);
+        if (builtIn != null) eligible(snapshot, builtIn, now, Scope.WHOLE_PROJECT, true).ifPresent(selections::add);
         return selections;
     }
 
     private Optional<Selection> eligible(KernelSnapshot snapshot, CandidateCapability provider, Instant now,
-                                         Set<String> paths, boolean wholeProject) throws IOException {
+                                         Scope scope, boolean isBuiltIn) throws IOException {
         var descriptor = provider.descriptor();
         var reference = descriptor.reference();
         var registered = snapshot.capabilities().get(reference);
@@ -509,7 +593,7 @@ public final class JournalCandidateCapabilities {
         if (!installed.artifact().equals(registered.implementation()) || !installed.digest().equals(registered.implementationDigest())) {
             return Optional.empty();
         }
-        return Optional.of(new Selection(provider, reference, registered, paths, wholeProject));
+        return Optional.of(new Selection(provider, reference, registered, scope, isBuiltIn));
     }
 
     private Optional<Invocation> start(FileEventJournal journal, UUID projectId, GoalId goal, Selection selected) throws IOException {
@@ -525,8 +609,8 @@ public final class JournalCandidateCapabilities {
         var expires = current.certification().orElseThrow().validUntil();
         var longest = now.plus(selected.provider().longestInvocation());
         var deadline = longest.isBefore(expires) ? longest : expires;
-        WriteScope writable = selected.wholeProject() ? new WriteScope.WholeProject()
-                : new WriteScope.Artifacts(selected.paths().stream()
+        WriteScope writable = selected.scope().wholeProject() ? new WriteScope.WholeProject()
+                : new WriteScope.Artifacts(selected.scope().paths().stream()
                         .map(path -> CandidateManifestCapture.artifactIdentity(projectId, path)).collect(Collectors.toSet()));
         var started = kernel.submit(new Start(metadata(kernel, projectId, now), id, goal, selected.reference(), writable, deadline),
                 new AuthorityContext(orchestrator, now, "adaptive-execution"));
@@ -598,7 +682,7 @@ public final class JournalCandidateCapabilities {
         }
         paths.addAll(proposed.deletes());
         if (paths.isEmpty()) return refused(selected, "it changes no file");
-        if (!selected.wholeProject() && !selected.paths().containsAll(paths)) {
+        if (!paths.stream().allMatch(selected.scope()::allows)) {
             return refused(selected, "it changes files outside its permitted paths");
         }
         var current = project.view();
@@ -676,8 +760,8 @@ public final class JournalCandidateCapabilities {
         if (result instanceof SubmissionResult.Denied denied) throw new IOException("Capability command refused: " + denied.rejection());
     }
 
-    /** A provider the journal lets run now: an installed one with its configured paths, or the built-in over the whole project. */
+    /** A provider the journal lets run now, with its write scope; the built-in's is the whole project. */
     private record Selection(CandidateCapability provider, CapabilityReference reference, RegisteredCapability registered,
-                             Set<String> paths, boolean wholeProject) {}
+                             Scope scope, boolean builtIn) {}
     private record Invocation(ExecutionAttemptId id, ActorId orchestrator, Instant deadline) {}
 }

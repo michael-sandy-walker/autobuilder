@@ -26,7 +26,6 @@ import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 import com.walpro.autobuilder.port.BuildTool;
 import com.walpro.autobuilder.run.build.BuildResult;
-import com.walpro.autobuilder.settings.CapabilityExecutionProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -123,7 +122,6 @@ public class CapabilityCertifier {
     private final ProjectKernel project;
     private final JournalCandidateCapabilities capabilities;
     private final BuildTool build;
-    private final CapabilityExecutionProperties config;
     private final com.walpro.autobuilder.agent.evaluation.EvaluationHost evaluation;
     private final com.walpro.autobuilder.analysis.diff.ProjectDiffService diffs;
     private final ExecutorService runner = Executors.newSingleThreadExecutor(r -> {
@@ -135,13 +133,11 @@ public class CapabilityCertifier {
     private final AtomicReference<Report> last = new AtomicReference<>();
 
     public CapabilityCertifier(ProjectKernel project, JournalCandidateCapabilities capabilities, BuildTool build,
-                               CapabilityExecutionProperties config,
                                com.walpro.autobuilder.agent.evaluation.EvaluationHost evaluation,
                                com.walpro.autobuilder.analysis.diff.ProjectDiffService diffs) {
         this.project = project;
         this.capabilities = capabilities;
         this.build = build;
-        this.config = config;
         this.evaluation = evaluation;
         this.diffs = diffs;
     }
@@ -182,15 +178,17 @@ public class CapabilityCertifier {
         if (registered.get().status() == CapabilityStatus.REVOKED || registered.get().status() == CapabilityStatus.RETIRED) {
             return refused(name, null, List.of(), "this version is " + registered.get().status(), null);
         }
-        var loaded = capabilities.jars().of(reference);
-        if (loaded.isEmpty()) return refused(name, null, List.of(), "no proposed jar of this version is loaded", null);
-        var provider = loaded.get().provider();
+        var installed = capabilities.provider(reference);
+        if (installed.isEmpty()) {
+            return refused(name, null, List.of(), "this version is neither a loaded jar's nor the application's", null);
+        }
+        var provider = installed.get();
         var implementation = capabilities.implementation(provider);
         String digest = implementation.digest().value();
         var descriptor = provider.descriptor();
         if (!implementation.digest().equals(registered.get().implementationDigest())
                 || !CapabilityDescriptorDigest.of(descriptor).equals(registered.get().descriptorDigest())) {
-            return refused(name, digest, List.of(), "the loaded jar is not the one registered", implementation);
+            return refused(name, digest, List.of(), "the installed provider is not the one registered", implementation);
         }
         if (!descriptor.provides().contains(AgentCapability.role("evolution"))
                 || !descriptor.contracts().contains(CandidateCapability.CONTRACT) || !descriptor.requires().isEmpty()
@@ -198,8 +196,11 @@ public class CapabilityCertifier {
             return refused(name, digest, List.of(), "the provider does not declare the candidate contract this host "
                     + "offers (" + CandidateCapability.CONTRACT.input().version().value() + ")", implementation);
         }
-        var scope = Set.copyOf(config.getWritablePaths().getOrDefault(name, List.of()));
-        if (scope.isEmpty()) return refused(name, digest, List.of(), "no writable paths are configured for " + name, implementation);
+        var configured = capabilities.scope(reference);
+        if (configured.isEmpty()) {
+            return refused(name, digest, List.of(), "no write scope is configured for " + name, implementation);
+        }
+        var scope = configured.get();
         var tasks = new CandidateTasks(project).historical(taskLimit);
         if (tasks.size() < MINIMUM_TASKS) {
             return refused(name, digest, List.of(), "only " + tasks.size() + " recorded task(s) with the built-in's "
@@ -221,7 +222,8 @@ public class CapabilityCertifier {
         return certified(reference, name, implementation, descriptor, results);
     }
 
-    private TaskResult replay(CandidateCapability provider, CandidateTasks.Historical historical, Set<String> scope)
+    private TaskResult replay(CandidateCapability provider, CandidateTasks.Historical historical,
+                              JournalCandidateCapabilities.Scope scope)
             throws IOException {
         var task = historical.task();
         // Inside the project, as the loop's own mutation folders are: the diff reads through the project's files.
@@ -235,7 +237,7 @@ public class CapabilityCertifier {
                 Files.createDirectories(target.getParent());
                 Files.writeString(target, file.getValue());
             }
-            var request = new CandidateCapability.Request(task.goal(), task.criteria(), historical.files(), scope,
+            var request = new CandidateCapability.Request(task.goal(), task.criteria(), historical.files(), scope.paths(),
                     task.divergent(), task.evidence(), task.cycle(), scratch.toString(), task.retry());
             var deadline = Instant.now().plus(provider.longestInvocation());
             var context = new ExecutionContext(InvocationId.random(), ExecutionAttemptId.random(),
@@ -270,11 +272,12 @@ public class CapabilityCertifier {
         }
     }
 
-    private TaskResult applied(CandidateTasks.Task task, CandidateCapability.Changes changes, Set<String> scope,
+    private TaskResult applied(CandidateTasks.Task task, CandidateCapability.Changes changes,
+                               JournalCandidateCapabilities.Scope scope,
                                Path scratch, CandidateTasks.Historical historical) throws IOException {
         var outside = new ArrayList<String>();
-        changes.writes().forEach(write -> { if (!scope.contains(write.path())) outside.add(write.path()); });
-        changes.deletes().forEach(path -> { if (!scope.contains(path)) outside.add(path); });
+        changes.writes().forEach(write -> { if (!scope.allows(write.path())) outside.add(write.path()); });
+        changes.deletes().forEach(path -> { if (!scope.allows(path)) outside.add(path); });
         if (!outside.isEmpty()) return TaskResult.unbuilt(task.cycle(), "changes", outside, historical);
         // An answer that leaves every file as it was has not done the task, whatever it builds to (field check
         // 2026-12-14: a provider writing pom.xml back unchanged "compiled" on 5 of 5 tasks).
@@ -355,7 +358,7 @@ public class CapabilityCertifier {
                            JournalCandidateCapabilities.Implementation implementation) throws IOException {
         var report = report(name, digest, results, false, reason, Instant.now());
         if (implementation != null) {
-            var reference = capabilities.jars().loaded().stream().map(loaded -> loaded.provider().descriptor().reference())
+            var reference = capabilities.registeredCapabilities().stream().map(registered -> registered.descriptor().reference())
                     .filter(candidate -> JournalCandidateCapabilities.key(candidate).equals(name)).findFirst();
             if (reference.isPresent()) {
                 var certifier = capabilities.hostActor("capability-certifier", "Capability certifier", ActorType.SERVICE,

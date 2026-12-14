@@ -33,6 +33,17 @@ public class CapabilityController {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("directory", capabilities.jars().directory().toString());
         body.put("jars", capabilities.jars().available());
+        List<Map<String, Object>> installed = new ArrayList<>();
+        for (var provider : capabilities.installedByTheApplication()) {
+            var reference = provider.descriptor().reference();
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("capability", name(reference));
+            row.put("description", provider.descriptor().description());
+            row.put("writes", capabilities.scope(reference)
+                    .map(scope -> scope.wholeProject() ? (Object) "the whole project" : scope.paths()).orElse(null));
+            installed.add(row);
+        }
+        body.put("installed", installed);
         List<Map<String, Object>> registered = new ArrayList<>();
         for (var capability : capabilities.registeredCapabilities()) {
             var reference = capability.descriptor().reference();
@@ -45,6 +56,7 @@ public class CapabilityController {
             capabilities.provenance(reference).ifPresent(provenance -> {
                 Map<String, Object> from = new LinkedHashMap<>();
                 from.put("jar", provenance.jar());
+                if (provenance.installedClass() != null) from.put("installedClass", provenance.installedClass());
                 from.put("jarDigest", provenance.jarDigest());
                 from.put("sourceRevision", provenance.sourceRevision().orElse(null));
                 from.put("proposedBy", provenance.proposedBy());
@@ -70,7 +82,7 @@ public class CapabilityController {
             for (var proposal : capabilities.proposeJar(jar, proposedBy)) {
                 Map<String, Object> row = new LinkedHashMap<>();
                 row.put("capability", name(proposal.reference()));
-                row.put("jarDigest", proposal.jarDigest());
+                row.put("jarDigest", proposal.digest());
                 row.put("sourceRevision", proposal.sourceRevision().orElse(null));
                 row.put("registered", proposal.refused().isEmpty());
                 proposal.refused().ifPresent(why -> row.put("refusedBecause", why));
@@ -84,6 +96,26 @@ public class CapabilityController {
         body.put("ok", any);
         body.put("proposals", results);
         return any ? ResponseEntity.ok(body) : ResponseEntity.badRequest().body(body);
+    }
+
+    /**
+     * T4-MO slice 4: proposes the application's own provider {@code capability} ({@code namespace:name}) in this build's
+     * version, as a candidate of {@code proposedBy}; governed from there like a jar's.
+     */
+    @PostMapping("/proposals/installed")
+    public ResponseEntity<Map<String, Object>> proposeInstalled(@RequestParam String capability,
+                                                                @RequestParam(defaultValue = "operator") String proposedBy) {
+        try {
+            var proposal = capabilities.proposeInstalled(capability, proposedBy);
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("ok", proposal.refused().isEmpty());
+            body.put("capability", name(proposal.reference()));
+            body.put("implementationDigest", proposal.digest());
+            proposal.refused().ifPresent(why -> body.put("refusedBecause", why));
+            return proposal.refused().isEmpty() ? ResponseEntity.ok(body) : ResponseEntity.badRequest().body(body);
+        } catch (IOException | IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
+        }
     }
 
     /**

@@ -119,7 +119,7 @@ class CapabilityCertifierTest {
                 new com.walpro.autobuilder.analysis.diff.DiffService(files, diffConfig));
         var host = new com.walpro.autobuilder.agent.evaluation.EvaluationHost(evaluator);
         ReflectionTestUtils.setField(host, "fileContentMaxLines", 40000);
-        return new CapabilityCertifier(journal.kernel(), capabilities, tool, config, host, diffs);
+        return new CapabilityCertifier(journal.kernel(), capabilities, tool, host, diffs);
     }
 
     private CapabilityReference proposed(String jar) throws IOException {
@@ -232,5 +232,50 @@ class CapabilityCertifierTest {
 
         assertThat(report.certified()).isFalse();
         assertThat(report.reason()).contains("only 0 recorded task(s)");
+    }
+
+    @Test
+    @DisplayName("a provider the application carries is certified like a jar's; with the whole project as its scope it may"
+            + " write any file of it, and nothing outside it")
+    void anInstalledProviderWithTheWholeProjectIsCertified_andRefusedWhenItWritesOutsideTheProject() throws IOException {
+        recordTasks();
+        var installed = new Installed("Notes.txt");
+        config.setWholeProject(List.of("test:installed"));
+        var observations = new CandidateRecords(files);
+        ReflectionTestUtils.setField(observations, "projectKernel", journal.kernel());
+        capabilities = new JournalCandidateCapabilities(journal.kernel(), observations, config, List.of(installed), null,
+                ProviderJars.none());
+        var reference = capabilities.proposeInstalled("test:installed", "operator").reference();
+
+        var report = certifier().certify(reference, 5);
+
+        assertThat(report.certified()).as(report.reason()).isTrue();
+        assertThat(report.accepted()).isEqualTo(3);
+        assertThat(capabilities.registered(reference).orElseThrow().status()).isEqualTo(CapabilityStatus.CERTIFIED);
+
+        var outside = new Installed("../Outside.txt");
+        capabilities = new JournalCandidateCapabilities(journal.kernel(), observations, config, List.of(outside), null,
+                ProviderJars.none());
+        var stray = certifier().certify(reference, 5);
+        assertThat(stray.certified()).isFalse();
+        assertThat(stray.reason()).contains("outside the provider's scope");
+    }
+
+    /** A provider the application carries, writing one file of the task. */
+    private record Installed(String path) implements CandidateCapability {
+        public com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor descriptor() {
+            return new com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor(new CapabilityReference(
+                    new com.walpro.autobuilder.kernel.domain.capability.CapabilityId("test", "installed"),
+                    new com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion("1")), "Installed writer",
+                    Set.of(AgentCapability.role("evolution")), Set.of(),
+                    Set.of(CONTRACT), Set.of(com.walpro.autobuilder.kernel.domain.capability.CandidateWrite.ARTIFACT_WRITE));
+        }
+
+        public com.walpro.autobuilder.kernel.domain.capability.CapabilityResult<Answer> execute(
+                Request request, com.walpro.autobuilder.capability.api.ExecutionContext context) {
+            return new com.walpro.autobuilder.kernel.domain.capability.CapabilityResult.Success<>(new Changes(
+                    List.of(new Write(path, "noted"), new Write("Ledger.txt", "from the installed one")), List.of(),
+                    "note", null), List.of(), Map.of());
+        }
     }
 }

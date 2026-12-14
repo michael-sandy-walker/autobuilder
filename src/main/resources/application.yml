@@ -163,6 +163,19 @@ autobuilder:
     # T3-BT: "auto" = copy bootstrap/build/ into output/ if present (explicit skeleton path);
     # "none" = disable seeding entirely (LLM-detected fallback requires T4-AN-5, not yet wired)
     build-system: auto
+  kernel:
+    capability-execution:
+      # T4-MO: providers (namespace:name, every version) that may write any file of the project.
+      # The built-in always may; another's answer the journal does not admit falls through to the next.
+      whole-project:
+        - autobuilder:evolution-reasoning
+      # T4-MO slice 4: the built-in's evolution with the model reasoning first (same loaded model,
+      # the effort is sent per request and reloads nothing). Proposed, certified and promoted like
+      # any provider before the loop asks it. false = not in the application: never asked, even
+      # when promoted -- the quick switch if it makes cycles too slow.
+      reasoning-evolution:
+        enabled: true
+        effort: medium
   engine:
     # T4-MF: which ExecutionStrategy chooses the roles of each cycle. "adaptive" (AdaptiveExecutionStrategy) is the
     # loop's selection; another strategy is a bean conditional on its own name here.

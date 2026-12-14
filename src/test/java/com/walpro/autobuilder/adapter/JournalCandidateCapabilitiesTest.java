@@ -585,14 +585,14 @@ class JournalCandidateCapabilitiesTest {
         var engine = engine(files, runtime);
         var one = runtime.proposeJar("ledger-1.jar", "operator").getFirst().reference();
         var two = runtime.proposeJar("ledger-2.jar", "operator").getFirst().reference();
-        certifyAsTester(runtime, jars, one);
+        certifyAsTester(runtime, one);
         assertThat(runtime.promote(one, "version 1")).isEmpty();
         assertThat(engine.tryExecuteRole("evolution", cycle("cycle-one")).kernelCandidateObservationId()).isNotNull();
         assertThat(directory.resolve("mutations/cycle-one/Ledger.txt")).hasContent("from version 1");
 
         assertThat(runtime.promote(two, "version 2")).as("version 1's certificate is not version 2's")
                 .hasValueSatisfying(why -> assertThat(why).contains("no certificate"));
-        certifyAsTester(runtime, jars, two);
+        certifyAsTester(runtime, two);
         assertThat(runtime.promote(two, "version 2")).isEmpty();
         assertThat(runtime.registered(one).orElseThrow().status()).isEqualTo(CapabilityStatus.SUSPENDED);
         engine.tryExecuteRole("evolution", cycle("cycle-two"));
@@ -604,11 +604,115 @@ class JournalCandidateCapabilitiesTest {
         assertThat(directory.resolve("mutations/cycle-rolled-back/Ledger.txt")).hasContent("from version 1");
     }
 
+    /**
+     * T4-MO slice 4: a provider the application carries itself is not installed the way the built-in is. It is proposed
+     * (pinned to its class bytes, provenance naming the class), certified and promoted like a jar's; with the whole
+     * project as its scope it may write any file, but unlike the built-in an answer the journal refuses is not taken --
+     * the built-in is asked next.
+     */
+    @Test
+    void anInstalledProviderIsProposedAndGovernedLikeAJar_andWhatTheJournalRefusesFallsToTheBuiltIn() throws Exception {
+        var files = new FileService(directory.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "baseline");
+        var root = new GoalEntity("root", "Maintain a ledger", "system", GoalType.GOAL, null);
+        var kernel = legacyKernel(files);
+        kernel.open(root.getId(), root.getDescription(), List.of(root));
+        var observations = new CandidateRecords(files);
+        ReflectionTestUtils.setField(observations, "projectKernel", kernel);
+        var anywhere = new Anywhere();
+        var builtIn = scriptedBuiltIn("Ledger.txt", "from the built-in");
+        var config = new CapabilityExecutionProperties();
+        config.setWholeProject(List.of("test:anywhere"));
+        var runtime = new JournalCandidateCapabilities(kernel, observations, config, List.of(anywhere, builtIn), builtIn,
+                ProviderJars.none());
+        var script = new EvolutionScript();
+        var agent = new EvolutionAgent(script.briefing, builtIn, script.registrar, script.graph,
+                new MutationApplier(files, mock(MutationSnapshotService.class)), mock(FingerprintService.class),
+                mock(ProjectDiffService.class), mock(EvolutionGraphService.class), mock(EvaluationGraphFacade.class),
+                mock(GoalPlannerService.class), new PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath());
+        ReflectionTestUtils.setField(agent, "candidateCapabilities", runtime);
+
+        assertThat(runtime.installedByTheApplication()).containsExactly(anywhere);
+        agent.execute(cycle("cycle-unproposed"));
+        assertThat(anywhere.calls).as("not installed by itself").isZero();
+
+        var proposal = runtime.proposeInstalled("test:anywhere", "operator");
+        assertThat(proposal.refused()).isEmpty();
+        var reference = proposal.reference();
+        assertThat(runtime.registered(reference).orElseThrow().implementationDigest())
+                .isEqualTo(runtime.implementation(anywhere).digest());
+        assertThat(runtime.provenance(reference)).hasValueSatisfying(provenance -> {
+            assertThat(provenance.installedClass()).isEqualTo(Anywhere.class.getName());
+            assertThat(provenance.jar()).isNull();
+            assertThat(provenance.proposedBy()).isEqualTo("operator");
+        });
+        assertThat(runtime.proposeInstalled("test:anywhere", "operator").refused())
+                .hasValueSatisfying(why -> assertThat(why).contains("already registered"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> runtime.proposeInstalled("autobuilder:evolution", "operator"))
+                .hasMessageContaining("the built-in installs itself");
+
+        agent.execute(cycle("cycle-registered"));
+        assertThat(anywhere.calls).as("registered is not selectable").isZero();
+        certifyAsTester(runtime, reference);
+        assertThat(runtime.promote(reference, "ready")).isEmpty();
+
+        anywhere.path = "Notes.txt";
+        var admitted = agent.execute(cycle("cycle-anywhere")).kernelCandidateObservationId();
+        assertThat(anywhere.calls).isEqualTo(1);
+        assertThat(admitted).isNotNull();
+        assertThat(directory.resolve("mutations/cycle-anywhere/Notes.txt")).as("a file no path list names")
+                .hasContent("from anywhere");
+        var state = kernel.view().state();
+        var attempt = state.attempts().get(state.mutations().get(new MutationId(admitted)).proposal().attemptId());
+        assertThat(attempt.capability()).isEqualTo(reference);
+        assertThat(state.authorityGrants().get(new GrantId(attempt.id().value())).scope().resources())
+                .contains(CandidateWrite.WHOLE_PROJECT);
+
+        anywhere.path = "../outside.txt";
+        var fellThrough = agent.execute(cycle("cycle-refused")).kernelCandidateObservationId();
+        assertThat(anywhere.calls).isEqualTo(2);
+        assertThat(fellThrough).isNotNull();
+        assertThat(directory.resolve("mutations/cycle-refused/Ledger.txt")).as("the built-in answered")
+                .hasContent("from the built-in");
+        assertThat(kernel.view().state().attempts().values()).filteredOn(a -> a.capability().equals(reference))
+                .extracting(a -> a.status()).containsExactlyInAnyOrder(ExecutionStatus.SUCCEEDED, ExecutionStatus.FAILED);
+
+        assertThat(runtime.withdraw(reference, "too slow")).isEmpty();
+        agent.execute(cycle("cycle-withdrawn"));
+        assertThat(anywhere.calls).isEqualTo(2);
+    }
+
+    /** An installed provider allowed to write anywhere in the project. */
+    private static final class Anywhere implements CandidateCapability {
+        private int calls;
+        private String path = "Ledger.txt";
+
+        @Override
+        public CapabilityDescriptor descriptor() {
+            return new CapabilityDescriptor(new CapabilityReference(new CapabilityId("test", "anywhere"), new CapabilityVersion("1")),
+                    "Writes anywhere", Set.of(AgentCapability.role("evolution")), Set.of(), Set.of(CONTRACT),
+                    Set.of(CandidateWrite.ARTIFACT_WRITE));
+        }
+
+        @Override
+        public java.time.Duration longestInvocation() {
+            return java.time.Duration.ofMinutes(2);
+        }
+
+        @Override
+        public CapabilityResult<Answer> execute(Request input, ExecutionContext context) {
+            calls++;
+            assertThat(input.writablePaths()).as("no path list: the whole project").isEmpty();
+            return new CapabilityResult.Success<>(new Changes(List.of(new Write(path, "from anywhere")), List.of(),
+                    "write anywhere", null), List.of(), Map.of());
+        }
+    }
+
     /** An independent tester certifies the version, as the certifier would on a passing report. */
-    private void certifyAsTester(JournalCandidateCapabilities runtime, ProviderJars jars, CapabilityReference reference)
+    private void certifyAsTester(JournalCandidateCapabilities runtime, CapabilityReference reference)
             throws Exception {
         var tester = runtime.hostActor("test-tester", "Tester", ActorType.HUMAN, CapabilityCommandHandlers.CERTIFY, reference);
-        var provider = jars.of(reference).orElseThrow().provider();
+        var provider = runtime.provider(reference).orElseThrow();
         var implementation = runtime.implementation(provider);
         var report = new Evidence(EvidenceId.random(), CapabilityCommandHandlers.CERTIFICATION_REPORT,
                 new EvidenceSubject.CapabilitySubject(reference),

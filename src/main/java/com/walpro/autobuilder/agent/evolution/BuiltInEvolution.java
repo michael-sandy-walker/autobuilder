@@ -89,6 +89,16 @@ public class BuiltInEvolution implements CandidateCapability {
 
     @Override
     public CapabilityResult<Answer> execute(Request request, ExecutionContext context) {
+        return answer(request, null);
+    }
+
+    /**
+     * T4-MO: the same work with the evolution model asked at reasoning effort {@code effort} ({@code null}: the
+     * configured one) -- what {@link ReasoningEvolution} offers. Only the evolution call changes; a question of the log
+     * or of a kept source is answered as always.
+     */
+    CapabilityResult<Answer> answer(Request request, String effort) {
+        ModelPort model = effort == null ? llmClient : new AtEffort(llmClient, effort);
         String userPrompt = prompt(request.evidence());
         Map<String, String> tree = request.files();
         Path project = request.projectDirectory() == null ? null : Path.of(request.projectDirectory());
@@ -112,7 +122,7 @@ public class BuiltInEvolution implements CandidateCapability {
                 };
 
         LLMResponseResult<EvolutionOutcome> response = llmAgentProtocolInvoker.callWithValidation(
-                llmClient,
+                model,
                 EvolutionProtocolContract.getSystemPrompt(),
                 userPrompt,
                 raw -> EvolutionProtocolContract.isValidResponse(raw)
@@ -150,8 +160,33 @@ public class BuiltInEvolution implements CandidateCapability {
                 outcome.summary(), outcome.rawResponse()));
     }
 
+    /** The model asked at one reasoning effort, whatever the caller asks. */
+    private record AtEffort(ModelPort port, String effort) implements ModelPort {
+        @Override
+        public String model() {
+            return port.model();
+        }
+
+        @Override
+        public org.springframework.http.ResponseEntity<com.walpro.autobuilder.port.ChatResponse> ask(
+                List<com.walpro.autobuilder.port.Message> conversation) {
+            return port.ask(conversation, effort);
+        }
+
+        @Override
+        public org.springframework.http.ResponseEntity<com.walpro.autobuilder.port.ChatResponse> ask(
+                List<com.walpro.autobuilder.port.Message> conversation, String ignored) {
+            return port.ask(conversation, effort);
+        }
+
+        @Override
+        public java.time.Duration longestAsk() {
+            return port.longestAsk();
+        }
+    }
+
     /** The first 16 hex digits of this class's bytes: a new build of the built-in is a new version of it. */
-    private CapabilityVersion version() {
+    CapabilityVersion version() {
         if (version == null) {
             var resource = "/" + BuiltInEvolution.class.getName().replace('.', '/') + ".class";
             try (var bytes = BuiltInEvolution.class.getResourceAsStream(resource)) {

@@ -16,4 +16,21 @@ public class CapabilityExecutionProperties {
 
     /** Explicit writable paths per installed provider, identified by namespace:name@version. */
     private Map<String, List<String>> writablePaths = Map.of();
+
+    /**
+     * T4-MO: providers that may write any file of the project, identified by namespace:name (every version). Unlike the
+     * built-in, an answer of theirs the journal does not admit is not taken: the next provider is asked.
+     */
+    private List<String> wholeProject = List.of();
+
+    /** T4-MO slice 4: the built-in's evolution with the model reasoning first. */
+    private ReasoningEvolution reasoningEvolution = new ReasoningEvolution();
+
+    @Data
+    public static class ReasoningEvolution {
+        /** Off: the provider is not in the application, so it is never asked, even when promoted. */
+        private boolean enabled = true;
+        /** The reasoning effort its evolution call asks for ("low", "medium", "high"). */
+        private String effort = "medium";
+    }
 }

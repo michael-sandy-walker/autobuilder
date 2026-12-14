@@ -7,7 +7,7 @@ default in the code, and the value `application.yml` sets when it sets one (prof
 What a key does is the first sentence of the comment on the field that reads it, so it is written once, in
 the code.
 
-135 keys.
+137 keys.
 
 ## `autobuilder.bootstrap`
 
@@ -45,7 +45,7 @@ the code.
 | `autobuilder.build.include-test-compile` | Also compile `src/test/java` each probe. | `true` | `false` | `JavacDirectProbe` |
 | `autobuilder.build.output-directories` | `toolName -> generated-output directory names` (root-segment match). | `new LinkedHashMap<>()` |  | `BuildToolProbeProperties` |
 | `autobuilder.build.package-gate.application-packaging-markers` | Build-file markers (comma-separated) that make a project an application whose packaging must also produce a runnable artifact. | `spring-boot-maven-plugin` | `spring-boot-maven-plugin` | `PackageGate` |
-| `autobuilder.build.package-gate.command` | The command that packages a variant, the package gate's own. | `mvn package -DskipTests` | `mvn package -DskipTests` | `PackageGate`, `ProgramAdapter` |
+| `autobuilder.build.package-gate.command` | The command that packages the target project at the completion edge. | `mvn package -DskipTests` | `mvn package -DskipTests` | `PackageGate`, `ProgramAdapter` |
 | `autobuilder.build.package-gate.enabled` | Whether the completion edge requires the project to package. | `true` | `true` | `PackageGate` |
 | `autobuilder.build.resource-directories` | `toolName -> resource directory markers` (path-segment prefix match). | `new LinkedHashMap<>()` |  | `BuildToolProbeProperties` |
 | `autobuilder.build.self-check.interval-cycles` | Cycles between observations. | `4` |  | `BehaviouralSelfCheck` |
@@ -58,7 +58,7 @@ the code.
 | `autobuilder.build.symbol-import.cache-path` | Where the cache of symbol-to-import resolutions is kept, relative to the target directory. | `cache/symbol-imports.json` |  | `SymbolImportCache` |
 | `autobuilder.build.symbol-import.pom-path` | The build file whose dependencies symbol-to-import resolution reads, relative to the target directory. | `output/pom.xml` |  | `SymbolImportCache` |
 | `autobuilder.build.test-directories` | `toolName -> test directory markers` (path-segment prefix match). | `new LinkedHashMap<>()` |  | `BuildToolProbeProperties` |
-| `autobuilder.build.test-gate.command` | The command that runs the project's tests (the test gate's own). | `mvn test` | `mvn test` | `DerivedTests`, `LibraryStyleAdapter`, `TestRunGate` |
+| `autobuilder.build.test-gate.command` | The command that runs the target project's tests. | `mvn test` | `mvn test` | `DerivedTests`, `LibraryStyleAdapter`, `TestRunGate` |
 | `autobuilder.build.test-gate.enabled` | Whether the project's own tests are run (after a merge and at the completion edge). | `true` | `true` | `TestRunGate` |
 | `autobuilder.build.test-scope-command` | Build command used when the staged mutation ITSELF touches test sources. | `mvn test-compile` | `mvn test-compile` | `CompileProbeService` |
 | `autobuilder.build.timeout-ms` | The longest one build command may run before it is stopped. | `120000` | `120000` | `BuildExecutor` |
@@ -139,7 +139,9 @@ the code.
 
 | Key | What it does | Default in code | application.yml | Read by |
 |---|---|---|---|---|
-| `autobuilder.kernel.capability-execution.governance` | Host-provisioned roles for each capability version. | `Map.of()` |  | `CapabilityExecutionProperties` |
+| `autobuilder.kernel.capability-execution.directory` | Where proposed candidate providers arrive, as jars; one folder for every project. | `System.getProperty("user.home") + "/.autobuilder/capabilities` |  | `CapabilityExecutionProperties` |
+| `autobuilder.kernel.capability-execution.reasoning-evolution` | The built-in's evolution with the model reasoning first. | `new ReasoningEvolution()` |  | `CapabilityExecutionProperties` |
+| `autobuilder.kernel.capability-execution.whole-project` | Providers that may write any file of the project, identified by namespace:name (every version). | `List.of()` | `['autobuilder:evolution-reasoning']` | `CapabilityExecutionProperties` |
 | `autobuilder.kernel.capability-execution.writable-paths` | Explicit writable paths per installed provider, identified by namespace:name@version. | `Map.of()` |  | `CapabilityExecutionProperties` |
 
 ## `autobuilder.log-consultation`

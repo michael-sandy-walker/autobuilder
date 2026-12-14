@@ -1,0 +1,75 @@
+{
+  "effort": "none",
+  "recordedTasks": 20,
+  "installed": {
+    "capability": "autobuilder:evolution-reasoning@3c705f74e00f93b7",
+    "description": "Autobuilder's evolution model, reasoning at effort none",
+    "writes": "the whole project"
+  },
+  "proposal": {
+    "ok": true,
+    "capability": "autobuilder:evolution-reasoning@3c705f74e00f93b7",
+    "implementationDigest": "6b6d68831fb9ad710093b08040982301c2ed113efe55b80649a8fd32b16fe696"
+  },
+  "certification": {
+    "certified": false,
+    "reason": "the evaluator accepted its answers on 2 of 5 tasks, the built-in's on 5",
+    "compiled": 3,
+    "builtInCompiled": 5,
+    "accepted": 2,
+    "builtInAccepted": 5,
+    "seconds": 271,
+    "tasks": [
+      {
+        "cycle": "cycle-1797257299225",
+        "answer": "changes",
+        "build": "COMPILE_ERROR",
+        "verdict": null,
+        "builtInBuild": "COMPILE_OK",
+        "builtInEvaluatorVerdict": "ACCEPTED",
+        "evaluatorMessage": null
+      },
+      {
+        "cycle": "cycle-1797256896682",
+        "answer": "changes",
+        "build": "COMPILE_OK",
+        "verdict": "ACCEPTED",
+        "builtInBuild": "COMPILE_OK",
+        "builtInEvaluatorVerdict": "ACCEPTED",
+        "evaluatorMessage": "Core logic for validation and creation is implemented, but the specific HTTP status codes and JSON error body formats required by the criteria depend on the GlobalExceptionHandler, which is not visible in the current file content to confirm compliance."
+      },
+      {
+        "cycle": "cycle-1797256474392",
+        "answer": "changes",
+        "build": "COMPILE_OK",
+        "verdict": "REJECTED",
+        "builtInBuild": "COMPILE_OK",
+        "builtInEvaluatorVerdict": "ACCEPTED",
+        "evaluatorMessage": "Core endpoints exist but fail specific acceptance criteria regarding validation error bodies and 404 response format."
+      },
+      {
+        "cycle": "cycle-1797256432263",
+        "answer": "changes",
+        "build": "COMPILE_OK",
+        "verdict": "ACCEPTED",
+        "builtInBuild": "COMPILE_OK",
+        "builtInEvaluatorVerdict": "ACCEPTED",
+        "evaluatorMessage": "All acceptance criteria are met; validation logic is robust and uses human-readable error messages."
+      },
+      {
+        "cycle": "cycle-1797256267696",
+        "answer": "changes",
+        "build": "COMPILE_ERROR",
+        "verdict": null,
+        "builtInBuild": "COMPILE_OK",
+        "builtInEvaluatorVerdict": "ACCEPTED",
+        "evaluatorMessage": null
+      }
+    ],
+    "answersBounded": [
+      "2026-12-14 20:45:00.777 [pool-7-thread-1] WARN  c.w.autobuilder.client.LLMClient - LLM answer was cut clean at 4282 tokens (role unknown, cap 4282, prompt 8216) -- retry: the same request with a cap of 6330"
+    ]
+  },
+  "statusAfter": "REGISTERED",
+  "switchedOff": "The application has no provider autobuilder:evolution-reasoning to propose: the built-in installs itself, and one switched off is not in it"
+}

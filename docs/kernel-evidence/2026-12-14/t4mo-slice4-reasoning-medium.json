@@ -1,0 +1,75 @@
+{
+  "recordedTasks": 20,
+  "installed": {
+    "capability": "autobuilder:evolution-reasoning@06bb85ff7659ac42",
+    "description": "Autobuilder's evolution model, reasoning at effort medium",
+    "writes": "the whole project"
+  },
+  "proposal": {
+    "ok": true,
+    "capability": "autobuilder:evolution-reasoning@06bb85ff7659ac42",
+    "implementationDigest": "6b6d68831fb9ad710093b08040982301c2ed113efe55b80649a8fd32b16fe696"
+  },
+  "certification": {
+    "certified": false,
+    "reason": "the evaluator accepted its answers on 3 of 5 tasks, the built-in's on 5",
+    "compiled": 4,
+    "builtInCompiled": 5,
+    "accepted": 3,
+    "builtInAccepted": 5,
+    "seconds": 462,
+    "tasks": [
+      {
+        "cycle": "cycle-1797257299225",
+        "answer": "changes",
+        "build": "COMPILE_ERROR",
+        "verdict": null,
+        "builtInBuild": "COMPILE_OK",
+        "builtInEvaluatorVerdict": "ACCEPTED",
+        "evaluatorMessage": null
+      },
+      {
+        "cycle": "cycle-1797256896682",
+        "answer": "changes",
+        "build": "COMPILE_OK",
+        "verdict": "ACCEPTED",
+        "builtInBuild": "COMPILE_OK",
+        "builtInEvaluatorVerdict": "ACCEPTED",
+        "evaluatorMessage": "The mutation implements the POST /members endpoint with correct status codes (201, 400, 409) and JSON error bodies via the GlobalExceptionHandler and service layer validation."
+      },
+      {
+        "cycle": "cycle-1797256474392",
+        "answer": "changes",
+        "build": "COMPILE_OK",
+        "verdict": "REJECTED",
+        "builtInBuild": "COMPILE_OK",
+        "builtInEvaluatorVerdict": "ACCEPTED",
+        "evaluatorMessage": "The mutation only modifies pom.xml (build configuration) and does not implement any of the required REST endpoints or validation logic; no functional progress toward the goal."
+      },
+      {
+        "cycle": "cycle-1797256432263",
+        "answer": "changes",
+        "build": "COMPILE_OK",
+        "verdict": "ACCEPTED",
+        "builtInBuild": "COMPILE_OK",
+        "builtInEvaluatorVerdict": "ACCEPTED",
+        "evaluatorMessage": "All acceptance criteria are met; validation logic is robust and uses human-readable error messages."
+      },
+      {
+        "cycle": "cycle-1797256267696",
+        "answer": "changes",
+        "build": "COMPILE_OK",
+        "verdict": "ACCEPTED",
+        "builtInBuild": "COMPILE_OK",
+        "builtInEvaluatorVerdict": "ACCEPTED",
+        "evaluatorMessage": "The mutation implements all required REST endpoints (GET/POST /books, GET/POST /members, GET/POST /loans, POST /loans/{id}/return) with correct Spring annotations, service logic, and exception handling, resolving the 404 issue."
+      }
+    ],
+    "answersBounded": [
+      "2026-12-14 20:37:04.506 [pool-7-thread-1] WARN  c.w.autobuilder.client.LLMClient - LLM answer was cut clean at 4531 tokens (role unknown, cap 4531, prompt 8214) -- retry: the same request with a cap of 6579",
+      "2026-12-14 20:38:24.815 [pool-7-thread-1] WARN  c.w.autobuilder.client.LLMClient - LLM answer was cut clean at 6579 tokens (role unknown, cap 6579, prompt 8214) -- retry: the same request with a cap of 8627"
+    ]
+  },
+  "statusAfter": "REGISTERED",
+  "switchedOff": "The application has no provider autobuilder:evolution-reasoning to propose: the built-in installs itself, and one switched off is not in it"
+}

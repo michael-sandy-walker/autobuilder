@@ -50,6 +50,9 @@ def main():
     parser.add_argument("jar", type=Path)
     parser.add_argument("project", type=Path, help="a project with recorded tasks")
     parser.add_argument("--tasks", type=int, default=5)
+    parser.add_argument("--effort", default=None,
+                        help="the provider's effort instead of the configured one; 'none' replays the built-in's own"
+                             " call through the certifier -- the baseline the replay itself sets")
     args = parser.parse_args()
     app_jar = args.jar.resolve(strict=True)
     work = Path(tempfile.mkdtemp(prefix="autobuilder-reasoning-provider-"))
@@ -57,8 +60,8 @@ def main():
     projects = work / "projects"
     project = projects / "p"
     shutil.copytree(args.project.resolve(strict=True), project, ignore=shutil.ignore_patterns("*.log", "*.lock"))
-    (project / "meta/run-identity.json").unlink(missing_ok=True)  # a copy must not write onto the real lineage
-    report = {"recordedTasks": len(list((project / "meta/capability-tasks").glob("*.json")))}
+    # The copy keeps its lineage (the journal is bound to it); the graph is a disposable Neo4j of its own.
+    report = {"effort": args.effort or "configured", "recordedTasks": len(list((project / "meta/capability-tasks").glob("*.json")))}
 
     home, run = free_port(), free_port()
     container = docker("run", "--rm", "-d", "-e", "NEO4J_AUTH=none", "-p", "127.0.0.1::7687", "neo4j:5")
@@ -67,7 +70,9 @@ def main():
         wait_for("Neo4j", lambda: docker("exec", container, "cypher-shell", "-a", "bolt://localhost:7687", "RETURN 1"))
         console_path = work / "console.log"
         with console_path.open("w") as console:
-            app = start_app(work, projects, app_jar, bolt, home, run, console)
+            effort = ([f"autobuilder.kernel.capability-execution.reasoning-evolution.effort={args.effort}"]
+                      if args.effort else [])
+            app = start_app(work, projects, app_jar, bolt, home, run, console, effort)
             try:
                 wait_for("home", lambda: request(home, "/home/state")["state"] == "IDLE")
                 open_project(home, "p")

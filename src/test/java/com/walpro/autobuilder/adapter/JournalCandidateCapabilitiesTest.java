@@ -284,7 +284,7 @@ class JournalCandidateCapabilitiesTest {
         var installed = promoted(kernel, observations, provider);
         var runtime = new JournalCandidateCapabilities(kernel, observations, new CapabilityExecutionProperties() {{
             setWritablePaths(Map.of("test:ledger-writer@1", List.of("Ledger.txt")));
-        }}, List.of(provider, builtIn), builtIn);
+        }}, List.of(provider, builtIn), builtIn, ProviderJars.none());
         var script = new EvolutionScript();
         var agent = new EvolutionAgent(script.briefing, builtIn, script.registrar, script.graph,
                 new MutationApplier(files, mock(MutationSnapshotService.class)), mock(FingerprintService.class),
@@ -349,7 +349,7 @@ class JournalCandidateCapabilitiesTest {
         when(client.longestAsk()).thenReturn(java.time.Duration.ofMinutes(1));
         var builtIn = new BuiltInEvolution(client, invoker, consolidation, new PromptTokenBudget());
         var runtime = new JournalCandidateCapabilities(kernel, observations, new CapabilityExecutionProperties(),
-                List.of(builtIn), builtIn);
+                List.of(builtIn), builtIn, ProviderJars.none());
         var script = new EvolutionScript();
         var agent = new EvolutionAgent(script.briefing, builtIn, script.registrar, script.graph,
                 new MutationApplier(files, mock(MutationSnapshotService.class)), mock(FingerprintService.class),
@@ -500,6 +500,76 @@ class JournalCandidateCapabilitiesTest {
         submit(runtime, kernel, operator, metadata -> new Promote(metadata, reference,
                 registration.certification().orElseThrow().certificationId(), "ready"));
         return runtime;
+    }
+
+    @Test
+    void aProviderProposedAsAJarIsRegisteredByItsProposerAndGovernedLikeAnyOther() throws Exception {
+        var files = new FileService(directory.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "baseline");
+        var root = new GoalEntity("root", "Maintain a ledger", "system", GoalType.GOAL, null);
+        var kernel = legacyKernel(files);
+        kernel.open(root.getId(), root.getDescription(), List.of(root));
+        var observations = new CandidateRecords(files);
+        ReflectionTestUtils.setField(observations, "projectKernel", kernel);
+        var folder = directory.resolve("capabilities");
+        var jar = com.walpro.autobuilder.testsupport.ProviderJarFixture.build(folder, "ledger.jar", "LedgerProvider",
+                "fixture", "ledger-writer", "from the jar", "", "abc1234");
+        com.walpro.autobuilder.testsupport.ProviderJarFixture.build(folder, "host.jar", "HostProvider",
+                "autobuilder", "evolution-imitation", "x", "", null);
+        var tester = ActorId.random();
+        var operator = ActorId.random();
+        var config = new CapabilityExecutionProperties();
+        config.setWritablePaths(Map.of("fixture:ledger-writer@1", List.of("Ledger.txt")));
+        config.setGovernance(Map.of("fixture:ledger-writer@1", List.of(
+                new GovernanceGrant(tester.value(), Set.of(Operation.CERTIFY)),
+                new GovernanceGrant(operator.value(), Set.of(Operation.PROMOTE, Operation.REVOKE)))));
+        var jars = new ProviderJars(folder);
+        var runtime = new JournalCandidateCapabilities(kernel, observations, config, List.of(), null, jars);
+
+        var proposals = runtime.proposeJar("ledger.jar", "operator");
+
+        assertThat(proposals).singleElement().satisfies(proposal -> {
+            assertThat(proposal.refused()).isEmpty();
+            assertThat(proposal.sourceRevision()).contains("abc1234");
+        });
+        var reference = proposals.getFirst().reference();
+        var registered = runtime.registered(reference).orElseThrow();
+        var jarDigest = HashingUtils.hashBytesSha256(java.nio.file.Files.readAllBytes(jar));
+        assertThat(registered.status()).isEqualTo(CapabilityStatus.REGISTERED);
+        assertThat(registered.implementationDigest().value()).as("pinned to the whole jar").isEqualTo(jarDigest);
+        assertThat(kernel.view().state().actors().get(registered.registeredBy()).displayName())
+                .isEqualTo("Capability proposer operator");
+        assertThat(runtime.provenance(reference)).hasValueSatisfying(provenance -> {
+            assertThat(provenance.jar()).isEqualTo("ledger.jar");
+            assertThat(provenance.jarDigest()).isEqualTo(jarDigest);
+            assertThat(provenance.sourceRevision()).contains("abc1234");
+            assertThat(provenance.proposedBy()).isEqualTo("operator");
+        });
+        assertThat(runtime.proposeJar("ledger.jar", "operator")).singleElement()
+                .satisfies(again -> assertThat(again.refused()).hasValueSatisfying(why -> assertThat(why).contains("already registered")));
+        assertThat(runtime.proposeJar("host.jar", "operator")).singleElement()
+                .satisfies(host -> assertThat(host.refused()).contains("the namespace autobuilder is the host's own"));
+
+        // Registered is not selectable; certified by one actor and promoted by another, it is.
+        var engine = engine(files, runtime);
+        assertThat(engine.tryExecuteRole("evolution", cycle("cycle-registered")).kernelCandidateObservationId()).isNull();
+        runtime.provisionConfiguredAuthorities(reference);
+        var provider = jars.of(reference).orElseThrow().provider();
+        var implementation = runtime.implementation(provider);
+        var report = new Evidence(EvidenceId.random(), CapabilityCommandHandlers.CERTIFICATION_REPORT,
+                new EvidenceSubject.CapabilitySubject(reference),
+                Map.of(implementation.artifact().id(), implementation.artifact().version()), tester, Optional.empty(),
+                runtime.storeCertificationReport("independent run passed".getBytes(UTF_8)), Instant.now());
+        submit(runtime, kernel, tester, metadata -> new Certify(metadata, reference, implementation.digest(),
+                CapabilityDescriptorDigest.of(provider.descriptor()), report, metadata.submittedAt().plusSeconds(120)));
+        var certification = runtime.registered(reference).orElseThrow().certification().orElseThrow().certificationId();
+        submit(runtime, kernel, operator, metadata -> new Promote(metadata, reference, certification, "ready"));
+
+        assertThat(engine.tryExecuteRole("evolution", cycle("cycle-jar")).kernelCandidateObservationId()).isNotNull();
+        assertThat(directory.resolve("mutations/cycle-jar/Ledger.txt")).hasContent("from the jar");
+
+        submit(runtime, kernel, operator, metadata -> new Revoke(metadata, reference, "withdrawn"));
+        assertThat(engine.tryExecuteRole("evolution", cycle("cycle-withdrawn")).kernelCandidateObservationId()).isNull();
     }
 
     private ExecutionEngine engine(FileService files, JournalCandidateCapabilities runtime) throws Exception {

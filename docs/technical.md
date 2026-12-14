@@ -655,6 +655,17 @@ goal given up, reactivating it. `GraphExplorerController` (`/autobuilder/graph/.
 a goal's activity. `BehaviourEventController` and `EventController` (`/events/...`): live and recent events.
 `FileController` (`/files/...`): reading, listing, writing and uploading files of the target.
 `TtsController` (`/tts/synthesize`, through `TtsService`): narration, spoken in-process.
+`CapabilityController` (`/autobuilder/capabilities`, T4-MO): `GET` lists the capabilities folder
+(`autobuilder.kernel.capability-execution.directory`, default `~/.autobuilder/capabilities`) and every provider
+version the project journal holds, with its status and, for a proposed one, its provenance;
+`POST /autobuilder/capabilities/proposals?jar=<name>&proposedBy=<who>` proposes the candidate providers in one of
+the folder's jars. `ProviderJars` loads each jar in a class loader of its own that sees only the JDK and the
+capability contract (`capability.api`, `kernel.domain`) -- a separation, not a sandbox: the provider runs in the
+host's JVM. A proposal registers each provider in the journal as the proposer's candidate, pinned to the jar's
+digest and its descriptor, with its provenance (jar, digest, the jar manifest's `Autobuilder-Source-Revision`,
+proposer, time) as `capability-provenance` evidence. A provider in the host's own namespace (`autobuilder`) or a
+version already registered is refused. Registration selects nothing: certification and promotion by other actors
+come after it.
 
 `GET /autobuilder/live` (`BehaviourLogger.live()`): the session's counts (cycles, merges, rejections, refused closures), the current subgoal, the latest 50 notable events newest first, and the closure refusal that recurred most -- relayed as `/home/run/live`; `GET /autobuilder/live/events?before=<instant>` (`BehaviourHistory`) reads older ones back from the run's `logs/behaviour.ndjson`, worded by the same `BehaviourLogger.row`, relayed as `/home/run/live/events`.
 `HomeController` (home context only): `GET /` (redirects to `home.html`), `GET /home/state`, `GET /home/projects`,

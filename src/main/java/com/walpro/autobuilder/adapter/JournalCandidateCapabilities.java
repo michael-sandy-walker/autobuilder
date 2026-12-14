@@ -41,6 +41,7 @@ import com.walpro.autobuilder.kernel.handler.mutation.ProposeMutationHandler;
 import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
 import com.walpro.autobuilder.persistence.FileContentStore;
 import com.walpro.autobuilder.persistence.FileEventJournal;
+import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.util.HashingUtils;
 import lombok.extern.slf4j.Slf4j;
@@ -65,20 +66,24 @@ public final class JournalCandidateCapabilities {
     private final CapabilityExecutionProperties config;
     private final List<CandidateCapability> providers;
     private final CandidateCapability builtIn;
+    private final ProviderJars jars;
 
     /**
      * @param providers the candidate providers in the application; {@code builtIn} among them is Autobuilder's own,
      *                  which the host installs itself and asks last, the others need registration, certification and
      *                  promotion by the configured actors
+     * @param jars      T4-MO: providers proposed as jars, governed like the others
      */
     @org.springframework.beans.factory.annotation.Autowired
     public JournalCandidateCapabilities(ProjectKernel project, CandidateRecords observations,
                                         CapabilityExecutionProperties config, List<CandidateCapability> providers,
-                                        com.walpro.autobuilder.agent.evolution.BuiltInEvolution builtIn) {
+                                        com.walpro.autobuilder.agent.evolution.BuiltInEvolution builtIn,
+                                        ProviderJars jars) {
         this.project = project;
         this.observations = observations;
         this.config = config;
         this.builtIn = builtIn;
+        this.jars = jars;
         this.providers = providers.stream().filter(provider -> provider != builtIn)
                 .sorted(Comparator.comparing(provider -> key(provider.descriptor().reference()))).toList();
         if (this.providers.stream().map(provider -> provider.descriptor().reference()).distinct().count() != this.providers.size()) {
@@ -88,7 +93,21 @@ public final class JournalCandidateCapabilities {
 
     public JournalCandidateCapabilities(ProjectKernel project, CandidateRecords observations,
                                         CapabilityExecutionProperties config, List<CandidateCapability> providers) {
-        this(project, observations, config, providers, null);
+        this(project, observations, config, providers, null, ProviderJars.none());
+    }
+
+    /**
+     * The installed providers in order: the application's own, then those proposed as jars. A jar provider claiming a
+     * version the application already has is left out.
+     */
+    private List<CandidateCapability> installed() {
+        var all = new ArrayList<>(providers);
+        var references = new HashSet<CapabilityReference>();
+        all.forEach(provider -> references.add(provider.descriptor().reference()));
+        for (var loaded : jars.loaded()) {
+            if (references.add(loaded.provider().descriptor().reference())) all.add(loaded.provider());
+        }
+        return all;
     }
 
     /** Accepts governance requests from a trusted host adapter using provisioned kernel actors and grants. */
@@ -154,10 +173,132 @@ public final class JournalCandidateCapabilities {
         });
     }
 
+    /** T4-MO: the evidence that records where a proposed provider came from. */
+    public static final com.walpro.autobuilder.kernel.domain.evidence.EvidenceType PROVENANCE =
+            new com.walpro.autobuilder.kernel.domain.evidence.EvidenceType("autobuilder", "capability-provenance", 1);
+
+    /** One provider of a proposed jar, and what became of it: registered, or why not. */
+    public record Proposal(CapabilityReference reference, String jar, String jarDigest, Optional<String> sourceRevision,
+                           Optional<String> refused) {}
+
+    /** Where a registered provider came from, as its proposal recorded it. */
+    public record Provenance(String jar, String jarDigest, Optional<String> sourceRevision, String proposedBy,
+                             Instant proposedAt) {}
+
+    /**
+     * T4-MO: proposes the providers in the capabilities folder's jar {@code name}. Each is registered in the project
+     * journal as {@code proposer}'s candidate, pinned to the jar's digest and its descriptor, with its provenance
+     * recorded as evidence about it. Registration makes nothing selectable: certification and promotion by others come
+     * after it. A provider in the host's own namespace, or of a version the application already has, is refused.
+     */
+    public List<Proposal> proposeJar(String name, String proposer) throws IOException {
+        if (proposer == null || proposer.isBlank()) throw new IllegalArgumentException("A proposal names who proposes it");
+        var proposals = new ArrayList<Proposal>();
+        for (var loaded : jars.load(name)) {
+            proposals.add(new Proposal(loaded.provider().descriptor().reference(), loaded.jar(), loaded.digest(),
+                    loaded.sourceRevision(), register(loaded, proposer.strip())));
+        }
+        return proposals;
+    }
+
+    /** T4-MO: every provider version the project journal holds, the built-in's included. */
+    public Collection<RegisteredCapability> registeredCapabilities() throws IOException {
+        if (project.journal().readAfter(0, 1).isEmpty()) return List.of();
+        return project.view().state().capabilities().values();
+    }
+
+    /** T4-MO: the capabilities folder and its jars. */
+    public ProviderJars jars() {
+        return jars;
+    }
+
+    /** The provenance a proposal recorded for {@code reference}; empty for the host's own providers. */
+    public Optional<Provenance> provenance(CapabilityReference reference) throws IOException {
+        var state = project.view().state();
+        var recorded = state.evidence().values().stream()
+                .filter(evidence -> evidence.type().equals(PROVENANCE))
+                .filter(evidence -> evidence.subject() instanceof com.walpro.autobuilder.kernel.domain.evidence.EvidenceSubject.CapabilitySubject subject
+                        && subject.capability().equals(reference))
+                .findFirst();
+        if (recorded.isEmpty()) return Optional.empty();
+        try (var bytes = project.contentStore().retrieve(recorded.get().payload())) {
+            return Optional.of(KernelPersistenceJson.createMapper().readValue(bytes.readAllBytes(), Provenance.class));
+        }
+    }
+
+    private Optional<String> register(ProviderJars.Loaded loaded, String proposer) throws IOException {
+        var descriptor = loaded.provider().descriptor();
+        var reference = descriptor.reference();
+        if ("autobuilder".equals(reference.id().value().namespace())) {
+            return Optional.of("the namespace autobuilder is the host's own");
+        }
+        if (providers.stream().anyMatch(provider -> provider.descriptor().reference().equals(reference))) {
+            return Optional.of("the application already has this version");
+        }
+        if (registered(reference).isPresent()) {
+            return Optional.of("this version is already registered; a changed provider is proposed as a new version");
+        }
+        var proposerActor = new ActorId(scopedId(project.projectId(), "actor", "capability-proposer:" + proposer));
+        var journal = project.journal();
+        journal.withWriteLock(() -> {
+            var snapshot = project.view().state();
+            var bootstrap = journal.readAfter(0, 1).getFirst().actor();
+            var events = new ArrayList<DomainEvent>();
+            if (!snapshot.actors().containsKey(proposerActor)) {
+                events.add(new ActorRegistered(new Actor(proposerActor, "Capability proposer " + proposer,
+                        ActorType.HUMAN, Set.of(), true)));
+            }
+            var grant = new GrantId(scopedId(proposerActor.value(), "capability-proposal-grant", key(reference)));
+            if (!snapshot.authorityGrants().containsKey(grant)) {
+                events.add(new AuthorityGranted(new AuthorityGrant(grant, proposerActor, bootstrap,
+                        CapabilityCommandHandlers.REGISTER,
+                        new ResourceScope(Set.of(CapabilityCommandHandlers.resource(reference))), Instant.EPOCH, Instant.MAX)));
+            }
+            appendBootstrapEvents(journal, snapshot.revision(), UUID.randomUUID(), events);
+            return null;
+        });
+        var implementation = implementation(loaded.provider());
+        var now = Instant.now();
+        var result = govern(new com.walpro.autobuilder.kernel.command.capability.CapabilityCommands.Register(
+                        new CommandMetadata(UUID.randomUUID(), project.projectId(), null, journalRevision(), now),
+                        descriptor, implementation.artifact(), implementation.digest()),
+                new AuthorityContext(proposerActor, now, "capability-proposal"));
+        if (result instanceof SubmissionResult.Denied denied) {
+            return Optional.of(String.valueOf(denied.rejection().violations()));
+        }
+        recordProvenance(reference, implementation, proposerActor,
+                new Provenance(loaded.jar(), loaded.digest(), loaded.sourceRevision(), proposer, now));
+        return Optional.empty();
+    }
+
+    private void recordProvenance(CapabilityReference reference, Implementation implementation, ActorId proposer,
+                                  Provenance provenance) throws IOException {
+        var stored = project.contentStore().store(new ByteArrayInputStream(
+                KernelPersistenceJson.createMapper().writeValueAsBytes(provenance)), "application/json");
+        var evidence = new com.walpro.autobuilder.kernel.domain.evidence.Evidence(
+                com.walpro.autobuilder.kernel.domain.evidence.EvidenceId.random(), PROVENANCE,
+                new com.walpro.autobuilder.kernel.domain.evidence.EvidenceSubject.CapabilitySubject(reference),
+                Map.of(implementation.artifact().id(), implementation.artifact().version()), proposer, Optional.empty(),
+                stored, provenance.proposedAt());
+        var journal = project.journal();
+        journal.withWriteLock(() -> {
+            appendBootstrapEvents(journal, project.view().state().revision(), UUID.randomUUID(),
+                    List.of(new com.walpro.autobuilder.kernel.event.evidence.EvidenceRecorded(evidence)));
+            return null;
+        });
+    }
+
     /** Identity of the installed class that is admitted by registration and independent testing. */
     public record Implementation(ArtifactReference artifact, ContentDigest digest) {}
 
     public Implementation implementation(CandidateCapability provider) throws IOException {
+        // T4-MO: a provider proposed as a jar is the whole jar -- every class and resource in it.
+        var jar = jars.of(provider);
+        if (jar.isPresent()) {
+            var digest = new ContentDigest("sha256", jar.get().digest());
+            var id = new ArtifactId(scopedId(project.projectId(), "capability-implementation", key(provider.descriptor().reference())));
+            return new Implementation(new ArtifactReference(id, new ArtifactVersion(digest.value())), digest);
+        }
         var type = provider.getClass();
         var classResource = "/" + type.getName().replace('.', '/') + ".class";
         try (var bytes = type.getResourceAsStream(classResource)) {
@@ -297,7 +438,7 @@ public final class JournalCandidateCapabilities {
     private List<Selection> select(KernelSnapshot snapshot) throws IOException {
         var now = Instant.now();
         var selections = new ArrayList<Selection>();
-        for (var provider : providers) {
+        for (var provider : installed()) {
             var paths = Set.copyOf(config.getWritablePaths().getOrDefault(key(provider.descriptor().reference()), List.of()));
             if (!paths.isEmpty()) eligible(snapshot, provider, now, paths, false).ifPresent(selections::add);
         }

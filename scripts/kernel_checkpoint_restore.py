@@ -156,11 +156,12 @@ def expected_goal_statuses(then, now):
     return expected
 
 
-def start_app(work, projects, jar, bolt, home, run, console):
+def start_app(work, projects, jar, bolt, home, run, console, properties=()):
+    """`properties`: extra JVM system properties, `name=value`, seen by the home and the run context alike."""
     env = os.environ.copy()
     env.pop("FILE_BASE_PATH", None)
     return subprocess.Popen([
-        "java", f"-Duser.home={work}", f"-Dautobuilder.home.projects-dir={projects}",
+        "java", *[f"-D{p}" for p in properties], f"-Duser.home={work}", f"-Dautobuilder.home.projects-dir={projects}",
         f"-Dautobuilder.home.port={home}", "-Dserver.address=127.0.0.1",
         f"-Dspring.neo4j.uri=bolt://127.0.0.1:{bolt}", "-Dspring.neo4j.authentication.password=",
         f"-Dspring.data.neo4j.uri=bolt://127.0.0.1:{bolt}", "-Dspring.data.neo4j.password=",

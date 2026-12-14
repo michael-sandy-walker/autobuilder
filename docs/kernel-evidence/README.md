@@ -183,3 +183,14 @@ mvn -o -DskipTests package
 (cd scripts && python3 kernel_capability_proposal.py ../target/autobuilder-1.0.1-SNAPSHOT.jar ../data/firestarter)
 ```
 
+## T4-MO slice 2: the certifier, December 14, 2026
+
+Field run `2026-12-14_14-45-46` (firestarter v3, GOAL_FULFILLED, SMOKE 23/23) recorded 20 tasks under
+`meta/capability-tasks/`. On a copy of that project in the packaged app, the
+[same driver](2026-12-14/capability-certification.json), extended, has the certifier replay the 5 newest tasks with
+the configured Maven compile in scratch copies: a provider answering "unusable" is refused (0 of 5 against the
+built-in's 5 of 5); a provider writing `pom.xml` back unchanged is refused (no change counts as nothing -- before
+that rule it was certified 5 of 5); a provider appending a comment to `pom.xml` is certified, 5 of 5, and stays
+unpromoted. The last case is the limit of a compile-only bar: it asks that an answer change something and compile,
+not that it does the task.
+

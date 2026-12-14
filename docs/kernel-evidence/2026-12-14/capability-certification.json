@@ -1,0 +1,64 @@
+{
+  "jarDigest": "cc1a0499a5eb9db44383421e0309adc9fb2a78f3f7f18b06bf88124c1fa58f69",
+  "recordedTasks": 20,
+  "proposal": {
+    "ok": true,
+    "proposals": [
+      {
+        "capability": "fixture:ledger-writer@1",
+        "jarDigest": "cc1a0499a5eb9db44383421e0309adc9fb2a78f3f7f18b06bf88124c1fa58f69",
+        "sourceRevision": "abc1234",
+        "registered": true
+      }
+    ]
+  },
+  "refusals": [
+    "this version is already registered; a changed provider is proposed as a new version",
+    "the namespace autobuilder is the host's own"
+  ],
+  "registered": {
+    "capability": "fixture:ledger-writer@1",
+    "description": "ledger-writer from a jar",
+    "status": "REGISTERED",
+    "implementationDigest": "cc1a0499a5eb9db44383421e0309adc9fb2a78f3f7f18b06bf88124c1fa58f69",
+    "certified": false,
+    "provenance": {
+      "jar": "ledger.jar",
+      "jarDigest": "cc1a0499a5eb9db44383421e0309adc9fb2a78f3f7f18b06bf88124c1fa58f69",
+      "sourceRevision": "abc1234",
+      "proposedBy": "operator",
+      "proposedAt": "2026-12-14T14:23:09.624613457Z"
+    }
+  },
+  "certification": {
+    "fixture:ledger-writer@1": {
+      "certified": false,
+      "reason": "its answers compiled on 0 of 5 tasks, the built-in's on 5",
+      "compiled": 0,
+      "builtInCompiled": 5,
+      "tasks": 5
+    },
+    "fixture:echo@1": {
+      "certified": false,
+      "reason": "its answers compiled on 0 of 5 tasks, the built-in's on 5",
+      "compiled": 0,
+      "builtInCompiled": 5,
+      "tasks": 5
+    },
+    "fixture:comment@1": {
+      "certified": true,
+      "reason": "compiled on 5 of 5 tasks, the built-in on 5; every answer inside its scope",
+      "compiled": 5,
+      "builtInCompiled": 5,
+      "tasks": 5
+    }
+  },
+  "journalEvents": [
+    "AuthorityGranted",
+    "EvidenceRecorded",
+    "AuthorityGranted",
+    "EvidenceRecorded",
+    "AuthorityGranted",
+    "EvidenceRecorded"
+  ]
+}

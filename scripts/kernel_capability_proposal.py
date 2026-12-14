@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Propose a candidate provider jar in the packaged app (T4-MO slice 1 check).
+"""Propose and certify candidate provider jars in the packaged app (T4-MO slices 1 and 2).
 
 Builds a small evolution provider against the capability contract inside the packaged jar, puts it in the
 capabilities folder of a scratch home, copies a project, and runs the packaged app against a disposable Neo4j:
 the folder lists the jar; proposing it registers the provider in the project journal as the proposer's candidate,
 pinned to the jar's digest, with its provenance; proposing it again and proposing a jar in the host's own namespace
 are refused; registered is not selectable; after a restart the jar is loaded again at startup.
+
+With a project a run of this build left (its tasks recorded), slice 2: the certifier replays the recorded tasks on
+three providers -- one that answers "unusable" (refused against the built-in's record), one that writes pom.xml
+back unchanged (refused: an answer that changes nothing does not count), and one that appends a comment to pom.xml
+(changes something and compiles: certified, but not promoted). The last shows how little a compile-only bar asks.
 """
 import argparse
 import hashlib
@@ -32,13 +37,20 @@ public class {cls} implements CandidateCapability {{
                 Set.of(), Set.of(CONTRACT), Set.of(CandidateWrite.ARTIFACT_WRITE));
     }}
     public CapabilityResult<Answer> execute(Request input, ExecutionContext context) {{
-        return new CapabilityResult.Success<>(new Unusable("a fixture", null), List.of(), Map.of());
+        {body}
     }}
 }}
 """
 
 
-def provider_jar(app_jar, work, folder, jar_name, cls, namespace, name, revision):
+UNUSABLE = 'return new CapabilityResult.Success<>(new Unusable("a fixture", null), List.of(), Map.of());'
+ECHO = ('return new CapabilityResult.Success<>(new Changes(List.of(new Write("pom.xml", input.files().get("pom.xml"))), '
+        'List.of(), "pom.xml as it is", null), List.of(), Map.of());')
+COMMENT = ('return new CapabilityResult.Success<>(new Changes(List.of(new Write("pom.xml", input.files().get("pom.xml")'
+           '.replace("</project>", "<!-- certified -->\\n</project>"))), List.of(), "a comment", null), List.of(), Map.of());')
+
+
+def provider_jar(app_jar, work, folder, jar_name, cls, namespace, name, revision, body=UNUSABLE):
     """Compiles the provider against the app's own classes and packs it with its service file."""
     contract = work / "contract"
     if not contract.exists():
@@ -50,7 +62,7 @@ def provider_jar(app_jar, work, folder, jar_name, cls, namespace, name, revision
                     target.write_bytes(packaged.read(entry))
     source = work / "src" / cls / "fixture" / f"{cls}.java"
     source.parent.mkdir(parents=True, exist_ok=True)
-    source.write_text(PROVIDER.format(cls=cls, ns=namespace, name=name))
+    source.write_text(PROVIDER.format(cls=cls, ns=namespace, name=name, body=body))
     classes = work / "classes" / cls
     subprocess.check_call(["javac", "-cp", str(contract), "-d", str(classes), str(source)])
     folder.mkdir(parents=True, exist_ok=True)
@@ -62,6 +74,33 @@ def provider_jar(app_jar, work, folder, jar_name, cls, namespace, name, revision
             out.write(path, path.relative_to(classes).as_posix())
         out.writestr("META-INF/services/com.walpro.autobuilder.capability.api.CandidateCapability", f"fixture.{cls}\n")
     return jar
+
+
+def certify(run):
+    """Slice 2: unusable and unchanged answers are refused, the comment provider certified -- none promoted."""
+    import time
+    results = {}
+    for jar in ("echo.jar", "comment.jar"):
+        status, proposed = post(run, f"/autobuilder/capabilities/proposals?jar={jar}&proposedBy=operator")
+        assert status == 200, proposed
+    for capability in ("fixture:ledger-writer@1", "fixture:echo@1", "fixture:comment@1"):
+        status, started = post(run, f"/autobuilder/capabilities/certifications?capability={capability}&tasks=5")
+        assert status == 202, started
+        deadline = time.monotonic() + 600
+        while request(run, "/autobuilder/capabilities")["certification"]["running"]:
+            assert time.monotonic() < deadline, "the certification did not end"
+            time.sleep(2)
+        results[capability] = request(run, "/autobuilder/capabilities")["certification"]["last"]
+    ledger, echo, comment = (results[c] for c in ("fixture:ledger-writer@1", "fixture:echo@1", "fixture:comment@1"))
+    assert not ledger["certified"] and "the built-in's on" in ledger["reason"], ledger
+    assert not echo["certified"] and all(t["answer"] == "no-change" for t in echo["tasks"]), echo
+    assert comment["certified"], comment
+    registered = {r["capability"]: r for r in request(run, "/autobuilder/capabilities")["registered"]}
+    assert registered["fixture:comment@1"]["status"] == "CERTIFIED", registered["fixture:comment@1"]
+    for name in ("fixture:ledger-writer@1", "fixture:echo@1"):
+        assert registered[name]["status"] == "REGISTERED", registered[name]
+    return {name: {k: v[k] for k in ("certified", "reason", "compiled", "builtInCompiled")} | {"tasks": len(v["tasks"])}
+            for name, v in results.items()}
 
 
 def main():
@@ -78,8 +117,14 @@ def main():
     folder = work / ".autobuilder" / "capabilities"  # the default folder under the scratch user.home
     jar = provider_jar(app_jar, work, folder, "ledger.jar", "LedgerProvider", "fixture", "ledger-writer", "abc1234")
     provider_jar(app_jar, work, folder, "host.jar", "HostProvider", "autobuilder", "evolution-imitation", None)
+    provider_jar(app_jar, work, folder, "echo.jar", "EchoProvider", "fixture", "echo", None, ECHO)
+    provider_jar(app_jar, work, folder, "comment.jar", "CommentProvider", "fixture", "comment", None, COMMENT)
+    tasks = len(list((project / "meta/capability-tasks").glob("*.json")))
+    scope = ["autobuilder.kernel.capability-execution.writable-paths[fixture:ledger-writer@1]=Ledger.txt",
+             "autobuilder.kernel.capability-execution.writable-paths[fixture:echo@1]=pom.xml",
+             "autobuilder.kernel.capability-execution.writable-paths[fixture:comment@1]=pom.xml"]
     digest = hashlib.sha256(jar.read_bytes()).hexdigest()
-    report = {"jarDigest": digest}
+    report = {"jarDigest": digest, "recordedTasks": tasks}
 
     home, run = free_port(), free_port()
     container = docker("run", "--rm", "-d", "-e", "NEO4J_AUTH=none", "-p", "127.0.0.1::7687", "neo4j:5")
@@ -87,12 +132,12 @@ def main():
         bolt = docker("port", container, "7687/tcp").rsplit(":", 1)[1]
         wait_for("Neo4j", lambda: docker("exec", container, "cypher-shell", "-a", "bolt://localhost:7687", "RETURN 1"))
         with (work / "console.log").open("w") as console:
-            app = start_app(work, projects, app_jar, bolt, home, run, console)
+            app = start_app(work, projects, app_jar, bolt, home, run, console, scope)
             try:
                 wait_for("home", lambda: request(home, "/home/state")["state"] == "IDLE")
                 open_project(home, "p")
                 listed = request(run, "/autobuilder/capabilities")
-                assert listed["jars"] == ["host.jar", "ledger.jar"], listed
+                assert listed["jars"] == ["comment.jar", "echo.jar", "host.jar", "ledger.jar"], listed
                 assert Path(listed["directory"]) == folder, listed
                 status, proposed = post(run, "/autobuilder/capabilities/proposals?jar=ledger.jar&proposedBy=operator")
                 assert status == 200 and proposed["proposals"][0]["registered"], proposed
@@ -109,9 +154,11 @@ def main():
                 assert row["provenance"]["jarDigest"] == digest and row["provenance"]["sourceRevision"] == "abc1234", row
                 assert row["provenance"]["proposedBy"] == "operator", row
                 report["registered"] = row
+                if tasks >= 3:
+                    report["certification"] = certify(run)
             finally:
                 stop(app)
-            app = start_app(work, projects, app_jar, bolt, home, run, console)
+            app = start_app(work, projects, app_jar, bolt, home, run, console, scope)
             try:
                 wait_for("home", lambda: request(home, "/home/state")["state"] == "IDLE")
                 open_project(home, "p")

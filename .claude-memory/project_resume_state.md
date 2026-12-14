@@ -11,7 +11,13 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, end) -- T4-MO SLICE 4 DECIDED IN PART; ONE FORK OPEN -- START HERE
+## 2026-12-14 (Opus 5.5, evening session) -- T4-MO CLOSED -- START HERE
+
+- **Branch `kernel-model`.** Code head `3d695055` (notes after it). Suite 5,019 / 0 / 32. No run live (field run stopped after GOAL_FULFILLED); Neo4j up.
+- **T4-MO `[x]`:** slice 4 built at the user's word (installed provider, not a jar): `ReasoningEvolution` (`autobuilder:evolution-reasoning`, effort `medium`, flag `autobuilder.kernel.capability-execution.reasoning-evolution.enabled`), `/proposals/installed`, `whole-project` scope, only the built-in's unadmitted answer is taken. The certification bar changed at the user's word: the built-in is replayed on the same tasks (it reached only 2 of the 5 its recorded verdicts accepted), plus at least one accepted. Field trial on firestarter: certified in-run 3/5 vs 3/5, the user promoted, selected 3 cycles (2 merged), withdrawn, back to the built-in. Reasoning costs 5-15x per evolution call (42-233 s vs 3-21 s).
+- **Next:** the roadmap's next T4-M ticket (`python3 scripts/next_work.py`); T4-MP depends on T4-MO and is now unblocked.
+
+## 2026-12-14 (Opus 5.5, session of 2026-12-13/14, end) -- T4-MO SLICE 4 DECIDED IN PART; ONE FORK OPEN
 
 - **Branch `kernel-model`.** Code head `8b76d885` (notes after it). Suite 5,012 / 0 / 32. No run live; Neo4j up; tree clean after the notes commit.
 - **T4-MO `[~]`:** slices 1-3 done. Slice 4 decided (ticket entry of 12-14 "slice 4 -- decisions and an open fork"): second provider = `qwen3.8` with reasoning `medium` (not a second model: one model fits the GPU), with an on/off flag; a whole-project write scope for it; "whole project" split from "is the built-in".

@@ -194,3 +194,10 @@ that rule it was certified 5 of 5); a provider appending a comment to `pom.xml` 
 unpromoted. The last case is the limit of a compile-only bar: it asks that an answer change something and compile,
 not that it does the task.
 
+The bar, changed the same day at the user's word: a replayed answer counts when the loop's own evaluator accepts it,
+against the evaluator's recorded verdicts on the built-in's answers. [Rerun](2026-12-14/capability-certification.json)
+on the same copy with the local evaluator model: all three providers are refused -- the comment provider compiles on
+5 of 5 tasks and is accepted on 0 of 5 (the built-in's answers on 5 of 5); the evaluator's reasons name what is
+missing ("only modifies pom.xml (adding a comment) and does not implement any of the required POST /members endpoint
+logic"). The compile-only run above is superseded.
+

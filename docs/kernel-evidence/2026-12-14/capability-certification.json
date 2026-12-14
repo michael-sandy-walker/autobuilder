@@ -1,12 +1,12 @@
 {
-  "jarDigest": "cc1a0499a5eb9db44383421e0309adc9fb2a78f3f7f18b06bf88124c1fa58f69",
+  "jarDigest": "65ceda37a8f8f37137fb90522a6efed1a01ce814cca01ef539f2e8dfdb609d11",
   "recordedTasks": 20,
   "proposal": {
     "ok": true,
     "proposals": [
       {
         "capability": "fixture:ledger-writer@1",
-        "jarDigest": "cc1a0499a5eb9db44383421e0309adc9fb2a78f3f7f18b06bf88124c1fa58f69",
+        "jarDigest": "65ceda37a8f8f37137fb90522a6efed1a01ce814cca01ef539f2e8dfdb609d11",
         "sourceRevision": "abc1234",
         "registered": true
       }
@@ -20,37 +20,47 @@
     "capability": "fixture:ledger-writer@1",
     "description": "ledger-writer from a jar",
     "status": "REGISTERED",
-    "implementationDigest": "cc1a0499a5eb9db44383421e0309adc9fb2a78f3f7f18b06bf88124c1fa58f69",
+    "implementationDigest": "65ceda37a8f8f37137fb90522a6efed1a01ce814cca01ef539f2e8dfdb609d11",
     "certified": false,
     "provenance": {
       "jar": "ledger.jar",
-      "jarDigest": "cc1a0499a5eb9db44383421e0309adc9fb2a78f3f7f18b06bf88124c1fa58f69",
+      "jarDigest": "65ceda37a8f8f37137fb90522a6efed1a01ce814cca01ef539f2e8dfdb609d11",
       "sourceRevision": "abc1234",
       "proposedBy": "operator",
-      "proposedAt": "2026-12-14T14:23:09.624613457Z"
+      "proposedAt": "2026-12-14T14:51:30.357417728Z"
     }
   },
   "certification": {
     "fixture:ledger-writer@1": {
       "certified": false,
-      "reason": "its answers compiled on 0 of 5 tasks, the built-in's on 5",
+      "reason": "the evaluator accepted its answers on 0 of 5 tasks, the built-in's on 5",
       "compiled": 0,
-      "builtInCompiled": 5,
+      "accepted": 0,
+      "builtInAccepted": 5,
       "tasks": 5
     },
     "fixture:echo@1": {
       "certified": false,
-      "reason": "its answers compiled on 0 of 5 tasks, the built-in's on 5",
+      "reason": "the evaluator accepted its answers on 0 of 5 tasks, the built-in's on 5",
       "compiled": 0,
-      "builtInCompiled": 5,
+      "accepted": 0,
+      "builtInAccepted": 5,
       "tasks": 5
     },
     "fixture:comment@1": {
-      "certified": true,
-      "reason": "compiled on 5 of 5 tasks, the built-in on 5; every answer inside its scope",
+      "certified": false,
+      "reason": "the evaluator accepted its answers on 0 of 5 tasks, the built-in's on 5",
       "compiled": 5,
-      "builtInCompiled": 5,
-      "tasks": 5
+      "accepted": 0,
+      "builtInAccepted": 5,
+      "tasks": 5,
+      "evaluatorSaid": [
+        "The mutation only modifies pom.xml, which does not address the specific acceptance criteria regarding 404 responses and JSON body structure for Book and Member controllers.",
+        "The mutation only modifies pom.xml (adding a comment) and does not implement any of the required POST /members endpoint logic, validation, or error handling.",
+        "The mutation only modifies pom.xml (adding a comment) and does not implement any of the required REST endpoints or validation logic; no progress toward the goal.",
+        "The mutation only modifies pom.xml (adding a comment) and does not implement any of the required Book service functionality or validation logic.",
+        "The mutation is structurally insignificant (comment addition) and fails to address the core issue of missing route implementations."
+      ]
     }
   },
   "journalEvents": [

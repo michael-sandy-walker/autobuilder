@@ -8,9 +8,10 @@ pinned to the jar's digest, with its provenance; proposing it again and proposin
 are refused; registered is not selectable; after a restart the jar is loaded again at startup.
 
 With a project a run of this build left (its tasks recorded), slice 2: the certifier replays the recorded tasks on
-three providers -- one that answers "unusable" (refused against the built-in's record), one that writes pom.xml
-back unchanged (refused: an answer that changes nothing does not count), and one that appends a comment to pom.xml
-(changes something and compiles: certified, but not promoted). The last shows how little a compile-only bar asks.
+three providers -- one that answers "unusable", one that writes pom.xml back unchanged (an answer that changes
+nothing does not count), and one that appends a comment to pom.xml (changes something and compiles, then goes to
+the loop's evaluator -- the bar since 2026-12-14 is its verdict against its recorded verdicts on the built-in's
+answers). All three are refused; none is promoted.
 """
 import argparse
 import hashlib
@@ -77,7 +78,7 @@ def provider_jar(app_jar, work, folder, jar_name, cls, namespace, name, revision
 
 
 def certify(run):
-    """Slice 2: unusable and unchanged answers are refused, the comment provider certified -- none promoted."""
+    """Slice 2: unusable, unchanged and comment-only answers are all refused -- the last by the loop's evaluator."""
     import time
     results = {}
     for jar in ("echo.jar", "comment.jar"):
@@ -94,13 +95,16 @@ def certify(run):
     ledger, echo, comment = (results[c] for c in ("fixture:ledger-writer@1", "fixture:echo@1", "fixture:comment@1"))
     assert not ledger["certified"] and "the built-in's on" in ledger["reason"], ledger
     assert not echo["certified"] and all(t["answer"] == "no-change" for t in echo["tasks"]), echo
-    assert comment["certified"], comment
+    assert not comment["certified"] and "the evaluator accepted" in comment["reason"], comment
+    assert comment["compiled"] == len(comment["tasks"]), comment
+    assert all(t["verdict"] is not None for t in comment["tasks"]), "every compiling answer goes to the evaluator"
     registered = {r["capability"]: r for r in request(run, "/autobuilder/capabilities")["registered"]}
-    assert registered["fixture:comment@1"]["status"] == "CERTIFIED", registered["fixture:comment@1"]
-    for name in ("fixture:ledger-writer@1", "fixture:echo@1"):
+    for name in ("fixture:ledger-writer@1", "fixture:echo@1", "fixture:comment@1"):
         assert registered[name]["status"] == "REGISTERED", registered[name]
-    return {name: {k: v[k] for k in ("certified", "reason", "compiled", "builtInCompiled")} | {"tasks": len(v["tasks"])}
-            for name, v in results.items()}
+    summary = {name: {k: v[k] for k in ("certified", "reason", "compiled", "accepted", "builtInAccepted")}
+               | {"tasks": len(v["tasks"])} for name, v in results.items()}
+    summary["fixture:comment@1"]["evaluatorSaid"] = [t["evaluatorMessage"] for t in comment["tasks"]]
+    return summary
 
 
 def main():

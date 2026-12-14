@@ -12,6 +12,9 @@ three providers -- one that answers "unusable", one that writes pom.xml back unc
 nothing does not count), and one that appends a comment to pom.xml (changes something and compiles, then goes to
 the loop's evaluator -- the bar since 2026-12-14 is its verdict against its recorded verdicts on the built-in's
 answers). All three are refused; none is promoted.
+
+Slice 3, the operator's endpoints: promoting an uncertified version and withdrawing one that is not active are
+refused in plain words; revoking it is done and final -- a rollback to it is then refused.
 """
 import argparse
 import hashlib
@@ -107,6 +110,23 @@ def certify(run):
     return summary
 
 
+def operate(run):
+    """Slice 3: the operator's decisions on the registered, uncertified ledger provider."""
+    ledger = "capability=fixture:ledger-writer@1"
+    status, promoted = post(run, f"/autobuilder/capabilities/promotions?{ledger}&reason=try")
+    assert status == 400 and "no certificate" in promoted["refusedBecause"], promoted
+    status, withdrawn = post(run, f"/autobuilder/capabilities/withdrawals?{ledger}&reason=try")
+    assert status == 400 and "REGISTERED" in withdrawn["refusedBecause"], withdrawn
+    status, revoked = post(run, f"/autobuilder/capabilities/revocations?{ledger}&reason=not+needed")
+    assert status == 200 and revoked["ok"], revoked
+    status, back = post(run, f"/autobuilder/capabilities/rollbacks?{ledger}&reason=try")
+    assert status == 400 and "REVOKED" in back["refusedBecause"], back
+    row = {r["capability"]: r for r in request(run, "/autobuilder/capabilities")["registered"]}["fixture:ledger-writer@1"]
+    assert row["status"] == "REVOKED", row
+    return {"promote": promoted["refusedBecause"], "withdraw": withdrawn["refusedBecause"],
+            "revoke": revoked["message"], "rollback": back["refusedBecause"]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("jar", type=Path)
@@ -160,6 +180,7 @@ def main():
                 report["registered"] = row
                 if tasks >= 3:
                     report["certification"] = certify(run)
+                report["operator"] = operate(run)
             finally:
                 stop(app)
             app = start_app(work, projects, app_jar, bolt, home, run, console, scope)

@@ -1,0 +1,80 @@
+{
+  "jarDigest": "b67a1d41e3fdadd4ee3f644e320c30effb12f37d0ff5c4035ba18cb94853fb87",
+  "recordedTasks": 20,
+  "proposal": {
+    "ok": true,
+    "proposals": [
+      {
+        "capability": "fixture:ledger-writer@1",
+        "jarDigest": "b67a1d41e3fdadd4ee3f644e320c30effb12f37d0ff5c4035ba18cb94853fb87",
+        "sourceRevision": "abc1234",
+        "registered": true
+      }
+    ]
+  },
+  "refusals": [
+    "this version is already registered; a changed provider is proposed as a new version",
+    "the namespace autobuilder is the host's own"
+  ],
+  "registered": {
+    "capability": "fixture:ledger-writer@1",
+    "description": "ledger-writer from a jar",
+    "status": "REGISTERED",
+    "implementationDigest": "b67a1d41e3fdadd4ee3f644e320c30effb12f37d0ff5c4035ba18cb94853fb87",
+    "certified": false,
+    "provenance": {
+      "jar": "ledger.jar",
+      "jarDigest": "b67a1d41e3fdadd4ee3f644e320c30effb12f37d0ff5c4035ba18cb94853fb87",
+      "sourceRevision": "abc1234",
+      "proposedBy": "operator",
+      "proposedAt": "2026-12-14T16:00:03.860564068Z"
+    }
+  },
+  "certification": {
+    "fixture:ledger-writer@1": {
+      "certified": false,
+      "reason": "the evaluator accepted its answers on 0 of 5 tasks, the built-in's on 5",
+      "compiled": 0,
+      "accepted": 0,
+      "builtInAccepted": 5,
+      "tasks": 5
+    },
+    "fixture:echo@1": {
+      "certified": false,
+      "reason": "the evaluator accepted its answers on 0 of 5 tasks, the built-in's on 5",
+      "compiled": 0,
+      "accepted": 0,
+      "builtInAccepted": 5,
+      "tasks": 5
+    },
+    "fixture:comment@1": {
+      "certified": false,
+      "reason": "the evaluator accepted its answers on 0 of 5 tasks, the built-in's on 5",
+      "compiled": 5,
+      "accepted": 0,
+      "builtInAccepted": 5,
+      "tasks": 5,
+      "evaluatorSaid": [
+        "The mutation only modified pom.xml (adding a comment), which does not address any of the four acceptance criteria requiring 404 JSON responses with a \"message\" field for missing books or members.",
+        "The mutation only modifies pom.xml (adding a comment) and does not implement the required POST /members endpoint logic, validation, or error handling.",
+        "The mutation only modifies pom.xml (adding a comment) and does not implement the required Books REST controller or any of the acceptance criteria.",
+        "The mutation only modifies pom.xml (adding a comment) and does not implement any of the required Book service logic, validation, or endpoints.",
+        "The mutation is structurally insignificant (comment addition) and fails to address the core issue of missing route implementations."
+      ]
+    }
+  },
+  "operator": {
+    "promote": "this version has no certificate",
+    "withdraw": "not possible while the version is REGISTERED",
+    "revoke": "revoked fixture:ledger-writer@1",
+    "rollback": "not possible while the version is REVOKED"
+  },
+  "journalEvents": [
+    "EvidenceRecorded",
+    "AuthorityGranted",
+    "EvidenceRecorded",
+    "ActorRegistered",
+    "AuthorityGranted",
+    "AuthorityGranted"
+  ]
+}

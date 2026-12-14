@@ -201,3 +201,13 @@ on the same copy with the local evaluator model: all three providers are refused
 missing ("only modifies pom.xml (adding a comment) and does not implement any of the required POST /members endpoint
 logic"). The compile-only run above is superseded.
 
+## T4-MO slice 3: the operator's decisions, December 14, 2026
+
+[Governance run](2026-12-14/capability-governance.json), the same driver extended: in the packaged app, promoting
+the registered but uncertified ledger provider is refused ("this version has no certificate"), withdrawing it is
+refused ("not possible while the version is REGISTERED"), revoking it is done, and a rollback to it is then refused
+("not possible while the version is REVOKED"). The certification results of slice 2 repeat. The full path -- a
+certified version promoted, superseded by a later one, rolled back -- is covered by
+`JournalCandidateCapabilitiesTest.approvalsDoNotCarryAcrossVersionsAndARollbackBringsTheEarlierOneBack` and
+`CapabilityLifecycleCommandsTest`; in the packaged app it waits for a provider the evaluator accepts (slice 4).
+

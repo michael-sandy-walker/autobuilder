@@ -366,6 +366,8 @@
   .mc-ghost .g-title { font-size: 11px; font-weight: 700; color: #fff; letter-spacing: 0.2px; }
   .mc-ghost .g-pin { margin-left: auto; font-size: 8px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; }
   .mc-ghost.pinned .g-pin { color: #fbbf24; }
+  .mc-ghost .g-close { margin-left: 6px; font-size: 13px; line-height: 1; color: #9ca3af; cursor: pointer; }
+  .mc-ghost .g-close:hover { color: #fff; }
   .mc-ghost .g-body { font-size: 11px; color: #cbd5e1; line-height: 1.45; word-break: break-word; }
   .mc-ghost .g-body b { color: #fff; font-family: ui-monospace, monospace; }
   .mc-ghost .g-body .arrow { color: #6b7280; margin: 0 4px; }
@@ -3092,7 +3094,9 @@ window.MissionControl = (function () {
         return p.text ? { title: 'Narrator', dot: '#a5b4fc', html: esc(p.text) } : null;
       case 'rewind_performed': {
         const fails = (p.failures && p.failures.length) || 0;
+        // Pinned until the loop moves on: the next cycle_start clears it, as it clears the cycle row's mark.
         return { title: 'Rewound to ' + esc(p.toCycleId), dot: fails ? '#fcd34d' : '#93c5fd', sticky: true,
+          until: 'cycle_start',
           html: '<b>' + (p.holdersRestored || 0) + '</b> holders<span class="arrow">·</span><b>' +
             (p.goalsRestored || 0) + '</b> goal status(es)<span class="arrow">·</span>' +
             (p.trigger === 'operator' ? 'by operator' : esc(p.trigger || '')) +
@@ -3178,11 +3182,22 @@ function crop(s, n) {
       '<span class="g-title">' + esc(g.title) + '</span><span class="g-pin">click to pin</span></div>' +
       '<div class="g-body">' + g.html + '</div>';
     // T5-BF: sticky ghosts (the run's terminal moment) arrive pinned — they must not vanish
-    // in 2.6 s like routine traffic.
+    // in 2.6 s like routine traffic. They used to have no way out at all: a rewind's ghost stayed
+    // on screen for the rest of the session. Each now has a close button, and one with `until`
+    // leaves by itself when that event arrives (clearStickyGhosts).
     if (g.sticky) {
       el.classList.add('pinned');
+      if (g.until) el.dataset.until = g.until;
       el.querySelector('.g-pin').textContent = 'pinned — click to open';
-      el.onclick = () => openDrill(env);
+      const close = document.createElement('span');
+      close.className = 'g-close';
+      close.title = 'Dismiss';
+      close.textContent = '×';
+      el.querySelector('.g-head').appendChild(close);
+      el.onclick = (e) => {
+        if (e.target.closest('.g-close')) { if (el.parentNode) el.parentNode.removeChild(el); return; }
+        openDrill(env);
+      };
       host.appendChild(el);
       while (host.children.length > GHOST_MAX) host.removeChild(host.firstChild);
       return;
@@ -3206,6 +3221,12 @@ function crop(s, n) {
     host.appendChild(el);
     while (host.children.length > GHOST_MAX) host.removeChild(host.firstChild);
     timer = setTimeout(() => { if (!pinned) remove(); }, GHOST_MS);
+  }
+
+  // Removes the sticky ghosts that wait for this event (a rewind's waits for the next cycle_start).
+  function clearStickyGhosts(eventName) {
+    const host = $('mc-ghosts'); if (!host) return;
+    host.querySelectorAll('.mc-ghost[data-until="' + eventName + '"]').forEach(el => el.parentNode.removeChild(el));
   }
 
   // ---- narration ----
@@ -3441,6 +3462,7 @@ function crop(s, n) {
     repairedAfter = 0;
     // cycle ordinal first — chipText for this very cycle_start renders it
     if (env.event === 'cycle_start') {
+      clearStickyGhosts('cycle_start');
       cycleOrdinal += 1;
       hudSet('mc-cycle', String(cycleOrdinal));
       const desc = p.subGoalDescription || '';

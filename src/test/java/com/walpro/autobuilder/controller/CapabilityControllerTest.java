@@ -20,7 +20,9 @@ import static org.mockito.Mockito.when;
 class CapabilityControllerTest {
 
     private final JournalCandidateCapabilities capabilities = mock(JournalCandidateCapabilities.class);
-    private final CapabilityController controller = new CapabilityController(capabilities);
+    private final com.walpro.autobuilder.adapter.CapabilityCertifier certifier =
+            mock(com.walpro.autobuilder.adapter.CapabilityCertifier.class);
+    private final CapabilityController controller = new CapabilityController(capabilities, certifier);
     private final CapabilityReference reference =
             new CapabilityReference(new CapabilityId("fixture", "ledger-writer"), new CapabilityVersion("1"));
 
@@ -57,6 +59,15 @@ class CapabilityControllerTest {
 
         var body = controller.list().getBody();
 
-        assertThat(body).containsKeys("directory", "jars", "registered");
+        assertThat(body).containsKeys("directory", "jars", "registered", "certification");
+    }
+
+    @Test
+    void aCertificationIsStartedOncePerCapabilityAtATime() {
+        when(certifier.start(reference, 5)).thenReturn(true, false);
+
+        assertThat(controller.certify("fixture:ledger-writer@1", 5).getStatusCode().value()).isEqualTo(202);
+        assertThat(controller.certify("fixture:ledger-writer@1", 5).getStatusCode().value()).isEqualTo(409);
+        assertThat(controller.certify("not a name", 5).getStatusCode().value()).isEqualTo(400);
     }
 }

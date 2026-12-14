@@ -567,6 +567,8 @@ class JournalCandidateCapabilitiesTest {
 
         assertThat(engine.tryExecuteRole("evolution", cycle("cycle-jar")).kernelCandidateObservationId()).isNotNull();
         assertThat(directory.resolve("mutations/cycle-jar/Ledger.txt")).hasContent("from the jar");
+        assertThat(directory.resolve(CandidateTasks.DIRECTORY + "/cycle-jar.json"))
+                .as("the task is recorded as the providers were asked it").exists();
 
         submit(runtime, kernel, operator, metadata -> new Revoke(metadata, reference, "withdrawn"));
         assertThat(engine.tryExecuteRole("evolution", cycle("cycle-withdrawn")).kernelCandidateObservationId()).isNull();

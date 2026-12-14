@@ -26,6 +26,7 @@ import java.util.Map;
 public class CapabilityController {
 
     private final JournalCandidateCapabilities capabilities;
+    private final com.walpro.autobuilder.adapter.CapabilityCertifier certifier;
 
     @GetMapping
     public ResponseEntity<Map<String, Object>> list() throws IOException {
@@ -53,6 +54,10 @@ public class CapabilityController {
             registered.add(row);
         }
         body.put("registered", registered);
+        Map<String, Object> certification = new LinkedHashMap<>();
+        certification.put("running", certifier.running().orElse(null));
+        certification.put("last", certifier.last().orElse(null));
+        body.put("certification", certification);
         return ResponseEntity.ok(body);
     }
 
@@ -79,6 +84,37 @@ public class CapabilityController {
         body.put("ok", any);
         body.put("proposals", results);
         return any ? ResponseEntity.ok(body) : ResponseEntity.badRequest().body(body);
+    }
+
+    /**
+     * Starts the certifier on {@code capability} ({@code namespace:name@version}), replaying at most {@code tasks}
+     * recorded tasks; the listing shows it running and then its report. Certification is the certifier's own
+     * decision (the user, 2026-12-14); promotion stays the operator's.
+     */
+    @PostMapping("/certifications")
+    public ResponseEntity<Map<String, Object>> certify(@RequestParam String capability,
+                                                       @RequestParam(defaultValue = "5") int tasks) {
+        var reference = parse(capability);
+        if (reference == null) {
+            return ResponseEntity.badRequest().body(Map.of("ok", false, "message",
+                    "name a capability as namespace:name@version"));
+        }
+        if (!certifier.start(reference, Math.max(1, tasks))) {
+            return ResponseEntity.status(409).body(Map.of("ok", false, "message",
+                    "a certification is already running: " + certifier.running().orElse("")));
+        }
+        return ResponseEntity.accepted().body(Map.of("ok", true, "message",
+                "certifying " + capability + "; GET /autobuilder/capabilities shows the report when it ends"));
+    }
+
+    static CapabilityReference parse(String capability) {
+        if (capability == null) return null;
+        int colon = capability.indexOf(':');
+        int at = capability.lastIndexOf('@');
+        if (colon <= 0 || at <= colon + 1 || at == capability.length() - 1) return null;
+        return new CapabilityReference(new com.walpro.autobuilder.kernel.domain.capability.CapabilityId(
+                capability.substring(0, colon), capability.substring(colon + 1, at)),
+                new com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion(capability.substring(at + 1)));
     }
 
     private static String name(CapabilityReference reference) {

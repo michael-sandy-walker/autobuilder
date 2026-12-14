@@ -87,6 +87,12 @@ public final class JournalCandidateFixture {
      * journal is opened on the first candidate, so it imports the tree the test laid out before it.
      */
     public MutationId accept(String cycle, Map<String, String> writes, Set<String> deletions) throws IOException {
+        return accept(cycle, writes, deletions, BuildResult.COMPILE_OK);
+    }
+
+    /** As above, the candidate's build ending with {@code build} -- the built-in's bar a certification compares with. */
+    public MutationId accept(String cycle, Map<String, String> writes, Set<String> deletions, BuildResult build)
+            throws IOException {
         if (!opened) {
             kernel.open(GOAL, "Objective", List.of(goal()));
             opened = true;
@@ -109,16 +115,18 @@ public final class JournalCandidateFixture {
         // own goals; the merge selects by the evaluated cycle, which stays the cycle's name.
         var observed = new CandidateRecords.Observation(UUID.randomUUID(), projectId, GOAL, "fixture-" + cycle, at,
                 Map.copyOf(base), changes, null);
+        // A candidate whose build failed is observed and rejected, as in the loop.
+        var verdict = build == BuildResult.COMPILE_OK ? MutationAcceptanceState.ACCEPTED : MutationAcceptanceState.REJECTED;
         var evaluation = new EvaluationRecorder.Observation(UUID.randomUUID(), observed.id(), cycle, at,
-                new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "compile", cycle),
-                new EvaluationOutcome(0.9, MutationAcceptanceState.ACCEPTED, GoalProgressState.PROGRESSING,
+                new BuildOutcome(build, "", 1, "compile", cycle),
+                new EvaluationOutcome(0.9, verdict, GoalProgressState.PROGRESSING,
                         "accepted candidate", null), List.of(),
-                MutationAcceptanceState.ACCEPTED, null, new EvaluationRecorder.OriginatingGateObservation(
+                verdict, null, new EvaluationRecorder.OriginatingGateObservation(
                 "package-gate", EvaluationRecorder.GateStatus.PASSED, null));
         var report = observations.storageDirectory().resolve("evaluation-" + evaluation.id() + ".json");
         observations.writeObservation(report, evaluation);
         var result = new JournalAcceptance(kernel, id -> goal()).record(observed, report);
-        if (!(result instanceof SubmissionResult.Committed)) {
+        if (verdict == MutationAcceptanceState.ACCEPTED && !(result instanceof SubmissionResult.Committed)) {
             throw new IllegalStateException("The journal did not accept the candidate of " + cycle + ": " + result);
         }
         return new MutationId(observed.id());

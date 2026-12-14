@@ -238,25 +238,8 @@ public final class JournalCandidateCapabilities {
         if (registered(reference).isPresent()) {
             return Optional.of("this version is already registered; a changed provider is proposed as a new version");
         }
-        var proposerActor = new ActorId(scopedId(project.projectId(), "actor", "capability-proposer:" + proposer));
-        var journal = project.journal();
-        journal.withWriteLock(() -> {
-            var snapshot = project.view().state();
-            var bootstrap = journal.readAfter(0, 1).getFirst().actor();
-            var events = new ArrayList<DomainEvent>();
-            if (!snapshot.actors().containsKey(proposerActor)) {
-                events.add(new ActorRegistered(new Actor(proposerActor, "Capability proposer " + proposer,
-                        ActorType.HUMAN, Set.of(), true)));
-            }
-            var grant = new GrantId(scopedId(proposerActor.value(), "capability-proposal-grant", key(reference)));
-            if (!snapshot.authorityGrants().containsKey(grant)) {
-                events.add(new AuthorityGranted(new AuthorityGrant(grant, proposerActor, bootstrap,
-                        CapabilityCommandHandlers.REGISTER,
-                        new ResourceScope(Set.of(CapabilityCommandHandlers.resource(reference))), Instant.EPOCH, Instant.MAX)));
-            }
-            appendBootstrapEvents(journal, snapshot.revision(), UUID.randomUUID(), events);
-            return null;
-        });
+        var proposerActor = hostActor("capability-proposer:" + proposer, "Capability proposer " + proposer,
+                ActorType.HUMAN, CapabilityCommandHandlers.REGISTER, reference);
         var implementation = implementation(loaded.provider());
         var now = Instant.now();
         var result = govern(new com.walpro.autobuilder.kernel.command.capability.CapabilityCommands.Register(
@@ -271,6 +254,47 @@ public final class JournalCandidateCapabilities {
         return Optional.empty();
     }
 
+    /**
+     * T4-MO: an actor the host speaks for in capability governance -- a proposer, the certifier -- registered once,
+     * with {@code permission} for {@code reference} only.
+     */
+    ActorId hostActor(String name, String displayName, ActorType type, Permission permission,
+                      CapabilityReference reference) throws IOException {
+        var actor = new ActorId(scopedId(project.projectId(), "actor", name));
+        var journal = project.journal();
+        journal.withWriteLock(() -> {
+            var snapshot = project.view().state();
+            var bootstrap = journal.readAfter(0, 1).getFirst().actor();
+            var events = new ArrayList<DomainEvent>();
+            if (!snapshot.actors().containsKey(actor)) {
+                events.add(new ActorRegistered(new Actor(actor, displayName, type, Set.of(), true)));
+            }
+            var grant = new GrantId(scopedId(actor.value(), "capability-grant:" + permission.operation(), key(reference)));
+            if (!snapshot.authorityGrants().containsKey(grant)) {
+                events.add(new AuthorityGranted(new AuthorityGrant(grant, actor, bootstrap, permission,
+                        new ResourceScope(Set.of(CapabilityCommandHandlers.resource(reference))), Instant.EPOCH, Instant.MAX)));
+            }
+            appendBootstrapEvents(journal, snapshot.revision(), UUID.randomUUID(), events);
+            return null;
+        });
+        return actor;
+    }
+
+    /** T4-MO: records evidence about a capability that no command carries -- its provenance, a refused certification. */
+    void recordEvidence(com.walpro.autobuilder.kernel.domain.evidence.Evidence evidence) throws IOException {
+        var journal = project.journal();
+        journal.withWriteLock(() -> {
+            appendBootstrapEvents(journal, project.view().state().revision(), UUID.randomUUID(),
+                    List.of(new com.walpro.autobuilder.kernel.event.evidence.EvidenceRecorded(evidence)));
+            return null;
+        });
+    }
+
+    /** T4-MO: stores a capability record's bytes, returning what evidence points at. */
+    ContentReference storeContent(byte[] bytes, String mediaType) throws IOException {
+        return project.contentStore().store(new ByteArrayInputStream(bytes), mediaType);
+    }
+
     private void recordProvenance(CapabilityReference reference, Implementation implementation, ActorId proposer,
                                   Provenance provenance) throws IOException {
         var stored = project.contentStore().store(new ByteArrayInputStream(
@@ -280,12 +304,7 @@ public final class JournalCandidateCapabilities {
                 new com.walpro.autobuilder.kernel.domain.evidence.EvidenceSubject.CapabilitySubject(reference),
                 Map.of(implementation.artifact().id(), implementation.artifact().version()), proposer, Optional.empty(),
                 stored, provenance.proposedAt());
-        var journal = project.journal();
-        journal.withWriteLock(() -> {
-            appendBootstrapEvents(journal, project.view().state().revision(), UUID.randomUUID(),
-                    List.of(new com.walpro.autobuilder.kernel.event.evidence.EvidenceRecorded(evidence)));
-            return null;
-        });
+        recordEvidence(evidence);
     }
 
     /** Identity of the installed class that is admitted by registration and independent testing. */
@@ -330,6 +349,11 @@ public final class JournalCandidateCapabilities {
         var publishedInputs = project.checkPublishedInputs(before);
         var files = project.publishedFileContents(before);
         var definition = before.state().goals().get(goal);
+        // T4-MO: the task as the providers are asked it, for certifying a candidate provider on it later.
+        new CandidateTasks(project).record(new CandidateTasks.Task(host.cycle(), legacyGoal,
+                definition.specification().objective(),
+                definition.requiredCriteria().stream().map(criterion -> criterion.description()).toList(),
+                host.evidence(), host.divergent(), host.retry(), before.state().revision(), Instant.now()));
         for (var selected : selections) {
             var request = new CandidateCapability.Request(definition.specification().objective(),
                     definition.requiredCriteria().stream().map(criterion -> criterion.description()).toList(),
@@ -620,7 +644,7 @@ public final class JournalCandidateCapabilities {
         return new CommandMetadata(UUID.randomUUID(), project, null, kernel.snapshot().revision(), now);
     }
 
-    private static String key(CapabilityReference reference) {
+    static String key(CapabilityReference reference) {
         return reference.id().value() + "@" + reference.version().value();
     }
 

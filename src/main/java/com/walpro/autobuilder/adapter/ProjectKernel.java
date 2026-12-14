@@ -121,6 +121,11 @@ public class ProjectKernel {
         return view.of(projectId());
     }
 
+    /** The project's files, through which its own records are kept. */
+    FileService files() {
+        return files;
+    }
+
     UUID projectId() {
         return KernelIdentity.projectId(identity);
     }

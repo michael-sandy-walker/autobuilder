@@ -27,6 +27,12 @@ public final class ProviderJarFixture {
      */
     public static Path build(Path folder, String jarName, String simpleName, String namespace, String name,
                              String written, String constructor, String sourceRevision) throws IOException {
+        return build(folder, jarName, simpleName, namespace, name, "Ledger.txt", written, constructor, sourceRevision);
+    }
+
+    /** As above, writing {@code written} to {@code path}. */
+    public static Path build(Path folder, String jarName, String simpleName, String namespace, String name, String path,
+                             String written, String constructor, String sourceRevision) throws IOException {
         Path work = Files.createTempDirectory("provider-jar");
         Path source = work.resolve("src/fixture/" + simpleName + ".java");
         Files.createDirectories(source.getParent());
@@ -44,11 +50,11 @@ public final class ProviderJarFixture {
                                 Set.of(), Set.of(CONTRACT), Set.of(CandidateWrite.ARTIFACT_WRITE));
                     }
                     public CapabilityResult<Answer> execute(Request input, ExecutionContext context) {
-                        return new CapabilityResult.Success<>(new Changes(List.of(new Write("Ledger.txt", "%s")), List.of(),
+                        return new CapabilityResult.Success<>(new Changes(List.of(new Write("%s", "%s")), List.of(),
                                 "update ledger", null), List.of(), Map.of());
                     }
                 }
-                """.formatted(simpleName, simpleName, constructor, namespace, name, name, written));
+                """.formatted(simpleName, simpleName, constructor, namespace, name, name, path, written));
         Path classes = work.resolve("classes");
         Files.createDirectories(classes);
         int status = ToolProvider.getSystemJavaCompiler().run(null, null, null, "-classpath",

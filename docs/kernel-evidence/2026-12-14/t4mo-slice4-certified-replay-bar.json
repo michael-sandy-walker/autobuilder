@@ -1,0 +1,222 @@
+{
+  "effort": "configured",
+  "recordedTasks": 20,
+  "installed": {
+    "capability": "autobuilder:evolution-reasoning@06bb85ff7659ac42",
+    "description": "Autobuilder's evolution model, reasoning at effort medium",
+    "writes": "the whole project"
+  },
+  "proposal": {
+    "ok": true,
+    "capability": "autobuilder:evolution-reasoning@06bb85ff7659ac42",
+    "implementationDigest": "6b6d68831fb9ad710093b08040982301c2ed113efe55b80649a8fd32b16fe696"
+  },
+  "certification": {
+    "certified": true,
+    "reason": "the evaluator accepted its answers on 6 of 10 tasks, the built-in's replayed on the same tasks on 6; every answer inside its scope",
+    "compiled": 7,
+    "builtInCompiled": 7,
+    "accepted": 6,
+    "builtInAccepted": 6,
+    "recordedAccepted": 10,
+    "seconds": 1044,
+    "tasks": [
+      {
+        "cycle": "cycle-1797257299225",
+        "candidate": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_ERROR",
+          "verdict": null,
+          "evaluatorMessage": null
+        },
+        "builtIn": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_ERROR",
+          "verdict": null,
+          "evaluatorMessage": null
+        },
+        "recordedBuild": "COMPILE_OK",
+        "recordedVerdict": "ACCEPTED"
+      },
+      {
+        "cycle": "cycle-1797256896682",
+        "candidate": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_OK",
+          "verdict": "ACCEPTED",
+          "evaluatorMessage": "The mutation implements the POST /members endpoint with correct status codes (201, 400, 409) and JSON error bodies via the GlobalExceptionHandler, satisfying all acceptance criteria."
+        },
+        "builtIn": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_OK",
+          "verdict": "ACCEPTED",
+          "evaluatorMessage": "Service layer correctly implements validation, uniqueness check, and persistence logic; exception types align with required HTTP status codes and JSON response format via the global exception handler."
+        },
+        "recordedBuild": "COMPILE_OK",
+        "recordedVerdict": "ACCEPTED"
+      },
+      {
+        "cycle": "cycle-1797256474392",
+        "candidate": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_OK",
+          "verdict": "REJECTED",
+          "evaluatorMessage": "The mutation only modifies `pom.xml` (likely adding dependencies) but does not implement the required `BookController` or service logic. None of the acceptance criteria are met as the functional code is missing from the evaluation context."
+        },
+        "builtIn": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_OK",
+          "verdict": "REJECTED",
+          "evaluatorMessage": "Core endpoints are implemented, but critical validation (400 errors) and error body formatting (404 message) are missing or incorrect per spec."
+        },
+        "recordedBuild": "COMPILE_OK",
+        "recordedVerdict": "ACCEPTED"
+      },
+      {
+        "cycle": "cycle-1797256432263",
+        "candidate": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_OK",
+          "verdict": "ACCEPTED",
+          "evaluatorMessage": "All acceptance criteria are met; validation logic is robust and returns appropriate signals for success and failure."
+        },
+        "builtIn": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_OK",
+          "verdict": "ACCEPTED",
+          "evaluatorMessage": "All acceptance criteria are met; validation logic is robust and uses human-readable error messages."
+        },
+        "recordedBuild": "COMPILE_OK",
+        "recordedVerdict": "ACCEPTED"
+      },
+      {
+        "cycle": "cycle-1797256267696",
+        "candidate": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_OK",
+          "verdict": "ACCEPTED",
+          "evaluatorMessage": "The mutation implements all required REST endpoints (GET/POST /books, GET/POST /members, GET/POST /loans, POST /loans/{id}/return) with correct Spring annotations, service logic, and exception handling, resolving the 404 issue."
+        },
+        "builtIn": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_ERROR",
+          "verdict": null,
+          "evaluatorMessage": null
+        },
+        "recordedBuild": "COMPILE_OK",
+        "recordedVerdict": "ACCEPTED"
+      },
+      {
+        "cycle": "cycle-1797256225052",
+        "candidate": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_ERROR",
+          "verdict": null,
+          "evaluatorMessage": null
+        },
+        "builtIn": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_OK",
+          "verdict": "ACCEPTED",
+          "evaluatorMessage": "The `spring-boot-maven-plugin` is correctly configured in `pom.xml`, which ensures the generated JAR includes the `Main-Class` manifest attribute required for execution, resolving the \"no main manifest attribute\" error."
+        },
+        "recordedBuild": "COMPILE_OK",
+        "recordedVerdict": "ACCEPTED"
+      },
+      {
+        "cycle": "cycle-1797256157409",
+        "candidate": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_OK",
+          "verdict": "ACCEPTED",
+          "evaluatorMessage": "The pom.xml now correctly configures the spring-boot-maven-plugin with the repackage goal, which generates an executable JAR with the Main-Class manifest attribute, resolving the startup failure."
+        },
+        "builtIn": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_OK",
+          "verdict": "ACCEPTED",
+          "evaluatorMessage": "The pom.xml now explicitly configures the spring-boot-maven-plugin with the correct mainClass and repackage goal, which resolves the \"no main manifest attribute\" error by ensuring the JAR is built as an executable Spring Boot application."
+        },
+        "recordedBuild": "COMPILE_OK",
+        "recordedVerdict": "ACCEPTED"
+      },
+      {
+        "cycle": "cycle-1797256118826",
+        "candidate": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_OK",
+          "verdict": "ACCEPTED",
+          "evaluatorMessage": "The mutation adds the `spring-boot-maven-plugin` to `pom.xml`, which is the standard mechanism for generating an executable JAR with a `Main-Class` manifest attribute. This directly addresses the \"no main manifest attribute\" error by ensuring the build process creates a runnable artifact."
+        },
+        "builtIn": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_OK",
+          "verdict": "ACCEPTED",
+          "evaluatorMessage": "The pom.xml now explicitly configures the spring-boot-maven-plugin with the correct mainClass and repackage goal, which resolves the \"no main manifest attribute\" error by ensuring the JAR is built as an executable Spring Boot application."
+        },
+        "recordedBuild": "COMPILE_OK",
+        "recordedVerdict": "ACCEPTED"
+      },
+      {
+        "cycle": "cycle-1797256087635",
+        "candidate": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_OK",
+          "verdict": "ACCEPTED",
+          "evaluatorMessage": "The BookRepository is implemented using a ConcurrentHashMap for in-memory storage, with save, findById, and findAll methods satisfying the requirement."
+        },
+        "builtIn": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_OK",
+          "verdict": "ACCEPTED",
+          "evaluatorMessage": "The BookRepository class is implemented with an in-memory ArrayList, providing save, findAll, and findById methods as required."
+        },
+        "recordedBuild": "COMPILE_OK",
+        "recordedVerdict": "ACCEPTED"
+      },
+      {
+        "cycle": "cycle-1797256046954",
+        "candidate": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_ERROR",
+          "verdict": null,
+          "evaluatorMessage": null
+        },
+        "builtIn": {
+          "answer": "changes",
+          "outOfScope": [],
+          "build": "COMPILE_ERROR",
+          "verdict": null,
+          "evaluatorMessage": null
+        },
+        "recordedBuild": "COMPILE_OK",
+        "recordedVerdict": "ACCEPTED"
+      }
+    ],
+    "answersBounded": [
+      "2026-12-14 21:07:39.664 [pool-7-thread-1] WARN  c.w.autobuilder.client.LLMClient - LLM answer was cut clean at 4531 tokens (role unknown, cap 4531, prompt 8214) -- retry: the same request with a cap of 6579",
+      "2026-12-14 21:08:59.889 [pool-7-thread-1] WARN  c.w.autobuilder.client.LLMClient - LLM answer was cut clean at 6579 tokens (role unknown, cap 6579, prompt 8214) -- retry: the same request with a cap of 8627"
+    ]
+  },
+  "statusAfter": "CERTIFIED",
+  "switchedOff": "The application has no provider autobuilder:evolution-reasoning to propose: the built-in installs itself, and one switched off is not in it"
+}

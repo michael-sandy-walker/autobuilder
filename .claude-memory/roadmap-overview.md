@@ -16,7 +16,8 @@
 
 ---
 
-## Tier 1 — Correctness (194)
+## Tier 1 — Correctness (195)
+- [ ] `T1-IB` -- The T1-BH guard (correct per its recorded decision) blocks GOAL_FULFILLED 30 times because nothing transitions the root to COMPLETED after the last subgoal is terminal, so the run stalls in a root-convergence-stall loop; filed 2026-12-15 by Autobuilder, not yet reviewed
 - [ ] `T1-IA` -- the boot gate probes a spec-named endpoint without the query parameters the spec states; a correct artifact is refused over a request the spec never makes
 - [x] `T1-HZ` -- the compile repair's minimal pom compiles without parameter names; unreplaced, every path variable answers 400
 - [r] `T1-HY` -- The closure gate re-boots the artifact on every closure attempt and re-derives the same "GET /loans answers 500" refutation even after the LoanController fix that targets that endpoint is accepted, so the same refusal repeats 8 times (00:50:48-00:59:09) before the defect finally clears at 01:02:02.; filed 2026-12-09 by Autobuilder, not yet reviewed

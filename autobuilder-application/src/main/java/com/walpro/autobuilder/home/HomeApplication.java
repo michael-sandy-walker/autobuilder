@@ -105,10 +105,10 @@ public class HomeApplication {
      * same launcher the home screen's "Start" uses. A fast-forwarded run that fails to start ends the JVM, as
      * a failed boot always has: in a scripted run nobody is looking at the page.
      */
-    public static void launch(String[] args) {
+    public static void launch(String[] args, Class<?> runApplication) {
         ProjectChoice fastForward = ProjectChoice.fromStartup(args, System.getProperties(), System.getenv());
         System.setProperty(ProjectLauncher.LOG_ROOT, homeDirectory().toString());
-        ProjectLauncher launcher = new ProjectLauncher(args);
+        ProjectLauncher launcher = new ProjectLauncher(args, runApplication);
         try {
             // The startup arguments go to the launcher, not to this context: they describe the run.
             // main(): named for this class, so "Started AutobuilderApplication" keeps meaning the run context.

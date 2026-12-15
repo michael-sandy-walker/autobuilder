@@ -9,6 +9,13 @@
   <description>Run coordination, roles, kernel adapters, interfaces and the Spring Boot application.</description>
 
     <dependencies>
+        <!-- T4-MN step 4: boundary rules checked on the compiled classes (decided 2026-12-15) -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
+            <version>1.3.0</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.walpro</groupId>
             <artifactId>autobuilder-kernel</artifactId>

@@ -15,7 +15,7 @@ class HomeContextBootTest {
 
     @Test
     void theHomeContextStartsAndServesItsEndpoints() {
-        ProjectLauncher launcher = new ProjectLauncher(new String[0]);
+        ProjectLauncher launcher = new ProjectLauncher(new String[0], com.walpro.autobuilder.AutobuilderApplication.class);
         try (ConfigurableApplicationContext home = new SpringApplicationBuilder(HomeApplication.class)
                 .profiles("home")
                 .initializers(ctx -> ctx.getBeanFactory().registerSingleton("projectLauncher", launcher))

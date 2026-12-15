@@ -1,0 +1,188 @@
+package com.walpro.autobuilder;
+
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.EvaluationResult;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * T4-MN step 4: the boundaries inside and between the modules, checked on the compiled classes. Bytecode sees every
+ * reference -- imports, fully qualified uses, constants, lambdas -- so a fully qualified name no longer slips past
+ * (the gap the 2026-12-15 review named in the import-based {@code KernelBoundaryTest}). Replaces that test and
+ * {@code LayerDependencyTest}. Between modules, Maven already refuses an upward reference at compile time; these
+ * rules hold the order of the packages inside each module and the kernel's public contract.
+ */
+class ArchitectureRulesTest {
+
+    private static final String ROOT = "com.walpro.autobuilder";
+
+    /**
+     * Bottom first, grouped by module. Packages in one inner list share a layer and may not depend on each other
+     * either way. A new top-level package fails {@link #everyPackageHasALayer} until it is placed here.
+     */
+    static final List<List<String>> LAYERS = List.of(
+            // autobuilder-kernel
+            List.of("kernel"),
+            // autobuilder-contracts
+            List.of("util", "event"),
+            List.of("model"),
+            List.of("capability"),
+            List.of("run"),
+            // autobuilder-infrastructure
+            List.of("settings"),
+            List.of("persistence"),
+            List.of("platform"),
+            List.of("port"),
+            List.of("client"),
+            List.of("investigate"),
+            List.of("graph"),
+            List.of("structure"),
+            List.of("build"),
+            // autobuilder-cognition
+            List.of("protocol"),
+            List.of("analysis"),
+            List.of("agent"),
+            List.of("goal"),
+            // autobuilder-application
+            List.of("adapter"),
+            List.of("core"),
+            List.of("roles"),
+            List.of("observability"),
+            List.of("config"),
+            List.of("controller"),
+            List.of("tools"),
+            List.of("home"));
+
+    /**
+     * The kernel's public contract: application code submits its commands and reads its decisions, domain types,
+     * events and state. Its handlers, rules and storage stay behind it; only the kernel adapters ({@code adapter},
+     * {@code persistence}) and the capability API reach further.
+     */
+    static final String[] KERNEL_PUBLIC = {
+            ROOT + ".kernel.command..", ROOT + ".kernel.decision..", ROOT + ".kernel.domain..",
+            ROOT + ".kernel.event..", ROOT + ".kernel.state.."};
+
+    private static JavaClasses production;
+
+    @BeforeAll
+    static void importProduction() {
+        production = new ClassFileImporter()
+                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_JARS)
+                .importPackages(ROOT);
+    }
+
+    @Test
+    void packagesDependOnlyOnLowerLayers() {
+        assertThat(violations(layerRules(), production)).as("references to a package in the same or a higher layer")
+                .isEmpty();
+    }
+
+    @Test
+    void theKernelDependsOnTheJdkAlone() {
+        assertThat(violations(List.of(kernelRule()), production)).isEmpty();
+    }
+
+    @Test
+    void applicationCodeUsesOnlyTheKernelsPublicContract() {
+        assertThat(violations(List.of(kernelContractRule()), production)).isEmpty();
+    }
+
+    @Test
+    void theCapabilityApiSeesOnlyKernelDomainTypes() {
+        assertThat(violations(List.of(capabilityApiRule()), production)).isEmpty();
+    }
+
+    @Test
+    void everyPackageHasALayer() {
+        var placed = LAYERS.stream().flatMap(List::stream).toList();
+        var unplaced = production.stream()
+                .map(c -> c.getPackageName())
+                .filter(p -> p.startsWith(ROOT + "."))
+                .map(p -> p.substring(ROOT.length() + 1).split("\\.")[0])
+                .distinct()
+                .filter(p -> !placed.contains(p))
+                .toList();
+        assertThat(unplaced).as("top-level packages missing from LAYERS").isEmpty();
+    }
+
+    /**
+     * The rules catch what the import-based check could not: a fixture in the test sources reaches a kernel handler
+     * by its fully qualified name in a method body, with no import.
+     */
+    @Test
+    void aFullyQualifiedReferenceToAKernelInternalIsCaught() {
+        var fixture = new ClassFileImporter().importClasses(
+                com.walpro.autobuilder.controller.KernelInternalReachedByFullName.class);
+        assertThat(violations(List.of(kernelContractRule()), fixture)).singleElement().asString()
+                .contains("KernelInternalReachedByFullName").contains("kernel.handler");
+    }
+
+    static List<ArchRule> layerRules() {
+        var rules = new ArrayList<ArchRule>();
+        for (int i = 0; i < LAYERS.size(); i++) {
+            var notBelow = new ArrayList<String>();
+            for (int j = i; j < LAYERS.size(); j++) {
+                for (String p : LAYERS.get(j)) notBelow.add(ROOT + "." + p + "..");
+            }
+            notBelow.add(ROOT);  // the root package (the application class) is above everything
+            for (String p : LAYERS.get(i)) {
+                var others = notBelow.stream().filter(q -> !q.equals(ROOT + "." + p + "..")).toArray(String[]::new);
+                rules.add(noClasses().that().resideInAPackage(ROOT + "." + p + "..")
+                        .should().dependOnClassesThat().resideInAnyPackage(others)
+                        .as(p + " depends only on lower layers"));
+            }
+        }
+        return rules;
+    }
+
+    static ArchRule kernelRule() {
+        return noClasses().that().resideInAPackage(ROOT + ".kernel..")
+                .should().dependOnClassesThat().resideOutsideOfPackages("java..", ROOT + ".kernel..")
+                .as("the kernel depends on the JDK alone");
+    }
+
+    static ArchRule kernelContractRule() {
+        return noClasses().that().resideOutsideOfPackages(
+                        ROOT + ".kernel..", ROOT + ".adapter..", ROOT + ".persistence..", ROOT + ".capability..")
+                .should().dependOnClassesThat(com.tngtech.archunit.base.DescribedPredicate.describe(
+                        "a kernel class outside its public contract",
+                        c -> c.getPackageName().startsWith(ROOT + ".kernel")
+                                && !c.getName().equals(ROOT + ".kernel.KernelSubmissionService")
+                                && !isPublic(c.getPackageName())))
+                .as("application code uses only the kernel's public contract");
+    }
+
+    static ArchRule capabilityApiRule() {
+        return noClasses().that().resideInAPackage(ROOT + ".capability.api..")
+                .should().dependOnClassesThat().resideOutsideOfPackages(
+                        "java..", ROOT + ".capability.api..", ROOT + ".kernel.domain..")
+                .as("the capability API sees only kernel domain types");
+    }
+
+    private static boolean isPublic(String pkg) {
+        for (String p : KERNEL_PUBLIC) {
+            String base = p.substring(0, p.length() - 2);
+            if (pkg.equals(base) || pkg.startsWith(base + ".")) return true;
+        }
+        return false;
+    }
+
+    private static List<String> violations(List<ArchRule> rules, JavaClasses classes) {
+        var out = new ArrayList<String>();
+        for (ArchRule rule : rules) {
+            EvaluationResult result = rule.allowEmptyShould(true).evaluate(classes);
+            out.addAll(result.getFailureReport().getDetails());
+        }
+        return out;
+    }
+}

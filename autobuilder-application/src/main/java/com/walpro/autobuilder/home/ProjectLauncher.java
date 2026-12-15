@@ -1,6 +1,5 @@
 package com.walpro.autobuilder.home;
 
-import com.walpro.autobuilder.AutobuilderApplication;
 import com.walpro.autobuilder.core.init.StartMode;
 import com.walpro.autobuilder.core.service.AutobuilderService;
 import lombok.extern.slf4j.Slf4j;
@@ -62,8 +61,12 @@ public class ProjectLauncher {
     /** Whether the run's loop has not begun: held for a start mode, or adopted and waiting for a goal. Replaced in tests. */
     Predicate<ConfigurableApplicationContext> notBegunProbe = ProjectLauncher::notBegun;
 
-    public ProjectLauncher(String[] startupArgs) {
-        this(startupArgs, ProjectLauncher::bootRunContext);
+    /**
+     * {@code runApplication} is the run context's Spring application class, handed in by {@code main} so this package
+     * does not name the class above it (the bytecode layer check, T4-MN).
+     */
+    public ProjectLauncher(String[] startupArgs, Class<?> runApplication) {
+        this(startupArgs, (choice, args) -> bootRunContext(runApplication, choice, args));
     }
 
     /** Visible for testing: {@code runner} boots the run context on a choice from its arguments. */
@@ -122,7 +125,8 @@ public class ProjectLauncher {
         }
     }
 
-    private static ConfigurableApplicationContext bootRunContext(ProjectChoice choice, String[] args) {
+    private static ConfigurableApplicationContext bootRunContext(Class<?> runApplication, ProjectChoice choice,
+                                                                 String[] args) {
         // The log root moves to the project before the context starts, and logging is released so the
         // run context configures it again: one logging system per JVM, initialised once otherwise.
         System.setProperty(LOG_ROOT, choice.project());
@@ -130,7 +134,7 @@ public class ProjectLauncher {
         // main() named, since it cannot be found from a worker thread's stack: without it the "Started
         // AutobuilderApplication" line is logged under a framework logger the log level filters out, and
         // scripts waiting for the run to serve (post_adopted_goal.sh) wait for it in the project's log.
-        return new SpringApplicationBuilder(AutobuilderApplication.class).main(AutobuilderApplication.class).run(args);
+        return new SpringApplicationBuilder(runApplication).main(runApplication).run(args);
     }
 
     /** What re-points logging to the home log once a run context has closed; set by the home context. */

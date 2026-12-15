@@ -12,6 +12,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class AutobuilderApplication {
     public static void main(String[] args) {
-        HomeApplication.launch(args);
+        HomeApplication.launch(args, AutobuilderApplication.class);
     }
 }

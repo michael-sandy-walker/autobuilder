@@ -21,14 +21,14 @@ public record InputLedger(List<InputEntry> entries, List<InputEvent> events) {
             .findAndRegisterModules();
 
     /**
-     * The ledger as its file holds it; {@link #EMPTY} when there is none. T4-MN: read here, in the one place, by the
-     * purpose service and by the build's protected paths alike.
+     * The ledger as its file's text holds it; {@link #EMPTY} for {@code null} (no file). T4-MN: parsed here, in the one
+     * place, by the purpose service and by the build's protected paths alike; the caller reads {@link #FILE}.
      *
-     * @throws java.io.IOException when the file exists and cannot be read or parsed
+     * @throws java.io.IOException when the text cannot be parsed
      */
-    public static InputLedger read(com.walpro.autobuilder.platform.FileService files) throws java.io.IOException {
-        if (!files.exists(FILE)) return EMPTY;
-        var doc = MAPPER.readTree(files.readString(FILE));
+    public static InputLedger parse(String text) throws java.io.IOException {
+        if (text == null) return EMPTY;
+        var doc = MAPPER.readTree(text);
         List<InputEntry> entries = new java.util.ArrayList<>();
         for (var n : doc.path("inputs")) entries.add(MAPPER.treeToValue(n, InputEntry.class));
         List<InputEvent> events = new java.util.ArrayList<>();

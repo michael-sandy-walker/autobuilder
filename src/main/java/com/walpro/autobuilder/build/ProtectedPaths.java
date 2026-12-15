@@ -365,7 +365,9 @@ public class ProtectedPaths {
         StringBuilder out = new StringBuilder();
         try {
             if (!Boolean.TRUE.equals(fileService.exists("meta/inputs"))) return "";
-            com.walpro.autobuilder.run.goal.InputLedger ledger = com.walpro.autobuilder.run.goal.InputLedger.read(fileService);
+            var ledgerFile = com.walpro.autobuilder.run.goal.InputLedger.FILE;
+            com.walpro.autobuilder.run.goal.InputLedger ledger = com.walpro.autobuilder.run.goal.InputLedger.parse(
+                    fileService.exists(ledgerFile) ? fileService.readString(ledgerFile) : null);
             for (java.nio.file.Path dir : fileService.listSubfolders("meta/inputs")) {
                 if (!ledger.pending(dir.getFileName().toString())) continue;
                 String file = "meta/inputs/" + dir.getFileName() + INPUT_FILE;

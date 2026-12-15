@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-import com.walpro.autobuilder.platform.StateBucket;
 /**
  * T4-DQ: one point the loop can return to.
  *
@@ -27,7 +26,7 @@ import com.walpro.autobuilder.platform.StateBucket;
  * @param merged             whether the cycle this point was taken at landed a merge — what makes
  *                           it a point where work was still landing, and so a candidate to return to
  * @param cacheCaptured      whether {@code cache/} was copied into the checkpoint (FAITHFUL needs it)
- * @param holders            captured {@link StateBucket#CAPTURE} state, keyed by state key
+ * @param holders            captured {@code StateBucket.CAPTURE} state, keyed by state key
  * @param captureFailures    holders that refused to be captured — a checkpoint that says so is
  *                           safer than one that looks complete
  * @param fingerprint        the per-component digest of the state at this point, recomputed and

@@ -11,14 +11,15 @@ module is a contiguous slice of today's layers (`LayerDependencyTest.LAYERS`), s
 | Module | Packages (today) | Depends on | Spring |
 |---|---|---|---|
 | `autobuilder-kernel` | `kernel` | JDK only | no |
-| `autobuilder-contracts` | `util`, `event`, `model`, `capability` (the provider API), `run` (the shared run model), `port` | kernel | no |
-| `autobuilder-infrastructure` | `settings`, `persistence`, `platform`, `client`, `investigate`, `graph`, `structure`, `build` | contracts, kernel | yes |
+| `autobuilder-contracts` | `util`, `event`, `model`, `capability` (the provider API), `run` (the shared run model) | kernel; Jackson annotations and databind | no |
+| `autobuilder-infrastructure` | `settings`, `persistence`, `platform`, `port`, `client`, `investigate`, `graph`, `structure`, `build` | contracts, kernel | yes |
 | `autobuilder-cognition` | `protocol`, `analysis`, `agent`, `goal` | infrastructure, contracts, kernel | yes |
 | `autobuilder-application` | `adapter`, `core`, `roles`, `observability`, `config`, `controller`, `tools`, `home`, root | all | yes; builds the jar |
 
 Measured at `8e39fd16` (references by name, as `LayerDependencyTest` counts them): `kernel`, `capability`, `run`,
-`model`, `util`, `event`, `persistence` have no Spring import; `port` has one (`ModelPort`). Two edges cross the
-proposed contracts/infrastructure line upward and are cut first: `run.goal.InputLedger.read(FileService)` and
+`model`, `util`, `event`, `persistence` have no Spring import; `port` has one (`ModelPort` returns Spring's
+`ResponseEntity`, about 75 call sites read it), so `port` goes to infrastructure, not contracts -- nothing in contracts
+uses it. Two edges cross the proposed contracts/infrastructure line upward and are cut first: `run.goal.InputLedger.read(FileService)` and
 `run.checkpoint.CheckpointRecord` -> `platform.StateBucket`.
 
 Inside a module, the existing rules stay and become bytecode checks: the kernel's public contract versus its
@@ -56,7 +57,7 @@ the split yields a cohesive runtime package set, a sixth module is added then (r
 | Test | Proves | Fails today? |
 |---|---|---|
 | `mvn -pl autobuilder-kernel package` with an empty local classpath | The kernel builds with no dependency | Not expressible today (one module) |
-| A reference from `autobuilder-contracts` to `org.springframework` or to any higher module does not compile | Contracts stay technology-free | Yes: today `port.ModelPort` imports Spring |
+| A reference from `autobuilder-contracts` to `org.springframework` or to any higher module does not compile | Contracts stay free of Spring and of the application | Not expressible today (one module) |
 | Per-module bytecode test: no class outside `kernel` and the kernel adapters references a kernel internal package (handler, rules, persistence codecs), counting fully qualified uses | The kernel's public contract holds, no FQN bypass | Not checked today for FQNs |
 | Per-module bytecode layer test | Layer order inside each module | -- |
 | Full suite, packaged-jar field run to `GOAL_FULFILLED`, T4-MA drivers (Continue, A -> B -> A, interrupted publication) | The application runs through the modular build | -- |
@@ -73,3 +74,4 @@ the split yields a cohesive runtime package set, a sixth module is added then (r
 
 - 2026-12-15: written. Overturns the 2026-12-10 decision "Maven modules: not adopted" (the user made the review authoritative).
 - 2026-12-15: the user accepted every recommended option of this design's open decisions ("Yes", on the index's table).
+- 2026-12-15: `port` placed in infrastructure, not contracts (it carries Spring's `ResponseEntity`; nothing in contracts uses it); contracts depends on Jackson. Step 1 done: `run` reaches only `kernel` and `model` (`InputLedger.parse(String)` replaces `read(FileService)`; `CheckpointRecord` no longer imports `platform.StateBucket`).

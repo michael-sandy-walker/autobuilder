@@ -486,7 +486,7 @@ public class PurposeService implements CheckpointableState {
 
     private InputLedger readFile() {
         try {
-            return InputLedger.read(fileService);
+            return InputLedger.parse(fileService.exists(InputLedger.FILE) ? fileService.readString(InputLedger.FILE) : null);
         } catch (Exception e) {
             log.warn("T4-EC: {} unreadable: {}", PATH, e.getMessage());
             return InputLedger.EMPTY;

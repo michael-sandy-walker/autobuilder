@@ -21,6 +21,7 @@ Restamp a line the day you re-check it against its file.
 - `refactoring_notes.md` -- review findings per class, not a queue; BEFORE changing a class, read its entry and fold in what fits the ticket. (reviewed 2026-12-13)
 ## Project insights
 Direction and orientation:
+- `project_architecture_review_authoritative.md`: the user, 2026-12-15: ChatGPT's kernel-model review is authoritative; T4-M reopened, T4-MR..MU filed, start at T4-MR; Maven-modules decision overturned. (reviewed 2026-12-15)
 - `project_refactoring_before_north_star.md`: the user, 2026-12-09: finish T4-M completely before north-star work; T4-M is the main line. (reviewed 2026-12-09)
 - `project_kernel_model_branch.md`: kernel work stays on branch `kernel-model`, nothing to main (2026-12-03); design + review in its docs/. (reviewed 2026-12-07)
 - `project_codex_coordination.md`: Codex is no longer used (user, 2026-12-06); Claude implements T4-M slices itself. (reviewed 2026-12-06)

@@ -412,7 +412,7 @@
 - [x] `T3-CB` — A requirement whose stated input is a PATTERN is read, reported, then never exercised — the reference must RESOLVE and nothing creates what it resolves to; filed 2026-09-09 carrying `T1-FW`'s one unmet clause. 37 criteria abstain (of 58 naming an input beyond the path). **10 of the 37 MUST NOT be grounded** — they assert a 404 the seed never states and probing them accuses a correct artifact (that trap already withdrew one attempt; they are T4-DA's). Missing: query/path-variable vocabulary, a route from the declaration read into `ground()`, and a setup for the collection-read shape. **Unify the two handler-declaration walks here — this is the third consumer T1-FV named** **2026-09-26: seed-status rule built by the loop, ported and wired; replay 57/57 confirmed, 0 contradicted; CLOSED 2026-09-26 (walk-unification clause dropped: its third consumer never arrived).**
 - [x] `T3-CC` — The loop may elaborate beyond the spec and that elaboration was graded as an OBLIGATION: `isAuthoredCriterion` was consulted at 4 closure-side sites and **0 verification-side sites**, so an authored criterion could not block closure but WAS still probed and could record a contradiction against correct code. **CLOSED 2026-09-10 on slices 1+2, DoD met and field-proven** (run 2026-09-09_23-39-58: partition fired on 3 goals, twice saving a package+boot, GOAL_FULFILLED 23/23, `criteria=33 of which 21 elaboration`). The run also found a criteria-gate ORDERING bug that had demoted two verbatim seed requirements — slice 1 had amplified it from unblockable to unverified. **Offer window / two-bar / comparative-usability work lifted to `T4-DS`**; the necessary-for-running axis was dropped deliberately — the boot gate already owns runnability
 
-## Tier 4 — New systems (169)
+## Tier 4 — New systems (173)
 - [>] `T4-FN` -- Autobuilder builds a capability provider for a gap it met and proposes it through the governed path (level 2 self-development; deferred until T4-M is done)
 - [x] `T4-FM` -- A change that adds or rewrites tests is accepted without those tests ever being run on the merged tree -- the suite runs only at closure (GoalPlannerService:4957) and at project-input (ProjectInputService:821), so a test-only change whose own tests fail is merged, and the same test file can be rewritten without end.; filed 2026-11-25 by Autobuilder, filed on a review
 - [x] `T4-FL` -- The #NoDiff "already implemented" promotion is allowed to proceed when criteria verification abstains (empty pass map) and the behavioural closure verifier cannot execute any criterion -- so a subgoal is marked FULFILLED with zero evidence.; filed 2026-11-23 by Autobuilder, not yet reviewed
@@ -591,21 +591,25 @@
 
 - [x] `T4-MA` -- Establish the modular refactoring baseline
 - [x] `T4-MB` -- Separate the kernel and version its boundary contracts
-- [x] `T4-MC` -- Give run, cycle and attempt coordination explicit owners
-- [x] `T4-MD` -- Separate goal operations, planning and closure
-- [x] `T4-ME` -- Give agents and coordinators narrow capability contracts
-- [x] `T4-MF` -- Extract adaptive selection as the default strategy
+- [ ] `T4-MC` -- Give run, cycle and attempt coordination explicit owners (reopened 2026-12-15 from the architecture review)
+- [ ] `T4-MD` -- Separate goal operations, planning and closure (reopened 2026-12-15 from the architecture review)
+- [ ] `T4-ME` -- Give agents and coordinators narrow capability contracts (reopened 2026-12-15 from the architecture review)
+- [ ] `T4-MF` -- Extract adaptive selection as the default strategy (reopened 2026-12-15 from the architecture review)
 - [x] `T4-MI` -- Separate verification, execution tools and technology adapters
 - [x] `T4-MG` -- Make evaluation and acceptance one decision pipeline
 - [x] `T4-MH` -- Finish artifact, merge, repair and import boundaries
 - [x] `T4-MJ` -- Define durable state, data migrations and projections
-- [x] `T4-MK` -- Bound knowledge, memory, provenance and discovery
-- [x] `T4-ML` -- Route interfaces and Observatory through project-scoped application services
-- [x] `T4-MM` -- Enforce the control-plane and execution-plane boundary
-- [x] `T4-MN` -- Deliver the basic modular monolith and retire migrated legacy paths
-- [x] `T4-MO` -- Complete governed development of new capabilities (closed 2026-12-14: jars and installed providers proposed, certified against the built-in replayed, promoted by the user, selected in a field run, withdrawn; reasoning provider behind a flag)
-- [ ] `T4-MP` -- Govern changes to architecture contracts
-- [>] `T4-MQ` -- A second artifact type through the one decision boundary (deferred until a second kind of artifact needs its own handling)
+- [ ] `T4-MK` -- Bound knowledge, memory, provenance and discovery (reopened 2026-12-15 from the architecture review)
+- [ ] `T4-ML` -- Route interfaces and Observatory through project-scoped application services (reopened 2026-12-15 from the architecture review)
+- [ ] `T4-MM` -- Enforce the control-plane and execution-plane boundary (reopened 2026-12-15 from the architecture review)
+- [ ] `T4-MN` -- Deliver the basic modular monolith and retire migrated legacy paths (reopened 2026-12-15 from the architecture review)
+- [ ] `T4-MO` -- Complete governed development of new capabilities (reopened 2026-12-15 from the architecture review: in-loop promotion, automatic certification, the loop's own provider)
+- [ ] `T4-MP` -- Govern changes to architecture contracts (redefined 2026-12-15: eight-step lifecycle; waits for T4-MS)
+- [ ] `T4-MQ` -- A second artifact type through the one decision boundary (released 2026-12-15: whole lifecycle incl. versioning and rollback, replaceable verifier/integrator/publisher)
+- [ ] `T4-MR` -- Architectural reconciliation: intended vs implemented vs remaining, and an authority audit of every state transition (start here)
+- [ ] `T4-MS` -- Milestone A: architecture acceptance tests and the gate for a modular, kernel-governed Autobuilder
+- [ ] `T4-MT` -- every remaining compatibility adapter has a purpose, contract, removal condition and a no-competing-authority test
+- [ ] `T4-MU` -- the project journal's persistence scales with its length (append, locking, refresh)
 
 ## Tier 5 — Quality / observability (59)
 

@@ -51,7 +51,7 @@ journal.
 | The change outside the kernel for the second type is its handler and verifier only (the diff of step 3 touches no kernel file) | Adapter, not kernel change | -- |
 | Project-file publication behaves as before (T4-MA drivers, interrupted publication, a field run) | First type intact | -- |
 
-## Open decisions for the user
+## Decisions (open until 2026-12-15; each recommended option accepted by the user)
 
 - **D1, the second type:** the specification (recommended: it exists in every project and has a real consumer, so
   the type is not built for a test) or a non-file artifact such as a knowledge graph export.
@@ -59,3 +59,4 @@ journal.
 ## Log
 
 - 2026-12-15: written. Released from its 2026-12-08 deferral by the authoritative review.
+- 2026-12-15: the user accepted every recommended option of this design's open decisions ("Yes", on the index's table).

@@ -27,9 +27,9 @@ The review's priorities, with the build-enforcement step moved first so every la
 | 8 | T4-MS, Milestone A gate | [T4-MS](T4-MS.md) | T4-MP |
 | 9 | T4-MP, governed architecture changes | [T4-MP](T4-MP.md) | -- |
 
-## Open decisions for the user, all designs
+## Decisions, all designs (2026-12-15: the user accepted every recommended option)
 
-| Design | Decision | Recommended |
+| Design | Decision | Decided (recommended, accepted) |
 |---|---|---|
 | T4-MN D1 | Bytecode boundary check: ArchUnit (one online build) or an in-house class-file check | ArchUnit |
 | T4-MN D2 | `tools` in the application module or a separate non-shipped module | Separate if run outside the app |

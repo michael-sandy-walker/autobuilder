@@ -56,7 +56,7 @@ Each step removes the path it replaces in the same commit.
 | No read-only consumer depends on a goal writer (bytecode) | Projections for readers | Yes |
 | Frozen-state sweep, `CycleExecutorGoalLoopTest`, T4-MA drivers, a field run to `GOAL_FULFILLED` with smoke unchanged | Behaviour preserved | -- |
 
-## Open decisions for the user
+## Decisions (open until 2026-12-15; each recommended option accepted by the user)
 
 - **D1:** the order of steps 2 and 3. Recommended as written: the single writer first, because every later
   extraction then writes through it.
@@ -64,3 +64,4 @@ Each step removes the path it replaces in the same commit.
 ## Log
 
 - 2026-12-15: written.
+- 2026-12-15: the user accepted every recommended option of this design's open decisions ("Yes", on the index's table).

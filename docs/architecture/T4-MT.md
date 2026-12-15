@@ -44,7 +44,7 @@ observation paths.
 | Each kept adapter's no-authority test | No competing authority | Yes (not written) |
 | `MergeRollbackService.publishVerified` and other purposeless paths are gone (the scan finds none without a register row) | No permanent second paths | Yes |
 
-## Open decisions for the user
+## Decisions (open until 2026-12-15; each recommended option accepted by the user)
 
 - **D1:** `RewindService.restoreTree` (direct swap without a journal): delete (recommended: every project gets a
   journal when it opens, so no supported state reaches it) or keep as a reader for projects rewound before opening.
@@ -52,3 +52,4 @@ observation paths.
 ## Log
 
 - 2026-12-15: written.
+- 2026-12-15: the user accepted every recommended option of this design's open decisions ("Yes", on the index's table).

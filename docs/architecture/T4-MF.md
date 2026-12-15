@@ -51,7 +51,7 @@ tuning store is an optional input, and the run's stop decisions are in `Autobuil
 | A field run on the same versioned toy case with each strategy, through the same engine, capabilities and kernel checks; outcomes recorded side by side | Interchangeable in the real loop | Yes |
 | Switching strategy is one configuration value; no code path checks which strategy runs (source check) | Configuration only | -- |
 
-## Open decisions for the user
+## Decisions (open until 2026-12-15; each recommended option accepted by the user)
 
 - **D1, the second strategy:** the deterministic workflow (recommended: simplest materially different one, doubles
   as a yardstick), or the review's "exploratory, uncertainty-reducing" strategy (more interesting, needs a measure
@@ -60,3 +60,4 @@ tuning store is an optional input, and the run's stop decisions are in `Autobuil
 ## Log
 
 - 2026-12-15: written.
+- 2026-12-15: the user accepted every recommended option of this design's open decisions ("Yes", on the index's table).

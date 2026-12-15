@@ -59,7 +59,7 @@ kernel refuses such a proposal. Changing them is an operator act outside the loo
 | A proposal touching the governance contracts is refused by the kernel | It cannot redefine the rules of its own acceptance |
 | A proposal produced by the loop itself passes the lifecycle with no operator step except the after-the-fact review | Level 3 in the loop |
 
-## Open decisions for the user
+## Decisions (open until 2026-12-15; each recommended option accepted by the user)
 
 - **D1:** whether promotion of an architecture change is ever in the loop (as T4-MO does for providers) or always the
   operator's. Recommended: the operator's at first -- level 3 changes what governs everything else; revisit after
@@ -68,3 +68,4 @@ kernel refuses such a proposal. Changing them is an operator act outside the loo
 ## Log
 
 - 2026-12-15: written.
+- 2026-12-15: the user accepted every recommended option of this design's open decisions ("Yes", on the index's table).

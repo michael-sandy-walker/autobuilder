@@ -60,7 +60,7 @@ home is wrong: the kernel decides with whatever rule the caller hands it.
 | No class outside the projection sets `MutationAcceptanceState` (bytecode) | One decider | Yes |
 | Frozen-state sweep, T4-MA drivers, a field run | Behaviour preserved | -- |
 
-## Open decisions for the user
+## Decisions (open until 2026-12-15; each recommended option accepted by the user)
 
 - **D1:** move the vote thresholds into the journal as policy parameters (a change to them is then a governed
   change, T4-MP) or keep them as code constants of the policy. Recommended: parameters in the journal -- it is what
@@ -69,3 +69,4 @@ home is wrong: the kernel decides with whatever rule the caller hands it.
 ## Log
 
 - 2026-12-15: written; corrects the reopening entry's first reading (the kernel does re-check; the rule is the caller's).
+- 2026-12-15: the user accepted every recommended option of this design's open decisions ("Yes", on the index's table).

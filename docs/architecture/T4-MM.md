@@ -70,7 +70,7 @@ journal's attempt record.
 | A well-behaved jar provider proposes the same candidate through the isolated host as in-process (the T4-MO certification replay) | Isolation preserves function | -- |
 | Certification of a provider runs in the isolated host | Certified as it runs | Yes |
 
-## Open decisions for the user
+## Decisions (open until 2026-12-15; each recommended option accepted by the user)
 
 - **D1, the sandbox:** `bwrap` (bubblewrap; installed here at `/usr/bin/bwrap`, unprivileged, starts in
   milliseconds, Linux only) or a Docker container (installed; heavier per attempt, also works on macOS). Recommended:
@@ -82,3 +82,4 @@ journal's attempt record.
 ## Log
 
 - 2026-12-15: written.
+- 2026-12-15: the user accepted every recommended option of this design's open decisions ("Yes", on the index's table).

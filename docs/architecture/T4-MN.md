@@ -61,7 +61,7 @@ the split yields a cohesive runtime package set, a sixth module is added then (r
 | Per-module bytecode layer test | Layer order inside each module | -- |
 | Full suite, packaged-jar field run to `GOAL_FULFILLED`, T4-MA drivers (Continue, A -> B -> A, interrupted publication) | The application runs through the modular build | -- |
 
-## Open decisions for the user
+## Decisions (open until 2026-12-15; each recommended option accepted by the user)
 
 - **D1, the bytecode check:** ArchUnit (the proposal names it; not in the local Maven cache, so one online build is
   needed) or a small in-house check over class files with the JDK's `ClassFile` reader (no new dependency).
@@ -72,3 +72,4 @@ the split yields a cohesive runtime package set, a sixth module is added then (r
 ## Log
 
 - 2026-12-15: written. Overturns the 2026-12-10 decision "Maven modules: not adopted" (the user made the review authoritative).
+- 2026-12-15: the user accepted every recommended option of this design's open decisions ("Yes", on the index's table).

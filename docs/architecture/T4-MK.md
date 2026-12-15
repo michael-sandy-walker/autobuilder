@@ -61,7 +61,7 @@ to "why does Autobuilder believe this, where from, when was it true, what would 
 | Planner and evolution prompts label every knowledge block with kind, source and trust (on recorded prompts) | T2-FU | Yes |
 | Prompt size measured before and after on recorded prompts (`scripts/prompt_block_report.py`) | The labels' cost is known | -- |
 
-## Open decisions for the user
+## Decisions (open until 2026-12-15; each recommended option accepted by the user)
 
 - **D1:** the derived-knowledge store: file-backed NDJSON per project projected into the graph (recommended:
   portable with the project, like the journal) or the graph as the source.
@@ -69,3 +69,4 @@ to "why does Autobuilder believe this, where from, when was it true, what would 
 ## Log
 
 - 2026-12-15: written.
+- 2026-12-15: the user accepted every recommended option of this design's open decisions ("Yes", on the index's table).

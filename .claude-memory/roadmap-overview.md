@@ -606,7 +606,7 @@
 - [ ] `T4-MO` -- Complete governed development of new capabilities (reopened 2026-12-15 from the architecture review: in-loop promotion, automatic certification, the loop's own provider)
 - [ ] `T4-MP` -- Govern changes to architecture contracts (redefined 2026-12-15: eight-step lifecycle; waits for T4-MS)
 - [ ] `T4-MQ` -- A second artifact type through the one decision boundary (released 2026-12-15: whole lifecycle incl. versioning and rollback, replaceable verifier/integrator/publisher)
-- [ ] `T4-MR` -- Architectural reconciliation: intended vs implemented vs remaining, and an authority audit of every state transition (start here)
+- [x] `T4-MR` -- Architectural reconciliation: intended vs implemented vs remaining, and an authority audit of every state transition (closed 2026-12-15; designs in docs/architecture/)
 - [ ] `T4-MS` -- Milestone A: architecture acceptance tests and the gate for a modular, kernel-governed Autobuilder
 - [ ] `T4-MT` -- every remaining compatibility adapter has a purpose, contract, removal condition and a no-competing-authority test
 - [ ] `T4-MU` -- the project journal's persistence scales with its length (append, locking, refresh)

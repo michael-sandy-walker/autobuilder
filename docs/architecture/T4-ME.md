@@ -58,7 +58,7 @@ heuristics, investigation) that is no capability at all. Substitution is shown f
 | A capability without a declared verification procedure cannot be certified (kernel) | Verification is part of the contract | Yes |
 | Frozen-state sweep, T4-MA drivers, a field run | Behaviour preserved | -- |
 
-## Open decisions for the user
+## Decisions (open until 2026-12-15; each recommended option accepted by the user)
 
 - **D1:** heuristics as evidence inside evaluation (recommended: they vote together and are meaningless alone) or
   each as its own capability.
@@ -68,3 +68,4 @@ heuristics, investigation) that is no capability at all. Substitution is shown f
 ## Log
 
 - 2026-12-15: written.
+- 2026-12-15: the user accepted every recommended option of this design's open decisions ("Yes", on the index's table).

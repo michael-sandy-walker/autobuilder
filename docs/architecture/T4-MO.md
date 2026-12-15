@@ -53,7 +53,7 @@ should be in the loop"; whether a promotion carries into a new run is undecided;
 | A Continue keeps the active version; a new project starts from the built-ins | Persistence as decided | Undecided today |
 | End to end with T4-FN: a loop-built provider proposed, certified, promoted in the loop, selected, evaluated, kept or withdrawn, with no operator step | The complete flow | Yes |
 
-## Open decisions for the user
+## Decisions (open until 2026-12-15; each recommended option accepted by the user)
 
 - **D1, persistence:** promotions per project journal (recommended: a Continue keeps what the project learned; a
   new project is not affected) or global across projects.
@@ -64,3 +64,4 @@ should be in the loop"; whether a promotion carries into a new run is undecided;
 ## Log
 
 - 2026-12-15: written.
+- 2026-12-15: the user accepted every recommended option of this design's open decisions ("Yes", on the index's table).

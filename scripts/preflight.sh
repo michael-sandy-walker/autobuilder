@@ -319,7 +319,7 @@ run_live() {
     # can compare runs of one build on one case instead of mixing builds and cases by month.
     # "-dirty" marks a jar built with uncommitted product code: such a run is not reproducible
     # from the hash alone.
-    echo "build=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null)$(git -C "$REPO" diff --quiet HEAD -- src pom.xml 2>/dev/null || echo -dirty)" \
+    echo "build=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null)$(git -C "$REPO" diff --quiet HEAD -- src pom.xml ':(glob)autobuilder-*/**' 2>/dev/null || echo -dirty)" \
         >> "$run_dir/target.txt"
 
     say "launching capped live run (${minutes} min): defaults${PREFLIGHT_EXTRA_FLAGS:+ + extra: $PREFLIGHT_EXTRA_FLAGS}"

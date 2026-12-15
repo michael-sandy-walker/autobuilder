@@ -11,7 +11,15 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-14 (Opus 5.5, evening session) -- T4-MO CLOSED -- START HERE
+## 2026-12-15 (Opus 5.5) -- ARCHITECTURE REVIEW MADE AUTHORITATIVE; T4-MR AND T4-MN CLOSED -- START HERE
+
+- **Branch `kernel-model`.** Code head `d3759d96` (notes after it). Suite 5,029 / 0 / 32 (`mvn -o install` from the root). No run live; Neo4j up.
+- **The direction changed:** the user made ChatGPT's review authoritative (`docs/kernel-model-architecture-review-2026-12-15.md`, memory `project_architecture_review_authoritative.md`). T4-MC, MD, ME, MF, MG, MK, ML, MM, MO reopened; T4-MQ released; new T4-MR..MU. Rule M-J: every such ticket has `docs/architecture/<ticket>.md` (design, migration steps, dependencies, acceptance tests); the user accepted all recommended options (`docs/architecture/README.md`: order and decisions).
+- **T4-MR `[x]`:** `docs/architecture-reconciliation.md` (requirements, gaps, authority audit, service ownership maps). Fixed on the way: `DerivedTests` ran dropped tests in the published tree (now a copy). Q1: Autobuilder's roadmap writes stay under after-the-fact review.
+- **T4-MN `[x]`:** five Maven modules (`autobuilder-kernel|contracts|infrastructure|cognition|application`); `ArchitectureRulesTest` (ArchUnit, bytecode) replaced the source checks; jar, reports and test resources keep their root paths; `scripts/source_roots.py`, `testsupport.SourceRoots`. Drivers pass (`docs/kernel-evidence/2026-12-15/`); field run `2026-12-15_21-11-01` GOAL_FULFILLED 23/23.
+- **Next:** T4-MD (design `docs/architecture/T4-MD.md`, step 1: the read-only `GoalView`), then T4-MC, T4-ML. Known leftover: the `observatory` submodule's `meta.py` reads an old `src/main/java/.../agent` path (stale since before the split).
+
+## 2026-12-14 (Opus 5.5, evening session) -- T4-MO CLOSED
 
 - **Branch `kernel-model`.** Code head `3d695055` (notes after it). Suite 5,019 / 0 / 32. No run live (field run stopped after GOAL_FULFILLED); Neo4j up.
 - **T4-MO `[x]`:** slice 4 built at the user's word (installed provider, not a jar): `ReasoningEvolution` (`autobuilder:evolution-reasoning`, effort `medium`, flag `autobuilder.kernel.capability-execution.reasoning-evolution.enabled`), `/proposals/installed`, `whole-project` scope, only the built-in's unadmitted answer is taken. The certification bar changed at the user's word: the built-in is replayed on the same tasks (it reached only 2 of the 5 its recorded verdicts accepted), plus at least one accepted. Field trial on firestarter: certified in-run 3/5 vs 3/5, the user promoted, selected 3 cycles (2 merged), withdrawn, back to the built-in. Reasoning costs 5-15x per evolution call (42-233 s vs 3-21 s).

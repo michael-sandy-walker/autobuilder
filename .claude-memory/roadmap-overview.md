@@ -602,7 +602,7 @@
 - [ ] `T4-MK` -- Bound knowledge, memory, provenance and discovery (reopened 2026-12-15 from the architecture review)
 - [ ] `T4-ML` -- Route interfaces and Observatory through project-scoped application services (reopened 2026-12-15 from the architecture review)
 - [ ] `T4-MM` -- Enforce the control-plane and execution-plane boundary (reopened 2026-12-15 from the architecture review)
-- [ ] `T4-MN` -- Deliver the basic modular monolith and retire migrated legacy paths (reopened 2026-12-15 from the architecture review)
+- [x] `T4-MN` -- Deliver the basic modular monolith and retire migrated legacy paths (reclosed 2026-12-15: five Maven modules, bytecode boundary rules)
 - [ ] `T4-MO` -- Complete governed development of new capabilities (reopened 2026-12-15 from the architecture review: in-loop promotion, automatic certification, the loop's own provider)
 - [ ] `T4-MP` -- Govern changes to architecture contracts (redefined 2026-12-15: eight-step lifecycle; waits for T4-MS)
 - [ ] `T4-MQ` -- A second artifact type through the one decision boundary (released 2026-12-15: whole lifecycle incl. versioning and rollback, replaceable verifier/integrator/publisher)

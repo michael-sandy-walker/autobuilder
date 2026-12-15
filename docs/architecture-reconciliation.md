@@ -1,0 +1,100 @@
+# Architecture reconciliation (T4-MR)
+
+Started 2026-12-15 at `10c40770` (branch `kernel-model`). This document compares three things:
+
+1. **Intended:** the [architecture proposal](Autobuilder-Future-Proof-Architecture.md) (sections 2-9 and 12) and the
+   [2026-12-15 review](kernel-model-architecture-review-2026-12-15.md), which the user made authoritative.
+2. **Implemented:** what the code at HEAD does, traced for this document. The evidence is the file and line or the
+   measurement named in each row.
+3. **Remaining:** the gap, the ticket that owns it, and that ticket's DoD for it.
+
+It is a map, not a status board. Status lives in the roadmap's "Modular architecture refactoring" track. When
+a gap closes, its owning ticket records the evidence; this document gets a dated line in the row, not a rewrite.
+
+## 1. Requirements
+
+Each requirement is quoted or condensed from the proposal (P) or the review (R).
+
+| # | Requirement | Source |
+|---|---|---|
+| R1 | The kernel knows goals, proposed changes, evidence, accepted and rejected transitions, available capabilities, permitted operations and how decisions are recorded; it knows no technology (Java, Maven, Git, Neo4j, LLM). | P2, R risk 4 |
+| R2 | The kernel is the sole owner of every authoritative state transition. For each one: who proposes, validates, authorizes and commits it, who owns the result, what is only a projection, and whether anything can bypass the kernel. Proven by negative tests. | R 2.A |
+| R3 | Capabilities, not agents, are the primitives. Each has a versioned contract independent of its implementation (purpose, I/O schema, authority, resources, version, evidence, verification, lifecycle). The engine works only with capability contracts. Every capability has at least one substitute shown working. | P3, R 2.B, 3.C |
+| R4 | Orchestration strategies are interchangeable: the engine does not know a strategy's reasoning; two materially different strategies run on the same engine and authority checks. | P6, R 2.C |
+| R5 | Artifacts are typed, with identity, version and provenance; a second, materially different type goes through creation, modification, verification, acceptance, publication, versioning and rollback with no type-specific kernel logic. | P4, R 2.D, 3.D |
+| R6 | Evaluation produces evidence and a recommendation; the kernel owns the acceptance decision. Evaluator, verifier, integrator and publisher have independently replaceable contracts. | R 2.D |
+| R7 | Control plane and execution plane are separate: the execution plane receives an authorized request and returns a result; providers run isolated (`isolation: sandbox`) with enforced permissions, resource limits and real cancellation. | P5, P3 contract example, P11 phase 06, R 3.F |
+| R8 | Knowledge and evidence are first class: observed facts, generated hypotheses and accepted conclusions are told apart, with provenance, validity, trust and supersession. A model's claim does not gain the authority of a test result. | P7, R 3.E |
+| R9 | Physical modular monolith: Maven multi-module (or equivalent), boundaries enforced by the build; the kernel does not depend on adapters; capabilities do not mutate authoritative state; strategies do not bypass policy; the Observatory is no competing source of truth. | P9, R 3.A |
+| R10 | Application services have one owner per responsibility; no competing ownership; no facades that only delegate. | R 3.B, 5, risk 1 |
+| R11 | Every compatibility adapter has a purpose, a contract, a removal condition and a test that it is no competing authority. | R risk 2 |
+| R12 | Self-development levels do not share unrestricted modification authority; level 2 (capabilities) has contract tests and controlled promotion, in the loop for self-built providers; level 3 (architecture) has independent verification, authorization and rollback, and cannot change the rules by which its own changes are accepted. | P8, R 8 |
+| R13 | Fitness functions are executable: module dependency, capability contract, historical replay, event replay, provider substitution, permission isolation, performance, version compatibility. | P12, R 4 |
+| R14 | Persistence scales with history: the journal's append and refresh costs do not grow with its length. | R 4 |
+
+## 2. Implemented at HEAD, gap and owner
+
+| # | Implemented (evidence at `10c40770`) | Gap | Owner |
+|---|---|---|---|
+| R1 | `KernelIsolatedCompileTest` compiles `kernel/` against the JDK alone; 215 files, 5,806 lines. Commands, handlers, invariants, policies, reducer, envelopes. | Holds. Keep as a standing check. | T4-MS |
+| R2 | See section 3, the authority audit. Publication, capability governance, attempts and goal lifecycle commit through `KernelSubmissionService`. Seven direct `appendAtomically` calls outside the kernel (`KernelProjectJournal:106`, `JournalAcceptance:154`, `JournalContributors:212`, `JournalCandidateCapabilities:666`, `ProjectKernel:71,86`, `KernelArtifactPublisher:507`) are host provisioning and recorded observations (T4-MM slice 3). | Goal state can be changed outside the kernel (section 3, rows A and B); the acceptance decision is made outside it (row D). No negative tests exist for any row. | T4-MD, T4-MG, T4-MR |
+| R3 | Contracts in `capability/api`: `CandidateCapability`, `PlanningCapability`, `EvaluationCapability`, `MergeCapability`, `InterpretationCapability`, plus `Capability`, `ExecutionContext`, `ResourceBudget`. One built-in provider each (`agent/*/BuiltIn*`); evolution has a second (`ReasoningEvolution`). The engine (`core/engine/ExecutionEngine`, 62 lines) dispatches `run.ExecutionAgent` roles over the shared `CycleContextData`; the four `roles/*Agent` (4,008 lines) call the capability contracts inside. | The engine works with agents and the shared context, not capability contracts. No catalogue; no inventory classifying operations (verification gates, adoption, coverage, investigation, heuristics are not capabilities). Substitution shown for evolution only. | T4-ME |
+| R4 | `ExecutionStrategy` (one method), `AdaptiveExecutionStrategy` (356 lines), `autobuilder.engine.strategy: adaptive`. The second strategy is a listed-order test strategy. Stagnation breaker in `AutobuilderService`, `TuningParameterStore` an optional input. | No second real strategy. | T4-MF |
+| R5 | One type, `autobuilder/project-file/1`; `KernelEventReducer.importLegacyState` hard-codes it; build-file repairs route through `StagedPomRepair`. | No second type; publisher, verifier and integrator are tree- and build-specific. | T4-MQ |
+| R6 | `AcceptMutationHandler` checks the mutation is PROPOSED, its goal active, and the invariant evaluator; it accepts whatever verdict the application submits. The verdict itself is the weighted vote in `analysis/heuristic/HeuristicNegotiator` over the model's score, made in the application and submitted by `JournalAcceptance`. | The acceptance policy is outside the kernel: the kernel records acceptance, it does not decide it. Found in this reconciliation; not in the review's list. | **T4-MG (reopen)** |
+| R7 | Attempts are journaled with deadline, scope and typed result; `TIMED_OUT`/`CANCELLED` recorded (T4-MM). Providers run in-process; jar providers in a `URLClassLoader` with a restricted parent (a separation, not a sandbox, per T4-MO slice 1); `CandidateCapability.Request.projectDirectory` is read-only by documentation; cancellation is thread interruption. | No isolation, no enforced permissions, no terminating cancel. | T4-MM |
+| R8 | `docs/knowledge-consumers.md` maps every view the cycle consults; graph reads are `@HistoryRead`-declared and lineage-filtered; investigations name the tree they read; evidence carries `evaluatedVersions`. | No trust classification, validity or supersession model; prompts do not label trust (T2-FU). | T4-MK |
+| R9 | One Maven module. `LayerDependencyTest` forbids every upward edge among the top-level packages (27 layers) and counts references by name anywhere in a file, fully qualified ones included (the review's "imports only" holds for `KernelBoundaryTest`, not for this test). `KernelBoundaryTest` checks imports only. | No build-enforced modules or module APIs; `KernelBoundaryTest` can be bypassed by a fully qualified name. | T4-MN |
+| R10 | `GoalPlannerService` 4,598 lines, 26 `@Autowired(required = false)`; `AutobuilderService` 2,412 lines, 71 field declarations; `AutobuilderController` 1,140 lines, 53 endpoints. | Competing and concentrated ownership. | T4-MD, T4-MC, T4-ML |
+| R11 | T4-MN step 4 lists kept compatibility paths with reasons. Dead code found here: `build/MergeRollbackService.publishVerified` has no caller (the live-tree publication it served is gone). | No register with removal conditions or no-authority tests. | T4-MT |
+| R12 | Capability registration, independent certification, separate promotion, suspension, revocation are kernel commands (T4-KL, T4-MO). Promotion is the operator's. Autobuilder also writes its own roadmap and decisions directly (`core/roadmap/RoadmapWriter`, `core/propose/*`, `core/carry/*`; T4-EZ), reviewed after the fact. | No in-loop promoter; the loop does not build providers; architecture-contract changes ungoverned. The roadmap writes are a change to Autobuilder's own development plan that passes no kernel: see open question Q1. | T4-MO, T4-FN, T3-CH, T4-MP |
+| R13 | Present: package dependency (`LayerDependencyTest`), kernel isolation, event replay (`ProjectKernelTest`, T4-MA drivers), historical replay for certification (`CandidateTasks`, T4-MO), performance baseline (T4-MA replay and cycle timings). | Missing: capability contract and substitution tests beyond evolution, permission isolation tests, version compatibility tests for contracts. | T4-MS |
+| R14 | `FileEventJournal` rewrites the JSON array on every append under a static lock; `ProjectKernel` hashes the bytes to detect a stale view. | Not measured at length. | T4-MU |
+
+## 3. Authority audit
+
+One row per authoritative state. "Bypass" means: can a component change the state, or the state the
+application acts on, without a kernel decision?
+
+| Row | State | Proposes | Validates / authorizes / commits | Owner of the result | Projections | Bypass at HEAD |
+|---|---|---|---|---|---|---|
+| A | Goal definition and criteria | Planner (`GoalPlannerService`, `SubgoalAdoption`, `WorkItemIntake`, `ClosureClaims`, `GoalConsolidationService`), goal explorer | Kernel, through `GoalLifecycleCommands.define` from `GoalPlannerService.admitDefinitionChange` | Journal | Planner's `GoalEntity` tree, `meta/GoalStack.json`, Neo4j goal nodes | **Yes, by construction.** Callers write the entity first and admit afterwards, undoing on refusal (e.g. `WorkItemIntake.reopenForGateObservation`: `g.setDescription(...)` then `admitDefinitionChange`). The order is write-then-ask, not propose-then-apply; a writer that forgets to admit changes the planner's working state silently. |
+| B | Goal status (fulfil, dispose, reopen, subsume, give up) | Planner, root closure (`RootClosure`), closure gates | Kernel: `GoalCommandHandlers.dispose` / `fulfill` against `GoalLifecycle`; projected back by `GoalEntityMapping.applyPublishedGoalStatus` | Journal | As row A, plus `GoalTransitionLog` | **Possible, not observed.** `run/goal/GoalEntity.setStatus` is public and `GoalEntity` is held by 63 files in 11 packages; the planner decides from the entity's status. Live `setStatus` writers at HEAD: the projection (`GoalEntityMapping:215`), new-goal creation (`GoalPlannerService:2136`, before `define`), the rewind restore after the journal (`GoalPlannerService:3730`), a copy (`SymbolGroundingService:412`). A restart reapplies the journal, so a bypass lasts until then. |
+| C | Current subgoal pointer, signals, windows, stop state | Strategy and run coordination | Orchestration (by design, refactoring plan "Dependency and state rules") | `GoalStack.json`, cycle context | -- | Not a kernel state by design. |
+| D | Mutation acceptance | Evolution provider proposes (`CandidateCapability`); evaluator and heuristics judge | **Decided** by `HeuristicNegotiator` in the application; kernel `AcceptMutationHandler` checks state and invariants and records it | Journal | `MutationAcceptanceState` on the cycle context (named in 33 production files), `mutations/<cycle>/meta.json` | The decision itself is not the kernel's (R6). |
+| E | Published project tree (`output/`) | Merge, staged repairs, import, checkpoint restore | Kernel `BeginIntegration` / `VerifyIntegration` through `KernelArtifactPublisher`; written only by `FencedTreePublisher` | Journal plus content store | The tree on disk | **None found.** Every `FileService` write at HEAD was traced: merge deletions go to the staged tree (`MergeAgent.applyDeletions` on `mergeTree`); compile probes write disposable workspaces; `FileController` refuses direct writes once a journal exists; `MergeRollbackService.publishVerified` has no caller. In-process code could still write the tree through `java.nio` (row G). |
+| F | Capability registry (register, certify, promote, suspend, revoke) | Operator (`/proposals`), `CapabilityCertifier` | Kernel capability handlers with independence rules | Journal | Provider selection in `JournalCandidateCapabilities` | None at the command level. |
+| G | Capability attempts and their writes | Engine, through `JournalCandidateCapabilities.start` | Kernel `ProposeMutationHandler` (grant, scope, base, one proposal) | Journal | -- | **Yes, at the process level:** an in-process provider can touch any file or object in the JVM; the grant is enforced on what it submits, not on what it does (R7). |
+| H | Checkpoint restore | Operator, automatic rewind | Kernel through `KernelArtifactPublisher.publishRestore` and `GoalLifecycleCommands.restoreStatusesTo` (T4-KO) | Journal | Planner tree, graph | None found. |
+| I | Knowledge: graph history, input ledger (`PurposeService`), adoption manifest, protected-path baselines, run identity | Their services | None: host-owned files and graph | Each service | Prompts | Not kernel state; no provenance or trust model (R8). |
+| J | Autobuilder's own roadmap, decisions and proposals | Autobuilder's outer loop (T4-EZ: `ProposeStep`, `TicketActions`, `CarrySelection`) | None: written directly, reviewed after the fact (M-H) | `.claude-memory/roadmap.md`, `decisions.ndjson` | Observatory | Q1. |
+
+## 4. Negative tests to write
+
+Each row with a bypass gets a test that the bypass is refused. A test that would fail today is written with the fix
+in the owning ticket, not before it as a disabled test.
+
+| Row | Test | Passes today? | Where |
+|---|---|---|---|
+| A | A definition change that is not admitted is not visible to the planner's decisions | No | T4-MD |
+| B | Setting a goal's status outside the kernel is impossible (no public setter) or is overwritten before any decision reads it | No | T4-MD |
+| B | Editing `GoalStack.json` or a Neo4j goal node to COMPLETED does not close the goal after a restart | Expected yes (journal reapplied); to write | T4-MR |
+| D | An evaluator verdict that contradicts the kernel's acceptance policy is refused by the kernel | No | T4-MG |
+| E | No production class outside `FencedTreePublisher` writes under the project's published tree (static check over `FileService` and `java.nio.file.Files` writes) | Expected yes; to write | T4-MR |
+| G | A provider that writes outside its grant, opens the network or outlives its deadline is stopped | No | T4-MM |
+| F | Promotion by the certifier or proposer is refused | Yes (`CapabilityLifecycleCommandsTest`) | -- |
+
+## 5. Open questions for the user
+
+- **Q1.** Autobuilder files and changes tickets in its own roadmap directly (T4-EZ, decided 2026-11-21: "Autobuilder
+  decides for itself ... a Claude session reviews after the fact"). Under R12 this is a change to its own development
+  process that no kernel governs. Should it become a governed change (journaled, reviewable, revertible: T4-MP's
+  lifecycle), or does the after-the-fact review stay the governance?
+
+## 6. Corrections to the review's facts
+
+Kept so later readers do not re-derive them; they do not change the review's conclusions.
+
+- `LayerDependencyTest` counts fully qualified references, not only imports. The imports-only gap is `KernelBoundaryTest`'s.
+- The 32 skipped tests are conditional skips (`assumeTrue`/`assumeThat`, `@EnabledIfSystemProperty`, `@EnabledIfEnvironmentVariable`); no test is `@Disabled`.
+- The code head the review names (`3d695055`) was not the branch head on 2026-12-15 (`06749768`).

@@ -596,7 +596,7 @@
 - [ ] `T4-ME` -- Give agents and coordinators narrow capability contracts (reopened 2026-12-15 from the architecture review)
 - [ ] `T4-MF` -- Extract adaptive selection as the default strategy (reopened 2026-12-15 from the architecture review)
 - [x] `T4-MI` -- Separate verification, execution tools and technology adapters
-- [x] `T4-MG` -- Make evaluation and acceptance one decision pipeline
+- [ ] `T4-MG` -- Make evaluation and acceptance one decision pipeline (reopened 2026-12-15 by T4-MR: the kernel records acceptance, the application decides it)
 - [x] `T4-MH` -- Finish artifact, merge, repair and import boundaries
 - [x] `T4-MJ` -- Define durable state, data migrations and projections
 - [ ] `T4-MK` -- Bound knowledge, memory, provenance and discovery (reopened 2026-12-15 from the architecture review)

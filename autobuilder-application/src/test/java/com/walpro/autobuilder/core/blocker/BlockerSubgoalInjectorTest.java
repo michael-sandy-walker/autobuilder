@@ -60,7 +60,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
 
         GoalEntity injected = goalEntityWithMeta(new HashMap<>());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(injected);
+        stampsLandOn(injected);
 
         BuildOutcome outcome = buildOutcome("[ERROR] /data/firestarter/pom.xml not found");
         injector.injectBuildFixSubgoalIfAbsent(outcome, java.util.List.of());
@@ -74,7 +74,7 @@ class BlockerSubgoalInjectorTest {
 
         assertThat(injected.getMetadata())
                 .containsEntry(BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX);
-        verify(goalPlannerService).saveGoalMetadata(injected);
+        verify(goalPlannerService).putGoalMetadata(anyString(), anyMap());
         verify(goalPlannerService).setAcceptanceCriteria(eq(idCaptor.getValue()), anyList());
     }
 
@@ -105,7 +105,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         GoalEntity injected = goalEntityWithMeta(new HashMap<>());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(injected);
+        stampsLandOn(injected);
 
         injector.injectRecurringDefectRedirection("CANNOT_FIND_SYMBOL", "Member", 7, true);
 
@@ -118,7 +118,7 @@ class BlockerSubgoalInjectorTest {
                 .contains("7 subgoals")
                 .contains("import for Member");
         assertThat(injected.getMetadata()).containsEntry(BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX);
-        verify(goalPlannerService).saveGoalMetadata(injected);
+        verify(goalPlannerService).putGoalMetadata(anyString(), anyMap());
         verify(goalPlannerService).setAcceptanceCriteria(anyString(), anyList());
     }
 
@@ -139,7 +139,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         GoalEntity injected = goalEntityWithMeta(new HashMap<>());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(injected);
+        stampsLandOn(injected);
 
         String stderr = """
                 [ERROR] COMPILATION ERROR :
@@ -170,7 +170,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         GoalEntity injected = goalEntityWithMeta(new HashMap<>());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(injected);
+        stampsLandOn(injected);
 
         BuildOutcome outcome = buildOutcome(
                 "[ERROR] The goal you specified requires a project to execute but there is no POM in this directory.");
@@ -191,7 +191,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         GoalEntity injected = goalEntityWithMeta(new HashMap<>());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(injected);
+        stampsLandOn(injected);
 
         injector.injectBuildFixSubgoalIfAbsent(
                 buildOutcome("[ERROR] some unrecognised error"),
@@ -213,7 +213,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         GoalEntity injected = goalEntityWithMeta(new HashMap<>());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(injected);
+        stampsLandOn(injected);
 
         BuildOutcome outcome = buildOutcome(
                 "[ERROR] The goal you specified requires a project to execute but there is no POM in this directory.");
@@ -243,7 +243,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
 
         GoalEntity injected = goalEntityWithMeta(new HashMap<>());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(injected);
+        stampsLandOn(injected);
 
         String missingPomStderr = "[ERROR] The goal you specified requires a project to execute but there is no POM in this directory (/data/firestarter).";
         injector.injectBuildFixSubgoalIfAbsent(buildOutcome(missingPomStderr), java.util.List.of());
@@ -376,7 +376,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
 
         GoalEntity injected = goalEntityWithMeta(new HashMap<>());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(injected);
+        stampsLandOn(injected);
 
         // stderr with file-coordinate prefix + missing-symbol diagnostic.
         String stderr = "[ERROR] /output/src/main/java/com/example/library/exception/GlobalExceptionHandler.java:[12,5] cannot find symbol\n"
@@ -411,7 +411,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
 
         GoalEntity injected = goalEntityWithMeta(new HashMap<>());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(injected);
+        stampsLandOn(injected);
 
         String stderr = "[ERROR] /output/src/main/java/Foo.java:[1,1] cannot find symbol\n"
                 + "[ERROR]   symbol:   class Bar";
@@ -452,7 +452,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         GoalEntity injected = goalEntityWithMeta(new HashMap<>());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(injected);
+        stampsLandOn(injected);
 
         when(fileService.exists(eq("output/src/main/java/com/example/Foo.java"))).thenReturn(true);
         when(fileService.readString(eq("output/src/main/java/com/example/Foo.java")))
@@ -472,7 +472,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         GoalEntity injected = goalEntityWithMeta(new HashMap<>());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(injected);
+        stampsLandOn(injected);
 
         // File-not-found is the canonical "to be created" case — the BUILD_FIX subgoal exists
         // precisely to drive that creation. Guard must NOT skip.
@@ -499,7 +499,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         GoalEntity injected = goalEntityWithMeta(new HashMap<>());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(injected);
+        stampsLandOn(injected);
 
         List<String> paths = List.of(
                 "BookRepository is the only type that declares a collection of 'Book', and BookStore "
@@ -538,7 +538,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         GoalEntity injected = goalEntityWithMeta(new HashMap<>());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(injected);
+        stampsLandOn(injected);
 
         injector.injectStructuralDefectRedirection(
                 "StoreCoherenceHeuristic", "Book", List.of("one type declares it"), 3);
@@ -847,7 +847,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         GoalEntity injected = goalEntityWithMeta(new HashMap<>());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(injected);
+        stampsLandOn(injected);
 
         var outcome = injector.injectNoDiffDisagreementRedirection(
                 UNMET, 3, List.of("Alpha differs from its peers in this project"));
@@ -882,7 +882,7 @@ class BlockerSubgoalInjectorTest {
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         GoalEntity injected = goalEntityWithMeta(new HashMap<>());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(injected);
+        stampsLandOn(injected);
 
         injector.injectNoDiffDisagreementRedirection(UNMET, 3, List.of());
 
@@ -898,7 +898,6 @@ class BlockerSubgoalInjectorTest {
     void noDiffDisagreement_withoutPeerFacts_stillShowsTheContradiction() {
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(goalEntityWithMeta(new HashMap<>()));
 
         injector.injectNoDiffDisagreementRedirection(UNMET, 4, List.of());
 
@@ -943,7 +942,6 @@ class BlockerSubgoalInjectorTest {
     void noDiffDisagreement_addsNoVocabularyOfItsOwn() {
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
-        when(goalPlannerService.getGoalById(anyString())).thenReturn(goalEntityWithMeta(new HashMap<>()));
 
         injector.injectNoDiffDisagreementRedirection(
                 List.of("the stated behaviour is observable"), 3, List.of("Alpha differs from its peers"));
@@ -995,5 +993,13 @@ class BlockerSubgoalInjectorTest {
         assertThat(retired).isZero();
         assertThat(asked.get()).isZero();
         verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
+    }
+
+    /** The planner stores a new work item's stamps; here they land on the goal the test reads back. */
+    private void stampsLandOn(GoalEntity injected) {
+        org.mockito.Mockito.doAnswer(call -> {
+            injected.getMetadata().putAll(call.<Map<String, ?>>getArgument(1));
+            return null;
+        }).when(goalPlannerService).putGoalMetadata(anyString(), anyMap());
     }
 }

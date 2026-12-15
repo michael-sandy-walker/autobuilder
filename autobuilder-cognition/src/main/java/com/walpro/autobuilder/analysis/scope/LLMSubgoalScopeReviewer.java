@@ -9,7 +9,7 @@ import com.walpro.autobuilder.run.analysis.ScopeAssessment;
 import com.walpro.autobuilder.run.analysis.ScopeFit;
 import com.walpro.autobuilder.analysis.scope.SubgoalScopeReviewer;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.protocol.scope.SubgoalScopePromptBuilder;
 import com.walpro.autobuilder.protocol.scope.SubgoalScopeProtocolContract;
 import com.walpro.autobuilder.protocol.scope.SubgoalScopeResponseParser;
@@ -34,7 +34,7 @@ public class LLMSubgoalScopeReviewer implements SubgoalScopeReviewer {
     private final ResponseParser<ScopeAssessment> parser = new SubgoalScopeResponseParser();
 
     @Override
-    public ScopeAssessment assess(CycleContextData ctx, List<GoalEntity> remainingGoals, List<GoalEntity> completedGoals) {
+    public ScopeAssessment assess(CycleContextData ctx, List<? extends GoalView> remainingGoals, List<GoalView> completedGoals) {
         if (ctx == null) return null;
 
         // If nothing changed, scope assessment is meaningless. Don’t create REPLAN noise.

@@ -174,7 +174,7 @@ public class GoalConsolidationService implements CheckpointableState {
         if (context.merged()) mergeSeenThisRun = true;
 
         try {
-            int activeLeaves = goalPlannerService.getRemainingGoals().size();
+            int activeLeaves = goalPlannerService.remainingGoalEntities().size();
             boolean streakTrigger = stagnatingStreak >= stagnationStreakTrigger;
             // T2-EC: a fresh decomposition is not bloat — leaf count alone only triggers once
             // the tree has had a chance to do work: a merge landed, or one observed cycle per
@@ -240,7 +240,7 @@ public class GoalConsolidationService implements CheckpointableState {
         // COMPLETED goal carried out. These are exactly the T2-DR root-closure blockers.
         List<GoalEntity> doneOrActive = new ArrayList<>(active.stream()
                 .filter(g -> !foldedIds.contains(g.getId())).toList());
-        doneOrActive.addAll(goalPlannerService.getCompletedGoals().stream()
+        doneOrActive.addAll(goalPlannerService.completedGoalEntities().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getDescription() != null)
                 .toList());
         for (GoalEntity givenUp : blockedGivenUps()) {
@@ -287,7 +287,7 @@ public class GoalConsolidationService implements CheckpointableState {
 
     /** ACTIVE subgoals eligible for folding: described, not BUILD_FIX-tagged. */
     private List<GoalEntity> foldableActives() {
-        return goalPlannerService.getRemainingGoals().stream()
+        return goalPlannerService.remainingGoalEntities().stream()
                 .filter(g -> g.getDescription() != null)
                 .filter(g -> !isBuildFix(g))
                 .toList();
@@ -295,7 +295,7 @@ public class GoalConsolidationService implements CheckpointableState {
 
     /** GIVEN_UP subgoals that currently block T2-DR root closure (unmet or undeclared criteria). */
     private List<GoalEntity> blockedGivenUps() {
-        return goalPlannerService.getAbandonedGoals().stream()
+        return goalPlannerService.abandonedGoalEntities().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getDescription() != null)
                 .filter(g -> !isBuildFix(g))
                 .filter(g -> goalPlannerService.countUnmetCriteria(g.getId()) > 0)
@@ -317,7 +317,7 @@ public class GoalConsolidationService implements CheckpointableState {
         int depthGuard = 0;
         while (parentId != null && depthGuard++ < 50) {
             if (parentId.equals(ancestorId)) return true;
-            GoalEntity parent = goalPlannerService.getGoalById(parentId);
+            GoalEntity parent = goalPlannerService.goalEntity(parentId);
             parentId = parent != null ? parent.getParentId() : null;
         }
         return false;
@@ -328,7 +328,7 @@ public class GoalConsolidationService implements CheckpointableState {
      * progress), then the goal with more merged work behind it, then the subject (stable choice).
      */
     private GoalEntity chooseGoalToKeep(GoalEntity a, GoalEntity b) {
-        GoalEntity current = goalPlannerService.getCurrentSubGoal();
+        GoalEntity current = goalPlannerService.currentSubGoalEntity();
         if (current != null) {
             if (a.getId().equals(current.getId())) return a;
             if (b.getId().equals(current.getId())) return b;

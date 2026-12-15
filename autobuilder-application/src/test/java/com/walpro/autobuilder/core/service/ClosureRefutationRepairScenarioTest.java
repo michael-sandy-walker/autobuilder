@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.run.goal.GoalView;
+
 import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.run.CycleResultState;
 import com.walpro.autobuilder.run.goal.ClaimRefutation;
@@ -65,7 +67,7 @@ class ClosureRefutationRepairScenarioTest {
         return h;
     }
 
-    private static List<GoalEntity> repairItems(ControlLoopScenarioHarness h) {
+    private static List<GoalView> repairItems(ControlLoopScenarioHarness h) {
         return h.goalPlannerService.getAllGoals().stream()
                 .filter(g -> g.getDescription() != null && g.getDescription().startsWith("[BUILD_FIX]"))
                 .toList();
@@ -89,9 +91,9 @@ class ClosureRefutationRepairScenarioTest {
 
         // 2. The refutation became addressable work -- the half that was unreachable until the
         //    port carried the criteria, because a repair item had nothing to name.
-        List<GoalEntity> items = repairItems(h);
+        List<GoalView> items = repairItems(h);
         assertThat(items).as("a refused closure must leave something pointing at the defect").hasSize(1);
-        GoalEntity item = items.get(0);
+        GoalView item = items.get(0);
         assertThat(item.getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(item.getMetadata().get(BlockerTypes.ORIGINATING_GATE_KEY))
                 .as("the gate stamp is what stops a COMPILE_OK observation retiring it")
@@ -155,7 +157,7 @@ class ClosureRefutationRepairScenarioTest {
 
         h.runCycle();
 
-        GoalEntity item = repairItems(h).get(0);
+        GoalView item = repairItems(h).get(0);
         assertThat(h.goalPlannerService.peekCurrentSubGoal().getId())
                 .as("the loop's current work becomes the repair item, which is the clause five"
                         + " field runs could not show")

@@ -70,7 +70,7 @@ class GoalConsolidationServiceTest {
 
     @Test
     void noTrigger_belowThresholds_noReviewerCall() {
-        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(
+        when(goalPlannerService.remainingGoalEntities()).thenReturn(List.of(
                 subgoal("a", "Implement retrieval logic in the service layer")));
 
         service.maybeConsolidate(ctx(CycleResultState.STAGNATING)); // streak 1 of 3
@@ -82,9 +82,9 @@ class GoalConsolidationServiceTest {
     void stagnationStreak_triggersPass() {
         GoalEntity a = subgoal("a", "Implement retrieval logic in the service layer");
         GoalEntity b = subgoal("b", "Add retrieval method to the service layer");
-        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(a, b));
-        lenient().when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
-        lenient().when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
+        when(goalPlannerService.remainingGoalEntities()).thenReturn(List.of(a, b));
+        lenient().when(goalPlannerService.completedGoalEntities()).thenReturn(List.of());
+        lenient().when(goalPlannerService.abandonedGoalEntities()).thenReturn(List.of());
         stubSimilarity(0.9f);
         when(goalAdoptionService.findEquivalent(any(), anyList(), any())).thenReturn(Optional.empty());
 
@@ -98,7 +98,7 @@ class GoalConsolidationServiceTest {
 
     @Test
     void progressCycle_resetsStagnationStreak() {
-        lenient().when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(
+        lenient().when(goalPlannerService.remainingGoalEntities()).thenReturn(List.of(
                 subgoal("a", "Implement retrieval logic")));
 
         service.maybeConsolidate(ctx(CycleResultState.STAGNATING));
@@ -114,9 +114,9 @@ class GoalConsolidationServiceTest {
     void activeLeafBloat_triggersPass_evenWithoutStagnation() {
         List<GoalEntity> leaves = new java.util.ArrayList<>();
         for (int i = 0; i < 11; i++) leaves.add(subgoal("g" + i, "Distinct work item number " + i));
-        when(goalPlannerService.getRemainingGoals()).thenReturn(leaves);
-        lenient().when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
-        lenient().when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
+        when(goalPlannerService.remainingGoalEntities()).thenReturn(leaves);
+        lenient().when(goalPlannerService.completedGoalEntities()).thenReturn(List.of());
+        lenient().when(goalPlannerService.abandonedGoalEntities()).thenReturn(List.of());
         stubSimilarity(0.3f); // below floor — pass runs but nothing reaches the LLM
 
         // T2-EC: a merge marks the tree as having history, so leaf count alone may trigger.
@@ -136,9 +136,9 @@ class GoalConsolidationServiceTest {
         GoalEntity b = subgoal("b", "Add retrieval method to the service layer");
         List<GoalEntity> leaves = new java.util.ArrayList<>(List.of(a, b));
         for (int i = 0; i < 9; i++) leaves.add(subgoal("g" + i, "Distinct work item number " + i));
-        when(goalPlannerService.getRemainingGoals()).thenReturn(leaves);
-        lenient().when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
-        lenient().when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
+        when(goalPlannerService.remainingGoalEntities()).thenReturn(leaves);
+        lenient().when(goalPlannerService.completedGoalEntities()).thenReturn(List.of());
+        lenient().when(goalPlannerService.abandonedGoalEntities()).thenReturn(List.of());
         stubSimilarity(0.9f);
         lenient().when(goalAdoptionService.findEquivalent(any(), anyList(), any())).thenReturn(Optional.empty());
 
@@ -158,9 +158,9 @@ class GoalConsolidationServiceTest {
         GoalEntity b = subgoal("b", "Add retrieval method to the service layer");
         List<GoalEntity> leaves = new java.util.ArrayList<>(List.of(a, b));
         for (int i = 0; i < 9; i++) leaves.add(subgoal("g" + i, "Distinct work item number " + i));
-        when(goalPlannerService.getRemainingGoals()).thenReturn(leaves);
-        lenient().when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
-        lenient().when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
+        when(goalPlannerService.remainingGoalEntities()).thenReturn(leaves);
+        lenient().when(goalPlannerService.completedGoalEntities()).thenReturn(List.of());
+        lenient().when(goalPlannerService.abandonedGoalEntities()).thenReturn(List.of());
         stubSimilarity(0.9f);
         lenient().when(goalAdoptionService.findEquivalent(any(), anyList(), any())).thenReturn(Optional.empty());
 
@@ -199,9 +199,9 @@ class GoalConsolidationServiceTest {
                 "Service exposes a retrieval method",       // duplicate after normalization
                 "Missing entries produce a not-found response")); // genuinely new
 
-        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(keptGoal, duplicate));
-        lenient().when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
-        lenient().when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
+        when(goalPlannerService.remainingGoalEntities()).thenReturn(List.of(keptGoal, duplicate));
+        lenient().when(goalPlannerService.completedGoalEntities()).thenReturn(List.of());
+        lenient().when(goalPlannerService.abandonedGoalEntities()).thenReturn(List.of());
         when(goalPlannerService.getGoalMetadataInt(keptGoal, "mergeCount")).thenReturn(2);
         when(goalPlannerService.getGoalMetadataInt(duplicate, "mergeCount")).thenReturn(1);
         stubSimilarity(0.9f);
@@ -232,10 +232,10 @@ class GoalConsolidationServiceTest {
     void currentSubgoal_isPreferredAsKeptGoal_overMergeCount() {
         GoalEntity current = subgoal("cur", "Implement member retrieval in the service");
         GoalEntity other = subgoal("oth", "Add member retrieval method to the service");
-        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(current, other));
-        lenient().when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
-        lenient().when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
-        when(goalPlannerService.getCurrentSubGoal()).thenReturn(current);
+        when(goalPlannerService.remainingGoalEntities()).thenReturn(List.of(current, other));
+        lenient().when(goalPlannerService.completedGoalEntities()).thenReturn(List.of());
+        lenient().when(goalPlannerService.abandonedGoalEntities()).thenReturn(List.of());
+        when(goalPlannerService.currentSubGoalEntity()).thenReturn(current);
         lenient().when(goalPlannerService.getGoalMetadataInt(any(GoalEntity.class), eq("mergeCount")))
                 .thenAnswer(inv -> ((GoalEntity) inv.getArgument(0)).getId().equals("oth") ? 5 : 0);
         stubSimilarity(0.9f);
@@ -254,10 +254,10 @@ class GoalConsolidationServiceTest {
         GoalEntity parent = subgoal("p", "Implement member retrieval in the service");
         GoalEntity child = new GoalEntity("c", "Implement the retrieval method in the service", "role",
                 GoalType.SUBGOAL, "p");
-        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(parent, child));
-        lenient().when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
-        lenient().when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
-        lenient().when(goalPlannerService.getGoalById("p")).thenReturn(parent);
+        when(goalPlannerService.remainingGoalEntities()).thenReturn(List.of(parent, child));
+        lenient().when(goalPlannerService.completedGoalEntities()).thenReturn(List.of());
+        lenient().when(goalPlannerService.abandonedGoalEntities()).thenReturn(List.of());
+        lenient().when(goalPlannerService.goalEntity("p")).thenReturn(parent);
         stubSimilarity(0.95f);
 
         primeStreak();
@@ -272,9 +272,9 @@ class GoalConsolidationServiceTest {
         GoalEntity buildFix = subgoal("bf", "Fix compile error in the service class");
         buildFix.getMetadata().put(BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX);
         GoalEntity other = subgoal("oth", "Fix compile error in the service layer");
-        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(buildFix, other));
-        lenient().when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
-        lenient().when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
+        when(goalPlannerService.remainingGoalEntities()).thenReturn(List.of(buildFix, other));
+        lenient().when(goalPlannerService.completedGoalEntities()).thenReturn(List.of());
+        lenient().when(goalPlannerService.abandonedGoalEntities()).thenReturn(List.of());
         stubSimilarity(0.95f);
 
         primeStreak();
@@ -287,9 +287,9 @@ class GoalConsolidationServiceTest {
     void reviewerEmpty_leavesTreeAsIs() {
         GoalEntity a = subgoal("a", "Implement member retrieval in the service");
         GoalEntity b = subgoal("b", "Add member retrieval method to the service");
-        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(a, b));
-        lenient().when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
-        lenient().when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
+        when(goalPlannerService.remainingGoalEntities()).thenReturn(List.of(a, b));
+        lenient().when(goalPlannerService.completedGoalEntities()).thenReturn(List.of());
+        lenient().when(goalPlannerService.abandonedGoalEntities()).thenReturn(List.of());
         stubSimilarity(0.9f);
         when(goalAdoptionService.findEquivalent(any(), anyList(), any())).thenReturn(Optional.empty());
 
@@ -306,9 +306,9 @@ class GoalConsolidationServiceTest {
         GoalEntity b = subgoal("b", "Add member retrieval method to the service");
         GoalEntity c = subgoal("c", "Implement loan return handling in the controller");
         GoalEntity d = subgoal("d", "Add loan return endpoint to the controller");
-        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(a, b, c, d));
-        lenient().when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
-        lenient().when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
+        when(goalPlannerService.remainingGoalEntities()).thenReturn(List.of(a, b, c, d));
+        lenient().when(goalPlannerService.completedGoalEntities()).thenReturn(List.of());
+        lenient().when(goalPlannerService.abandonedGoalEntities()).thenReturn(List.of());
         stubSimilarity(0.9f);
         when(goalAdoptionService.findEquivalent(any(), anyList(), any())).thenReturn(Optional.empty());
 
@@ -327,9 +327,9 @@ class GoalConsolidationServiceTest {
         GoalEntity a = subgoal("a", "Implement member retrieval in the service");
         GoalEntity b = subgoal("b", "Add member retrieval method to the service");
         GoalEntity c = subgoal("c", "Provide member lookup in the service layer");
-        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(a, b, c));
-        lenient().when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
-        lenient().when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
+        when(goalPlannerService.remainingGoalEntities()).thenReturn(List.of(a, b, c));
+        lenient().when(goalPlannerService.completedGoalEntities()).thenReturn(List.of());
+        lenient().when(goalPlannerService.abandonedGoalEntities()).thenReturn(List.of());
         lenient().when(goalPlannerService.getGoalMetadataInt(any(GoalEntity.class), eq("mergeCount")))
                 .thenAnswer(inv -> ((GoalEntity) inv.getArgument(0)).getId().equals("a") ? 2 : 0);
         stubSimilarity(0.9f);
@@ -372,9 +372,9 @@ class GoalConsolidationServiceTest {
         GoalEntity completed = subgoal("done", "Add loan return processing to the service");
         completed.setStatus(GoalStatus.COMPLETED);
 
-        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
-        when(goalPlannerService.getCompletedGoals()).thenReturn(List.of(completed));
-        when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of(givenUp));
+        when(goalPlannerService.remainingGoalEntities()).thenReturn(List.of());
+        when(goalPlannerService.completedGoalEntities()).thenReturn(List.of(completed));
+        when(goalPlannerService.abandonedGoalEntities()).thenReturn(List.of(givenUp));
         when(goalPlannerService.countUnmetCriteria("gu")).thenReturn(1);
         stubSimilarity(0.9f);
         when(goalAdoptionService.findEquivalent(eq(givenUp), anyList(), any()))
@@ -400,9 +400,9 @@ class GoalConsolidationServiceTest {
     void givenUpWithoutUnmetCriteria_isNotACandidate() {
         GoalEntity givenUp = subgoal("gu", "Implement loan return handling in the service");
         givenUp.setStatus(GoalStatus.GIVEN_UP);
-        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
-        lenient().when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
-        when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of(givenUp));
+        when(goalPlannerService.remainingGoalEntities()).thenReturn(List.of());
+        lenient().when(goalPlannerService.completedGoalEntities()).thenReturn(List.of());
+        when(goalPlannerService.abandonedGoalEntities()).thenReturn(List.of(givenUp));
         when(goalPlannerService.countUnmetCriteria("gu")).thenReturn(0);
 
         primeStreak();
@@ -413,7 +413,7 @@ class GoalConsolidationServiceTest {
 
     @Test
     void plannerThrowing_neverPropagates() {
-        when(goalPlannerService.getRemainingGoals())
+        when(goalPlannerService.remainingGoalEntities())
                 .thenReturn(List.of(subgoal("a", "work"), subgoal("b", "work item")))
                 .thenThrow(new IllegalStateException("boom"));
         stubSimilarity(0.9f);

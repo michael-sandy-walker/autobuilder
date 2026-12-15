@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.checkpoint;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -86,7 +86,7 @@ public class StateFingerprintService {
 
     private StateFingerprint of(StateManifest.Capture capture, com.walpro.autobuilder.run.CycleContextData context,
                                 java.util.Set<String> leaveOut) {
-        List<GoalEntity> goals = goalPlannerService.getAllGoals().stream()
+        List<GoalView> goals = goalPlannerService.getAllGoals().stream()
                 .filter(g -> !leaveOut.contains(g.getId())).toList();
         Map<String, String> canonicalIds = canonicalGoalIds(goals);
         return new StateFingerprint(treeDigest("output"), pointerKey(goals), goalDigests(goals),
@@ -124,15 +124,15 @@ public class StateFingerprintService {
      * source — the planner's, which is the authoritative goal state at checkpoint time; the
      * context's is a copy taken earlier in the cycle.
      */
-    private String pointerKey(List<GoalEntity> goals) {
+    private String pointerKey(List<? extends GoalView> goals) {
         String current = goalPlannerService.getCurrentSubGoalId();
         if (current == null) return "-";
-        GoalEntity g = goalPlannerService.getGoalById(current);
+        GoalView g = goalPlannerService.getGoalById(current);
         return g == null ? "-" : goalKey(g, index(goals));
     }
 
-    private static Map<String, GoalEntity> index(List<GoalEntity> goals) {
-        Map<String, GoalEntity> byId = new HashMap<>();
+    private static Map<String, GoalView> index(List<? extends GoalView> goals) {
+        Map<String, GoalView> byId = new HashMap<>();
         goals.forEach(g -> byId.put(g.getId(), g));
         return byId;
     }
@@ -173,11 +173,11 @@ public class StateFingerprintService {
      * text was re-grounded mid-run is then reported as that goal changing, not as one goal
      * vanishing and another appearing.
      */
-    private Map<String, String> goalDigests(List<GoalEntity> goals) {
-        Map<String, GoalEntity> byId = index(goals);
+    private Map<String, String> goalDigests(List<? extends GoalView> goals) {
+        Map<String, GoalView> byId = index(goals);
         Map<String, String> digests = new TreeMap<>();
-        for (GoalEntity g : goals) {
-            GoalEntity parent = g.getParentId() == null ? null : byId.get(g.getParentId());
+        for (GoalView g : goals) {
+            GoalView parent = g.getParentId() == null ? null : byId.get(g.getParentId());
             digests.put(goalKey(g, byId), sha256(g.getType()
                     + "|" + g.getStatus()
                     + "|" + (parent == null ? "-" : goalKey(parent, byId))
@@ -187,7 +187,7 @@ public class StateFingerprintService {
     }
 
     /** A goal's identity for comparison: its depth in the tree plus a short form of its text. */
-    private static String goalKey(GoalEntity g, Map<String, GoalEntity> byId) {
+    private static String goalKey(GoalView g, Map<String, GoalView> byId) {
         String text = normalise(g.getDescription());
         return depth(g, byId) + "|" + text.substring(0, Math.min(48, text.length()));
     }
@@ -213,12 +213,12 @@ public class StateFingerprintService {
      * Goal id to canonical position. The ordering is by parent chain then description, so it is a
      * property of what the tree says rather than of when the ids were minted.
      */
-    private Map<String, String> canonicalGoalIds(List<GoalEntity> all) {
-        List<GoalEntity> goals = new ArrayList<>(all);
-        Map<String, GoalEntity> byId = new HashMap<>();
+    private Map<String, String> canonicalGoalIds(List<? extends GoalView> all) {
+        List<GoalView> goals = new ArrayList<>(all);
+        Map<String, GoalView> byId = new HashMap<>();
         goals.forEach(g -> byId.put(g.getId(), g));
         goals.sort(Comparator
-                .comparing((GoalEntity g) -> depth(g, byId))
+                .comparing((GoalView g) -> depth(g, byId))
                 .thenComparing(g -> normalise(g.getDescription()))
                 .thenComparing(g -> String.valueOf(g.getType())));
         Map<String, String> canonical = new HashMap<>();
@@ -228,9 +228,9 @@ public class StateFingerprintService {
         return canonical;
     }
 
-    private static int depth(GoalEntity g, Map<String, GoalEntity> byId) {
+    private static int depth(GoalView g, Map<String, GoalView> byId) {
         int depth = 0;
-        GoalEntity cursor = g;
+        GoalView cursor = g;
         while (cursor != null && cursor.getParentId() != null && depth < 64) {
             cursor = byId.get(cursor.getParentId());
             depth++;

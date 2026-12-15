@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.testsupport;
 
+import com.walpro.autobuilder.run.goal.GoalView;
+
 import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
 import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
@@ -184,7 +186,7 @@ public final class ControlLoopScenarioHarness {
             CycleResultState state = states[Math.min(call[0]++, states.length - 1)];
             CycleContextData.CycleContextDataBuilder out = prepared.toBuilder().cycleResultState(state);
             if (state == CycleResultState.SUBGOAL_EXHAUSTED) {
-                GoalEntity current = goalPlannerService.peekCurrentSubGoal();
+                GoalView current = goalPlannerService.peekCurrentSubGoal();
                 if (current != null) {
                     out.currentSubGoalId(current.getId())
                             .currentSubGoalDescription(current.getDescription())
@@ -212,7 +214,7 @@ public final class ControlLoopScenarioHarness {
     }
 
     @SuppressWarnings("unchecked")
-    private static List<String> readCriteria(GoalEntity goal) {
+    private static List<String> readCriteria(GoalView goal) {
         Object criteria = goal.getMetadata() != null ? goal.getMetadata().get("acceptanceCriteria") : null;
         return criteria instanceof List<?> l ? (List<String>) l : List.of();
     }

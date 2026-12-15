@@ -19,6 +19,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalKind;
 /**
@@ -166,13 +167,13 @@ public class SubgoalAdoption {
                 if (d != null && !d.isBlank()) retired.add(d.strip());
             }
         }
-        for (GoalEntity g : goals.getAllGoals()) {
+        for (GoalView g : goals.getAllGoals()) {
             String d = g.getDescription();
             if (d != null && !d.isBlank() && (g.getStatus() == GoalStatus.ACTIVE || g.getStatus() == GoalStatus.COMPLETED)) {
                 retired.remove(d.strip());
             }
         }
-        GoalEntity root = goals.getRootGoal();
+        GoalView root = goals.getRootGoal();
         String rootText = root == null || root.getDescription() == null ? null : root.getDescription().strip();
         List<String> known = similarity.snapshotKnownDescriptions().stream()
                 .filter(d -> d == null || !retired.contains(d.strip()))
@@ -180,7 +181,7 @@ public class SubgoalAdoption {
                 .collect(Collectors.toCollection(ArrayList::new));
         goals.getAllGoals().stream()
                 .filter(g -> g.getStatus() == GoalStatus.GIVEN_UP && g.getMergeCount() > 0)
-                .map(GoalEntity::getDescription)
+                .map(GoalView::getDescription)
                 .filter(d -> d != null && !d.isBlank())
                 .forEach(known::add);
         return known;
@@ -194,9 +195,9 @@ public class SubgoalAdoption {
      */
     private String countReproposalOfGivenUpMatch(String candidate, String cycleName, List<String> reactivated) {
         if (candidate == null || candidate.isBlank()) return null;
-        List<GoalEntity> givenUp = goals.getAllGoals().stream().filter(g -> g.getStatus() == GoalStatus.GIVEN_UP).toList();
+        List<GoalView> givenUp = goals.getAllGoals().stream().filter(g -> g.getStatus() == GoalStatus.GIVEN_UP).toList();
         if (givenUp.isEmpty()) return null;
-        GoalEntity match = similarity.findGivenUpMatch(candidate, givenUp);
+        GoalView match = similarity.findGivenUpMatch(candidate, givenUp);
         if (match == null) return null;
 
         if (goals.getGoalMetadataInt(match, "reactivations") >= MAX_REACTIVATIONS) {

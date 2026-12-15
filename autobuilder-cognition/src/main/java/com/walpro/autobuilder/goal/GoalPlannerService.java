@@ -30,6 +30,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.run.goal.GoalKind;
@@ -316,7 +317,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * reads this, not the root goal's text; null while there is no root.
      */
     public String specification() {
-        GoalEntity root = getRootGoal();
+        GoalEntity root = rootGoalEntity();
         if (root == null) return null;
         var purpose = purpose();
         // The boot rule (init), for a root set without recording its seed: entry 1 is made from the root's text once.
@@ -364,8 +365,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     public String landIntent(String inputId, String intent, List<String> criteria) {
         // Read before the root reopens: with no current subgoal the getter runs root closure, which would close the
         // just-reopened root again on its old evidence before the new goal exists.
-        GoalEntity current = getCurrentSubGoal();
-        GoalEntity root = getRootGoal();
+        GoalEntity current = currentSubGoalEntity();
+        GoalEntity root = rootGoalEntity();
         if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
             recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New project input");
             goalGraphService.save(root);
@@ -478,7 +479,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
     /** T1-GX: as above, the work item carrying the id of the conflict whose decision made it. */
     public String addDecidedWork(String description, String inputId, String conflictId) {
-        GoalEntity root = getRootGoal();
+        GoalEntity root = rootGoalEntity();
         if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
             recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New decided work");
             goalGraphService.save(root);
@@ -547,7 +548,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         }
 
         // T4-EC slice 1: a root that predates the input ledger gets its seed entry from its text.
-        GoalEntity loadedRoot = getRootGoal();
+        GoalEntity loadedRoot = rootGoalEntity();
         if (loadedRoot != null) purpose().ensureFor(loadedRoot.getDescription());
 
         persist();
@@ -567,12 +568,17 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         }
     }
 
-    public GoalEntity getGoalById(String id) {
+    public GoalView getGoalById(String id) {
         return goalMap.get(id);
     }
 
+    /** The goal itself, for the writers in this package; readers outside it get {@link #getGoalById}. */
+    GoalEntity goalEntity(String id) {
+        return id != null ? goalMap.get(id) : null;
+    }
+
     /** Persists metadata-only changes already applied to the entity object. */
-    public void saveGoalMetadata(GoalEntity goal) {
+    void saveGoalMetadata(GoalEntity goal) {
         if (goal == null) return;
         // T4-MJ: a definition key set directly on the goal (a work item's gate, a criteria binding) reaches the
         // journal here, before the views; an unchanged definition submits nothing.
@@ -582,7 +588,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     }
 
     /** Returns an integer counter stored in goal metadata, defaulting to 0 if absent. */
-    public int getGoalMetadataInt(GoalEntity goal, String key) {
+    public int getGoalMetadataInt(GoalView goal, String key) {
         Object val = goal.getMetadata().get(key);
         return val instanceof Number n ? n.intValue() : 0;
     }
@@ -654,6 +660,14 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return out;
     }
 
+    /** Stores several metadata entries on a goal and persists them in one save (a new work item's stamps). */
+    public void putGoalMetadata(String goalId, Map<String, ?> entries) {
+        GoalEntity goal = goalEntity(goalId);
+        if (goal == null || entries.isEmpty()) return;
+        goal.getMetadata().putAll(entries);
+        saveGoalMetadata(goal);
+    }
+
     /** T4-CC: stores a string flag in goal metadata and persists the change. */
     public void setGoalMetadataString(String goalId, String key, String value) {
         GoalEntity goal = goalId != null ? goalMap.get(goalId) : null;
@@ -704,7 +718,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     boolean isExtraForClosure(GoalEntity g) {
         if (g == null) return false;
         if (specTraceability != null) {
-            GoalEntity root = getRootGoal();
+            GoalEntity root = rootGoalEntity();
             SpecTraceability.Binding binding = specTraceability.classify(
                     specification(), g);
             if (binding == SpecTraceability.Binding.EXTRA) {
@@ -821,7 +835,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * Keys are stored as Strings in JSON but returned as Integer → Boolean.
      */
     @SuppressWarnings("unchecked")
-    public Map<Integer, Boolean> getCriteriaPassStatus(GoalEntity goal) {
+    public Map<Integer, Boolean> getCriteriaPassStatus(GoalView goal) {
         if (goal == null || goal.getMetadata() == null) return new HashMap<>();
         Object raw = goal.getMetadata().get("criteriaPassStatus");
         if (!(raw instanceof Map<?, ?> rawMap)) return new HashMap<>();
@@ -1147,7 +1161,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 ? observation
                 : com.walpro.autobuilder.build.BootGate.BootObservation.abstained();
 
-        GoalEntity root = getRootGoal();
+        GoalEntity root = rootGoalEntity();
         String specText = specification();
         Map<String, String> output = currentCycleContext != null ? currentCycleContext.previousOutput() : null;
 
@@ -1463,7 +1477,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * Keys are stored as Strings in JSON but returned as Integer → Integer.
      */
     @SuppressWarnings("unchecked")
-    public Map<Integer, Integer> getCriteriaFailStreak(GoalEntity goal) {
+    public Map<Integer, Integer> getCriteriaFailStreak(GoalView goal) {
         if (goal == null || goal.getMetadata() == null) return new HashMap<>();
         Object raw = goal.getMetadata().get("criteriaFailStreak");
         if (!(raw instanceof Map<?, ?> rawMap)) return new HashMap<>();
@@ -1552,7 +1566,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     }
 
     /** T4-BZ-3 (I6): loads the persisted subgoal-scoped open requests; empty if none. */
-    public java.util.List<com.walpro.autobuilder.run.ChannelRequest> getSubgoalRequests(GoalEntity goal) {
+    public java.util.List<com.walpro.autobuilder.run.ChannelRequest> getSubgoalRequests(GoalView goal) {
         if (goal == null || goal.getMetadata() == null) return java.util.List.of();
         Object raw = goal.getMetadata().get("subgoalRequests");
         if (!(raw instanceof Map<?, ?> rawMap)) return java.util.List.of();
@@ -1575,7 +1589,11 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return result;
     }
 
-    public GoalEntity getRootGoal() {
+    public GoalView getRootGoal() {
+        return rootGoalEntity();
+    }
+
+    GoalEntity rootGoalEntity() {
         return goalMap.get(rootGoalId);
     }
 
@@ -1670,11 +1688,15 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * scheduler and PAST the system pause, starving the local model into a run-killing
      * timeout livelock. Observers peek; only the loop recovers/closes.
      */
-    public GoalEntity peekCurrentSubGoal() {
+    public GoalView peekCurrentSubGoal() {
         return currentSubGoalId != null ? goalMap.get(currentSubGoalId) : null;
     }
 
-    public GoalEntity getCurrentSubGoal() {
+    public GoalView getCurrentSubGoal() {
+        return currentSubGoalEntity();
+    }
+
+    GoalEntity currentSubGoalEntity() {
         if (goalMap.size() == 1 && rootGoalId != null && goalMap.get(rootGoalId).getStatus() == GoalStatus.ACTIVE) {
 //            return goalMap.get(rootGoalId);
             return null;
@@ -1693,7 +1715,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 // nesting). firstActiveLeaf skips GIVEN_UP nodes so it won't find them;
                 // getRemainingGoals() correctly returns fresh replacements via the isStaleOrphan
                 // filter. Advance the pointer before falling through to completion logic.
-                List<GoalEntity> remaining = getRemainingGoals();
+                List<GoalEntity> remaining = remainingGoalEntities();
                 if (!remaining.isEmpty()) {
                     // T2-EI: prefer an admitted (non-held) subgoal so recovery respects the cap;
                     // fall back to the first remaining if all are held (shouldn't happen — cap≥1
@@ -1807,7 +1829,11 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     }
 
     @Override
-    public List<GoalEntity> getRemainingGoals() {
+    public List<GoalView> getRemainingGoals() {
+        return List.copyOf(remainingGoalEntities());
+    }
+
+    List<GoalEntity> remainingGoalEntities() {
         NextGoalSelection selection = selection();
         return goalMap.values().stream()
                 .filter(g -> g.getStatus() == GoalStatus.ACTIVE && g.getType() == GoalType.SUBGOAL)
@@ -1825,13 +1851,21 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * children when a parent is given up, so this filter is a safety net for edge cases.
      */
     @Override
-    public List<GoalEntity> getCompletedGoals() {
+    public List<GoalView> getCompletedGoals() {
+        return List.copyOf(completedGoalEntities());
+    }
+
+    List<GoalEntity> completedGoalEntities() {
         return goalMap.values().stream()
                 .filter(g -> g.getStatus() == GoalStatus.COMPLETED)
                 .toList();
     }
 
-    public List<GoalEntity> getAbandonedGoals() {
+    public List<GoalView> getAbandonedGoals() {
+        return List.copyOf(abandonedGoalEntities());
+    }
+
+    List<GoalEntity> abandonedGoalEntities() {
         return goalMap.values().stream()
                 .filter(g -> g.getStatus() == GoalStatus.GIVEN_UP)
                 .toList();
@@ -2416,7 +2450,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             for (int i = 1; i <= declared.size(); i++) binding.put(String.valueOf(i), "AUTHORED");
         } else {
             if (criteriaGroundingService == null) return;
-            GoalEntity root = getRootGoal();
+            GoalEntity root = rootGoalEntity();
             if (root == null || specification() == null || specification().isBlank()) return;
             Map<Integer, Boolean> grounded = criteriaGroundingService.classifyGrounded(
                     specification(), declared);
@@ -2570,11 +2604,11 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         List<String> specDerived = specDerivedRequirements();
         if (exercisableCriterionQuery == null) return specDerived;
 
-        GoalEntity root = getRootGoal();
+        GoalEntity root = rootGoalEntity();
         String specText = specification();
 
         List<String> candidates = new ArrayList<>(specDerived);
-        for (GoalEntity leaf : getRemainingGoals()) {
+        for (GoalEntity leaf : remainingGoalEntities()) {
             if (getSubGoals(leaf.getId()).stream().anyMatch(c -> c.getStatus() == GoalStatus.ACTIVE)) continue;
             candidates.addAll(criteriaTextOf(leaf));
         }
@@ -2655,7 +2689,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 out.addAll(specBehaviourQuery.criteriaFor(entry.getKey(), entry.getValue()));
             }
         }
-        for (GoalEntity g : getAllGoals()) {
+        for (GoalEntity g : allGoalEntities()) {
             Object raw = g.getMetadata() != null ? g.getMetadata().get("acceptanceCriteria") : null;
             if (!(raw instanceof List<?> l)) continue;
             for (int i = 0; i < l.size(); i++) {
@@ -2689,7 +2723,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * T3-BH: reads the plan rationale from a goal's metadata.
      * Returns null when no rationale has been stored.
      */
-    public String getPlanRationale(GoalEntity goal) {
+    public String getPlanRationale(GoalView goal) {
         if (goal == null || goal.getMetadata() == null) return null;
         Object raw = goal.getMetadata().get("planRationale");
         return raw instanceof String s ? s : null;
@@ -3404,7 +3438,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             // carry real merged work and must not be silently wiped. They may still exhaust
             // naturally via the per-parent exhaustion path. Mirrors the isMergeBearingProtected
             // criterion at line ~374.
-            for (GoalEntity child : getSubGoals(id)) {
+            for (GoalEntity child : subGoalEntities(id)) {
                 if (child.getStatus() != GoalStatus.ACTIVE) continue;
                 if (GoalRetirement.keepsMergedWork(child.getMergeCount(),
                         getGoalMetadataInt(child, POSTPONED_GIVE_UPS_KEY))) {
@@ -3516,7 +3550,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         GoalEntity parent = goalMap.get(parentId);
         if (parent == null || parent.getStatus() != GoalStatus.ACTIVE) return false;
 
-        List<GoalEntity> siblings = getSubGoals(parentId);
+        List<GoalEntity> siblings = subGoalEntities(parentId);
 
         List<GoalEntity> regularSiblings = siblings;
 
@@ -3570,7 +3604,11 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         }
     }
 
-    public List<GoalEntity> getAllGoals() {
+    public List<GoalView> getAllGoals() {
+        return List.copyOf(goalMap.values());
+    }
+
+    List<GoalEntity> allGoalEntities() {
         return List.copyOf(goalMap.values());
     }
 
@@ -3879,7 +3917,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
     private boolean allDirectChildrenTerminal() {
         if (rootGoalId == null) return false;
-        List<GoalEntity> directChildren = getSubGoals(rootGoalId);
+        List<GoalEntity> directChildren = subGoalEntities(rootGoalId);
         if (directChildren.isEmpty()) return false;
         return directChildren.stream().allMatch(g -> g.getStatus() != GoalStatus.ACTIVE);
     }
@@ -3941,7 +3979,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * empty/failed verification, so a transient LLM hiccup never falsely completes a subgoal.
      */
     public VerifyBeforePauseResult verifyAndPromoteBeforePause(CycleContextData context) {
-        GoalEntity root = getRootGoal();
+        GoalEntity root = rootGoalEntity();
         if (root == null) return new VerifyBeforePauseResult(false, 0);
         if (root.getStatus() == GoalStatus.COMPLETED) return new VerifyBeforePauseResult(true, 0);
         if (root.getStatus() != GoalStatus.ACTIVE) return new VerifyBeforePauseResult(false, 0);
@@ -3982,7 +4020,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         // early-returns while any subgoal is still ACTIVE, so this completes the root only when the
         // residual active set is empty (genuinely done) AND the completion-edge gates pass.
         autoCompleteRootIfSatisfied();
-        GoalEntity after = getRootGoal();
+        GoalEntity after = rootGoalEntity();
         boolean completed = after != null && after.getStatus() == GoalStatus.COMPLETED;
         return new VerifyBeforePauseResult(completed, promoted);
     }
@@ -4212,7 +4250,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             return;
         }
 
-        GoalEntity root = getRootGoal();
+        GoalEntity root = rootGoalEntity();
         if (root == null) return;
         if (root.getStatus() != GoalStatus.ACTIVE) return;
 
@@ -4281,7 +4319,11 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return false;
     }
 
-    public List<GoalEntity> getSubGoals(String parentId) {
+    public List<GoalView> getSubGoals(String parentId) {
+        return List.copyOf(subGoalEntities(parentId));
+    }
+
+    List<GoalEntity> subGoalEntities(String parentId) {
         return selection().children(parentId);
     }
 
@@ -4301,7 +4343,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      */
     public boolean hasNoActiveDescendants(String goalId) {
         if (goalId == null) return true;
-        for (GoalEntity child : getSubGoals(goalId)) {
+        for (GoalEntity child : subGoalEntities(goalId)) {
             if (child.getStatus() == GoalStatus.ACTIVE) return false;
             if (!hasNoActiveDescendants(child.getId())) return false;
         }
@@ -4336,7 +4378,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     }
 
     public void logGoalTree() {
-        GoalEntity root = getRootGoal();
+        GoalEntity root = rootGoalEntity();
         if (root == null) {
             log.warn("No root goal defined.");
             return;
@@ -4347,7 +4389,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     private void logGoalRecursive(GoalEntity goal, int depth) {
         String indent = "  ".repeat(depth);
         log.info("{}- [{}] {}", indent, goal.getStatus(), goal.getDescription());
-        for (GoalEntity sub : getSubGoals(goal.getId())) {
+        for (GoalEntity sub : subGoalEntities(goal.getId())) {
             logGoalRecursive(sub, depth + 1);
         }
     }
@@ -4359,7 +4401,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
         for (GoalEntity g : goalMap.values()) {
             if (g.getStatus() != GoalStatus.ACTIVE) {
-                List<GoalEntity> children = getSubGoals(g.getId());
+                List<GoalEntity> children = subGoalEntities(g.getId());
                 boolean noActiveChildren = children.stream().noneMatch(child -> child.getStatus() == GoalStatus.ACTIVE);
                 if (noActiveChildren) {
                     toPrune.add(g.getId());

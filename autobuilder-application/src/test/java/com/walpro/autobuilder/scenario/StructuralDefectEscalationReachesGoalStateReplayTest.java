@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.scenario;
 
+import com.walpro.autobuilder.run.goal.GoalView;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -128,7 +130,7 @@ class StructuralDefectEscalationReachesGoalStateReplayTest {
     }
 
     /** The escalation the third consecutive cycle would fire. */
-    private GoalEntity escalate() throws IOException {
+    private GoalView escalate() throws IOException {
         HeuristicOpinion finding = findingFromFrozenTree();
         injector.injectStructuralDefectRedirection(finding.name(),
                 finding.defect().subject(), finding.defect().resolutionPaths(), 3);
@@ -141,7 +143,7 @@ class StructuralDefectEscalationReachesGoalStateReplayTest {
      */
     @Test
     void theEscalationBecomesAWorkItemWhoseCriteriaAreTheWaysOut() throws IOException {
-        GoalEntity injected = escalate();
+        GoalView injected = escalate();
 
         assertThat(injected.getId()).isNotEqualTo(SUBGOAL);
         assertThat(injected.getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -166,7 +168,7 @@ class StructuralDefectEscalationReachesGoalStateReplayTest {
      */
     @Test
     void theInstructionTextIsNeverBankedAsACriterion() throws IOException {
-        GoalEntity injected = escalate();
+        GoalView injected = escalate();
 
         assertThat(BlockerTypes.isDiagnosticInstruction(injected.getDescription())).isTrue();
 
@@ -183,7 +185,7 @@ class StructuralDefectEscalationReachesGoalStateReplayTest {
      */
     @Test
     void aCompileObservationCannotRetireIt() throws IOException {
-        GoalEntity injected = escalate();
+        GoalView injected = escalate();
 
         injector.clearActiveBuildFixSubgoals();
 

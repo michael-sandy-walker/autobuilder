@@ -37,10 +37,10 @@ class GoalPlannerServiceTerminalParentGuardTest {
 
         service.addSubGoal("child2", "Second child", false, "root");
 
-        GoalEntity root = service.getGoalById("root");
+        GoalEntity root = service.goalEntity("root");
         assertEquals(GoalStatus.ACTIVE, root.getStatus(),
                 "T4-FK: parent must be re-opened to ACTIVE when a subgoal is injected under it");
-        GoalEntity child2 = service.getGoalById("child2");
+        GoalEntity child2 = service.goalEntity("child2");
         assertNotNull(child2, "subgoal must exist after injection under COMPLETED parent");
         assertEquals(GoalStatus.ACTIVE, child2.getStatus(),
                 "new subgoal must be ACTIVE");
@@ -59,7 +59,7 @@ class GoalPlannerServiceTerminalParentGuardTest {
 
         service.addSubGoal("child2", "Replacement", false, "child1");
 
-        GoalEntity child2 = service.getGoalById("child2");
+        GoalEntity child2 = service.goalEntity("child2");
         assertNotNull(child2);
         assertEquals(GoalStatus.ACTIVE, child2.getStatus());
     }

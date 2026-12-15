@@ -15,6 +15,7 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.analysis.GoalReadings;
 import com.walpro.autobuilder.graph.scope.ScopeActionRegistrar;
 
@@ -173,8 +174,8 @@ class DefaultSubgoalScopeGuardTest {
                 .withProjectDiff(diffWithChanges())
                 .withUnmergedEvolutionWork(true);
 
-        List<GoalEntity> remaining = List.of(mock(GoalEntity.class));
-        List<GoalEntity> completed = List.of(mock(GoalEntity.class));
+        List<GoalView> remaining = List.of(mock(GoalEntity.class));
+        List<GoalView> completed = List.of(mock(GoalEntity.class));
         when(goalPlannerService.getRemainingGoals()).thenReturn(remaining);
         when(goalPlannerService.getCompletedGoals()).thenReturn(completed);
 

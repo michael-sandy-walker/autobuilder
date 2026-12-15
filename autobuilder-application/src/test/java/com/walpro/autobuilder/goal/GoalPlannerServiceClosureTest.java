@@ -30,6 +30,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.run.goal.SeedRequirements;
@@ -498,7 +499,7 @@ public class GoalPlannerServiceClosureTest {
 
         // Root NOT completed; the missing endpoint became a REQUIRED work item.
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
-        GoalEntity injected = service.getAllGoals().stream()
+        GoalEntity injected = service.allGoalEntities().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL)
                 .filter(g -> g.getDescription() != null && g.getDescription().contains("POST /loans"))
                 .findFirst().orElse(null);
@@ -582,7 +583,7 @@ public class GoalPlannerServiceClosureTest {
         assertThat(service.requireEntryPointNow(Map.of("src/main/java/a/BookService.java",
                 "package a;\npublic class BookService { }\n"))).isTrue();
 
-        GoalEntity injected = service.getAllGoals().stream()
+        GoalEntity injected = service.allGoalEntities().stream()
                 .filter(g -> com.walpro.autobuilder.build.EntryPointScan
                         .MISSING_ENTRY_POINT_WORK_ITEM.equals(g.getDescription()))
                 .findFirst().orElse(null);
@@ -721,7 +722,7 @@ public class GoalPlannerServiceClosureTest {
         service.autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
-        GoalEntity injected = service.getAllGoals().stream()
+        GoalEntity injected = service.allGoalEntities().stream()
                 .filter(g -> g.getStatus() == GoalStatus.ACTIVE
                         && com.walpro.autobuilder.build.EntryPointScan
                         .MISSING_ENTRY_POINT_WORK_ITEM.equals(g.getDescription()))
@@ -814,11 +815,11 @@ public class GoalPlannerServiceClosureTest {
 
         // Top-level planner subgoal → REQUIRED
         service.addSubGoal("top", "Implement the Book resource", false, "G", "planner", null);
-        assertThat(GoalPlannerService.isExtraOrigin(service.getGoalById("top"))).isFalse();
+        assertThat(GoalPlannerService.isExtraOrigin(service.goalEntity("top"))).isFalse();
 
         // Nested under a subgoal → EXTRA
         service.addSubGoal("nested", "Add a unit test for the controller", false, "top", "planner", null);
-        assertThat(GoalPlannerService.isExtraOrigin(service.getGoalById("nested"))).isTrue();
+        assertThat(GoalPlannerService.isExtraOrigin(service.goalEntity("nested"))).isTrue();
 
     }
 
@@ -850,7 +851,7 @@ public class GoalPlannerServiceClosureTest {
         ReflectionTestUtils.setField(service, "currentSubGoalId", null);
 
         // Selection (null current → recovery) must land on an ADMITTED (oldest-2) leaf, never a held one.
-        GoalEntity selected = service.getCurrentSubGoal();
+        GoalEntity selected = service.currentSubGoalEntity();
         assertThat(selected).isNotNull();
         assertThat(selected.getId()).isIn("L1", "L2");
 
@@ -906,7 +907,7 @@ public class GoalPlannerServiceClosureTest {
         // The work item declares the requirement as its criterion — not the build-output text
         // (a criteria-less work item gets its blob description declared as criterion at
         // promotion, and the next completion verification blocks on the blob; run 4 2026-07-03).
-        GoalEntity workItem = service.getAllGoals().stream()
+        GoalEntity workItem = service.allGoalEntities().stream()
                 .filter(g -> g.getStatus() == GoalStatus.ACTIVE
                         && g.getDescription() != null
                         && g.getDescription().contains("Unable to find main class"))
@@ -924,7 +925,7 @@ public class GoalPlannerServiceClosureTest {
         when(packageGate.verifyPackageable(any())).thenReturn(java.util.Optional.empty());
         service.getAllGoals().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
-                .map(GoalEntity::getId).toList()
+                .map(GoalView::getId).toList()
                 .forEach(id -> service.transitionGoal(id, GoalStatus.SUBSUMED, "resolved"));
         service.autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -973,7 +974,7 @@ public class GoalPlannerServiceClosureTest {
         when(bootGate.verifyBootsAndServes(any(), any(), any(), anyBoolean())).thenReturn(java.util.Optional.empty());
         service.getAllGoals().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
-                .map(GoalEntity::getId).toList()
+                .map(GoalView::getId).toList()
                 .forEach(id -> service.transitionGoal(id, GoalStatus.SUBSUMED, "resolved"));
         service.autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -1064,7 +1065,7 @@ public class GoalPlannerServiceClosureTest {
                 .thenReturn(java.util.Optional.of("Unable to find main class"));
         service.getAllGoals().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
-                .map(GoalEntity::getId).toList()
+                .map(GoalView::getId).toList()
                 .forEach(id -> service.transitionGoal(id, GoalStatus.SUBSUMED, "resolved"));
         service.autoCompleteRootIfSatisfied();
         verify(packageGate, never()).repairTestDependency(any());
@@ -1193,7 +1194,7 @@ public class GoalPlannerServiceClosureTest {
         when(verifier.verifyCompletion(any(), any(), any())).thenReturn(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
         service.getAllGoals().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
-                .map(GoalEntity::getId).toList()
+                .map(GoalView::getId).toList()
                 .forEach(id -> service.transitionGoal(id, GoalStatus.SUBSUMED, "resolved"));
         service.autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -1413,7 +1414,7 @@ public class GoalPlannerServiceClosureTest {
 
         service.autoCompleteRootIfSatisfied();
 
-        GoalEntity workItem = service.getAllGoals().stream()
+        GoalEntity workItem = service.allGoalEntities().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL)
                 .filter(g -> g.getDescription() != null && g.getDescription().contains("POST /loans"))
                 .findFirst().orElseThrow();
@@ -1742,7 +1743,7 @@ public class GoalPlannerServiceClosureTest {
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.unanswerableAtClosure()).as("the run can do this work: nothing halts").isEmpty();
-        GoalEntity item = service.getAllGoals().stream().filter(g -> g.getDescription().contains("Use what the input brought")).findFirst().orElseThrow();
+        GoalEntity item = service.allGoalEntities().stream().filter(g -> g.getDescription().contains("Use what the input brought")).findFirst().orElseThrow();
         assertThat(item.getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(item.getMetadata().get("acceptanceCriteria")).asList().singleElement().asString().contains("Knot");
 
@@ -1762,7 +1763,7 @@ public class GoalPlannerServiceClosureTest {
     void theIntentChecksWorkItem_isCompletedOnlyWhenTheIntentCheckPasses() throws IOException {
         GoalPlannerService service = inputSaysToUseKnot("package org.warp;\nimport org.knot.Knot;\nclass Coil { }\n");
         service.autoCompleteRootIfSatisfied();
-        GoalEntity item = service.getAllGoals().stream()
+        GoalEntity item = service.allGoalEntities().stream()
                 .filter(g -> g.getDescription().contains("Use what the input brought")).findFirst().orElseThrow();
         assertThat(item.getMetadata().get(com.walpro.autobuilder.goal.IntentCheck.WORK_ITEM_KEY)).isEqualTo("true");
 
@@ -1869,7 +1870,7 @@ public class GoalPlannerServiceClosureTest {
         assertThat(done.unanswerableAtClosure()).hasValueSatisfying(r -> assertThat(r).contains("record component active"));
         assertThat(item.getStatus()).as("not reopened: its go is over").isEqualTo(GoalStatus.COMPLETED);
 
-        GoalEntity root = done.getGoalById("G");
+        GoalEntity root = done.goalEntity("G");
         java.util.Optional<List<String>> open = ReflectionTestUtils.invokeMethod(done, "derivedRequirementsNoTestAnswers", root);
         assertThat(open).contains(List.of(marked));
         when(derived.acceptedRequirements()).thenReturn(java.util.Set.of(marked, other));

@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.analysis;
 
 import com.walpro.autobuilder.run.goal.InputEvent;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 
 import java.util.List;
 
@@ -17,9 +17,9 @@ public interface GoalReadings {
     /** What the project must do, as the lines written for every input. */
     List<String> writtenRequirementLines();
 
-    List<GoalEntity> getRemainingGoals();
+    List<GoalView> getRemainingGoals();
 
-    List<GoalEntity> getCompletedGoals();
+    List<GoalView> getCompletedGoals();
 
     boolean isOpenStructuralRepairLeaf(String goalId);
 }

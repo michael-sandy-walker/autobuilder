@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.build.RecurringDefectTracker;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
@@ -110,19 +110,19 @@ public class RunEndReportService {
      */
     public void write(CycleContextData context, String terminalReason) {
         try {
-            GoalEntity root = goalPlannerService.getRootGoal();
-            List<GoalEntity> remaining = goalPlannerService.getRemainingGoals();
-            List<GoalEntity> completed = goalPlannerService.getCompletedGoals();
-            List<GoalEntity> abandoned = goalPlannerService.getAbandonedGoals();
+            GoalView root = goalPlannerService.getRootGoal();
+            List<GoalView> remaining = goalPlannerService.getRemainingGoals();
+            List<GoalView> completed = goalPlannerService.getCompletedGoals();
+            List<GoalView> abandoned = goalPlannerService.getAbandonedGoals();
 
             List<OpenItem> openWork = new ArrayList<>();
-            for (GoalEntity g : remaining) {
+            for (GoalView g : remaining) {
                 openWork.add(toItem(g));
             }
             // Abandoned entries matter only when they carry a recorded unmet residue — those are
             // the true blockers; cascade-killed children without criteria are tree bookkeeping.
             List<OpenItem> blockers = new ArrayList<>();
-            for (GoalEntity g : abandoned) {
+            for (GoalView g : abandoned) {
                 OpenItem item = toItem(g);
                 if (!item.unmetCriteria().isEmpty()) {
                     blockers.add(item);
@@ -184,7 +184,7 @@ public class RunEndReportService {
         }
     }
 
-    private OpenItem toItem(GoalEntity g) {
+    private OpenItem toItem(GoalView g) {
         List<String> criteria = criteriaOf(g);
         Map<Integer, Boolean> passed = goalPlannerService.getCriteriaPassStatus(g);
         List<String> unmet = new ArrayList<>();
@@ -199,7 +199,7 @@ public class RunEndReportService {
     }
 
     @SuppressWarnings("unchecked")
-    private static List<String> criteriaOf(GoalEntity g) {
+    private static List<String> criteriaOf(GoalView g) {
         Object raw = g.getMetadata() != null ? g.getMetadata().get("acceptanceCriteria") : null;
         return raw instanceof List<?> l ? (List<String>) l : List.of();
     }

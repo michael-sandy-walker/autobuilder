@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.merge.session;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -52,15 +52,15 @@ public class MergeSessionMirror implements com.walpro.autobuilder.goal.GoalTreeO
 
     /** The goal tree as it stands; called where the loop records every goal's creation and status change. */
     @Override
-    public synchronized void observe(Collection<GoalEntity> goals, String rootId) {
+    public synchronized void observe(Collection<? extends GoalView> goals, String rootId) {
         if (!enabled() || goals == null || goals.isEmpty()) return;
         try {
             MergeSession s = MergeSession.replay(sessions.log(sessionId));
-            Map<String, GoalEntity> byId = new LinkedHashMap<>();
-            for (GoalEntity g : goals) byId.put(g.getId(), g);
-            Map<String, List<GoalEntity>> children = new HashMap<>();
-            for (GoalEntity g : goals) children.computeIfAbsent(g.getParentId(), k -> new ArrayList<>()).add(g);
-            GoalEntity root = rootId == null ? null : byId.get(rootId);
+            Map<String, GoalView> byId = new LinkedHashMap<>();
+            for (GoalView g : goals) byId.put(g.getId(), g);
+            Map<String, List<GoalView>> children = new HashMap<>();
+            for (GoalView g : goals) children.computeIfAbsent(g.getParentId(), k -> new ArrayList<>()).add(g);
+            GoalView root = rootId == null ? null : byId.get(rootId);
             if (root == null) return;
             java.util.Set<String> present = new java.util.HashSet<>(s.nodes().keySet());
             visit(s, present, root, null, children);
@@ -75,8 +75,8 @@ public class MergeSessionMirror implements com.walpro.autobuilder.goal.GoalTreeO
         }
     }
 
-    private void visit(MergeSession s, java.util.Set<String> present, GoalEntity g, String parentNode,
-                       Map<String, List<GoalEntity>> children) throws Exception {
+    private void visit(MergeSession s, java.util.Set<String> present, GoalView g, String parentNode,
+                       Map<String, List<GoalView>> children) throws Exception {
         String node = nodeFor(s, g, parentNode == null, children);
         if (!present.contains(node)) {
             if (parentNode == null || present.contains(parentNode)) {
@@ -86,11 +86,11 @@ public class MergeSessionMirror implements com.walpro.autobuilder.goal.GoalTreeO
             update(s, g, node);
         }
         if (!present.contains(node)) return;   // nothing to hang its subtree on (not a merge child's tree)
-        for (GoalEntity c : children.getOrDefault(g.getId(), List.of())) visit(s, present, c, node, children);
+        for (GoalView c : children.getOrDefault(g.getId(), List.of())) visit(s, present, c, node, children);
     }
 
     /** The session node a goal is: a parent's goal keeps its node; the root and every new goal get one of their own. */
-    private String nodeFor(MergeSession s, GoalEntity g, boolean isRoot, Map<String, List<GoalEntity>> children) {
+    private String nodeFor(MergeSession s, GoalView g, boolean isRoot, Map<String, List<GoalView>> children) {
         Object from = g.getMetadata().get("mergedFrom"), source = g.getMetadata().get("sourceGoalId");
         if (from != null && source != null) {
             String carried = from + ":goal:" + source;
@@ -100,7 +100,7 @@ public class MergeSessionMirror implements com.walpro.autobuilder.goal.GoalTreeO
     }
 
     /** Creates the goal's node; false when it cannot be made (a root over fewer than two parents' trees). */
-    private boolean create(MergeSession s, GoalEntity g, String node, String parentNode, Map<String, List<GoalEntity>> children)
+    private boolean create(MergeSession s, GoalView g, String node, String parentNode, Map<String, List<GoalView>> children)
             throws Exception {
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("status", String.valueOf(g.getStatus()));
@@ -109,7 +109,7 @@ public class MergeSessionMirror implements com.walpro.autobuilder.goal.GoalTreeO
         if (parentNode == null) {
             // The integration root: a super node over the parents' goal trees it was made over.
             List<String> over = new ArrayList<>();
-            for (GoalEntity c : children.getOrDefault(g.getId(), List.of())) {
+            for (GoalView c : children.getOrDefault(g.getId(), List.of())) {
                 String n = nodeFor(s, c, false, children);
                 if (s.nodes().containsKey(n)) over.add(n);
             }
@@ -124,7 +124,7 @@ public class MergeSessionMirror implements com.walpro.autobuilder.goal.GoalTreeO
         return true;
     }
 
-    private void update(MergeSession s, GoalEntity g, String node) throws Exception {
+    private void update(MergeSession s, GoalView g, String node) throws Exception {
         String status = String.valueOf(g.getStatus());
         String known = mirroredStatus.containsKey(g.getId()) ? mirroredStatus.get(g.getId())
                 : String.valueOf(s.nodes().get(node).metadata().get("status"));
@@ -159,7 +159,7 @@ public class MergeSessionMirror implements com.walpro.autobuilder.goal.GoalTreeO
         return sessionId != null;
     }
 
-    private static String title(GoalEntity g) {
+    private static String title(GoalView g) {
         String d = g.getDescription() == null ? g.getId() : g.getDescription();
         String l = d.lines().map(String::strip).filter(x -> !x.isEmpty()).findFirst().orElse(g.getId());
         return l.length() > 140 ? l.substring(0, 137) + "..." : l;

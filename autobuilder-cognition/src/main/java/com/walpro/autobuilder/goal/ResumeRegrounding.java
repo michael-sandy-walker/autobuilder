@@ -43,7 +43,7 @@ public final class ResumeRegrounding {
     /** @return the number of ACTIVE subgoals that had run-scoped state to drop */
     public int reground(String reason) {
         int touched = 0;
-        for (GoalEntity goal : planner.getAllGoals()) {
+        for (GoalEntity goal : planner.allGoalEntities()) {
             if (goal.getType() != GoalType.SUBGOAL || goal.getStatus() != GoalStatus.ACTIVE) continue;
             planner.recordGoalDisposition(goal, GoalDisposition.REGROUNDED, List.of(), reason);
             if (dropRunScopedState(goal)) {

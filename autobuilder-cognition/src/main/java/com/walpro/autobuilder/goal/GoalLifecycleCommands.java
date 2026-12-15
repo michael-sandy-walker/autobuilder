@@ -46,6 +46,7 @@ import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.ProjectJournal;
 /**
@@ -313,7 +314,7 @@ public class GoalLifecycleCommands {
                                 com.walpro.autobuilder.kernel.domain.goal.GoalPlanning planning) {}
 
     /** One committed goal, by the planner's id; empty when the journal does not hold it. */
-    public Optional<CommittedGoal> committedGoal(String source, Collection<GoalEntity> loaded) throws IOException {
+    public Optional<CommittedGoal> committedGoal(String source, Collection<? extends GoalView> loaded) throws IOException {
         return committedGoals(loaded).stream().filter(goal -> goal.source().equals(source)).findFirst();
     }
 
@@ -321,7 +322,7 @@ public class GoalLifecycleCommands {
      * The committed goals, keyed by the planner's ids. {@code loaded} recovers the keys of goals that early imports
      * stored without them.
      */
-    public List<CommittedGoal> committedGoals(Collection<GoalEntity> loaded) throws IOException {
+    public List<CommittedGoal> committedGoals(Collection<? extends GoalView> loaded) throws IOException {
         var committed = journal.committed().orElse(null);
         if (committed == null) return List.of();
         var sources = new LinkedHashMap<>(committed.sources());

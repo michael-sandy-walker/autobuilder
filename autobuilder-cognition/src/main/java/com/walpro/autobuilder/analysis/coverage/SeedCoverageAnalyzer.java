@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.analysis.coverage;
 
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.goal.SeedRequirements;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -72,7 +72,7 @@ public class SeedCoverageAnalyzer {
      * @param goals every subgoal of the run, in any status; terminal goals count as claiming
      *              their part of the seed just as active ones do
      */
-    public SeedCoverageReadout analyze(String seed, Collection<GoalEntity> goals) {
+    public SeedCoverageReadout analyze(String seed, Collection<? extends GoalView> goals) {
         return analyze(seed, goals, (String) null);
     }
 
@@ -84,13 +84,13 @@ public class SeedCoverageAnalyzer {
      * set-then-call pattern is not safe to share either. The analyzer is already given its seed as
      * text; its obligations belong in the same place.
      */
-    public SeedCoverageReadout analyze(String seed, Collection<GoalEntity> goals,
+    public SeedCoverageReadout analyze(String seed, Collection<? extends GoalView> goals,
                                        String writtenObligations) {
         return analyze(seed, goals, SeedRequirements.obligationsOrClauses(seed, writtenObligations));
     }
 
     /** T4-EC slice 3: as above, with the sentences already read -- every input's, from the purpose. */
-    public SeedCoverageReadout analyze(String seed, Collection<GoalEntity> goals, List<String> obligations) {
+    public SeedCoverageReadout analyze(String seed, Collection<? extends GoalView> goals, List<String> obligations) {
         if (seed == null || seed.isBlank() || goals == null || goals.isEmpty()) {
             return SeedCoverageReadout.empty();
         }
@@ -100,7 +100,7 @@ public class SeedCoverageAnalyzer {
 
         Set<String> planTerms = new LinkedHashSet<>();
         Set<String> criterionTerms = new LinkedHashSet<>();
-        for (GoalEntity g : goals) {
+        for (GoalView g : goals) {
             if (g == null || restatesTheSpecification(g, seed)) continue;
             planTerms.addAll(termsOf(g.getDescription()));
             for (String criterion : criteriaOf(g)) {
@@ -160,7 +160,7 @@ public class SeedCoverageAnalyzer {
      * the property that matters is restating the specification, not sitting at the top of the
      * tree: a resumed run's adopted root, or a work item pasted from the spec, has the same effect.
      */
-    private boolean restatesTheSpecification(GoalEntity goal, String seed) {
+    private boolean restatesTheSpecification(GoalView goal, String seed) {
         String description = goal.getDescription();
         if (description == null) return false;
         return termsOf(description).equals(termsOf(seed));
@@ -228,7 +228,7 @@ public class SeedCoverageAnalyzer {
     }
 
     @SuppressWarnings("unchecked")
-    private List<String> criteriaOf(GoalEntity goal) {
+    private List<String> criteriaOf(GoalView goal) {
         if (goal.getMetadata() == null) return List.of();
         Object raw = goal.getMetadata().get("acceptanceCriteria");
         if (!(raw instanceof List<?> list)) return List.of();

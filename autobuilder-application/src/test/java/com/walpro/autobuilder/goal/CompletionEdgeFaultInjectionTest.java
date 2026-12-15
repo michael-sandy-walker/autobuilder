@@ -107,7 +107,7 @@ class CompletionEdgeFaultInjectionTest {
         // criteria-less, promotion declares the log-text description as the criterion and the
         // next verification blocks on the blob itself (run 4, 2026-07-03: verification #4
         // blocked on verification #1's own work item).
-        GoalEntity workItem = service.getAllGoals().stream()
+        GoalEntity workItem = service.allGoalEntities().stream()
                 .filter(g -> g.getStatus() == GoalStatus.ACTIVE
                         && g.getDescription() != null
                         && g.getDescription().contains("not confirmed in the current code"))

@@ -147,10 +147,10 @@ class SymbolGroundingServiceTest {
         com.walpro.autobuilder.run.CycleContextData refreshed =
                 service.refreshGoalAnnotations(ctx);
 
-        // Result is a different context with a different GoalEntity instance (clone).
+        // Result is a different context with a different goal: a view carrying the re-grounded description.
         assertThat(refreshed).isNotSameAs(ctx);
         assertThat(refreshed.remainingGoals()).hasSize(1);
-        com.walpro.autobuilder.run.goal.GoalEntity refreshedGoal = refreshed.remainingGoals().get(0);
+        com.walpro.autobuilder.run.goal.GoalView refreshedGoal = refreshed.remainingGoals().get(0);
         assertThat(refreshedGoal).isNotSameAs(g);
         assertThat(refreshedGoal.getId()).isEqualTo("goal-1");
         assertThat(refreshedGoal.getDescription()).doesNotContain("[UNDEFINED]");

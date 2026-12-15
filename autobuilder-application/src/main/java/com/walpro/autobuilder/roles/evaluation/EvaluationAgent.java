@@ -33,7 +33,7 @@ import com.walpro.autobuilder.run.ChannelRequest;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.SignalType;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.graph.evaluation.EvaluationActionRegistrar;
@@ -290,7 +290,7 @@ public class EvaluationAgent implements ExecutionAgent {
                 // T1-DN: BUILD_FIX carve-out — replanning injects new subgoals that also can't be
                 // evaluated positively while the build is red, causing goal explosion. Fall through
                 // to stagnation-only instead.
-                GoalEntity currentGoal = goalPlannerService.getGoalById(context.currentSubGoalId());
+                GoalView currentGoal = goalPlannerService.getGoalById(context.currentSubGoalId());
                 boolean isBuildFix = currentGoal != null
                         && currentGoal.getStatus() == GoalStatus.ACTIVE
                         && currentGoal.getMetadata() != null
@@ -1005,7 +1005,7 @@ public class EvaluationAgent implements ExecutionAgent {
                 }
                 case BlockerTypes.GATE_BOOT -> {
                     if (bootGate == null) return null;
-                    GoalEntity root = goalPlannerService.getRootGoal();
+                    GoalView root = goalPlannerService.getRootGoal();
                     // T4-CU: hand over the behavioural requirements here too. This re-run is the
                     // boot-gate invocation that actually FIRES in the field — the closure path
                     // reaches it rarely, and in run 2026-07-28_10-46-51 all THREE boot-gate runs
@@ -1034,7 +1034,7 @@ public class EvaluationAgent implements ExecutionAgent {
                 }
                 case BlockerTypes.GATE_TEST -> {
                     if (testRunGate == null) return null;
-                    GoalEntity root = goalPlannerService.getRootGoal();
+                    GoalView root = goalPlannerService.getRootGoal();
                     boolean testsRequired = root != null
                             && com.walpro.autobuilder.run.build.TestRequirement.statedIn(goalPlannerService.specification());
                     var inputs = originGateInputs(workspace, matched);
@@ -1100,7 +1100,7 @@ public class EvaluationAgent implements ExecutionAgent {
      * demote-and-narrow refinement would consume, so the event is also a feasibility check for
      * the eventual fix.
      */
-    private void emitCapFireEvent(CycleContextData ctx, GoalEntity currentGoal, int retries) {
+    private void emitCapFireEvent(CycleContextData ctx, GoalView currentGoal, int retries) {
         if (behaviourLogger == null) return;
         int banked = 0;
         int unbanked = 0;

@@ -125,7 +125,7 @@ public final class BlockerTypes {
      * <p>The distinction decides who may retire it. See the planner's prune loop: a plan can be
      * rewritten, but a failure that was observed cannot be un-observed by rewriting one.
      */
-    public static boolean isFromGate(java.util.Map<String, Object> metadata) {
+    public static boolean isFromGate(java.util.Map<String, ?> metadata) {
         if (metadata == null) return false;
         Object gate = metadata.get(ORIGINATING_GATE_KEY);
         return gate != null && !String.valueOf(gate).isBlank();

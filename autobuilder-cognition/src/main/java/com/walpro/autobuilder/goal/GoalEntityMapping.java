@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 /**
  * Translates between the planner's {@link GoalEntity} and the kernel's {@link Goal}. It exists while the planner keeps
@@ -31,7 +32,7 @@ public final class GoalEntityMapping {
     }
 
     /** The goal without criteria, in the planner's status. */
-    public static Goal goal(UUID project, GoalEntity entry) {
+    public static Goal goal(UUID project, GoalView entry) {
         var parent = Optional.ofNullable(entry.getParentId()).map(value -> goalId(project, value));
         var status = switch (entry.getStatus()) {
             case ACTIVE -> com.walpro.autobuilder.kernel.domain.goal.GoalStatus.ACTIVE;
@@ -48,7 +49,7 @@ public final class GoalEntityMapping {
     }
 
     /** An extra subgoal (an augmentation, T2-EI) is optional for its parent's closure; any other is required. */
-    public static GoalRelationshipType relationshipType(GoalEntity entry) {
+    public static GoalRelationshipType relationshipType(GoalView entry) {
         return entry.getMetadata() != null && GoalPlannerService.SUBGOAL_ORIGIN_EXTRA.equals(
                 entry.getMetadata().get(GoalPlannerService.SUBGOAL_ORIGIN_KEY))
                 ? GoalRelationshipType.OPTIONAL_SUBGOAL : GoalRelationshipType.REQUIRED_SUBGOAL;
@@ -102,8 +103,8 @@ public final class GoalEntityMapping {
             GoalPlannerService.LET_GO_KEY);
 
     /** T4-MJ: the planning the planner's goal records, read from its metadata. */
-    public static GoalPlanning planning(GoalEntity goal) {
-        Map<String, Object> m = goal.getMetadata() == null ? Map.of() : goal.getMetadata();
+    public static GoalPlanning planning(GoalView goal) {
+        Map<String, ?> m = goal.getMetadata() == null ? Map.of() : goal.getMetadata();
         GoalPlanning.WorkItem workItem = null;
         if (text(m, ORIGINATING_GATE) != null || text(m, CLAIM) != null || !texts(m, CLAIMED_CRITERIA).isEmpty()
                 || text(m, BLOCKER_TYPE) != null || "true".equals(text(m, INTENT_CHECK))) {
@@ -142,12 +143,12 @@ public final class GoalEntityMapping {
         return true;
     }
 
-    private static String text(Map<String, Object> m, String key) {
+    private static String text(Map<String, ?> m, String key) {
         Object value = m.get(key);
         return value == null ? null : value.toString();
     }
 
-    private static List<String> texts(Map<String, Object> m, String key) {
+    private static List<String> texts(Map<String, ?> m, String key) {
         return m.get(key) instanceof java.util.Collection<?> values
                 ? values.stream().filter(java.util.Objects::nonNull).map(Object::toString).toList() : List.of();
     }

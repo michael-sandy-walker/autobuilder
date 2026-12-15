@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.walpro.autobuilder.run.goal.InputEntry;
 import com.walpro.autobuilder.client.PromptTokenBudget;
 import com.walpro.autobuilder.investigate.LogInvestigator;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.platform.FileService;
 import lombok.extern.slf4j.Slf4j;
@@ -63,7 +63,7 @@ public class ReferenceConsultation implements com.walpro.autobuilder.agent.evolu
     /** The reference the current subgoal works under, or null: it must descend from a capability import's goal. */
     public Reference current() {
         try {
-            GoalEntity g = goals.getCurrentSubGoal();
+            GoalView g = goals.getCurrentSubGoal();
             Set<String> seen = new HashSet<>();
             while (g != null && seen.add(g.getId())) {
                 Object input = g.getMetadata() == null ? null : g.getMetadata().get("inputId");

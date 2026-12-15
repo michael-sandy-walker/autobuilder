@@ -4,7 +4,7 @@ import com.walpro.autobuilder.port.ModelPort;
 
 import com.walpro.autobuilder.port.ChatResponse;
 import com.walpro.autobuilder.port.Message;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -50,7 +50,7 @@ public class CoverageRetrospectiveService {
      * @return list of missing feature descriptions to inject as new subgoals;
      *         empty if all covered or on LLM failure
      */
-    public List<String> findMissingFeatures(String rootDescription, List<GoalEntity> allGoals) {
+    public List<String> findMissingFeatures(String rootDescription, List<? extends GoalView> allGoals) {
         return reviewMissingFeatures(rootDescription, allGoals).orElse(List.of());
     }
 
@@ -65,13 +65,13 @@ public class CoverageRetrospectiveService {
      *         {@code Optional.of(list)} when the review ran (empty list = genuinely no gaps —
      *         blank description / nothing attempted count as reviewable "no gaps to report")
      */
-    public Optional<List<String>> reviewMissingFeatures(String rootDescription, List<GoalEntity> allGoals) {
+    public Optional<List<String>> reviewMissingFeatures(String rootDescription, List<? extends GoalView> allGoals) {
         if (rootDescription == null || rootDescription.isBlank()) {
             log.warn("root description is blank — skipping coverage retrospective");
             return Optional.of(List.of());
         }
 
-        List<GoalEntity> terminals = allGoals.stream()
+        List<? extends GoalView> terminals = allGoals.stream()
                 .filter(g -> g.getStatus() == GoalStatus.COMPLETED || g.getStatus() == GoalStatus.GIVEN_UP)
                 .limit(MAX_PROMPT_GOALS)
                 .toList();
@@ -109,13 +109,13 @@ public class CoverageRetrospectiveService {
         }
     }
 
-    private String buildPrompt(String rootDescription, List<GoalEntity> terminals) {
+    private String buildPrompt(String rootDescription, List<? extends GoalView> terminals) {
         StringBuilder sb = new StringBuilder();
         sb.append("Root goal (the full feature set to implement):\n");
         sb.append(rootDescription).append("\n\n");
         sb.append("Work items attempted (completed or given up):\n");
         for (int i = 0; i < terminals.size(); i++) {
-            GoalEntity g = terminals.get(i);
+            GoalView g = terminals.get(i);
             String status = g.getStatus() == GoalStatus.COMPLETED ? "COMPLETED" : "GIVEN_UP";
             sb.append(i + 1).append(". [").append(status).append("] ").append(g.getDescription()).append("\n");
         }

@@ -5,12 +5,16 @@ import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.body.TypeDeclaration;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalKind;
+import com.walpro.autobuilder.run.goal.GoalStatus;
+import com.walpro.autobuilder.run.goal.GoalType;
+import com.walpro.autobuilder.run.goal.GoalView;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -353,7 +357,7 @@ public class SymbolGroundingService implements com.walpro.autobuilder.port.Proje
      * Returns a {@link CycleContextData} whose {@code remainingGoals}, {@code completedGoals}, and
      * {@code abandonedGoals} have their descriptions re-grounded against current output state.
      * Goals whose descriptions don't change are passed through by reference; only the ones whose
-     * markers actually shift trigger a {@link GoalEntity} clone. Persisted goal-graph state is
+     * markers actually shift trigger a re-grounded view. Persisted goal-graph state is
      * never mutated — the returned context wraps transient render-only copies.
      *
      * <p>Wire this into LLM adapters (planner, analysis) before they call
@@ -362,9 +366,9 @@ public class SymbolGroundingService implements com.walpro.autobuilder.port.Proje
      */
     public CycleContextData refreshGoalAnnotations(CycleContextData ctx) {
         if (ctx == null) return ctx;
-        List<GoalEntity> remaining = refreshGoalList(ctx.remainingGoals());
-        List<GoalEntity> completed = refreshGoalList(ctx.completedGoals());
-        List<GoalEntity> abandoned = refreshGoalList(ctx.abandonedGoals());
+        List<? extends GoalView> remaining = refreshGoalList(ctx.remainingGoals());
+        List<? extends GoalView> completed = refreshGoalList(ctx.completedGoals());
+        List<? extends GoalView> abandoned = refreshGoalList(ctx.abandonedGoals());
         if (remaining == ctx.remainingGoals()
                 && completed == ctx.completedGoals()
                 && abandoned == ctx.abandonedGoals()) {
@@ -377,11 +381,11 @@ public class SymbolGroundingService implements com.walpro.autobuilder.port.Proje
                 .build();
     }
 
-    private List<GoalEntity> refreshGoalList(List<GoalEntity> in) {
+    private List<? extends GoalView> refreshGoalList(List<? extends GoalView> in) {
         if (in == null || in.isEmpty()) return in;
-        List<GoalEntity> out = null; // lazy-allocated only if any goal actually changes
+        List<GoalView> out = null; // lazy-allocated only if any goal actually changes
         for (int idx = 0; idx < in.size(); idx++) {
-            GoalEntity g = in.get(idx);
+            GoalView g = in.get(idx);
             if (g == null) {
                 if (out != null) out.add(null);
                 continue;
@@ -393,7 +397,7 @@ public class SymbolGroundingService implements com.walpro.autobuilder.port.Proje
                     out = new ArrayList<>(in.size());
                     for (int j = 0; j < idx; j++) out.add(in.get(j));
                 }
-                out.add(cloneWithDescription(g, refreshed));
+                out.add(new RegroundedGoal(g, refreshed));
             } else if (out != null) {
                 out.add(g);
             }
@@ -401,24 +405,22 @@ public class SymbolGroundingService implements com.walpro.autobuilder.port.Proje
         return out == null ? in : out;
     }
 
-    /** Shallow-copy a {@link GoalEntity} with a replaced description. Used for render-only views. */
-    private static GoalEntity cloneWithDescription(GoalEntity g, String newDescription) {
-        GoalEntity copy = new GoalEntity();
-        copy.setId(g.getId());
-        copy.setDescription(newDescription);
-        copy.setRole(g.getRole());
-        copy.setType(g.getType());
-        copy.setParentId(g.getParentId());
-        copy.setStatus(g.getStatus());
-        copy.setCreated(g.getCreated());
-        copy.setCompleted(g.getCompleted());
-        copy.setGivenUp(g.getGivenUp());
-        copy.setResolution(g.getResolution());
-        // Metadata is rendered (mergeCount, mergedFiles); share the map by reference
-        // — this view is read-only and we don't want to deep-copy maps every render.
-        copy.setMetadata(g.getMetadata());
-        copy.setKind(g.getKind());
-        return copy;
+    /** A goal as rendered with a re-grounded description; everything else reads through to the goal. */
+    private record RegroundedGoal(GoalView goal, String description) implements GoalView {
+        @Override public String getDescription() { return description; }
+        @Override public String getId() { return goal.getId(); }
+        @Override public String getRole() { return goal.getRole(); }
+        @Override public GoalType getType() { return goal.getType(); }
+        @Override public String getParentId() { return goal.getParentId(); }
+        @Override public GoalStatus getStatus() { return goal.getStatus(); }
+        @Override public Instant getCreated() { return goal.getCreated(); }
+        @Override public Instant getCompleted() { return goal.getCompleted(); }
+        @Override public Instant getGivenUp() { return goal.getGivenUp(); }
+        @Override public String getResolution() { return goal.getResolution(); }
+        @Override public GoalKind getKind() { return goal.getKind(); }
+        @Override public Map<String, ?> getMetadata() { return goal.getMetadata(); }
+        @Override public List<? extends GoalView> getSubGoals() { return goal.getSubGoals(); }
+        @Override public int getMergeCount() { return goal.getMergeCount(); }
     }
 
     private static String normalisePath(String rel) {

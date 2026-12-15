@@ -35,14 +35,14 @@ class GoalCounterNamesTest {
         var stored = planner();
         stored.resetInitialGoal("root", "Keep a balanced ledger");
         stored.addSubGoal("parser", "Parse ledger entries", false, "root");
-        var metadata = stored.getGoalById("parser").getMetadata();
+        var metadata = stored.goalEntity("parser").getMetadata();
         metadata.put("consecutiveSuppressedEvictions", 2);
         metadata.put("rehabilitationVotes", 1);
         metadata.put("rehabilitationVoteLastCycle", "cycle-7");
         metadata.put("rehabilitationCount", 1);
         stored.persist();
 
-        var loaded = planner().getGoalById("parser");
+        var loaded = planner().goalEntity("parser");
 
         assertThat(loaded.getMetadata())
                 .containsEntry(GoalPlannerService.POSTPONED_GIVE_UPS_KEY, 2)

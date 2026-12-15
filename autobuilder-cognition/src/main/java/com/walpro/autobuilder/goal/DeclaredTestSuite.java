@@ -4,6 +4,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.goal.SeedRequirements;
 /**
  * Whether the operator declared the project's own test suite an authority for this goal -- a
@@ -26,7 +27,7 @@ public class DeclaredTestSuite implements com.walpro.autobuilder.build.DeclaredS
     public boolean isDeclared() {
         GoalPlannerService planner = goalPlanner.getIfAvailable();
         if (planner == null) return false;
-        GoalEntity root = planner.getRootGoal();
+        GoalView root = planner.getRootGoal();
         if (root == null) return false;
         try {
             return !planner.requirements().answeredByGate(SeedRequirements.GATE_TESTS).isEmpty();

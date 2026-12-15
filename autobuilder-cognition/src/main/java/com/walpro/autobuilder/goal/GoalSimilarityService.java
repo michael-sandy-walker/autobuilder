@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 @Service
 @RequiredArgsConstructor
 public class GoalSimilarityService {
@@ -82,14 +83,14 @@ public class GoalSimilarityService {
      * the reproposal counter so a dedup-blocked proposal can be attributed to the
      * specific abandoned goal it conflicts with.
      */
-    public GoalEntity findGivenUpMatch(String candidate, List<GoalEntity> givenUpGoals) {
+    public GoalView findGivenUpMatch(String candidate, List<? extends GoalView> givenUpGoals) {
         if (candidate == null || givenUpGoals == null || givenUpGoals.isEmpty()) return null;
         String c = normalize(candidate);
         if (c.isBlank()) return null;
 
-        GoalEntity best = null;
+        GoalView best = null;
         float bestScore = SIMILARITY_THRESHOLD;
-        for (GoalEntity g : givenUpGoals) {
+        for (GoalView g : givenUpGoals) {
             if (g == null || g.getDescription() == null) continue;
             String d = normalize(g.getDescription());
             float score = metric.compare(c, d);

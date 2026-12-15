@@ -36,6 +36,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
 /**
@@ -212,7 +213,7 @@ class ObservedLeafPromotionTest {
 
         assertThat(promoted).isEqualTo(2);
         assertThat(service.getRemainingGoals())
-                .extracting(GoalEntity::getDescription)
+                .extracting(GoalView::getDescription)
                 .containsExactly("Implement POST /loans endpoint in LoanController");
     }
 

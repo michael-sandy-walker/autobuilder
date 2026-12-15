@@ -36,7 +36,7 @@ final class WorkItemIntake {
      * @return result with injected features, dropped count, and budgetExceeded flag
      */
     CoverageReviewResult triggerManualCoverageReview() {
-        GoalEntity root = planner.getRootGoal();
+        GoalEntity root = planner.rootGoalEntity();
         if (root == null) {
             log.warn("coverage-review: no root goal defined — nothing to review");
             return new CoverageReviewResult(List.of(), 0);
@@ -109,7 +109,7 @@ final class WorkItemIntake {
      */
     boolean injectObservedBehaviouralDefect(String description, List<String> refutedCriteria,
                                                    String claim) {
-        GoalEntity root = planner.getRootGoal();
+        GoalEntity root = planner.rootGoalEntity();
         if (root == null || description == null || description.isBlank()) return false;
         CoverageReviewResult injected = injectCoverageGaps(root, List.of(description), true);
         if (injected.injected().isEmpty()) return false;
@@ -151,7 +151,7 @@ final class WorkItemIntake {
      * call for a runnable artifact — a library goal is entitled to have no entry point.
      */
     boolean requireEntryPointNow(Map<String, String> outputFiles) {
-        GoalEntity root = planner.getRootGoal();
+        GoalEntity root = planner.rootGoalEntity();
         if (root == null || planner.specification() == null) return false;
         if (outputFiles == null || outputFiles.isEmpty()) return false;
         if (planner.endpointSurfaceQuery == null

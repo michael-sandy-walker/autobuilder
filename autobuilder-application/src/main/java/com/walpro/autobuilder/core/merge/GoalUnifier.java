@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.merge;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import lombok.extern.slf4j.Slf4j;
@@ -100,39 +100,39 @@ final class GoalUnifier {
         for (JsonNode child : node.path("subGoals")) visit(child, counterpart);
     }
 
-    private record Match(GoalEntity goal, String how) {
+    private record Match(GoalView goal, String how) {
     }
 
     /** The project's goal this one is, or null: text, then criteria, then the model on the closest few. */
     private Match match(String description, List<String> criteria) {
-        List<GoalEntity> ours = goals.getAllGoals().stream()
+        List<GoalView> ours = goals.getAllGoals().stream()
                 .filter(g -> g.getParentId() != null)
                 .filter(g -> g.getStatus() != GoalStatus.SUBSUMED && g.getStatus() != GoalStatus.GIVEN_UP)
                 .filter(g -> !inputId.equals(g.getMetadata() == null ? null : g.getMetadata().get("inputId")))
                 .toList();
         String text = normalise(description);
-        for (GoalEntity g : ours) {
+        for (GoalView g : ours) {
             if (normalise(g.getDescription()).equals(text)) return new Match(g, "text");
         }
         if (!criteria.isEmpty()) {
             Set<String> theirs = new HashSet<>();
             criteria.forEach(c -> theirs.add(normalise(c)));
-            for (GoalEntity g : ours) {
+            for (GoalView g : ours) {
                 long shared = criteriaOf(g).stream().map(GoalUnifier::normalise).filter(theirs::contains).count();
                 if ((double) shared / theirs.size() >= CRITERIA_AGREE) return new Match(g, "criteria");
             }
         }
-        Map<GoalEntity, Double> close = new LinkedHashMap<>();
+        Map<GoalView, Double> close = new LinkedHashMap<>();
         Set<String> words = words(description);
-        for (GoalEntity g : ours) {
+        for (GoalView g : ours) {
             double j = jaccard(words, words(g.getDescription()));
             if (j >= WORDS_CANDIDATE) close.put(g, j);
         }
-        List<GoalEntity> candidates = close.entrySet().stream()
-                .sorted(Map.Entry.<GoalEntity, Double>comparingByValue(Comparator.reverseOrder()))
+        List<GoalView> candidates = close.entrySet().stream()
+                .sorted(Map.Entry.<GoalView, Double>comparingByValue(Comparator.reverseOrder()))
                 .limit(MODEL_CANDIDATES).map(Map.Entry::getKey).toList();
         String theirsText = withCriteria(description, criteria);
-        for (GoalEntity g : candidates) {
+        for (GoalView g : candidates) {
             asked++;
             if (comparison.sameGoal(specification, withCriteria(g.getDescription(), criteriaOf(g)), theirsText)) {
                 return new Match(g, "model");
@@ -160,7 +160,7 @@ final class GoalUnifier {
     }
 
     @SuppressWarnings("unchecked")
-    private static List<String> criteriaOf(GoalEntity g) {
+    private static List<String> criteriaOf(GoalView g) {
         Object raw = g.getMetadata() == null ? null : g.getMetadata().get("acceptanceCriteria");
         if (!(raw instanceof List<?> list)) return List.of();
         return ((List<Object>) list).stream().map(String::valueOf).toList();

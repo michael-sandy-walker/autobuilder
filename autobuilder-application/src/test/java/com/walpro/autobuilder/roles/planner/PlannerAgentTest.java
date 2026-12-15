@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.roles.planner;
 
+import com.walpro.autobuilder.run.goal.GoalView;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -66,19 +68,19 @@ class PlannerAgentTest {
     }
 
     /** As {@link #dedupListFor(List, List, String)}, with a {@code #SubGoalRemove} in the same response. */
-    private List<String> dedupListForWithRemoval(List<GoalEntity> allGoals, List<String> graphDescriptions,
+    private List<String> dedupListForWithRemoval(List<GoalView> allGoals, List<String> graphDescriptions,
                                                  String proposed, GoalEntity removed) {
         lenient().when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(removed));
         return dedupListFor(allGoals, graphDescriptions, proposed, List.of(removed.getId()));
     }
 
-    private List<String> dedupListFor(List<GoalEntity> allGoals, List<String> graphDescriptions,
+    private List<String> dedupListFor(List<GoalView> allGoals, List<String> graphDescriptions,
                                       String proposed) {
         return dedupListFor(allGoals, graphDescriptions, proposed, List.of());
     }
 
     /** Runs one planning cycle proposing {@code proposed} and returns the dedup reference list used. */
-    private List<String> dedupListFor(List<GoalEntity> allGoals, List<String> graphDescriptions,
+    private List<String> dedupListFor(List<GoalView> allGoals, List<String> graphDescriptions,
                                       String proposed, List<String> goalsToRemove) {
         CycleContextData ctx = CycleContextData.builder()
                 .currentGoalId("root-1").currentGoalDescription("root desc").build();

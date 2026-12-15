@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.run.goal.GoalView;
+
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.CycleResultState;
@@ -59,10 +61,10 @@ class GiveUpEdgeScenarioTest {
         // Exhaustion 4: budget spent → T2-EJ divides instead of giving up.
         h.runCycle();
 
-        GoalEntity original = h.goalPlannerService.getGoalById("S");
+        GoalView original = h.goalPlannerService.getGoalById("S");
         assertThat(original.getStatus()).isEqualTo(GoalStatus.SUBSUMED);
 
-        List<GoalEntity> children = h.goalPlannerService.getAllGoals().stream()
+        List<GoalView> children = h.goalPlannerService.getAllGoals().stream()
                 .filter(g -> GoalPlannerService.DIVIDED_CRITERION_ROLE.equals(g.getRole()))
                 .toList();
         assertThat(children).hasSize(3);
@@ -164,7 +166,7 @@ class GiveUpEdgeScenarioTest {
         h.runCycle();
 
         assertThat(h.goalPlannerService.getGoalById("S").getStatus()).isEqualTo(GoalStatus.SUBSUMED);
-        List<GoalEntity> residues = h.goalPlannerService.getAllGoals().stream()
+        List<GoalView> residues = h.goalPlannerService.getAllGoals().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL)
                 .filter(g -> g.getStatus() == GoalStatus.ACTIVE)
                 .filter(g -> !"S".equals(g.getId()))

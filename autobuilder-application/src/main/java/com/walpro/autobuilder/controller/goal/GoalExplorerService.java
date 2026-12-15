@@ -6,7 +6,7 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.core.service.AutobuilderService;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalSimilarityService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
@@ -232,14 +232,14 @@ public class GoalExplorerService {
     }
 
     public GoalTreeNodeDto getGoalTree() {
-        GoalEntity root = goalPlannerService.getRootGoal();
+        GoalView root = goalPlannerService.getRootGoal();
         if (root == null) return null;
         String currentId = currentSubGoalId();
         return buildTreeNode(root, currentId);
     }
 
     public GoalNodeDetailDto getGoalDetail(String goalId) {
-        GoalEntity g = goalPlannerService.getGoalById(goalId);
+        GoalView g = goalPlannerService.getGoalById(goalId);
         if (g == null) return null;
         String currentId = currentSubGoalId();
         List<CriterionStatusDto> criteria = buildCriteria(g);
@@ -269,7 +269,7 @@ public class GoalExplorerService {
     }
 
     public List<CriterionStatusDto> getCriteria(String goalId) {
-        GoalEntity g = goalPlannerService.getGoalById(goalId);
+        GoalView g = goalPlannerService.getGoalById(goalId);
         if (g == null) return List.of();
         return buildCriteria(g);
     }
@@ -280,13 +280,13 @@ public class GoalExplorerService {
      * and capped at {@value #SYNERGY_LIMIT}.
      */
     public List<SynergyCandidateDto> findSynergies(String sourceGoalId) {
-        GoalEntity source = goalPlannerService.getGoalById(sourceGoalId);
+        GoalView source = goalPlannerService.getGoalById(sourceGoalId);
         if (source == null) return List.of();
         List<String> sourceCriteria = asStringList(source.getMetadata().get("acceptanceCriteria"));
         if (sourceCriteria.isEmpty()) return List.of();
 
         List<SynergyCandidateDto> out = new ArrayList<>();
-        for (GoalEntity other : goalPlannerService.getAllGoals()) {
+        for (GoalView other : goalPlannerService.getAllGoals()) {
             if (Objects.equals(other.getId(), sourceGoalId)) continue;
             List<String> otherCriteria = asStringList(other.getMetadata().get("acceptanceCriteria"));
             if (otherCriteria.isEmpty()) continue;
@@ -319,7 +319,7 @@ public class GoalExplorerService {
      */
     public List<FileOverlayDto> getFileOverlay() {
         Map<String, List<String>> index = new LinkedHashMap<>();
-        for (GoalEntity g : goalPlannerService.getAllGoals()) {
+        for (GoalView g : goalPlannerService.getAllGoals()) {
             List<String> files = asStringList(g.getMetadata().get("mergedFiles"));
             for (String f : files) {
                 if (f == null || f.isBlank()) continue;
@@ -366,7 +366,7 @@ public class GoalExplorerService {
     }
 
     private ActionResultDto doMarkCriterionMet(String goalId, int criterionIndex, String reason) {
-        GoalEntity g = goalPlannerService.getGoalById(goalId);
+        GoalView g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
         List<String> criteria = asStringList(g.getMetadata().get("acceptanceCriteria"));
         if (criterionIndex < 1 || criterionIndex > criteria.size()) {
@@ -392,7 +392,7 @@ public class GoalExplorerService {
     }
 
     private ActionResultDto doUpdateCriterionText(String goalId, int criterionIndex, String text) {
-        GoalEntity g = goalPlannerService.getGoalById(goalId);
+        GoalView g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
         if (text == null || text.isBlank()) return ActionResultDto.fail("Criterion text must not be blank");
         List<String> criteria = new ArrayList<>(asStringList(g.getMetadata().get("acceptanceCriteria")));
@@ -415,7 +415,7 @@ public class GoalExplorerService {
     }
 
     private ActionResultDto doDeleteCriterion(String goalId, int criterionIndex) {
-        GoalEntity g = goalPlannerService.getGoalById(goalId);
+        GoalView g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
         List<String> criteria = new ArrayList<>(asStringList(g.getMetadata().get("acceptanceCriteria")));
         if (criterionIndex < 1 || criterionIndex > criteria.size()) {
@@ -436,7 +436,7 @@ public class GoalExplorerService {
     }
 
     private ActionResultDto doAddCriterion(String goalId, String text) {
-        GoalEntity g = goalPlannerService.getGoalById(goalId);
+        GoalView g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
         if (text == null || text.isBlank()) return ActionResultDto.fail("Criterion text must not be blank");
         List<String> criteria = new ArrayList<>(asStringList(g.getMetadata().get("acceptanceCriteria")));
@@ -457,7 +457,7 @@ public class GoalExplorerService {
     }
 
     private ActionResultDto doPinAsPriority(String goalId, String reason) {
-        GoalEntity g = goalPlannerService.getGoalById(goalId);
+        GoalView g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
         if (g.getType() != GoalType.SUBGOAL) {
             return ActionResultDto.fail("Only SUBGOAL nodes can be pinned (type=" + g.getType() + ")");
@@ -489,7 +489,7 @@ public class GoalExplorerService {
         if (req == null || req.description() == null || req.description().isBlank()) {
             return ActionResultDto.fail("description must not be blank");
         }
-        GoalEntity parent = goalPlannerService.getGoalById(parentId);
+        GoalView parent = goalPlannerService.getGoalById(parentId);
         if (parent == null) return ActionResultDto.fail("Parent goal not found: " + parentId);
 
         String newId = "user-" + UUID.randomUUID();
@@ -535,7 +535,7 @@ public class GoalExplorerService {
     }
 
     private ActionResultDto doForceGivenUp(String goalId, String resolution) {
-        GoalEntity g = goalPlannerService.getGoalById(goalId);
+        GoalView g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
         if (g.getStatus() == GoalStatus.GIVEN_UP) {
             return ActionResultDto.fail("Goal already GIVEN_UP");
@@ -563,7 +563,7 @@ public class GoalExplorerService {
     }
 
     private ActionResultDto doReactivate(String goalId, boolean setAsCurrent) {
-        GoalEntity g = goalPlannerService.getGoalById(goalId);
+        GoalView g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
 
         List<String> flipped = goalPlannerService.reactivateGoal(goalId);
@@ -631,10 +631,10 @@ public class GoalExplorerService {
     // helpers
     // -----------------------------------------------------------------------------------
 
-    private GoalTreeNodeDto buildTreeNode(GoalEntity g, String currentId) {
-        List<GoalEntity> children = goalPlannerService.getSubGoals(g.getId());
+    private GoalTreeNodeDto buildTreeNode(GoalView g, String currentId) {
+        List<GoalView> children = goalPlannerService.getSubGoals(g.getId());
         List<GoalTreeNodeDto> childDtos = new ArrayList<>(children.size());
-        for (GoalEntity c : children) {
+        for (GoalView c : children) {
             childDtos.add(buildTreeNode(c, currentId));
         }
         List<String> criteria = asStringList(g.getMetadata().get("acceptanceCriteria"));
@@ -662,7 +662,7 @@ public class GoalExplorerService {
         );
     }
 
-    private List<CriterionStatusDto> buildCriteria(GoalEntity g) {
+    private List<CriterionStatusDto> buildCriteria(GoalView g) {
         List<String> criteria = asStringList(g.getMetadata().get("acceptanceCriteria"));
         if (criteria.isEmpty()) return List.of();
 
@@ -709,13 +709,13 @@ public class GoalExplorerService {
         }
     }
 
-    private List<String> buildAncestry(GoalEntity g) {
+    private List<String> buildAncestry(GoalView g) {
         List<String> chain = new ArrayList<>();
         String cursor = g.getParentId();
         int guard = 0;
         while (cursor != null && guard++ < 32) {
             chain.add(cursor);
-            GoalEntity parent = goalPlannerService.getGoalById(cursor);
+            GoalView parent = goalPlannerService.getGoalById(cursor);
             if (parent == null) break;
             cursor = parent.getParentId();
         }
@@ -726,7 +726,7 @@ public class GoalExplorerService {
     private String currentSubGoalId() {
         // T1-FD: peek, never getCurrentSubGoal — the full accessor runs recovery + T1-CN
         // closure (with LLM calls), which a UI tree refresh must never trigger.
-        GoalEntity curr = goalPlannerService.peekCurrentSubGoal();
+        GoalView curr = goalPlannerService.peekCurrentSubGoal();
         return curr != null ? curr.getId() : null;
     }
 

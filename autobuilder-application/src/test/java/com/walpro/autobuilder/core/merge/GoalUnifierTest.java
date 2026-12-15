@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.merge;
 
+import com.walpro.autobuilder.run.goal.GoalView;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -56,7 +58,7 @@ class GoalUnifierTest {
         return mapper.readTree(json);
     }
 
-    private List<GoalEntity> broughtBy(String inputId) {
+    private List<GoalView> broughtBy(String inputId) {
         return goals.getAllGoals().stream().filter(g -> g.getMetadata() != null && inputId.equals(g.getMetadata().get("inputId")))
                 .filter(g -> !g.getId().equals(intent)).toList();
     }
@@ -81,7 +83,7 @@ class GoalUnifierTest {
                    "metadata":{"acceptanceCriteria":["POST /books returns 201","GET /books lists all books","GET /books/{id} returns 404 when absent"],
                                "criteriaPassStatus":{"1":true,"2":true,"3":true}},"subGoals":[]}]}"""), intent);
 
-        GoalEntity books = goals.getGoalById("books");
+        GoalView books = goals.getGoalById("books");
         assertThat(broughtBy("input-2")).isEmpty();
         @SuppressWarnings("unchecked")
         List<Object> criteria = (List<Object>) books.getMetadata().get("acceptanceCriteria");
@@ -112,8 +114,8 @@ class GoalUnifierTest {
                     {"id":"d","description":"Paginate the book list","status":"ACTIVE","subGoals":[]}]},
                   {"id":"e","description":"Export the catalogue as XML","status":"GIVEN_UP","subGoals":[]}]}"""), intent);
 
-        List<GoalEntity> added = broughtBy("input-2");
-        assertThat(added).extracting(GoalEntity::getDescription)
+        List<GoalView> added = broughtBy("input-2");
+        assertThat(added).extracting(GoalView::getDescription)
                 .containsExactlyInAnyOrder("Reject a title over 120 characters", "Paginate the book list");
         assertThat(added).allSatisfy(g -> assertThat(g.getParentId()).as("under the unified goal's counterpart").isEqualTo("books"));
         assertThat(added).filteredOn(g -> g.getDescription().startsWith("Reject")).singleElement()
@@ -132,7 +134,7 @@ class GoalUnifierTest {
         assertThat(broughtBy("input-2")).singleElement().satisfies(g -> {
             assertThat(g.getParentId()).isEqualTo(intent);
             assertThat(g.getId()).as("a fresh id, never the source project's").isNotEqualTo("src-1");
-            assertThat(g.getMetadata()).containsEntry("sourceGoalId", "src-1");
+            assertThat(g.getMetadata()).extractingByKey("sourceGoalId").isEqualTo("src-1");
         });
     }
 
@@ -143,7 +145,7 @@ class GoalUnifierTest {
                  "metadata":{"acceptanceCriteria":["the reader reads lines","the reader skips blanks"],"criteriaPassStatus":{"1":true,"2":false}},
                  "subGoals":[]}"""), intent);
 
-        GoalEntity g = goals.getGoalById(intent);
+        GoalView g = goals.getGoalById(intent);
         @SuppressWarnings("unchecked")
         List<Object> criteria = (List<Object>) g.getMetadata().get("acceptanceCriteria");
         assertThat(criteria).contains("the reader reads lines").doesNotContain("the reader skips blanks");

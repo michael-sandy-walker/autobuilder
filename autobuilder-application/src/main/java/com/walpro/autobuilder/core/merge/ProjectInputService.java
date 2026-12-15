@@ -9,7 +9,7 @@ import com.walpro.autobuilder.build.ProtectedPaths;
 import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.run.build.TestRunReport;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.SeedObligationsFile;
 import com.walpro.autobuilder.goal.SeedObligationsGenerator;

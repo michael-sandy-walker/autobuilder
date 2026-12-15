@@ -3,7 +3,7 @@ package com.walpro.autobuilder.adapter;
 import com.walpro.autobuilder.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.build.FileRoleClassifier;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalEntityMapping;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
@@ -60,7 +60,7 @@ final class LegacyProjectImport {
         this.roles = roles;
     }
 
-    LegacyStateImported capture(UUID project, ArtifactStore store, List<GoalEntity> legacyGoals, Instant at)
+    LegacyStateImported capture(UUID project, ArtifactStore store, List<? extends GoalView> legacyGoals, Instant at)
             throws IOException {
         var capture = new CandidateManifestCapture(store);
         var authority = new ActorId(scopedId(project, "actor", "legacy-project-bootstrap"));

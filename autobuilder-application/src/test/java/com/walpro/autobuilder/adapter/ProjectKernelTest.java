@@ -19,7 +19,9 @@ import com.walpro.autobuilder.kernel.event.goal.ProjectBootstrapped;
 import com.walpro.autobuilder.persistence.FileEventJournal;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.goal.GoalEntities;
 import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
@@ -556,8 +558,9 @@ class ProjectKernelTest {
         restarted.importGoalsTheJournalLacks();
         restarted.recoverJournalGoals();
         assertThat(restarted.getGoalById("parser").getMetadata())
-                .containsEntry(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY, "boot-gate");
-        assertThat(restarted.getGoalById("root").getMetadata()).containsEntry("planRationale", "parse before reporting");
+                .extractingByKey(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY).isEqualTo("boot-gate");
+        assertThat(restarted.getGoalById("root").getMetadata())
+                .extractingByKey("planRationale").isEqualTo("parse before reporting");
     }
 
     @Test
@@ -582,7 +585,7 @@ class ProjectKernelTest {
         assertThat(commands.committedGoal("parser", planner.getAllGoals()).orElseThrow().planning())
                 .isEqualTo(com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.NONE);
         var restarted = planner(files, commands);
-        restarted.getGoalById("parser").getMetadata().put("inputId", "input-1");
+        GoalEntities.goal(restarted, "parser").getMetadata().put("inputId", "input-1");
         restarted.importGoalsTheJournalLacks();
         assertThat(commands.committedGoal("parser", restarted.getAllGoals()).orElseThrow().planning().inputId())
                 .isEqualTo("input-1");
@@ -601,7 +604,7 @@ class ProjectKernelTest {
         var commands = goalCommands(newKernel());
         var restarted = planner(files, commands);
         var legacy = new GoalEntity("legacy-report", "Report the balance", "planner", GoalType.SUBGOAL, "root");
-        restarted.getRootGoal().getSubGoals().add(legacy);
+        GoalEntities.root(restarted).getSubGoals().add(legacy);
         @SuppressWarnings("unchecked")
         var map = (java.util.Map<String, GoalEntity>) ReflectionTestUtils.getField(restarted, "goalMap");
         map.put(legacy.getId(), legacy);
@@ -648,7 +651,7 @@ class ProjectKernelTest {
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         var graph = mock(GoalGraphService.class);
         when(graph.findAllDescriptions(org.mockito.ArgumentMatchers.anyInt())).thenAnswer(call ->
-                planner.getAllGoals().stream().map(GoalEntity::getDescription).toList());
+                planner.getAllGoals().stream().map(GoalView::getDescription).toList());
         var adoption = new com.walpro.autobuilder.goal.SubgoalAdoption(planner,
                 new com.walpro.autobuilder.goal.GoalSimilarityService(graph), mock(com.walpro.autobuilder.goal.GoalKindClassifier.class));
         var criteria = Map.of(
@@ -667,7 +670,7 @@ class ProjectKernelTest {
         assertThat(second.skipped()).containsExactly("Record every debit entry in the ledger");
         var adopted = new java.util.ArrayList<>(first.adoptedIds());
         adopted.addAll(second.adoptedIds());
-        assertThat(planner.getSubGoals("root")).extracting(GoalEntity::getId).containsExactlyElementsOf(adopted);
+        assertThat(planner.getSubGoals("root")).extracting(GoalView::getId).containsExactlyElementsOf(adopted);
         // Admitted by the adoption itself: a fresh process reads them from the journal before any cycle boundary.
         var journaled = newKernel().view();
         assertThat(journaled.goalSources().values()).containsSubsequence(adopted);

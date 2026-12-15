@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.build;
 
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.run.merge.RolledBackReport;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.CycleContextData;
 import lombok.RequiredArgsConstructor;
@@ -171,7 +171,7 @@ public class BuildBlockGate {
     private boolean isCurrentSubgoalBuildFix(CycleContextData ctx) {
         String subGoalId = ctx != null ? ctx.currentSubGoalId() : null;
         if (subGoalId == null || subGoalId.isBlank()) return false;
-        GoalEntity current = goalPlannerService.getCurrentSubGoal();
+        GoalView current = goalPlannerService.getCurrentSubGoal();
         if (current == null || current.getMetadata() == null) return false;
         return com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX
                 .equals(current.getMetadata().get(BlockerTypes.METADATA_KEY));

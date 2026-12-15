@@ -13,7 +13,7 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.goal.AttemptIds;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.SubgoalAdoption;
 import com.walpro.autobuilder.run.goal.GoalStatus;
@@ -120,7 +120,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                 }
 
                 if (switched) {
-                    GoalEntity g = goalPlannerService.getCurrentSubGoal();
+                    GoalView g = goalPlannerService.getCurrentSubGoal();
                     context = context
                             .withCurrentSubGoalId(g != null ? g.getId() : best)
                             .withCurrentSubGoalDescription(g != null ? g.getDescription() : context.currentSubGoalDescription());
@@ -172,7 +172,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
             String subGoalIdBeforeRemovals = context.currentSubGoalId();
             List<String> prunedThisResponse = processRemovals(outcome, context);
             int prunedCount = prunedThisResponse.size();
-            GoalEntity afterRemoval = goalPlannerService.getCurrentSubGoal();
+            GoalView afterRemoval = goalPlannerService.getCurrentSubGoal();
             String subGoalIdAfterRemovals = afterRemoval != null ? afterRemoval.getId() : null;
             if (!Objects.equals(subGoalIdBeforeRemovals, subGoalIdAfterRemovals)) {
                 log.info("Planner: active subgoal changed [{}] → [{}] after removal — clearing stale SUBGOAL_EXHAUSTED + STAGNATION",
@@ -216,7 +216,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                 // fulfilled ("its criteria hold -- fulfilled instead") is not dead and is not being replaced: new
                 // work goes to its own level. Run 2026-12-08_00-23-10 nested the spec's Book endpoints under a
                 // fulfilled "investigate risky-deletion" subgoal, which T4-FK then re-opened to hold them.
-                GoalEntity closedCurrent = effectiveParentId == null ? null : goalPlannerService.getGoalById(effectiveParentId);
+                GoalView closedCurrent = effectiveParentId == null ? null : goalPlannerService.getGoalById(effectiveParentId);
                 if (closedCurrent != null && closedCurrent.getStatus() == GoalStatus.COMPLETED) {
                     log.info("T1-HQ: current subgoal [{}] was fulfilled, not given up -- new subgoals go to its level, not under it",
                             effectiveParentId);
@@ -338,7 +338,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
             // A placeholder is only safe where nothing resolves it. Point at the goal tree that
             // actually exists instead, and where there is none, say so and change nothing —
             // inventing a parent cannot help a run that has no goals to parent under.
-            GoalEntity realRoot = goalPlannerService.getRootGoal();
+            GoalView realRoot = goalPlannerService.getRootGoal();
             if (realRoot != null && realRoot.getId() != null) {
                 log.warn("No current or remaining goals found — falling back to the real root goal [{}]",
                         realRoot.getId());
@@ -363,7 +363,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
      * Returns the number of subgoals successfully injected (0 if all were blocked by deduplication).
      */
     public int planInto(CycleContextData ctx, String parentGoalId) {
-        GoalEntity parent = goalPlannerService.getGoalById(parentGoalId);
+        GoalView parent = goalPlannerService.getGoalById(parentGoalId);
         if (parent == null) {
             log.warn("Cannot plan into null parent: {}", parentGoalId);
             return 0;
@@ -371,7 +371,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
 
         AttemptIds ids = goalPlannerService.ensureAttemptIdsFor(parent.getId());
 
-        GoalEntity root = goalPlannerService.getRootGoal();
+        GoalView root = goalPlannerService.getRootGoal();
         String goalId = root != null ? root.getId() : null;
         String goalDescription = goalPlannerService.specification();
 
@@ -584,7 +584,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
 
         // If currentSubGoalId is now terminal (T4-BC: SUBSUMED via SUPERSEDED, or pre-existing
         // GIVEN_UP path), advance to the next active subgoal.
-        GoalEntity current = goalPlannerService.getCurrentSubGoal();
+        GoalView current = goalPlannerService.getCurrentSubGoal();
         if (current != null
                 && (current.getStatus() == GoalStatus.GIVEN_UP
                         || current.getStatus() == GoalStatus.SUBSUMED)) {
@@ -652,8 +652,8 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
     private CycleContextData refreshGoalState(CycleContextData ctx) {
         if (ctx == null) return null;
 
-        GoalEntity root = goalPlannerService.getRootGoal();
-        GoalEntity current = goalPlannerService.getCurrentSubGoal();
+        GoalView root = goalPlannerService.getRootGoal();
+        GoalView current = goalPlannerService.getCurrentSubGoal();
 
         String rootId = root != null ? root.getId() : ctx.currentGoalId();
         String rootDesc = root != null ? goalPlannerService.specification() : ctx.currentGoalDescription();
@@ -666,7 +666,8 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         // the stale empty list captured at cycle-start by CycleContextCoordinator.
         @SuppressWarnings("unchecked")
         List<String> subgoalCriteria = current != null && current.getMetadata() != null
-                ? (List<String>) current.getMetadata().getOrDefault("acceptanceCriteria", List.of())
+                && current.getMetadata().get("acceptanceCriteria") instanceof List<?> declared
+                ? (List<String>) declared
                 : List.of();
 
         // T3-BH: reload currentSubGoalParentId and planRationale so that agents running later
@@ -676,7 +677,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         String parentId = current != null ? current.getParentId() : ctx.currentSubGoalParentId();
         String planRationale = null;
         if (parentId != null) {
-            GoalEntity parentGoal = goalPlannerService.getGoalById(parentId);
+            GoalView parentGoal = goalPlannerService.getGoalById(parentId);
             if (parentGoal != null) {
                 planRationale = goalPlannerService.getPlanRationale(parentGoal);
             }

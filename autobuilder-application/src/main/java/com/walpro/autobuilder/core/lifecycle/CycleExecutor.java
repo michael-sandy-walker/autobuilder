@@ -12,7 +12,7 @@ import com.walpro.autobuilder.analysis.scope.SubgoalScopeGuard;
 import com.walpro.autobuilder.core.engine.ExecutionEngine;
 import com.walpro.autobuilder.core.interpretation.InterpretationService;
 import com.walpro.autobuilder.goal.AttemptIds;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalProgressApplicationResult;
 import com.walpro.autobuilder.goal.GoalProgress;
@@ -197,7 +197,7 @@ public class CycleExecutor implements CheckpointableState {
             log.info("T3-BL: all criteria banked for subGoalId={}. Applying FULFILLED early exit.", earlyExitSubGoalId);
             GoalProgressApplicationResult earlyResult =
                     goalPlannerService.applyGoalProgress(earlyExitSubGoalId, GoalProgressState.FULFILLED, "all acceptance criteria banked");
-            GoalEntity nextGoalEntity = goalPlannerService.getCurrentSubGoal();
+            GoalView nextGoalEntity = goalPlannerService.getCurrentSubGoal();
             context = context
                     .withSubgoalPromoted(earlyResult != null && earlyResult.promoted())
                     .withCurrentSubGoalId(earlyResult != null ? earlyResult.newSubGoalId() : earlyExitSubGoalId)
@@ -236,7 +236,7 @@ public class CycleExecutor implements CheckpointableState {
 
         // T1-DY: persist evaluator's criteria-pass status and fail-streak only if the merge
         // gate confirmed the mutation (i.e. rollback did not fire). EvaluationAgent stopped
-        // calling these directly so a rolled-back cycle's banking can't pollute GoalEntity
+        // calling these directly so a rolled-back cycle's banking can't pollute GoalView
         // metadata and trigger T3-BL's criteria-banked early-exit on the next cycle.
         flushPendingCriteriaIfNotRolledBack(context);
 
@@ -556,7 +556,7 @@ public class CycleExecutor implements CheckpointableState {
             // T1-DJ: a GOAL_EXHAUSTED signal present with a COMPLETED root means the goal was
             // fulfilled (e.g. by autoCompleteRootIfSatisfied) before the signal was consumed.
             // Return GOAL_FULFILLED so the correct terminal narrative is emitted.
-            GoalEntity exhaustedRoot = goalPlannerService.getRootGoal();
+            GoalView exhaustedRoot = goalPlannerService.getRootGoal();
             if (exhaustedRoot != null && exhaustedRoot.getStatus() == GoalStatus.COMPLETED) {
                 log.info("T1-DJ: GOAL_EXHAUSTED signal present but root is COMPLETED — returning GOAL_FULFILLED.");
                 return CycleResultState.GOAL_FULFILLED;
@@ -583,7 +583,7 @@ public class CycleExecutor implements CheckpointableState {
                         && goalProgressApplicationResult.previousSubGoalId() != null
                         && ctx.currentSubGoalId() == null;
         if (leafCompletedNow && ctx.remainingGoals().isEmpty()) {
-            GoalEntity root = goalPlannerService.getRootGoal();
+            GoalView root = goalPlannerService.getRootGoal();
             if (root != null && root.getStatus() == GoalStatus.COMPLETED) {
                 return CycleResultState.GOAL_FULFILLED;
             }
@@ -630,7 +630,7 @@ public class CycleExecutor implements CheckpointableState {
         GoalProgressApplicationResult applied = goalPlannerService.applyGoalProgress(targetGoalId, progress);
 
         // For non-fulfilled progress, promotion is not expected, but we still keep context consistent.
-        GoalEntity nextGoalEntity = goalPlannerService.getCurrentSubGoal();
+        GoalView nextGoalEntity = goalPlannerService.getCurrentSubGoal();
 
         return ctx
                 .withLastGoalProgressApplication(applied)
@@ -701,7 +701,7 @@ public class CycleExecutor implements CheckpointableState {
 
         boolean promoted = applied != null && applied.promoted();
 
-        GoalEntity nextGoalEntity = goalPlannerService.getCurrentSubGoal();
+        GoalView nextGoalEntity = goalPlannerService.getCurrentSubGoal();
 
         return ctx
                 .withSubgoalPromoted(promoted)
@@ -743,8 +743,8 @@ public class CycleExecutor implements CheckpointableState {
     }
 
     private CycleContextData syncContextFromGoals(CycleContextData ctx) {
-        GoalEntity root = goalPlannerService.getRootGoal();
-        GoalEntity current = goalPlannerService.getCurrentSubGoal();
+        GoalView root = goalPlannerService.getRootGoal();
+        GoalView current = goalPlannerService.getCurrentSubGoal();
 
         String rootId = root != null ? root.getId() : ctx.currentGoalId();
         String rootDesc = root != null ? goalPlannerService.specification() : ctx.currentGoalDescription();

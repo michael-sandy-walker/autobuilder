@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.run.goal.AbandonedGoalCluster;
@@ -58,9 +59,9 @@ class AbandonedGoalQueryServiceTest {
         assertThat(cluster.root().getId()).isEqualTo("g-root");
         assertThat(cluster.givenUpAt()).isEqualTo(Instant.parse("2026-05-19T23:56:00Z"));
         assertThat(cluster.resolution()).contains("stagnating");
-        assertThat(cluster.activeDescendants()).extracting(GoalEntity::getId).containsExactly("g-active");
+        assertThat(cluster.activeDescendants()).extracting(GoalView::getId).containsExactly("g-active");
         assertThat(cluster.mergeBearingDescendants())
-                .extracting(GoalEntity::getId).containsExactly("g-merged");
+                .extracting(GoalView::getId).containsExactly("g-merged");
         assertThat(cluster.mergedFiles()).containsExactly("MemberService.java");
     }
 

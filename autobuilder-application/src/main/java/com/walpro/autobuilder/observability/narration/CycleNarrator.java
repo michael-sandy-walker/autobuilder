@@ -3,7 +3,7 @@ package com.walpro.autobuilder.observability.narration;
 import com.walpro.autobuilder.client.NarratorChannel;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import jakarta.annotation.PostConstruct;
@@ -87,7 +87,7 @@ public class CycleNarrator {
         String cycleId = CycleRecord.cycleOf(envelope.get("cycleId"));
         if (cycleId == null) return;
         CycleRecord record = open.computeIfAbsent(cycleId, k -> new CycleRecord());
-        GoalEntity goal = goalOf(envelope);
+        GoalView goal = goalOf(envelope);
         boolean root = goal != null && goal.getParentId() == null;
         record.add(envelope, goal == null ? null : goal.getDescription(), root);
         if (!record.ended()) return;
@@ -124,7 +124,7 @@ public class CycleNarrator {
         return s;
     }
 
-    private GoalEntity goalOf(Map<String, Object> envelope) {
+    private GoalView goalOf(Map<String, Object> envelope) {
         if (!"goal_status_changed".equals(envelope.get("event"))) return null;
         try {
             Object p = envelope.get("payload");

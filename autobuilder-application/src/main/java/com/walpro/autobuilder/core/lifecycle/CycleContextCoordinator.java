@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.lifecycle;
 
 import com.walpro.autobuilder.run.ParticipationWindow;
 import com.walpro.autobuilder.structure.DefaultProjectStructureSummarizer;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.AbandonedGoalCluster;
@@ -53,8 +53,8 @@ public class CycleContextCoordinator {
             // T4-MC: reads only. The stale-pointer repair (T1-EL) runs before this, at the cycle
             // boundary in AutobuilderService.
 
-            GoalEntity goal = goalPlannerService.getRootGoal();
-            GoalEntity subgoal = goalPlannerService.getCurrentSubGoal();
+            GoalView goal = goalPlannerService.getRootGoal();
+            GoalView subgoal = goalPlannerService.getCurrentSubGoal();
 
             int depth = computeGoalDepth(subgoal == null ? null : subgoal.getId());
             int cumulativeStagnating = subgoal != null
@@ -75,14 +75,15 @@ public class CycleContextCoordinator {
 
             @SuppressWarnings("unchecked")
             List<String> subgoalCriteria = subgoal != null && subgoal.getMetadata() != null
-                    ? (List<String>) subgoal.getMetadata().getOrDefault("acceptanceCriteria", List.of())
+                    && subgoal.getMetadata().get("acceptanceCriteria") instanceof List<?> declared
+                    ? (List<String>) declared
                     : List.of();
 
             // T3-BH: load plan rationale from the current subgoal's parent goal metadata.
             String currentSubGoalParentId = subgoal != null ? subgoal.getParentId() : null;
             String planRationale = null;
             if (currentSubGoalParentId != null) {
-                GoalEntity parentGoal = goalPlannerService.getGoalById(currentSubGoalParentId);
+                GoalView parentGoal = goalPlannerService.getGoalById(currentSubGoalParentId);
                 if (parentGoal != null) {
                     planRationale = goalPlannerService.getPlanRationale(parentGoal);
                 }
@@ -237,7 +238,7 @@ public class CycleContextCoordinator {
                 // first-wave promotion and the next cycle, even when the first-wave completion
                 // ratio is already above threshold — wasting LLM calls on duplicate proposals.
                 goalPlannerService.autoCompleteRootIfSatisfied();
-                GoalEntity refreshed = goalPlannerService.getRootGoal();
+                GoalView refreshed = goalPlannerService.getRootGoal();
                 if (refreshed != null && refreshed.getStatus() == GoalStatus.COMPLETED) {
                     log.info("T1-DH: pre-plan auto-complete marked root COMPLETED — emitting GOAL_EXHAUSTED to halt instead of re-planning.");
                     base = base.withGoalExhaustedReason("T1-DH: pre-plan auto-complete");
@@ -259,7 +260,7 @@ public class CycleContextCoordinator {
         }
     }
     
-    private static boolean subgoalChanged(CycleContextData previous, GoalEntity subgoal) {
+    private static boolean subgoalChanged(CycleContextData previous, GoalView subgoal) {
         if (previous == null) return false;
         String prevId = previous.currentSubGoalId();
         String newId = subgoal != null ? subgoal.getId() : null;
@@ -271,7 +272,7 @@ public class CycleContextCoordinator {
     private int computeGoalDepth(String goalId) {
         int depth = 0;
         while (goalId != null) {
-            GoalEntity g = goalPlannerService.getGoalById(goalId);
+            GoalView g = goalPlannerService.getGoalById(goalId);
             if (g == null) break;
             goalId = g.getParentId();
             depth++;

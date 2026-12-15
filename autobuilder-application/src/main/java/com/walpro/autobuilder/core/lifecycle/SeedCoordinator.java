@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.lifecycle;
 
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalSimilarityService;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.platform.FileService;
 
 import lombok.RequiredArgsConstructor;
@@ -46,7 +46,7 @@ public class SeedCoordinator {
             }
 
             String goalId = "goal-" + java.util.UUID.randomUUID();
-            GoalEntity existingRoot = goalPlannerService.getRootGoal();
+            GoalView existingRoot = goalPlannerService.getRootGoal();
 
             if (existingRoot == null) {
                 goalPlannerService.addInitialGoal(goalId, seedPrompt);

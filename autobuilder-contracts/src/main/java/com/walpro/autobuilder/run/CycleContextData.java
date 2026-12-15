@@ -23,7 +23,7 @@ import com.walpro.autobuilder.run.build.CompileAuthorErrors;
 import com.walpro.autobuilder.run.goal.GoalProgressApplicationResult;
 import com.walpro.autobuilder.run.evolution.PlannerOutcome;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.goal.AbandonedGoalCluster;
 import com.walpro.autobuilder.run.analysis.HeuristicFinding;
 import com.walpro.autobuilder.model.GoalProgressState;
@@ -58,9 +58,9 @@ public record CycleContextData(
         String currentSubGoalDescription,
         String currentGoalId,
         String currentSubGoalId,
-        List<GoalEntity> remainingGoals,
-        List<GoalEntity> completedGoals,
-        List<GoalEntity> abandonedGoals,
+        List<? extends GoalView> remainingGoals,
+        List<? extends GoalView> completedGoals,
+        List<? extends GoalView> abandonedGoals,
         List<String> skippedGoals,
         Integer goalDepth,
         String bestMatchSubGoalId,

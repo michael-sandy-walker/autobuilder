@@ -3,7 +3,7 @@ package com.walpro.autobuilder.core.lifecycle;
 import com.walpro.autobuilder.build.BehaviouralCriterionParser;
 import com.walpro.autobuilder.build.ExercisableCriterionQuery;
 import com.walpro.autobuilder.goal.CriteriaBinding;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 
 import java.util.Collection;
 import java.util.List;
@@ -113,7 +113,7 @@ public final class CriteriaExecutabilityReadout {
      *                 needs it to ground a criterion against the declared surface; the serving
      *                 half never reads it, so null costs a serving target nothing.
      */
-    public static Counts over(Collection<GoalEntity> goals, ExercisableCriterionQuery query,
+    public static Counts over(Collection<? extends GoalView> goals, ExercisableCriterionQuery query,
                               String specText) {
         if (goals == null || goals.isEmpty() || query == null) return new Counts(0, 0, 0, 0, 0);
 
@@ -121,7 +121,7 @@ public final class CriteriaExecutabilityReadout {
         // criterion, because the command half parses the specification's surface to answer and
         // doing that per criterion would re-parse the seed for every row of the readout.
         List<String> all = new java.util.ArrayList<>();
-        for (GoalEntity goal : goals) all.addAll(criteriaOf(goal));
+        for (GoalView goal : goals) all.addAll(criteriaOf(goal));
         java.util.Set<String> exercisable = new java.util.HashSet<>(query.exercisable(all, specText));
         // The surface question is asked of the same seam that answers exercisability, so the two
         // cannot drift. This class used to carry its own HTTP regex for it -- target vocabulary in
@@ -133,7 +133,7 @@ public final class CriteriaExecutabilityReadout {
         int executable = 0;
         int ungroundableInput = 0;
         int elaboration = 0;
-        for (GoalEntity goal : goals) {
+        for (GoalView goal : goals) {
             List<String> criteria = criteriaOf(goal);
             for (int i = 0; i < criteria.size(); i++) {
                 String criterion = criteria.get(i);
@@ -154,7 +154,7 @@ public final class CriteriaExecutabilityReadout {
         return new Counts(authored, addressingSurface, executable, ungroundableInput, elaboration);
     }
 
-    private static List<String> criteriaOf(GoalEntity goal) {
+    private static List<String> criteriaOf(GoalView goal) {
         if (goal == null || goal.getMetadata() == null) return List.of();
         Object raw = goal.getMetadata().get("acceptanceCriteria");
         if (!(raw instanceof List<?> list)) return List.of();

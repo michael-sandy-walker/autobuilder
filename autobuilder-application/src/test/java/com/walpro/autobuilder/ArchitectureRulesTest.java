@@ -103,6 +103,19 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    void goalsChangeOnlyInTheGoalPackage() {
+        assertThat(violations(List.of(goalWriterRule()), production)).isEmpty();
+    }
+
+    @Test
+    void aGoalChangedOutsideTheGoalPackageIsCaught() {
+        var fixture = new ClassFileImporter().importClasses(
+                com.walpro.autobuilder.controller.GoalChangedOutsideThePlanner.class);
+        assertThat(violations(List.of(goalWriterRule()), fixture)).singleElement().asString()
+                .contains("GoalChangedOutsideThePlanner").contains("setStatus");
+    }
+
+    @Test
     void everyPackageHasALayer() {
         var placed = LAYERS.stream().flatMap(List::stream).toList();
         var unplaced = production.stream()
@@ -160,6 +173,24 @@ class ArchitectureRulesTest {
                                 && !c.getName().equals(ROOT + ".kernel.KernelSubmissionService")
                                 && !isPublic(c.getPackageName())))
                 .as("application code uses only the kernel's public contract");
+    }
+
+    /**
+     * T4-MD step 1: readers get a {@code GoalView}; only these call the planner's goal object ({@code GoalEntity})
+     * itself -- its setters, its constructor, its mutable metadata map and subgoal list. The list is the goal
+     * writers that remain: the goal package (narrowed to one writer by step 2) and the graph store, which loads and
+     * mirrors the tree (a projection from step 6).
+     */
+    static final String[] GOAL_WRITERS = {ROOT + ".goal..", ROOT + ".run.goal.."};
+    static final String GOAL_GRAPH_STORE = ROOT + ".graph.goal.Neo4jGoalGraphService";
+
+    static ArchRule goalWriterRule() {
+        return noClasses().that().resideOutsideOfPackages(GOAL_WRITERS)
+                .and().doNotHaveFullyQualifiedName(GOAL_GRAPH_STORE)
+                .should().callCodeUnitWhere(com.tngtech.archunit.base.DescribedPredicate.describe(
+                        "a member of GoalEntity",
+                        call -> call.getTargetOwner().getName().equals(ROOT + ".run.goal.GoalEntity")))
+                .as("goals change only in the goal package");
     }
 
     static ArchRule capabilityApiRule() {

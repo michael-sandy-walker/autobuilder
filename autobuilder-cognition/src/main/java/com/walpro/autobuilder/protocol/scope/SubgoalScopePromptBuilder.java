@@ -3,7 +3,7 @@ package com.walpro.autobuilder.protocol.scope;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.run.analysis.DiffSummarizer;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 
 import java.util.List;
 import java.util.Map;
@@ -13,7 +13,7 @@ public final class SubgoalScopePromptBuilder {
 
     private SubgoalScopePromptBuilder() {}
 
-    public static String buildUserPrompt(CycleContextData ctx, List<GoalEntity> remainingGoals, List<GoalEntity> completedGoals) {
+    public static String buildUserPrompt(CycleContextData ctx, List<? extends GoalView> remainingGoals, List<GoalView> completedGoals) {
         String currentSubGoalId = safe(ctx.currentSubGoalId());
         String currentSubGoalDesc = safe(ctx.currentSubGoalDescription());
 
@@ -97,11 +97,11 @@ StructuralSummary: %s
         }
     }
 
-    private static String formatGoals(List<GoalEntity> goals) {
+    private static String formatGoals(List<? extends GoalView> goals) {
         if (goals == null || goals.isEmpty()) return "(none)";
 
         StringBuilder sb = new StringBuilder();
-        for (GoalEntity g : goals) {
+        for (GoalView g : goals) {
             if (g == null) continue;
             String id = safe(g.getId());
             String desc = safe(g.getDescription());

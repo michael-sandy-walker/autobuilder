@@ -78,7 +78,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("bf", "[BUILD_FIX] Resolve missing symbol Foo referenced by Bar", false, "root");
         service.addSubGoal("plain", "Implement the Foo feature", false, "root");
 
-        assertThat(service.getGoalById("bf").getMetadata())
+        assertThat(service.goalEntity("bf").getMetadata())
                 .containsEntry(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY,
                         com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX);
         assertThat(service.getGoalById("plain").getMetadata())
@@ -93,12 +93,12 @@ class GoalPlannerServiceTest {
         service.addSubGoal("d", defect, false, "root");
         service.addSubGoal("r", "The endpoint returns HTTP 404 when the record does not exist", false, "root");
 
-        GoalEntity normalized = service.getGoalById("d");
+        GoalEntity normalized = service.goalEntity("d");
         assertThat(normalized.getDescription())
                 .isEqualTo("GET /loans?memberId={id} endpoint must list all loans for a member including returned ones");
         assertThat(normalized.getMetadata()).containsEntry("normalizedFrom", defect);
 
-        GoalEntity requirement = service.getGoalById("r");
+        GoalEntity requirement = service.goalEntity("r");
         assertThat(requirement.getDescription())
                 .isEqualTo("The endpoint returns HTTP 404 when the record does not exist");
         assertThat(requirement.getMetadata()).doesNotContainKey("normalizedFrom");
@@ -129,14 +129,14 @@ class GoalPlannerServiceTest {
         service.addSubGoal("twin", gap, false, "root");
         service.setAcceptanceCriteria("twin", List.of("the endpoint responds"));
         service.saveCriteriaPassStatus("twin", java.util.Map.of(1, true));
-        service.getGoalById("twin").setStatus(GoalStatus.COMPLETED);
+        service.goalEntity("twin").setStatus(GoalStatus.COMPLETED);
         long before = service.getAllGoals().size();
 
-        CoverageReviewResult result = service.workItems().injectCoverageGaps(service.getGoalById("root"), List.of(gap));
+        CoverageReviewResult result = service.workItems().injectCoverageGaps(service.goalEntity("root"), List.of(gap));
 
         assertThat(service.getAllGoals()).hasSize((int) before);
         assertThat(service.getGoalById("twin").getStatus()).isEqualTo(GoalStatus.ACTIVE);
-        assertThat(service.getGoalById("twin").getMetadata()).containsEntry("closureEdgeReopens", 1);
+        assertThat(service.goalEntity("twin").getMetadata()).containsEntry("closureEdgeReopens", 1);
         // The banked pass-map belongs to the contradicted completion: cleared, or T3-BL's
         // all-criteria-banked early exit re-promotes the goal next cycle with zero work
         // (run 9, 2026-07-04: 262 reopens of one goal at ~4/min).
@@ -150,21 +150,21 @@ class GoalPlannerServiceTest {
         service.resetInitialGoal("root", "Main Goal");
         String gap = "Provide the POST /loans endpoint named in the goal specification — no request mapping for it exists in the output.";
         service.addSubGoal("twin", gap, false, "root");
-        service.getGoalById("twin").setStatus(GoalStatus.COMPLETED);
+        service.goalEntity("twin").setStatus(GoalStatus.COMPLETED);
 
         long base = service.countClosureEdgeInjections();
-        service.workItems().injectCoverageGaps(service.getGoalById("root"), List.of(gap));
+        service.workItems().injectCoverageGaps(service.goalEntity("root"), List.of(gap));
         long afterFirst = service.countClosureEdgeInjections();
 
         // Falsely re-promoted between closure visits — the promote/reopen oscillation.
-        service.getGoalById("twin").setStatus(GoalStatus.COMPLETED);
-        CoverageReviewResult second = service.workItems().injectCoverageGaps(service.getGoalById("root"), List.of(gap));
+        service.goalEntity("twin").setStatus(GoalStatus.COMPLETED);
+        CoverageReviewResult second = service.workItems().injectCoverageGaps(service.goalEntity("root"), List.of(gap));
 
         assertThat(afterFirst).isEqualTo(base + 1);
         assertThat(service.countClosureEdgeInjections())
                 .as("a repeat reopen must not reset the convergence brake")
                 .isEqualTo(afterFirst);
-        assertThat(service.getGoalById("twin").getMetadata()).containsEntry("closureEdgeReopens", 2);
+        assertThat(service.goalEntity("twin").getMetadata()).containsEntry("closureEdgeReopens", 2);
         assertThat(second.injected()).containsExactly(gap);
     }
 
@@ -175,7 +175,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("twin", gap, false, "root");
         long before = service.getAllGoals().size();
 
-        CoverageReviewResult result = service.workItems().injectCoverageGaps(service.getGoalById("root"), List.of(gap));
+        CoverageReviewResult result = service.workItems().injectCoverageGaps(service.goalEntity("root"), List.of(gap));
 
         // Closure still blocks (the gap is real, work is queued) but no copy is created and no
         // brake-progress id is minted for an unchanged tree.
@@ -188,7 +188,7 @@ class GoalPlannerServiceTest {
     private GoalSimilarityService givenUpGateItem(String id, String description) {
         service.resetInitialGoal("root", "Main Goal");
         service.addSubGoal(id, description, false, "root");
-        GoalEntity g = service.getGoalById(id);
+        GoalEntity g = service.goalEntity(id);
         g.getMetadata().put(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
                 com.walpro.autobuilder.run.build.BlockerTypes.GATE_TEST);
         g.setStatus(GoalStatus.GIVEN_UP);
@@ -208,17 +208,17 @@ class GoalPlannerServiceTest {
         long before = service.getAllGoals().size();
         long brake = service.countClosureEdgeInjections();
 
-        CoverageReviewResult first = service.workItems().injectCoverageGaps(service.getGoalById("root"), List.of(now), true);
+        CoverageReviewResult first = service.workItems().injectCoverageGaps(service.goalEntity("root"), List.of(now), true);
 
         assertThat(service.getAllGoals()).as("reopened, not copied").hasSize((int) before);
-        GoalEntity g = service.getGoalById("suite");
+        GoalEntity g = service.goalEntity("suite");
         assertThat(g.getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(g.getDescription()).as("the model sees what the gate sees NOW").isEqualTo(now);
         assertThat(first.injectedIds()).containsExactly("suite");
         assertThat(service.countClosureEdgeInjections()).isEqualTo(brake + 1);
 
         g.setStatus(GoalStatus.GIVEN_UP);
-        service.workItems().injectCoverageGaps(service.getGoalById("root"), List.of(now), true);
+        service.workItems().injectCoverageGaps(service.goalEntity("root"), List.of(now), true);
         assertThat(g.getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.countClosureEdgeInjections())
                 .as("a repeat reopen does not reset the convergence brake, which still ends a run that cannot fix it")
@@ -229,7 +229,7 @@ class GoalPlannerServiceTest {
     void injectCoverageGaps_aProposalThatIsNotAGateObservationIsStillDroppedAsAParaphrase() {
         givenUpGateItem("suite", "[BUILD_FIX] Make the project's own test suite pass — Tests run: 9, Failures: 4");
 
-        CoverageReviewResult result = service.workItems().injectCoverageGaps(service.getGoalById("root"),
+        CoverageReviewResult result = service.workItems().injectCoverageGaps(service.goalEntity("root"),
                 List.of("[BUILD_FIX] Make the project's own test suite pass — Tests run: 14, Errors: 4"));
 
         assertThat(result.injected()).isEmpty();
@@ -242,7 +242,7 @@ class GoalPlannerServiceTest {
         // one attempt, because its gate-owned criterion is AUTHORED for the closure ledger.
         service.resetInitialGoal("root", "Main Goal");
         service.addSubGoal("suite", "[BUILD_FIX] Make the project's own test suite pass", false, "root");
-        GoalEntity g = service.getGoalById("suite");
+        GoalEntity g = service.goalEntity("suite");
         g.getMetadata().put("acceptanceCriteria", List.of("The project's own automated test suite passes"));
         g.getMetadata().put("criteriaBinding", java.util.Map.of("1", "AUTHORED"));
         assertThat(service.countUnmetCriteria("suite")).as("an ordinary authored criterion earns nothing").isZero();
@@ -259,7 +259,7 @@ class GoalPlannerServiceTest {
         String gap = "Provide the GET /members/{} endpoint named in the goal specification — no request mapping for it exists in the output.";
         long before = service.getAllGoals().size();
 
-        CoverageReviewResult result = service.workItems().injectCoverageGaps(service.getGoalById("root"), List.of(gap));
+        CoverageReviewResult result = service.workItems().injectCoverageGaps(service.goalEntity("root"), List.of(gap));
 
         assertThat(service.getAllGoals()).hasSize((int) before + 1);
         assertThat(result.injected()).containsExactly(gap);
@@ -494,7 +494,7 @@ class GoalPlannerServiceTest {
         // Completed but neither merged nor verified — must NOT count.
         service.addSubGoal("n", "bare completion", false, "root");
         // Statuses set last: each new goal is admitted to the journal, which restores the committed statuses.
-        for (var id : List.of("m", "v", "n")) service.getGoalById(id).setStatus(GoalStatus.COMPLETED);
+        for (var id : List.of("m", "v", "n")) service.goalEntity(id).setStatus(GoalStatus.COMPLETED);
 
         assertThat(service.countCompletedSubgoalsWithMerges()).isEqualTo(2);
     }
@@ -510,9 +510,9 @@ class GoalPlannerServiceTest {
         var residueId = service.rescopeResidueSubGoal("x", List.of("404 when book or member missing"));
 
         assertThat(residueId).isPresent();
-        GoalEntity original = service.getGoalById("x");
+        GoalEntity original = service.goalEntity("x");
         assertThat(original.getStatus()).isEqualTo(GoalStatus.SUBSUMED);
-        GoalEntity residue = service.getGoalById(residueId.get());
+        GoalEntity residue = service.goalEntity(residueId.get());
         assertThat(residue.getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(residue.getRole()).isEqualTo(GoalPlannerService.VERIFICATION_RESIDUE_ROLE);
         assertThat(residue.getParentId()).isEqualTo("root");
@@ -561,14 +561,14 @@ class GoalPlannerServiceTest {
 
         assertThat(childIds).hasSize(3);
         assertThat(service.getGoalById("x").getStatus()).isEqualTo(GoalStatus.SUBSUMED);
-        GoalEntity first = service.getGoalById(childIds.get(0));
+        GoalEntity first = service.goalEntity(childIds.get(0));
         assertThat(first.getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(first.getRole()).isEqualTo(GoalPlannerService.DIVIDED_CRITERION_ROLE);
         assertThat(first.getParentId()).isEqualTo("root");
         assertThat(first.getMetadata().get("acceptanceCriteria"))
                 .isEqualTo(List.of("404 when book or member missing"));
         for (String id : childIds) {
-            assertThat(service.getGoalById(id).getMetadata())
+            assertThat(service.goalEntity(id).getMetadata())
                     .containsEntry(GoalPlannerService.SUBGOAL_ORIGIN_KEY, GoalPlannerService.SUBGOAL_ORIGIN_REQUIRED);
         }
         assertThat(service.getCurrentSubGoal().getId()).isEqualTo(childIds.get(0));
@@ -720,7 +720,7 @@ class GoalPlannerServiceTest {
         // Trigger pruning
         service.pruneCompletedBranches();
 
-        GoalEntity root = service.getRootGoal();
+        GoalEntity root = service.rootGoalEntity();
         List<GoalEntity> remaining = root.getSubGoals();
         assertTrue(remaining.isEmpty(), "Expected all pruned goals to be removed from tree.");
         assertNull(service.getGoalById("g1"));
@@ -923,14 +923,14 @@ class GoalPlannerServiceTest {
         service.addSubGoal("dying-parent", "Old loans branch valid text", false, "root");
         service.addSubGoal("orphan", "Implement LoanService validation valid text", false, "dying-parent");
         service.addSubGoal("semantic-target", "Loan service business logic valid text", false, "root");
-        service.getGoalById("orphan").getMetadata().put("mergeCount", 1);
+        service.goalEntity("orphan").getMetadata().put("mergeCount", 1);
 
         when(adoption.findAdoptiveParent(argThat(g -> g != null && g.getId().equals("orphan")), anyList()))
-                .thenReturn(java.util.Optional.of(service.getGoalById("semantic-target")));
+                .thenReturn(java.util.Optional.of(service.goalEntity("semantic-target")));
 
         service.markGoalGivenUp("dying-parent");
 
-        GoalEntity orphan = service.getGoalById("orphan");
+        GoalEntity orphan = service.goalEntity("orphan");
         assertThat(orphan.getParentId()).isEqualTo("semantic-target");
         assertThat(orphan.getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(orphan.getMetadata().get("adoptionSource")).isEqualTo("semantic-reviewer");
@@ -945,11 +945,11 @@ class GoalPlannerServiceTest {
         service.resetInitialGoal("root", "Root");
         service.addSubGoal("dying-parent", "Old loans branch valid text", false, "root");
         service.addSubGoal("orphan", "Implement LoanService validation valid text", false, "dying-parent");
-        service.getGoalById("orphan").getMetadata().put("mergeCount", 1);
+        service.goalEntity("orphan").getMetadata().put("mergeCount", 1);
 
         service.markGoalGivenUp("dying-parent");
 
-        GoalEntity orphan = service.getGoalById("orphan");
+        GoalEntity orphan = service.goalEntity("orphan");
         assertThat(orphan.getParentId()).isEqualTo("root");
         assertThat(orphan.getMetadata().get("adoptionSource")).isEqualTo("structural-ancestor");
     }
@@ -1069,12 +1069,12 @@ class GoalPlannerServiceTest {
         assertThat(created).hasSize(2);
 
         // The first created one should be current (setFirstAsCurrent)
-        GoalEntity current = service.getCurrentSubGoal();
+        GoalEntity current = service.currentSubGoalEntity();
         assertThat(current).isNotNull();
         assertThat(created.get(0)).isEqualTo(current.getId());
 
         // Both children should exist and be ACTIVE SUBGOALs under goal-parent
-        List<GoalEntity> children = service.getSubGoals("goal-parent");
+        List<GoalEntity> children = service.subGoalEntities("goal-parent");
         assertThat(children).hasSize(2);
         assertThat(children.get(0).getDescription()).isEqualTo("First valid planned subgoal");
         assertThat(children.get(1).getDescription()).isEqualTo("Second valid planned subgoal");
@@ -1217,7 +1217,7 @@ class GoalPlannerServiceTest {
         assertThat(service.getGoalById("goal-leaf-1").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
 
         // current pointer advances to the sibling — not stuck on the given-up goal
-        GoalEntity current = service.getCurrentSubGoal();
+        GoalEntity current = service.currentSubGoalEntity();
         assertThat(current).isNotNull();
         assertThat(current.getId()).isEqualTo("goal-leaf-2");
         assertThat(current.getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -1448,7 +1448,7 @@ class GoalPlannerServiceTest {
 
         service.markGoalGivenUp("parent");
 
-        List<GoalEntity> remaining = service.getRemainingGoals();
+        List<GoalEntity> remaining = service.remainingGoalEntities();
         assertThat(remaining).extracting(GoalEntity::getId)
                 .doesNotContain("parent", "c1", "c2", "grandchild");
     }
@@ -1467,7 +1467,7 @@ class GoalPlannerServiceTest {
 
         // currentSubGoalId is null, root is GIVEN_UP — calling getCurrentSubGoal() must NOT
         // clobber root back to COMPLETED
-        GoalEntity result = service.getCurrentSubGoal();
+        GoalEntity result = service.currentSubGoalEntity();
 
         assertThat(result).isNull();
         assertThat(service.getGoalById("root").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
@@ -1482,7 +1482,7 @@ class GoalPlannerServiceTest {
         service.markGoalCompleted("s1");
         service.markGoalCompleted("root");
 
-        GoalEntity result = service.getCurrentSubGoal();
+        GoalEntity result = service.currentSubGoalEntity();
 
         assertThat(result).isNull();
         assertThat(service.getGoalById("root").getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -1504,7 +1504,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("replacement-1", "Replacement A", false, "given-up-parent");
         // currentSubGoalId is null (never set — simulates mid-cycle injection after pointer went null)
 
-        GoalEntity result = service.getCurrentSubGoal();
+        GoalEntity result = service.currentSubGoalEntity();
 
         assertThat(result).isNotNull();
         assertThat(result.getId()).isEqualTo("replacement-1");
@@ -1571,7 +1571,7 @@ class GoalPlannerServiceTest {
         // currentSubGoalId is null (both subgoals are terminal)
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
-        GoalEntity result = service.getCurrentSubGoal();
+        GoalEntity result = service.currentSubGoalEntity();
 
         assertThat(result).isNull();
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
@@ -1591,7 +1591,7 @@ class GoalPlannerServiceTest {
 
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
-        GoalEntity result = service.getCurrentSubGoal();
+        GoalEntity result = service.currentSubGoalEntity();
 
         assertThat(result).isNull();
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -1613,10 +1613,10 @@ class GoalPlannerServiceTest {
         service.markGoalGivenUp("sg1");
 
         // Manually revert old-child to ACTIVE and stamp a prior planningRunId to simulate a stale orphan
-        service.getGoalById("old-child").setStatus(GoalStatus.ACTIVE);
-        service.getGoalById("old-child").getMetadata().put("planningRunId", 0);
+        service.goalEntity("old-child").setStatus(GoalStatus.ACTIVE);
+        service.goalEntity("old-child").getMetadata().put("planningRunId", 0);
 
-        List<GoalEntity> remaining = service.getRemainingGoals();
+        List<GoalEntity> remaining = service.remainingGoalEntities();
         assertThat(remaining).extracting(GoalEntity::getId).doesNotContain("old-child");
     }
 
@@ -1631,7 +1631,7 @@ class GoalPlannerServiceTest {
         // T1-CP: inject fresh replacement directly under the GIVEN_UP subgoal
         service.addSubGoal("fresh-replacement", "Fresh replacement subgoal with valid description", true, "sg1");
 
-        List<GoalEntity> remaining = service.getRemainingGoals();
+        List<GoalEntity> remaining = service.remainingGoalEntities();
         assertThat(remaining).extracting(GoalEntity::getId).contains("fresh-replacement");
     }
 
@@ -1672,7 +1672,7 @@ class GoalPlannerServiceTest {
         // Each invocation must advance the counter by 1 and mirror the new value onto the root
         // goal's metadata so that future starts can resume from the correct run-id.
         service.resetInitialGoal("root", "Root");
-        int before = (int) service.getRootGoal().getMetadata().getOrDefault("planningRunId", 0);
+        int before = (int) service.rootGoalEntity().getMetadata().getOrDefault("planningRunId", 0);
 
         int first = service.beginPlanningRun();
         int second = service.beginPlanningRun();
@@ -1804,7 +1804,7 @@ class GoalPlannerServiceTest {
                 .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "test-stale-replan", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.2)));
         service.setCurrentCycleContext(ctxWithReplan);
 
-        GoalEntity result = service.getCurrentSubGoal();
+        GoalEntity result = service.currentSubGoalEntity();
 
         assertThat(result).isNull();
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -2007,7 +2007,7 @@ class GoalPlannerServiceTest {
 
         service.triggerManualCoverageReview();
 
-        GoalEntity injected = service.getSubGoals("root").stream()
+        GoalEntity injected = service.subGoalEntities("root").stream()
                 .filter(g -> g.getDescription().contains("POST /books"))
                 .findFirst().orElseThrow();
         assertThat(injected.getMetadata().get("planningRunId")).isEqualTo(0);
@@ -2093,7 +2093,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("parent", "Parent subgoal valid description", false, "root");
         service.addSubGoal("child", "Child subgoal valid description", false, "parent");
         // Bypass the guard by manipulating the entity directly (simulates a regression).
-        service.getGoalById("parent").setStatus(GoalStatus.COMPLETED);
+        service.goalEntity("parent").setStatus(GoalStatus.COMPLETED);
 
         int violations = service.assertGoalTreeIntegrity();
 
@@ -2119,7 +2119,7 @@ class GoalPlannerServiceTest {
     void addSubGoal_plannerRole_doesNotTagSpawnedBy() {
         service.resetInitialGoal("root", "Root");
         service.addSubGoal("p1", "Planner child valid description", false, "root", "planner", null);
-        GoalEntity goal = service.getGoalById("p1");
+        GoalEntity goal = service.goalEntity("p1");
         assertThat(goal.getMetadata().containsKey("spawnedBy")).isFalse();
     }
 
@@ -2348,7 +2348,7 @@ class GoalPlannerServiceTest {
 
         service.markGoalGivenUp("mid");
 
-        GoalEntity leaf = service.getGoalById("leaf");
+        GoalEntity leaf = service.goalEntity("leaf");
         assertThat(leaf.getStatus()).isEqualTo(GoalStatus.ACTIVE);
         // Grandparent of "leaf" is "root" (since its parent "mid" was given up).
         assertThat(leaf.getParentId()).isEqualTo("root");
@@ -2366,7 +2366,7 @@ class GoalPlannerServiceTest {
 
         service.markGoalGivenUp("mid");
 
-        List<GoalEntity> remaining = service.getRemainingGoals();
+        List<GoalEntity> remaining = service.remainingGoalEntities();
         assertThat(remaining).extracting(GoalEntity::getId).contains("leaf");
     }
 
@@ -2381,7 +2381,7 @@ class GoalPlannerServiceTest {
         service.incrementGoalMergeCount("leaf");
         service.transitionGoal("gp", GoalStatus.GIVEN_UP, null); // cascade gives up mid; leaf protected and adopted
 
-        GoalEntity leaf = service.getGoalById("leaf");
+        GoalEntity leaf = service.goalEntity("leaf");
         assertThat(leaf.getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(leaf.getParentId()).isEqualTo("root");
     }
@@ -2398,7 +2398,7 @@ class GoalPlannerServiceTest {
 
         service.transitionGoal("sub", GoalStatus.COMPLETED, "rationale");
 
-        GoalEntity sub = service.getGoalById("sub");
+        GoalEntity sub = service.goalEntity("sub");
         assertThat(sub.getStatus()).isEqualTo(GoalStatus.COMPLETED);
         var passStatus = service.getCriteriaPassStatus(sub);
         assertThat(passStatus).containsEntry(1, true).containsEntry(2, true).containsEntry(3, true);
@@ -2414,7 +2414,7 @@ class GoalPlannerServiceTest {
 
         service.transitionGoal("sub", GoalStatus.GIVEN_UP, "exhausted");
 
-        GoalEntity sub = service.getGoalById("sub");
+        GoalEntity sub = service.goalEntity("sub");
         assertThat(sub.getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
         var passStatus = service.getCriteriaPassStatus(sub);
         assertThat(passStatus).containsEntry(1, true).containsEntry(2, false);
@@ -2429,12 +2429,12 @@ class GoalPlannerServiceTest {
 
         service.transitionGoal("sub", GoalStatus.SUBSUMED, "replaced");
 
-        GoalEntity sub = service.getGoalById("sub");
+        GoalEntity sub = service.goalEntity("sub");
         assertThat(sub.getStatus()).isEqualTo(GoalStatus.SUBSUMED);
         // Criteria are untouched — supersession does not claim the original work was done.
         assertThat(service.getCriteriaPassStatus(sub)).isEmpty();
         // No cascade — the child stays ACTIVE (the replacement work owns the obligation).
-        GoalEntity child = service.getGoalById("child");
+        GoalEntity child = service.goalEntity("child");
         assertThat(child.getStatus()).isEqualTo(GoalStatus.ACTIVE);
     }
 
@@ -2445,7 +2445,7 @@ class GoalPlannerServiceTest {
 
         service.transitionGoal("sub", GoalStatus.SUBSUMED, "build cleared");
 
-        GoalEntity sub = service.getGoalById("sub");
+        GoalEntity sub = service.goalEntity("sub");
         assertThat(sub.getStatus()).isEqualTo(GoalStatus.SUBSUMED);
         assertThat(sub.getResolution()).isEqualTo("build cleared");
     }
@@ -2461,9 +2461,9 @@ class GoalPlannerServiceTest {
         service.transitionGoal("covered", GoalStatus.SUBSUMED, "build cleared",
                 SubsumptionReason.COVERED);
 
-        assertThat(service.getGoalById("replaced").getMetadata())
+        assertThat(service.goalEntity("replaced").getMetadata())
                 .containsEntry(SubsumptionReason.METADATA_KEY, "REPLACED");
-        assertThat(service.getGoalById("covered").getMetadata())
+        assertThat(service.goalEntity("covered").getMetadata())
                 .containsEntry(SubsumptionReason.METADATA_KEY, "COVERED");
     }
 
@@ -2596,7 +2596,7 @@ class GoalPlannerServiceTest {
         service.transitionGoal("post-loans", GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
 
-        GoalEntity g = service.getGoalById("post-loans");
+        GoalEntity g = service.goalEntity("post-loans");
         assertThat(g.getStatus()).isEqualTo(GoalStatus.COMPLETED);
         assertThat(service.allCriteriaDefinedAndBanked("post-loans")).isTrue();
     }

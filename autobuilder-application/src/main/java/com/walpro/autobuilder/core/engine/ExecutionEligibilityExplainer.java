@@ -7,7 +7,7 @@ import java.util.Objects;
 import com.walpro.autobuilder.core.build.BuildBlockGate;
 import com.walpro.autobuilder.run.DeliberationMode;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalKindClassifier;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.RequiredArgsConstructor;
@@ -73,7 +73,7 @@ public class ExecutionEligibilityExplainer {
                 }
 
                 boolean hasSubGoal = ctx.currentSubGoalId() != null && !ctx.currentSubGoalId().isBlank();
-                GoalEntity currentSubGoalEntity = goalPlannerService.getCurrentSubGoal();
+                GoalView currentSubGoalEntity = goalPlannerService.getCurrentSubGoal();
                 boolean hasCurrentSubGoalEntity = false;
                 if (hasSubGoal && currentSubGoalEntity != null) {
                     hasCurrentSubGoalEntity = currentSubGoalEntity.getId().equals(ctx.currentSubGoalId());
@@ -259,7 +259,7 @@ public class ExecutionEligibilityExplainer {
         // only when "we are sitting on the root"
         if (!goalId.equals(subGoalId)) return false;
 
-        GoalEntity root = goalPlannerService.getRootGoal();
+        GoalView root = goalPlannerService.getRootGoal();
         if (root == null) return false;
 
         Object plannedOnce = root.getMetadata() != null ? root.getMetadata().get("plannedOnce") : null;

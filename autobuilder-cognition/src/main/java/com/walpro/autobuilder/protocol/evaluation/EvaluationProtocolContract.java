@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 
 import com.walpro.autobuilder.run.analysis.DiffSummarizer;
 import com.walpro.autobuilder.run.CycleContextData;
@@ -684,11 +684,11 @@ public class EvaluationProtocolContract {
 
         if (rationale == null && parentId == null) return null;
 
-        List<GoalEntity> completedSiblings = input.completedGoals() == null ? List.of()
+        List<? extends GoalView> completedSiblings = input.completedGoals() == null ? List.of()
                 : input.completedGoals().stream()
                         .filter(g -> parentId != null && parentId.equals(g.getParentId()))
                         .toList();
-        List<GoalEntity> upcomingSiblings = input.remainingGoals() == null ? List.of()
+        List<? extends GoalView> upcomingSiblings = input.remainingGoals() == null ? List.of()
                 : input.remainingGoals().stream()
                         .filter(g -> parentId != null && parentId.equals(g.getParentId())
                                 && !g.getId().equals(currentId))
@@ -702,13 +702,13 @@ public class EvaluationProtocolContract {
         }
         if (!completedSiblings.isEmpty()) {
             sb.append("Completed sibling subgoals (already implemented):\n");
-            for (GoalEntity g : completedSiblings) {
+            for (GoalView g : completedSiblings) {
                 sb.append("  - ").append(g.getDescription()).append("\n");
             }
         }
         if (!upcomingSiblings.isEmpty()) {
             sb.append("Upcoming sibling subgoals (not yet implemented):\n");
-            for (GoalEntity g : upcomingSiblings) {
+            for (GoalView g : upcomingSiblings) {
                 sb.append("  - ").append(g.getDescription()).append("\n");
             }
         }

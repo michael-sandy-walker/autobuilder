@@ -1,5 +1,8 @@
 package com.walpro.autobuilder.core.merge;
 
+import com.walpro.autobuilder.run.goal.GoalView;
+import com.walpro.autobuilder.goal.GoalEntities;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -122,7 +125,7 @@ class CapabilityImportServiceTest {
         goals = PlannerJournals.planner(files, mock(GoalGraphService.class), mock(GoalPlannerConfigProperties.class));
         goals.init();
         goals.addInitialGoal("root", "Keep a ledger.");
-        goals.getRootGoal().setStatus(GoalStatus.COMPLETED);
+        GoalEntities.root(goals).setStatus(GoalStatus.COMPLETED);
         TestRunGate gate = mock(TestRunGate.class);
         when(gate.runOnTree(anyString(), anyBoolean())).thenReturn(Optional.empty());
         when(gate.freshReport()).thenReturn(Optional.empty());
@@ -344,7 +347,7 @@ class CapabilityImportServiceTest {
         inputs.keep(r.inputId(), "operator");
 
         assertThat(r.placed()).isEmpty();
-        GoalEntity landed = goals.getAllGoals().stream().filter(g -> g.getMetadata() != null
+        GoalView landed = goals.getAllGoals().stream().filter(g -> g.getMetadata() != null
                 && r.inputId().equals(g.getMetadata().get("inputId"))).findFirst().orElseThrow();
         assertThat(landed.getDescription()).contains("Typed refusals, as an idea only");
         assertThat(base.resolve("meta/inputs/" + r.inputId() + "/reference")).doesNotExist();
@@ -360,7 +363,7 @@ class CapabilityImportServiceTest {
         assertThat(consultation.offerBlock()).as("pending: nothing works under it yet").isNull();
 
         inputs.keep(r.inputId(), "operator");
-        GoalEntity landed = goals.getCurrentSubGoal();
+        GoalView landed = goals.getCurrentSubGoal();
         assertThat(landed.getMetadata().get("inputId")).isEqualTo(r.inputId());
         goals.addSubGoal("sub-1", "Make the ledger's refusals typed", true, landed.getId(), "planner", null);
         assertThat(goals.getCurrentSubGoal().getId()).isEqualTo("sub-1");

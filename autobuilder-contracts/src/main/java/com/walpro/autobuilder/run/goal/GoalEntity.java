@@ -17,7 +17,7 @@ import lombok.Setter;
 @Getter
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class GoalEntity {
+public class GoalEntity implements GoalView {
 
     private String id;
     private String description;
@@ -62,6 +62,7 @@ public class GoalEntity {
     }
     
     @JsonIgnore
+    @Override
     public int getMergeCount() {
         Object val = metadata != null ? metadata.get("mergeCount") : null;
         return val instanceof Number n ? n.intValue() : 0;

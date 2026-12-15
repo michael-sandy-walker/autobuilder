@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.goal.AbandonedGoalCluster;
 
 /**
@@ -41,7 +41,7 @@ public final class RelatedAbandonedWorkBlock {
 
         for (int i = 0; i < clusters.size(); i++) {
             AbandonedGoalCluster cluster = clusters.get(i);
-            GoalEntity root = cluster.root();
+            GoalView root = cluster.root();
             sb.append("\n[Cluster ").append(i + 1).append("] ");
             sb.append(root.getId()).append(" — ").append(root.getDescription());
             sb.append("\n  GIVEN_UP");
@@ -52,18 +52,18 @@ public final class RelatedAbandonedWorkBlock {
             }
             sb.append("\n");
 
-            List<GoalEntity> active = cluster.activeDescendants();
+            List<? extends GoalView> active = cluster.activeDescendants();
             if (active != null && !active.isEmpty()) {
                 sb.append("  Live islands (still ACTIVE within cluster):\n");
-                for (GoalEntity g : active) {
+                for (GoalView g : active) {
                     sb.append("    - ").append(g.getId()).append(": ").append(g.getDescription()).append("\n");
                 }
             }
 
-            List<GoalEntity> mergeBearing = cluster.mergeBearingDescendants();
+            List<? extends GoalView> mergeBearing = cluster.mergeBearingDescendants();
             if (mergeBearing != null && !mergeBearing.isEmpty()) {
                 sb.append("  Merge-bearing descendants (have produced merges before):\n");
-                for (GoalEntity g : mergeBearing) {
+                for (GoalView g : mergeBearing) {
                     sb.append("    - ").append(g.getId())
                       .append(" [").append(g.getStatus()).append(", ")
                       .append(g.getMergeCount())

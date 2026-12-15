@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.adapter;
 
+import com.walpro.autobuilder.run.goal.GoalView;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.build.TestBuildToolRegistry;
 import com.walpro.autobuilder.platform.RunIdentityService;
@@ -17,7 +19,7 @@ public final class JournaledPublisherFixture {
     private final ProjectKernel kernel;
     public final KernelArtifactPublisher publisher;
 
-    public JournaledPublisherFixture(FileService files, GoalEntity root) throws IOException {
+    public JournaledPublisherFixture(FileService files, GoalView root) throws IOException {
         var roles = TestBuildToolRegistry.classifier();
         kernel = new ProjectKernel(files, roles, new RunIdentityService(files, new ObjectMapper()),
                 new ProjectKernelStorage(files.getRootDir()));

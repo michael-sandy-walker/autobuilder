@@ -61,7 +61,7 @@ final class ClosureClaims {
      */
     void injectClaimRefutationRepair(String goalId, ClaimRefutation refutation) {
         if (goalId == null || refutation == null || !refutation.isAttributed()) return;
-        GoalEntity root = planner.getRootGoal();
+        GoalEntity root = planner.rootGoalEntity();
         if (root == null) return;
 
         // T4-CU 2026-09-20: a repair item that is ITSELF refused must not clone itself. Its

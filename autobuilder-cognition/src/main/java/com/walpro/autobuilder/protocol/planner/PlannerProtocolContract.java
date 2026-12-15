@@ -3,7 +3,7 @@ package com.walpro.autobuilder.protocol.planner;
 import com.walpro.autobuilder.run.evaluation.InterpretationResult;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.protocol.RequirementPhrasingNormalizer;
 import com.walpro.autobuilder.protocol.abandoned.RelatedAbandonedWorkBlock;
 import com.walpro.autobuilder.protocol.build.BuildResultPromptBlock;
@@ -647,29 +647,29 @@ Data must never be written to disk.
         return "--- PROJECT STRUCTURE ---\n" + content;
     }
 
-    private static String formatGoalInfoList(List<GoalEntity> goalEntities) {
+    private static String formatGoalInfoList(List<? extends GoalView> goalEntities) {
         if (goalEntities == null || goalEntities.isEmpty()) return "(none)";
 
-        Set<String> ids = goalEntities.stream().map(GoalEntity::getId).collect(Collectors.toSet());
+        Set<String> ids = goalEntities.stream().map(GoalView::getId).collect(Collectors.toSet());
 
-        Map<String, List<GoalEntity>> childrenByParent = goalEntities.stream()
+        Map<String, List<GoalView>> childrenByParent = goalEntities.stream()
                 .filter(g -> g.getParentId() != null && ids.contains(g.getParentId()))
-                .collect(Collectors.groupingBy(GoalEntity::getParentId));
+                .collect(Collectors.groupingBy(GoalView::getParentId));
 
-        List<GoalEntity> roots = goalEntities.stream()
+        List<? extends GoalView> roots = goalEntities.stream()
                 .filter(g -> g.getParentId() == null || !ids.contains(g.getParentId()))
                 .toList();
 
         StringBuilder sb = new StringBuilder();
-        for (GoalEntity root : roots) {
+        for (GoalView root : roots) {
             appendGoalTree(sb, root, childrenByParent, 0);
         }
         return sb.toString().stripTrailing();
     }
 
-    private static void appendGoalTree(StringBuilder sb, GoalEntity goal,
-            Map<String, List<GoalEntity>> childrenByParent, int depth) {
-        List<GoalEntity> children = childrenByParent.getOrDefault(goal.getId(), List.of());
+    private static void appendGoalTree(StringBuilder sb, GoalView goal,
+            Map<String, List<GoalView>> childrenByParent, int depth) {
+        List<GoalView> children = childrenByParent.getOrDefault(goal.getId(), List.of());
         sb.append("    ".repeat(depth))
           .append("- ").append(goal.getId()).append(": ");
         // T2-CU: surface the [BUILD_FIX] tag inline so the planner can identify which subgoal
@@ -691,19 +691,19 @@ Data must never be written to disk.
               .append(children.size() == 1 ? "" : "s").append(" — remove children before removing this]");
         }
         sb.append("\n");
-        for (GoalEntity child : children) {
+        for (GoalView child : children) {
             appendGoalTree(sb, child, childrenByParent, depth + 1);
         }
     }
 
-    private static boolean isBuildFix(GoalEntity goal) {
+    private static boolean isBuildFix(GoalView goal) {
         if (goal == null || goal.getMetadata() == null) return false;
         return com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX
                 .equals(goal.getMetadata().get(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY));
     }
 
     @SuppressWarnings("unchecked")
-    private static String formatDescriptionList(List<GoalEntity> goalEntities) {
+    private static String formatDescriptionList(List<? extends GoalView> goalEntities) {
         if (goalEntities == null || goalEntities.isEmpty()) return "(none)";
         return String.join("\n", goalEntities.stream()
                 .map(g -> {

@@ -24,7 +24,7 @@ import com.walpro.autobuilder.core.init.StartModeService;
 import com.walpro.autobuilder.core.init.SystemResetConfig;
 import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
 import com.walpro.autobuilder.goal.CoverageReviewResult;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.model.GoalProgressState;
@@ -1106,7 +1106,7 @@ public class AutobuilderService implements CheckpointableState {
      * set after the start.
      */
     private void openProjectJournal() {
-        GoalEntity root = goalPlannerService.getRootGoal();
+        GoalView root = goalPlannerService.getRootGoal();
         String specification = goalPlannerService.specification();
         if (root == null || specification == null || specification.isBlank()) return;
         try {
@@ -1431,7 +1431,7 @@ public class AutobuilderService implements CheckpointableState {
                     // T1-DJ: defensive regression check — deriveCycleResult should have returned
                     // GOAL_FULFILLED for a COMPLETED root; reaching here with COMPLETED status
                     // means the guard was bypassed.
-                    GoalEntity rootGoal = goalPlannerService.getRootGoal();
+                    GoalView rootGoal = goalPlannerService.getRootGoal();
                     if (rootGoal != null && rootGoal.getStatus() == GoalStatus.COMPLETED) {
                         log.warn("T1-DJ: GOAL_EXHAUSTED handler reached with COMPLETED root (goalId={}) — " +
                                 "deriveCycleResult should have returned GOAL_FULFILLED. Possible regression.", rootGoalId);

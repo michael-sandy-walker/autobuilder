@@ -15,7 +15,7 @@ import com.walpro.autobuilder.run.evolution.EvolutionOutcome;
 import com.walpro.autobuilder.run.evolution.FileMutation;
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.DerivedFacts;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.protocol.build.BuildResultPromptBlock;
 import com.walpro.autobuilder.protocol.build.RolledBackPromptBlock;
@@ -736,7 +736,7 @@ public class EvolutionProtocolContract {
                 + " and no #NoDiff line";
     }
 
-    private static String formatGoalList(List<? extends GoalEntity> goals) {
+    private static String formatGoalList(List<? extends GoalView> goals) {
         if (goals == null || goals.isEmpty()) return "(none)";
         return goals.stream()
                 .map(g -> "- %s: %s".formatted(g.getId(), g.getDescription()))

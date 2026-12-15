@@ -4,7 +4,7 @@ import com.walpro.autobuilder.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.build.FileRoleClassifier;
 import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.goal.Goal;
 import com.walpro.autobuilder.kernel.domain.goal.GoalId;
@@ -57,7 +57,7 @@ public class ProjectKernel {
         return open(legacyRootGoalId, specification, null);
     }
 
-    public KernelSnapshot open(String legacyRootGoalId, String specification, List<GoalEntity> legacyGoals)
+    public KernelSnapshot open(String legacyRootGoalId, String specification, List<? extends GoalView> legacyGoals)
             throws IOException {
         var journal = journal();
         var project = KernelIdentity.projectId(identity);

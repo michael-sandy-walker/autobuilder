@@ -5,7 +5,7 @@ import com.walpro.autobuilder.platform.StateHolder;
 
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.SignalReadout;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -176,23 +176,23 @@ public class GoalStateEventPublisher {
         if (context != null && context.currentSubGoalId() != null) return context.currentSubGoalId();
         // T1-FD: peek, never getCurrentSubGoal — snapshot building must not run recovery
         // or T1-CN closure (with LLM calls) on SSE/observer threads.
-        GoalEntity cur = goalPlannerService.peekCurrentSubGoal();
+        GoalView cur = goalPlannerService.peekCurrentSubGoal();
         return cur != null ? cur.getId() : null;
     }
 
     private List<GoalStateSnapshotDto> buildFlatGoalList() {
-        GoalEntity current = goalPlannerService.peekCurrentSubGoal();
+        GoalView current = goalPlannerService.peekCurrentSubGoal();
         String currentId = current != null ? current.getId() : null;
 
-        List<GoalEntity> all = goalPlannerService.getAllGoals();
+        List<GoalView> all = goalPlannerService.getAllGoals();
         List<GoalStateSnapshotDto> out = new ArrayList<>(all.size());
-        for (GoalEntity g : all) {
+        for (GoalView g : all) {
             out.add(toSnapshot(g, currentId));
         }
         return out;
     }
 
-    private GoalStateSnapshotDto toSnapshot(GoalEntity g, String currentId) {
+    private GoalStateSnapshotDto toSnapshot(GoalView g, String currentId) {
         List<String> criteria = GoalExplorerService.asStringList(g.getMetadata().get("acceptanceCriteria"));
         Map<Integer, Boolean> passStatus = goalPlannerService.getCriteriaPassStatus(g);
         int met = 0;

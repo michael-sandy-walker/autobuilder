@@ -1,5 +1,8 @@
 package com.walpro.autobuilder.core.merge;
 
+import com.walpro.autobuilder.run.goal.GoalView;
+import com.walpro.autobuilder.goal.GoalEntities;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -80,7 +83,7 @@ class ProjectInputServiceTest {
         goals = PlannerJournals.planner(files, mock(GoalGraphService.class), mock(GoalPlannerConfigProperties.class));
         goals.init();
         goals.addInitialGoal("root", SEED);
-        goals.getRootGoal().setStatus(GoalStatus.COMPLETED);
+        GoalEntities.root(goals).setStatus(GoalStatus.COMPLETED);
 
         manifest = new AdoptionManifest(files);
         TestRunGate gate = mock(TestRunGate.class);
@@ -95,7 +98,7 @@ class ProjectInputServiceTest {
     }
 
     /** T4-EG: the goal a kept import's intent landed as. */
-    private GoalEntity intentGoal(String inputId) {
+    private GoalView intentGoal(String inputId) {
         return goals.getAllGoals().stream().filter(g -> g.getMetadata() != null && inputId.equals(g.getMetadata().get("inputId"))
                 && INTENT.equals(g.getDescription())).findFirst().orElseThrow();
     }
@@ -123,7 +126,7 @@ class ProjectInputServiceTest {
         service.keep(r.inputId(), "operator");
 
         assertThat(goals.getRootGoal().getStatus()).as("kept, a finished root reopens").isEqualTo(GoalStatus.ACTIVE);
-        GoalEntity landed = intentGoal(input.id());
+        GoalView landed = intentGoal(input.id());
         assertThat(landed.getParentId()).isEqualTo("root");
         assertThat(goals.getCurrentSubGoal().getId()).isEqualTo(landed.getId());
         assertThat(goals.getAllGoals()).as("the import's root is not copied: one tree, one root")
@@ -165,7 +168,7 @@ class ProjectInputServiceTest {
         assertThat(r.unmet()).containsExactly("Knot is final");
         assertThat(r.byModel()).isGreaterThan(0);
         service.keep(r.inputId(), "operator");
-        GoalEntity landed = intentGoal(r.inputId());
+        GoalView landed = intentGoal(r.inputId());
         // T4-EG: the import's root is not copied; what it asked goes onto the intent goal -- unmet as work, met as banked
         @SuppressWarnings("unchecked")
         List<Object> criteria = (List<Object>) landed.getMetadata().get("acceptanceCriteria");

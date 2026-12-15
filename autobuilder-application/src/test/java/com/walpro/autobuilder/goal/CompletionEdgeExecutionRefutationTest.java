@@ -133,7 +133,7 @@ class CompletionEdgeExecutionRefutationTest {
         GoalPlannerService service = serviceWith(verifier, refuting);
         service.autoCompleteRootIfSatisfied();
 
-        GoalEntity item = service.getAllGoals().stream()
+        GoalEntity item = service.allGoalEntities().stream()
                 .filter(g -> g.getStatus() == GoalStatus.ACTIVE && g.getDescription() != null
                         && g.getDescription().contains("contradicts the specification"))
                 .findFirst().orElseThrow();
@@ -210,7 +210,7 @@ class CompletionEdgeExecutionRefutationTest {
         verify(verifier, org.mockito.Mockito.times(1)).verifyCompletion(any(), any(), any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
 
-        service.getGoalById("D").getMetadata().put("acceptanceCriteria", List.of("The reader class exists", "It reads"));
+        service.goalEntity("D").getMetadata().put("acceptanceCriteria", List.of("The reader class exists", "It reads"));
         service.autoCompleteRootIfSatisfied();
 
         verify(verifier, org.mockito.Mockito.times(2)).verifyCompletion(any(), any(), any());

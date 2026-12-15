@@ -17,7 +17,7 @@ import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.core.service.FingerprintService;
 import com.walpro.autobuilder.core.service.MutationApplier;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.graph.evolution.EvolutionAttemptNode;
@@ -405,7 +405,7 @@ public class EvolutionAgent implements ExecutionAgent {
 
     private boolean isActiveBuildFixSubgoal(String subGoalId) {
         if (subGoalId == null) return false;
-        GoalEntity g = goalPlannerService.getGoalById(subGoalId);
+        GoalView g = goalPlannerService.getGoalById(subGoalId);
         if (g == null || g.getMetadata() == null) return false;
         if (g.getStatus() != GoalStatus.ACTIVE) return false;
         return BlockerTypes.BUILD_FIX.equals(g.getMetadata().get(BlockerTypes.METADATA_KEY));

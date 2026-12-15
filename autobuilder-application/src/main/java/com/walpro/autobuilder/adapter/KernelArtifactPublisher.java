@@ -5,7 +5,7 @@ import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.build.CompileProbeWorkspace;
 import com.walpro.autobuilder.build.FileRoleClassifier;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.kernel.KernelSubmissionService;
 import com.walpro.autobuilder.kernel.authority.AccessRequirement;
 import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
@@ -241,7 +241,7 @@ public final class KernelArtifactPublisher implements com.walpro.autobuilder.bui
         return false;
     }
 
-    public void initialize(GoalEntity root, String specification, List<GoalEntity> goals) throws IOException {
+    public void initialize(GoalView root, String specification, List<? extends GoalView> goals) throws IOException {
         if (root != null && specification != null && !specification.isBlank()) {
             project.open(root.getId(), specification, goals);
         }

@@ -162,7 +162,7 @@ class ClaimRefutationAttributionTest {
         service.promoteCurrentSubGoal();
 
         // T4-CU's field DoD in unit form: the refutation becomes work that names what to repair.
-        List<GoalEntity> injected = service.getAllGoals().stream()
+        List<GoalEntity> injected = service.allGoalEntities().stream()
                 .filter(g -> g.getDescription() != null && g.getDescription().startsWith("[BUILD_FIX]"))
                 .toList();
         assertThat(injected).as("a refuted closure must leave something pointing at the defect")
@@ -223,7 +223,7 @@ class ClaimRefutationAttributionTest {
 
         service.promoteCurrentSubGoal();
 
-        GoalEntity item = service.getAllGoals().stream()
+        GoalEntity item = service.allGoalEntities().stream()
                 .filter(g -> g.getDescription() != null && g.getDescription().startsWith("[BUILD_FIX]"))
                 .findFirst().orElseThrow();
         assertThat(item.getDescription())

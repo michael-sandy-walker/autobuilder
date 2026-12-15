@@ -18,11 +18,11 @@ import java.util.Map;
  * @param criteriaPassStatus         latest cumulative per-criterion pass status on the root (may be null/empty)
  */
 public record AbandonedGoalCluster(
-        GoalEntity root,
+        GoalView root,
         Instant givenUpAt,
         String resolution,
-        List<GoalEntity> activeDescendants,
-        List<GoalEntity> mergeBearingDescendants,
+        List<? extends GoalView> activeDescendants,
+        List<? extends GoalView> mergeBearingDescendants,
         List<String> mergedFiles,
         Map<Integer, Boolean> criteriaPassStatus
 ) {

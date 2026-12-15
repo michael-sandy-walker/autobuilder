@@ -5,6 +5,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalView;
 /**
  * The one reader of a goal's per-criterion binding stamp.
  *
@@ -35,7 +36,7 @@ public final class CriteriaBinding {
      * Whether the criterion at {@code oneBasedIndex} was authored by the loop beyond the
      * specification. False whenever there is no stamp to read.
      */
-    public static boolean isAuthored(GoalEntity goal, int oneBasedIndex) {
+    public static boolean isAuthored(GoalView goal, int oneBasedIndex) {
         if (goal == null || goal.getMetadata() == null) return false;
         Object raw = goal.getMetadata().get(METADATA_KEY);
         if (!(raw instanceof Map<?, ?> m)) return false;
@@ -46,7 +47,7 @@ public final class CriteriaBinding {
      * T1-GS: the 1-based indices of the goal's first {@code count} criteria that are AUTHORED -- what the cycle
      * carries so the evaluator and the fulfilment check can tell guidance from requirement. Empty without a stamp.
      */
-    public static Set<Integer> authoredIndices(GoalEntity goal, int count) {
+    public static Set<Integer> authoredIndices(GoalView goal, int count) {
         Set<Integer> out = new TreeSet<>();
         for (int i = 1; i <= count; i++) if (isAuthored(goal, i)) out.add(i);
         return out;

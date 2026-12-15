@@ -68,18 +68,4 @@ public class GoalEntity implements GoalView {
         return val instanceof Number n ? n.intValue() : 0;
     }
 
-    public void markCompleted() {
-        this.status = GoalStatus.COMPLETED;
-        this.completed = Instant.now();
-    }
-
-    public void markGivenUp() {
-        this.status = GoalStatus.GIVEN_UP;
-        this.givenUp = Instant.now();
-    }
-
-    public void setResolutionIfAbsent(String resolution) {
-        if (this.resolution == null) this.resolution = resolution;
-    }
-
 }

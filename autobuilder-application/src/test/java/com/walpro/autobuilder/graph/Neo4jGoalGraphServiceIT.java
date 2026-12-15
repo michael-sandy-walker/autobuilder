@@ -236,7 +236,8 @@ class Neo4jGoalGraphServiceIT {
         goalGraph.save(g);
 
         Instant before = Instant.now();
-        g.markGivenUp();
+        g.setStatus(GoalStatus.GIVEN_UP);
+        g.setGivenUp(Instant.now());
         Instant after = Instant.now();
         goalGraph.save(g);
 

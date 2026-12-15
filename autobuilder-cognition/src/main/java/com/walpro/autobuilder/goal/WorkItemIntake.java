@@ -393,9 +393,7 @@ final class WorkItemIntake {
     /** Reopens a given-up gate item under the gate's current observation; returns its reopen count. */
     private int reopenForGateObservation(GoalEntity g, String observation) {
         planner.recordGoalDisposition(g, GoalDisposition.REOPENED, List.of(), observation);
-        var before = GoalPlannerService.DefinitionState.of(g);
-        g.setDescription(observation);
-        planner.admitDefinitionChange(List.of(before));
+        planner.redefine(List.of(GoalCommands.Redefinition.wording(g, observation)));
         g.getMetadata().remove("criteriaPassStatus");
         g.getMetadata().remove("cumulativeStagnatingCycles");
         Object prior = g.getMetadata().get("closureEdgeReopens");

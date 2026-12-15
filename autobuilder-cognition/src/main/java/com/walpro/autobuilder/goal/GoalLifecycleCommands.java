@@ -45,7 +45,6 @@ import java.util.UUID;
 import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 
-import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.ProjectJournal;
@@ -70,11 +69,11 @@ public class GoalLifecycleCommands {
      * Publishes the definitions, parents first. A definition is resubmitted only when it or its parent link changed;
      * committed statuses are kept. Nothing happens before the project's journal exists.
      */
-    public void define(Collection<GoalEntity> goals) throws IOException {
+    public void define(Collection<? extends GoalView> goals) throws IOException {
         if (goals.isEmpty()) return;
         journal.locked(session -> {
-            var ids = goals.stream().map(GoalEntity::getId).collect(Collectors.toUnmodifiableSet());
-            var remaining = new ArrayList<>(goals);
+            var ids = goals.stream().map(GoalView::getId).collect(Collectors.toUnmodifiableSet());
+            var remaining = new ArrayList<GoalView>(goals);
             var done = new HashSet<String>();
             var current = session.kernel().snapshot();
             while (!remaining.isEmpty()) {
@@ -94,7 +93,7 @@ public class GoalLifecycleCommands {
     }
 
     /** @return the state after the definition, which is {@code current} when nothing changed */
-    private KernelSnapshot defineOne(ProjectJournal.Session session, GoalEntity legacy, KernelSnapshot current)
+    private KernelSnapshot defineOne(ProjectJournal.Session session, GoalView legacy, KernelSnapshot current)
             throws IOException {
         var goal = GoalEntityMapping.goal(session.projectId(), legacy);
         var previous = current.goals().get(goal.id());
@@ -121,7 +120,7 @@ public class GoalLifecycleCommands {
         return session.kernel().snapshot();
     }
 
-    private static List<String> declaredCriteria(GoalEntity legacy) {
+    private static List<String> declaredCriteria(GoalView legacy) {
         Object declared = legacy.getMetadata() == null ? null : legacy.getMetadata().get("acceptanceCriteria");
         if (!(declared instanceof Collection<?> values)) return List.of();
         return values.stream().filter(String.class::isInstance).map(String.class::cast)

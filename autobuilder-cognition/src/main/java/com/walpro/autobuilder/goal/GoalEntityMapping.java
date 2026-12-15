@@ -220,4 +220,14 @@ public final class GoalEntityMapping {
         return true;
     }
 
+    /**
+     * T4-DQ: puts the status a rewind restored -- the checkpoint's fold, which the journal was restored to first --
+     * onto the planner's goal; a timestamp the status no longer has is cleared.
+     */
+    static void applyRewoundStatus(GoalEntity goal, GoalStatus status) {
+        goal.setStatus(status);
+        if (status != GoalStatus.COMPLETED) goal.setCompleted(null);
+        if (status != GoalStatus.GIVEN_UP) goal.setGivenUp(null);
+    }
+
 }

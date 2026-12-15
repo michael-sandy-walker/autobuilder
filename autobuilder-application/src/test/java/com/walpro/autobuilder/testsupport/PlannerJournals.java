@@ -49,6 +49,17 @@ public final class PlannerJournals {
         return planner;
     }
 
+    /** As {@link #planner}, over the journal {@code wrap} makes of the test journal (a journal that refuses, say). */
+    public static GoalPlannerService planner(FileService files, GoalGraphService graph, GoalPlannerConfigProperties config,
+                                             java.util.function.UnaryOperator<ProjectJournal> wrap) {
+        var holder = new GoalPlannerService[1];
+        var journal = wrap.apply(new OpeningJournal(kernelFor(files), () -> holder[0]));
+        var planner = new GoalPlannerService(files, graph, config, new GoalLifecycleCommands(journal));
+        holder[0] = planner;
+        planner.setCriteriaVerificationService(allClear());
+        return planner;
+    }
+
     /** As {@link #planner}, wrapped in a Mockito spy; the journal reads the root goal from the spy. */
     public static GoalPlannerService spiedPlanner(FileService files, GoalGraphService graph,
                                                   GoalPlannerConfigProperties config) {

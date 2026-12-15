@@ -156,7 +156,7 @@ class JournalAcceptanceTest {
         assertThat(state.findGoal(stored.goalId()).orElseThrow().specification().objective())
                 .isEqualTo("New subgoal");
         assertThat(state.goals()).hasSize(3);
-        child.markCompleted();
+        child.setStatus(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
         assertDenied(adapter.record(candidate, fixture.report()), RejectionCode.GOAL_NOT_ACTIVE);
         assertThat(fixture.kernel().open("root", "Objective").revision()).isEqualTo(state.revision());
     }

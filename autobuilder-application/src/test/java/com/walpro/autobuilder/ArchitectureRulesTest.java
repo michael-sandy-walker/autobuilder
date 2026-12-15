@@ -116,6 +116,19 @@ class ArchitectureRulesTest {
     }
 
     @Test
+    void aGoalsWordingAndStatusChangeOnlyThroughGoalCommands() {
+        assertThat(violations(List.of(goalDefinitionWriterRule()), production)).isEmpty();
+    }
+
+    @Test
+    void aStatusSetOutsideGoalCommandsIsCaught() {
+        var fixture = new ClassFileImporter().importClasses(
+                com.walpro.autobuilder.controller.GoalChangedOutsideThePlanner.class);
+        assertThat(violations(List.of(goalDefinitionWriterRule()), fixture)).singleElement().asString()
+                .contains("GoalChangedOutsideThePlanner").contains("setStatus");
+    }
+
+    @Test
     void everyPackageHasALayer() {
         var placed = LAYERS.stream().flatMap(List::stream).toList();
         var unplaced = production.stream()
@@ -191,6 +204,26 @@ class ArchitectureRulesTest {
                         "a member of GoalEntity",
                         call -> call.getTargetOwner().getName().equals(ROOT + ".run.goal.GoalEntity")))
                 .as("goals change only in the goal package");
+    }
+
+    /**
+     * T4-MD step 2: a goal's wording and status are set only by {@code GoalCommands}, after the journal admitted the
+     * change, and by {@code GoalEntityMapping}, which puts committed state onto the planner's goal. The graph store
+     * sets them when it loads a goal (step 6 makes the tree a projection).
+     */
+    static final java.util.Set<String> GOAL_DEFINITION_SETTERS = java.util.Set.of(
+            "setDescription", "setStatus", "setCompleted", "setGivenUp", "setResolution");
+
+    static ArchRule goalDefinitionWriterRule() {
+        return noClasses().that().doNotHaveFullyQualifiedName(ROOT + ".goal.GoalCommands")
+                .and().doNotHaveFullyQualifiedName(ROOT + ".goal.GoalCommands$Redefinition")
+                .and().doNotHaveFullyQualifiedName(ROOT + ".goal.GoalEntityMapping")
+                .and().doNotHaveFullyQualifiedName(GOAL_GRAPH_STORE)
+                .should().callCodeUnitWhere(com.tngtech.archunit.base.DescribedPredicate.describe(
+                        "a wording or status setter of GoalEntity",
+                        call -> call.getTargetOwner().getName().equals(ROOT + ".run.goal.GoalEntity")
+                                && GOAL_DEFINITION_SETTERS.contains(call.getName())))
+                .as("a goal's wording and status change only through GoalCommands");
     }
 
     static ArchRule capabilityApiRule() {

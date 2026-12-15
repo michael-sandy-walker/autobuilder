@@ -5,16 +5,12 @@ import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.body.TypeDeclaration;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.run.goal.GoalKind;
-import com.walpro.autobuilder.run.goal.GoalStatus;
-import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.run.goal.GoalView;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
-import java.time.Instant;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -397,30 +393,12 @@ public class SymbolGroundingService implements com.walpro.autobuilder.port.Proje
                     out = new ArrayList<>(in.size());
                     for (int j = 0; j < idx; j++) out.add(in.get(j));
                 }
-                out.add(new RegroundedGoal(g, refreshed));
+                out.add(GoalView.withDescription(g, refreshed));
             } else if (out != null) {
                 out.add(g);
             }
         }
         return out == null ? in : out;
-    }
-
-    /** A goal as rendered with a re-grounded description; everything else reads through to the goal. */
-    private record RegroundedGoal(GoalView goal, String description) implements GoalView {
-        @Override public String getDescription() { return description; }
-        @Override public String getId() { return goal.getId(); }
-        @Override public String getRole() { return goal.getRole(); }
-        @Override public GoalType getType() { return goal.getType(); }
-        @Override public String getParentId() { return goal.getParentId(); }
-        @Override public GoalStatus getStatus() { return goal.getStatus(); }
-        @Override public Instant getCreated() { return goal.getCreated(); }
-        @Override public Instant getCompleted() { return goal.getCompleted(); }
-        @Override public Instant getGivenUp() { return goal.getGivenUp(); }
-        @Override public String getResolution() { return goal.getResolution(); }
-        @Override public GoalKind getKind() { return goal.getKind(); }
-        @Override public Map<String, ?> getMetadata() { return goal.getMetadata(); }
-        @Override public List<? extends GoalView> getSubGoals() { return goal.getSubGoals(); }
-        @Override public int getMergeCount() { return goal.getMergeCount(); }
     }
 
     private static String normalisePath(String rel) {

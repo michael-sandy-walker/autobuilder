@@ -712,7 +712,7 @@ because each input can take minutes), `GET /home/run/conflicts`, `POST /home/run
 `POST /home/integrate/release`, `POST /home/stop` (the run's own `user-pause`, sent in the background), `POST /home/start`, `POST /home/return` (closes a run whose loop has ended; the launcher reports
 such a run as `ENDED`, from `AutobuilderService.haltReason`, and never closes it on its own).
 
-Pages under `src/main/resources/static`: `home.html` (the home screen, served by the home context), `start.html` (choosing a start mode and a target), `goals.html` (the goal
+Pages under `autobuilder-application/src/main/resources/static`: `home.html` (the home screen, served by the home context), `start.html` (choosing a start mode and a target), `goals.html` (the goal
 tree, live, narrated), `graph.html` and `graph-explorer.html` (the graph). Swagger UI: `/swagger-ui/index.html`.
 
 ---
@@ -738,7 +738,7 @@ Every configuration key the code reads, with its default and the class reading i
 - **Unit tests** use JUnit 5, Mockito and AssertJ without a Spring context; tests that need Neo4j use
   Testcontainers. `mvn test` runs the suite; `-Dtest=Class#method` one test. Tests that start real processes (a
   debugger trace, for example) run only with their switch (`-Dexecution.trace.live=true`). The suite also runs the
-  Python tests of `scripts/` and `observatory/` (`python3 -m unittest discover`, from `src/test/java/com/walpro/autobuilder/tooling/PythonTestsTest.java`), with
+  Python tests of `scripts/` and `observatory/` (`python3 -m unittest discover`, from `autobuilder-kernel/src/test/java/com/walpro/autobuilder/tooling/PythonTestsTest.java`), with
   `AUTOBUILDER_SUITE=1` so that a test reading the live memory index skips; those run by hand.
 - **Toy cases** are versioned targets under `data/<name>/bootstrap/` (`scripts/toycase_version.py`), each with a
   yardstick script that scores a run's artifact against its specification without trusting the loop's own

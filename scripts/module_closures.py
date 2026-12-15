@@ -21,16 +21,19 @@ import re
 import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-MAIN, TEST, PREFIX = os.path.join(ROOT, 'src/main/java'), os.path.join(ROOT, 'src/test/java'), 'com.walpro.autobuilder.'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from source_roots import main_roots, test_roots
+PREFIX = 'com.walpro.autobuilder.'
 
 
 def load():
     cls = {}
-    for d, _, fs in os.walk(MAIN):
-        for f in fs:
-            if f.endswith('.java'):
-                p = os.path.join(d, f)
-                cls[os.path.relpath(p, MAIN)[:-5].replace(os.sep, '.')] = open(p, errors='replace').read()
+    for main in main_roots():
+        for d, _, fs in os.walk(main):
+            for f in fs:
+                if f.endswith('.java'):
+                    p = os.path.join(d, f)
+                    cls[os.path.relpath(p, main)[:-5].replace(os.sep, '.')] = open(p, errors='replace').read()
     return cls
 
 
@@ -105,8 +108,9 @@ def main(argv):
                 print(f'{fq[len(PREFIX):]:60} closure {n:4} classes {lines:6} lines  spring {spring:3}  outside {ext}')
     elif argv[0] == 'candidates':
         tests = []
-        for d, _, fs in os.walk(TEST):
-            tests += [open(os.path.join(d, f), errors='replace').read() for f in fs if f.endswith('.java')]
+        for test in test_roots():
+            for d, _, fs in os.walk(test):
+                tests += [open(os.path.join(d, f), errors='replace').read() for f in fs if f.endswith('.java')]
         alltests = '\n'.join(tests)
         for fq in sorted(cls):
             n, lines, spring, ext = describe(cls, deps, fq)

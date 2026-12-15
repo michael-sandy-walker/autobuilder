@@ -1,9 +1,20 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.walpro</groupId>
-  <artifactId>autobuilder</artifactId>
+  <artifactId>autobuilder-parent</artifactId>
   <version>1.0.1-SNAPSHOT</version>
-  
+  <packaging>pom</packaging>
+
+    <!-- T4-MN: five modules, each a contiguous slice of the layers; a module may depend only on those below it
+         (docs/architecture/T4-MN.md). The application module builds the jar into this directory's target/. -->
+    <modules>
+        <module>autobuilder-kernel</module>
+        <module>autobuilder-contracts</module>
+        <module>autobuilder-infrastructure</module>
+        <module>autobuilder-cognition</module>
+        <module>autobuilder-application</module>
+    </modules>
+
     <properties>
         <java.version>21</java.version>
         <spring.boot.version>3.3.0</spring.boot.version>
@@ -13,76 +24,7 @@
     </properties>
 
     <dependencies>
-        <!-- Spring Boot Starters -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-jpa</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-neo4j</artifactId>
-        </dependency>
-        
-        <!-- Lombok -->
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <optional>true</optional>
-        </dependency>
-
-        <!-- MapStruct -->
-        <dependency>
-            <groupId>org.mapstruct</groupId>
-            <artifactId>mapstruct</artifactId>
-            <version>${mapstruct.version}</version>
-        </dependency>
-        
-        <dependency>
-            <groupId>org.springdoc</groupId>
-            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-            <version>2.3.0</version>
-        </dependency>
-
-        <!-- Database (development) -->
-        <dependency>
-            <groupId>com.h2database</groupId>
-            <artifactId>h2</artifactId>
-            <scope>runtime</scope>
-        </dependency>
-        
-
-		<!-- Tar extraction for the bundled Piper runtime (tar.gz) in TtsService. -->
-		<dependency>
-		    <groupId>org.apache.commons</groupId>
-		    <artifactId>commons-compress</artifactId>
-		    <version>1.26.1</version>
-		</dependency>
-
-        <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
-        </dependency>
-        
-        <dependency>
-            <groupId>com.github.mpkorstanje</groupId>
-            <artifactId>simmetrics-core</artifactId>
-            <version>4.1.1</version>
-        </dependency>
-        
-        <dependency>
-            <groupId>com.github.javaparser</groupId>
-            <artifactId>javaparser-symbol-solver-core</artifactId>
-            <version>3.26.4</version>
-        </dependency>
-
-
-        <!-- Testing dependencies -->
+        <!-- Test dependencies, every module -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -99,18 +41,11 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>io.github.classgraph</groupId>
-            <artifactId>classgraph</artifactId>
-            <version>4.8.171</version>
-        </dependency>
-
-        <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers</artifactId>
             <version>${testcontainers.version}</version>
             <scope>test</scope>
         </dependency>
-
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-neo4j</artifactId>
@@ -123,7 +58,6 @@
             <version>${testcontainers.version}</version>
             <scope>test</scope>
         </dependency>
-
     </dependencies>
 
     <dependencyManagement>
@@ -147,21 +81,13 @@
     </dependencyManagement>
 
     <build>
+        <testResources>
+            <!-- T4-MN: one shared test resource directory at the repository root -->
+            <testResource>
+                <directory>${project.basedir}/../src/test/resources</directory>
+            </testResource>
+        </testResources>
         <plugins>
-            <!-- Spring Boot Maven Plugin -->
-            <plugin>
-              <groupId>org.springframework.boot</groupId>
-              <artifactId>spring-boot-maven-plugin</artifactId>
-              <version>3.3.0</version>
-              <executions>
-                <execution>
-                  <goals>
-                    <goal>repackage</goal> <!-- this creates the fat jar -->
-                  </goals>
-                </execution>
-              </executions>
-            </plugin>
-
             <!-- Compiler plugin for Java 21 and annotation processing -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -194,31 +120,16 @@
             </plugin>
 
             <plugin>
-                <groupId>de.elnarion.maven</groupId>
-                <artifactId>plantuml-generator-maven-plugin</artifactId>
-                <version>3.0.1</version>
-                <configuration>
-                    <!-- Only scan project packages -->
-                    <scanPackages>
-                        <scanPackage>com.walpro.autobuilder</scanPackage>
-                    </scanPackages>
-
-                    <!-- Where + how to output -->
-                    <outputDirectory>${project.build.directory}/plantuml</outputDirectory>
-                    <outputFilename>autobuilder-class-diagram.puml</outputFilename>
-
-                    <!-- Optional but useful tweaks -->
-                    <useShortClassNames>true</useShortClassNames>
-                    <hideFields>true</hideFields>          <!-- keeps diagram readable -->
-                    <hideMethods>false</hideMethods>
-                </configuration>
-            </plugin>
-
-            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.5</version>
                 <configuration>
+                    <!-- T4-MN: tests run from the repository root and report into its target/, as before the module split
+                         (scripts, the Observatory and relative fixture paths read them there). -->
+                    <workingDirectory>${project.basedir}/..</workingDirectory>
+                    <!-- -Dtest=X from the root: modules without X pass instead of failing -->
+                    <failIfNoSpecifiedTests>false</failIfNoSpecifiedTests>
+                    <reportsDirectory>${project.basedir}/../target/surefire-reports</reportsDirectory>
                     <!-- T5-BK: surefire's defaults omit *IT, which hid six classes. mvn test
                          already needs Docker (Neo4jGraphDbBehaviorTest), so *IT adds no new
                          requirement; one command runs every test file in src/test. -->

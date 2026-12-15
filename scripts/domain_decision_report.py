@@ -22,7 +22,9 @@ import re
 import sys
 from pathlib import Path
 
-SRC = Path("src/main/java/com/walpro/autobuilder")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from source_roots import main_roots
+ROOTS = [Path(r) for r in main_roots()]
 
 # The seam as T4-DD names it: requirement extraction, surface discovery, probe
 # synthesis, execution+observation, structural risk facts.
@@ -110,8 +112,8 @@ def is_seam(rel):
 def main(argv):
     show = "--list" in argv
     core, seam = [], []
-    for path in sorted(SRC.rglob("*.java")):
-        rel = str(path.relative_to(SRC.parent.parent.parent.parent.parent))
+    for path in sorted(p for r in ROOTS for p in (r / "com/walpro/autobuilder").rglob("*.java")):
+        rel = str(path.relative_to(Path(__file__).resolve().parent.parent))
         code = strip_noise(path.read_text(encoding="utf-8", errors="replace"))
         hits = []
         for lineno, line in enumerate(code.splitlines(), 1):

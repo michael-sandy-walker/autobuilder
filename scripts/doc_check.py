@@ -26,8 +26,10 @@ ENDPOINT = re.compile(r'^(?:(?:GET|POST|PUT|PATCH|DELETE) )?(/(?:autobuilder|eve
 
 def classes():
     out = set()
-    for base in ('src/main/java', 'src/main/resources'):
-        for d, _, files in os.walk(os.path.join(ROOT, base)):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from source_roots import main_roots, resources
+    for base in main_roots() + [resources()]:
+        for d, _, files in os.walk(base):
             for f in files:
                 if f.endswith('.java'):
                     out.add(f[:-5])
@@ -42,7 +44,8 @@ def keys():
     out = set(ref.code_keys())
     try:
         import yaml
-        for doc in yaml.safe_load_all(open(os.path.join(ROOT, 'src/main/resources/application.yml'))):
+        from source_roots import application_yml
+        for doc in yaml.safe_load_all(open(application_yml())):
             def flat(d, p=''):
                 if isinstance(d, dict):
                     for k, v in d.items():
@@ -57,7 +60,9 @@ def keys():
 
 def endpoints():
     out = []
-    for d, _, files in os.walk(os.path.join(ROOT, 'src/main/java')):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from source_roots import walk_main
+    for _, d, files in walk_main():
         for f in files:
             if not f.endswith('.java'):
                 continue

@@ -84,8 +84,8 @@ guard_no_jvm() {
 
 probe_model() {
     local url model effort t0 t1
-    url=$(grep -A4 '^llm:' src/main/resources/application.yml | grep 'url:' | grep -v '^\s*#' | awk '{print $2}')
-    model=$(grep -A8 '^llm:' src/main/resources/application.yml | grep 'model:' | grep -v '^\s*#' | awk '{print $2}')
+    url=$(grep -A4 '^llm:' autobuilder-application/src/main/resources/application.yml | grep 'url:' | grep -v '^\s*#' | awk '{print $2}')
+    model=$(grep -A8 '^llm:' autobuilder-application/src/main/resources/application.yml | grep 'model:' | grep -v '^\s*#' | awk '{print $2}')
     # The launched JVM honours LLM_API_URL / LLM_API_MODEL (Spring relaxed binding), so the probe
     # must too, or it gates a hosted endpoint on the health of a local one the run never calls.
     url="${LLM_API_URL:-$url}"
@@ -97,7 +97,7 @@ probe_model() {
     # model (qwen3.8) all five tokens went to hidden reasoning, `content` came back empty, and a
     # healthy endpoint was reported unreachable — the gate was testing something the app never does.
     # Unique key in the file, so no -A offset to keep in sync with the block above.
-    effort=$(grep -E '^[[:space:]]*reasoning-effort:[[:space:]]*[^[:space:]]' src/main/resources/application.yml \
+    effort=$(grep -E '^[[:space:]]*reasoning-effort:[[:space:]]*[^[:space:]]' autobuilder-application/src/main/resources/application.yml \
         | grep -v '^[[:space:]]*#' | head -1 | awk '{print $2}')
     local effort_field=""
     [ -n "$effort" ] && effort_field=",\"reasoning_effort\":\"$effort\""

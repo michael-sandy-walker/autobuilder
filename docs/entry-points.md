@@ -27,7 +27,7 @@ If you’re tracing how a subgoal gets chosen or advanced, start with [`PlannerA
 
 ## 4. A map of the production code
 
-This checkout has **587 Java source files** under `src/main/java/com/walpro/autobuilder`. The tables count files recursively and give you a first class to open for each major responsibility. Use them by question as you trace a cycle.
+This checkout has **587 Java source files** under `autobuilder-application/src/main/java/com/walpro/autobuilder`. The tables count files recursively and give you a first class to open for each major responsibility. Use them by question as you trace a cycle.
 
 ### Run control, agents, and state
 

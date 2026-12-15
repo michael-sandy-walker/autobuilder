@@ -26,7 +26,7 @@ State facts as found on that date; re-check them before acting (premises expire,
 
 ---
 
-## `EvolutionBriefing` -- `src/main/java/com/walpro/autobuilder/roles/evolution/EvolutionBriefing.java`
+## `EvolutionBriefing` -- `autobuilder-application/src/main/java/com/walpro/autobuilder/roles/evolution/EvolutionBriefing.java`
 
 Context: these findings were made 2026-11-19 on `EvolutionLLMAdapter` (reviewed alongside T5-BZ); T4-ME split that
 class on 2026-12-07 into this host side (the request's evidence sections) and `BuiltInEvolution` (the model call), and
@@ -45,7 +45,7 @@ that talks to the model, `evolve`'s needless `IOException`, `evolveGraph`, `evol
   an ecosystem assumption in framework code ([[feedback-no-ecosystem-jargon-in-framework-code]]).
   Suggested: the file's base name without extension.
 
-## `EvolutionAgent` -- `src/main/java/com/walpro/autobuilder/roles/evolution/EvolutionAgent.java`
+## `EvolutionAgent` -- `autobuilder-application/src/main/java/com/walpro/autobuilder/roles/evolution/EvolutionAgent.java`
 
 Context: reviewed 2026-11-20 after T5-BZ's divergence measurement; the divergence switch itself
 (`useDivergent`, `isRegressing`, T2-AO's consumption check) is T5-BZ step 1's, not listed here.
@@ -81,7 +81,7 @@ Context: reviewed 2026-11-20 after T5-BZ's divergence measurement; the divergenc
 
 ## Concern: recombination / divergence leftovers
 
-Classes: `EvolutionOutcome` -- `src/main/java/com/walpro/autobuilder/run/evolution/EvolutionOutcome.java`; `EvolutionActionRegistrar` -- `src/main/java/com/walpro/autobuilder/graph/evolution/EvolutionActionRegistrar.java`; `CycleContextData` -- `src/main/java/com/walpro/autobuilder/run/CycleContextData.java`; `ContextLineageTracker` -- `src/main/java/com/walpro/autobuilder/core/lifecycle/ContextLineageTracker.java`; `EvolutionAgent` -- `src/main/java/com/walpro/autobuilder/roles/evolution/EvolutionAgent.java`; `EvolutionProtocolContract` -- `src/main/java/com/walpro/autobuilder/protocol/evolution/EvolutionProtocolContract.java`
+Classes: `EvolutionOutcome` -- `autobuilder-contracts/src/main/java/com/walpro/autobuilder/run/evolution/EvolutionOutcome.java`; `EvolutionActionRegistrar` -- `autobuilder-infrastructure/src/main/java/com/walpro/autobuilder/graph/evolution/EvolutionActionRegistrar.java`; `CycleContextData` -- `autobuilder-contracts/src/main/java/com/walpro/autobuilder/run/CycleContextData.java`; `ContextLineageTracker` -- `autobuilder-application/src/main/java/com/walpro/autobuilder/core/lifecycle/ContextLineageTracker.java`; `EvolutionAgent` -- `autobuilder-application/src/main/java/com/walpro/autobuilder/roles/evolution/EvolutionAgent.java`; `EvolutionProtocolContract` -- `autobuilder-cognition/src/main/java/com/walpro/autobuilder/protocol/evolution/EvolutionProtocolContract.java`
 
 Context: moved here 2026-11-21 when T5-BZ was deferred ("not the best idea to change so much within
 the core without having proven a clear benefit"). These change no behaviour; the divergence
@@ -107,7 +107,7 @@ mechanism itself (switch, ten request sites, texts) stays as it is -- see T5-BZ'
 
 ## Concern: readers of `output/` on the isolated probe path (T1-HP class)
 
-Classes: `CompileProbeService` -- `src/main/java/com/walpro/autobuilder/build/CompileProbeService.java`; `StagedLineageRepair` -- `src/main/java/com/walpro/autobuilder/core/build/StagedLineageRepair.java`; `SymbolGroundingService` -- `src/main/java/com/walpro/autobuilder/build/SymbolGroundingService.java`
+Classes: `CompileProbeService` -- `autobuilder-infrastructure/src/main/java/com/walpro/autobuilder/build/CompileProbeService.java`; `StagedLineageRepair` -- `autobuilder-application/src/main/java/com/walpro/autobuilder/core/build/StagedLineageRepair.java`; `SymbolGroundingService` -- `autobuilder-infrastructure/src/main/java/com/walpro/autobuilder/build/SymbolGroundingService.java`
 
 Context: T1-HP (2026-12-08). Since `bd7f64d2`/`af17b681` evaluation's compile probe compiles in a workspace and hands
 the rules `context.outputPath()`; three compile-fix rules read the hard-coded `output/` and missed the candidate.
@@ -125,7 +125,7 @@ They are fixed.
   `FixAttemptLedger.noteInjectorFileOutcome` and the `created`/`preserved` halves of its `Readout` (always 0 since
   T2-EZ went), `BuildStderrLines.pathsCarryingDiagnostics` (no caller but its test; T1-HT may want it).
 
-## `LLMClient` -- `src/main/java/com/walpro/autobuilder/client/LLMClient.java`
+## `LLMClient` -- `autobuilder-infrastructure/src/main/java/com/walpro/autobuilder/client/LLMClient.java`
 
 - 2026-11-21 -- every user prompt is logged in full at INFO (`[USR]`, the user-role branch of the
   conversation logging), the answers too (`[LLM RESPONSE]`). In the T1-GV rerun
@@ -140,7 +140,7 @@ They are fixed.
   in the main log (role, prompt digest, size, duration); move the readers to the new file in the
   same change.
 
-## `GoalPlannerService` -- `src/main/java/com/walpro/autobuilder/goal/GoalPlannerService.java`
+## `GoalPlannerService` -- `autobuilder-cognition/src/main/java/com/walpro/autobuilder/goal/GoalPlannerService.java`
 
 - 2026-12-07 -- `getCurrentSubGoal()` is a getter that can close the root: with no current subgoal, an ACTIVE root
   and nothing remaining, it falls through to `autoCompleteRootIfSatisfied()`. `landIntent` called it just after

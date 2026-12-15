@@ -44,8 +44,9 @@ W_SIGNAL = 2.0
 JITTER = 0.01
 MAX_STRENGTH = 3.0
 
-BASIC_SIGNALS = Path(__file__).resolve().parent.parent / \
-    "src/main/java/com/walpro/autobuilder/core/lifecycle/BasicSignals.java"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from source_roots import java_file
+BASIC_SIGNALS = Path(java_file("com/walpro/autobuilder/run/BasicSignals.java"))
 
 
 def parse_role_sets(source_path):

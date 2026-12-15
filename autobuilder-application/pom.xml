@@ -1,0 +1,105 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.walpro</groupId>
+    <artifactId>autobuilder-parent</artifactId>
+    <version>1.0.1-SNAPSHOT</version>
+  </parent>
+  <artifactId>autobuilder-application</artifactId>
+  <description>Run coordination, roles, kernel adapters, interfaces and the Spring Boot application.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.walpro</groupId>
+            <artifactId>autobuilder-kernel</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.walpro</groupId>
+            <artifactId>autobuilder-contracts</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.walpro</groupId>
+            <artifactId>autobuilder-infrastructure</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.walpro</groupId>
+            <artifactId>autobuilder-cognition</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.walpro</groupId>
+            <artifactId>autobuilder-cognition</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals><goal>test-jar</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Spring Boot Maven Plugin -->
+            <plugin>
+              <groupId>org.springframework.boot</groupId>
+              <artifactId>spring-boot-maven-plugin</artifactId>
+              <version>3.3.0</version>
+              <configuration>
+                <!-- T4-MN: the jar lands where it always did (scripts, Dockerfile, preflight) -->
+                <outputDirectory>${project.basedir}/../target</outputDirectory>
+                <finalName>autobuilder-${project.version}</finalName>
+              </configuration>
+              <executions>
+                <execution>
+                  <goals>
+                    <goal>repackage</goal> <!-- this creates the fat jar -->
+                  </goals>
+                </execution>
+              </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>de.elnarion.maven</groupId>
+                <artifactId>plantuml-generator-maven-plugin</artifactId>
+                <version>3.0.1</version>
+                <configuration>
+                    <!-- Only scan project packages -->
+                    <scanPackages>
+                        <scanPackage>com.walpro.autobuilder</scanPackage>
+                    </scanPackages>
+
+                    <!-- Where + how to output -->
+                    <outputDirectory>${project.build.directory}/plantuml</outputDirectory>
+                    <outputFilename>autobuilder-class-diagram.puml</outputFilename>
+
+                    <!-- Optional but useful tweaks -->
+                    <useShortClassNames>true</useShortClassNames>
+                    <hideFields>true</hideFields>          <!-- keeps diagram readable -->
+                    <hideMethods>false</hideMethods>
+                </configuration>
+            </plugin>
+
+        </plugins>
+    </build>
+</project>

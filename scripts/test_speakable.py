@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T5-BI: the narrator's text filter (src/main/resources/static/speakable.js), run under node.
+"""T5-BI: the narrator's text filter (autobuilder-application/src/main/resources/static/speakable.js), run under node.
 
 Invented coordinates only; each case is one rule of the filter. Skipped when node is absent.
 """
@@ -10,7 +10,7 @@ import subprocess
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-JS = os.path.join(HERE, '..', 'src', 'main', 'resources', 'static', 'speakable.js')
+JS = os.path.join(HERE, '..', 'autobuilder-application', 'src', 'main', 'resources', 'static', 'speakable.js')
 
 
 def sayable(texts, full=False):

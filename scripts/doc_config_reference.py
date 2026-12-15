@@ -58,8 +58,9 @@ def describe(comment):
 
 def code_keys():
     keys = {}
-    src = os.path.join(ROOT, 'src/main/java')
-    for d, _, files in os.walk(src):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from source_roots import walk_main
+    for src, d, files in walk_main():
         for f in files:
             if not f.endswith('.java'):
                 continue
@@ -99,7 +100,9 @@ def yml_values():
     except ImportError:
         return {}
     out = {}
-    for doc in yaml.safe_load_all(open(os.path.join(ROOT, 'src/main/resources/application.yml'))):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from source_roots import application_yml
+    for doc in yaml.safe_load_all(open(application_yml())):
         if not doc:
             continue
         if (((doc.get('spring') or {}).get('config') or {}).get('activate') or {}).get('on-profile'):

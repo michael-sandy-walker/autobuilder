@@ -22,7 +22,9 @@ Usage: derived_test_replay.py <case> <attempts.ndjson> <correct-tree>[,<more>...
 import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DT = os.path.join(ROOT, 'src/main/java/com/walpro/autobuilder/goal/DerivedTests.java')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from source_roots import java_file, application_yml
+DT = java_file('com/walpro/autobuilder/goal/DerivedTests.java')
 
 COMPLETENESS = re.compile(r'\.(containsExactly|containsExactlyInAnyOrder|containsOnly|hasSize)\s*\(')
 
@@ -64,7 +66,7 @@ def run_one(tree, path, content):
 
 
 def llm_config():
-    yml = open(os.path.join(ROOT, 'src/main/resources/application.yml')).read()
+    yml = open(application_yml()).read()
     url = re.search(r'^\s*url:\s*(http\S+)', yml.split('\nllm:', 1)[1], re.M).group(1)
     model = re.search(r'^\s*model:\s*(\S+)', yml.split('\nllm:', 1)[1], re.M).group(1)
     return url, model

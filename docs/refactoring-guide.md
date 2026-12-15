@@ -78,7 +78,7 @@ Primary source is [GoalPlannerService.java](/home/anugeshtu/IdeaProjects/autobui
 
 ### Step 1. Introduce a cohesive criteria-bank helper
 
-A proposed destination is `src/main/java/com/walpro/autobuilder/goal/CriteriaBank.java`. Keep it stateless. Give it responsibility for the criteriaPassStatus representation and its transformations.
+A proposed destination is `autobuilder-cognition/src/main/java/com/walpro/autobuilder/goal/CriteriaBank.java`. Keep it stateless. Give it responsibility for the criteriaPassStatus representation and its transformations.
 
 Start with operations shaped like the following. These signatures are a design sketch.
 

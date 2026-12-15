@@ -549,9 +549,14 @@ class DerivedTestsTest {
 
         assertThat(derived.acceptOnProjectCode()).containsExactly(TEST_DIR + "/DerivedClaim001Test.java");
 
-        assertThat(ran).as("run on the project's tree only, and only the open requirement's dropped tests")
-                .containsOnlyKeys("output");
-        assertThat(ran.get("output")).containsExactly(TEST_DIR + "/DerivedClaim001Test.java", TEST_DIR + "/DerivedClaim002Test.java");
+        assertThat(ran).as("run once, on a copy of the project's tree (T4-MR: the published tree is the publisher's)")
+                .hasSize(1).allSatisfy((tree, tests) -> assertThat(tree).startsWith(".autobuilder-probe-"));
+        assertThat(ran.values().iterator().next()).as("only the open requirement's dropped tests")
+                .containsExactly(TEST_DIR + "/DerivedClaim001Test.java", TEST_DIR + "/DerivedClaim002Test.java");
+        try (var left = java.nio.file.Files.list(files.getRootDir())) {
+            assertThat(left.map(p -> p.getFileName().toString())).as("the copy is gone afterwards")
+                    .noneMatch(n -> n.startsWith(".autobuilder-probe-"));
+        }
         assertThat(derived.acceptedRequirements()).containsExactlyInAnyOrder(REQUIREMENT, other);
         assertThat(DerivedTestsFile.read(files)).filteredOn(e -> e.path().endsWith("DerivedClaim001Test.java")).singleElement()
                 .satisfies(e -> assertThat(e.reason()).isEqualTo(DerivedTests.ACCEPTED_ON_PROJECT));

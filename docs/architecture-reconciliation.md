@@ -62,12 +62,49 @@ application acts on, without a kernel decision?
 | B | Goal status (fulfil, dispose, reopen, subsume, give up) | Planner, root closure (`RootClosure`), closure gates | Kernel: `GoalCommandHandlers.dispose` / `fulfill` against `GoalLifecycle`; projected back by `GoalEntityMapping.applyPublishedGoalStatus` | Journal | As row A, plus `GoalTransitionLog` | **Possible, not observed.** `run/goal/GoalEntity.setStatus` is public and `GoalEntity` is held by 63 files in 11 packages; the planner decides from the entity's status. Live `setStatus` writers at HEAD: the projection (`GoalEntityMapping:215`), new-goal creation (`GoalPlannerService:2136`, before `define`), the rewind restore after the journal (`GoalPlannerService:3730`), a copy (`SymbolGroundingService:412`). A restart reapplies the journal, so a bypass lasts until then. |
 | C | Current subgoal pointer, signals, windows, stop state | Strategy and run coordination | Orchestration (by design, refactoring plan "Dependency and state rules") | `GoalStack.json`, cycle context | -- | Not a kernel state by design. |
 | D | Mutation acceptance | Evolution provider proposes (`CandidateCapability`); evaluator and heuristics judge | **Decided** by `HeuristicNegotiator` in the application; kernel `AcceptMutationHandler` checks state and invariants and records it | Journal | `MutationAcceptanceState` on the cycle context (named in 33 production files), `mutations/<cycle>/meta.json` | The decision itself is not the kernel's (R6). |
-| E | Published project tree (`output/`) | Merge, staged repairs, import, checkpoint restore | Kernel `BeginIntegration` / `VerifyIntegration` through `KernelArtifactPublisher`; written only by `FencedTreePublisher` | Journal plus content store | The tree on disk | **None found.** Every `FileService` write at HEAD was traced: merge deletions go to the staged tree (`MergeAgent.applyDeletions` on `mergeTree`); compile probes write disposable workspaces; `FileController` refuses direct writes once a journal exists; `MergeRollbackService.publishVerified` has no caller. In-process code could still write the tree through `java.nio` (row G). |
+| E | Published project tree (`output/`) | Merge, staged repairs, import, checkpoint restore | Kernel `BeginIntegration` / `VerifyIntegration` through `KernelArtifactPublisher`; written only by `FencedTreePublisher` | Journal plus content store | The tree on disk | **One found and fixed (2026-12-15):** `DerivedTests.acceptOnProjectCode` (T1-GG) wrote the dropped tests into `output/`, ran Maven there and deleted them afterwards -- a crash in between left unpublished files in the published tree; it now runs in a `CompileProbeWorkspace` copy. The other 29 classes that write files and name the tree were read: staged trees, disposable copies, `meta/` records, bootstrap before a journal exists, or the reset that deletes the journal too (`PublishedTreeWritersTest` lists each with where it writes). Left for T4-MT: `MergeRollbackService.publishVerified` (no caller) and `RewindService.restoreTree` (the direct swap, used only without a journal, which every opened project now has). In-process code could still write the tree through `java.nio` (row G). |
 | F | Capability registry (register, certify, promote, suspend, revoke) | Operator (`/proposals`), `CapabilityCertifier` | Kernel capability handlers with independence rules | Journal | Provider selection in `JournalCandidateCapabilities` | None at the command level. |
 | G | Capability attempts and their writes | Engine, through `JournalCandidateCapabilities.start` | Kernel `ProposeMutationHandler` (grant, scope, base, one proposal) | Journal | -- | **Yes, at the process level:** an in-process provider can touch any file or object in the JVM; the grant is enforced on what it submits, not on what it does (R7). |
 | H | Checkpoint restore | Operator, automatic rewind | Kernel through `KernelArtifactPublisher.publishRestore` and `GoalLifecycleCommands.restoreStatusesTo` (T4-KO) | Journal | Planner tree, graph | None found. |
 | I | Knowledge: graph history, input ledger (`PurposeService`), adoption manifest, protected-path baselines, run identity | Their services | None: host-owned files and graph | Each service | Prompts | Not kernel state; no provenance or trust model (R8). |
 | J | Autobuilder's own roadmap, decisions and proposals | Autobuilder's outer loop (T4-EZ: `ProposeStep`, `TicketActions`, `CarrySelection`) | None: written directly, reviewed after the fact (M-H) | `.claude-memory/roadmap.md`, `decisions.ndjson` | Observatory | Q1. |
+
+## 3a. Ownership map of the concentrated services
+
+What each service holds today, grouped by responsibility, and the owner the requirements give it. "Competing"
+marks a responsibility another owner also holds. Read at `38512156`; method names and lines are entry points, not
+a complete list.
+
+### `core/service/AutobuilderService` (2,412 lines)
+
+| Responsibility held | Entry points | Target owner | Ticket |
+|---|---|---|---|
+| Run lock and ordered operator requests | `lockForCommand`, `atCycleBoundary`, `runExclusively`, `injectRequest`, `injectWindow`, `pause`, `setOperatorSwitch`, `removeSignal`, `clearHaltSignals`, `userPaused` | Run coordinator | T4-MC |
+| Project lifecycle: start, continue, journal open and recovery, bootstrap, reset, inherited-tree repair, root goal | `init`, `startNow`, `performStart` (919), `continueProject`, `openProjectJournal`, `recoverJournal`, `bootstrapOnce`, `forceReset`, `repairInheritedTree`, `setRootGoal`, `awaitingGoal`, `held` | Project lifecycle service | T4-MC |
+| Driving a cycle and deciding when the run stops | `runAutobuilderCycle`, `runRequestedCycle`, `runAutobuilderCycleLocked` (1119-1740, 620 lines: LLM breaker suspension, build-blocked deadlock breaker, planner-truncation backstop, unanswerable-requirement and unresolved-refusal pauses, convergence brake, consolidation, checkpoint, mid-run preserve, pause handling) | Cycle coordinator (sequencing); a stop policy owned by the strategy side (the breakers and brakes are decisions, not sequencing) | T4-MC, T4-MF |
+| **Goal decisions (competing with the planner)** | `promoteOnNoDiffOrRefuse` (1969), `escalateNoDiffDisagreement` (2068), `whyRefuseNoDiffPromotion`, `bankVerifiedCriteria` (516), `trackScorePlateau`, `adoptedAndUnchanged`, `triggerCoverageReview` | Planning capability / completion evaluator proposes; kernel commits | T4-MD |
+| Rewind and preservation policy | `rewindIfGrinding`, `rewindBeforeHalting`, `attemptRewind`, `rewindAsOperator`, `requestOperatorRewind`, `finishInterruptedRestore`, `performQueuedOperatorRewind`, `settleAfterRewind`, `dueForMidRunPreserve` | Recovery coordinator; the "grinding" judgment is a strategy decision | T4-MC, T4-MF |
+| Project inputs and conflicts | `bringInput`, `takeStatedInput`, `cancelInput`, `decideConflict` (x4), `reopenConflict`, `keepInput` | Input application service | T4-ML |
+| Checkpointed orchestration state | `stateKey`, `captureState`, `restoreState`, `Snapshot` | Run coordinator | T4-MC |
+| Read models for the controller | `getContext`, `haltReason`, `isPaused`, `isCycleInProgress` | Projections | T4-ML |
+
+### `goal/GoalPlannerService` (4,598 lines, 26 optional collaborators)
+
+| Responsibility held | Entry points | Target owner | Ticket |
+|---|---|---|---|
+| Goal tree and lifecycle working state (entities, pointer, admission of changes) | `addSubGoal`, `addSubGoalsBatch`, `activateSubGoal`, `reactivateGoal`, `setAcceptanceCriteria` (2352), `updateDescription`, `admitDefinitionChange`, `recordGoalDisposition`, `withdrawGoals`, `rescopeResidueSubGoal`, `divideExhaustedSubGoal`, `pruneCompletedBranches` | Kernel commits; the planner proposes (row A: today write-then-admit) | T4-MD |
+| Pointer and promotion | `getCurrentSubGoal` (which can close the root, `refactoring_notes.md`), `setCurrentSubGoal`, `promoteCurrentSubGoal` (1840), `promoteSatisfiedLeaves` (1128), `repairCurrentSubGoalIfStale` | Strategy / orchestration (selection); closure to the kernel | T4-MD |
+| Closure judgment | `autoCompleteRootIfSatisfied` (4205), `verifyAndPromoteBeforePause` (3943), `areCriteriaCumulativelySatisfied`, `allCriteriaDefinedAndBanked`, `fulfilledInsteadOfPruned`, `unanswerableAtClosure`, `RootClosure` | Completion evaluator recommends; kernel authorizes | T4-MD |
+| Criteria interpretation and banks | `getCriteriaPassStatus`, `saveCriteriaPassStatus`, `countUnmetCriteria`, `reconcileCriteriaAgainstStructure`, `getCriteriaFailStreak`, `addMetCriteria` | Evaluation / verification capability; evidence in the knowledge model | T4-MD, T4-MK |
+| Requirements from the seed and specification | `specification`, `writtenRequirementLines`, `statedRules`, `requirementsWorthObserving`, `specDerivedRequirements`, `specBoundBehaviouralCriteria`, `seedIsEarned` | Knowledge / input service | T4-MD, T4-MK |
+| Work injection from gates and observations | `injectObservedBehaviouralDefect` (x3), `requireEntryPointNow`, `landIntent`, `addLandedGoal`, `addDecidedWork`, `addEarnedGoal`, `triggerManualCoverageReview` | Planning capability proposes | T4-MD |
+| Per-goal working metadata | `saveGoalMetadata`, `get/set/incrementGoalMetadata*`, `incrementGoalMergeCount`, `recordMergedFiles`, `countReproposal`, `setUndefinedSymbols` | Run-scoped working state (T4-MJ left it in the planner) | T4-MD |
+| Planning bookkeeping | `beginPlanningRun`, `beginPlanning`, `endPlanning`, `markPlannedOnce`, `setPlanRationale`, `sanitizeProposedSubGoals`, `saveSubgoalRequests` | Planning capability | T4-MD |
+| Projections and persistence | `getAllGoals`, `getSubGoals`, `getRemainingGoals`, `getCompletedGoals`, `logGoalTree`, `assertGoalTreeIntegrity`, `migrateToGraph` (3599), GoalStack writes | Read-model projection | T4-MD |
+| Cycle coupling | `setCurrentCycleContext` (496), `outputNow` | None: a planner reading the cycle context is the whole-context handoff T4-ME removed elsewhere | T4-MD |
+
+`controller/AutobuilderController` (1,140 lines, 53 endpoints) is mapped under T4-ML when it starts; its endpoints
+call the two services above, so its split follows theirs.
 
 ## 4. Negative tests to write
 
@@ -78,9 +115,9 @@ in the owning ticket, not before it as a disabled test.
 |---|---|---|---|
 | A | A definition change that is not admitted is not visible to the planner's decisions | No | T4-MD |
 | B | Setting a goal's status outside the kernel is impossible (no public setter) or is overwritten before any decision reads it | No | T4-MD |
-| B | Editing `GoalStack.json` or a Neo4j goal node to COMPLETED does not close the goal after a restart | Expected yes (journal reapplied); to write | T4-MR |
+| B | A goal marked COMPLETED only in `GoalStack.json` is ACTIVE after a restart, the journal holds no fulfilment, and the record is rewritten: `ProjectKernelTest.aGoalClosedOnlyInGoalStackIsOpenAgainAfterARestart`. The Neo4j goal node is read only when `GoalStack.json` is gone (CLAUDE.md, goal system); the same recovery applies | Yes | T4-MR, done |
 | D | An evaluator verdict that contradicts the kernel's acceptance policy is refused by the kernel | No | T4-MG |
-| E | No production class outside `FencedTreePublisher` writes under the project's published tree (static check over `FileService` and `java.nio.file.Files` writes) | Expected yes; to write | T4-MR |
+| E | No production class outside `FencedTreePublisher` writes the published tree: `PublishedTreeWritersTest` (every class that writes files and names the tree is listed with where it writes; a new one fails until classified) and `DerivedTestsTest.aDroppedTestOfAnOpenRequirementPassingOnTheProjectsOwnCodeIsAccepted` (runs on a copy; fails on the old code) | Yes | T4-MR, done |
 | G | A provider that writes outside its grant, opens the network or outlives its deadline is stopped | No | T4-MM |
 | F | Promotion by the certifier or proposer is refused | Yes (`CapabilityLifecycleCommandsTest`) | -- |
 

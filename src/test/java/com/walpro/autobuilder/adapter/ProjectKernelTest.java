@@ -450,6 +450,49 @@ class ProjectKernelTest {
         assertThat(kernel.committedRevision()).isEqualTo(after);
     }
 
+    /**
+     * T4-MR, authority audit row B: a goal closed only in the planner's own record ({@code GoalStack.json}, edited
+     * behind the journal's back) is open again after a restart -- the journal, which never fulfilled it, wins, and
+     * the planner's record is rewritten to match.
+     */
+    @Test
+    void aGoalClosedOnlyInGoalStackIsOpenAgainAfterARestart() throws Exception {
+        var files = new FileService(project.toString(), new ObjectMapper());
+        files.writeFile("output/Ledger.txt", "published");
+        var kernel = newKernel();
+        var planner = planner(files, goalCommands(kernel));
+        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        planner.addSubGoal("parser", "Parse ledger entries", false, "root");
+        kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
+
+        var stack = project.resolve("meta/GoalStack.json");
+        var mapper = new ObjectMapper();
+        var tree = mapper.readTree(stack.toFile());
+        assertThat(markCompleted(tree, "parser")).as("the record holds the goal").isTrue();
+        mapper.writeValue(stack.toFile(), tree);
+
+        var restarted = planner(files, goalCommands(newKernel()));
+        assertThat(restarted.getGoalById("parser").getStatus()).as("the edited record, before recovery")
+                .isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
+        restarted.recoverJournalGoals();
+
+        assertThat(restarted.getGoalById("parser").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
+        assertThat(kernelStatus("parser")).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(fulfillmentsOf(newKernel(), "parser")).isZero();
+        assertThat(mapper.readTree(stack.toFile()).toString()).doesNotContain("\"COMPLETED\"");
+    }
+
+    private static boolean markCompleted(com.fasterxml.jackson.databind.JsonNode node, String id) {
+        if (node instanceof com.fasterxml.jackson.databind.node.ObjectNode object) {
+            if (id.equals(object.path("id").asText(null))) {
+                object.put("status", "COMPLETED");
+                return true;
+            }
+        }
+        for (var child : node) if (markCompleted(child, id)) return true;
+        return false;
+    }
+
     @Test
     void aViewBehindTheJournalTakesTheJournalsDefinitionsAndIsNeverWrittenBackIntoIt() throws Exception {
         // T4-MJ: the journal is the source of the goals it holds. A GoalStack saved before a definition change stands

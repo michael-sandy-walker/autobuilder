@@ -364,7 +364,13 @@ public class DerivedTests implements DerivedTestAuthority {
         }
         if (dropped.isEmpty()) return Set.of();
         Set<String> passed = new LinkedHashSet<>();
-        bench.run(output, dropped).forEach((p, ok) -> { if (ok) passed.add(p); });
+        // T4-MR: in a disposable copy -- the published tree is written only by the fenced publisher.
+        try (var copy = com.walpro.autobuilder.build.CompileProbeWorkspace.copy(files.getRootDir(), output)) {
+            bench.run(copy.directory(), dropped).forEach((p, ok) -> { if (ok) passed.add(p); });
+        } catch (Exception e) {
+            log.warn("T1-GG: could not copy the project to run the dropped tests: {}", e.getMessage());
+            return Set.of();
+        }
         log.warn("T1-GG: {} of {} dropped test(s) of {} unanswered requirement(s) pass on the project's own code{}",
                 passed.size(), dropped.size(), open.size(), passed.isEmpty() ? "" : " -- accepted: " + passed);
         if (passed.isEmpty()) return Set.of();

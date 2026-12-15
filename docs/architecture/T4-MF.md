@@ -1,0 +1,62 @@
+# T4-MF design: two materially different strategies on one engine
+
+Written 2026-12-15 at `8e39fd16` under M-J. Requirement R4 of [the reconciliation](../architecture-reconciliation.md).
+Review section 2.C; proposal section 6.
+
+## What is there now
+
+`ExecutionStrategy.runCycle(context, engine)` takes the shared `CycleContextData` and the engine, picks roles from
+`engine.agents()` and runs them with `engine.run`. `AdaptiveExecutionStrategy` (356 lines) is the only production
+strategy; the second one is a listed-order test strategy. The stagnation breaker sits in `AutobuilderService`, the
+tuning store is an optional input, and the run's stop decisions are in `AutobuilderService.runAutobuilderCycleLocked`
+(T4-MC). The strategy receives the whole context and could, in principle, change anything on it.
+
+## Target design
+
+- **The strategy proposes, the engine executes.** A strategy gets a read-only `StrategyView` (the goal in scope,
+  the capability catalogue from T4-ME, the cycle's observations so far, the run's signals and windows) and returns
+  the next step: a capability to invoke with its typed input, or "end the cycle", or "stop the run" with a reason.
+  The engine runs the step through `AttemptRunner` (T4-MC) and hands the result back as an observation. This keeps
+  adaptivity (the strategy sees each result before choosing again) without handing it the context.
+- **The strategy owns its decisions about continuing:** today's stop decisions (`StopPolicy` in T4-MC), the
+  stagnation breaker and the tuning store become parts of the adaptive strategy; another strategy brings its own.
+- **Second strategy, materially different (decision D1):** `WorkflowStrategy`, a deterministic workflow -- for the
+  current subgoal: plan if it has no criteria, then evolve, evaluate, merge in that order; on a refusal retry up to
+  N times, then give the subgoal up; no signals, no deliberation. The proposal lists it ("predictable development
+  tasks"); it is also a yardstick: what the signal machinery adds over a plain loop is measurable for the first time.
+- The kernel stays out of reach: the strategy holds no writer of goals, journal or tree; everything it causes goes
+  through the engine and the capability contracts.
+- Selection: `autobuilder.engine.strategy: adaptive | workflow`.
+
+## Migration steps
+
+1. `StrategyView` and the step/observation types; `AdaptiveExecutionStrategy` adapted to propose steps (the engine
+   runs them); the frozen-state sweep shows the same role order on the recorded cycles.
+2. Move the stop decisions, the stagnation breaker and tuning into the adaptive strategy (with T4-MC step 5).
+3. `WorkflowStrategy`.
+4. Delete the context-passing `runCycle(context, engine)` signature.
+
+## Dependencies
+
+- T4-ME: the engine dispatches capabilities, so a step names a capability, not an agent.
+- T4-MC: `AttemptRunner` and the stop decisions taken out of `AutobuilderService`.
+
+## Acceptance tests
+
+| Test | Proves | Fails today? |
+|---|---|---|
+| Frozen-state sweep (`SignalPerturbationSweepTest`, 28 recorded states) gives the same role order and stop decisions under the adapted adaptive strategy | Default behaviour preserved | -- |
+| A strategy cannot reach a goal, journal or tree writer (bytecode: strategy package depends only on the view and step types) | No bypass of kernel-governed transitions | Yes (it gets the whole context) |
+| `WorkflowStrategy` unit tests: order, retries, give-up | The second strategy works | Yes (none exists) |
+| A field run on the same versioned toy case with each strategy, through the same engine, capabilities and kernel checks; outcomes recorded side by side | Interchangeable in the real loop | Yes |
+| Switching strategy is one configuration value; no code path checks which strategy runs (source check) | Configuration only | -- |
+
+## Open decisions for the user
+
+- **D1, the second strategy:** the deterministic workflow (recommended: simplest materially different one, doubles
+  as a yardstick), or the review's "exploratory, uncertainty-reducing" strategy (more interesting, needs a measure
+  of uncertainty the loop does not have yet).
+
+## Log
+
+- 2026-12-15: written.

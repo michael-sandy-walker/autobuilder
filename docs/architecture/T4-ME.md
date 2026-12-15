@@ -1,0 +1,70 @@
+# T4-ME design: a capability catalogue the engine works from
+
+Written 2026-12-15 at `8e39fd16` under M-J. Requirements R3, R13 of [the reconciliation](../architecture-reconciliation.md).
+Review sections 2.B, 3.C; proposal section 3.
+
+## What is there now
+
+Contracts in `capability/api`: `CandidateCapability` (evolution), `PlanningCapability`, `EvaluationCapability`,
+`MergeCapability`, `InterpretationCapability`, the generic `Capability<I, O>`, `ExecutionContext`, `ResourceBudget`.
+One built-in each (`agent/*/BuiltIn*`), evolution also `ReasoningEvolution`. The kernel's `CapabilityDescriptor`
+has reference, description, provides, requires, input/output contracts and permissions. The engine
+(`ExecutionEngine`) dispatches four `ExecutionAgent` roles (`roles/*Agent`, 4,008 lines) over the shared
+`CycleContextData`; the roles call the capabilities inside, together with much else (gates, probes, adoption,
+heuristics, investigation) that is no capability at all. Substitution is shown for evolution only.
+
+## Target design
+
+- **Inventory first** (`docs/architecture/capability-inventory.md`): every agent and specialised operation
+  classified as one of: capability (replaceable, contract-bound), strategy (T4-MF), coordinator (T4-MC), host
+  service (model channel, file staging, attempt runner), deterministic infrastructure (build execution, parsing,
+  hashing). Expected capabilities beyond the five: verification (compile, package, boot, test gates as measurements;
+  shared with T4-MG), goal adoption (equivalence), coverage analysis, log and file investigation, derived-test writing,
+  project understanding (cold read). Each heuristic is evidence inside the evaluation capability, not a capability of
+  its own (decision D1).
+- **Catalogue:** `CapabilityDescriptor` gains what the review lists and the descriptor lacks: resource limits,
+  isolation mode (T4-MM), evidence it must return, verification procedure (how certification checks it: the T4-MO
+  task replay or a contract test), lifecycle state (from the journal). The catalogue is the journal's registered
+  capabilities plus the built-ins registered at bootstrap, so one list answers "what can run".
+- **The engine works from the catalogue:** a strategy step (T4-MF) names a capability and its typed input; the
+  engine resolves the promoted version and runs it through `AttemptRunner` (T4-MC) and `ProviderHost` (T4-MM). The
+  four role classes stop being dispatch units: what they coordinate today (staging, gates, publication handoff)
+  moves to coordinators named in the inventory; the `ExecutionAgent` interface and `AgentCapabilityExecutor` go.
+- **Every capability has a second implementation exercised in a test** (a scripted one is enough), proving the
+  contract alone carries it.
+
+## Migration steps
+
+1. Write the inventory (a document, reviewed by the user before code).
+2. Extend `CapabilityDescriptor`; register built-ins with full descriptors at bootstrap.
+3. One capability at a time, in the inventory's order: contract (if new), built-in provider, scripted substitute,
+   caller moved off the role class. Verification first (T4-MG needs it), then adoption, investigation, coverage,
+   derived tests, project understanding.
+4. Engine dispatch by catalogue (with T4-MF step 1); role classes reduced to their coordinators, then deleted.
+5. Wrappers kept during the move are registered in T4-MT's adapter register with their removal step.
+
+## Dependencies
+
+- T4-MF (steps name capabilities) and T4-MC (`AttemptRunner`) for step 4.
+- T4-MM for isolation modes in the descriptor (field present early, enforcement with T4-MM).
+
+## Acceptance tests
+
+| Test | Proves | Fails today? |
+|---|---|---|
+| For each catalogue entry, a scripted implementation substitutes in a test without changing the engine, the strategy or another capability | Contracts carry substitution | Yes (evolution only) |
+| The engine has no reference to a role class or to `CycleContextData` (bytecode) | Engine works from contracts | Yes |
+| The catalogue lists every inventory entry classed "capability", each with a full descriptor | Inventory and catalogue agree | Yes |
+| A capability without a declared verification procedure cannot be certified (kernel) | Verification is part of the contract | Yes |
+| Frozen-state sweep, T4-MA drivers, a field run | Behaviour preserved | -- |
+
+## Open decisions for the user
+
+- **D1:** heuristics as evidence inside evaluation (recommended: they vote together and are meaningless alone) or
+  each as its own capability.
+- **D2:** whether the inventory goes to the user for review before step 2 (recommended: yes, it fixes the shape of
+  everything after).
+
+## Log
+
+- 2026-12-15: written.

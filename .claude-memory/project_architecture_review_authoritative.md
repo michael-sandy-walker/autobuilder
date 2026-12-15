@@ -14,4 +14,6 @@ Done the same day: T4-MC, MD, ME, MF, MK, ML, MM, MN, MO reopened (each with an 
 **How to apply:**
 - Where the review conflicts with an earlier decision, the review wins for T4-M work: the 2026-12-10 "Maven modules not adopted" is overturned (T4-MN); T4-MD slice 26's "extract only if it holds state or I/O" check no longer blocks planner decomposition (ownership transfer is the test). [[feedback-readable-code-over-machinery]] still governs HOW code is written, not WHETHER the review's ownership splits happen.
 - Before closing any reopened T4-M ticket, check its added DoD against T4-MR's reconciliation row.
-- Order: T4-MR, then the review's priorities (application ownership, modules, isolation, knowledge, second artifact type, self-development), T4-MS, T4-MP. Supersedes the T4-M order in [[project-refactoring-before-north-star]].
+- Order (2026-12-15, `docs/architecture/README.md`): T4-MN first (build-enforced modules, so later moves are checked), then the review's priorities (T4-MD/MC/ML, T4-MG/ME/MF, T4-MM, T4-MK, T4-MQ, T4-MO), T4-MS, T4-MP; T4-MT and T4-MU any time. Supersedes the T4-M order in [[project-refactoring-before-north-star]].
+- Process rule M-J (user, relaying ChatGPT, 2026-12-15): every such ticket has `docs/architecture/<ticket>.md` (design, migration steps, dependencies, acceptance tests, open decisions); no code before the user has seen its open decisions.
+- Q1 decided 2026-12-15: Autobuilder's direct roadmap writes stay governed by the after-the-fact review, outside the kernel.

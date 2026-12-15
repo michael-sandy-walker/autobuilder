@@ -22,7 +22,7 @@ Each requirement is quoted or condensed from the proposal (P) or the review (R).
 | R3 | Capabilities, not agents, are the primitives. Each has a versioned contract independent of its implementation (purpose, I/O schema, authority, resources, version, evidence, verification, lifecycle). The engine works only with capability contracts. Every capability has at least one substitute shown working. | P3, R 2.B, 3.C |
 | R4 | Orchestration strategies are interchangeable: the engine does not know a strategy's reasoning; two materially different strategies run on the same engine and authority checks. | P6, R 2.C |
 | R5 | Artifacts are typed, with identity, version and provenance; a second, materially different type goes through creation, modification, verification, acceptance, publication, versioning and rollback with no type-specific kernel logic. | P4, R 2.D, 3.D |
-| R6 | Evaluation produces evidence and a recommendation; the kernel owns the acceptance decision. Evaluator, verifier, integrator and publisher have independently replaceable contracts. | R 2.D |
+| R6 | `JournalAcceptance` builds a `KernelSubmissionService` per submission with an empty `RegisteredPolicyEngine` and hands `AcceptMutationHandler` an evaluator of its own: `LegacyMutationEvidence.evaluate` requires a compiled probe, refuses on a defect-finding heuristic, and replays `HeuristicNegotiator.mutationStateFromOpinions` over the recorded opinions (or accepts on a better test delta or a supporting gate). So the kernel does re-derive acceptance from recorded evidence -- but the rule is supplied by the caller on each call, lives in an adapter named legacy and in `analysis`, and is not a registered kernel policy. *(Corrected 2026-12-15: the first version said the kernel accepts whatever verdict is submitted; it does not.)* | The acceptance rule is caller-supplied, not kernel-owned: a different caller could pass a weaker evaluator. Evaluator, verifier, integrator and publisher contracts are not separately replaceable. | **T4-MG (reopen)** |
 | R7 | Control plane and execution plane are separate: the execution plane receives an authorized request and returns a result; providers run isolated (`isolation: sandbox`) with enforced permissions, resource limits and real cancellation. | P5, P3 contract example, P11 phase 06, R 3.F |
 | R8 | Knowledge and evidence are first class: observed facts, generated hypotheses and accepted conclusions are told apart, with provenance, validity, trust and supersession. A model's claim does not gain the authority of a test result. | P7, R 3.E |
 | R9 | Physical modular monolith: Maven multi-module (or equivalent), boundaries enforced by the build; the kernel does not depend on adapters; capabilities do not mutate authoritative state; strategies do not bypass policy; the Observatory is no competing source of truth. | P9, R 3.A |
@@ -61,13 +61,13 @@ application acts on, without a kernel decision?
 | A | Goal definition and criteria | Planner (`GoalPlannerService`, `SubgoalAdoption`, `WorkItemIntake`, `ClosureClaims`, `GoalConsolidationService`), goal explorer | Kernel, through `GoalLifecycleCommands.define` from `GoalPlannerService.admitDefinitionChange` | Journal | Planner's `GoalEntity` tree, `meta/GoalStack.json`, Neo4j goal nodes | **Yes, by construction.** Callers write the entity first and admit afterwards, undoing on refusal (e.g. `WorkItemIntake.reopenForGateObservation`: `g.setDescription(...)` then `admitDefinitionChange`). The order is write-then-ask, not propose-then-apply; a writer that forgets to admit changes the planner's working state silently. |
 | B | Goal status (fulfil, dispose, reopen, subsume, give up) | Planner, root closure (`RootClosure`), closure gates | Kernel: `GoalCommandHandlers.dispose` / `fulfill` against `GoalLifecycle`; projected back by `GoalEntityMapping.applyPublishedGoalStatus` | Journal | As row A, plus `GoalTransitionLog` | **Possible, not observed.** `run/goal/GoalEntity.setStatus` is public and `GoalEntity` is held by 63 files in 11 packages; the planner decides from the entity's status. Live `setStatus` writers at HEAD: the projection (`GoalEntityMapping:215`), new-goal creation (`GoalPlannerService:2136`, before `define`), the rewind restore after the journal (`GoalPlannerService:3730`), a copy (`SymbolGroundingService:412`). A restart reapplies the journal, so a bypass lasts until then. |
 | C | Current subgoal pointer, signals, windows, stop state | Strategy and run coordination | Orchestration (by design, refactoring plan "Dependency and state rules") | `GoalStack.json`, cycle context | -- | Not a kernel state by design. |
-| D | Mutation acceptance | Evolution provider proposes (`CandidateCapability`); evaluator and heuristics judge | **Decided** by `HeuristicNegotiator` in the application; kernel `AcceptMutationHandler` checks state and invariants and records it | Journal | `MutationAcceptanceState` on the cycle context (named in 33 production files), `mutations/<cycle>/meta.json` | The decision itself is not the kernel's (R6). |
+| D | Mutation acceptance | Evolution provider proposes (`CandidateCapability`); evaluator and heuristics record opinions | Kernel `AcceptMutationHandler`, with the rule passed in by `JournalAcceptance` (`LegacyMutationEvidence.evaluate`, replaying `HeuristicNegotiator`'s vote over the recorded opinions) | Journal | `MutationAcceptanceState` on the cycle context (named in 33 production files), `mutations/<cycle>/meta.json` | **The rule is the caller's:** each submission builds its own `KernelSubmissionService` with its own evaluator and an empty policy engine; nothing in the kernel fixes which rule applies (R6). *(Corrected 2026-12-15.)* |
 | E | Published project tree (`output/`) | Merge, staged repairs, import, checkpoint restore | Kernel `BeginIntegration` / `VerifyIntegration` through `KernelArtifactPublisher`; written only by `FencedTreePublisher` | Journal plus content store | The tree on disk | **One found and fixed (2026-12-15):** `DerivedTests.acceptOnProjectCode` (T1-GG) wrote the dropped tests into `output/`, ran Maven there and deleted them afterwards -- a crash in between left unpublished files in the published tree; it now runs in a `CompileProbeWorkspace` copy. The other 29 classes that write files and name the tree were read: staged trees, disposable copies, `meta/` records, bootstrap before a journal exists, or the reset that deletes the journal too (`PublishedTreeWritersTest` lists each with where it writes). Left for T4-MT: `MergeRollbackService.publishVerified` (no caller) and `RewindService.restoreTree` (the direct swap, used only without a journal, which every opened project now has). In-process code could still write the tree through `java.nio` (row G). |
 | F | Capability registry (register, certify, promote, suspend, revoke) | Operator (`/proposals`), `CapabilityCertifier` | Kernel capability handlers with independence rules | Journal | Provider selection in `JournalCandidateCapabilities` | None at the command level. |
 | G | Capability attempts and their writes | Engine, through `JournalCandidateCapabilities.start` | Kernel `ProposeMutationHandler` (grant, scope, base, one proposal) | Journal | -- | **Yes, at the process level:** an in-process provider can touch any file or object in the JVM; the grant is enforced on what it submits, not on what it does (R7). |
 | H | Checkpoint restore | Operator, automatic rewind | Kernel through `KernelArtifactPublisher.publishRestore` and `GoalLifecycleCommands.restoreStatusesTo` (T4-KO) | Journal | Planner tree, graph | None found. |
 | I | Knowledge: graph history, input ledger (`PurposeService`), adoption manifest, protected-path baselines, run identity | Their services | None: host-owned files and graph | Each service | Prompts | Not kernel state; no provenance or trust model (R8). |
-| J | Autobuilder's own roadmap, decisions and proposals | Autobuilder's outer loop (T4-EZ: `ProposeStep`, `TicketActions`, `CarrySelection`) | None: written directly, reviewed after the fact (M-H) | `.claude-memory/roadmap.md`, `decisions.ndjson` | Observatory | Q1. |
+| J | Autobuilder's own roadmap, decisions and proposals | Autobuilder's outer loop (T4-EZ: `ProposeStep`, `TicketActions`, `CarrySelection`) | None: written directly, reviewed after the fact (M-H) | `.claude-memory/roadmap.md`, `decisions.ndjson` | Observatory | Outside the kernel by decision (Q1, 2026-12-15). |
 
 ## 3a. Ownership map of the concentrated services
 
@@ -103,8 +103,21 @@ a complete list.
 | Projections and persistence | `getAllGoals`, `getSubGoals`, `getRemainingGoals`, `getCompletedGoals`, `logGoalTree`, `assertGoalTreeIntegrity`, `migrateToGraph` (3599), GoalStack writes | Read-model projection | T4-MD |
 | Cycle coupling | `setCurrentCycleContext` (496), `outputNow` | None: a planner reading the cycle context is the whole-context handoff T4-ME removed elsewhere | T4-MD |
 
-`controller/AutobuilderController` (1,140 lines, 53 endpoints) is mapped under T4-ML when it starts; its endpoints
-call the two services above, so its split follows theirs.
+### `controller/AutobuilderController` (1,140 lines, 53 endpoints, 22 collaborators)
+
+One controller over nine unrelated groups; each group should call one application service of its own.
+
+| Endpoint group | Endpoints | Calls today | Target service | Ticket |
+|---|---|---|---|---|
+| Run control | `/start-state`, `/start`, `/goal`, `/bootstrap`, `/cycle`, `/evolve`, `/reset`, `/pause`, `/resume`, `/signals/{name}` (2), `/coverage-review` | `AutobuilderService`, `StartModeService`, `GoalPlannerService` | Run coordinator and project lifecycle service | T4-MC, T4-ML |
+| Status and live view | `/status`, `/live`, `/live/events`, `/usage` | `AutobuilderService`, `BehaviourHistory`, `LlmUsageTracker`, `ProjectKernel` | Read models | T4-ML |
+| Checkpoints and rewind | `/checkpoints`, `/rewind` | `CheckpointService`, `RewindService`, `AutobuilderService` | Recovery coordinator | T4-MC |
+| Project inputs and conflicts | `/inputs` and 12 sub-paths | `ProjectInputService`, `StatedInputService`, `AutobuilderService` | Input application service | T4-ML |
+| Capability imports | `/capability-imports` and 5 sub-paths | `CapabilityImportService` | Import service | T4-ML |
+| Merge sessions and matching | `/merge-sessions` and 4 sub-paths, `/match-projects` | `MergeSessionService`, `ProjectMatchService` | Integration service | T4-ML |
+| Project understanding | `/cold-read`, `/targets`, `/reverse-engineering` and 3 sub-paths | `ColdReadService`, `ColdReadVerification`, `TargetCatalog`, `ReverseEngineering*` | Understanding service | T4-ML |
+| Autobuilder's own proposals | `/propose`, `/propose/reviews` | `ProposeStep` | Outer-loop service (Q1: stays after-the-fact reviewed) | T4-ML |
+| Project services | `/services` (2) | `ProjectServices` | Project services | T4-ML |
 
 ## 4. Negative tests to write
 
@@ -116,7 +129,7 @@ in the owning ticket, not before it as a disabled test.
 | A | A definition change that is not admitted is not visible to the planner's decisions | No | T4-MD |
 | B | Setting a goal's status outside the kernel is impossible (no public setter) or is overwritten before any decision reads it | No | T4-MD |
 | B | A goal marked COMPLETED only in `GoalStack.json` is ACTIVE after a restart, the journal holds no fulfilment, and the record is rewritten: `ProjectKernelTest.aGoalClosedOnlyInGoalStackIsOpenAgainAfterARestart`. The Neo4j goal node is read only when `GoalStack.json` is gone (CLAUDE.md, goal system); the same recovery applies | Yes | T4-MR, done |
-| D | An evaluator verdict that contradicts the kernel's acceptance policy is refused by the kernel | No | T4-MG |
+| D | An acceptance submitted with a weaker caller-supplied rule is still refused when the recorded evidence does not meet the kernel's registered acceptance policy | No (the rule is the caller's) | T4-MG |
 | E | No production class outside `FencedTreePublisher` writes the published tree: `PublishedTreeWritersTest` (every class that writes files and names the tree is listed with where it writes; a new one fails until classified) and `DerivedTestsTest.aDroppedTestOfAnOpenRequirementPassingOnTheProjectsOwnCodeIsAccepted` (runs on a copy; fails on the old code) | Yes | T4-MR, done |
 | G | A provider that writes outside its grant, opens the network or outlives its deadline is stopped | No | T4-MM |
 | F | Promotion by the certifier or proposer is refused | Yes (`CapabilityLifecycleCommandsTest`) | -- |
@@ -127,6 +140,10 @@ in the owning ticket, not before it as a disabled test.
   decides for itself ... a Claude session reviews after the fact"). Under R12 this is a change to its own development
   process that no kernel governs. Should it become a governed change (journaled, reviewable, revertible: T4-MP's
   lifecycle), or does the after-the-fact review stay the governance?
+- **Q1 decided 2026-12-15 (the user: "Yes, keep it as recommended"):** the after-the-fact review stays the governance of
+  Autobuilder's roadmap writes. A ticket is a plan, not an acceptance rule; every write is appended to
+  `decisions.ndjson`, reviewed (M-H) and in git. A ticket that would change an acceptance rule goes through T4-MP's
+  lifecycle once that exists. Row J stays outside the kernel by decision.
 
 ## 6. Corrections to the review's facts
 

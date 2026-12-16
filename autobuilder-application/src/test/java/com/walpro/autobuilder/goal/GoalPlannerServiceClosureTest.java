@@ -764,7 +764,7 @@ public class GoalPlannerServiceClosureTest {
     }
 
     @Test
-    void autoCompleteRoot_specTraceability_blocksOnSpecTracedSubgoalDespiteExtraStamp() throws IOException {
+    void autoCompleteRoot_specTracedNestedSubgoalIsRequiredAndBlocks() throws IOException {
         // The other mis-bin direction: a subgoal naming a spec-declared endpoint is REQUIRED even
         // when the origin stamp says extra (late/nested addition) — its failure must still block.
         doNothing().when(fileService).writeFile(anyString(), anyString());
@@ -779,26 +779,26 @@ public class GoalPlannerServiceClosureTest {
                 "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
         GoalEntity done = new GoalEntity("D", "Implement POST /books", "planner", GoalType.SUBGOAL, "G");
-        done.setStatus(GoalStatus.COMPLETED);
-        GoalEntity loanLeaf = new GoalEntity("L", "Implement POST /loans", "planner", GoalType.SUBGOAL, "D");
-        loanLeaf.setStatus(GoalStatus.GIVEN_UP);
-        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(loanLeaf, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGIN, "extra");
-
+        done.setStatus(GoalStatus.ACTIVE);
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        goalMap.put(loanLeaf.getId(), loanLeaf);
         ReflectionTestUtils.setField(service, "goalMap", goalMap);
         ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        // T4-MD D2: decided where the goal is defined (nested, so the old position rule said extra), not at closure.
+        service.addSubGoal("L", "Implement POST /loans", false, "D", "planner", null);
+        assertThat(GoalPlannerService.isExtraOrigin(service.goalEntity("L"))).isFalse();
+        service.markGoalGivenUp("L");
+        done.setStatus(GoalStatus.COMPLETED); // its own work done; the nested goal failed
 
         service.autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
     }
 
     @Test
-    void addSubGoal_stampsOrigin_topLevelPlannerRequired_nestedExtra() throws IOException {
-        // T2-EI D1: origin-based classification at creation. Top-level planner decomposition =
-        // REQUIRED; nested (parent is a subgoal) or graduation/residue = EXTRA.
+    void addSubGoal_requirednessFromTheSpecification_notFromPosition() throws IOException {
+        // T4-MD D2 replaced T2-EI D1's position rule: a goal created without criteria is required wherever it sits;
+        // unrequested test work (T4-BT: the spec names no tests) is optional wherever it sits.
         doNothing().when(fileService).writeFile(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
@@ -815,9 +815,14 @@ public class GoalPlannerServiceClosureTest {
         service.addSubGoal("top", "Implement the Book resource", false, "G", "planner", null);
         assertThat(GoalPlannerService.isExtraOrigin(service.goalEntity("top"))).isFalse();
 
-        // Nested under a subgoal → EXTRA
-        service.addSubGoal("nested", "Add a unit test for the controller", false, "top", "planner", null);
-        assertThat(GoalPlannerService.isExtraOrigin(service.goalEntity("nested"))).isTrue();
+        // Nested under a subgoal, no criteria yet → REQUIRED
+        service.addSubGoal("nested", "Implement the loan resource", false, "top", "planner", null);
+        assertThat(GoalPlannerService.isExtraOrigin(service.goalEntity("nested"))).isFalse();
+
+        // Test work the specification never asks for → EXTRA, also at the top level
+        service.setSpecTraceability(new SpecTraceability(new com.walpro.autobuilder.structure.EndpointSurfaceQuery()));
+        service.addSubGoal("tests", "Add a unit test for the controller", false, "G", "planner", null);
+        assertThat(GoalPlannerService.isExtraOrigin(service.goalEntity("tests"))).isTrue();
 
     }
 

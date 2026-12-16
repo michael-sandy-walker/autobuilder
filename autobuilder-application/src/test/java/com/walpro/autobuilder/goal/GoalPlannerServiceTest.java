@@ -2035,13 +2035,15 @@ class GoalPlannerServiceTest {
 
     @Test
     void markGoalCompleted_T1DD_parentWithAllTerminalChildren_proceeds() {
-        // Regression check: when every direct child is terminal, completion must still fire.
+        // Regression check: when every direct child is terminal, completion must still fire. (A given-up child is
+        // required since T4-MD D2 -- its position no longer makes it optional -- so it would block; see
+        // SubgoalRequirednessTest. A subsumed one is terminal and lets the parent close.)
         service.resetInitialGoal("root", "Root");
         service.addSubGoal("parent", "Parent subgoal valid description", false, "root");
         service.addSubGoal("c1", "First child valid description", false, "parent");
         service.addSubGoal("c2", "Second child valid description", false, "parent");
         service.markGoalCompleted("c1");
-        service.markGoalGivenUp("c2");
+        service.transitionGoal("c2", GoalStatus.SUBSUMED, "covered by its sibling");
 
         service.markGoalCompleted("parent");
 

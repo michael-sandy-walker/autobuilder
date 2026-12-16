@@ -144,9 +144,7 @@ final class RootClosure {
         boolean traceable = planner.specTraceability != null && specification != null
                 && planner.specTraceability.hasTraceabilitySignal(specification);
         return new ClosureEvaluator.SubgoalReadings(planner::getCriteriaPassStatus, CriteriaBinding::isAuthored,
-                g -> GoalEntityMapping.relationshipType(g)
-                        == com.walpro.autobuilder.kernel.domain.goal.GoalRelationshipType.OPTIONAL_SUBGOAL
-                        && planner.isExtraForClosure(g),
+                planner::isExtraForClosure,
                 g -> !traceable || planner.specTraceability.classify(specification, g) == SpecTraceability.Binding.REQUIRED);
     }
 

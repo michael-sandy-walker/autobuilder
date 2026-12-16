@@ -736,33 +736,10 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     }
 
     /**
-     * T4-BT: required/extra with criteria-traceability observations beating the static origin stamp.
-     * Spec observations (test-flavored on a no-test spec → EXTRA; names a spec-declared endpoint →
-     * REQUIRED) wins; no observation falls back to the creation-time origin stamp. One home for
-     * every consumer of the required/extra decision (closure absorption, retry budget,
-     * divide-on-exhaustion) so they cannot drift apart.
+     * Whether a failed subgoal is let go at closure: its requiredness as decided where its criteria were set (T4-MD
+     * D2), never re-read at closure, where a failure could relax it.
      */
     boolean isExtraForClosure(GoalView g) {
-        if (g == null) return false;
-        if (specTraceability != null) {
-            GoalEntity root = rootGoalEntity();
-            SpecTraceability.Binding binding = specTraceability.classify(
-                    specification(), g);
-            if (binding == SpecTraceability.Binding.EXTRA) {
-                if (!isExtraOrigin(g)) {
-                    log.info("T4-BT: subgoal [{}] re-binned EXTRA by spec traceability (origin stamp said required): {}",
-                            g.getId(), g.getDescription());
-                }
-                return true;
-            }
-            if (binding == SpecTraceability.Binding.REQUIRED) {
-                if (isExtraOrigin(g)) {
-                    log.info("T4-BT: subgoal [{}] re-binned REQUIRED by spec traceability (origin stamp said extra): {}",
-                            g.getId(), g.getDescription());
-                }
-                return false;
-            }
-        }
         return isExtraOrigin(g);
     }
 
@@ -1510,8 +1487,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             String microGoalId = "micro-" + java.util.UUID.randomUUID();
             String description = "Satisfy remaining criterion: " + criterionText;
             addSubGoal(microGoalId, description, false, parentId, "graduation", null);
-            setAcceptanceCriteria(microGoalId, List.of(criterionText),
-                    isExtraOrigin(graduating) ? null : SubgoalOrigin.REQUIRED);
+            setAcceptanceCriteria(microGoalId, List.of(criterionText), graduating);
             followUp.add(microGoalId);
         }
         if (followUp.isEmpty()) return Optional.empty();
@@ -2158,22 +2134,16 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (normalizedDescription != null && normalizedDescription.trim().startsWith(BlockerTypes.BUILD_FIX_DESCRIPTION_PREFIX)) {
             planning = planning.withWorkItem(GoalPlanning.WorkItem.EMPTY.withBlockerType(BlockerTypes.BUILD_FIX));
         }
-        // T2-EI (D1, origin-based required/extra classification): a subgoal is EXTRA when it is an
-        // augmentation rather than a top-level requirement — nested under another subgoal (T1-CP
-        // replacement nesting, decompose-on-stuck), or graduation/residue spawned. EXTRA
-        // failures are absorbed at closure (do not doom the root) under depth-first; REQUIRED failures
-        // still escalate. Build-fix and coverage-gap injections at root level stay REQUIRED (load-
-        // bearing). Criteria-traceability-to-spec is the follow-up (T4-BT). See
-        // [[project-t2ei-design-note]].
-        boolean extraOrigin = !parentId.equals(rootGoalId)
-                || "graduation".equals(role)
-                || VERIFICATION_RESIDUE_ROLE.equals(role);
         GoalEntity subGoal = new GoalEntity(id, normalizedDescription, role != null ? role : "planner", GoalType.SUBGOAL,
                 GoalStatus.ACTIVE, Instant.now(), parentId, subGoalMeta);
         subGoal.setKind(kind);
 
         // The journal admits the new goal before the tree, GoalStack or the graph show it.
-        commands.create(subGoal, extraOrigin ? SubgoalOrigin.EXTRA : SubgoalOrigin.REQUIRED, planning);
+        // T4-MD D2: required or optional from the specification, not from where the goal is created (T2-EI's
+        // position rule is gone). With no criteria yet the description is the requirement; the criteria, when set,
+        // decide again (redefine), before any work on the goal.
+        GoalView asCreated = GoalView.revised(subGoal, subGoal.getDescription(), parentId, List.of(), null, planning);
+        commands.create(subGoal, ClosureEvaluator.requiredness(asCreated, traceability(asCreated)), planning);
 
         // ensure parent attempt exists first (so child can link to it)
         ensureAttemptIdsFor(parentId);
@@ -2260,7 +2230,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         String parentId = g.getParentId() != null ? g.getParentId() : rootGoalId;
         addSubGoal(id, residueDescription, true, parentId, VERIFICATION_RESIDUE_ROLE,
                 GoalKind.EXECUTABLE);
-        setAcceptanceCriteria(id, unmetCriteria);
+        setAcceptanceCriteria(id, unmetCriteria, g);
         // Delegated, not merely subsumed: the journal links the original to the goal that now carries its criteria.
         transitionToSubsumed(g, "unmet verified criteria re-scoped into " + id, SubsumptionReason.COVERED,
                 GoalDisposition.DELEGATED, List.of(id));
@@ -2301,7 +2271,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (distinct.isEmpty()) return List.of();
 
         String parentId = g.getParentId() != null ? g.getParentId() : rootGoalId;
-        SubgoalOrigin origin = g.getOrigin();
         List<String> childIds = new ArrayList<>();
         for (String criterion : distinct) {
             String description = GoalRescope.dividedDescription(g.getDescription(), criterion);
@@ -2313,7 +2282,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             String id = "goal-" + UUID.randomUUID();
             addSubGoal(id, description, childIds.isEmpty(), parentId, DIVIDED_CRITERION_ROLE,
                     GoalKind.EXECUTABLE);
-            setAcceptanceCriteria(id, List.of(criterion), origin);
+            setAcceptanceCriteria(id, List.of(criterion), g);
             childIds.add(id);
         }
         if (childIds.isEmpty()) {
@@ -2336,14 +2305,16 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         setAcceptanceCriteria(goalId, criteria, null);
     }
 
-    /** As above, with the goal's origin admitted in the same change; a null origin is left as it is. */
-    private void setAcceptanceCriteria(String goalId, List<String> criteria, SubgoalOrigin origin) {
+    /**
+     * As above, for a goal derived from {@code source} (divided, graduated, a residue): a criterion the source
+     * declared keeps the source's binding stamp instead of being classified again (T4-MD D2) -- the stamps were
+     * decided before any work, and a second classification after the source failed is how a stated requirement could
+     * turn optional. A null source classifies every criterion.
+     */
+    private void setAcceptanceCriteria(String goalId, List<String> criteria, GoalView source) {
         GoalEntity g = goalMap.get(goalId);
         if (g == null) return;
-        if (criteria == null || criteria.isEmpty()) {
-            if (origin != null) redefine(List.of(GoalCommands.Redefinition.of(g).origin(origin)));
-            return;
-        }
+        if (criteria == null || criteria.isEmpty()) return;
         // Two classes of text are sentenced to never become criteria, both dropped here at the
         // single write choke point (a goal left criteria-less falls back to
         // description-as-requirement):
@@ -2368,14 +2339,10 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             log.info("setAcceptanceCriteria: dropped {} placeholder/instruction criterion(s) for goal {}",
                     criteria.size() - declared.size(), goalId);
         }
-        var change = GoalCommands.Redefinition.of(g).origin(origin);
-        if (!declared.isEmpty()) {
-            change = change.criteria(declared);
-            var binding = criteriaBinding(g, declared);
-            if (binding != null) change = change.planning(planning -> planning.withCriteriaBinding(binding));
-        } else if (origin == null) {
-            return;
-        }
+        if (declared.isEmpty()) return;
+        var change = GoalCommands.Redefinition.of(g).criteria(declared);
+        var binding = carriedOrClassified(g, declared, source);
+        if (binding != null) change = change.planning(planning -> planning.withCriteriaBinding(binding));
         redefine(List.of(change));
         persist();
         try {
@@ -2383,6 +2350,37 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         } catch (HttpServerErrorException e) {
             log.debug("Neo4j criteria update failed for goal {} (ignoring): {}", goalId, e.getMessage());
         }
+    }
+
+    /**
+     * The binding stamps of {@code declared}: a criterion {@code source} declares (same text) carries the source's
+     * stamp, or none when the source had none (which reads as stated by the specification); the rest are classified.
+     * Null when nothing is stamped.
+     */
+    private Map<String, String> carriedOrClassified(GoalEntity g, List<String> declared, GoalView source) {
+        List<String> sourceCriteria = source == null ? List.of()
+                : source.getAcceptanceCriteria().stream().map(c -> c == null ? null : c.trim()).toList();
+        Map<String, String> binding = new HashMap<>();
+        List<Integer> unmatched = new ArrayList<>();
+        for (int i = 0; i < declared.size(); i++) {
+            int k = sourceCriteria.indexOf(declared.get(i).trim());
+            if (k < 0) {
+                unmatched.add(i);
+                continue;
+            }
+            String stamp = source.getPlanning().criteriaBinding().get(String.valueOf(k + 1));
+            if (stamp != null) binding.put(String.valueOf(i + 1), stamp);
+        }
+        if (!unmatched.isEmpty()) {
+            var classified = criteriaBinding(g, unmatched.stream().map(declared::get).toList());
+            if (classified != null) {
+                for (int j = 0; j < unmatched.size(); j++) {
+                    String stamp = classified.get(String.valueOf(j + 1));
+                    if (stamp != null) binding.put(String.valueOf(unmatched.get(j) + 1), stamp);
+                }
+            }
+        }
+        return binding.isEmpty() && unmatched.size() == declared.size() ? null : binding;
     }
 
     /**
@@ -3106,7 +3104,43 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
     /** Admits definition changes and applies them; a goal whose status the journal changed (a reopen) is saved. */
     void redefine(List<GoalCommands.Redefinition> changes) {
-        saveStatusChanges(commands.redefine(changes));
+        saveStatusChanges(commands.redefine(changes.stream().map(this::withRequiredness).toList()));
+    }
+
+    /**
+     * T4-MD D2: a definition change carries the subgoal's requiredness as the specification decides it
+     * ({@link ClosureEvaluator#requiredness}). It may tighten at any time (a gate stamp arriving after the criteria);
+     * it relaxes only with new criteria on a goal nobody has worked on yet -- never because work failed
+     * ([[feedback-decide-requiredness-before-the-outcome]]). A goal derived from another carries that goal's criteria
+     * stamps, not its requiredness: it is required when one of its own criteria is stated.
+     */
+    private GoalCommands.Redefinition withRequiredness(GoalCommands.Redefinition change) {
+        GoalEntity g = change.goal();
+        if (g.getType() != GoalType.SUBGOAL) return change;
+        GoalView proposed = change.proposed();
+        SubgoalOrigin decided = ClosureEvaluator.requiredness(proposed, traceability(proposed));
+        // A goal recorded without an origin is required, as the journal maps it.
+        boolean requiredNow = g.getOrigin() != SubgoalOrigin.EXTRA;
+        if (requiredNow && (change.criteria() == null || !beforeAnyWork(g))) decided = SubgoalOrigin.REQUIRED;
+        if (decided != g.getOrigin()) {
+            log.info("T4-MD D2: subgoal [{}] is {} ({})", g.getId(), decided, g.getDescription());
+        }
+        return change.origin(decided);
+    }
+
+    /** T4-BT's reading of the specification for one goal, or UNKNOWN without one. */
+    private SpecTraceability.Binding traceability(GoalView goal) {
+        return specTraceability == null ? SpecTraceability.Binding.UNKNOWN : specTraceability.classify(specification(), goal);
+    }
+
+    /** Nothing recorded of work on the goal yet: still ACTIVE, no merge, no stagnation, no banked result, never reopened. */
+    private boolean beforeAnyWork(GoalEntity g) {
+        if (g.getStatus() != GoalStatus.ACTIVE) return false;
+        for (String key : List.of("mergeCount", "cumulativeStagnatingCycles", POSTPONED_GIVE_UPS_KEY,
+                "closureEdgeReopens", "reactivations", SUITE_MOVED_REOPENS)) {
+            if (getGoalMetadataInt(g, key) > 0) return false;
+        }
+        return getCriteriaPassStatus(g).isEmpty();
     }
 
     private void saveStatusChanges(List<GoalEntity> changed) {

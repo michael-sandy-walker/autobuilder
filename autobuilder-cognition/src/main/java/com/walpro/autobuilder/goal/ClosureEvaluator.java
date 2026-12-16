@@ -608,6 +608,26 @@ public final class ClosureEvaluator {
         return refusal != null && (refusal.endsWith("criteria-unmet") || refusal.equals(VERIFICATION_ABSTAINED));
     }
 
+    /**
+     * T4-MD D2: whether a subgoal's failure blocks the root -- from the specification, not from where the subgoal was
+     * created. Required: a build or gate work item; a subgoal the specification's traceability binds (T4-BT, it names
+     * a declared endpoint); otherwise one with a criterion the specification states (a missing stamp counts as stated:
+     * the safe direction). Optional: test work the specification never asks for (T4-BT), or a subgoal whose every
+     * criterion the loop authored. A goal with no criteria is required: its description is the requirement.
+     *
+     * <p>Decided where the criteria are set, before any outcome; the caller never lets it relax after work began.
+     */
+    static com.walpro.autobuilder.run.goal.SubgoalOrigin requiredness(GoalView goal, SpecTraceability.Binding traceability) {
+        var required = com.walpro.autobuilder.run.goal.SubgoalOrigin.REQUIRED;
+        if (BlockerTypes.isBuildFix(goal) || BlockerTypes.isFromGate(goal)) return required;
+        if (traceability == SpecTraceability.Binding.REQUIRED) return required;
+        if (traceability == SpecTraceability.Binding.EXTRA) return com.walpro.autobuilder.run.goal.SubgoalOrigin.EXTRA;
+        List<String> declared = goal.getAcceptanceCriteria();
+        if (declared.isEmpty()) return required;
+        for (int i = 1; i <= declared.size(); i++) if (!CriteriaBinding.isAuthored(goal, i)) return required;
+        return com.walpro.autobuilder.run.goal.SubgoalOrigin.EXTRA;
+    }
+
     /** How an active subgoal was shown done: its criteria were already banked, or they pass against the code now. */
     enum DoneBy { BANKED, VERIFIED_NOW }
 

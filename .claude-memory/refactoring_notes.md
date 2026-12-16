@@ -158,7 +158,7 @@ They are fixed.
   the same split. Suggested: when the helpers are next touched, pass them what they read instead of the planner
   itself, or drop the spies in `CycleExecutorGoalLoopTest`.
 
-## `ClosureEvaluator` / `RootClosure` -- `autobuilder-cognition/src/main/java/com/walpro/autobuilder/goal/`
+## `ClosureEvaluator` -- `autobuilder-cognition/src/main/java/com/walpro/autobuilder/goal/ClosureEvaluator.java`
 
 - 2026-12-16 -- T4-DT (the running artifact refutes a seed obligation) raises its work item but has never recorded a
   closure refusal: no `closure_refused` event, no stuck observation, unlike every other check since T4-CU. Kept as it

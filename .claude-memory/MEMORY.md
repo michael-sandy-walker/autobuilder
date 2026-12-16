@@ -99,6 +99,7 @@ How to work:
 - `feedback_never_edit_a_running_script.md`: never edit preflight.sh or its inputs mid-run (git ops count). (reviewed 2026-09-24)
 - `feedback_no_heavy_mvn_beside_a_live_run.md`: no suite/tests/graph queries beside a live run; pgrep the driver first. (reviewed 2026-11-03)
 - `feedback_no_build_beside_a_running_suite.md`: never compile or test while a background suite runs in the same checkout; shared target/ broke a suite (139 class-loading errors, 2026-12-06). (reviewed 2026-12-07)
+- `project_stale_test_classes_across_modules.md`: after a cross-module signature change, clear `autobuilder-*/target/{classes,test-classes}` before the suite; `-pl` needs `-am` (2026-12-15). (reviewed 2026-12-15)
 - `feedback_side_tests_must_not_share_lineage.md`: a scratch copy must not carry `meta/run-identity.json` -- it writes onto the real project in the shared graph. (reviewed 2026-11-03)
 - `feedback_options_before_building_and_stop_weak_batches.md`: real options before building; stop weak batches; prose, recommend, no lettered menu; read the area's ticket decisions before proposing a redesign. (reviewed 2026-11-07)
 - `feedback_a_question_is_not_a_work_order.md`: a plain question gets a plain answer; no scans/ticket edits/commits/plans unless asked (2026-11-18). (reviewed 2026-11-18)

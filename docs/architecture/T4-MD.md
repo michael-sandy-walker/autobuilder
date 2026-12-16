@@ -66,3 +66,4 @@ Each step removes the path it replaces in the same commit.
 - 2026-12-15: written.
 - 2026-12-15: the user accepted every recommended option of this design's open decisions ("Yes", on the index's table).
 - 2026-12-15: step 1 done at `b0babe0e` (`GoalView`; bytecode rule `goalsChangeOnlyInTheGoalPackage`).
+- 2026-12-16: step 2 done at `5e1fa5df` (`GoalCommands`; `RefusedGoalChangeTest`; bytecode rule `aGoalsWordingAndStatusChangeOnlyThroughGoalCommands`).

@@ -197,7 +197,7 @@ public class CycleExecutor implements CheckpointableState {
             log.info("T3-BL: all criteria banked for subGoalId={}. Applying FULFILLED early exit.", earlyExitSubGoalId);
             GoalProgressApplicationResult earlyResult =
                     goalPlannerService.applyGoalProgress(earlyExitSubGoalId, GoalProgressState.FULFILLED, "all acceptance criteria banked");
-            GoalView nextGoalEntity = goalPlannerService.getCurrentSubGoal();
+            GoalView nextGoalEntity = goalPlannerService.settleCurrentSubGoal();
             context = context
                     .withSubgoalPromoted(earlyResult != null && earlyResult.promoted())
                     .withCurrentSubGoalId(earlyResult != null ? earlyResult.newSubGoalId() : earlyExitSubGoalId)
@@ -630,7 +630,7 @@ public class CycleExecutor implements CheckpointableState {
         GoalProgressApplicationResult applied = goalPlannerService.applyGoalProgress(targetGoalId, progress);
 
         // For non-fulfilled progress, promotion is not expected, but we still keep context consistent.
-        GoalView nextGoalEntity = goalPlannerService.getCurrentSubGoal();
+        GoalView nextGoalEntity = goalPlannerService.settleCurrentSubGoal();
 
         return ctx
                 .withLastGoalProgressApplication(applied)
@@ -701,7 +701,7 @@ public class CycleExecutor implements CheckpointableState {
 
         boolean promoted = applied != null && applied.promoted();
 
-        GoalView nextGoalEntity = goalPlannerService.getCurrentSubGoal();
+        GoalView nextGoalEntity = goalPlannerService.settleCurrentSubGoal();
 
         return ctx
                 .withSubgoalPromoted(promoted)
@@ -744,7 +744,7 @@ public class CycleExecutor implements CheckpointableState {
 
     private CycleContextData syncContextFromGoals(CycleContextData ctx) {
         GoalView root = goalPlannerService.getRootGoal();
-        GoalView current = goalPlannerService.getCurrentSubGoal();
+        GoalView current = goalPlannerService.settleCurrentSubGoal();
 
         String rootId = root != null ? root.getId() : ctx.currentGoalId();
         String rootDesc = root != null ? goalPlannerService.specification() : ctx.currentGoalDescription();

@@ -1502,7 +1502,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("replacement-1", "Replacement A", false, "given-up-parent");
         // currentSubGoalId is null (never set — simulates mid-cycle injection after pointer went null)
 
-        GoalEntity result = service.currentSubGoalEntity();
+        var result = service.settleCurrentSubGoal();
 
         assertThat(result).isNotNull();
         assertThat(result.getId()).isEqualTo("replacement-1");
@@ -1569,7 +1569,7 @@ class GoalPlannerServiceTest {
         // currentSubGoalId is null (both subgoals are terminal)
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
-        GoalEntity result = service.currentSubGoalEntity();
+        var result = service.settleCurrentSubGoal();
 
         assertThat(result).isNull();
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
@@ -1589,7 +1589,7 @@ class GoalPlannerServiceTest {
 
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
-        GoalEntity result = service.currentSubGoalEntity();
+        var result = service.settleCurrentSubGoal();
 
         assertThat(result).isNull();
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -1802,7 +1802,7 @@ class GoalPlannerServiceTest {
                 .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "test-stale-replan", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.2)));
         service.setCurrentCycleContext(ctxWithReplan);
 
-        GoalEntity result = service.currentSubGoalEntity();
+        var result = service.settleCurrentSubGoal();
 
         assertThat(result).isNull();
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);

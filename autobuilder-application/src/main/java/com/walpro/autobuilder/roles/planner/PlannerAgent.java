@@ -172,7 +172,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
             String subGoalIdBeforeRemovals = context.currentSubGoalId();
             List<String> prunedThisResponse = processRemovals(outcome, context);
             int prunedCount = prunedThisResponse.size();
-            GoalView afterRemoval = goalPlannerService.getCurrentSubGoal();
+            GoalView afterRemoval = goalPlannerService.settleCurrentSubGoal();
             String subGoalIdAfterRemovals = afterRemoval != null ? afterRemoval.getId() : null;
             if (!Objects.equals(subGoalIdBeforeRemovals, subGoalIdAfterRemovals)) {
                 log.info("Planner: active subgoal changed [{}] → [{}] after removal — clearing stale SUBGOAL_EXHAUSTED + STAGNATION",
@@ -653,7 +653,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         if (ctx == null) return null;
 
         GoalView root = goalPlannerService.getRootGoal();
-        GoalView current = goalPlannerService.getCurrentSubGoal();
+        GoalView current = goalPlannerService.settleCurrentSubGoal();
 
         String rootId = root != null ? root.getId() : ctx.currentGoalId();
         String rootDesc = root != null ? goalPlannerService.specification() : ctx.currentGoalDescription();

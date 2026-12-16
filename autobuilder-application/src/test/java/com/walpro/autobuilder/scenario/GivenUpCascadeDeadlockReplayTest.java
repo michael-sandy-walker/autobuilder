@@ -66,6 +66,9 @@ class GivenUpCascadeDeadlockReplayTest {
 
     @BeforeEach
     void setUp() {
+        // T4-MD step 3: the cycle settles the pointer where it used to read it; settling answers the stubbed read.
+        org.mockito.Mockito.lenient().when(goalPlannerService.settleCurrentSubGoal())
+                .thenAnswer(call -> goalPlannerService.getCurrentSubGoal());
         lenient().when(groundingService.groundSymbolReferences(anyString(), anySet()))
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))

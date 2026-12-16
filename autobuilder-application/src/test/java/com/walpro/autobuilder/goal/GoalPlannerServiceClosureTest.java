@@ -849,7 +849,7 @@ public class GoalPlannerServiceClosureTest {
         ReflectionTestUtils.setField(service, "currentSubGoalId", null);
 
         // Selection (null current → recovery) must land on an ADMITTED (oldest-2) leaf, never a held one.
-        GoalEntity selected = service.currentSubGoalEntity();
+        var selected = service.settleCurrentSubGoal();
         assertThat(selected).isNotNull();
         assertThat(selected.getId()).isIn("L1", "L2");
 
@@ -863,7 +863,7 @@ public class GoalPlannerServiceClosureTest {
         // Control: cap disabled → no holding (selection may be any active leaf).
         when(goalPlannerConfig.getAdmissionCap()).thenReturn(0);
         ReflectionTestUtils.setField(service, "currentSubGoalId", null);
-        assertThat(service.getCurrentSubGoal()).isNotNull();
+        assertThat(service.settleCurrentSubGoal()).isNotNull();
     }
 
     @Test

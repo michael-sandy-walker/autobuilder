@@ -64,6 +64,9 @@ class CycleExecutorTest {
 
     @BeforeEach
     void setUpMutationSnapshotService() throws Exception {
+        // T4-MD step 3: the cycle settles the pointer where it used to read it; settling answers the stubbed read.
+        org.mockito.Mockito.lenient().when(goalPlannerService.settleCurrentSubGoal())
+                .thenAnswer(call -> goalPlannerService.getCurrentSubGoal());
         org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
     }
 

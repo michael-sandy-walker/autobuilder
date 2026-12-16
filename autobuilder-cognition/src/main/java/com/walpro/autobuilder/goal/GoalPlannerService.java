@@ -382,8 +382,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * @return the id of the goal the intent landed as
      */
     public String landIntent(String inputId, String intent, List<String> criteria) {
-        // Read before the root reopens: with no current subgoal the getter runs root closure, which would close the
-        // just-reopened root again on its old evidence before the new goal exists.
+        // Whether work was under way, as it was before the root reopens. (Before T4-MD step 3 this read could itself
+        // close the just-reopened root on its old evidence; reads settle nothing now.)
         GoalEntity current = currentSubGoalEntity();
         GoalEntity root = rootGoalEntity();
         if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
@@ -1683,26 +1683,38 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     }
 
     /**
-     * T1-FD slice 1: read-only view of the current subgoal for observers (goal-browser REST,
-     * SSE snapshots). {@link #getCurrentSubGoal()} is a LOOP-internal accessor with side
-     * effects — null-pointer recovery, admission selection and, when the tree is all-terminal,
-     * the T1-CN delegation into {@code autoCompleteRootIfSatisfied()} (which runs the
-     * coverage-reviewer LLM call). On 2026-07-02 an open graph-browser tab drove that whole
-     * chain on http-nio threads via {@code GET /autobuilder/goals/tree}, concurrently with the
-     * scheduler and PAST the system pause, starving the local model into a run-killing
-     * timeout livelock. Observers peek; only the loop recovers/closes.
+     * T1-FD slice 1: the current subgoal as the pointer names it, for observers (goal-browser REST, SSE snapshots).
+     * On 2026-07-02 an open graph-browser tab drove the old getter's recovery and root closure on http-nio threads,
+     * past the system pause, and starved the local model; since T4-MD step 3 no read settles anything.
      */
     public GoalView peekCurrentSubGoal() {
         return currentSubGoalId != null ? goalMap.get(currentSubGoalId) : null;
     }
 
+    /**
+     * The current subgoal; null while the tree is the root alone or nothing is current. A read: it never moves the
+     * pointer or closes the root (T4-MD step 3) -- {@link #settleCurrentSubGoal()} does that, where the cycle asks.
+     */
     public GoalView getCurrentSubGoal() {
         return currentSubGoalEntity();
     }
 
     GoalEntity currentSubGoalEntity() {
         if (goalMap.size() == 1 && rootGoalId != null && goalMap.get(rootGoalId).getStatus() == GoalStatus.ACTIVE) {
-//            return goalMap.get(rootGoalId);
+            return null;
+        }
+        return currentSubGoalId != null ? goalMap.get(currentSubGoalId) : null;
+    }
+
+    /**
+     * Settles the pointer when nothing is current, and returns the current subgoal after it: active work left (a
+     * replacement under a given-up parent, T1-DB) becomes current; with none left, the root's closure is decided
+     * (T1-CN, T1-CJ) unless a re-plan is pending (T1-BK). The cycle calls this at its boundary and after applying a
+     * goal's progress, the planner after pruning; before T4-MD step 3 every read of the current subgoal did it, so a
+     * reader could close the root (landIntent did, refactoring notes 2026-12-07).
+     */
+    public synchronized GoalView settleCurrentSubGoal() {
+        if (goalMap.size() == 1 && rootGoalId != null && goalMap.get(rootGoalId).getStatus() == GoalStatus.ACTIVE) {
             return null;
         }
         if (currentSubGoalId == null) {

@@ -46,6 +46,9 @@ class PlannerAgentTest {
 
     @BeforeEach
     void setUp() {
+        // T4-MD step 3: the cycle settles the pointer where it used to read it; settling answers the stubbed read.
+        org.mockito.Mockito.lenient().when(goalPlannerService.settleCurrentSubGoal())
+                .thenAnswer(call -> goalPlannerService.getCurrentSubGoal());
         // T2-DC: default grounding behaviour — no rewrite, no symbols flagged. Tests that
         // exercise the T2-DC behaviour stub these explicitly. lenient() so unused-stub strict
         // mode doesn't fail tests that don't trigger grounding.

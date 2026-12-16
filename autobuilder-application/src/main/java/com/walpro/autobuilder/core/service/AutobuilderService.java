@@ -1078,7 +1078,8 @@ public class AutobuilderService implements CheckpointableState {
      * T4-MC: the cycle boundary, so that reading the cycle's context changes nothing. An interrupted publication
      * is finished or rolled back and the goals the journal commits to are restored (T4-KJ, T4-KK); then a
      * current-subgoal pointer left on a goal that is no longer ACTIVE moves to the next active leaf (T1-EL), which
-     * cascades and lost promotions can cause mid-run, so it is checked every cycle.
+     * cascades and lost promotions can cause mid-run, so it is checked every cycle; last, a missing pointer is settled
+     * ({@code settleCurrentSubGoal}).
      */
     private GoalPlannerService.SubGoalRepair enterCycleBoundary() {
         openProjectJournal();
@@ -1087,7 +1088,11 @@ public class AutobuilderService implements CheckpointableState {
         } catch (IOException e) {
             throw new java.io.UncheckedIOException("The project must recover its journal projections before cycling", e);
         }
-        return goalPlannerService.repairCurrentSubGoalIfStale();
+        var repair = goalPlannerService.repairCurrentSubGoalIfStale();
+        // T4-MD step 3: with no current subgoal, the pointer is settled here -- active work left becomes current, or
+        // the root's closure is decided -- so the context read that follows only reads.
+        goalPlannerService.settleCurrentSubGoal();
+        return repair;
     }
 
     /**

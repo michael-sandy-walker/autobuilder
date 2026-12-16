@@ -82,3 +82,4 @@ Each step removes the path it replaces in the same commit.
 - 2026-12-16: D2 added (requiredness from the specification, priority apart), after the user's questions on origin.
 - 2026-12-17: step 3b done at `057a039d` (every root-closure check judges in `ClosureEvaluator`); 3c-1 at `ce276ca0` (subgoal done-by-evidence, closure-due check in `RootClosure`).
 - 2026-12-17: step 3 done: 3c-2 at `8985ed4c` (no-change and exhausted judgments from `AutobuilderService`, `criteriaMet`; with T4-MC step 5's goal half).
+- 2026-12-17: D2 at `035414b9` (requiredness decided at definition from the specification; derived goals carry the source's criteria stamps; stamps are never renewed when the specification changes -- noted, not filed, no case observed).

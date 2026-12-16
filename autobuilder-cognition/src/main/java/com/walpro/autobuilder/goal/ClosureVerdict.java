@@ -9,19 +9,41 @@ import java.util.List;
 sealed interface ClosureVerdict {
 
     /**
-     * A check refused closure; the refusal is recorded.
+     * A check refused closure.
      *
      * @param gate            the check, as named in the log and the closure-refusal event
      * @param failure         what it observed
-     * @param repair          the work item that answers it; null when the check repaired the project's files itself
-     *                        and the next cycle rebuilds
+     * @param repair          the work item that answers it; null when there is none (the check repaired the
+     *                        project's files itself, or no work can answer the refusal)
      * @param refutedCriteria the criteria the refusal names; empty when it names none
+     * @param recording       how the refusal is recorded
      */
-    record Refusal(String gate, String failure, Repair repair, List<String> refutedCriteria) implements ClosureVerdict {
+    record Refusal(String gate, String failure, Repair repair, List<String> refutedCriteria, Recording recording)
+            implements ClosureVerdict {
         public Refusal {
             refutedCriteria = List.copyOf(refutedCriteria);
         }
+
+        Refusal(String gate, String failure, Repair repair, List<String> refutedCriteria) {
+            this(gate, failure, repair, refutedCriteria, Recording.RECORDED);
+        }
     }
+
+    /** How a refusal is recorded. */
+    enum Recording {
+        /** A closure-refusal event; when its repair cannot be raised, the refusal is unrepairable (T4-DK). */
+        RECORDED,
+        /** A closure-refusal event, and the run is told that no work in it can lift the refusal. */
+        UNANSWERABLE,
+        /**
+         * No closure-refusal event: the running artifact's refutation of a seed obligation (T4-DT) has only ever
+         * been logged. Kept as it was in T4-MD step 3, a move; whether it should be recorded is open.
+         */
+        NOT_RECORDED
+    }
+
+    /** Every check passed, or one closed on the objective: the root completes, for this reason. */
+    record Completion(String reason) implements ClosureVerdict {}
 
     /**
      * Coverage refused (T2-EI D2, T4-CV): what the specification names is not built. Each gap becomes a work item;
@@ -51,7 +73,7 @@ sealed interface ClosureVerdict {
      * @param description     the item's wording
      * @param gateObservation whether it records a check's own observation (a planner may not retire it)
      * @param criteria        its acceptance criteria -- the requirement, not the captured output; empty for none
-     * @param originatingGate the check that re-decides its fixes (T4-CC)
+     * @param originatingGate the check that re-decides its fixes (T4-CC); null for none
      * @param claim           what the item claims of the artifact, for the observation that retires it (T4-DW);
      *                        null for none
      */

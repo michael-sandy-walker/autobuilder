@@ -25,113 +25,6 @@ final class RootClosure {
         this.planner = planner;
     }
 
-    /**
-     * T4-DK: a closure gate detected a real failure and could not inject its repair, because the
-     * work item deduplicates against one already GIVEN_UP. **Exhausting the repair budget means
-     * the requirement is unmet and currently unfixable — not that it is met.**
-     *
-     * <p>Seven gates (endpoints, coverage, packaging, boot, startup wiring, tests, criteria
-     * re-verification) each drew the opposite conclusion and logged "proceeding with completion".
-     * One invariant living in seven places is a missing capability, not seven policies
-     * ([[feedback-one-invariant-one-home]]), and it produced the fourth false completion: on run
-     * 2026-08-28_05-27-49 the criteria re-verification DID find unconfirmed criteria at the final
-     * closure attempt, tried to block, hit this bypass, and the root completed on an artifact whose
-     * renderer was a placeholder comment and whose HUD did not exist.
-     *
-     * <p>Refusing closure here cannot deadlock into a false success: the root simply does not
-     * complete this cycle, and the existing exhaustion / convergence-stall machinery owns the
-     * terminal. A stall is an honest halt; a fulfilled claim over an unmet requirement is not.
-     *
-     * <p><b>Measured safe before it was written:</b> across all seven archived {@code
-     * GOAL_FULFILLED} runs, six used this bypass ZERO times — including both 23/23 runs and the
-     * 12/12 CLI run. Only the false completion used it, twice. Tightening it costs no archived
-     * success.
-     */
-    /**
-     * T4-DT: run the specification's uncovered obligations against the artifact, and report a
-     * contradiction if one is observed.
-     *
-     * <p>Abstains — empty — on everything the probe abstains on: no verifier wired, nothing stated,
-     * an unpackageable tree, no obligation a probe can be built for. Absence of evidence is not a
-     * refutation here any more than it is anywhere else in this chain.
-     */
-    private Optional<String> refuteUncoveredSeedByExecution(GoalEntity root, List<String> uncoveredSeed) {
-        if (planner.closureClaimVerifier == null || uncoveredSeed == null || uncoveredSeed.isEmpty()) {
-            return Optional.empty();
-        }
-        try {
-            // T4-CU: this caller wants only the prose — it reports an uncovered SEED obligation,
-            // not one of a work item's own criteria, so there is no bank to narrow and no repair
-            // item to name. Mapping to the description keeps it exactly as it was.
-            return planner.closureClaimVerifier.refute(root.getId(), uncoveredSeed, planner.specification())
-                    .map(ClaimRefutation::description);
-        } catch (RuntimeException e) {
-            log.warn("T4-DT: execution check of the seed's obligations failed ({}) — treating as "
-                    + "unchecked, not as refuted", e.toString());
-            return Optional.empty();
-        }
-    }
-
-    /**
-     * The work item for a closure the artifact refuted, with a done-when the probe can re-check.
-     *
-     * <p><b>Its criteria are the EXERCISABLE subset, not everything offered.</b> An obligation no
-     * probe can judge would sit on the item unverifiable and keep it open for the run's life, which
-     * is walling — the failure this whole chain is built to avoid. The satisfied exercisable ones
-     * cost nothing: they verify met and the item closes when the refuted one is repaired.
-     */
-    private void injectExecutionRefutation(GoalEntity root, String refutation, List<String> uncoveredSeed) {
-        List<String> doneWhen = planner.exercisableCriterionQuery == null ? List.of()
-                : planner.exercisableCriterionQuery.exercisable(uncoveredSeed, planner.specification());
-        CoverageReviewResult injected = planner.workItems().injectCoverageGaps(root, List.of(
-                "[BUILD_FIX] The running artifact contradicts the specification — " + refutation), true);
-        if (injected.injected().isEmpty() || doneWhen.isEmpty()) return;
-        for (String id : injected.injectedIds()) {
-            // ⚠ MARKER FIRST, CRITERIA SECOND, for the reason recorded at the sibling site: the
-            // binding stamp consults isFromCriteriaGate(goal), so written the other way round
-            // it reads a goal without the marker and stamps the SPECIFICATION's own words AUTHORED.
-            planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA));
-            planner.setAcceptanceCriteria(id, doneWhen);
-        }
-    }
-
-    /**
-     * T6-S: the obligations file's text, or null when the target has none.
-     *
-     * <p>Read per call rather than cached: it is a small tracked file, and an operator correcting a
-     * split mid-run should see the correction take effect rather than on the next boot. Absent is
-     * the ordinary case for a target that has not had one generated, and it costs the caller
-     * nothing — the derived split runs exactly as before.
-     */
-    /**
-     * The seed obligations closure still has to ask about. A line the operator marked
-     * {@code gate: tests} is the test gate's -- which ran above and passed, or closure would not be
-     * here -- so it is not put to a model reading the source. When that gate is off it answered
-     * nothing, and the line goes back to the model like any other.
-     */
-    private List<String> uncoveredSeedAtClosure(GoalEntity root, List<String> banked) {
-        var requirements = planner.requirements();
-        List<String> uncovered = new ArrayList<>(requirements.notAlreadyCoveredVerifiable(banked));
-        List<String> testGateLines = new ArrayList<>(requirements.answeredByGate(SeedRequirements.GATE_TESTS));
-        // T6-U: a line whose test was written from its wording and accepted is in the suite, so the test gate answers
-        // it. One no kept test answers refuses closure before this ({@code derivedRequirementsNoTestAnswers}) while
-        // the gate is live; with the gate off it stays a reading, as before.
-        if (planner.derivedTests != null) {
-            Set<String> accepted = planner.derivedTests.acceptedRequirements();
-            List<String> answered = requirements.answeredByGate(SeedRequirements.GATE_DERIVED).stream()
-                    .filter(accepted::contains).toList();
-            uncovered.removeAll(answered);
-            testGateLines.addAll(answered);
-        }
-        if (testGateLines.isEmpty()) return uncovered;
-        if (planner.testRunGate != null && planner.testRunGate.isLive()) {
-            log.info("T4-CQ: {} seed obligation(s) answered by the test gate, not by a reading: {}",
-                    testGateLines.size(), testGateLines);
-        } else {
-            uncovered.addAll(testGateLines);
-        }
-        return uncovered;
-    }
 
     void attempt(GoalEntity root, List<GoalEntity> allSubgoals) {
         if (planner.derivedTests != null && planner.derivedTests.pending()) {
@@ -146,11 +39,12 @@ final class RootClosure {
         // The gates run in this order, and the first one that refuses ends the attempt.
         var evaluator = evaluator();
         var on = new ClosureEvaluator.Attempt(root.getId(), planner.specification(), cycleId(),
-                planner::specBoundBehaviouralCriteria, planner::outputNow);
+                planner::specBoundBehaviouralCriteria, planner::outputNow, planner::requirements,
+                () -> planner.fileService.getRootDir().resolve("output"));
         if (refusesCoverage(root, evaluator.coverage(on)) || refuses(root, evaluator.packaging(on)) || refuses(root, evaluator.boot(on))
                 || evaluator.runnablePackaging(on).isPresent() || refuses(root, evaluator.startupWiring(on))
                 || refuses(root, evaluator.tests(on))) return;
-        if (criteriaDecided(root, ledger.passingCriteria())) return;
+        if (decides(root, evaluator.criteria(on, ledger.passingCriteria()))) return;
         completeRoot(root, ledger);
     }
 
@@ -238,7 +132,21 @@ final class RootClosure {
     /** The checks moved to the evaluator so far, over the planner's gates (T4-MD step 3). */
     private ClosureEvaluator evaluator() {
         return new ClosureEvaluator(new ClosureEvaluator.Checks(planner.endpointSurfaceQuery, planner.packageGate,
-                planner.bootGate, planner.testRunGate, planner.brokenTestQuarantine));
+                planner.bootGate, planner.testRunGate, planner.brokenTestQuarantine,
+                new ClosureEvaluator.Criteria(planner.criteriaVerificationService, planner.closureClaimVerifier,
+                        planner.exercisableCriterionQuery, planner.valueObservationProbe, planner.protectedPaths,
+                        planner.derivedTests, planner.objectiveMetClosure)));
+    }
+
+    /** Applies whatever the evaluator decided, if it decided anything. True when the attempt ends here. */
+    private boolean decides(GoalEntity root, Optional<ClosureVerdict> verdict) {
+        if (verdict.isEmpty()) return false;
+        return switch (verdict.get()) {
+            case ClosureVerdict.Refusal refusal -> refuses(root, Optional.of(refusal));
+            case ClosureVerdict.CoverageGaps gaps -> refusesCoverage(root, Optional.of(gaps));
+            case ClosureVerdict.Deferral deferral -> true;
+            case ClosureVerdict.Completion completion -> completes(root, completion);
+        };
     }
 
     /**
@@ -283,23 +191,56 @@ final class RootClosure {
         var refusal = verdict.get();
         var repair = refusal.repair();
         if (repair == null) {
-            // The check repaired the project's files itself; the next cycle rebuilds.
+            // No work answers it: the check repaired the project's files itself, or nothing in the run can.
             planner.recordClosureRefusal(refusal.gate(), root.getId(), refusal.failure(), refusal.refutedCriteria());
+            if (refusal.recording() == ClosureVerdict.Recording.UNANSWERABLE) planner.unanswerableAtClosure = refusal.failure();
+            return true;
+        }
+        java.util.function.Consumer<String> prepare = id -> {
+            // The work item first, the criteria second: their binding asks whether the item is the criteria gate's,
+            // and asked before the stamp it read "gate-owned build health" and stamped the specification's own words
+            // AUTHORED (run 2026-09-09_23-39-58).
+            if (repair.originatingGate() != null || repair.claim() != null) {
+                planner.updateWorkItem(id, item -> item
+                        .withOriginatingGate(repair.originatingGate() != null ? repair.originatingGate() : item.originatingGate())
+                        .withClaim(repair.claim() != null ? repair.claim() : item.claim()));
+            }
+            if (!repair.criteria().isEmpty()) planner.setAcceptanceCriteria(id, repair.criteria());
+        };
+        if (refusal.recording() == ClosureVerdict.Recording.NOT_RECORDED) {
+            planner.workItems().injectCoverageGaps(root, List.of(repair.description()), repair.gateObservation())
+                    .injectedIds().forEach(prepare);
             return true;
         }
         return refuseWithRepair(root, refusal.gate(), refusal.failure(), repair.description(), repair.gateObservation(),
-                id -> {
-                    // In the order the checks set them before the move: criteria, then the work item's gate and claim.
-                    if (!repair.criteria().isEmpty()) planner.setAcceptanceCriteria(id, repair.criteria());
-                    planner.updateWorkItem(id, item -> item.withOriginatingGate(repair.originatingGate())
-                            .withClaim(repair.claim() != null ? repair.claim() : item.claim()));
-                }, refusal.refutedCriteria());
+                prepare, refusal.refutedCriteria());
     }
 
     /**
      * A gate refused closure: its repair becomes a work item, prepared by {@code prepare}, and the refusal is recorded
      * with the criteria it names. When no work item can be injected, because the same repair was already given up,
      * the refusal is unrepairable (T4-DK). Either way the attempt ends here, so this returns true.
+     *
+     * <p>T4-DK: a closure gate detected a real failure and could not inject its repair, because the
+     * work item deduplicates against one already GIVEN_UP. **Exhausting the repair budget means
+     * the requirement is unmet and currently unfixable — not that it is met.**
+     *
+     * <p>Seven gates (endpoints, coverage, packaging, boot, startup wiring, tests, criteria
+     * re-verification) each drew the opposite conclusion and logged "proceeding with completion".
+     * One invariant living in seven places is a missing capability, not seven policies
+     * ([[feedback-one-invariant-one-home]]), and it produced the fourth false completion: on run
+     * 2026-08-28_05-27-49 the criteria re-verification DID find unconfirmed criteria at the final
+     * closure attempt, tried to block, hit this bypass, and the root completed on an artifact whose
+     * renderer was a placeholder comment and whose HUD did not exist.
+     *
+     * <p>Refusing closure here cannot deadlock into a false success: the root simply does not
+     * complete this cycle, and the existing exhaustion / convergence-stall machinery owns the
+     * terminal. A stall is an honest halt; a fulfilled claim over an unmet requirement is not.
+     *
+     * <p><b>Measured safe before it was written:</b> across all seven archived {@code
+     * GOAL_FULFILLED} runs, six used this bypass ZERO times — including both 23/23 runs and the
+     * 12/12 CLI run. Only the false completion used it, twice. Tightening it costs no archived
+     * success.
      *
      * @param gateObservation whether the work item records a gate's own observation
      */
@@ -316,187 +257,6 @@ final class RootClosure {
         return true;
     }
 
-    /**
-     * Criteria: the passing criteria and the seed's obligations, verified against the current code (T4-BP-3, T4-DK,
-     * T4-DT, T4-CQ, T6-T). True when this step decided the attempt, by refusing it or by completing the root.
-     */
-    private boolean criteriaDecided(GoalEntity root, java.util.LinkedHashSet<String> passingCriteria) {
-        // T4-BP step 3: positive corroboration. The gates above prove the artifact compiles
-        // and its tests pass; closure otherwise trusts each subgoal's BANKED criteria pass-
-        // status, which score-based / #NoDiff promotion can set without verifying the final
-        // code — so a hollow artifact (stub bodies, uncomputed values) reached a false COMPLETED
-        // (2026-06-16). Re-verify the passing criteria against the code that exists NOW, via the
-        // LLM's pattern recognition (criterion-by-criterion, not the coverage gate's leading
-        // "is this gap implemented?"). Digest-cached + call-counted (cost measured, not guessed);
-        // conservative — abstains on no observation, blocks only on a confirmed-unconfirmed criterion.
-        // T4-CQ: the SEED's obligations are checked even when no banked criterion survives.
-        // This gate used to run only with passing criteria in hand, so a run whose subgoal
-        // criteria were all stamped AUTHORED -- the first adopted project, whose objective is
-        // written entirely as obligations -- closed GOAL_FULFILLED with one of seven routes
-        // tested and the seed never consulted (run 2026-09-24_12-09-57). Having no evidence
-        // must not be the one case that skips the check.
-        boolean seedObligationsToCheck = planner.criteriaVerificationService != null && passingCriteria.isEmpty()
-                && !uncoveredSeedAtClosure(root, List.of()).isEmpty();
-        if (planner.criteriaVerificationService != null && (!passingCriteria.isEmpty() || seedObligationsToCheck)) {
-            Map<String, String> output = planner.outputNow();
-            // T4-DK (open half): hand the SEED's own obligations to the same verifier. Closure
-            // used to check only the banked criteria of surviving subgoals, so a requirement
-            // whose subgoal was given up or subsumed left the ledger unchecked — which is how
-            // run 2026-08-28_05-27-49 completed a flight simulator with a placeholder renderer
-            // and no HUD. Requirements already covered by a banked criterion are skipped, so
-            // the verifier is not asked the same question twice.
-            List<String> toVerify = new ArrayList<>(passingCriteria);
-            // T6-T: a banked criterion that restates a rule: line guides the work and never blocks it -- the
-            // obligations file says so, and the root's own obligations already leave rule lines out.
-            List<String> rules = planner.requirements().rules();
-            // T4-EC slice 5: a claim held as a conflict, or set aside by a decision, is no requirement to verify.
-            toVerify.removeIf(c -> planner.purpose().linesOut().contains(c.strip()));
-            List<String> restated = toVerify.stream().filter(c -> SeedRequirements.restatesRule(c, rules)).toList();
-            if (!restated.isEmpty()) {
-                toVerify.removeAll(restated);
-                log.info("T6-T: {} banked criterion(s) restate a rule: line -- they guide the work, closure does not"
-                        + " check them: {}", restated.size(), String.join("; ", restated));
-            }
-            List<String> uncoveredSeed = uncoveredSeedAtClosure(root, toVerify);
-            if (!uncoveredSeed.isEmpty()) {
-                log.info("T4-DK: {} seed requirement(s) are covered by no banked criterion — "
-                        + "verifying them against the artifact too", uncoveredSeed.size());
-                toVerify.addAll(uncoveredSeed);
-            }
-            // T4-DT: offer the SPECIFICATION's own obligations to the EXECUTION probe before
-            // asking a model to read the source for them.
-            //
-            // The seed's worked example is a seed requirement, and seed requirements reached
-            // only `verifyCompletion` — a model reading the parser. Run 2026-09-10_21-46-44
-            // closed GOAL_FULFILLED at 15/19 with that model calling "a file containing
-            // a,"b,c","d""e" is parsed into one row with three fields" satisfied; running the
-            // artifact reports two. The oracle for that claim was in the seed the whole time.
-            //
-            // Where the probe speaks it OUTRANKS the reading, because it ran the tool. Where it
-            // abstains — no packageable artifact, nothing exercisable — nothing changes and the
-            // model is asked exactly as before.
-            Optional<String> refutedByExecution = refuteUncoveredSeedByExecution(root, uncoveredSeed);
-            if (refutedByExecution.isPresent()) {
-                log.warn("T4-DT: root closure REFUSED by the running artifact — {}",
-                        refutedByExecution.get());
-                injectExecutionRefutation(root, refutedByExecution.get(), uncoveredSeed);
-                return true;
-            }
-            // T4-CQ: an obligation naming an entry point is answered by the test sources before a
-            // model is asked: run 2026-09-25_04-35-01 closed GOAL_FULFILLED at 6/11 after the
-            // verifier marked all 26 requirements met, "a test must assert what the entry point
-            // returns" among them, over a test that asserted only that a string came back. Only
-            // ever a refusal; a met check still goes to the verifier. The SEED's obligations only:
-            // a planner criterion naming a controller method is met on a web target by a request,
-            // which never calls the method, and judging it here would wall a correct run.
-            java.util.Map<String, com.walpro.autobuilder.build.EntryPointAssertions.Finding> unasserted =
-                    com.walpro.autobuilder.build.EntryPointAssertions.unmet(
-                            planner.requirements().verifiableObligationsOrSplit(),
-                            output);
-            if (!unasserted.isEmpty() && planner.protectedPaths != null && output.containsKey("pom.xml")
-                    && planner.protectedPaths.coversMavenTestTrees(planner.fileService.getRootDir().resolve("output"))) {
-                String reason = "closure requires a Java test that calls an entry point and asserts its return value,"
-                        + " but the operator protects all Maven test sources: " + unasserted.values().stream()
-                        .map(com.walpro.autobuilder.build.EntryPointAssertions.Finding::describe)
-                        .distinct().limit(5).collect(Collectors.joining("; "));
-                planner.recordClosureRefusal("T4-CQ", root.getId(), reason, new ArrayList<>(unasserted.keySet()));
-                planner.unanswerableAtClosure = reason;
-                return true;
-            }
-            // T4-CQ: and where a test already calls the entry point, OBSERVE what it returns, so the
-            // work item carries the value to assert instead of asking the model to guess it.
-            String observedValues = "";
-            if (!unasserted.isEmpty() && planner.valueObservationProbe != null) {
-                var observations = planner.valueObservationProbe.observe(unasserted, output,
-                        planner.currentCycleContext != null ? planner.currentCycleContext.cycleName() : "closure");
-                if (!observations.isEmpty()) {
-                    observedValues = " Observed by running the existing tests: " + observations.stream()
-                            .map(com.walpro.autobuilder.build.ValueObservationProbe.Observation::describe)
-                            .reduce((a, b) -> a + "; " + b).orElse("") + ".";
-                }
-            }
-            final String observedSuffix = observedValues;
-            var completionVerification = unasserted.isEmpty()
-                    ? planner.criteriaVerificationService.verifyCompletion(planner.specification(), toVerify, output)
-                    : com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.blocked(
-                            unasserted.size() + " obligation(s) name an entry point no test calls and value-asserts: "
-                                    + unasserted.values().stream().map(
-                                            com.walpro.autobuilder.build.EntryPointAssertions.Finding::describe)
-                                            .distinct().limit(5).reduce((a, b) -> a + "; " + b).orElse("")
-                                    + ". To learn a value you do not know, assert your best guess with an equality"
-                                    + " assertion: the test run reports what the code actually returned ('but was'),"
-                                    + " and that is the value to assert." + observedSuffix,
-                            new ArrayList<>(unasserted.keySet()));
-            if (!unasserted.isEmpty()) {
-                log.warn("T4-CQ: root closure refused by the test sources -- {}", completionVerification.unconfirmed().orElse(""));
-            }
-            if (!completionVerification.answered()) {
-                log.warn("T4-BP-3: completion verification gave no verdict (no answer, or criteria it could not settle"
-                        + " on whole files) — deferring completion; an unanswered check must not complete the root");
-                return true;
-            }
-            java.util.Optional<String> unconfirmed = completionVerification.unconfirmed();
-            if (unconfirmed.isEmpty() && !completionVerification.outsideTree().isEmpty()) {
-                // T6-T: everything this tree can answer is confirmed; what is left asks only for files the tree does
-                // not have (rule-extraction run 2026-10-19_01-35-23: measurements of another repository copied
-                // from the ticket deferred every closure for an hour). Close only on the objective met by the
-                // project's own tests, and name them open; without that, defer as before.
-                if (planner.objectiveMetClosure == null || !planner.objectiveMetClosure.objectiveMet()) {
-                    log.warn("T6-T: {} criterion(s) cannot be judged in this tree and the objective is not met by the"
-                            + " project's own tests -- deferring completion: {}", completionVerification.outsideTree().size(),
-                            String.join("; ", completionVerification.outsideTree()));
-                    return true;
-                }
-                String reason = ObjectiveMetClosure.outsideTreeReason(completionVerification.outsideTree());
-                if (!completeRootUnlessUnanswerable(root)) return true;
-                if (planner.markGoalCompleted(root.getId(), "root goal satisfied: " + reason) instanceof MarkCompletedResult.Completed) {
-                    log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), reason);
-                }
-                return true;
-            }
-            if (unconfirmed.isPresent() && planner.objectiveMetClosure != null && planner.objectiveMetClosure.objectiveMet()
-                    && planner.objectiveMetClosure.allStalled(completionVerification.unconfirmedCriteria())) {
-                String reason = ObjectiveMetClosure.reason(completionVerification.unconfirmedCriteria());
-                if (!completeRootUnlessUnanswerable(root)) return true;
-                if (planner.markGoalCompleted(root.getId(), "root goal satisfied: " + reason) instanceof MarkCompletedResult.Completed) {
-                    log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), reason);
-                }
-                return true;
-            }
-            if (unconfirmed.isPresent()) {
-                // The work item's done-when is the actual unmet criteria. Left criteria-less,
-                // promotion declares the log-text description above as the criterion and the
-                // next verification blocks on the blob itself — recursively re-injecting
-                // (run 4, 2026-07-03: verification #4 blocked on verification #1's work item).
-                // The criteria this gate could not confirm ARE known here, so this gate
-                // attributes too -- it is the only other one that judges criteria.
-                return refuseWithRepair(root, "T4-BP-3", unconfirmed.get(),
-                        "[BUILD_FIX] Implement the unconfirmed acceptance criteria against the current code — "
-                                + unconfirmed.get(), false, id -> {
-                            // The criteria on this item are the SPECIFICATION's unmet requirements,
-                            // not build-status facts — stamped so the three sites that read the
-                            // [BUILD_FIX] tag as "gate-owned build health" can tell them apart.
-                            // Unstamped, a COMPILE_OK observation retired this item 48 seconds
-                            // after it was raised (run 2026-08-30_00-06-00) and the root completed
-                            // with the multi-line-row requirement still unmet.
-                            //
-                            // ⚠ MARKER FIRST, CRITERIA SECOND, AND THE ORDER IS THE WHOLE POINT.
-                            // setAcceptanceCriteria stamps the per-criterion binding, and that
-                            // stamp asks isFromCriteriaGate(metadata). Written the other way round
-                            // the guard read a map that did not carry the marker yet, concluded
-                            // "gate-owned BUILD_FIX", and stamped the SPECIFICATION's own words
-                            // AUTHORED — observed in run 2026-09-09_23-39-58 on "GET /books/{id}
-                            // returns HTTP 404 when the book is absent", which the seed states
-                            // verbatim. A correct guard consulted before its input exists is an
-                            // absent guard.
-                            planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA));
-                            planner.setAcceptanceCriteria(id, completionVerification.unconfirmedCriteria());
-                        }, completionVerification.unconfirmedCriteria());
-            }
-        }
-        return false;
-    }
-
     /** Every gate passed: the root completes, unless what is left cannot be answered in this tree (T6-T). */
     private void completeRoot(GoalEntity root, ClosureLedger ledger) {
         String rationale = "closure ledger clear: " + ledger.passing() + " subgoal(s) accounted for"
@@ -507,10 +267,17 @@ final class RootClosure {
             rationale += "; let go earlier with the objective met by the project's own tests, open: "
                     + String.join("; ", planner.objectiveMetClosure.stalledCriteria());
         }
-        if (!completeRootUnlessUnanswerable(root)) return;
-        if (planner.markGoalCompleted(root.getId(), "root goal satisfied: " + rationale) instanceof MarkCompletedResult.Completed) {
-            log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), rationale);
+        completes(root, new ClosureVerdict.Completion(rationale));
+    }
+
+    /** Completes the root for the verdict's reason, unless what is left cannot be answered in this tree. */
+    private boolean completes(GoalEntity root, ClosureVerdict.Completion completion) {
+        if (!completeRootUnlessUnanswerable(root)) return true;
+        if (planner.markGoalCompleted(root.getId(), "root goal satisfied: " + completion.reason())
+                instanceof MarkCompletedResult.Completed) {
+            log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), completion.reason());
         }
+        return true;
     }
 
     /** Required subgoals block closure: reopen what can still be worked, else give up the root. */

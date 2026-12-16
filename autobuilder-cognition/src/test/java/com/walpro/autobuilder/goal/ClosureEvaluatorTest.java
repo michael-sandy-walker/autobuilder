@@ -33,9 +33,21 @@ class ClosureEvaluatorTest {
             new ClosureEvaluator.Checks(endpoints, packageGate, bootGate, testRunGate, quarantine));
     private java.util.Map<String, String> output = java.util.Map.of("src/main/java/Ledger.java", "class Ledger {}");
 
+    private final com.walpro.autobuilder.goal.purpose.PurposeService requirements =
+            mock(com.walpro.autobuilder.goal.purpose.PurposeService.class);
+
     private ClosureEvaluator.Attempt on(String specification) {
         return new ClosureEvaluator.Attempt("root", specification, "cycle-7", () -> List.of("GET /entries returns 200"),
-                () -> output);
+                () -> output, () -> requirements, () -> java.nio.file.Path.of("output"));
+    }
+
+    private final com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier =
+            mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
+    private final ObjectiveMetClosure objective = mock(ObjectiveMetClosure.class);
+
+    private ClosureEvaluator withCriteria() {
+        return new ClosureEvaluator(new ClosureEvaluator.Checks(endpoints, packageGate, bootGate, testRunGate, quarantine,
+                new ClosureEvaluator.Criteria(verifier, null, null, null, null, null, objective)));
     }
 
     @Test
@@ -185,5 +197,53 @@ class ClosureEvaluatorTest {
         when(endpoints.missingEndpointWorkItems(NO_TESTS_ASKED, output)).thenReturn(List.of());
 
         assertThat(evaluator.coverage(on(NO_TESTS_ASKED))).isEmpty();
+    }
+
+    private static final java.util.Set<String> BANKED = new java.util.LinkedHashSet<>(List.of("an entry is stored"));
+
+    @Test
+    void anUnconfirmedCriterionIsRefusedWithACriteriaItemOnTheSpecificationsWords() {
+        when(verifier.verifyCompletion(NO_TESTS_ASKED, List.of("an entry is stored"), output)).thenReturn(
+                com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification
+                        .blocked("an entry is not stored", List.of("an entry is stored")));
+
+        var refusal = (ClosureVerdict.Refusal) withCriteria().criteria(on(NO_TESTS_ASKED), BANKED).orElseThrow();
+
+        assertThat(refusal.gate()).isEqualTo("T4-BP-3");
+        assertThat(refusal.refutedCriteria()).containsExactly("an entry is stored");
+        assertThat(refusal.repair().criteria()).containsExactly("an entry is stored");
+        assertThat(refusal.repair().originatingGate()).isEqualTo(BlockerTypes.GATE_CRITERIA);
+        assertThat(refusal.repair().gateObservation()).isFalse();
+        assertThat(refusal.recording()).isEqualTo(ClosureVerdict.Recording.RECORDED);
+    }
+
+    @Test
+    void aVerificationWithoutAVerdictDefers() {
+        when(verifier.verifyCompletion(anyString(), org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyMap()))
+                .thenReturn(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.abstained());
+
+        assertThat(withCriteria().criteria(on(NO_TESTS_ASKED), BANKED)).get().isInstanceOf(ClosureVerdict.Deferral.class);
+    }
+
+    @Test
+    void criteriaOutsideTheTreeCompleteOnlyOnTheObjectiveMetByTheProjectsOwnTests() {
+        when(verifier.verifyCompletion(anyString(), org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyMap()))
+                .thenReturn(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification
+                        .allClear(List.of("the other repository's measurements are reported")));
+
+        when(objective.objectiveMet()).thenReturn(false);
+        assertThat(withCriteria().criteria(on(NO_TESTS_ASKED), BANKED)).get().isInstanceOf(ClosureVerdict.Deferral.class);
+
+        when(objective.objectiveMet()).thenReturn(true);
+        assertThat(withCriteria().criteria(on(NO_TESTS_ASKED), BANKED)).get().isInstanceOf(ClosureVerdict.Completion.class);
+    }
+
+    @Test
+    void allConfirmedLeavesTheDecisionToTheLedgerAndNoVerifierDecidesNothing() {
+        when(verifier.verifyCompletion(anyString(), org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyMap()))
+                .thenReturn(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
+
+        assertThat(withCriteria().criteria(on(NO_TESTS_ASKED), BANKED)).isEmpty();
+        assertThat(evaluator.criteria(on(NO_TESTS_ASKED), BANKED)).isEmpty();
     }
 }

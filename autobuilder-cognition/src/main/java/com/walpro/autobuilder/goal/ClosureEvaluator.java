@@ -26,11 +26,32 @@ final class ClosureEvaluator {
      * specification-bound behavioural criteria the boot check executes (read only when that check runs).
      */
     record Attempt(String rootId, String specification, String cycleId, Supplier<List<String>> behaviouralCriteria,
-                   Supplier<java.util.Map<String, String>> output) {}
+                   Supplier<java.util.Map<String, String>> output,
+                   Supplier<com.walpro.autobuilder.goal.purpose.PurposeService> requirements,
+                   Supplier<java.nio.file.Path> outputRoot) {}
 
     /** The checks closure runs; a null one is not wired and abstains. */
     record Checks(com.walpro.autobuilder.structure.EndpointSurfaceQuery endpoints, PackageGate packageGate,
-                  BootGate bootGate, TestRunGate testRunGate, BrokenTestQuarantine brokenTestQuarantine) {}
+                  BootGate bootGate, TestRunGate testRunGate, BrokenTestQuarantine brokenTestQuarantine,
+                  Criteria criteria) {
+
+        Checks(com.walpro.autobuilder.structure.EndpointSurfaceQuery endpoints, PackageGate packageGate,
+               BootGate bootGate, TestRunGate testRunGate, BrokenTestQuarantine brokenTestQuarantine) {
+            this(endpoints, packageGate, bootGate, testRunGate, brokenTestQuarantine, Criteria.NONE);
+        }
+    }
+
+    /** What the criteria check reads with: the verifiers, the probes and the objective's own tests. */
+    record Criteria(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier,
+                    com.walpro.autobuilder.build.ClosureClaimVerifier claimVerifier,
+                    com.walpro.autobuilder.build.ExercisableCriterionQuery exercisable,
+                    com.walpro.autobuilder.build.ValueObservationProbe valueObservation,
+                    com.walpro.autobuilder.build.ProtectedPaths protectedPaths,
+                    DerivedTests derivedTests, ObjectiveMetClosure objectiveMet) {
+        static final Criteria NONE = new Criteria(null, null, null, null, null, null, null);
+    }
+
+    private final Criteria criteria;
 
     private final com.walpro.autobuilder.structure.EndpointSurfaceQuery endpoints;
 
@@ -45,6 +66,7 @@ final class ClosureEvaluator {
         this.bootGate = checks.bootGate();
         this.testRunGate = checks.testRunGate();
         this.brokenTestQuarantine = checks.brokenTestQuarantine();
+        this.criteria = checks.criteria();
     }
 
     /**
@@ -208,5 +230,174 @@ final class ClosureEvaluator {
         return failure.map(observed -> new ClosureVerdict.Refusal("T4-AN-2", observed, new ClosureVerdict.Repair(
                 GoalPlannerService.TEST_SUITE_WORK_ITEM + observed + resolutionHint, true,
                 List.of("The project's own automated test suite passes"), BlockerTypes.GATE_TEST, null), List.of()));
+    }
+
+    /**
+     * Criteria (T4-BP-3, T4-DK, T4-DT, T4-CQ, T6-T): the passing criteria and the seed's obligations, verified against
+     * the code that exists now. The checks before this one prove the artifact compiles and its tests pass; closure
+     * otherwise trusts each subgoal's banked criteria, which score-based and no-change promotion can set without
+     * verifying the final code -- so a hollow artifact reached a false COMPLETED (2026-06-16). Conservative: abstains on
+     * no observation, refuses only on a confirmed-unconfirmed criterion. Empty when it has nothing to say, and the
+     * root completes on the ledger.
+     */
+    Optional<ClosureVerdict> criteria(Attempt attempt, java.util.Set<String> passingCriteria) {
+        if (criteria.verifier() == null) return Optional.empty();
+        var requirements = attempt.requirements().get();
+        // T4-CQ: the SEED's obligations are checked even when no banked criterion survives -- a run whose subgoal
+        // criteria were all AUTHORED closed GOAL_FULFILLED with the seed never consulted (run 2026-09-24_12-09-57).
+        if (passingCriteria.isEmpty() && uncoveredSeed(requirements, List.of()).isEmpty()) return Optional.empty();
+        java.util.Map<String, String> output = attempt.output().get();
+        // T4-DK (open half): the seed's own obligations go to the same verifier; a requirement whose subgoal was given
+        // up or subsumed left the ledger unchecked (run 2026-08-28_05-27-49: a placeholder renderer, no HUD).
+        // Requirements a banked criterion covers are not asked twice.
+        List<String> toVerify = new java.util.ArrayList<>(passingCriteria);
+        // T6-T: a banked criterion that restates a rule: line guides the work and never blocks it.
+        List<String> rules = requirements.rules();
+        // T4-EC slice 5: a claim held as a conflict, or set aside by a decision, is no requirement to verify.
+        toVerify.removeIf(c -> requirements.linesOut().contains(c.strip()));
+        List<String> restated = toVerify.stream()
+                .filter(c -> com.walpro.autobuilder.run.goal.SeedRequirements.restatesRule(c, rules)).toList();
+        if (!restated.isEmpty()) {
+            toVerify.removeAll(restated);
+            log.info("T6-T: {} banked criterion(s) restate a rule: line -- they guide the work, closure does not"
+                    + " check them: {}", restated.size(), String.join("; ", restated));
+        }
+        List<String> uncoveredSeed = uncoveredSeed(requirements, toVerify);
+        if (!uncoveredSeed.isEmpty()) {
+            log.info("T4-DK: {} seed requirement(s) are covered by no banked criterion — "
+                    + "verifying them against the artifact too", uncoveredSeed.size());
+            toVerify.addAll(uncoveredSeed);
+        }
+        // T4-DT: the specification's own obligations go to the EXECUTION probe before a model reads the source for
+        // them; where it speaks it outranks the reading, because it ran the tool (run 2026-09-10_21-46-44 closed at
+        // 15/19 with a model calling a parse satisfied that running the artifact refutes).
+        Optional<String> refutedByExecution = refuteByExecution(attempt, uncoveredSeed);
+        if (refutedByExecution.isPresent()) {
+            log.warn("T4-DT: root closure REFUSED by the running artifact — {}", refutedByExecution.get());
+            // Its criteria are the EXERCISABLE subset: an obligation no probe can judge would keep the item open for
+            // the run's life. Without one, the item carries none and no gate.
+            List<String> doneWhen = criteria.exercisable() == null ? List.of()
+                    : criteria.exercisable().exercisable(uncoveredSeed, attempt.specification());
+            return Optional.of(new ClosureVerdict.Refusal("T4-DT", refutedByExecution.get(), new ClosureVerdict.Repair(
+                    "[BUILD_FIX] The running artifact contradicts the specification — " + refutedByExecution.get(), true,
+                    doneWhen, doneWhen.isEmpty() ? null : BlockerTypes.GATE_CRITERIA, null), List.of(),
+                    ClosureVerdict.Recording.NOT_RECORDED));
+        }
+        // T4-CQ: an obligation naming an entry point is answered by the test sources before a model is asked (run
+        // 2026-09-25_04-35-01 closed at 6/11 over a test that asserted only that a string came back). Only ever a
+        // refusal; the SEED's obligations only.
+        java.util.Map<String, com.walpro.autobuilder.build.EntryPointAssertions.Finding> unasserted =
+                com.walpro.autobuilder.build.EntryPointAssertions.unmet(requirements.verifiableObligationsOrSplit(), output);
+        if (!unasserted.isEmpty() && criteria.protectedPaths() != null && output.containsKey("pom.xml")
+                && criteria.protectedPaths().coversMavenTestTrees(attempt.outputRoot().get())) {
+            String reason = "closure requires a Java test that calls an entry point and asserts its return value,"
+                    + " but the operator protects all Maven test sources: " + unasserted.values().stream()
+                    .map(com.walpro.autobuilder.build.EntryPointAssertions.Finding::describe)
+                    .distinct().limit(5).collect(java.util.stream.Collectors.joining("; "));
+            return Optional.of(new ClosureVerdict.Refusal("T4-CQ", reason, null, new java.util.ArrayList<>(unasserted.keySet()),
+                    ClosureVerdict.Recording.UNANSWERABLE));
+        }
+        // T4-CQ: where a test already calls the entry point, OBSERVE what it returns, so the work item carries the
+        // value to assert instead of asking the model to guess it.
+        String observedValues = "";
+        if (!unasserted.isEmpty() && criteria.valueObservation() != null) {
+            var observations = criteria.valueObservation().observe(unasserted, output,
+                    attempt.cycleId().equals("completion-edge") ? "closure" : attempt.cycleId());
+            if (!observations.isEmpty()) {
+                observedValues = " Observed by running the existing tests: " + observations.stream()
+                        .map(com.walpro.autobuilder.build.ValueObservationProbe.Observation::describe)
+                        .reduce((a, b) -> a + "; " + b).orElse("") + ".";
+            }
+        }
+        final String observedSuffix = observedValues;
+        var verification = unasserted.isEmpty()
+                ? criteria.verifier().verifyCompletion(attempt.specification(), toVerify, output)
+                : com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.blocked(
+                        unasserted.size() + " obligation(s) name an entry point no test calls and value-asserts: "
+                                + unasserted.values().stream().map(
+                                        com.walpro.autobuilder.build.EntryPointAssertions.Finding::describe)
+                                        .distinct().limit(5).reduce((a, b) -> a + "; " + b).orElse("")
+                                + ". To learn a value you do not know, assert your best guess with an equality"
+                                + " assertion: the test run reports what the code actually returned ('but was'),"
+                                + " and that is the value to assert." + observedSuffix,
+                        new java.util.ArrayList<>(unasserted.keySet()));
+        if (!unasserted.isEmpty()) {
+            log.warn("T4-CQ: root closure refused by the test sources -- {}", verification.unconfirmed().orElse(""));
+        }
+        if (!verification.answered()) {
+            log.warn("T4-BP-3: completion verification gave no verdict (no answer, or criteria it could not settle"
+                    + " on whole files) — deferring completion; an unanswered check must not complete the root");
+            return Optional.of(new ClosureVerdict.Deferral("the completion verification gave no verdict"));
+        }
+        Optional<String> unconfirmed = verification.unconfirmed();
+        ObjectiveMetClosure objective = criteria.objectiveMet();
+        if (unconfirmed.isEmpty() && !verification.outsideTree().isEmpty()) {
+            // T6-T: everything this tree can answer is confirmed; what is left asks only for files the tree does not
+            // have (run 2026-10-19_01-35-23 deferred every closure for an hour). Close only on the objective met by
+            // the project's own tests, naming them open; without that, defer.
+            if (objective == null || !objective.objectiveMet()) {
+                log.warn("T6-T: {} criterion(s) cannot be judged in this tree and the objective is not met by the"
+                        + " project's own tests -- deferring completion: {}", verification.outsideTree().size(),
+                        String.join("; ", verification.outsideTree()));
+                return Optional.of(new ClosureVerdict.Deferral("criteria outside this tree, the objective not met"));
+            }
+            return Optional.of(new ClosureVerdict.Completion(ObjectiveMetClosure.outsideTreeReason(verification.outsideTree())));
+        }
+        if (unconfirmed.isPresent() && objective != null && objective.objectiveMet()
+                && objective.allStalled(verification.unconfirmedCriteria())) {
+            return Optional.of(new ClosureVerdict.Completion(ObjectiveMetClosure.reason(verification.unconfirmedCriteria())));
+        }
+        if (unconfirmed.isEmpty()) return Optional.empty();
+        // The work item's done-when is the unmet criteria themselves: left criteria-less, promotion declared the
+        // log-text description the criterion and the next verification blocked on the blob (run 4, 2026-07-03). Not a
+        // check's own observation: the criteria are the SPECIFICATION's requirements, stamped with the criteria gate
+        // so the build-health readers tell them apart (run 2026-08-30_00-06-00 retired one on a COMPILE_OK).
+        return Optional.of(new ClosureVerdict.Refusal("T4-BP-3", unconfirmed.get(), new ClosureVerdict.Repair(
+                "[BUILD_FIX] Implement the unconfirmed acceptance criteria against the current code — " + unconfirmed.get(),
+                false, verification.unconfirmedCriteria(), BlockerTypes.GATE_CRITERIA, null),
+                verification.unconfirmedCriteria()));
+    }
+
+    /**
+     * The seed obligations closure still has to ask about. A line marked {@code gate: tests} is the test check's --
+     * which ran and passed, or closure would not be here -- unless that check is off; a line whose test was written
+     * from its wording and accepted is in the suite, so the test check answers it too (T6-U).
+     */
+    private List<String> uncoveredSeed(com.walpro.autobuilder.goal.purpose.PurposeService requirements, List<String> banked) {
+        List<String> uncovered = new java.util.ArrayList<>(requirements.notAlreadyCoveredVerifiable(banked));
+        List<String> testGateLines = new java.util.ArrayList<>(
+                requirements.answeredByGate(com.walpro.autobuilder.run.goal.SeedRequirements.GATE_TESTS));
+        if (criteria.derivedTests() != null) {
+            java.util.Set<String> accepted = criteria.derivedTests().acceptedRequirements();
+            List<String> answered = requirements.answeredByGate(com.walpro.autobuilder.run.goal.SeedRequirements.GATE_DERIVED)
+                    .stream().filter(accepted::contains).toList();
+            uncovered.removeAll(answered);
+            testGateLines.addAll(answered);
+        }
+        if (testGateLines.isEmpty()) return uncovered;
+        if (testRunGate != null && testRunGate.isLive()) {
+            log.info("T4-CQ: {} seed obligation(s) answered by the test gate, not by a reading: {}",
+                    testGateLines.size(), testGateLines);
+        } else {
+            uncovered.addAll(testGateLines);
+        }
+        return uncovered;
+    }
+
+    /**
+     * T4-DT: runs the specification's uncovered obligations against the artifact; a contradiction, if one is observed.
+     * Abstains on everything the probe abstains on -- absence of evidence is no refutation here either.
+     */
+    private Optional<String> refuteByExecution(Attempt attempt, List<String> uncoveredSeed) {
+        if (criteria.claimVerifier() == null || uncoveredSeed.isEmpty()) return Optional.empty();
+        try {
+            // T4-CU: only the prose -- an uncovered SEED obligation, no bank to narrow, no item to name.
+            return criteria.claimVerifier().refute(attempt.rootId(), uncoveredSeed, attempt.specification())
+                    .map(com.walpro.autobuilder.run.goal.ClaimRefutation::description);
+        } catch (RuntimeException e) {
+            log.warn("T4-DT: execution check of the seed's obligations failed ({}) — treating as "
+                    + "unchecked, not as refuted", e.toString());
+            return Optional.empty();
+        }
     }
 }

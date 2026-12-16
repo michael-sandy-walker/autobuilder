@@ -11,7 +11,14 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-16 (Opus 5.5) -- T4-MD STEPS 1-2 DONE, GOAL DEFINITION TYPED -- START HERE
+## 2026-12-17 (Opus 5.5) -- T4-MD STEP 3a AND 3b DONE (CLOSURE JUDGES IN ClosureEvaluator) -- START HERE
+
+- **Branch `kernel-model`.** Code head `057a039d` (notes after it). Last full suite: 5,061 tests, one error fixed and its class re-run (48/48); run `mvn -o test` once at the start to confirm. Clear `autobuilder-*/target/{classes,test-classes}` before a suite after cross-module changes. No run live; Neo4j up.
+- **Done this session (2026-12-16/17):** T4-MD step 1 `GoalView`; step 2 `GoalCommands` (propose then apply); goal definition typed, metadata = working state (`f72fd71c`, field run `2026-12-16_12-36-15` GOAL_FULFILLED 23/23); step 3a `settleCurrentSubGoal` (reading the current subgoal changes nothing); step 3b option A (the user's choice): every root-closure check judges in `ClosureEvaluator` and returns a `ClosureVerdict`, `RootClosure` only applies it (slices 3b-1..3b-6). Design D2 added (requiredness from the specification, priority apart, after step 3). T5-CC filed (32 opt-in tests).
+- **Next:** T4-MD step 3 rest -- the planner's closure entry points (`autoCompleteRootIfSatisfied`'s repeat check, `verifyAndPromoteBeforePause`, `areCriteriaCumulativelySatisfied`), then `AutobuilderService`'s no-change decisions together with T4-MC (confirm with the user before starting: it touches `AutobuilderService`); then D2 as its own commit with field runs; then steps 4-8.
+- **Open, noted:** T4-DT refutation never recorded as a closure refusal (refactoring notes, `ClosureEvaluator`).
+
+## 2026-12-16 (Opus 5.5) -- T4-MD STEPS 1-2 DONE, GOAL DEFINITION TYPED
 
 - **Branch `kernel-model`.** Code head `f72fd71c` (notes after it). Suite 5,037 / 0 / 32 (clear `autobuilder-*/target/{classes,test-classes}` first after cross-module changes). No run live; Neo4j up.
 - **T4-MD:** step 1 `GoalView` (`b0babe0e`); step 2 `GoalCommands`, propose-then-apply (`5e1fa5df`); goal definition typed, metadata = working state that refuses definition keys (`f72fd71c`, the user's choice). Field run `2026-12-16_12-36-15` GOAL_FULFILLED 23/23 in 13.7 min.

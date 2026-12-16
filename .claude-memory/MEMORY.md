@@ -27,7 +27,7 @@ Direction and orientation:
 - `project_codex_coordination.md`: Codex is no longer used (user, 2026-12-06); Claude implements T4-M slices itself. (reviewed 2026-12-06)
 - `feedback_kernel_prototypes_are_targets.md`: unused kernel prototype types are T4-M migration targets; keep them, move callers onto them, delete the legacy side; a path with no user yet (installed providers) has a planned one -- never argue it away (2026-12-07). (reviewed 2026-12-07)
 - `project_session_agenda.md`: 2026-08-23 REORDER section is live; S1-S6 reasoning only; never a queue. (reviewed 2026-09-08)
-- `project_resume_state.md`: latest session/run state; only the NEWEST block has the entry marker. Read before quoting run numbers. (reviewed 2026-12-15)
+- `project_resume_state.md`: latest session/run state; only the NEWEST block has the entry marker. Read before quoting run numbers. (reviewed 2026-12-17)
 - `project_wave2_structure.md`: wave 2 layers; widen what the loop SEES only after scoping what it CONSULTS. (reviewed 2026-07-26)
 - `project_introspection_as_north_star.md`: goal = a loop with a self-model it consults before acting; "substrate or patch?". (reviewed 2026-09-08)
 - `project_living_project_vision.md`: a project keeps taking inputs (seed = first); OFFSPRING code+graph become knowledge. Before input/merge/import work. (reviewed 2026-10-30)

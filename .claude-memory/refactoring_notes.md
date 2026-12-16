@@ -149,6 +149,7 @@ They are fixed.
   reading the current subgoal first). Any other caller that reopens and then reads the pointer can do the same.
   Suggested: split the read from the recovery (pointer repair and root closure become an explicit step the cycle
   calls), when T4-MD remaining item 6 or the selection work next touches the pointer.
+  **Done 2026-12-16 (T4-MD step 3a):** `settleCurrentSubGoal()` is that explicit step; the getter only reads.
 - 2026-12-13 -- The planner's helpers hold the real instance, not a Mockito spy of it: `RootClosure` (and the other
   collaborators built with `this`) keep the object the constructor made, so `spy(planner)` gives a second object whose
   fields are a copy. A setter called on the spy (the criteria verifier) never reaches the root closure, which read the

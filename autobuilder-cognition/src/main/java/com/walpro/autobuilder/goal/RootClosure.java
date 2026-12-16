@@ -10,10 +10,11 @@ import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.ClaimRefutation;
 import com.walpro.autobuilder.run.goal.SeedRequirements;
 /**
- * Root closure: whether the root goal can complete now. The subgoals' closure checks form a ledger; required blockers
- * are recovered (reopened, or the root is given up); otherwise the gates run in order (coverage, packaging, boot, the
- * runnable-packaging repair, startup wiring, tests, criteria) and the first one that refuses ends the attempt. Every
- * goal it reads or writes goes through the planner.
+ * Root closure: attempts to close the root when it is due (no subgoal ACTIVE, something judged has changed since the
+ * last attempt) and applies what {@link ClosureEvaluator} decides. The subgoals' closure checks form a ledger; required
+ * blockers are recovered (reopened, or the root is given up); otherwise the gates run in order (coverage, packaging,
+ * boot, the runnable-packaging repair, startup wiring, tests, criteria) and the first one that refuses ends the
+ * attempt. Every goal it reads or writes goes through the planner.
  */
 final class RootClosure {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same lines. */
@@ -26,7 +27,72 @@ final class RootClosure {
     }
 
 
-    void attempt(GoalEntity root, List<GoalEntity> allSubgoals) {
+    /** T4-CQ: what the last attempt that left the root ACTIVE judged; derived, not restored. */
+    private String lastIncompleteInputs;
+    private boolean repeatReported;
+
+    /**
+     * Attempts closure when it is due: the root has subgoals, none of them is ACTIVE, and something the attempt judges
+     * has changed since the last attempt that left the root open.
+     */
+    void attemptIfDue(GoalEntity root, List<GoalEntity> allSubgoals) {
+        if (allSubgoals.isEmpty() || allSubgoals.stream().anyMatch(g -> g.getStatus() == GoalStatus.ACTIVE)) return;
+        // T4-CQ: an attempt whose inputs have not changed cannot reach a different verdict. The gates package, boot
+        // and test the artifact and may ask a model; the first adopted project's sixth run re-ran all of them about
+        // twelve times per cycle against an unchanged tree (146 boot-gate runs), each time dropping the same blocked
+        // repair as a paraphrase. Asking a model again on identical inputs is not new evidence either. The
+        // fingerprint is the tree the gates judge plus every goal's state, so a merge, a retirement or an edited
+        // criterion re-opens the question at once.
+        if (inputsFingerprint().equals(lastIncompleteInputs)) {
+            if (!repeatReported) {
+                repeatReported = true;
+                log.info("T4-CQ: closure not re-attempted — nothing it judges has changed since the "
+                        + "last attempt, which did not complete the root");
+            }
+            return;
+        }
+        repeatReported = false;
+        try {
+            attempt(root, allSubgoals);
+        } finally {
+            // Recorded AFTER the attempt: an attempt that itself changes state (reopening a blocker, injecting a
+            // repair) must not leave the pre-attempt state marked as judged.
+            GoalEntity after = planner.rootGoalEntity();
+            lastIncompleteInputs = after != null && after.getStatus() == GoalStatus.ACTIVE ? inputsFingerprint() : null;
+        }
+    }
+
+    /** The tree the closure gates judge, plus every goal's state and criteria. */
+    private String inputsFingerprint() {
+        StringBuilder sb = new StringBuilder();
+        // T4-EC slice 5: what was decided about the inputs is judged too: a conflict decided for the receiving project
+        // changes neither the tree nor a goal, and without this the root would never be asked again.
+        sb.append(planner.purpose().ledger().hashCode()).append('|');
+        Map<String, String> output = planner.outputNow();
+        if (output != null) {
+            new TreeMap<>(output).forEach((path, content) ->
+                    sb.append(path).append('=').append(content == null ? 0 : content.hashCode()).append(';'));
+        }
+        sb.append('|');
+        planner.allGoalEntities().stream().sorted(Comparator.comparing(GoalEntity::getId)).forEach(g -> {
+            sb.append(g.getId()).append(':').append(g.getStatus());
+            // All of it: origin, criteria, planning, banks, reopen counts -- any of them can change a verdict.
+            sb.append(':').append(new TreeMap<>(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g)));
+            sb.append(';');
+        });
+        // T6-T: whether the project's own tests meet the objective decides closure too (criteria refused persistently,
+        // criteria outside the tree) -- and it can change with the tree unchanged, when the gate's run lands later.
+        sb.append("|objective=").append(planner.objectiveMetClosure != null && planner.objectiveMetClosure.objectiveMet());
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(d);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            return sb.toString(); // every JVM ships SHA-256; the raw text is a correct fallback
+        }
+    }
+
+    private void attempt(GoalEntity root, List<GoalEntity> allSubgoals) {
         var evaluator = evaluator();
         if (evaluator.testsBeingWritten().isPresent()) return;
         var readings = readings();
@@ -43,6 +109,11 @@ final class RootClosure {
                 || refuses(root, evaluator.tests(on))) return;
         if (decides(root, evaluator.criteria(on, ledger.passingCriteria()))) return;
         completeRoot(root, ledger);
+    }
+
+    /** Whether an active subgoal is done by evidence (the evaluator's judgment, read through the planner's bank). */
+    Optional<ClosureEvaluator.DoneBy> doneByEvidence(GoalEntity sg, com.walpro.autobuilder.run.CycleContextData context) {
+        return evaluator().doneByEvidence(sg, readings(), context);
     }
 
     /** The checks moved to the evaluator so far, over the planner's gates (T4-MD step 3). */

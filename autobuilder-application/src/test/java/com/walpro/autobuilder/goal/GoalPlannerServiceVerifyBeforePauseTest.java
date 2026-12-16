@@ -146,6 +146,24 @@ class GoalPlannerServiceVerifyBeforePauseTest {
     }
 
     @Test
+    void anAnswerForOnlySomeCriteria_promotesNothing() {
+        GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
+        root.setStatus(GoalStatus.ACTIVE);
+        GoalEntity leaf = subgoalWithCriteria("A", "G", "Books endpoint returns 200");
+        leaf.setAcceptanceCriteria(List.of("Books endpoint returns 200", "ISBN is validated"));
+        installTree(root, leaf);
+
+        // T4-MD step 3: the same rule as before a prune -- the second criterion was never answered.
+        when(criteriaVerificationService.verifyAndRecord(any(), eq("A"), any(), any()))
+                .thenReturn(Map.of(1, true));
+
+        var result = service.verifyAndPromoteBeforePause(ctx());
+
+        assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
+        assertThat(result.madeProgress()).isFalse();
+    }
+
+    @Test
     void criteriaAlreadyBanked_promotedWithoutVerificationCall() throws IOException {
         lenient().doNothing().when(fileService).writeFile(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());

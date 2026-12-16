@@ -512,6 +512,27 @@ final class ClosureEvaluator {
         return new ClosureVerdict.GiveUp(ledger.blockers().size() + " subgoal(s) blocking closure", ledger.blockers());
     }
 
+    /** How an active subgoal was shown done: its criteria were already banked, or they pass against the code now. */
+    enum DoneBy { BANKED, VERIFIED_NOW }
+
+    /**
+     * Whether an ACTIVE subgoal is done, asked before the loop lets go of it -- at a pause on a convergence stall
+     * (T2-EH) and when replanning would prune it: every declared criterion banked as passing, or a verification
+     * against the code now that passes every one. Empty when neither shows it; a verification that abstains or
+     * answers only some criteria shows nothing. The verification records what it saw -- evidence, not a goal change.
+     */
+    Optional<DoneBy> doneByEvidence(GoalView sg, SubgoalReadings readings,
+                                    com.walpro.autobuilder.run.CycleContextData context) {
+        List<String> declared = sg.getAcceptanceCriteria();
+        if (CriteriaBank.allBanked(declared.size(), readings.bank().apply(sg))) return Optional.of(DoneBy.BANKED);
+        List<String> criteriaNow = declared.stream().filter(java.util.Objects::nonNull).toList();
+        if (criteria.verifier() == null || context == null || criteriaNow.isEmpty()) return Optional.empty();
+        java.util.Map<Integer, Boolean> passMap = criteria.verifier().verifyAndRecord(
+                context, sg.getId(), criteriaNow, sg.getDescription());
+        return passMap.size() == criteriaNow.size() && passMap.values().stream().allMatch(Boolean::booleanValue)
+                ? Optional.of(DoneBy.VERIFIED_NOW) : Optional.empty();
+    }
+
     /** T2-DR: whether one subgoal lets the root close; the reason either way, for the log. */
     record SubgoalCheck(boolean passes, String reason) {}
 

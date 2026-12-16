@@ -1005,21 +1005,12 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     public boolean fulfilledInsteadOfPruned(String subGoalId, CycleContextData context) {
         GoalEntity sg = subGoalId == null ? null : goalMap.get(subGoalId);
         if (sg == null || sg.getStatus() != GoalStatus.ACTIVE || !hasNoActiveDescendants(subGoalId)) return false;
-        if (allCriteriaDefinedAndBanked(subGoalId)) {
-            applyGoalProgress(subGoalId, GoalProgressState.FULFILLED,
-                    "criteria already banked -- fulfilled instead of superseded by replanning");
-            return true;
-        }
-        List<String> criteria = acceptanceCriteriaOf(sg);
-        if (criteriaVerificationService == null || context == null || criteria.isEmpty()) return false;
-        Map<Integer, Boolean> passMap = criteriaVerificationService.verifyAndRecord(
-                context, subGoalId, criteria, sg.getDescription());
-        if (passMap.size() == criteria.size() && passMap.values().stream().allMatch(Boolean::booleanValue)) {
-            applyGoalProgress(subGoalId, GoalProgressState.FULFILLED,
-                    "acceptance criteria verified against current code -- fulfilled instead of superseded by replanning");
-            return true;
-        }
-        return false;
+        var done = rootClosure.doneByEvidence(sg, context);
+        if (done.isEmpty()) return false;
+        applyGoalProgress(subGoalId, GoalProgressState.FULFILLED, done.get() == ClosureEvaluator.DoneBy.BANKED
+                ? "criteria already banked -- fulfilled instead of superseded by replanning"
+                : "acceptance criteria verified against current code -- fulfilled instead of superseded by replanning");
+        return true;
     }
 
     /**
@@ -3894,22 +3885,13 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
         int promoted = 0;
         for (GoalEntity sg : activeLeaves) {
-            String sgId = sg.getId();
-            // Already banked but never promoted — the brake's "merges land, no promotion" case.
-            if (allCriteriaDefinedAndBanked(sgId)) {
-                applyGoalProgress(sgId, GoalProgressState.FULFILLED,
-                        "T2-EH: criteria already banked — promoted before convergence-stall pause");
-                promoted++;
-                continue;
-            }
-            if (criteriaVerificationService == null || context == null) continue;
-            Map<Integer, Boolean> passMap = criteriaVerificationService.verifyAndRecord(
-                    context, sgId, acceptanceCriteriaOf(sg), sg.getDescription());
-            if (!passMap.isEmpty() && passMap.values().stream().allMatch(Boolean::booleanValue)) {
-                applyGoalProgress(sgId, GoalProgressState.FULFILLED,
-                        "T2-EH: acceptance criteria verified against current code before pause");
-                promoted++;
-            }
+            // Already banked but never promoted is the brake's "merges land, no promotion" case.
+            var done = rootClosure.doneByEvidence(sg, context);
+            if (done.isEmpty()) continue;
+            applyGoalProgress(sg.getId(), GoalProgressState.FULFILLED, done.get() == ClosureEvaluator.DoneBy.BANKED
+                    ? "T2-EH: criteria already banked — promoted before convergence-stall pause"
+                    : "T2-EH: acceptance criteria verified against current code before pause");
+            promoted++;
         }
         if (promoted > 0) {
             log.info("T2-EH: verify-before-pause promoted {} of {} active leaf subgoal(s) against current code",
@@ -4056,40 +4038,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     }
 
 
-    /** T4-CQ: inputs of the last closure attempt that left the root ACTIVE; derived, not restored. */
-    private String lastIncompleteClosureInputs;
-    private boolean closureRepeatReported;
-
-    /** The tree the closure gates judge, plus every goal's state and criteria. */
-    private String closureInputsFingerprint() {
-        StringBuilder sb = new StringBuilder();
-        // T4-EC slice 5: what was decided about the inputs is judged too: a conflict decided for the receiving project
-        // changes neither the tree nor a goal, and without this the root would never be asked again.
-        sb.append(purpose().ledger().hashCode()).append('|');
-        Map<String, String> output = outputNow();
-        if (output != null) {
-            new java.util.TreeMap<>(output).forEach((path, content) ->
-                    sb.append(path).append('=').append(content == null ? 0 : content.hashCode()).append(';'));
-        }
-        sb.append('|');
-        new java.util.TreeMap<>(goalMap).forEach((id, g) -> {
-            sb.append(id).append(':').append(g.getStatus());
-            // All of it: origin, criteria, planning, banks, reopen counts -- any of them can change a verdict.
-            sb.append(':').append(new java.util.TreeMap<>(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g)));
-            sb.append(';');
-        });
-        // T6-T: whether the project's own tests meet the objective decides closure too (criteria refused persistently,
-        // criteria outside the tree) -- and it can change with the tree unchanged, when the gate's run lands later.
-        sb.append("|objective=").append(objectiveMetClosure != null && objectiveMetClosure.objectiveMet());
-        try {
-            byte[] d = java.security.MessageDigest.getInstance("SHA-256")
-                    .digest(sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            return java.util.HexFormat.of().formatHex(d);
-        } catch (java.security.NoSuchAlgorithmException e) {
-            return sb.toString(); // every JVM ships SHA-256; the raw text is a correct fallback
-        }
-    }
-
     /** The tree as files and contents, for "has it changed since": path order, each content by its hash. */
     private static String treeDigest(Map<String, String> output) {
         StringBuilder sb = new StringBuilder();
@@ -4114,41 +4062,10 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         }
 
         GoalEntity root = rootGoalEntity();
-        if (root == null) return;
-        if (root.getStatus() != GoalStatus.ACTIVE) return;
-
-        List<GoalEntity> allSubgoals = goalMap.values().stream()
+        if (root == null || root.getStatus() != GoalStatus.ACTIVE) return;
+        rootClosure.attemptIfDue(root, goalMap.values().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && isDescendantOf(g, root.getId()))
-                .toList();
-        if (allSubgoals.isEmpty()) return;
-
-        boolean anyActive = allSubgoals.stream().anyMatch(g -> g.getStatus() == GoalStatus.ACTIVE);
-        if (anyActive) return;
-
-        // T4-CQ: an attempt whose inputs have not changed cannot reach a different verdict. The
-        // gates below package, boot and test the artifact and may ask a model; the first adopted
-        // project's sixth run re-ran all of them about twelve times per cycle against an unchanged
-        // tree (146 boot-gate runs), each time dropping the same blocked repair as a paraphrase.
-        // Asking a model again on identical inputs is not new evidence either. The fingerprint is
-        // the tree the gates judge plus every goal's state, so a merge, a retirement or an edited
-        // criterion re-opens the question at once.
-        if (closureInputsFingerprint().equals(lastIncompleteClosureInputs)) {
-            if (!closureRepeatReported) {
-                closureRepeatReported = true;
-                log.info("T4-CQ: closure not re-attempted — nothing it judges has changed since the "
-                        + "last attempt, which did not complete the root");
-            }
-            return;
-        }
-        closureRepeatReported = false;
-        try {
-            rootClosure.attempt(root, allSubgoals);
-        } finally {
-            // Recorded AFTER the attempt: an attempt that itself changes state (reopening a
-            // blocker, injecting a repair) must not leave the pre-attempt state marked as judged.
-            lastIncompleteClosureInputs = getRootGoal() != null
-                    && getRootGoal().getStatus() == GoalStatus.ACTIVE ? closureInputsFingerprint() : null;
-        }
+                .toList());
     }
 
     /** Adds the gaps under the root with planningRunId 0, so they become the new first-wave minimum. */

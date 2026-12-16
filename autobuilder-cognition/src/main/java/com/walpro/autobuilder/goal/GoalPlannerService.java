@@ -742,7 +742,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * every consumer of the required/extra decision (closure absorption, retry budget,
      * divide-on-exhaustion) so they cannot drift apart.
      */
-    boolean isExtraForClosure(GoalEntity g) {
+    boolean isExtraForClosure(GoalView g) {
         if (g == null) return false;
         if (specTraceability != null) {
             GoalEntity root = rootGoalEntity();

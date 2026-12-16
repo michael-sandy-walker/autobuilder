@@ -6,6 +6,7 @@ import com.walpro.autobuilder.build.PackageGate;
 import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.run.build.TestRequirement;
+import com.walpro.autobuilder.run.goal.GoalView;
 
 import java.util.List;
 import java.util.Optional;
@@ -399,5 +400,149 @@ final class ClosureEvaluator {
                     + "unchecked, not as refuted", e.toString());
             return Optional.empty();
         }
+    }
+
+    /**
+     * What the planner reads of a subgoal for the ledger: its banked criteria, whether a criterion was authored beyond
+     * the specification, whether a failure of it is absorbed (optional in the journal and not needed by the planner),
+     * and whether its criteria count toward the root (spec traceability, T4-BT).
+     */
+    record SubgoalReadings(java.util.function.Function<GoalView, java.util.Map<Integer, Boolean>> bank,
+                           java.util.function.BiPredicate<GoalView, Integer> authored,
+                           java.util.function.Predicate<GoalView> absorbed,
+                           java.util.function.Predicate<GoalView> countsForTheRoot) {}
+
+    /**
+     * What the subgoals' closure checks say: the blockers, how many passed (and of those, how many were subsumed),
+     * and the criteria the passing ones bring to the completion verification.
+     */
+    record Ledger(List<String> blockers, int passing, int subsumed, java.util.LinkedHashSet<String> passingCriteria) {}
+
+    /** T6-U: the requirements' tests are still being written; closure waits for them. */
+    Optional<ClosureVerdict.Deferral> testsBeingWritten() {
+        if (criteria.derivedTests() == null || !criteria.derivedTests().pending()) return Optional.empty();
+        log.info("T6-U: root closure deferred -- the requirements' tests are still being written");
+        return Optional.of(new ClosureVerdict.Deferral("the requirements' tests are still being written"));
+    }
+
+    /**
+     * T2-EI hierarchical closure: each subgoal's check, the blockers and the criteria the completion verification is
+     * asked about. Under depth-first, a failed EXTRA subgoal (a nested augmentation, e.g. an unrequested test leaf) is
+     * absorbed -- the 2026-06-24 run died on a lone given-up test leaf; required failures still block.
+     */
+    Ledger ledger(List<? extends GoalView> subgoals, SubgoalReadings readings) {
+        List<String> blockers = new java.util.ArrayList<>();
+        int passing = 0;
+        int subsumed = 0;
+        int absorbedExtra = 0;
+        java.util.LinkedHashSet<String> passingCriteria = new java.util.LinkedHashSet<>();
+        for (GoalView sg : subgoals) {
+            SubgoalCheck check = check(sg, readings);
+            if (check.passes()) {
+                passing++;
+                if (sg.getStatus() == com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED) subsumed++;
+                // A build-fix goal's done-ness belongs to the deterministic checks (they re-prove build health at
+                // every attempt); its criteria are build-status facts a reader of the source cannot judge -- except
+                // the criteria gate's own item, whose criteria are the requirements this verification checks.
+                if (BlockerTypes.isBuildFix(sg) && !BlockerTypes.isFromCriteriaGate(sg)) continue;
+                // Only criteria of goals the specification traces count (run 11: a planner stepping stone's
+                // state-snapshot criterion walled the verification); a specification without that signal keeps all.
+                if (!readings.countsForTheRoot().test(sg)) continue;
+                List<String> declared = sg.getAcceptanceCriteria();
+                for (int ci = 0; ci < declared.size(); ci++) {
+                    String c = declared.get(ci);
+                    // Run 19: an AUTHORED criterion never joins the verification -- an invented requirement re-checked
+                    // at the root is how a false refusal walls the whole run.
+                    if (c != null && !readings.authored().test(sg, ci + 1)) passingCriteria.add(c);
+                }
+            } else if (readings.absorbed().test(sg)) {
+                absorbedExtra++;
+                log.info("T2-EI: absorbing EXTRA-origin closure failure for subgoal [{}] ({}) — not a root blocker",
+                        sg.getId(), check.reason());
+            } else {
+                blockers.add(sg.getId() + ": " + check.reason());
+            }
+        }
+        if (absorbedExtra > 0) {
+            log.warn("T2-EI: {} EXTRA-origin subgoal failure(s) absorbed at closure (depth-first); {} required blocker(s) remain",
+                    absorbedExtra, blockers.size());
+        }
+        return new Ledger(blockers, passing, subsumed, passingCriteria);
+    }
+
+    /**
+     * Required subgoals block closure (T2-DR). A COMPLETED blocker whose banked criteria contradict its completion
+     * claim is reopened once (run 18: a no-change promotion had raced ahead of its criteria check); failing that, a
+     * given-up blocker whose tree the operator's suite has improved since is reopened once (T6-T, field52 run 1: a
+     * give-up judged on a tree that no longer existed); otherwise the root is given up.
+     *
+     * @param suiteNow the operator's suite on the tree now, or null when that reopen is off or unmeasured
+     */
+    ClosureVerdict recovery(List<? extends GoalView> subgoals, Ledger ledger, SubgoalReadings readings,
+                            Supplier<com.walpro.autobuilder.run.build.TreeTestMeasure> suiteNow) {
+        List<ClosureVerdict.Reopening> contradicted = new java.util.ArrayList<>();
+        for (GoalView sg : subgoals) {
+            if (sg.getStatus() != com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED) continue;
+            SubgoalCheck check = check(sg, readings);
+            if (check.passes()) continue;
+            if (sg.getMetadata().get("closureEdgeReopens") instanceof Number n && n.intValue() >= 1) continue;
+            contradicted.add(new ClosureVerdict.Reopening(sg.getId(), check.reason(),
+                    "COMPLETED blocker [" + sg.getId() + "] contradicts its banked criteria (" + check.reason() + ")"));
+        }
+        if (!contradicted.isEmpty()) return new ClosureVerdict.Reopen(contradicted, false);
+        var now = suiteNow.get();
+        if (now != null) {
+            List<ClosureVerdict.Reopening> moved = new java.util.ArrayList<>();
+            for (GoalView sg : subgoals) {
+                if (sg.getStatus() != com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP) continue;
+                if (!(sg.getMetadata().get(GoalPlannerService.SUITE_AT_GIVE_UP_COMPILES) instanceof Boolean compiles)
+                        || !(sg.getMetadata().get(GoalPlannerService.SUITE_AT_GIVE_UP_FAILING) instanceof Number failing)) continue;
+                var atGiveUp = new com.walpro.autobuilder.run.build.TreeTestMeasure(compiles, failing.intValue());
+                if (!atGiveUp.worseThan(now)) continue;
+                if (sg.getMetadata().get(GoalPlannerService.SUITE_MOVED_REOPENS) instanceof Number n && n.intValue() >= 1) continue;
+                if (check(sg, readings).passes()) continue;
+                moved.add(new ClosureVerdict.Reopening(sg.getId(), "The published suite has improved",
+                        "given-up blocker [" + sg.getId() + "] reopened -- " + atGiveUp.describe()
+                                + " when it was given up, " + now.describe() + " now"));
+            }
+            if (!moved.isEmpty()) return new ClosureVerdict.Reopen(moved, true);
+        }
+        return new ClosureVerdict.GiveUp(ledger.blockers().size() + " subgoal(s) blocking closure", ledger.blockers());
+    }
+
+    /** T2-DR: whether one subgoal lets the root close; the reason either way, for the log. */
+    record SubgoalCheck(boolean passes, String reason) {}
+
+    SubgoalCheck check(GoalView sg, SubgoalReadings readings) {
+        var status = sg.getStatus();
+        if (status == com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED) return new SubgoalCheck(true, "subsumed");
+        if (status == com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE) return new SubgoalCheck(false, "still ACTIVE");
+        // T4-MN: a given-up subgoal is FAILED in the journal, and the kernel fulfils no root over a failed required
+        // subgoal; only an optional one is let go, by the ledger's absorption.
+        if (status == com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP) return new SubgoalCheck(false, "given up");
+        List<String> declared = sg.getAcceptanceCriteria();
+        if (declared.isEmpty()) {
+            // A COMPLETED goal with no declared criteria was accepted by the evaluation that promoted it: its
+            // description was the requirement (2026-06-11: 2 of 4 final blockers were blocked on bookkeeping).
+            return new SubgoalCheck(true, "completed; description was the requirement");
+        }
+        java.util.Map<Integer, Boolean> banked = readings.bank().apply(sg);
+        List<Integer> unmet = new java.util.ArrayList<>();
+        int authoredUnmet = 0;
+        for (int i = 1; i <= declared.size(); i++) {
+            Boolean passing = banked.get(i);
+            if (passing == null || !passing) {
+                // Run 19: an unmet AUTHORED criterion does not reopen a completed goal.
+                if (readings.authored().test(sg, i)) authoredUnmet++;
+                else unmet.add(i);
+            }
+        }
+        if (unmet.isEmpty()) {
+            return authoredUnmet > 0
+                    ? new SubgoalCheck(true, "spec-bound criteria banked (" + authoredUnmet
+                            + " unmet AUTHORED criterion(s) advisory, not blocking)")
+                    : new SubgoalCheck(true, "all criteria banked");
+        }
+        return new SubgoalCheck(false, status + " with unmet criteria " + unmet);
     }
 }

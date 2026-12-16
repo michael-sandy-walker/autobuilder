@@ -42,6 +42,35 @@ sealed interface ClosureVerdict {
         NOT_RECORDED
     }
 
+    /**
+     * Required subgoals block closure, and some can still be worked: they are reopened, once each.
+     *
+     * @param reopenings the subgoals to reopen and why
+     * @param suiteMoved whether these are given-up subgoals the operator's suite moved past (T6-T), rather than
+     *                   completed ones that contradict their own banked criteria (run 18)
+     */
+    record Reopen(List<Reopening> reopenings, boolean suiteMoved) implements ClosureVerdict {
+        public Reopen {
+            reopenings = List.copyOf(reopenings);
+        }
+    }
+
+    /**
+     * One subgoal to reopen.
+     *
+     * @param goalId the subgoal
+     * @param reason the disposition's rationale
+     * @param detail what the log says about it
+     */
+    record Reopening(String goalId, String reason, String detail) {}
+
+    /** Required subgoals block closure and none can be reopened: the root is given up. */
+    record GiveUp(String reason, List<String> blockers) implements ClosureVerdict {
+        public GiveUp {
+            blockers = List.copyOf(blockers);
+        }
+    }
+
     /** Every check passed, or one closed on the objective: the root completes, for this reason. */
     record Completion(String reason) implements ClosureVerdict {}
 

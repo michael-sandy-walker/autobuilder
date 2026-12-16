@@ -246,4 +246,71 @@ class ClosureEvaluatorTest {
         assertThat(withCriteria().criteria(on(NO_TESTS_ASKED), BANKED)).isEmpty();
         assertThat(evaluator.criteria(on(NO_TESTS_ASKED), BANKED)).isEmpty();
     }
+
+    private static com.walpro.autobuilder.run.goal.GoalEntity subgoal(String id, com.walpro.autobuilder.run.goal.GoalStatus status,
+                                                                      List<String> criteria) {
+        var g = new com.walpro.autobuilder.run.goal.GoalEntity(id, "work " + id, "planner",
+                com.walpro.autobuilder.run.goal.GoalType.SUBGOAL, "root");
+        g.setStatus(status);
+        g.setAcceptanceCriteria(criteria);
+        return g;
+    }
+
+    /** Banks everything as met unless listed unmet; nothing authored, nothing absorbed, every goal counts. */
+    private static ClosureEvaluator.SubgoalReadings readings(java.util.Map<String, java.util.Map<Integer, Boolean>> banks) {
+        return new ClosureEvaluator.SubgoalReadings(g -> banks.getOrDefault(g.getId(), java.util.Map.of(1, true, 2, true)),
+                (g, i) -> false, g -> false, g -> true);
+    }
+
+    @Test
+    void aClearLedgerBringsThePassingCriteriaToTheVerification() {
+        var done = subgoal("a", com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED, List.of("an entry is stored"));
+        var retired = subgoal("b", com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED, List.of());
+
+        var ledger = evaluator.ledger(List.of(done, retired), readings(java.util.Map.of()));
+
+        assertThat(ledger.blockers()).isEmpty();
+        assertThat(ledger.passing()).isEqualTo(2);
+        assertThat(ledger.subsumed()).isEqualTo(1);
+        assertThat(ledger.passingCriteria()).containsExactly("an entry is stored");
+    }
+
+    @Test
+    void aCompletedBlockerThatContradictsItsBankIsReopenedOnceThenTheRootIsGivenUp() {
+        var contradicted = subgoal("a", com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED, List.of("an entry is stored"));
+        var banks = java.util.Map.of("a", java.util.Map.of(1, false));
+        var ledger = evaluator.ledger(List.of(contradicted), readings(banks));
+        assertThat(ledger.blockers()).singleElement().asString().contains("unmet criteria [1]");
+
+        var first = evaluator.recovery(List.of(contradicted), ledger, readings(banks), () -> null);
+        assertThat(first).isInstanceOf(ClosureVerdict.Reopen.class);
+        assertThat(((ClosureVerdict.Reopen) first).reopenings()).extracting(ClosureVerdict.Reopening::goalId).containsExactly("a");
+
+        contradicted.getMetadata().put("closureEdgeReopens", 1);
+        var second = evaluator.recovery(List.of(contradicted), ledger, readings(banks), () -> null);
+        assertThat(second).isInstanceOf(ClosureVerdict.GiveUp.class);
+        assertThat(((ClosureVerdict.GiveUp) second).reason()).isEqualTo("1 subgoal(s) blocking closure");
+    }
+
+    @Test
+    void aGivenUpBlockerTheSuiteHasMovedPastIsReopened() {
+        var givenUp = subgoal("a", com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP, List.of("an entry is stored"));
+        givenUp.getMetadata().put(GoalPlannerService.SUITE_AT_GIVE_UP_COMPILES, true);
+        givenUp.getMetadata().put(GoalPlannerService.SUITE_AT_GIVE_UP_FAILING, 6);
+        var ledger = evaluator.ledger(List.of(givenUp), readings(java.util.Map.of()));
+
+        var verdict = evaluator.recovery(List.of(givenUp), ledger, readings(java.util.Map.of()),
+                () -> new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 4));
+
+        assertThat(verdict).isInstanceOf(ClosureVerdict.Reopen.class);
+        assertThat(((ClosureVerdict.Reopen) verdict).suiteMoved()).isTrue();
+    }
+
+    @Test
+    void anAbsorbedFailureIsNoBlocker() {
+        var extra = subgoal("a", com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP, List.of());
+        var absorbing = new ClosureEvaluator.SubgoalReadings(g -> java.util.Map.of(), (g, i) -> false, g -> true, g -> true);
+
+        assertThat(evaluator.ledger(List.of(extra), absorbing).blockers()).isEmpty();
+    }
 }

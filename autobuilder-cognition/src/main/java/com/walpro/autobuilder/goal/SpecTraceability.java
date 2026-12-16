@@ -54,7 +54,7 @@ public class SpecTraceability {
      * Classifies the subgoal against the root spec. UNKNOWN whenever the observation is absent or
      * ambiguous — never guesses.
      */
-    public Binding classify(String specText, GoalEntity subgoal) {
+    public Binding classify(String specText, com.walpro.autobuilder.run.goal.GoalView subgoal) {
         if (specText == null || specText.isBlank() || subgoal == null) return Binding.UNKNOWN;
         String text = subgoalText(subgoal);
         if (text.isBlank()) return Binding.UNKNOWN;
@@ -97,7 +97,7 @@ public class SpecTraceability {
         return false;
     }
 
-    private static String subgoalText(GoalEntity subgoal) {
+    private static String subgoalText(com.walpro.autobuilder.run.goal.GoalView subgoal) {
         StringBuilder sb = new StringBuilder();
         if (subgoal.getDescription() != null) sb.append(subgoal.getDescription());
         Object raw = subgoal.getAcceptanceCriteria();

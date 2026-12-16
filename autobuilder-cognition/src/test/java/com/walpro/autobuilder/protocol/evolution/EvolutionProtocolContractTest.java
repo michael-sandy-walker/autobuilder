@@ -349,7 +349,7 @@ class EvolutionProtocolContractTest {
     @Test
     void criteriaProgressBlock_anAdvisoryCriterionIsMarkedAndNotTheFocus() {
         CycleContextData ctx = baseContext()
-                .withCumulativeCriteriaStatus(Map.of(0, false, 1, false, 2, true))
+                .withCumulativeCriteriaStatus(Map.of(1, false, 2, false, 3, true))
                 .withCurrentSubGoalCriteria(List.of("Create AlternatingPair.java", "pairs are named once", "it compiles"))
                 .withCurrentSubGoalAuthoredCriteria(java.util.Set.of(1, 3));
 
@@ -365,7 +365,7 @@ class EvolutionProtocolContractTest {
     @Test
     void criteriaProgressBlock_withoutAdvisoryCriteria_isAsBefore() {
         CycleContextData ctx = baseContext()
-                .withCumulativeCriteriaStatus(Map.of(0, false))
+                .withCumulativeCriteriaStatus(Map.of(1, false))
                 .withCurrentSubGoalCriteria(List.of("criterion A"));
 
         String block = EvolutionProtocolContract.criteriaProgressBlock(ctx);
@@ -374,10 +374,24 @@ class EvolutionProtocolContractTest {
         assertThat(block).doesNotContain("advisory");
     }
 
+    /** T1-IC: each criterion shows its own result; results are numbered from 1, as the evaluator and the verifier write them. */
+    @Test
+    void criteriaProgressBlock_eachCriterionShowsItsOwnResult() {
+        CycleContextData ctx = baseContext()
+                .withCumulativeCriteriaStatus(Map.of(1, true, 2, false, 3, true))
+                .withCurrentSubGoalCriteria(List.of("criterion A", "criterion B", "criterion C"));
+
+        String block = EvolutionProtocolContract.criteriaProgressBlock(ctx);
+
+        assertThat(block).contains("[1] \u2713 criterion A  \u2190 already satisfied");
+        assertThat(block).contains("[2] \u2717 criterion B  \u2190 still unmet; focus your mutation here");
+        assertThat(block).contains("[3] \u2713 criterion C  \u2190 already satisfied");
+    }
+
     @Test
     void criteriaProgressBlock_allPassed_showsCheckmarks() {
         CycleContextData ctx = baseContext()
-                .withCumulativeCriteriaStatus(Map.of(0, true, 1, true))
+                .withCumulativeCriteriaStatus(Map.of(1, true, 2, true))
                 .withCurrentSubGoalCriteria(List.of("criterion A", "criterion B"));
 
         String block = EvolutionProtocolContract.criteriaProgressBlock(ctx);
@@ -392,7 +406,7 @@ class EvolutionProtocolContractTest {
     @Test
     void criteriaProgressBlock_nonePassed_showsCrosses() {
         CycleContextData ctx = baseContext()
-                .withCumulativeCriteriaStatus(Map.of(0, false, 1, false))
+                .withCumulativeCriteriaStatus(Map.of(1, false, 2, false))
                 .withCurrentSubGoalCriteria(List.of("criterion A", "criterion B"));
 
         String block = EvolutionProtocolContract.criteriaProgressBlock(ctx);
@@ -405,7 +419,7 @@ class EvolutionProtocolContractTest {
     @Test
     void criteriaProgressBlock_mixedStatus_showsBothSymbols() {
         CycleContextData ctx = baseContext()
-                .withCumulativeCriteriaStatus(Map.of(0, true, 1, false))
+                .withCumulativeCriteriaStatus(Map.of(1, true, 2, false))
                 .withCurrentSubGoalCriteria(List.of("criterion A", "criterion B"));
 
         String block = EvolutionProtocolContract.criteriaProgressBlock(ctx);
@@ -417,7 +431,7 @@ class EvolutionProtocolContractTest {
     @Test
     void getUserPrompt_withCumulativeCriteriaStatus_includesCriteriaProgressBlock() {
         CycleContextData ctx = baseContext()
-                .withCumulativeCriteriaStatus(Map.of(0, true, 1, false))
+                .withCumulativeCriteriaStatus(Map.of(1, true, 2, false))
                 .withCurrentSubGoalCriteria(List.of("criterion A", "criterion B"));
 
         String prompt = EvolutionProtocolContract.getUserPrompt(ctx, null);
@@ -598,7 +612,7 @@ class EvolutionProtocolContractTest {
                 .withCurrentGoalDescription("Provide a REST API with tests for every endpoint")
                 .withCurrentSubGoalDescription("Add tests for LoanController")
                 .withPreviousOutput(Map.of("pom.xml", "<project><artifactId>demo</artifactId></project>"))
-                .withCumulativeCriteriaStatus(Map.of(0, Boolean.TRUE))
+                .withCumulativeCriteriaStatus(Map.of(1, Boolean.TRUE))
                 .withCurrentSubGoalCriteria(List.of("Returns 200 on success"))
                 .withPlanRationale("Cover every controller with a test class");
     }

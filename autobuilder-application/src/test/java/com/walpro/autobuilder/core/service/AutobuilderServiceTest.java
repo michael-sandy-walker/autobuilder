@@ -833,7 +833,7 @@ class AutobuilderServiceTest {
         CycleContextData afterRun = CycleContextData.builder()
                 .currentSubGoalId("criteria-sub")
                 
-                .cumulativeCriteriaStatus(Map.of(0, true, 1, false))
+                .cumulativeCriteriaStatus(Map.of(1, true, 2, false))
                 .build()
                 .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.0)));
 
@@ -856,7 +856,7 @@ class AutobuilderServiceTest {
                 .currentSubGoalId("ok-sub")
                 
                 .buildOutcome(okBuild)
-                .cumulativeCriteriaStatus(Map.of(0, true, 1, true))
+                .cumulativeCriteriaStatus(Map.of(1, true, 2, true))
                 .build()
                 .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, "evolution-noop", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.0)));
 

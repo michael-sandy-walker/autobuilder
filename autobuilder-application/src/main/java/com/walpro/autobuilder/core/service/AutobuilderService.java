@@ -2101,11 +2101,8 @@ public class AutobuilderService implements CheckpointableState {
      * verification service builds its pass map as {@code passMap.get(i + 1)}, and the operator
      * endpoint writes {@code status.put(criterionIndex, true)} after range-checking from 1. Read
      * from zero and the first failing criterion is invisible while every other one names the text
-     * above it — an escalation that quotes the wrong requirement back at the model.
-     *
-     * <p>Noted rather than fixed here: {@code EvolutionProtocolContract.criteriaProgressBlock}
-     * reads the same map from zero. It renders an absent key the same as a false one, so the block
-     * reads as pessimistic rather than wrong, but the two conventions should not both exist.
+     * above it — an escalation that quotes the wrong requirement back at the model. (T1-IC: the
+     * evolution prompt's criteria progress block did exactly that until 2026-12-17.)
      */
     private static List<String> unmetCriteriaOf(CycleContextData context) {
         Map<Integer, Boolean> status = context.cumulativeCriteriaStatus();

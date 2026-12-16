@@ -837,7 +837,8 @@ public class EvolutionProtocolContract {
         int count = criteria != null ? criteria.size() : status.size();
         boolean anyAdvisory = false;
         for (int i = 0; i < count; i++) {
-            Boolean passed = status.get(i);
+            // T1-IC: results are numbered from 1, as every writer numbers them (criterion [i + 1] is at key i + 1).
+            Boolean passed = status.get(i + 1);
             String text = (criteria != null && i < criteria.size()) ? criteria.get(i) : "(unknown criterion)";
             boolean isAdvisory = criteria != null && advisory.contains(i + 1);
             anyAdvisory |= isAdvisory;

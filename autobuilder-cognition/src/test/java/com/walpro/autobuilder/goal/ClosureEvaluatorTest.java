@@ -1,0 +1,105 @@
+package com.walpro.autobuilder.goal;
+
+import com.walpro.autobuilder.build.BrokenTestQuarantine;
+import com.walpro.autobuilder.build.PackageGate;
+import com.walpro.autobuilder.build.TestRunGate;
+import com.walpro.autobuilder.run.build.BlockerTypes;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/** T4-MD step 3: the closure checks judge without a planner and return what they decided. */
+class ClosureEvaluatorTest {
+
+    private static final String NO_TESTS_ASKED = "A ledger that records entries.";
+    private static final String TESTS_ASKED = "A ledger that records entries. It has automated tests.";
+
+    private final PackageGate packageGate = mock(PackageGate.class);
+    private final TestRunGate testRunGate = mock(TestRunGate.class);
+    private final BrokenTestQuarantine quarantine = mock(BrokenTestQuarantine.class);
+    private final ClosureEvaluator evaluator = new ClosureEvaluator(packageGate, testRunGate, quarantine);
+
+    private static ClosureEvaluator.Attempt on(String specification) {
+        return new ClosureEvaluator.Attempt("root", specification, "cycle-7");
+    }
+
+    @Test
+    void aProjectThatPackagesIsNotRefused() {
+        when(packageGate.verifyPackageable("cycle-7")).thenReturn(Optional.empty());
+
+        assertThat(evaluator.packaging(on(NO_TESTS_ASKED))).isEmpty();
+        verify(quarantine).reset("root");
+    }
+
+    @Test
+    void aPackagingFailureIsRefusedWithARepairTheCheckReDecides() {
+        when(packageGate.verifyPackageable("cycle-7")).thenReturn(Optional.of("src/main/java/Ledger.java: ';' expected"));
+
+        var refusal = evaluator.packaging(on(NO_TESTS_ASKED)).orElseThrow();
+
+        assertThat(refusal.gate()).isEqualTo("T4-AN-8");
+        assertThat(refusal.repair().description()).startsWith("[BUILD_FIX] Make the application packageable")
+                .contains("';' expected");
+        assertThat(refusal.repair().criteria())
+                .containsExactly("The project packages into a startable application artifact without build errors");
+        assertThat(refusal.repair().originatingGate()).isEqualTo(BlockerTypes.GATE_PACKAGE);
+        assertThat(refusal.repair().gateObservation()).isTrue();
+    }
+
+    @Test
+    void aMissingTestDependencyIsRepairedAndThenNothingIsRefused() {
+        when(packageGate.verifyPackageable("cycle-7"))
+                .thenReturn(Optional.of("src/test/java/LedgerTest.java: package org.junit does not exist"), Optional.empty());
+        when(packageGate.repairTestDependency("cycle-7")).thenReturn(true);
+
+        assertThat(evaluator.packaging(on(NO_TESTS_ASKED))).isEmpty();
+    }
+
+    @Test
+    void unrequestedTestsThatDoNotCompileAreQuarantinedOnlyWhenTheSpecificationAsksForNone() {
+        when(packageGate.verifyPackageable("cycle-7"))
+                .thenReturn(Optional.of("src/test/java/LedgerTest.java: cannot find symbol"), Optional.empty());
+        when(quarantine.recordBlockedVisit(anyString(), anyString(), anyString()))
+                .thenReturn(List.of("src/test/java/LedgerTest.java"));
+
+        assertThat(evaluator.packaging(on(NO_TESTS_ASKED))).isEmpty();
+
+        when(packageGate.verifyPackageable("cycle-7"))
+                .thenReturn(Optional.of("src/test/java/LedgerTest.java: cannot find symbol"));
+        assertThat(evaluator.packaging(on(TESTS_ASKED))).isPresent();
+        verify(quarantine, org.mockito.Mockito.times(1)).recordBlockedVisit(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void failingTestsAreRefusedAndOnlyAGoalThatAskedForNoneMayRemoveThem() {
+        when(testRunGate.runOnTree("cycle-7", false)).thenReturn(Optional.of("Tests run: 4, Failures: 2"));
+        when(testRunGate.runOnTree("cycle-7", true)).thenReturn(Optional.of("Tests run: 4, Failures: 2"));
+
+        var unasked = evaluator.tests(on(NO_TESTS_ASKED)).orElseThrow();
+        var asked = evaluator.tests(on(TESTS_ASKED)).orElseThrow();
+
+        assertThat(unasked.gate()).isEqualTo("T4-AN-2");
+        assertThat(unasked.repair().description()).startsWith(GoalPlannerService.TEST_SUITE_WORK_ITEM)
+                .contains("removing test sources that cannot be made to pass is also an acceptable resolution");
+        assertThat(asked.repair().description()).doesNotContain("removing test sources");
+        assertThat(asked.repair().originatingGate()).isEqualTo(BlockerTypes.GATE_TEST);
+        assertThat(asked.repair().criteria()).containsExactly("The project's own automated test suite passes");
+    }
+
+    @Test
+    void aCheckThatIsNotWiredAbstains() {
+        var bare = new ClosureEvaluator(null, null, null);
+
+        assertThat(bare.packaging(on(NO_TESTS_ASKED))).isEmpty();
+        assertThat(bare.tests(on(NO_TESTS_ASKED))).isEmpty();
+        verify(packageGate, never()).verifyPackageable(anyString());
+    }
+}

@@ -144,8 +144,10 @@ final class RootClosure {
             return;
         }
         // The gates run in this order, and the first one that refuses ends the attempt.
-        if (coverageRefuses(root) || packagingRefuses(root) || bootRefuses(root) || runnablePackagingRepaired()
-                || startupWiringRefuses(root) || testsRefuse(root)) return;
+        var evaluator = evaluator();
+        var on = new ClosureEvaluator.Attempt(root.getId(), planner.specification(), cycleId());
+        if (coverageRefuses(root) || refuses(root, evaluator.packaging(on)) || bootRefuses(root)
+                || runnablePackagingRepaired() || startupWiringRefuses(root) || refuses(root, evaluator.tests(on))) return;
         if (criteriaDecided(root, ledger.passingCriteria())) return;
         completeRoot(root, ledger);
     }
@@ -303,71 +305,6 @@ final class RootClosure {
     }
 
     /** Packaging: the artifact packages, after the deterministic test-dependency repairs (T4-AN-8, T4-BN-3). */
-    private boolean packagingRefuses(GoalEntity root) {
-        // T4-AN-8: the compile-only probes never check that the artifact is a startable
-        // application (no criterion names the entry point). One package-level build at the
-        // completion edge; a failure is injected as a work item instead of completing. If
-        // the injected subgoal later goes GIVEN_UP with unmet criteria, the ledger above
-        // blocks closure honestly — no special handling needed.
-        if (planner.packageGate != null) {
-            String cycleId = planner.currentCycleContext != null ? planner.currentCycleContext.cycleName() : "completion-edge";
-            java.util.Optional<String> packagingFailure = planner.packageGate.verifyPackageable(cycleId);
-            // T4-BN-3 at the live edge: the packaging step compiles test sources (its
-            // -DskipTests skips only execution), so a missing test dependency first fails
-            // HERE — the in-cycle consult never fires (main-compile-only probe). Apply the
-            // deterministic pom fix and re-verify once before handing the failure to the
-            // LLM as a work item (2026-07-02 run 2: closure reached 0 required blockers,
-            // then churned to a T2-CB halt on `cannot find symbol: class Test`).
-            if (packagingFailure.isPresent() && packagingFailure.get().contains("src/test/")
-                    && planner.packageGate.repairTestDependency(cycleId)) {
-                // The live package supplies the archive that the subsequent boot gate will use.
-                packagingFailure = planner.packageGate.verifyPackageable(cycleId);
-                if (packagingFailure.isEmpty()) {
-                    log.info("T4-BN-3: packaging failure cleared by adding the test dependency — closure proceeds");
-                }
-            }
-            // T4-BN-3 slice 2: on a goal whose spec never asked for tests, a packaging failure
-            // confined to test sources gets the deterministic removal path after the injected
-            // work item's repair round fails — runs 2/16/17 all died in this trap with the
-            // removal option offered only as prose the model never took (run 17: false give-up
-            // on a runtime-correct artifact). The quarantine component owns the repair-round
-            // discipline; test-requiring specs never reach it.
-            if (packagingFailure.isPresent() && planner.brokenTestQuarantine != null
-                    && packagingFailure.get().contains("src/test/")
-                    && !packagingFailure.get().contains("src/main/")
-                    && !com.walpro.autobuilder.run.build.TestRequirement.statedIn(planner.specification())) {
-                List<String> quarantined = planner.brokenTestQuarantine.recordBlockedVisit(
-                        root.getId(), packagingFailure.get(),
-                        planner.currentCycleContext != null ? planner.currentCycleContext.cycleName() : "completion-edge");
-                if (!quarantined.isEmpty()) {
-                    packagingFailure = planner.packageGate.verifyPackageable(
-                            planner.currentCycleContext != null ? planner.currentCycleContext.cycleName() : "completion-edge");
-                    if (packagingFailure.isEmpty()) {
-                        log.info("T4-BN-3: packaging failure cleared by quarantining {} unrequested "
-                                + "non-compiling test source(s) — closure proceeds", quarantined.size());
-                    }
-                }
-            } else if (packagingFailure.isEmpty() && planner.brokenTestQuarantine != null) {
-                planner.brokenTestQuarantine.reset(root.getId());
-            }
-            if (packagingFailure.isPresent()) {
-                return refuseWithRepair(root, "T4-AN-8", packagingFailure.get(),
-                        "[BUILD_FIX] Make the application packageable and startable — packaging failed: "
-                                + packagingFailure.get(), true, id -> {
-                            // Same blob-becomes-criterion guard as the T4-BP-3 injection below: the
-                            // done-when is the requirement, not the captured build output. The package
-                            // gate re-checks it deterministically at every closure attempt.
-                            planner.setAcceptanceCriteria(id, List.of(
-                                    "The project packages into a startable application artifact without build errors"));
-                            // T4-CC: acceptance of fixes on this work item is decided by re-running
-                            // this gate, not by the LLM evaluator's opinion.
-                            planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_PACKAGE));
-                        }, List.of());
-            }
-        }
-        return false;
-    }
-
     /** Boot: the packaged artifact starts, serves, and passes its executable criteria (T4-BV, T4-CU, T4-DO). */
     private boolean bootRefuses(GoalEntity root) {
         // T4-BV: execution observation. Packaging + compiling prove nothing about runtime — the
@@ -484,42 +421,26 @@ final class RootClosure {
     }
 
     /** Tests: the project's tests run and pass, and exist when the specification asks for them (T4-AN-2). */
-    private boolean testsRefuse(GoalEntity root) {
-        // T4-AN-2: tests compile under the package gate but are never executed — the first
-        // verified-packageable fulfilled artifact (2026-06-12 18:00) had 7+ failing tests.
-        // Same once-per-completion-claim discipline as the package gate above.
-        if (planner.testRunGate != null) {
-            // T4-AN-2b: when the goal spec itself calls for tests, their absence blocks closure —
-            // otherwise `mvn test` passes vacuously and a test-required goal completes with zero
-            // tests (observed 2026-06-22).
-            boolean testsRequired = com.walpro.autobuilder.run.build.TestRequirement.statedIn(planner.specification());
-            // T6-T: a run of the tree itself -- it is also the baseline candidates are compared with
-            java.util.Optional<String> testFailure = planner.testRunGate.runOnTree(
-                    planner.currentCycleContext != null ? planner.currentCycleContext.cycleName() : "completion-edge",
-                    testsRequired);
-            if (testFailure.isPresent()) {
-                // Run 2 (2026-07-03) churned to a T2-CB halt on this work item: the model had
-                // authored a hollow test unprompted (test infrastructure never initialized),
-                // could not repair it across 5 gate blocks, and repair was the only offered
-                // resolution. When the goal itself never asked for tests, removing broken
-                // self-authored test sources is an honest resolution — the T4-AN-2b guard
-                // still blocks ABSENCE whenever the spec requires tests, so this wording
-                // cannot open a delete-the-tests path on test-requiring goals.
-                String resolutionHint = testsRequired
-                        ? ""
-                        : " (repair is preferred; since the goal specification does not call for"
-                                + " automated tests, removing test sources that cannot be made to"
-                                + " pass is also an acceptable resolution)";
-                return refuseWithRepair(root, "T4-AN-2", testFailure.get(),
-                        GoalPlannerService.TEST_SUITE_WORK_ITEM + testFailure.get() + resolutionHint, true, id -> {
-                            // Same blob-becomes-criterion guard as the T4-BP-3 injection below; the
-                            // test gate re-checks the requirement deterministically at closure.
-                            planner.setAcceptanceCriteria(id, List.of("The project's own automated test suite passes"));
-                            planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_TEST));
-                        }, List.of());
-            }
-        }
-        return false;
+    /** The checks moved to the evaluator so far, over the planner's gates (T4-MD step 3). */
+    private ClosureEvaluator evaluator() {
+        return new ClosureEvaluator(planner.packageGate, planner.testRunGate, planner.brokenTestQuarantine);
+    }
+
+    private String cycleId() {
+        return planner.currentCycleContext != null ? planner.currentCycleContext.cycleName() : "completion-edge";
+    }
+
+    /** Applies an evaluator's refusal, if there is one: its repair becomes a work item. True when it refused. */
+    private boolean refuses(GoalEntity root, Optional<ClosureVerdict.Refusal> verdict) {
+        if (verdict.isEmpty()) return false;
+        var refusal = verdict.get();
+        var repair = refusal.repair();
+        return refuseWithRepair(root, refusal.gate(), refusal.failure(), repair.description(), repair.gateObservation(),
+                id -> {
+                    // In the order the checks set them before the move: criteria, then the gate that re-decides fixes.
+                    planner.setAcceptanceCriteria(id, repair.criteria());
+                    planner.updateWorkItem(id, item -> item.withOriginatingGate(repair.originatingGate()));
+                }, refusal.refutedCriteria());
     }
 
     /**

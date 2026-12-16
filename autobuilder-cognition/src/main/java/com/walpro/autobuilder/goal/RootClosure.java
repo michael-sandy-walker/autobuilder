@@ -145,9 +145,11 @@ final class RootClosure {
         }
         // The gates run in this order, and the first one that refuses ends the attempt.
         var evaluator = evaluator();
-        var on = new ClosureEvaluator.Attempt(root.getId(), planner.specification(), cycleId());
-        if (coverageRefuses(root) || refuses(root, evaluator.packaging(on)) || bootRefuses(root)
-                || runnablePackagingRepaired() || startupWiringRefuses(root) || refuses(root, evaluator.tests(on))) return;
+        var on = new ClosureEvaluator.Attempt(root.getId(), planner.specification(), cycleId(),
+                planner::specBoundBehaviouralCriteria);
+        if (coverageRefuses(root) || refuses(root, evaluator.packaging(on)) || refuses(root, evaluator.boot(on))
+                || evaluator.runnablePackaging(on).isPresent() || refuses(root, evaluator.startupWiring(on))
+                || refuses(root, evaluator.tests(on))) return;
         if (criteriaDecided(root, ledger.passingCriteria())) return;
         completeRoot(root, ledger);
     }
@@ -305,125 +307,10 @@ final class RootClosure {
     }
 
     /** Packaging: the artifact packages, after the deterministic test-dependency repairs (T4-AN-8, T4-BN-3). */
-    /** Boot: the packaged artifact starts, serves, and passes its executable criteria (T4-BV, T4-CU, T4-DO). */
-    private boolean bootRefuses(GoalEntity root) {
-        // T4-BV: execution observation. Packaging + compiling prove nothing about runtime — the
-        // 2026-07-02/03 fulfilled artifacts passed every static gate while their spec-named
-        // endpoints were unreachable in the running application, and false completion #2's
-        // jar died at launch. Boot the freshly packaged artifact once and probe the spec's
-        // parameterless GET endpoints live; a startup crash or a dead endpoint becomes a
-        // work item instead of a completion. Runs right after the package gate so the
-        // artifact under observation is the one just packaged.
-        if (planner.bootGate != null) {
-            // T4-CU: the gate also executes the tree's SPEC-bound acceptance criteria against
-            // the artifact it just booted. Run 2026-07-27_16-41-48 closed with the criterion
-            // "POST /books with invalid input returns HTTP 400" marked ✓ by the evaluator and
-            // no validation anywhere in the artifact — a claim about runtime behaviour that
-            // only a request can settle.
-            // T4-DB: this is THE completion edge — the one call site of four that is not
-            // inside a cycle — so the model fallback is permitted here and nowhere else.
-            // T4-CY measured that path costing 29.5 and 14.9 minutes of a 90-minute run when
-            // called per cycle, and recorded that it is "affordable at the completion edge".
-            // Roughly 15 of 18 remaining abstentions need one thing the deterministic path
-            // cannot supply: a request body the application will accept.
-            java.util.Optional<String> bootFailure = planner.bootGate.verifyBootsAndServes(
-                    planner.currentCycleContext != null ? planner.currentCycleContext.cycleName() : "completion-edge",
-                    planner.specification(),
-                    planner.specBoundBehaviouralCriteria(),
-                    true);
-            if (bootFailure.isPresent()) {
-                // T4-DO (reachability, 2026-08-28): this branch is NOT where the repair earns
-                // its keep. Run 2026-08-28_20-37-30 produced `no main manifest attribute` — the
-                // exact defect — and T4-DO fired zero times, because the run stalled at 29
-                // cycles with 0 closure attempts and 0 boot-gate runs. **A run whose artifact
-                // cannot run is precisely the run that stalls before closure**, so gating the
-                // repair here makes it unreachable for the case it exists for.
-                //
-                // ⚠ CORRECTED 2026-09-21: this comment used to claim the check "now also runs
-                // after the package gate", pointing at the second call further down. Both call
-                // sites are inside THIS method, so the 2026-08-28 fix moved the call within
-                // the unreachable region rather than out of it, and the ticket recorded it as
-                // fixed. Run 2026-09-21_00-32-59 measured the consequence: thirty minutes with
-                // an unlaunchable jar, closure_attempts=0, this repair firing zero times. The
-                // real per-cycle route is now the boot gate's own T1-GD branch; both calls
-                // here remain as the closure-edge backstop for runs that DO get here, which is
-                // how clitarget exercised it.
-                // Before asking the MODEL to make the artifact runnable, check whether
-                // the answer is deterministic. A jar with no Main-Class cannot run and the
-                // sources say what it should run; that repair needs no model and no ecosystem
-                // table. Measured cause of the 2026-08-28 regression series, where packaging
-                // appeared in 0 / 1 / 1 of three runs on one seed and `boot-failed` landed in
-                // exactly the run that lacked it. Abstains whenever the project has already
-                // answered — a jar declaring an entry point, or sources naming no single one.
-                if (planner.applyRunnablePackagingRepair()) {
-                    log.warn("T4-DO: root closure blocked — the packaged artifact could not run; "
-                            + "declared its entry point deterministically. Next cycle rebuilds.");
-                    planner.recordClosureRefusal("T4-DO", root.getId(),
-                            "the packaged artifact could not run", List.of());
-                    return true;
-                }
-                // T4-DD item 3: the imperative must not re-assert a completion model the artifact may not
-                // have — the gate's own summary already says what running it revealed, and on a target that
-                // terminates by design "start and serve the specified endpoints" was an instruction to
-                // build a network surface the specification never asked for.
-                return refuseWithRepair(root, "T4-BV", bootFailure.get(),
-                        "[BUILD_FIX] Make the packaged application behave as the specification states when run — "
-                                + bootFailure.get(), true, id -> {
-                            planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT));
-                            // T4-DW: the claim is that the packaged artifact does not run as the
-                            // specification states, so only a launch that served cleanly retires it.
-                            planner.updateWorkItem(id, item -> item.withClaim(com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_SERVES));
-                        }, List.of());
-            }
-        }
-        return false;
-    }
-
-    /** T4-DO: an artifact that could not run had its entry point declared; the next cycle rebuilds. */
-    private boolean runnablePackagingRepaired() {
-        // T4-DO: reached when the boot gate did not block — it abstained, is disabled, or
-        // found no fresh artifact — so the packaging question still has to be asked before the
-        // root may close. Repair here and block this cycle; the next package gate rebuilds
-        // against the repaired pom.
-        //
-        // ⚠ This is NOT the early route it was written as. The original comment read "a jar
-        // exists as soon as packaging succeeds, which is many cycles before any closure
-        // attempt" — but reaching this line IS a closure attempt, so on a run that never gets
-        // here the repair never fires. That route is the boot gate's T1-GD branch.
-        if (planner.applyRunnablePackagingRepair()) {
-            log.warn("T4-DO: the packaged artifact could not run; declared its entry point "
-                    + "deterministically at the packaging edge. Next cycle rebuilds.");
-            return true;
-        }
-        return false;
-    }
-
-    /** Startup wiring: the static injection forecast finds no unresolved dependency (T4-CX, T4-BW). */
-    private boolean startupWiringRefuses(GoalEntity root) {
-        // T4-CX: the static injection-wiring FORECAST, now that the gate which measures the
-        // same property by starting the artifact has had its turn. It used to be the last step
-        // of the package gate, where it blocked closure before anything booted — in run
-        // 2026-07-27_22-48-26 the package gate passed 4x, this forecast blocked each time, the
-        // boot gate ran 0 times, and the criterion probes riding it never executed. Reached
-        // here only when the boot gate did not block, which includes the paths where it
-        // abstains (disabled, no artifact, artifact older than sources) — so an unstartable
-        // artifact still cannot complete the root unobserved.
-        if (planner.packageGate != null) {
-            java.util.Optional<String> wiringFailure = planner.packageGate.predictedStartupWiringFailure();
-            if (wiringFailure.isPresent()) {
-                return refuseWithRepair(root, "T4-BW", wiringFailure.get(),
-                        "[BUILD_FIX] Make the application startable — " + wiringFailure.get(), true,
-                        id -> planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_PACKAGE)),
-                        List.of());
-            }
-        }
-        return false;
-    }
-
-    /** Tests: the project's tests run and pass, and exist when the specification asks for them (T4-AN-2). */
     /** The checks moved to the evaluator so far, over the planner's gates (T4-MD step 3). */
     private ClosureEvaluator evaluator() {
-        return new ClosureEvaluator(planner.packageGate, planner.testRunGate, planner.brokenTestQuarantine);
+        return new ClosureEvaluator(new ClosureEvaluator.Checks(planner.packageGate, planner.bootGate,
+                planner.testRunGate, planner.brokenTestQuarantine));
     }
 
     private String cycleId() {
@@ -435,11 +322,17 @@ final class RootClosure {
         if (verdict.isEmpty()) return false;
         var refusal = verdict.get();
         var repair = refusal.repair();
+        if (repair == null) {
+            // The check repaired the project's files itself; the next cycle rebuilds.
+            planner.recordClosureRefusal(refusal.gate(), root.getId(), refusal.failure(), refusal.refutedCriteria());
+            return true;
+        }
         return refuseWithRepair(root, refusal.gate(), refusal.failure(), repair.description(), repair.gateObservation(),
                 id -> {
-                    // In the order the checks set them before the move: criteria, then the gate that re-decides fixes.
-                    planner.setAcceptanceCriteria(id, repair.criteria());
-                    planner.updateWorkItem(id, item -> item.withOriginatingGate(repair.originatingGate()));
+                    // In the order the checks set them before the move: criteria, then the work item's gate and claim.
+                    if (!repair.criteria().isEmpty()) planner.setAcceptanceCriteria(id, repair.criteria());
+                    planner.updateWorkItem(id, item -> item.withOriginatingGate(repair.originatingGate())
+                            .withClaim(repair.claim() != null ? repair.claim() : item.claim()));
                 }, refusal.refutedCriteria());
     }
 

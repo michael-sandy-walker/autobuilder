@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.build.BootGate;
 import com.walpro.autobuilder.build.BrokenTestQuarantine;
 import com.walpro.autobuilder.build.PackageGate;
 import com.walpro.autobuilder.build.TestRunGate;
@@ -8,6 +9,7 @@ import com.walpro.autobuilder.run.build.TestRequirement;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Root closure's judgment (T4-MD step 3, option A): each check returns what it decided, as a {@link ClosureVerdict},
@@ -19,17 +21,26 @@ final class ClosureEvaluator {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same lines. */
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalPlannerService.class);
 
-    /** One closure attempt: the root, the specification it is judged against, and the cycle it runs in. */
-    record Attempt(String rootId, String specification, String cycleId) {}
+    /**
+     * One closure attempt: the root, the specification it is judged against, the cycle it runs in, and the
+     * specification-bound behavioural criteria the boot check executes (read only when that check runs).
+     */
+    record Attempt(String rootId, String specification, String cycleId, Supplier<List<String>> behaviouralCriteria) {}
+
+    /** The checks closure runs; a null one is not wired and abstains. */
+    record Checks(PackageGate packageGate, BootGate bootGate, TestRunGate testRunGate,
+                  BrokenTestQuarantine brokenTestQuarantine) {}
 
     private final PackageGate packageGate;
+    private final BootGate bootGate;
     private final TestRunGate testRunGate;
     private final BrokenTestQuarantine brokenTestQuarantine;
 
-    ClosureEvaluator(PackageGate packageGate, TestRunGate testRunGate, BrokenTestQuarantine brokenTestQuarantine) {
-        this.packageGate = packageGate;
-        this.testRunGate = testRunGate;
-        this.brokenTestQuarantine = brokenTestQuarantine;
+    ClosureEvaluator(Checks checks) {
+        this.packageGate = checks.packageGate();
+        this.bootGate = checks.bootGate();
+        this.testRunGate = checks.testRunGate();
+        this.brokenTestQuarantine = checks.brokenTestQuarantine();
     }
 
     /**
@@ -71,7 +82,66 @@ final class ClosureEvaluator {
         return failure.map(observed -> new ClosureVerdict.Refusal("T4-AN-8", observed, new ClosureVerdict.Repair(
                 "[BUILD_FIX] Make the application packageable and startable — packaging failed: " + observed, true,
                 List.of("The project packages into a startable application artifact without build errors"),
-                BlockerTypes.GATE_PACKAGE), List.of()));
+                BlockerTypes.GATE_PACKAGE, null), List.of()));
+    }
+
+    /**
+     * Boot (T4-BV, T4-CU, T4-DO): the freshly packaged artifact starts, serves, and passes the specification's
+     * executable criteria. Packaging and compiling prove nothing about runtime: the 2026-07-02/03 fulfilled artifacts
+     * passed every static check while their endpoints were unreachable, and false completion #2's jar died at launch.
+     * Runs right after packaging, so the artifact observed is the one just packaged. This is the completion edge, the
+     * one call site not inside a cycle, so the model fallback is permitted here (T4-DB, T4-CY).
+     */
+    Optional<ClosureVerdict.Refusal> boot(Attempt attempt) {
+        if (bootGate == null) return Optional.empty();
+        Optional<String> failure = bootGate.verifyBootsAndServes(attempt.cycleId(), attempt.specification(),
+                attempt.behaviouralCriteria().get(), true);
+        if (failure.isEmpty()) return Optional.empty();
+        // T4-DO: before asking the model to make the artifact runnable, the deterministic answer -- a jar with no
+        // Main-Class whose sources name one (the 2026-08-28 regression series). Here it is only the closure-edge
+        // backstop: a run whose artifact cannot run stalls before closure, so the per-cycle route is the boot
+        // check's own T1-GD branch (corrected 2026-09-21, run 2026-09-21_00-32-59).
+        if (declareEntryPoint(attempt)) {
+            log.warn("T4-DO: root closure blocked — the packaged artifact could not run; "
+                    + "declared its entry point deterministically. Next cycle rebuilds.");
+            return Optional.of(new ClosureVerdict.Refusal("T4-DO", "the packaged artifact could not run", null, List.of()));
+        }
+        // T4-DD item 3: the wording does not re-assert a completion model the artifact may not have -- the check's
+        // own summary says what running it revealed. T4-DW: the claim is that the artifact does not run as the
+        // specification states, so only a launch that served cleanly retires the item.
+        return Optional.of(new ClosureVerdict.Refusal("T4-BV", failure.get(), new ClosureVerdict.Repair(
+                "[BUILD_FIX] Make the packaged application behave as the specification states when run — "
+                        + failure.get(), true, List.of(), BlockerTypes.GATE_BOOT, BlockerTypes.CLAIM_SERVES), List.of()));
+    }
+
+    /**
+     * T4-DO, reached when the boot check did not refuse -- it abstained, is not wired, or found no fresh artifact --
+     * so whether the artifact can run is asked once more before the root may close. A repair stops the attempt; the
+     * next cycle's packaging rebuilds against the repaired build file. Not the early route it was once written as:
+     * reaching this IS a closure attempt.
+     */
+    Optional<ClosureVerdict.Deferral> runnablePackaging(Attempt attempt) {
+        if (!declareEntryPoint(attempt)) return Optional.empty();
+        log.warn("T4-DO: the packaged artifact could not run; declared its entry point "
+                + "deterministically at the packaging edge. Next cycle rebuilds.");
+        return Optional.of(new ClosureVerdict.Deferral("the packaged artifact's entry point was declared"));
+    }
+
+    /**
+     * Startup wiring (T4-CX, T4-BW): the static injection-wiring forecast finds no unresolved dependency. Asked only
+     * after the boot check did not refuse -- including where it abstained -- so an unstartable artifact cannot
+     * complete the root unobserved; as the last step of packaging it had blocked every boot (run 2026-07-27_22-48-26).
+     */
+    Optional<ClosureVerdict.Refusal> startupWiring(Attempt attempt) {
+        if (packageGate == null) return Optional.empty();
+        return packageGate.predictedStartupWiringFailure().map(observed -> new ClosureVerdict.Refusal("T4-BW", observed,
+                new ClosureVerdict.Repair("[BUILD_FIX] Make the application startable — " + observed, true, List.of(),
+                        BlockerTypes.GATE_PACKAGE, null), List.of()));
+    }
+
+    /** T4-MH: the package check's staged repair -- built and checked in a copy, then published. */
+    private boolean declareEntryPoint(Attempt attempt) {
+        return packageGate != null && packageGate.declareEntryPointIfArchiveCannotRun(attempt.cycleId());
     }
 
     /**
@@ -93,6 +163,6 @@ final class ClosureEvaluator {
                         + " pass is also an acceptable resolution)";
         return failure.map(observed -> new ClosureVerdict.Refusal("T4-AN-2", observed, new ClosureVerdict.Repair(
                 GoalPlannerService.TEST_SUITE_WORK_ITEM + observed + resolutionHint, true,
-                List.of("The project's own automated test suite passes"), BlockerTypes.GATE_TEST), List.of()));
+                List.of("The project's own automated test suite passes"), BlockerTypes.GATE_TEST, null), List.of()));
     }
 }

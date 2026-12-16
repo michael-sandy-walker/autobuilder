@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.build.BootGate;
 import com.walpro.autobuilder.build.BrokenTestQuarantine;
 import com.walpro.autobuilder.build.PackageGate;
 import com.walpro.autobuilder.build.TestRunGate;
@@ -25,10 +26,12 @@ class ClosureEvaluatorTest {
     private final PackageGate packageGate = mock(PackageGate.class);
     private final TestRunGate testRunGate = mock(TestRunGate.class);
     private final BrokenTestQuarantine quarantine = mock(BrokenTestQuarantine.class);
-    private final ClosureEvaluator evaluator = new ClosureEvaluator(packageGate, testRunGate, quarantine);
+    private final BootGate bootGate = mock(BootGate.class);
+    private final ClosureEvaluator evaluator =
+            new ClosureEvaluator(new ClosureEvaluator.Checks(packageGate, bootGate, testRunGate, quarantine));
 
     private static ClosureEvaluator.Attempt on(String specification) {
-        return new ClosureEvaluator.Attempt("root", specification, "cycle-7");
+        return new ClosureEvaluator.Attempt("root", specification, "cycle-7", () -> List.of("GET /entries returns 200"));
     }
 
     @Test
@@ -96,10 +99,58 @@ class ClosureEvaluatorTest {
 
     @Test
     void aCheckThatIsNotWiredAbstains() {
-        var bare = new ClosureEvaluator(null, null, null);
+        var bare = new ClosureEvaluator(new ClosureEvaluator.Checks(null, null, null, null));
 
         assertThat(bare.packaging(on(NO_TESTS_ASKED))).isEmpty();
         assertThat(bare.tests(on(NO_TESTS_ASKED))).isEmpty();
+        assertThat(bare.boot(on(NO_TESTS_ASKED))).isEmpty();
+        assertThat(bare.runnablePackaging(on(NO_TESTS_ASKED))).isEmpty();
+        assertThat(bare.startupWiring(on(NO_TESTS_ASKED))).isEmpty();
         verify(packageGate, never()).verifyPackageable(anyString());
+    }
+
+    @Test
+    void anArtifactThatDoesNotServeIsRefusedWithAClaimOnlyACleanLaunchRetires() {
+        when(bootGate.verifyBootsAndServes("cycle-7", NO_TESTS_ASKED, List.of("GET /entries returns 200"), true))
+                .thenReturn(Optional.of("GET /entries answered 500"));
+
+        var refusal = evaluator.boot(on(NO_TESTS_ASKED)).orElseThrow();
+
+        assertThat(refusal.gate()).isEqualTo("T4-BV");
+        assertThat(refusal.repair().description()).contains("behave as the specification states").contains("500");
+        assertThat(refusal.repair().criteria()).isEmpty();
+        assertThat(refusal.repair().originatingGate()).isEqualTo(BlockerTypes.GATE_BOOT);
+        assertThat(refusal.repair().claim()).isEqualTo(BlockerTypes.CLAIM_SERVES);
+    }
+
+    @Test
+    void anArtifactWithoutAnEntryPointIsRepairedAndRefusedWithoutAWorkItem() {
+        when(bootGate.verifyBootsAndServes(anyString(), anyString(), org.mockito.ArgumentMatchers.anyList(),
+                org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(Optional.of("no main manifest attribute"));
+        when(packageGate.declareEntryPointIfArchiveCannotRun("cycle-7")).thenReturn(true);
+
+        var refusal = evaluator.boot(on(NO_TESTS_ASKED)).orElseThrow();
+
+        assertThat(refusal.gate()).isEqualTo("T4-DO");
+        assertThat(refusal.repair()).isNull();
+    }
+
+    @Test
+    void theEntryPointRepairAfterTheBootCheckDefersWithoutARefusal() {
+        when(packageGate.declareEntryPointIfArchiveCannotRun("cycle-7")).thenReturn(true, false);
+
+        assertThat(evaluator.runnablePackaging(on(NO_TESTS_ASKED))).isPresent();
+        assertThat(evaluator.runnablePackaging(on(NO_TESTS_ASKED))).isEmpty();
+    }
+
+    @Test
+    void anUnresolvedInjectionIsRefusedAsAPackagingItem() {
+        when(packageGate.predictedStartupWiringFailure()).thenReturn(Optional.of("LedgerService needs a LedgerRepository"));
+
+        var refusal = evaluator.startupWiring(on(NO_TESTS_ASKED)).orElseThrow();
+
+        assertThat(refusal.gate()).isEqualTo("T4-BW");
+        assertThat(refusal.repair().description()).isEqualTo("[BUILD_FIX] Make the application startable — LedgerService needs a LedgerRepository");
+        assertThat(refusal.repair().originatingGate()).isEqualTo(BlockerTypes.GATE_PACKAGE);
     }
 }

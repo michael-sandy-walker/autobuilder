@@ -4067,21 +4067,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     }
 
     /**
-     * T4-DO: makes the packaged artifact runnable when that is decidable without a model, and
-     * says so. Returns true when the pom was changed — the caller then blocks closure for this
-     * cycle, and the next package gate rebuilds against the repaired pom.
-     *
-     * <p>The change is built and checked in a copy and published like any other staged repair (T4-MH).
-     */
-    boolean applyRunnablePackagingRepair() {
-        // T4-MH: the package gate's staged repair -- built and checked in a copy, then published; never a direct
-        // write into the live pom.
-        if (packageGate == null) return false;
-        return packageGate.declareEntryPointIfArchiveCannotRun(
-                currentCycleContext != null ? currentCycleContext.cycleName() : "completion-edge");
-    }
-
-    /**
      * The output tree as it is on disk now -- what a closure-time check judges.
      *
      * <p>The cycle's context holds the tree as the cycle FOUND it ({@code previousOutput}, read once at its start).

@@ -4026,24 +4026,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return Optional.ofNullable(unanswerableAtClosure);
     }
 
-    /**
-     * T6-U: the lines the operator marked {@code gate: derived-test} that no kept test answers, when the test gate is
-     * live; empty otherwise. Such a line is never put to a reading: field111 closed receiver-questions GOAL_FULFILLED
-     * at 14/16 twice on "closure ledger clear", a model confirming the record-component form over code that lacks it --
-     * the one requirement whose right claims every throwaway implementation failed. Once a dropped test is rewritten
-     * and a requirement is the gate's by its quoted texts ({@link DerivedTests#acceptedRequirements}), that is the
-     * only kind of line left (offline, 2026-10-27: 17/17, 5/6 and 6/6 answered), so refusing it costs a correct run
-     * nothing measured; a run whose writing leaves one open halts honestly instead of completing on a reading.
-     */
-    Optional<List<String>> derivedRequirementsNoTestAnswers(GoalEntity root) {
-        if (derivedTests == null || testRunGate == null || !testRunGate.isLive()) return Optional.empty();
-        List<String> marked = requirements().answeredByGate(SeedRequirements.GATE_DERIVED);
-        if (marked.isEmpty()) return Optional.empty();
-        Set<String> accepted = derivedTests.acceptedRequirements();
-        List<String> open = marked.stream().filter(l -> !accepted.contains(l)).toList();
-        return open.isEmpty() ? Optional.empty() : Optional.of(open);
-    }
-
     void refuseClosureUnrepairable(String gate, String detail) {
         log.warn("T4-DK: root closure REFUSED by {} — {}; the repair work item deduplicates against "
                 + "an already GIVEN_UP item, so the requirement is unmet and unfixable this cycle. "

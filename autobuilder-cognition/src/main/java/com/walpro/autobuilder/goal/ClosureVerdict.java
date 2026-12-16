@@ -36,6 +36,11 @@ sealed interface ClosureVerdict {
         /** A closure-refusal event, and the run is told that no work in it can lift the refusal. */
         UNANSWERABLE,
         /**
+         * A closure-refusal event first; then its work item is raised, and when none can be, the run is told that no
+         * work in it can lift the refusal (T4-EC, T6-U).
+         */
+        UNANSWERABLE_UNLESS_RAISED,
+        /**
          * No closure-refusal event: the running artifact's refutation of a seed obligation (T4-DT) has only ever
          * been logged. Kept as it was in T4-MD step 3, a move; whether it should be recorded is open.
          */
@@ -105,11 +110,16 @@ sealed interface ClosureVerdict {
      * @param originatingGate the check that re-decides its fixes (T4-CC); null for none
      * @param claim           what the item claims of the artifact, for the observation that retires it (T4-DW);
      *                        null for none
+     * @param intentCheck     whether the item was raised by the intent check, and closes only when it passes (T1-GV)
      */
     record Repair(String description, boolean gateObservation, List<String> criteria, String originatingGate,
-                  String claim) {
+                  String claim, boolean intentCheck) {
         public Repair {
             criteria = List.copyOf(criteria);
+        }
+
+        Repair(String description, boolean gateObservation, List<String> criteria, String originatingGate, String claim) {
+            this(description, gateObservation, criteria, originatingGate, claim, false);
         }
     }
 }

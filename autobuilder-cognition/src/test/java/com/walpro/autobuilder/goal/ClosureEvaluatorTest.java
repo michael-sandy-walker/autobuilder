@@ -38,8 +38,12 @@ class ClosureEvaluatorTest {
 
     private ClosureEvaluator.Attempt on(String specification) {
         return new ClosureEvaluator.Attempt("root", specification, "cycle-7", () -> List.of("GET /entries returns 200"),
-                () -> output, () -> requirements, () -> java.nio.file.Path.of("output"));
+                () -> output, () -> requirements, () -> java.nio.file.Path.of("output"), () -> unusedInputs,
+                description -> twin);
     }
+
+    private List<IntentCheck.Missing> unusedInputs = List.of();
+    private com.walpro.autobuilder.run.goal.GoalView twin;
 
     private final com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier =
             mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
@@ -312,5 +316,41 @@ class ClosureEvaluatorTest {
         var absorbing = new ClosureEvaluator.SubgoalReadings(g -> java.util.Map.of(), (g, i) -> false, g -> true, g -> true);
 
         assertThat(evaluator.ledger(List.of(extra), absorbing).blockers()).isEmpty();
+    }
+
+    @Test
+    void anInputsIntentLeftUnusedIsRefusedWithAnIntentCheckItemAndIsUnanswerableIfNoneCanBeRaised() {
+        unusedInputs = List.of(new IntentCheck.Missing("lib/Knot.java", "Knot is not used", "The project's code calls Knot"));
+
+        var refusal = evaluator.intentCheck(on(NO_TESTS_ASKED)).orElseThrow();
+
+        assertThat(refusal.gate()).isEqualTo("T4-EC");
+        assertThat(refusal.recording()).isEqualTo(ClosureVerdict.Recording.UNANSWERABLE_UNLESS_RAISED);
+        assertThat(refusal.repair().intentCheck()).isTrue();
+        assertThat(refusal.repair().originatingGate()).isEqualTo(BlockerTypes.GATE_CRITERIA);
+        assertThat(refusal.repair().criteria()).containsExactly("The project's code calls Knot");
+        unusedInputs = List.of();
+        assertThat(evaluator.intentCheck(on(NO_TESTS_ASKED))).isEmpty();
+    }
+
+    @Test
+    void aRequirementNoKeptTestAnswersIsWorkUntilThatWorkHasEnded() {
+        var derived = mock(DerivedTests.class);
+        when(testRunGate.isLive()).thenReturn(true);
+        when(requirements.answeredByGate(com.walpro.autobuilder.run.goal.SeedRequirements.GATE_DERIVED))
+                .thenReturn(List.of("a ledger entry has a date"));
+        when(derived.acceptedRequirements()).thenReturn(java.util.Set.of());
+        var withDerived = new ClosureEvaluator(new ClosureEvaluator.Checks(endpoints, packageGate, bootGate, testRunGate,
+                quarantine, new ClosureEvaluator.Criteria(null, null, null, null, null, derived, null)));
+
+        var work = withDerived.derivedRequirements(on(NO_TESTS_ASKED)).orElseThrow();
+        assertThat(work.repair().description()).startsWith(ClosureEvaluator.DERIVED_WORK_ITEM);
+        assertThat(work.recording()).isEqualTo(ClosureVerdict.Recording.UNANSWERABLE_UNLESS_RAISED);
+        verify(derived, org.mockito.Mockito.times(1)).acceptOnProjectCode();
+
+        twin = subgoal("t", com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP, List.of());
+        var halt = withDerived.derivedRequirements(on(NO_TESTS_ASKED)).orElseThrow();
+        assertThat(halt.repair()).isNull();
+        assertThat(halt.recording()).isEqualTo(ClosureVerdict.Recording.UNANSWERABLE);
     }
 }

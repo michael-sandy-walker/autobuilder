@@ -37,9 +37,7 @@ final class RootClosure {
             return;
         }
         // The gates run in this order, and the first one that refuses ends the attempt.
-        var on = new ClosureEvaluator.Attempt(root.getId(), planner.specification(), cycleId(),
-                planner::specBoundBehaviouralCriteria, planner::outputNow, planner::requirements,
-                () -> planner.fileService.getRootDir().resolve("output"));
+        var on = attemptOn(root);
         if (refusesCoverage(root, evaluator.coverage(on)) || refuses(root, evaluator.packaging(on)) || refuses(root, evaluator.boot(on))
                 || evaluator.runnablePackaging(on).isPresent() || refuses(root, evaluator.startupWiring(on))
                 || refuses(root, evaluator.tests(on))) return;
@@ -171,23 +169,32 @@ final class RootClosure {
         if (repair == null) {
             // No work answers it: the check repaired the project's files itself, or nothing in the run can.
             planner.recordClosureRefusal(refusal.gate(), root.getId(), refusal.failure(), refusal.refutedCriteria());
-            if (refusal.recording() == ClosureVerdict.Recording.UNANSWERABLE) planner.unanswerableAtClosure = refusal.failure();
+            if (refusal.recording() != ClosureVerdict.Recording.RECORDED) planner.unanswerableAtClosure = refusal.failure();
             return true;
         }
         java.util.function.Consumer<String> prepare = id -> {
             // The work item first, the criteria second: their binding asks whether the item is the criteria gate's,
             // and asked before the stamp it read "gate-owned build health" and stamped the specification's own words
             // AUTHORED (run 2026-09-09_23-39-58).
-            if (repair.originatingGate() != null || repair.claim() != null) {
+            if (repair.originatingGate() != null || repair.claim() != null || repair.intentCheck()) {
                 planner.updateWorkItem(id, item -> item
                         .withOriginatingGate(repair.originatingGate() != null ? repair.originatingGate() : item.originatingGate())
-                        .withClaim(repair.claim() != null ? repair.claim() : item.claim()));
+                        .withClaim(repair.claim() != null ? repair.claim() : item.claim())
+                        .withIntentCheck(repair.intentCheck() || item.intentCheck()));
             }
             if (!repair.criteria().isEmpty()) planner.setAcceptanceCriteria(id, repair.criteria());
         };
         if (refusal.recording() == ClosureVerdict.Recording.NOT_RECORDED) {
             planner.workItems().injectCoverageGaps(root, List.of(repair.description()), repair.gateObservation())
                     .injectedIds().forEach(prepare);
+            return true;
+        }
+        if (refusal.recording() == ClosureVerdict.Recording.UNANSWERABLE_UNLESS_RAISED) {
+            planner.recordClosureRefusal(refusal.gate(), root.getId(), refusal.failure(), refusal.refutedCriteria());
+            CoverageReviewResult raised = planner.workItems().injectCoverageGaps(root, List.of(repair.description()),
+                    repair.gateObservation());
+            if (raised.injected().isEmpty()) planner.unanswerableAtClosure = refusal.failure();
+            raised.injectedIds().forEach(prepare);
             return true;
         }
         return refuseWithRepair(root, refusal.gate(), refusal.failure(), repair.description(), repair.gateObservation(),
@@ -248,9 +255,22 @@ final class RootClosure {
         completes(root, new ClosureVerdict.Completion(rationale));
     }
 
-    /** Completes the root for the verdict's reason, unless what is left cannot be answered in this tree. */
+    /** The attempt on {@code root}: what the evaluator reads through the planner, read when a check asks. */
+    private ClosureEvaluator.Attempt attemptOn(GoalEntity root) {
+        return new ClosureEvaluator.Attempt(root.getId(), planner.specification(), cycleId(),
+                planner::specBoundBehaviouralCriteria, planner::outputNow, planner::requirements,
+                () -> planner.fileService.getRootDir().resolve("output"), planner::inputTypesUnused,
+                description -> planner.workItems().findExactSubgoalTwin(description));
+    }
+
+    /**
+     * Completes the root for the verdict's reason -- unless, checked at the point of completion, what an input says to
+     * use is unused (T4-EC) or a requirement no kept test answers is left (T6-U).
+     */
     private boolean completes(GoalEntity root, ClosureVerdict.Completion completion) {
-        if (!completeRootUnlessUnanswerable(root)) return true;
+        var evaluator = evaluator();
+        var on = attemptOn(root);
+        if (refuses(root, evaluator.intentCheck(on)) || refuses(root, evaluator.derivedRequirements(on))) return true;
         if (planner.markGoalCompleted(root.getId(), "root goal satisfied: " + completion.reason())
                 instanceof MarkCompletedResult.Completed) {
             log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), completion.reason());
@@ -258,56 +278,5 @@ final class RootClosure {
         return true;
     }
 
-    /**
-     * T6-U: false -- and the run asked to halt -- when every other gate has let the root close and only a line no kept
-     * test answers is left. Checked at the point of completion, not first: field112's receiver-questions runs were
-     * refused 31 to 77 times each while the loop worked on, a refusal nothing in the run can lift (the tests are
-     * frozen); one of them had reached 16/16. Asked here, the refusal comes once, when the work is otherwise done.
-     */
-    boolean completeRootUnlessUnanswerable(GoalEntity root) {
-        List<com.walpro.autobuilder.goal.IntentCheck.Missing> missing = planner.inputTypesUnused();
-        if (!missing.isEmpty()) {
-            // T1-GV: the refusal says what is missing; the work item's criteria say what would answer it.
-            List<String> unused = missing.stream().map(com.walpro.autobuilder.goal.IntentCheck.Missing::criterion).toList();
-            String reason = "the project's own code does not use what an input's intent says to use: "
-                    + String.join("; ", missing.stream().map(com.walpro.autobuilder.goal.IntentCheck.Missing::missing).toList());
-            log.warn("T4-EC: root closure REFUSED -- {}", reason);
-            planner.recordClosureRefusal("T4-EC", root.getId(), reason, unused);
-            CoverageReviewResult injected = planner.workItems().injectCoverageGaps(root, List.of("[BUILD_FIX] Use what the input brought, in place"
-                    + " of the project's own version of it -- " + String.join("; ", unused)), true);
-            if (injected.injected().isEmpty()) planner.unanswerableAtClosure = reason;
-            for (String id : injected.injectedIds()) {
-                // Marker first, criteria second: see the T4-BP-3 work item.
-                planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA));
-                planner.updateWorkItem(id, item -> item.withIntentCheck(true));
-                planner.setAcceptanceCriteria(id, unused);
-            }
-            return false;
-        }
-        Optional<List<String>> open = planner.derivedRequirementsNoTestAnswers(root);
-        if (open.isPresent()) {
-            // T1-GG: the project's code is one more implementation of the wording; a dropped test passing on it is kept.
-            planner.derivedTests.acceptOnProjectCode();
-            open = planner.derivedRequirementsNoTestAnswers(root);
-        }
-        if (open.isEmpty()) return true;
-        String reason = "no test written from the requirement's wording could be kept for " + open.get().size()
-                + " requirement(s), and a reading of the code does not confirm one: " + String.join("; ", open.get());
-        log.warn("T6-U: root closure REFUSED -- {}", reason);
-        planner.recordClosureRefusal("T6-U", root.getId(), reason, open.get());
-        // T1-GG: the code can still change to pass the dropped tests, so the refusal is work first; the run halts once
-        // that work has had its go -- completed or given up -- and the same requirements are still open.
-        String item = DERIVED_WORK_ITEM + String.join("; ", open.get());
-        GoalEntity twin = planner.workItems().findExactSubgoalTwin(item);
-        if (twin == null || twin.getStatus() == GoalStatus.ACTIVE) {
-            if (!planner.workItems().injectCoverageGaps(root, List.of(item)).injected().isEmpty()) return false;
-        }
-        planner.unanswerableAtClosure = reason;
-        return false;
-    }
-
-    /** T1-GG: the work a refusal for requirements no kept test answers raises, before the run halts on it. */
-    static final String DERIVED_WORK_ITEM = "[BUILD_FIX] Make the code do what these requirements say -- no test written"
-            + " from their wording passes on it yet: ";
 
 }

@@ -29,7 +29,9 @@ final class ClosureEvaluator {
     record Attempt(String rootId, String specification, String cycleId, Supplier<List<String>> behaviouralCriteria,
                    Supplier<java.util.Map<String, String>> output,
                    Supplier<com.walpro.autobuilder.goal.purpose.PurposeService> requirements,
-                   Supplier<java.nio.file.Path> outputRoot) {}
+                   Supplier<java.nio.file.Path> outputRoot,
+                   Supplier<List<IntentCheck.Missing>> unusedInputs,
+                   java.util.function.Function<String, GoalView> exactTwin) {}
 
     /** The checks closure runs; a null one is not wired and abstains. */
     record Checks(com.walpro.autobuilder.structure.EndpointSurfaceQuery endpoints, PackageGate packageGate,
@@ -544,5 +546,68 @@ final class ClosureEvaluator {
                     : new SubgoalCheck(true, "all criteria banked");
         }
         return new SubgoalCheck(false, status + " with unmet criteria " + unmet);
+    }
+
+    /** T1-GG: the work a refusal for requirements no kept test answers raises, before the run halts on it. */
+    static final String DERIVED_WORK_ITEM = "[BUILD_FIX] Make the code do what these requirements say -- no test written"
+            + " from their wording passes on it yet: ";
+
+    /**
+     * T4-EC, T1-GV: what an input's intent says to use, and the project's own code does not. Asked at the point of
+     * completion. The refusal says what is missing; the work item's criteria say what would answer it.
+     */
+    Optional<ClosureVerdict.Refusal> intentCheck(Attempt attempt) {
+        List<IntentCheck.Missing> missing = attempt.unusedInputs().get();
+        if (missing.isEmpty()) return Optional.empty();
+        List<String> unused = missing.stream().map(IntentCheck.Missing::criterion).toList();
+        String reason = "the project's own code does not use what an input's intent says to use: "
+                + String.join("; ", missing.stream().map(IntentCheck.Missing::missing).toList());
+        log.warn("T4-EC: root closure REFUSED -- {}", reason);
+        return Optional.of(new ClosureVerdict.Refusal("T4-EC", reason, new ClosureVerdict.Repair(
+                "[BUILD_FIX] Use what the input brought, in place of the project's own version of it -- "
+                        + String.join("; ", unused), true, unused, BlockerTypes.GATE_CRITERIA, null, true),
+                unused, ClosureVerdict.Recording.UNANSWERABLE_UNLESS_RAISED));
+    }
+
+    /**
+     * T6-U: the lines marked {@code gate: derived-test} that no kept test answers, while the test check is live --
+     * checked at the point of completion, not first: field112's runs were refused 31 to 77 times each while the loop
+     * worked on, a refusal nothing in the run can lift. A dropped test that passes on the project's code is kept
+     * first (T1-GG); the refusal is then work, until that work has had its go and the same requirements are open.
+     */
+    Optional<ClosureVerdict.Refusal> derivedRequirements(Attempt attempt) {
+        var requirements = attempt.requirements();
+        Optional<List<String>> open = derivedRequirementsNoTestAnswers(requirements);
+        if (open.isPresent()) {
+            criteria.derivedTests().acceptOnProjectCode();
+            open = derivedRequirementsNoTestAnswers(requirements);
+        }
+        if (open.isEmpty()) return Optional.empty();
+        String reason = "no test written from the requirement's wording could be kept for " + open.get().size()
+                + " requirement(s), and a reading of the code does not confirm one: " + String.join("; ", open.get());
+        log.warn("T6-U: root closure REFUSED -- {}", reason);
+        String item = DERIVED_WORK_ITEM + String.join("; ", open.get());
+        GoalView twin = attempt.exactTwin().apply(item);
+        if (twin != null && twin.getStatus() != com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE) {
+            return Optional.of(new ClosureVerdict.Refusal("T6-U", reason, null, open.get(),
+                    ClosureVerdict.Recording.UNANSWERABLE));
+        }
+        return Optional.of(new ClosureVerdict.Refusal("T6-U", reason,
+                new ClosureVerdict.Repair(item, false, List.of(), null, null), open.get(),
+                ClosureVerdict.Recording.UNANSWERABLE_UNLESS_RAISED));
+    }
+
+    /**
+     * The lines the operator marked {@code gate: derived-test} that no kept test answers, when the test check is live.
+     * Never put to a reading: field111 closed at 14/16 twice on a model confirming a form the code lacked.
+     */
+    Optional<List<String>> derivedRequirementsNoTestAnswers(
+            Supplier<com.walpro.autobuilder.goal.purpose.PurposeService> requirements) {
+        if (criteria.derivedTests() == null || testRunGate == null || !testRunGate.isLive()) return Optional.empty();
+        List<String> marked = requirements.get().answeredByGate(com.walpro.autobuilder.run.goal.SeedRequirements.GATE_DERIVED);
+        if (marked.isEmpty()) return Optional.empty();
+        java.util.Set<String> accepted = criteria.derivedTests().acceptedRequirements();
+        List<String> open = marked.stream().filter(line -> !accepted.contains(line)).toList();
+        return open.isEmpty() ? Optional.empty() : Optional.of(open);
     }
 }

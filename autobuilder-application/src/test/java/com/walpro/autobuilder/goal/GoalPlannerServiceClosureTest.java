@@ -1850,7 +1850,7 @@ public class GoalPlannerServiceClosureTest {
         // Still queued: refused again, no second item, no halt.
         done.autoCompleteRootIfSatisfied();
         assertThat(done.unanswerableAtClosure()).isEmpty();
-        assertThat(subgoalsStartingWith(done, RootClosure.DERIVED_WORK_ITEM)).hasSize(1);
+        assertThat(subgoalsStartingWith(done, ClosureEvaluator.DERIVED_WORK_ITEM)).hasSize(1);
 
         // The work had its go and the line is still open: the run halts.
         item.setStatus(GoalStatus.COMPLETED);
@@ -1859,14 +1859,16 @@ public class GoalPlannerServiceClosureTest {
         assertThat(done.unanswerableAtClosure()).hasValueSatisfying(r -> assertThat(r).contains("record component active"));
         assertThat(item.getStatus()).as("not reopened: its go is over").isEqualTo(GoalStatus.COMPLETED);
 
-        GoalEntity root = done.goalEntity("G");
-        java.util.Optional<List<String>> open = ReflectionTestUtils.invokeMethod(done, "derivedRequirementsNoTestAnswers", root);
+        // The query itself (T4-MD step 3b-6: the closure evaluator's).
+        var evaluator = new ClosureEvaluator(new ClosureEvaluator.Checks(null, null, null, passing, null,
+                new ClosureEvaluator.Criteria(null, null, null, null, null, derived, null)));
+        java.util.Optional<List<String>> open = evaluator.derivedRequirementsNoTestAnswers(done::requirements);
         assertThat(open).contains(List.of(marked));
         when(derived.acceptedRequirements()).thenReturn(java.util.Set.of(marked, other));
-        open = ReflectionTestUtils.invokeMethod(done, "derivedRequirementsNoTestAnswers", root);
+        open = evaluator.derivedRequirementsNoTestAnswers(done::requirements);
         assertThat(open).as("every marked line answered by a kept test").isEmpty();
         when(passing.isLive()).thenReturn(false);
-        open = ReflectionTestUtils.invokeMethod(done, "derivedRequirementsNoTestAnswers", root);
+        open = evaluator.derivedRequirementsNoTestAnswers(done::requirements);
         assertThat(open).as("the test gate off answers nothing: the lines go to a reading as before").isEmpty();
     }
 
@@ -1902,7 +1904,7 @@ public class GoalPlannerServiceClosureTest {
     }
 
     private static java.util.Optional<GoalEntity> derivedWorkItem(GoalPlannerService service) {
-        return subgoalsStartingWith(service, RootClosure.DERIVED_WORK_ITEM).stream().findFirst();
+        return subgoalsStartingWith(service, ClosureEvaluator.DERIVED_WORK_ITEM).stream().findFirst();
     }
 
     @SuppressWarnings("unchecked")

@@ -11,7 +11,13 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-17 (Opus 5.5, night) -- T1-IC CLOSED; FIELD RUN ON STEP 3 HELD; T2-FV FILED -- START HERE
+## 2026-12-17 (Opus 5.5, late night) -- T4-MD D2 DONE AND FIELD-HELD; T2-FV WRITTEN, NOT COMPILED -- START HERE
+
+- **Branch `kernel-model`.** Code head `035414b9` (D2). T2-FV is in the working tree, uncompiled, uncommitted (see the T2-FV ticket). Suite at D2: 5,071 / 0 / 32. No run live; Neo4j up.
+- **D2:** requiredness from the specification at definition; derived goals copy the source's criteria stamps (the user's choice). Field run `2026-12-16_23-00-20` GOAL_FULFILLED 22 cycles / 22.4 min, 23/23 (slower than 13-14 min before: watch). The machine crashed once mid-run (thermal/power, not OOM).
+- **Next:** T2-FV: compile, tests, replays of recorded prompts after a refused #NoDiff (archive has 15 runs with refusals; `2026-11-07_13-33-38` has 7), field run. Then T4-MD step 4.
+
+## 2026-12-17 (Opus 5.5, night) -- T1-IC CLOSED; FIELD RUN ON STEP 3 HELD; T2-FV FILED
 
 - **Branch `kernel-model`.** Code head `7c53d2d6`. Suite 5,063 / 0 / 32. No run live; Neo4j up.
 - **Done:** T1-IC (criteria progress block read results from 0; 766 of 766 logged blocks showed criterion 1 unmet) fixed and closed. Field run `2026-12-16_20-52-48` on step 3 + T1-IC: GOAL_FULFILLED 14 cycles / 13.0 min, 23/23, preserved 23/23; `ClosureEvaluator.exhausted` fired once in the field.

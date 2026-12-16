@@ -611,8 +611,9 @@
 - [ ] `T4-MT` -- every remaining compatibility adapter has a purpose, contract, removal condition and a no-competing-authority test
 - [ ] `T4-MU` -- the project journal's persistence scales with its length (append, locking, refresh)
 
-## Tier 5 — Quality / observability (59)
+## Tier 5 — Quality / observability (60)
 
+- [ ] `T5-CC` -- 32 tests are skipped in every suite run: opt-in instruments of finished tickets that nothing runs any more
 - [ ] `T5-CB` -- the project journal's bytes for old events change on every append; sets are written in the JVM's own iteration order
 - [ ] `T5-CA` -- a review note names the decision it reviews by id only; it should say when that decision was taken and what it did, so notes landing after later events read right
 - [>] `T5-BZ` -- Every agent's prompt as an ordered list of components appended by one composer loop that owns the budget; step 1 the evolution adapter's ten appended blocks, step 2 the blocks inside all seven contracts; done = byte-identical replay per step; filed 2026-11-19 at the user's word; DEFERRED 2026-11-21 (no measured benefit; re-enter when prompt assembly needs the composer or these mechanisms are measured to cost something)

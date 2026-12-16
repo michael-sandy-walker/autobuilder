@@ -1419,30 +1419,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     }
 
     /**
-     * T1-CF: Returns true when all acceptance criteria for the given subgoal have been
-     * cumulatively satisfied (every criterion in the pass-status map is true).
-     * Falls back to {@code mergeCount > 0 && postponedGiveUps == 0} for
-     * subgoals with no defined criteria.
-     */
-    public boolean areCriteriaCumulativelySatisfied(String goalId) {
-        GoalEntity goal = goalId != null ? goalMap.get(goalId) : null;
-        if (goal == null) return false;
-        Object raw = goal.getAcceptanceCriteria();
-        if (raw instanceof List<?> l && !l.isEmpty()) {
-            Map<Integer, Boolean> passStatus = getCriteriaPassStatus(goal);
-            for (int i = 1; i <= l.size(); i++) {
-                Boolean passing = passStatus.get(i);
-                if (passing == null || !passing) return false;
-            }
-            return true;
-        }
-        // No defined criteria — proxy: at least one merge occurred with no postponed give-ups
-        int mergeCount = getGoalMetadataInt(goal, "mergeCount");
-        int postponedGiveUps = getGoalMetadataInt(goal, POSTPONED_GIVE_UPS_KEY);
-        return mergeCount > 0 && postponedGiveUps == 0;
-    }
-
-    /**
      * T1-DG: Loads the {@code planningRunId} from the root goal's metadata into
      * {@link #currentPlanningRunId} without advancing it. The counter is now advanced per planner
      * invocation by {@link #beginPlanningRun()} so each re-plan wave is stamped with a distinct
@@ -3478,7 +3454,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         boolean hasAnalysisChildren = regularSiblings.size() < siblings.size();
         boolean allChildrenTerminal = siblings.stream()
                 .allMatch(s -> s.getStatus() != GoalStatus.ACTIVE);
-        if (hasAnalysisChildren && allChildrenTerminal && areCriteriaCumulativelySatisfied(parentId)) {
+        if (hasAnalysisChildren && allChildrenTerminal && ClosureEvaluator.criteriaMet(goalMap.get(parentId), getCriteriaPassStatus(goalMap.get(parentId)))) {
             log.warn("T1-CZ: all children terminal; analysis-spawned children exhausted but parent [{}] has cumulatively satisfied criteria — promoting to FULFILLED.",
                     parentId);
             applyGoalProgress(parentId, GoalProgressState.FULFILLED,
@@ -3523,7 +3499,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 .filter(g -> g.getType() == GoalType.SUBGOAL)
                 .filter(g -> g.getStatus() == GoalStatus.COMPLETED)
                 .filter(g -> getGoalMetadataInt(g, "mergeCount") > 0
-                        || areCriteriaCumulativelySatisfied(g.getId()))
+                        || ClosureEvaluator.criteriaMet(g, getCriteriaPassStatus(g)))
                 .count();
     }
 

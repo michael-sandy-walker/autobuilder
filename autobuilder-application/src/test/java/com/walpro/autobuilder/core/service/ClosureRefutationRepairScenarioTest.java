@@ -121,7 +121,8 @@ class ClosureRefutationRepairScenarioTest {
         h.runCycle();
         h.runCycle();
 
-        assertThat(h.goalPlannerService.areCriteriaCumulativelySatisfied("S"))
+        assertThat(com.walpro.autobuilder.goal.ClosureEvaluator.criteriaMet(h.goalPlannerService.getGoalById("S"),
+                h.goalPlannerService.getCriteriaPassStatus(h.goalPlannerService.getGoalById("S"))))
                 .as("the refuted criterion must be re-earned, so the banked claim cannot re-fire")
                 .isFalse();
         assertThat(repairItems(h))

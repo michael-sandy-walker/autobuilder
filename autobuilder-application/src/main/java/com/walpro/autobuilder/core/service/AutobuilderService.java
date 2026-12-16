@@ -25,6 +25,7 @@ import com.walpro.autobuilder.core.init.SystemResetConfig;
 import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
 import com.walpro.autobuilder.goal.CoverageReviewResult;
 import com.walpro.autobuilder.run.goal.GoalView;
+import com.walpro.autobuilder.goal.ClosureEvaluator;
 import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.model.GoalProgressState;
@@ -1253,10 +1254,13 @@ public class AutobuilderService implements CheckpointableState {
                         return;
                     }
 
-                    // T1-CF: if all acceptance criteria are already cumulatively satisfied, the
-                    // subgoal is done — evolution simply ran out of new diffs to generate. Promote
-                    // to FULFILLED rather than abandoning work that is provably complete.
-                    if (goalPlannerService.areCriteriaCumulativelySatisfied(subGoalId)) {
+                    // T1-CF, T4-BP step 3: an exhausted subgoal may be done -- evolution simply ran out
+                    // of new diffs to generate, or the work landed under a sibling. The closure
+                    // evaluator judges; this applies.
+                    GoalView exhaustedGoal = goalPlannerService.getGoalById(subGoalId);
+                    var exhausted = ClosureEvaluator.verifyingWith(criteriaVerificationService).exhausted(exhaustedGoal,
+                            exhaustedGoal == null ? Map.of() : goalPlannerService.getCriteriaPassStatus(exhaustedGoal), context);
+                    if (exhausted instanceof ClosureEvaluator.Exhausted.Met) {
                         log.info("SUBGOAL_EXHAUSTED but all criteria met — promoting to FULFILLED instead of GIVEN_UP (subGoalId={}).", subGoalId);
                         consecutiveStagnatingCyclesWithoutMerge = 0;
                         lastEvaluatedScore = Double.NaN;
@@ -1273,16 +1277,12 @@ public class AutobuilderService implements CheckpointableState {
                         break;
                     }
 
-                    // T4-BP step 3 (promoting direction): before giving up, verify the criteria
-                    // against the actual output files. Work frequently lands under SIBLING
-                    // subgoals (a controller merge implements several endpoints at once), so this
-                    // subgoal's own attempts all look like no-progress and its criteria are never
-                    // banked — observed 2026-06-11 22:11: POST /loans/{id}/return given up with
-                    // "unmet criteria [1,2,3]" while the endpoint sat implemented on disk, taking
-                    // the root to GIVEN_UP over finished work. A banked observation (above) is cheap
-                    // and checked first; this is one focused LLM pass, only on the give-up edge.
-                    Map<Integer, Boolean> verified = criteriaVerificationService.verifyAndRecord(context, subGoalId);
-                    if (!verified.isEmpty() && verified.values().stream().allMatch(Boolean::booleanValue)) {
+                    Map<Integer, Boolean> verified = switch (exhausted) {
+                        case ClosureEvaluator.Exhausted.Verified v -> v.answers();
+                        case ClosureEvaluator.Exhausted.Unshown u -> u.answers();
+                        case ClosureEvaluator.Exhausted.Met m -> Map.of();
+                    };
+                    if (exhausted instanceof ClosureEvaluator.Exhausted.Verified) {
                         log.info("SUBGOAL_EXHAUSTED but output verification passed all {} criteria — promoting to FULFILLED instead of GIVEN_UP (subGoalId={}).",
                                 verified.size(), subGoalId);
                         bankVerifiedCriteria(subGoalId, context, verified);
@@ -1989,32 +1989,12 @@ public class AutobuilderService implements CheckpointableState {
             }
         }
         if (noOpSubGoalId != null) {
-            // T1-DN: outer gate — refuse promotion when concrete state contradicts the LLM.
-            String refusalReason = whyRefuseNoDiffPromotion(context);
-            // T4-BP step 3 on the #NoDiff route (run 18, 2026-07-06): the step-1 pass used to
-            // run AFTER the promotion decision — recording only — so its ✗ landed on an
-            // already-COMPLETED goal. That closed-but-unmet contradiction had no owner: T2-DR
-            // treated it as a root-closure blocker and gave up the root on work nothing ever
-            // retried (false give-up #4). Verify BEFORE deciding and let an unmet criterion
-            // refuse the promotion; the pass map is banked either way so the retry ladder and
-            // the evolution prompt see exactly the unmet work. Abstain (empty map / failure)
-            // keeps the promotion — the closure edge re-verifies with its own gates.
-            if (refusalReason == null) {
-                Map<Integer, Boolean> verifiedNow = Map.of();
-                try {
-                    verifiedNow = criteriaVerificationService.verifyAndRecord(context, noOpSubGoalId);
-                    if (!verifiedNow.isEmpty()) {
-                        goalPlannerService.saveCriteriaPassStatus(noOpSubGoalId, verifiedNow);
-                    }
-                } catch (Exception e) {
-                    log.warn("T4-BP-1: #NoDiff criteria verification failed (no answer — promotion proceeds): {}", e.getMessage());
-                }
-                if (verifiedNow.containsValue(Boolean.FALSE)) {
-                    refusalReason = "verified-criteria-unmet";
-                } else if (verifiedNow.isEmpty() && adoptedAndUnchanged()) {
-                    refusalReason = VERIFICATION_ABSTAINED;
-                }
-            }
+            // T1-DN, T4-BP step 3, T4-FL: the closure evaluator judges; its answers are banked either way, so the
+            // retry ladder and the evolution prompt see exactly the unmet work.
+            var verdict = ClosureEvaluator.verifyingWith(criteriaVerificationService)
+                    .noDiff(context, this::adoptedAndUnchanged);
+            if (!verdict.answers().isEmpty()) goalPlannerService.saveCriteriaPassStatus(noOpSubGoalId, verdict.answers());
+            String refusalReason = verdict.refusal().orElse(null);
             if (refusalReason != null) {
                 log.warn("T1-DN: refusing #NoDiff promotion — {} (subGoalId={})", refusalReason, noOpSubGoalId);
                 context = context.issueRequest(ChannelRequest.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, "noDiff-trust-gate:" + refusalReason, ChannelRequest.horizonFromDecay(1.0, 0.1)));
@@ -2076,7 +2056,7 @@ public class AutobuilderService implements CheckpointableState {
         // different problem with its own actuator, and letting it share this counter would both
         // raise an item with no criterion to name and RESET the streak, masking a real
         // disagreement underneath a passing build.
-        if (!isCriteriaDisagreement(refusalReason)) {
+        if (!ClosureEvaluator.isCriteriaDisagreement(refusalReason)) {
             return context;
         }
         int streak = context.noDiffRefusalStreak() + 1;
@@ -2088,7 +2068,7 @@ public class AutobuilderService implements CheckpointableState {
         }
 
         List<String> unmet = unmetCriteriaOf(context);
-        if (unmet.isEmpty() && VERIFICATION_ABSTAINED.equals(refusalReason) && context.currentSubGoalCriteria() != null) {
+        if (unmet.isEmpty() && ClosureEvaluator.VERIFICATION_ABSTAINED.equals(refusalReason) && context.currentSubGoalCriteria() != null) {
             // T4-FL: nothing was shown unmet because nothing could be checked; every criterion is still unshown.
             unmet = List.copyOf(context.currentSubGoalCriteria());
         }
@@ -2108,28 +2088,6 @@ public class AutobuilderService implements CheckpointableState {
         // the threshold rather than an escalation on every cycle from here on.
         return context.withNoDiffRefusalStreak(0);
     }
-
-    /**
-     * Both {@code criteria-unmet} and {@code verified-criteria-unmet} are this disagreement, and so is
-     * {@value #VERIFICATION_ABSTAINED}: "already implemented" against criteria nothing could show met.
-     */
-    private static boolean isCriteriaDisagreement(String refusalReason) {
-        return refusalReason != null
-                && (refusalReason.endsWith("criteria-unmet") || refusalReason.equals(VERIFICATION_ABSTAINED));
-    }
-
-    /**
-     * T4-FL: the refusal of an 'already implemented' answer that criteria verification could not check, on an adopted
-     * tree nothing has changed since adoption.
-     *
-     * <p>T4-BP let an abstaining verification keep the promotion -- the closure edge re-verifies with its own gates. On
-     * a tree the loop wrote, every line of it was written for this goal, so "the code is there" is a fair reading. On an
-     * adopted tree that is untouched, the code was there before the work was asked for: T4-FG attempt
-     * 2026-11-23_20-21-54 on a copy of Autobuilder's own code promoted three work items this way with nothing changed,
-     * verification abstaining every time (the files were too large to show whole), and the planner then refused to
-     * plan the same work again as a duplicate of a completed item.
-     */
-    static final String VERIFICATION_ABSTAINED = "verification-abstained";
 
     /** T4-FL: an adopted tree with no file changed or added since adoption; false for a tree the loop writes itself. */
     boolean adoptedAndUnchanged() {
@@ -2158,22 +2116,6 @@ public class AutobuilderService implements CheckpointableState {
             if (Boolean.FALSE.equals(status.get(i + 1))) out.add(criteria.get(i));
         }
         return List.copyOf(out);
-    }
-
-    /**
-     * T1-DN: returns null when #NoDiff promotion is safe, or a short reason string when it
-     * should be refused. Refuses if the build is known-broken or any criterion is unmet.
-     */
-    private String whyRefuseNoDiffPromotion(CycleContextData context) {
-        BuildOutcome buildOutcome = context.buildOutcome();
-        if (buildOutcome != null && buildOutcome.failed()) {
-            return "build-failed";
-        }
-        Map<Integer, Boolean> criteriaStatus = context.cumulativeCriteriaStatus();
-        if (criteriaStatus != null && criteriaStatus.containsValue(Boolean.FALSE)) {
-            return "criteria-unmet";
-        }
-        return null;
     }
 
     // T2-AP: update plateauCycles based on this cycle's evaluation outcome.

@@ -432,7 +432,12 @@ class AutobuilderServiceTest {
                 CycleResultState.SUBGOAL_EXHAUSTED, "root-1", "sub-1");
         setStoredContext(exhaustedCtx);
 
-        when(goalPlannerService.areCriteriaCumulativelySatisfied("sub-1")).thenReturn(true);
+        // Every declared criterion banked as met (T1-CF, judged by the closure evaluator).
+        var sub = new com.walpro.autobuilder.run.goal.GoalEntity("sub-1", "sub", "planner",
+                com.walpro.autobuilder.run.goal.GoalType.SUBGOAL, "root-1");
+        sub.setAcceptanceCriteria(java.util.List.of("works"));
+        when(goalPlannerService.getGoalById("sub-1")).thenReturn(sub);
+        when(goalPlannerService.getCriteriaPassStatus(sub)).thenReturn(Map.of(1, true));
 
         CycleContextData prepared = emptyContext();
         CycleContextData afterRun = emptyContext();
@@ -465,7 +470,6 @@ class AutobuilderServiceTest {
                 CycleResultState.SUBGOAL_EXHAUSTED, "root-1", "sub-1");
         setStoredContext(exhaustedCtx);
 
-        when(goalPlannerService.areCriteriaCumulativelySatisfied("sub-1")).thenReturn(false);
         when(criteriaVerificationService.verifyAndRecord(any(), eq("sub-1")))
                 .thenReturn(java.util.Map.of(1, true, 2, true, 3, true));
 
@@ -490,7 +494,6 @@ class AutobuilderServiceTest {
                 CycleResultState.SUBGOAL_EXHAUSTED, "root-1", "sub-1");
         setStoredContext(exhaustedCtx);
 
-        when(goalPlannerService.areCriteriaCumulativelySatisfied("sub-1")).thenReturn(false);
         when(criteriaVerificationService.verifyAndRecord(any(), eq("sub-1")))
                 .thenReturn(java.util.Map.of(1, true, 2, false));
 

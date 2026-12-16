@@ -16,9 +16,10 @@ import java.util.function.Supplier;
  * Root closure's judgment (T4-MD step 3, option A): each check returns what it decided, as a {@link ClosureVerdict},
  * and changes no goal. A check may still repair the project's files on its way (a missing test dependency, quarantined
  * unrequested tests) -- that changes the tree it judges, not the goals. Moved here one check at a time, in the order
- * closure runs them; the rest are still {@code RootClosure}'s.
+ * closure runs them. The judgments the cycle applies -- an exhausted subgoal that is in fact done, an 'already
+ * implemented' answer -- are public: {@code AutobuilderService} applies them (T4-MC).
  */
-final class ClosureEvaluator {
+public final class ClosureEvaluator {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same lines. */
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalPlannerService.class);
 
@@ -510,6 +511,101 @@ final class ClosureEvaluator {
             if (!moved.isEmpty()) return new ClosureVerdict.Reopen(moved, true);
         }
         return new ClosureVerdict.GiveUp(ledger.blockers().size() + " subgoal(s) blocking closure", ledger.blockers());
+    }
+
+    /** An evaluator that judges only with the criteria verifier: the judgments the cycle applies need no gate. */
+    public static ClosureEvaluator verifyingWith(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier) {
+        return new ClosureEvaluator(new Checks(null, null, null, null, null,
+                new Criteria(verifier, null, null, null, null, null, null)));
+    }
+
+    /**
+     * T1-CF: whether a goal's criteria are met as banked -- every declared criterion banked as passing. A goal that
+     * declares none counts as met once it has merged with no give-up postponed. False for no goal.
+     */
+    public static boolean criteriaMet(GoalView goal, java.util.Map<Integer, Boolean> bank) {
+        if (goal == null) return false;
+        List<String> declared = goal.getAcceptanceCriteria();
+        if (!declared.isEmpty()) {
+            for (int i = 1; i <= declared.size(); i++) {
+                if (!Boolean.TRUE.equals(bank.get(i))) return false;
+            }
+            return true;
+        }
+        return intOf(goal, "mergeCount") > 0 && intOf(goal, GoalPlannerService.POSTPONED_GIVE_UPS_KEY) == 0;
+    }
+
+    private static int intOf(GoalView goal, String key) {
+        return goal.getMetadata().get(key) instanceof Number n ? n.intValue() : 0;
+    }
+
+    /** What is known of an exhausted subgoal before it is given up. */
+    public sealed interface Exhausted {
+        /** Its criteria are met as banked: done, nothing to verify. */
+        record Met() implements Exhausted {}
+        /** Verified against the output now: every criterion answered passes; the answers are to be banked. */
+        record Verified(java.util.Map<Integer, Boolean> answers) implements Exhausted {}
+        /** Not shown done; what the verification answered (empty when it abstained), for the bank and the residue. */
+        record Unshown(java.util.Map<Integer, Boolean> answers) implements Exhausted {}
+    }
+
+    /**
+     * T1-CF, T4-BP step 3: whether a subgoal the cycle found exhausted is in fact done. Banked criteria are read first;
+     * then one verification against the actual output, because work often lands under a sibling (2026-06-11: an
+     * endpoint given up with unmet criteria while it sat implemented on disk).
+     */
+    public Exhausted exhausted(GoalView sg, java.util.Map<Integer, Boolean> bank,
+                               com.walpro.autobuilder.run.CycleContextData context) {
+        if (criteriaMet(sg, bank)) return new Exhausted.Met();
+        if (criteria.verifier() == null) return new Exhausted.Unshown(java.util.Map.of());
+        java.util.Map<Integer, Boolean> answers = criteria.verifier().verifyAndRecord(context, context.currentSubGoalId());
+        return !answers.isEmpty() && answers.values().stream().allMatch(Boolean::booleanValue)
+                ? new Exhausted.Verified(answers) : new Exhausted.Unshown(answers);
+    }
+
+    /**
+     * T4-FL: the refusal of an 'already implemented' answer that criteria verification could not check, on an adopted
+     * tree nothing has changed since adoption. On a tree the loop wrote, "the code is there" is a fair reading; on an
+     * untouched adopted tree the code was there before the work was asked for (T4-FG attempt 2026-11-23_20-21-54).
+     */
+    public static final String VERIFICATION_ABSTAINED = "verification-abstained";
+
+    /** The no-change verdict: the refusal, if any, and what the verification answered (to be banked when not empty). */
+    public record NoDiff(Optional<String> refusal, java.util.Map<Integer, Boolean> answers) {}
+
+    /**
+     * T2-CC, T1-DN, T4-BP step 3, T4-FL: whether the evolution's 'already implemented' answer may complete the current
+     * subgoal. Refused when the build failed or a banked criterion is unmet; otherwise verified against the output
+     * before deciding (run 18: a verification recorded only after the promotion left a completed goal with unmet
+     * criteria nothing retried), and an unmet answer refuses. An abstaining verification keeps the promotion --
+     * the closure edge re-verifies -- unless the tree is adopted and unchanged.
+     */
+    public NoDiff noDiff(com.walpro.autobuilder.run.CycleContextData context, java.util.function.BooleanSupplier adoptedAndUnchanged) {
+        var build = context.buildOutcome();
+        if (build != null && build.failed()) return new NoDiff(Optional.of("build-failed"), java.util.Map.of());
+        var banked = context.cumulativeCriteriaStatus();
+        if (banked != null && banked.containsValue(Boolean.FALSE)) {
+            return new NoDiff(Optional.of("criteria-unmet"), java.util.Map.of());
+        }
+        java.util.Map<Integer, Boolean> answers = java.util.Map.of();
+        try {
+            if (criteria.verifier() != null) answers = criteria.verifier().verifyAndRecord(context, context.currentSubGoalId());
+        } catch (Exception e) {
+            log.warn("T4-BP-1: #NoDiff criteria verification failed (no answer — promotion proceeds): {}", e.getMessage());
+        }
+        if (answers.containsValue(Boolean.FALSE)) return new NoDiff(Optional.of("verified-criteria-unmet"), answers);
+        if (answers.isEmpty() && adoptedAndUnchanged.getAsBoolean()) {
+            return new NoDiff(Optional.of(VERIFICATION_ABSTAINED), answers);
+        }
+        return new NoDiff(Optional.empty(), answers);
+    }
+
+    /**
+     * T2-ES: whether a refusal is the disagreement between "already implemented" and the criteria -- an unmet one,
+     * or none shown met ({@value #VERIFICATION_ABSTAINED}). A failed build is a different problem with its own actuator.
+     */
+    public static boolean isCriteriaDisagreement(String refusal) {
+        return refusal != null && (refusal.endsWith("criteria-unmet") || refusal.equals(VERIFICATION_ABSTAINED));
     }
 
     /** How an active subgoal was shown done: its criteria were already banked, or they pass against the code now. */

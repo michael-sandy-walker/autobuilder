@@ -148,7 +148,8 @@ class GiveUpEdgeScenarioTest {
 
         assertThat(h.goalPlannerService.getGoalById("S").getStatus()).isEqualTo(GoalStatus.COMPLETED);
         // Banked: the pass status is persisted so the T2-DR closure ledger sees real coverage.
-        assertThat(h.goalPlannerService.areCriteriaCumulativelySatisfied("S")).isTrue();
+        assertThat(com.walpro.autobuilder.goal.ClosureEvaluator.criteriaMet(h.goalPlannerService.getGoalById("S"),
+                h.goalPlannerService.getCriteriaPassStatus(h.goalPlannerService.getGoalById("S")))).isTrue();
     }
 
     @Test

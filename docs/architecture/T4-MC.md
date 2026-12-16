@@ -62,3 +62,4 @@ to T4-ML. `AutobuilderService` is deleted; no facade replaces it.
 ## Log
 
 - 2026-12-15: written.
+- 2026-12-17: step 5's goal half done at `8985ed4c` (with T4-MD step 3); escalation and exhaustion ladder wait for `StopPolicy`.

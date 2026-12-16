@@ -11,7 +11,13 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-17 (Opus 5.5, later) -- T4-MD STEP 3c-1 DONE; T4-MC SLICE WAITS FOR THE USER -- START HERE
+## 2026-12-17 (Opus 5.5, evening) -- T4-MD STEP 3 DONE (WITH T4-MC STEP 5 GOAL HALF) -- START HERE
+
+- **Branch `kernel-model`.** Code head `8985ed4c`. Suite 5,062 / 0 / 32. No run live; Neo4j up.
+- **Done:** 3c-2 at the user's go: `ClosureEvaluator.noDiff/exhausted/criteriaMet`; `AutobuilderService` applies. Escalation + exhaustion ladder remain there for `StopPolicy` (T4-MF).
+- **Next:** field run on this build (firestarter, `early_stop.sh` beside) before D2; then D2 as its own commit with field runs; then T4-MD step 4 (`GoalSelection`).
+
+## 2026-12-17 (Opus 5.5, later) -- T4-MD STEP 3c-1 DONE; T4-MC SLICE WAITS FOR THE USER
 
 - **Branch `kernel-model`.** Code head `ce276ca0`. Suite 5,062 / 0 / 32. No run live; Neo4j up.
 - **Done:** 3c-1 -- `ClosureEvaluator.doneByEvidence` (pause and prune paths; a partial verifier answer no longer promotes before a pause), `RootClosure.attemptIfDue` (due check + T4-CQ fingerprint).

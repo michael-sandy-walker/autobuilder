@@ -34,6 +34,7 @@ The review's priorities, with the build-enforcement step moved first so every la
 | T4-MN D1 | Bytecode boundary check: ArchUnit (one online build) or an in-house class-file check | ArchUnit |
 | T4-MN D2 | `tools` in the application module or a separate non-shipped module | Separate if run outside the app |
 | T4-MD D1 | Single writer before closure extraction | Yes, as written |
+| T4-MD D2 | A subgoal's failure blocks the root by its criteria's tie to the specification (or as a build/gate work item), not by creation position; priority apart; after step 3 | Yes (2026-12-16) |
 | T4-MG D1 | Acceptance vote thresholds as journal policy parameters or code constants | Journal parameters |
 | T4-ME D1 | Heuristics as evidence inside evaluation or each a capability | Evidence inside evaluation |
 | T4-ME D2 | The capability inventory reviewed by the user before code | Yes |

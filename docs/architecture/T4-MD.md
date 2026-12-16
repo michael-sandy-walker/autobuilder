@@ -61,6 +61,17 @@ Each step removes the path it replaces in the same commit.
 - **D1:** the order of steps 2 and 3. Recommended as written: the single writer first, because every later
   extraction then writes through it.
 
+- **D2 (2026-12-16, the user: "Ok, add it to the design"):** whether a subgoal's failure blocks the root comes from
+  the specification, not from where the subgoal was created. Today a subgoal made directly under the root is
+  REQUIRED and any nested, graduation or residue subgoal EXTRA (absorbed at root closure, no earned retries), so a
+  nested build fix counts as optional. After step 3, as its own commit: a subgoal is required when one of its own
+  criteria is bound SPEC, or when it is a build or gate work item; otherwise optional. It is set where the criteria
+  are set -- a definition change the journal admits before any outcome, never relaxed after a failure. Priority is a
+  separate question: never lowered for a goal the planner added (it may matter most), and owned by the planning
+  strategy, from what is learned while working. The closure check catches a needed optional goal through the stated
+  requirement it serves; the field runs after the change look for the case it cannot catch -- a root closed while a
+  planner goal it needed had failed (a stated requirement the criteria or the verifier missed).
+
 ## Log
 
 - 2026-12-15: written.
@@ -68,3 +79,4 @@ Each step removes the path it replaces in the same commit.
 - 2026-12-15: step 1 done at `b0babe0e` (`GoalView`; bytecode rule `goalsChangeOnlyInTheGoalPackage`).
 - 2026-12-16: step 2 done at `5e1fa5df` (`GoalCommands`; `RefusedGoalChangeTest`; bytecode rule `aGoalsWordingAndStatusChangeOnlyThroughGoalCommands`).
 - 2026-12-16: a goal's definition is typed fields, its metadata working state only (`f72fd71c`); the bytecode rule covers the typed setters.
+- 2026-12-16: D2 added (requiredness from the specification, priority apart), after the user's questions on origin.

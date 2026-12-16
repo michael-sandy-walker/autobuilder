@@ -25,11 +25,14 @@ final class ClosureEvaluator {
      * One closure attempt: the root, the specification it is judged against, the cycle it runs in, and the
      * specification-bound behavioural criteria the boot check executes (read only when that check runs).
      */
-    record Attempt(String rootId, String specification, String cycleId, Supplier<List<String>> behaviouralCriteria) {}
+    record Attempt(String rootId, String specification, String cycleId, Supplier<List<String>> behaviouralCriteria,
+                   Supplier<java.util.Map<String, String>> output) {}
 
     /** The checks closure runs; a null one is not wired and abstains. */
-    record Checks(PackageGate packageGate, BootGate bootGate, TestRunGate testRunGate,
-                  BrokenTestQuarantine brokenTestQuarantine) {}
+    record Checks(com.walpro.autobuilder.structure.EndpointSurfaceQuery endpoints, PackageGate packageGate,
+                  BootGate bootGate, TestRunGate testRunGate, BrokenTestQuarantine brokenTestQuarantine) {}
+
+    private final com.walpro.autobuilder.structure.EndpointSurfaceQuery endpoints;
 
     private final PackageGate packageGate;
     private final BootGate bootGate;
@@ -37,10 +40,51 @@ final class ClosureEvaluator {
     private final BrokenTestQuarantine brokenTestQuarantine;
 
     ClosureEvaluator(Checks checks) {
+        this.endpoints = checks.endpoints();
         this.packageGate = checks.packageGate();
         this.bootGate = checks.bootGate();
         this.testRunGate = checks.testRunGate();
         this.brokenTestQuarantine = checks.brokenTestQuarantine();
+    }
+
+    /**
+     * Coverage (T2-EI D2, T4-CV): every endpoint the specification names has a request mapping in the output, and an
+     * application source declares an entry point -- the deterministic half of the coverage invariant, ahead of every
+     * model-asking check. False completion #2 lacked it: the ledger was clean because resources 2-3 were never
+     * planned. An artifact that cannot start serves nothing the specification names, so the missing entry point is
+     * raised in the same pass, first (six recorded runs ended `Unable to find main class` with a compiling,
+     * endpoint-bearing tree). Abstains when the output cannot be seen or the specification names no endpoints.
+     */
+    Optional<ClosureVerdict.CoverageGaps> coverage(Attempt attempt) {
+        if (endpoints == null) return Optional.empty();
+        java.util.Map<String, String> output = attempt.output().get();
+        List<String> gaps = new java.util.ArrayList<>();
+        boolean entryPointMissing = output != null && !output.isEmpty()
+                && endpoints.specRequiresRunnableArtifact(attempt.specification())
+                && !com.walpro.autobuilder.build.EntryPointScan.hasJavaEntryPointInSources(output);
+        if (entryPointMissing) gaps.add(com.walpro.autobuilder.build.EntryPointScan.MISSING_ENTRY_POINT_WORK_ITEM);
+        gaps.addAll(endpoints.missingEndpointWorkItems(attempt.specification(), output));
+        if (gaps.isEmpty()) return Optional.empty();
+        return Optional.of(new ClosureVerdict.CoverageGaps(gaps, entryPointMissing, this::coverageItemCriteria));
+    }
+
+    /**
+     * A coverage item's done-when is the mapping's existence (or the entry point), declared as a criterion so
+     * promotion never falls back to the description -- a defect statement ("no request mapping ... exists")
+     * unconfirmable once the endpoint is built (run 11 carried it into the completion set). Nothing else: the
+     * specification's stated statuses reach the criterion probes through the behavioural criteria instead; attached
+     * here they made a structural item a behavioural contract that could not close (run 2026-07-28_01-50-15: twelve
+     * criteria on one coverage item whose mapping existed, four such items open, closure attempted once in 76
+     * minutes; T2-EV corrected).
+     */
+    private List<String> coverageItemCriteria(String wording) {
+        if (com.walpro.autobuilder.build.EntryPointScan.MISSING_ENTRY_POINT_WORK_ITEM.equals(wording)) {
+            return List.of(com.walpro.autobuilder.build.EntryPointScan.ENTRY_POINT_CRITERION);
+        }
+        return endpoints.endpointFromWorkItem(wording)
+                .map(endpoint -> List.of(GoalPlannerService.MAPPING_EXISTS_PREFIX + endpoint
+                        + GoalPlannerService.MAPPING_EXISTS_SUFFIX))
+                .orElse(List.of());
     }
 
     /**

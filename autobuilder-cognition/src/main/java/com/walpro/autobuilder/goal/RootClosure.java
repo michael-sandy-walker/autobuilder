@@ -146,8 +146,8 @@ final class RootClosure {
         // The gates run in this order, and the first one that refuses ends the attempt.
         var evaluator = evaluator();
         var on = new ClosureEvaluator.Attempt(root.getId(), planner.specification(), cycleId(),
-                planner::specBoundBehaviouralCriteria);
-        if (coverageRefuses(root) || refuses(root, evaluator.packaging(on)) || refuses(root, evaluator.boot(on))
+                planner::specBoundBehaviouralCriteria, planner::outputNow);
+        if (refusesCoverage(root, evaluator.coverage(on)) || refuses(root, evaluator.packaging(on)) || refuses(root, evaluator.boot(on))
                 || evaluator.runnablePackaging(on).isPresent() || refuses(root, evaluator.startupWiring(on))
                 || refuses(root, evaluator.tests(on))) return;
         if (criteriaDecided(root, ledger.passingCriteria())) return;
@@ -235,82 +235,42 @@ final class RootClosure {
         return new ClosureLedger(blockers, passing, subsumed, passingCriteria);
     }
 
-    /** Coverage: the entry point and every endpoint the specification names exist (T4-CV, T2-EI D2). */
-    private boolean coverageRefuses(GoalEntity root) {
-        // T2-EI (D2, P5): the deterministic half of the coverage invariant, ahead of every
-        // LLM gate. Spec-named endpoints (intended, from the root description) are compared
-        // against the output's request mappings (built, derived live from the sources) — a
-        // spec-named endpoint with no mapping refuses closure and becomes a work item. This
-        // is the check false completion #2 lacked: the ledger was clean because resources 2-3
-        // were never planned, and the LLM coverage reviewer timed out. No LLM, no paraphrase
-        // minting; the query abstains when the spec names no endpoints or the built set
-        // cannot be grounded (see EndpointSurfaceQuery).
-        if (planner.endpointSurfaceQuery != null) {
-            Map<String, String> output = planner.outputNow();
-            // T4-CV: an artifact that cannot START cannot serve any endpoint the spec names,
-            // so the entry-point gap is raised in the SAME pass and listed first. Six recorded
-            // runs ended `Unable to find main class` with a compiling, endpoint-bearing tree —
-            // including 2026-07-27_19-37-42, which spent 65 cycles and 10 merges and never
-            // wrote one. Nothing in the loop required it: PackageGate sits behind this very
-            // check, the T2-EQ halt-edge rescue only covers halt terminals (that run hit the
-            // deadline), and PreservedArtifactService decides "required" retrospectively.
-            // Abstains when the output cannot be seen — absence of evidence is not a gap.
-            List<String> missingEndpoints = new java.util.ArrayList<>();
-            boolean entryPointMissing = output != null && !output.isEmpty()
-                    && planner.endpointSurfaceQuery.specRequiresRunnableArtifact(planner.specification())
-                    && !com.walpro.autobuilder.build.EntryPointScan.hasJavaEntryPointInSources(output);
-            if (entryPointMissing) {
-                missingEndpoints.add(
-                        com.walpro.autobuilder.build.EntryPointScan.MISSING_ENTRY_POINT_WORK_ITEM);
-            }
-            missingEndpoints.addAll(planner.endpointSurfaceQuery.missingEndpointWorkItems(
-                    planner.specification(), output));
-            if (!missingEndpoints.isEmpty()) {
-                CoverageReviewResult injected = planner.workItems().injectCoverageGaps(root, missingEndpoints);
-                if (!injected.injected().isEmpty()) {
-                    // The work item's done-when is the mapping's existence — declared as a
-                    // criterion so promotion never falls back to description-as-criterion
-                    // (the description embeds "no request mapping … exists", a defect
-                    // statement that is unconfirmable once the endpoint is built; run 11
-                    // carried it into the completion set and walled T4-BP-3).
-                    for (String id : injected.injectedIds()) {
-                        GoalEntity workItem = planner.goalMap.get(id);
-                        if (workItem == null) continue;
-                        if (com.walpro.autobuilder.build.EntryPointScan
-                                .MISSING_ENTRY_POINT_WORK_ITEM.equals(workItem.getDescription())) {
-                            planner.setAcceptanceCriteria(id, List.of(
-                                    com.walpro.autobuilder.build.EntryPointScan.ENTRY_POINT_CRITERION));
-                            continue;
-                        }
-                        planner.endpointSurfaceQuery.endpointFromWorkItem(workItem.getDescription())
-                                .ifPresent(e -> planner.setAcceptanceCriteria(id,
-                                        planner.coverageItemCriteria(e, planner.specification())));
-                    }
-                    if (entryPointMissing) {
-                        log.warn("T4-CV: root closure blocked — the specification names endpoints but no"
-                                + " application source declares an entry point; injected as a work item");
-                        planner.recordClosureRefusal("T4-CV", root.getId(),
-                                "the specification names endpoints but no application source"
-                                + " declares an entry point", List.of());
-                    }
-                    log.warn("T2-EI D2: root closure blocked — {} coverage gap(s) injected as work items: {}",
-                            injected.injected().size(), injected.injected());
-                    planner.recordClosureRefusal("T2-EI", root.getId(),
-                            injected.injected().size() + " endpoint coverage gap(s)", List.of());
-                    return true;
-                }
-                planner.refuseClosureUnrepairable("T2-EI D2", missingEndpoints.size() + " missing endpoint(s)");
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Packaging: the artifact packages, after the deterministic test-dependency repairs (T4-AN-8, T4-BN-3). */
     /** The checks moved to the evaluator so far, over the planner's gates (T4-MD step 3). */
     private ClosureEvaluator evaluator() {
-        return new ClosureEvaluator(new ClosureEvaluator.Checks(planner.packageGate, planner.bootGate,
-                planner.testRunGate, planner.brokenTestQuarantine));
+        return new ClosureEvaluator(new ClosureEvaluator.Checks(planner.endpointSurfaceQuery, planner.packageGate,
+                planner.bootGate, planner.testRunGate, planner.brokenTestQuarantine));
+    }
+
+    /**
+     * Applies a coverage refusal, if there is one: the gaps become work items, each with the criteria its wording
+     * calls for; the missing entry point is recorded first. When none can be raised, because each repeats given-up
+     * work, the refusal is unrepairable (T4-DK). True when it refused.
+     */
+    private boolean refusesCoverage(GoalEntity root, Optional<ClosureVerdict.CoverageGaps> verdict) {
+        if (verdict.isEmpty()) return false;
+        var gaps = verdict.get();
+        CoverageReviewResult injected = planner.workItems().injectCoverageGaps(root, gaps.workItems());
+        if (injected.injected().isEmpty()) {
+            planner.refuseClosureUnrepairable("T2-EI D2", gaps.workItems().size() + " missing endpoint(s)");
+            return true;
+        }
+        for (String id : injected.injectedIds()) {
+            GoalEntity workItem = planner.goalMap.get(id);
+            if (workItem == null) continue;
+            List<String> criteria = gaps.criteriaFor().apply(workItem.getDescription());
+            if (!criteria.isEmpty()) planner.setAcceptanceCriteria(id, criteria);
+        }
+        if (gaps.entryPointMissing()) {
+            log.warn("T4-CV: root closure blocked — the specification names endpoints but no"
+                    + " application source declares an entry point; injected as a work item");
+            planner.recordClosureRefusal("T4-CV", root.getId(),
+                    "the specification names endpoints but no application source declares an entry point", List.of());
+        }
+        log.warn("T2-EI D2: root closure blocked — {} coverage gap(s) injected as work items: {}",
+                injected.injected().size(), injected.injected());
+        planner.recordClosureRefusal("T2-EI", root.getId(),
+                injected.injected().size() + " endpoint coverage gap(s)", List.of());
+        return true;
     }
 
     private String cycleId() {

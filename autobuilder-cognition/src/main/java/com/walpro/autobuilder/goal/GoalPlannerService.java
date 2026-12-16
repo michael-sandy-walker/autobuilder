@@ -2488,8 +2488,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     // T2-FL: the coverage item's done-when, owned here as parts so the criterion that STATES it
     // and the read that RECOGNISES it are built from the same strings. Two spellings of one
     // template is how a matcher silently stops matching what a generator emits.
-    private static final String MAPPING_EXISTS_PREFIX = "A request mapping for ";
-    private static final String MAPPING_EXISTS_SUFFIX = " exists in the application sources";
+    static final String MAPPING_EXISTS_PREFIX = "A request mapping for ";
+    static final String MAPPING_EXISTS_SUFFIX = " exists in the application sources";
 
     /**
      * T2-FL: the endpoint a criterion demands the mere EXISTENCE of, or empty when the criterion
@@ -2526,22 +2526,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return declared.size() == 1 ? Optional.of(declared.iterator().next()) : Optional.empty();
     }
 
-    List<String> coverageItemCriteria(
-            com.walpro.autobuilder.structure.Endpoint endpoint, String specText) {
-        // T2-EV CORRECTED 2026-07-28: the spec's stated statuses are NOT attached here. Attaching
-        // them turned a cheap structural item into a behavioural contract that cannot close: run
-        // 2026-07-28_01-50-15 carried TWELVE criteria on the POST /loans coverage item (this one,
-        // four derived, seven the planner then added) while `@RequestMapping("/loans")` was
-        // already in the output — the structural job done, the item ACTIVE anyway. Four such items
-        // stayed open, the backlog never emptied, closure was attempted ONCE in 76 minutes, and
-        // package gate / boot gate / criterion probes ran zero times.
-        //
-        // The item's job is to make the endpoint EXIST, so its done-when is the mapping and
-        // nothing else. The spec-derived requirements reach the criterion probes through
-        // specBoundBehaviouralCriteria() instead — T4-CU takes a list of requirements and never
-        // needed them to be any goal's criteria.
-        return List.of(MAPPING_EXISTS_PREFIX + endpoint + MAPPING_EXISTS_SUFFIX);
-    }
 
     /**
      * T4-CU: every SPEC-bound acceptance criterion in the tree, for execution against the running

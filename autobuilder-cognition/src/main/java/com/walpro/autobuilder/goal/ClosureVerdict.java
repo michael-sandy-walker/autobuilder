@@ -24,6 +24,22 @@ sealed interface ClosureVerdict {
     }
 
     /**
+     * Coverage refused (T2-EI D2, T4-CV): what the specification names is not built. Each gap becomes a work item;
+     * an item's criteria follow from its wording as created, since a gap may land as a new item (its wording
+     * normalized) or reopen a given-up twin.
+     *
+     * @param workItems         the gaps, the missing entry point first
+     * @param entryPointMissing whether the artifact cannot start (no application source declares an entry point)
+     * @param criteriaFor       an item's criteria from its wording; empty to leave them
+     */
+    record CoverageGaps(List<String> workItems, boolean entryPointMissing,
+                        java.util.function.Function<String, List<String>> criteriaFor) implements ClosureVerdict {
+        public CoverageGaps {
+            workItems = List.copyOf(workItems);
+        }
+    }
+
+    /**
      * The attempt stops without a refusal: a check repaired the project's files, and the next cycle decides again on
      * the rebuilt tree.
      */

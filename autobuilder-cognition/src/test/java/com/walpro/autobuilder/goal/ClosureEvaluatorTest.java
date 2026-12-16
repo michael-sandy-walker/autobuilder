@@ -27,11 +27,15 @@ class ClosureEvaluatorTest {
     private final TestRunGate testRunGate = mock(TestRunGate.class);
     private final BrokenTestQuarantine quarantine = mock(BrokenTestQuarantine.class);
     private final BootGate bootGate = mock(BootGate.class);
-    private final ClosureEvaluator evaluator =
-            new ClosureEvaluator(new ClosureEvaluator.Checks(packageGate, bootGate, testRunGate, quarantine));
+    private final com.walpro.autobuilder.structure.EndpointSurfaceQuery endpoints =
+            mock(com.walpro.autobuilder.structure.EndpointSurfaceQuery.class);
+    private final ClosureEvaluator evaluator = new ClosureEvaluator(
+            new ClosureEvaluator.Checks(endpoints, packageGate, bootGate, testRunGate, quarantine));
+    private java.util.Map<String, String> output = java.util.Map.of("src/main/java/Ledger.java", "class Ledger {}");
 
-    private static ClosureEvaluator.Attempt on(String specification) {
-        return new ClosureEvaluator.Attempt("root", specification, "cycle-7", () -> List.of("GET /entries returns 200"));
+    private ClosureEvaluator.Attempt on(String specification) {
+        return new ClosureEvaluator.Attempt("root", specification, "cycle-7", () -> List.of("GET /entries returns 200"),
+                () -> output);
     }
 
     @Test
@@ -99,13 +103,14 @@ class ClosureEvaluatorTest {
 
     @Test
     void aCheckThatIsNotWiredAbstains() {
-        var bare = new ClosureEvaluator(new ClosureEvaluator.Checks(null, null, null, null));
+        var bare = new ClosureEvaluator(new ClosureEvaluator.Checks(null, null, null, null, null));
 
         assertThat(bare.packaging(on(NO_TESTS_ASKED))).isEmpty();
         assertThat(bare.tests(on(NO_TESTS_ASKED))).isEmpty();
         assertThat(bare.boot(on(NO_TESTS_ASKED))).isEmpty();
         assertThat(bare.runnablePackaging(on(NO_TESTS_ASKED))).isEmpty();
         assertThat(bare.startupWiring(on(NO_TESTS_ASKED))).isEmpty();
+        assertThat(bare.coverage(on(NO_TESTS_ASKED))).isEmpty();
         verify(packageGate, never()).verifyPackageable(anyString());
     }
 
@@ -152,5 +157,33 @@ class ClosureEvaluatorTest {
         assertThat(refusal.gate()).isEqualTo("T4-BW");
         assertThat(refusal.repair().description()).isEqualTo("[BUILD_FIX] Make the application startable — LedgerService needs a LedgerRepository");
         assertThat(refusal.repair().originatingGate()).isEqualTo(BlockerTypes.GATE_PACKAGE);
+    }
+
+    @Test
+    void aMissingEntryPointAndAMissingEndpointAreRaisedTogetherTheEntryPointFirst() {
+        when(endpoints.specRequiresRunnableArtifact(NO_TESTS_ASKED)).thenReturn(true);
+        when(endpoints.missingEndpointWorkItems(NO_TESTS_ASKED, output)).thenReturn(List.of("GET /entries is missing"));
+        var entries = mock(com.walpro.autobuilder.structure.Endpoint.class);
+        when(entries.toString()).thenReturn("GET /entries");
+        when(endpoints.endpointFromWorkItem("GET /entries is missing")).thenReturn(Optional.of(entries));
+
+        var gaps = evaluator.coverage(on(NO_TESTS_ASKED)).orElseThrow();
+
+        assertThat(gaps.entryPointMissing()).isTrue();
+        assertThat(gaps.workItems()).containsExactly(
+                com.walpro.autobuilder.build.EntryPointScan.MISSING_ENTRY_POINT_WORK_ITEM, "GET /entries is missing");
+        assertThat(gaps.criteriaFor().apply(com.walpro.autobuilder.build.EntryPointScan.MISSING_ENTRY_POINT_WORK_ITEM))
+                .containsExactly(com.walpro.autobuilder.build.EntryPointScan.ENTRY_POINT_CRITERION);
+        assertThat(gaps.criteriaFor().apply("GET /entries is missing"))
+                .containsExactly("A request mapping for GET /entries exists in the application sources");
+    }
+
+    @Test
+    void coverageAbstainsOnAnOutputItCannotSee() {
+        output = java.util.Map.of();
+        when(endpoints.specRequiresRunnableArtifact(anyString())).thenReturn(true);
+        when(endpoints.missingEndpointWorkItems(NO_TESTS_ASKED, output)).thenReturn(List.of());
+
+        assertThat(evaluator.coverage(on(NO_TESTS_ASKED))).isEmpty();
     }
 }

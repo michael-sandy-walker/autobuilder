@@ -11,7 +11,14 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-17 (Opus 5.5, evening) -- T4-MD STEP 3 DONE (WITH T4-MC STEP 5 GOAL HALF) -- START HERE
+## 2026-12-17 (Opus 5.5, night) -- T1-IC CLOSED; FIELD RUN ON STEP 3 HELD; T2-FV FILED -- START HERE
+
+- **Branch `kernel-model`.** Code head `7c53d2d6`. Suite 5,063 / 0 / 32. No run live; Neo4j up.
+- **Done:** T1-IC (criteria progress block read results from 0; 766 of 766 logged blocks showed criterion 1 unmet) fixed and closed. Field run `2026-12-16_20-52-48` on step 3 + T1-IC: GOAL_FULFILLED 14 cycles / 13.0 min, 23/23, preserved 23/23; `ClosureEvaluator.exhausted` fired once in the field.
+- **Filed, not started:** T2-FV (the user: "the model needs to know these facts also more directly, also with the how and/or why") -- a refused 'already implemented' and a subgoal completed by evidence reach the models without how and why.
+- **Next:** T4-MD D2 (requiredness from the specification) as its own commit with field runs; then step 4 (`GoalSelection`). T2-FV waits for the user's order.
+
+## 2026-12-17 (Opus 5.5, evening) -- T4-MD STEP 3 DONE (WITH T4-MC STEP 5 GOAL HALF)
 
 - **Branch `kernel-model`.** Code head `8985ed4c`. Suite 5,062 / 0 / 32. No run live; Neo4j up.
 - **Done:** 3c-2 at the user's go: `ClosureEvaluator.noDiff/exhausted/criteriaMet`; `AutobuilderService` applies. Escalation + exhaustion ladder remain there for `StopPolicy` (T4-MF).

@@ -20803,7 +20803,39 @@
    "terminal": "GOAL_FULFILLED",
    "total_cycles": "7",
    "toycase": "firestarter v3"
+  },
+  "2026-12-16_12-36-15": {
+   "build": "64616b0c",
+   "clauses_closed_vs_control": "2",
+   "cost_readout": "build=110626ms/35 boot-gate=47574ms/8 package-gate=33027ms/9",
+   "criteria_authored": "17",
+   "criteria_elaboration": "5",
+   "criteria_executable_count": "9",
+   "criteria_executable_pct": "53",
+   "criteria_ungroundable_input": "0",
+   "drift_tail_cycles": "0",
+   "median_cycle_seconds": "58",
+   "merges": "10",
+   "peaked_at_cycle": "cycle-1797421830643 (13/13)",
+   "preserved_source": "loop-preserved",
+   "recorded": "2026-12-16",
+   "repeat_proposals": "0",
+   "repeats_refused": "0",
+   "run_duration_min": "13.7",
+   "score_delta": "+0",
+   "smoke": "SMOKE: 23/23",
+   "smoke_pass": 23,
+   "smoke_preserved": "SMOKE: 23/23",
+   "smoke_strict": "23/23 discounted=none",
+   "smoke_total": 23,
+   "start_cleared_tree": "yes",
+   "start_mode": "NEW_PROJECT",
+   "start_tree": "LOOP_AUTHORED",
+   "target": "firestarter",
+   "terminal": "GOAL_FULFILLED",
+   "total_cycles": "13",
+   "toycase": "firestarter v3"
   }
  },
- "updated": "2026-12-15"
+ "updated": "2026-12-16"
 }

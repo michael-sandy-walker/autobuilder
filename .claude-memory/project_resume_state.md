@@ -11,7 +11,14 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-15 (Opus 5.5) -- ARCHITECTURE REVIEW MADE AUTHORITATIVE; T4-MR AND T4-MN CLOSED -- START HERE
+## 2026-12-16 (Opus 5.5) -- T4-MD STEPS 1-2 DONE, GOAL DEFINITION TYPED -- START HERE
+
+- **Branch `kernel-model`.** Code head `f72fd71c` (notes after it). Suite 5,037 / 0 / 32 (clear `autobuilder-*/target/{classes,test-classes}` first after cross-module changes). No run live; Neo4j up.
+- **T4-MD:** step 1 `GoalView` (`b0babe0e`); step 2 `GoalCommands`, propose-then-apply (`5e1fa5df`); goal definition typed, metadata = working state that refuses definition keys (`f72fd71c`, the user's choice). Field run `2026-12-16_12-36-15` GOAL_FULFILLED 23/23 in 13.7 min.
+- **Open questions put to the user (2026-12-16), unanswered:** (1) a T5 ticket to sort the 32 opt-in tests (keep re-runnable evals in one script, delete one-off instruments of closed tickets); (2) a design ticket: requiredness from the specification (criteria binding) instead of creation position, priority from the planning strategy.
+- **Next:** T4-MD step 3 (`ClosureEvaluator`; `getCurrentSubGoal` stops closing the root).
+
+## 2026-12-15 (Opus 5.5) -- ARCHITECTURE REVIEW MADE AUTHORITATIVE; T4-MR AND T4-MN CLOSED
 
 - **Branch `kernel-model`.** Code head `d3759d96` (notes after it). Suite 5,029 / 0 / 32 (`mvn -o install` from the root). No run live; Neo4j up.
 - **The direction changed:** the user made ChatGPT's review authoritative (`docs/kernel-model-architecture-review-2026-12-15.md`, memory `project_architecture_review_authoritative.md`). T4-MC, MD, ME, MF, MG, MK, ML, MM, MO reopened; T4-MQ released; new T4-MR..MU. Rule M-J: every such ticket has `docs/architecture/<ticket>.md` (design, migration steps, dependencies, acceptance tests); the user accepted all recommended options (`docs/architecture/README.md`: order and decisions).

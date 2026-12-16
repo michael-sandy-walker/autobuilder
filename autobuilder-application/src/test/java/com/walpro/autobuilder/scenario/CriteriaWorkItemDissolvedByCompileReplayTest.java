@@ -104,9 +104,9 @@ class CriteriaWorkItemDissolvedByCompileReplayTest {
                         + " — 4 acceptance criterion(s) not confirmed in the current code",
                 "completion-edge", GoalType.SUBGOAL, ROOT);
         criteriaItem.setStatus(GoalStatus.ACTIVE);
-        criteriaItem.getMetadata().put(BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX);
-        criteriaItem.getMetadata().put(BlockerTypes.ORIGINATING_GATE_KEY, BlockerTypes.GATE_CRITERIA);
-        criteriaItem.getMetadata().put("acceptanceCriteria", UNCONFIRMED);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(criteriaItem, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE, BlockerTypes.BUILD_FIX);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(criteriaItem, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, BlockerTypes.GATE_CRITERIA);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(criteriaItem, "acceptanceCriteria", UNCONFIRMED);
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
@@ -148,7 +148,7 @@ class CriteriaWorkItemDissolvedByCompileReplayTest {
                 "Fix compile error: cannot find symbol MultiLineRowReader",
                 "injector", GoalType.SUBGOAL, ROOT);
         compileFix.setStatus(GoalStatus.ACTIVE);
-        compileFix.getMetadata().put(BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(compileFix, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE, BlockerTypes.BUILD_FIX);
         @SuppressWarnings("unchecked")
         Map<String, GoalEntity> goalMap =
                 (Map<String, GoalEntity>) ReflectionTestUtils.getField(goalPlanner, "goalMap");

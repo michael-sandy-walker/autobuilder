@@ -108,7 +108,7 @@ final class GoalUnifier {
         List<GoalView> ours = goals.getAllGoals().stream()
                 .filter(g -> g.getParentId() != null)
                 .filter(g -> g.getStatus() != GoalStatus.SUBSUMED && g.getStatus() != GoalStatus.GIVEN_UP)
-                .filter(g -> !inputId.equals(g.getMetadata() == null ? null : g.getMetadata().get("inputId")))
+                .filter(g -> !inputId.equals(g.getPlanning().inputId()))
                 .toList();
         String text = normalise(description);
         for (GoalView g : ours) {
@@ -161,7 +161,7 @@ final class GoalUnifier {
 
     @SuppressWarnings("unchecked")
     private static List<String> criteriaOf(GoalView g) {
-        Object raw = g.getMetadata() == null ? null : g.getMetadata().get("acceptanceCriteria");
+        Object raw = g.getAcceptanceCriteria();
         if (!(raw instanceof List<?> list)) return List.of();
         return ((List<Object>) list).stream().map(String::valueOf).toList();
     }

@@ -72,7 +72,7 @@ class CompletionEdgeFaultInjectionTest {
         root.setStatus(GoalStatus.ACTIVE);
         GoalEntity done = new GoalEntity("D", "Implement checkout", "planner", GoalType.SUBGOAL, "G");
         done.setStatus(subgoalStatus);
-        done.getMetadata().put("acceptanceCriteria", criteria);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(done, "acceptanceCriteria", criteria);
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
@@ -112,7 +112,7 @@ class CompletionEdgeFaultInjectionTest {
                         && g.getDescription() != null
                         && g.getDescription().contains("not confirmed in the current code"))
                 .findFirst().orElseThrow();
-        assertThat(workItem.getMetadata().get("acceptanceCriteria"))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(workItem).get("acceptanceCriteria"))
                 .isEqualTo(List.of(c.criterion()));
 
         // Plumbing: the verifier was driven with the staged artifact (not null), via previousOutput.

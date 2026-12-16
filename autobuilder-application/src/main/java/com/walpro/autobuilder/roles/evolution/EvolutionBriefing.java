@@ -162,7 +162,7 @@ public class EvolutionBriefing {
         boolean required = spec != null && com.walpro.autobuilder.run.build.TestRequirement.statedIn(spec);
         boolean[] ran = {false};
         CycleContextData out = TestWorkItemNow.restate(ctx,
-                id -> goals.getGoalMetadataString(id, BlockerTypes.ORIGINATING_GATE_KEY),
+                id -> BlockerTypes.originatingGate(goals.getGoalById(id)),
                 () -> {
                     ran[0] = true;
                     return gate.runOnTree(ctx.cycleName() + "-evolution-tests", required);

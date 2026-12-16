@@ -88,10 +88,9 @@ final class RootClosure {
         if (injected.injected().isEmpty() || doneWhen.isEmpty()) return;
         for (String id : injected.injectedIds()) {
             // ⚠ MARKER FIRST, CRITERIA SECOND, for the reason recorded at the sibling site: the
-            // binding stamp consults isFromCriteriaGate(metadata), so written the other way round
-            // it reads a map without the marker and stamps the SPECIFICATION's own words AUTHORED.
-            planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                    com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA);
+            // binding stamp consults isFromCriteriaGate(goal), so written the other way round
+            // it reads a goal without the marker and stamps the SPECIFICATION's own words AUTHORED.
+            planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA));
             planner.setAcceptanceCriteria(id, doneWhen);
         }
     }
@@ -181,13 +180,11 @@ final class RootClosure {
                 // health at this same edge every closure attempt. Their criteria are build-status
                 // facts ("mvn compile exits 0") the LLM verifier cannot read from source — feeding
                 // them to T4-BP-3 adds only false-block risk, never information.
-                boolean gateOwned = sg.getMetadata() != null
-                        && com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX.equals(
-                                sg.getMetadata().get(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY))
+                boolean gateOwned = com.walpro.autobuilder.run.build.BlockerTypes.isBuildFix(sg)
                         // ...except the completion edge's own criteria item, whose criteria are
                         // the requirements this verification exists to check. Skipping them let a
                         // subsumed criteria item take the unmet requirement out of the set.
-                        && !com.walpro.autobuilder.run.build.BlockerTypes.isFromCriteriaGate(sg.getMetadata());
+                        && !com.walpro.autobuilder.run.build.BlockerTypes.isFromCriteriaGate(sg);
                 if (gateOwned) continue;
                 // Root completion is gated on the SPEC: when the spec offers a traceability
                 // signal, only criteria of POSITIVELY spec-bound goals count toward root completion.
@@ -204,7 +201,7 @@ final class RootClosure {
                         && planner.specTraceability.classify(planner.specification(), sg) != SpecTraceability.Binding.REQUIRED) {
                     continue;
                 }
-                Object raw = sg.getMetadata() != null ? sg.getMetadata().get("acceptanceCriteria") : null;
+                Object raw = sg.getAcceptanceCriteria();
                 if (raw instanceof List<?> l) {
                     for (int ci = 0; ci < l.size(); ci++) {
                         Object c = l.get(ci);
@@ -364,7 +361,7 @@ final class RootClosure {
                                     "The project packages into a startable application artifact without build errors"));
                             // T4-CC: acceptance of fixes on this work item is decided by re-running
                             // this gate, not by the LLM evaluator's opinion.
-                            planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY, com.walpro.autobuilder.run.build.BlockerTypes.GATE_PACKAGE);
+                            planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_PACKAGE));
                         }, List.of());
             }
         }
@@ -435,10 +432,10 @@ final class RootClosure {
                 return refuseWithRepair(root, "T4-BV", bootFailure.get(),
                         "[BUILD_FIX] Make the packaged application behave as the specification states when run — "
                                 + bootFailure.get(), true, id -> {
-                            planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY, com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT);
+                            planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT));
                             // T4-DW: the claim is that the packaged artifact does not run as the
                             // specification states, so only a launch that served cleanly retires it.
-                            planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.BOOT_CLAIM_KEY, com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_SERVES);
+                            planner.updateWorkItem(id, item -> item.withClaim(com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_SERVES));
                         }, List.of());
             }
         }
@@ -479,7 +476,7 @@ final class RootClosure {
             if (wiringFailure.isPresent()) {
                 return refuseWithRepair(root, "T4-BW", wiringFailure.get(),
                         "[BUILD_FIX] Make the application startable — " + wiringFailure.get(), true,
-                        id -> planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY, com.walpro.autobuilder.run.build.BlockerTypes.GATE_PACKAGE),
+                        id -> planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_PACKAGE)),
                         List.of());
             }
         }
@@ -518,7 +515,7 @@ final class RootClosure {
                             // Same blob-becomes-criterion guard as the T4-BP-3 injection below; the
                             // test gate re-checks the requirement deterministically at closure.
                             planner.setAcceptanceCriteria(id, List.of("The project's own automated test suite passes"));
-                            planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY, com.walpro.autobuilder.run.build.BlockerTypes.GATE_TEST);
+                            planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_TEST));
                         }, List.of());
             }
         }
@@ -718,7 +715,7 @@ final class RootClosure {
                             // returns HTTP 404 when the book is absent", which the seed states
                             // verbatim. A correct guard consulted before its input exists is an
                             // absent guard.
-                            planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY, com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA);
+                            planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA));
                             planner.setAcceptanceCriteria(id, completionVerification.unconfirmedCriteria());
                         }, completionVerification.unconfirmedCriteria());
             }
@@ -878,7 +875,7 @@ final class RootClosure {
         // subgoal (extra origin) is let go, by the ledger's absorption.
         if (s == GoalStatus.GIVEN_UP) return ClosureCheck.block("given up");
 
-        Object raw = sg.getMetadata() != null ? sg.getMetadata().get("acceptanceCriteria") : null;
+        Object raw = sg.getAcceptanceCriteria();
         if (!(raw instanceof List<?> l) || l.isEmpty()) {
             // A COMPLETED goal with no declared criteria was accepted by the evaluation that
             // promoted it — its description was the requirement and the completion is the
@@ -935,9 +932,8 @@ final class RootClosure {
             if (injected.injected().isEmpty()) planner.unanswerableAtClosure = reason;
             for (String id : injected.injectedIds()) {
                 // Marker first, criteria second: see the T4-BP-3 work item.
-                planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                        com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA);
-                planner.setGoalMetadataString(id, com.walpro.autobuilder.goal.IntentCheck.WORK_ITEM_KEY, "true");
+                planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA));
+                planner.updateWorkItem(id, item -> item.withIntentCheck(true));
                 planner.setAcceptanceCriteria(id, unused);
             }
             return false;

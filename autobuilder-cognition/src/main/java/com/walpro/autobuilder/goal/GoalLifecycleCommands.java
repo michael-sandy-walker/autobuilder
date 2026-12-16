@@ -104,7 +104,7 @@ public class GoalLifecycleCommands {
         if (criteria.isEmpty()) criteria.add(criterion(goal.id(), goal.specification().objective(), previousCriteria));
         var definition = new Goal(goal.id(), goal.parentGoalId(), goal.specification(), goal.constraints(), criteria,
                 previous == null ? com.walpro.autobuilder.kernel.domain.goal.GoalStatus.ACTIVE : previous.status(),
-                GoalEntityMapping.planning(legacy));
+                legacy.getPlanning());
         // Early fenced imports encoded a subsumed goal as CANCELLED and OPTIONAL.
         var kind = previous != null && previous.status() == com.walpro.autobuilder.kernel.domain.goal.GoalStatus.CANCELLED
                 && goal.status() == com.walpro.autobuilder.kernel.domain.goal.GoalStatus.SUBSUMED
@@ -121,10 +121,7 @@ public class GoalLifecycleCommands {
     }
 
     private static List<String> declaredCriteria(GoalView legacy) {
-        Object declared = legacy.getMetadata() == null ? null : legacy.getMetadata().get("acceptanceCriteria");
-        if (!(declared instanceof Collection<?> values)) return List.of();
-        return values.stream().filter(String.class::isInstance).map(String.class::cast)
-                .filter(text -> !text.isBlank()).distinct().toList();
+        return legacy.getAcceptanceCriteria().stream().filter(text -> text != null && !text.isBlank()).distinct().toList();
     }
 
     /** An unchanged criterion keeps its identity and stored text, so its evidence stays applicable. */

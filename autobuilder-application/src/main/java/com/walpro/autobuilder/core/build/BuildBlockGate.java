@@ -172,8 +172,6 @@ public class BuildBlockGate {
         String subGoalId = ctx != null ? ctx.currentSubGoalId() : null;
         if (subGoalId == null || subGoalId.isBlank()) return false;
         GoalView current = goalPlannerService.getCurrentSubGoal();
-        if (current == null || current.getMetadata() == null) return false;
-        return com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX
-                .equals(current.getMetadata().get(BlockerTypes.METADATA_KEY));
+        return BlockerTypes.isBuildFix(current);
     }
 }

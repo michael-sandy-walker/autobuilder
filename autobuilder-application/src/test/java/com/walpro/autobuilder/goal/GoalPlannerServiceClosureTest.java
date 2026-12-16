@@ -184,9 +184,9 @@ public class GoalPlannerServiceClosureTest {
             done.setStatus(GoalStatus.COMPLETED);
             GoalEntity givenUp = new GoalEntity("A", "validate ids are strings", "planner", GoalType.SUBGOAL, "G");
             givenUp.setStatus(GoalStatus.GIVEN_UP);
-            givenUp.getMetadata().put("acceptanceCriteria", java.util.List.of("bookId is validated as a string"));
+            com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(givenUp, "acceptanceCriteria", java.util.List.of("bookId is validated as a string"));
             givenUp.getMetadata().put("criteriaPassStatus", Map.of("1", !authoredOnly));
-            if (authoredOnly) givenUp.getMetadata().put("criteriaBinding", Map.of("1", "AUTHORED"));
+            if (authoredOnly) com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(givenUp, "criteriaBinding", Map.of("1", "AUTHORED"));
 
             Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
             goalMap.put(root.getId(), root);
@@ -234,10 +234,10 @@ public class GoalPlannerServiceClosureTest {
 
         GoalEntity g = new GoalEntity("X", "mixed goal", "planner", GoalType.SUBGOAL, "G");
         g.setStatus(GoalStatus.ACTIVE);
-        g.getMetadata().put("acceptanceCriteria", java.util.List.of(
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "acceptanceCriteria", java.util.List.of(
                 "spec-bound unmet", "authored unmet", "spec-bound met"));
         g.getMetadata().put("criteriaPassStatus", Map.of("1", false, "2", false, "3", true));
-        g.getMetadata().put("criteriaBinding", Map.of("2", "AUTHORED"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "criteriaBinding", Map.of("2", "AUTHORED"));
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(g.getId(), g);
@@ -259,8 +259,7 @@ public class GoalPlannerServiceClosureTest {
         root.setStatus(GoalStatus.ACTIVE);
         GoalEntity bf = new GoalEntity("B", "[BUILD_FIX] resolve incompatible types", "planner", GoalType.SUBGOAL, "G");
         bf.setStatus(GoalStatus.ACTIVE);
-        bf.getMetadata().put(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY,
-                com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(bf, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE, com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX);
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
@@ -273,7 +272,7 @@ public class GoalPlannerServiceClosureTest {
                 "All integer return values are handled as strings where required"));
 
         @SuppressWarnings("unchecked")
-        Map<String, String> binding = (Map<String, String>) bf.getMetadata().get("criteriaBinding");
+        Map<String, String> binding = (Map<String, String>) com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(bf).get("criteriaBinding");
         assertThat(binding).containsEntry("1", "AUTHORED").containsEntry("2", "AUTHORED");
     }
 
@@ -293,8 +292,7 @@ public class GoalPlannerServiceClosureTest {
         root.setStatus(GoalStatus.ACTIVE);
         GoalEntity closedUnmet = new GoalEntity("C", "closed but unmet", "planner", GoalType.SUBGOAL, "G");
         closedUnmet.setStatus(GoalStatus.COMPLETED);
-        closedUnmet.getMetadata().put("acceptanceCriteria",
-                java.util.List.of("returns 422 when the limit is exceeded", "returns 201 on success"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(closedUnmet, "acceptanceCriteria", java.util.List.of("returns 422 when the limit is exceeded", "returns 201 on success"));
         closedUnmet.getMetadata().put("criteriaPassStatus", Map.of("1", false, "2", true));
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
@@ -335,7 +333,7 @@ public class GoalPlannerServiceClosureTest {
         root.setStatus(GoalStatus.ACTIVE);
         GoalEntity item = new GoalEntity("S", "implement the skeleton item", "planner", GoalType.SUBGOAL, "G");
         item.setStatus(GoalStatus.ACTIVE);
-        item.getMetadata().put("acceptanceCriteria", java.util.List.of("the grind detector's tests pass"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(item, "acceptanceCriteria", java.util.List.of("the grind detector's tests pass"));
         item.getMetadata().put("criteriaPassStatus", Map.of("1", false));
         item.getMetadata().put("cumulativeStagnatingCycles", 7);
 
@@ -378,7 +376,7 @@ public class GoalPlannerServiceClosureTest {
         root.setStatus(GoalStatus.ACTIVE);
         GoalEntity item = new GoalEntity("S", "implement the skeleton item", "planner", GoalType.SUBGOAL, "G");
         item.setStatus(GoalStatus.ACTIVE);
-        item.getMetadata().put("acceptanceCriteria", java.util.List.of("the grind detector's tests pass"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(item, "acceptanceCriteria", java.util.List.of("the grind detector's tests pass"));
         item.getMetadata().put("criteriaPassStatus", Map.of("1", false));
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
@@ -410,11 +408,11 @@ public class GoalPlannerServiceClosureTest {
         // A required, completed-criteria-less subgoal (passes closure).
         GoalEntity done = new GoalEntity("D", "completed required work", "planner", GoalType.SUBGOAL, "G");
         done.setStatus(GoalStatus.COMPLETED);
-        done.getMetadata().put(GoalPlannerService.SUBGOAL_ORIGIN_KEY, GoalPlannerService.SUBGOAL_ORIGIN_REQUIRED);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(done, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGIN, "required");
         // An EXTRA-origin GIVEN_UP leaf (would block, criteria-less) — must be absorbed under depth-first.
         GoalEntity extraLeaf = new GoalEntity("E", "unrequested unit test", "planner", GoalType.SUBGOAL, "D");
         extraLeaf.setStatus(GoalStatus.GIVEN_UP);
-        extraLeaf.getMetadata().put(GoalPlannerService.SUBGOAL_ORIGIN_KEY, GoalPlannerService.SUBGOAL_ORIGIN_EXTRA);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(extraLeaf, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGIN, "extra");
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
@@ -440,10 +438,10 @@ public class GoalPlannerServiceClosureTest {
         root.setStatus(GoalStatus.ACTIVE);
         GoalEntity done = new GoalEntity("D", "completed required work", "planner", GoalType.SUBGOAL, "G");
         done.setStatus(GoalStatus.COMPLETED);
-        done.getMetadata().put(GoalPlannerService.SUBGOAL_ORIGIN_KEY, GoalPlannerService.SUBGOAL_ORIGIN_REQUIRED);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(done, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGIN, "required");
         GoalEntity requiredLeaf = new GoalEntity("E", "unrequested unit test", "planner", GoalType.SUBGOAL, "D");
         requiredLeaf.setStatus(GoalStatus.GIVEN_UP);
-        requiredLeaf.getMetadata().put(GoalPlannerService.SUBGOAL_ORIGIN_KEY, GoalPlannerService.SUBGOAL_ORIGIN_REQUIRED);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(requiredLeaf, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGIN, "required");
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
@@ -504,8 +502,8 @@ public class GoalPlannerServiceClosureTest {
                 .filter(g -> g.getDescription() != null && g.getDescription().contains("POST /loans"))
                 .findFirst().orElse(null);
         assertThat(injected).isNotNull();
-        assertThat(injected.getMetadata().get(GoalPlannerService.SUBGOAL_ORIGIN_KEY))
-                .isEqualTo(GoalPlannerService.SUBGOAL_ORIGIN_REQUIRED);
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(injected).get(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGIN))
+                .isEqualTo("required");
     }
 
     @Test
@@ -588,7 +586,7 @@ public class GoalPlannerServiceClosureTest {
                         .MISSING_ENTRY_POINT_WORK_ITEM.equals(g.getDescription()))
                 .findFirst().orElse(null);
         assertThat(injected).as("entry-point requirement injected mid-run").isNotNull();
-        assertThat(injected.getMetadata().get("acceptanceCriteria"))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(injected).get("acceptanceCriteria"))
                 .isEqualTo(List.of(com.walpro.autobuilder.build.EntryPointScan.ENTRY_POINT_CRITERION));
         // The subgoal that blocks closure is untouched — this adds a requirement, it does not steal
         // the run's attention from what it was doing.
@@ -729,7 +727,7 @@ public class GoalPlannerServiceClosureTest {
                 .findFirst().orElse(null);
         assertThat(injected).as("entry-point work item injected").isNotNull();
         // Banked with its own done-when, so promotion never falls back to description-as-criterion.
-        assertThat(injected.getMetadata().get("acceptanceCriteria"))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(injected).get("acceptanceCriteria"))
                 .isEqualTo(List.of(com.walpro.autobuilder.build.EntryPointScan.ENTRY_POINT_CRITERION));
     }
 
@@ -784,7 +782,7 @@ public class GoalPlannerServiceClosureTest {
         done.setStatus(GoalStatus.COMPLETED);
         GoalEntity loanLeaf = new GoalEntity("L", "Implement POST /loans", "planner", GoalType.SUBGOAL, "D");
         loanLeaf.setStatus(GoalStatus.GIVEN_UP);
-        loanLeaf.getMetadata().put(GoalPlannerService.SUBGOAL_ORIGIN_KEY, GoalPlannerService.SUBGOAL_ORIGIN_EXTRA);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(loanLeaf, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGIN, "extra");
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
@@ -912,13 +910,13 @@ public class GoalPlannerServiceClosureTest {
                         && g.getDescription() != null
                         && g.getDescription().contains("Unable to find main class"))
                 .findFirst().orElseThrow();
-        assertThat(workItem.getMetadata().get("acceptanceCriteria"))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(workItem).get("acceptanceCriteria"))
                 .isEqualTo(java.util.List.of(
                         "The project packages into a startable application artifact without build errors"));
 
         // T4-CC: the work item carries its originating gate — fixes on it are accepted by
         // re-running the gate, not by the LLM evaluator's opinion.
-        assertThat(workItem.getMetadata().get(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(workItem).get(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE))
                 .isEqualTo(com.walpro.autobuilder.run.build.BlockerTypes.GATE_PACKAGE);
 
         // Gate passing → completion proceeds.
@@ -1173,8 +1171,7 @@ public class GoalPlannerServiceClosureTest {
         // A subsumed subgoal counts as passing (covered) and carries criteria to re-verify.
         GoalEntity done = new GoalEntity("D", "Implement checkout", "planner", GoalType.SUBGOAL, "G");
         done.setStatus(GoalStatus.SUBSUMED);
-        done.getMetadata().put("acceptanceCriteria",
-                java.util.List.of("POST /carts/{id}/checkout returns an OrderResponse with a computed PriceBreakdown"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(done, "acceptanceCriteria", java.util.List.of("POST /carts/{id}/checkout returns an OrderResponse with a computed PriceBreakdown"));
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
@@ -1225,7 +1222,7 @@ public class GoalPlannerServiceClosureTest {
         root.setStatus(GoalStatus.ACTIVE);
         GoalEntity done = new GoalEntity("D", "Move the parser", "planner", GoalType.SUBGOAL, "G");
         done.setStatus(GoalStatus.SUBSUMED);
-        done.getMetadata().put("acceptanceCriteria", java.util.List.of("the tally measured by tally_tool.py is 18%"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(done, "acceptanceCriteria", java.util.List.of("the tally measured by tally_tool.py is 18%"));
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
@@ -1274,7 +1271,7 @@ public class GoalPlannerServiceClosureTest {
         root.setStatus(GoalStatus.ACTIVE);
         GoalEntity done = new GoalEntity("D", "Add Winder", "planner", GoalType.SUBGOAL, "G");
         done.setStatus(GoalStatus.SUBSUMED);
-        done.getMetadata().put("acceptanceCriteria", java.util.List.of("Winder.wind() returns 1"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(done, "acceptanceCriteria", java.util.List.of("Winder.wind() returns 1"));
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
@@ -1320,9 +1317,8 @@ public class GoalPlannerServiceClosureTest {
         GoalEntity structural = new GoalEntity("S", "Create com.example.demo.model.books package",
                 "planner", GoalType.SUBGOAL, "G");
         structural.setStatus(GoalStatus.COMPLETED);
-        structural.getMetadata().put(GoalPlannerService.SUBGOAL_ORIGIN_KEY, GoalPlannerService.SUBGOAL_ORIGIN_REQUIRED);
-        structural.getMetadata().put("acceptanceCriteria",
-                java.util.List.of("No classes or files are present in the package yet"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(structural, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGIN, "required");
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(structural, "acceptanceCriteria", java.util.List.of("No classes or files are present in the package yet"));
         structural.getMetadata().put("criteriaPassStatus", Map.of("1", true));
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
@@ -1363,8 +1359,7 @@ public class GoalPlannerServiceClosureTest {
         GoalEntity endpointGoal = new GoalEntity("E", "Implement POST /books with validation",
                 "planner", GoalType.SUBGOAL, "G");
         endpointGoal.setStatus(GoalStatus.COMPLETED);
-        endpointGoal.getMetadata().put("acceptanceCriteria",
-                java.util.List.of("POST /books returns HTTP 400 when the isbn is invalid"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(endpointGoal, "acceptanceCriteria", java.util.List.of("POST /books returns HTTP 400 when the isbn is invalid"));
         endpointGoal.getMetadata().put("criteriaPassStatus", Map.of("1", true));
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
@@ -1418,7 +1413,7 @@ public class GoalPlannerServiceClosureTest {
                 .filter(g -> g.getType() == GoalType.SUBGOAL)
                 .filter(g -> g.getDescription() != null && g.getDescription().contains("POST /loans"))
                 .findFirst().orElseThrow();
-        assertThat(workItem.getMetadata().get("acceptanceCriteria"))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(workItem).get("acceptanceCriteria"))
                 .isEqualTo(java.util.List.of("A request mapping for POST /loans exists in the application sources"));
     }
 
@@ -1443,10 +1438,8 @@ public class GoalPlannerServiceClosureTest {
         root.setStatus(GoalStatus.ACTIVE);
         GoalEntity buildFix = new GoalEntity("BF", "[BUILD_FIX] Resolve missing symbol Foo", "system", GoalType.SUBGOAL, "G");
         buildFix.setStatus(GoalStatus.SUBSUMED);
-        buildFix.getMetadata().put(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY,
-                com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX);
-        buildFix.getMetadata().put("acceptanceCriteria",
-                java.util.List.of("mvn compile exits 0 with no errors"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(buildFix, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE, com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(buildFix, "acceptanceCriteria", java.util.List.of("mvn compile exits 0 with no errors"));
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
@@ -1488,11 +1481,9 @@ public class GoalPlannerServiceClosureTest {
         GoalEntity item = new GoalEntity("C", "[BUILD_FIX] Implement the unconfirmed acceptance criteria",
                 "planner", GoalType.SUBGOAL, "G");
         item.setStatus(GoalStatus.ACTIVE);
-        item.getMetadata().put(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY,
-                com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(item, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE, com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX);
         // The marker the injection site must write BEFORE handing over the criteria.
-        item.getMetadata().put(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(item, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA);
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
@@ -1505,7 +1496,7 @@ public class GoalPlannerServiceClosureTest {
 
         // No AUTHORED stamp: the criteria gate's item is exempt from the gate-owned pre-pass, so
         // the specification's own words stay binding and keep being verified.
-        Object binding = service.getGoalById("C").getMetadata().get("criteriaBinding");
+        Object binding = com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.getGoalById("C")).get("criteriaBinding");
         if (binding instanceof Map<?, ?> m) {
             assertThat(m.get("1"))
                     .as("a criteria-gate item carries the spec's words; they must not be demoted")
@@ -1526,8 +1517,7 @@ public class GoalPlannerServiceClosureTest {
         GoalEntity item = new GoalEntity("C", "[BUILD_FIX] Implement the unconfirmed acceptance criteria", "planner",
                 GoalType.SUBGOAL, "G");
         item.setStatus(GoalStatus.ACTIVE);
-        item.getMetadata().put(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(item, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA);
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put("G", root);
         goalMap.put("C", item);
@@ -1570,8 +1560,7 @@ public class GoalPlannerServiceClosureTest {
             GoalEntity item = new GoalEntity("C", "[BUILD_FIX] Implement the unconfirmed acceptance criteria", "planner",
                     GoalType.SUBGOAL, "G");
             item.setStatus(GoalStatus.ACTIVE);
-            item.getMetadata().put(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                    com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA);
+            com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(item, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, com.walpro.autobuilder.run.build.BlockerTypes.GATE_CRITERIA);
             Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
             goalMap.put("G", root);
             goalMap.put("C", item);
@@ -1611,7 +1600,7 @@ public class GoalPlannerServiceClosureTest {
             // T4-EC: a let-go stalls ALL the item's criteria -- the reading refused one of two; the root may refuse both
             // (ledger-import-dependency run 2026-10-21_14-42-26: 23 refused by the item's check, 24 by the root's).
             assertThat(objective.allStalled(java.util.List.of("Nib is one unit wide", "Nib is blue"))).isEqualTo(!secondConfirms);
-            assertThat(service.getGoalById("C").getMetadata().get(GoalPlannerService.LET_GO_KEY))
+            assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.getGoalById("C")).get(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.LET_GO))
                     .isEqualTo(secondConfirms ? null : Boolean.TRUE);
         }
     }
@@ -1626,7 +1615,7 @@ public class GoalPlannerServiceClosureTest {
         String gap = "[BUILD_FIX] Implement the unconfirmed acceptance criteria against the current code -- 1 criterion: Nib is blue";
         GoalEntity letGo = new GoalEntity("C", gap, "planner", GoalType.SUBGOAL, "G");
         letGo.setStatus(GoalStatus.COMPLETED);
-        letGo.getMetadata().put(GoalPlannerService.LET_GO_KEY, Boolean.TRUE);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(letGo, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.LET_GO, Boolean.TRUE);
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put("G", root);
         goalMap.put("C", letGo);
@@ -1661,7 +1650,7 @@ public class GoalPlannerServiceClosureTest {
         root.setStatus(GoalStatus.ACTIVE);
         GoalEntity done = new GoalEntity("D", "Count widgets", "planner", GoalType.SUBGOAL, "G");
         done.setStatus(GoalStatus.SUBSUMED);
-        done.getMetadata().put("acceptanceCriteria", java.util.List.of(
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(done, "acceptanceCriteria", java.util.List.of(
                 "WidgetQuery answers every route with its widget count",
                 "Only WidgetQuery under src/main/java/org/ink is changed"));
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
@@ -1697,7 +1686,7 @@ public class GoalPlannerServiceClosureTest {
         root.setStatus(GoalStatus.ACTIVE);
         GoalEntity done = new GoalEntity("D", "Cover the routes", "planner", GoalType.SUBGOAL, "G");
         done.setStatus(GoalStatus.SUBSUMED);
-        done.getMetadata().put("acceptanceCriteria", java.util.List.of("Every widget route is covered by a test"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(done, "acceptanceCriteria", java.util.List.of("Every widget route is covered by a test"));
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
@@ -1745,11 +1734,11 @@ public class GoalPlannerServiceClosureTest {
         assertThat(service.unanswerableAtClosure()).as("the run can do this work: nothing halts").isEmpty();
         GoalEntity item = service.allGoalEntities().stream().filter(g -> g.getDescription().contains("Use what the input brought")).findFirst().orElseThrow();
         assertThat(item.getStatus()).isEqualTo(GoalStatus.ACTIVE);
-        assertThat(item.getMetadata().get("acceptanceCriteria")).asList().singleElement().asString().contains("Knot");
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(item).get("acceptanceCriteria")).asList().singleElement().asString().contains("Knot");
 
         item.setStatus(GoalStatus.COMPLETED);
         item.getMetadata().put("criteriaPassStatus", Map.of("1", true));
-        item.getMetadata().put(GoalPlannerService.LET_GO_KEY, true);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(item, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.LET_GO, true);
         service.autoCompleteRootIfSatisfied();
         assertThat(service.unanswerableAtClosure()).as("no work can be added: the run halts saying why")
                 .hasValueSatisfying(r -> assertThat(r).contains("Knot"));
@@ -1765,7 +1754,7 @@ public class GoalPlannerServiceClosureTest {
         service.autoCompleteRootIfSatisfied();
         GoalEntity item = service.allGoalEntities().stream()
                 .filter(g -> g.getDescription().contains("Use what the input brought")).findFirst().orElseThrow();
-        assertThat(item.getMetadata().get(com.walpro.autobuilder.goal.IntentCheck.WORK_ITEM_KEY)).isEqualTo("true");
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(item).get(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.INTENT_CHECK)).isEqualTo("true");
 
         assertThat(service.markGoalCompleted(item.getId())).isInstanceOf(MarkCompletedResult.RefusedClaimRefuted.class);
         assertThat(item.getStatus()).as("Knot is still unused: the evaluation's word does not close it").isEqualTo(GoalStatus.ACTIVE);

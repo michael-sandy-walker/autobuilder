@@ -53,6 +53,7 @@ Usage:
   attention_report.py --per-run
 """
 import argparse
+from goal_definition import stored_metadata
 import glob
 import json
 import os
@@ -142,7 +143,7 @@ def goal_index(stack_path):
             return
         gid = node.get("id")
         if gid:
-            meta = node.get("metadata") or {}
+            meta = stored_metadata(node)
             criteria = meta.get("acceptanceCriteria") or []
             if not isinstance(criteria, list):
                 criteria = [str(criteria)]

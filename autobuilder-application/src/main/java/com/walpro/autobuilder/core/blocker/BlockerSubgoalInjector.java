@@ -154,13 +154,12 @@ public class BlockerSubgoalInjector {
             return;
         }
 
-        Map<String, Object> stamps = new LinkedHashMap<>();
-        stamps.put(BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX);
-        stamps.put(METADATA_KEY_BUILD_ERROR_KIND, classification.kind().name());
-        // T2-EQ: stamp the check that produced this work item (T4-CC's existing key), so the
+        // T2-EQ: a packaging failure records the check that produced this work item (T4-CC), so the
         // COMPILE_OK cleanup can tell a leaf it has actually resolved from one it has not.
-        if (packagingFailure) stamps.put(BlockerTypes.ORIGINATING_GATE_KEY, BlockerTypes.GATE_PACKAGE);
-        goalPlannerService.putGoalMetadata(newId, stamps);
+        goalPlannerService.updateWorkItem(newId, packagingFailure
+                ? item -> item.withBlockerType(BlockerTypes.BUILD_FIX).withOriginatingGate(BlockerTypes.GATE_PACKAGE)
+                : item -> item.withBlockerType(BlockerTypes.BUILD_FIX));
+        goalPlannerService.putGoalMetadata(newId, Map.of(METADATA_KEY_BUILD_ERROR_KIND, classification.kind().name()));
         // T2-CY: when a file is identified, prepend a per-file criterion so the evaluator and
         // evolver have a concrete repair target in addition to the generic mvn-compile criterion.
         java.util.List<String> criteria;
@@ -236,10 +235,8 @@ public class BlockerSubgoalInjector {
             log.warn("T2-EF: failed to inject recurring-defect redirection subgoal: {}", e.getMessage());
             return;
         }
-        Map<String, Object> stamps = new LinkedHashMap<>();
-        stamps.put(BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX);
-        if (errorKind != null) stamps.put(METADATA_KEY_BUILD_ERROR_KIND, errorKind);
-        goalPlannerService.putGoalMetadata(newId, stamps);
+        goalPlannerService.updateWorkItem(newId, item -> item.withBlockerType(BlockerTypes.BUILD_FIX));
+        if (errorKind != null) goalPlannerService.putGoalMetadata(newId, Map.of(METADATA_KEY_BUILD_ERROR_KIND, errorKind));
         goalPlannerService.setAcceptanceCriteria(newId, java.util.List.of(
                 token + ".java exists and defines " + token,
                 "mvn compile exits 0 with no errors"));
@@ -327,9 +324,8 @@ public class BlockerSubgoalInjector {
 
         // The defect compiles, so a compile observation can attest to nothing about it. The
         // gate stamp is what keeps the COMPILE_OK cleanup off this item (T2-EQ's carve-out).
-        goalPlannerService.putGoalMetadata(newId, Map.of(
-                BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX,
-                BlockerTypes.ORIGINATING_GATE_KEY, BlockerTypes.GATE_STRUCTURAL_DEFECT));
+        goalPlannerService.updateWorkItem(newId, item -> item.withBlockerType(BlockerTypes.BUILD_FIX)
+                .withOriginatingGate(BlockerTypes.GATE_STRUCTURAL_DEFECT));
 
         // Any ONE path clears the defect, so each is its own criterion — the same shape T2-DD uses
         // for its creation/removal pair. Phrased as requirements about the code, never about the
@@ -411,9 +407,8 @@ public class BlockerSubgoalInjector {
 
         // The code compiles — that is the whole shape of this defect — so the COMPILE_OK
         // cleanup must not retire the item. Same carve-out as the structural-defect gate.
-        goalPlannerService.putGoalMetadata(newId, Map.of(
-                BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX,
-                BlockerTypes.ORIGINATING_GATE_KEY, BlockerTypes.GATE_NODIFF_DISAGREEMENT));
+        goalPlannerService.updateWorkItem(newId, item -> item.withBlockerType(BlockerTypes.BUILD_FIX)
+                .withOriginatingGate(BlockerTypes.GATE_NODIFF_DISAGREEMENT));
 
         // The criteria are the planner's own words for the behaviour that is missing, so they stay
         // confirmable after the defect is gone — which a criterion about the loop's state would not.
@@ -554,7 +549,7 @@ public class BlockerSubgoalInjector {
     }
 
     private boolean bootClaimObserved(GoalView g, BootGate.BootObservation observation) {
-        Object claim = g.getMetadata() == null ? null : g.getMetadata().get(BlockerTypes.BOOT_CLAIM_KEY);
+        String claim = BlockerTypes.claim(g);
         if (BlockerTypes.CLAIM_SERVES.equals(claim)) {
             return observation.servesWithCriteriaOwnedElsewhere();
         }
@@ -571,13 +566,8 @@ public class BlockerSubgoalInjector {
         return false;
     }
 
-    @SuppressWarnings("unchecked")
     private List<String> criteriaOf(GoalView g) {
-        Object raw = g.getMetadata() == null ? null : g.getMetadata().get(BlockerTypes.BOOT_CLAIM_CRITERIA_KEY);
-        if (raw instanceof List<?> list) {
-            return list.stream().filter(String.class::isInstance).map(String.class::cast).toList();
-        }
-        return List.of();
+        return g.getPlanning().workItemOrEmpty().claimedCriteria();
     }
 
     /**
@@ -596,7 +586,7 @@ public class BlockerSubgoalInjector {
         retireGateStampedSubgoals(BlockerTypes.GATE_BOOT,
                 "the sources declare an entry point again",
                 g -> BlockerTypes.CLAIM_ENTRY_POINT.equals(
-                        g.getMetadata() == null ? null : g.getMetadata().get(BlockerTypes.BOOT_CLAIM_KEY)));
+                        BlockerTypes.claim(g)));
     }
 
     /**
@@ -620,7 +610,7 @@ public class BlockerSubgoalInjector {
         return retireGateStampedSubgoals(BlockerTypes.GATE_BOOT,
                 "the archive's entry point is now declared",
                 g -> BlockerTypes.CLAIM_ARCHIVE_ENTRY_POINT.equals(
-                        g.getMetadata() == null ? null : g.getMetadata().get(BlockerTypes.BOOT_CLAIM_KEY))
+                        BlockerTypes.claim(g))
                         && (answer[0] != null ? answer[0] : (answer[0] = declared.getAsBoolean())));
     }
 
@@ -639,8 +629,7 @@ public class BlockerSubgoalInjector {
         candidates.addAll(goalPlannerService.getRemainingGoals());
         for (GoalView g : candidates) {
             if (g == null || g.getStatus() != GoalStatus.ACTIVE) continue;
-            if (g.getMetadata() == null
-                    || !gate.equals(g.getMetadata().get(BlockerTypes.ORIGINATING_GATE_KEY))) {
+            if (!gate.equals(BlockerTypes.originatingGate(g))) {
                 continue;
             }
             if (!retire.test(g)) continue;
@@ -673,13 +662,11 @@ public class BlockerSubgoalInjector {
 
     /** True when the work item names the completion-edge check that raised it. */
     private boolean hasOriginatingGate(GoalView g) {
-        return g != null && g.getMetadata() != null
-                && g.getMetadata().get(BlockerTypes.ORIGINATING_GATE_KEY) != null;
+        return BlockerTypes.originatingGate(g) != null;
     }
 
     private boolean isFromPackageGate(GoalView g) {
-        return g != null && g.getMetadata() != null
-                && BlockerTypes.GATE_PACKAGE.equals(g.getMetadata().get(BlockerTypes.ORIGINATING_GATE_KEY));
+        return BlockerTypes.GATE_PACKAGE.equals(BlockerTypes.originatingGate(g));
     }
 
     /**
@@ -703,9 +690,8 @@ public class BlockerSubgoalInjector {
     }
 
     private static boolean isActiveBuildFix(GoalView g) {
-        if (g == null || g.getMetadata() == null) return false;
-        if (g.getStatus() != GoalStatus.ACTIVE) return false;
-        return BlockerTypes.BUILD_FIX.equals(g.getMetadata().get(BlockerTypes.METADATA_KEY));
+        if (g == null || g.getStatus() != GoalStatus.ACTIVE) return false;
+        return BlockerTypes.isBuildFix(g);
     }
 
     // T2-CY: Maven file-coordinate prefix (e.g. "/abs/path/to/Foo.java:[12,5]" or

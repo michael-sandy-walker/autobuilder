@@ -348,7 +348,7 @@ class CapabilityImportServiceTest {
 
         assertThat(r.placed()).isEmpty();
         GoalView landed = goals.getAllGoals().stream().filter(g -> g.getMetadata() != null
-                && r.inputId().equals(g.getMetadata().get("inputId"))).findFirst().orElseThrow();
+                && r.inputId().equals(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g).get("inputId"))).findFirst().orElseThrow();
         assertThat(landed.getDescription()).contains("Typed refusals, as an idea only");
         assertThat(base.resolve("meta/inputs/" + r.inputId() + "/reference")).doesNotExist();
     }
@@ -364,7 +364,7 @@ class CapabilityImportServiceTest {
 
         inputs.keep(r.inputId(), "operator");
         GoalView landed = goals.getCurrentSubGoal();
-        assertThat(landed.getMetadata().get("inputId")).isEqualTo(r.inputId());
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(landed).get("inputId")).isEqualTo(r.inputId());
         goals.addSubGoal("sub-1", "Make the ledger's refusals typed", true, landed.getId(), "planner", null);
         assertThat(goals.getCurrentSubGoal().getId()).isEqualTo("sub-1");
 
@@ -407,7 +407,7 @@ class CapabilityImportServiceTest {
         // The same question again replaces its answer; a second question is kept beside it, and a budget that
         // holds only one shows the newest and counts the other.
         goals.setCurrentSubGoal(goals.getAllGoals().stream().filter(g -> g.getMetadata() != null
-                && r.inputId().equals(g.getMetadata().get("inputId"))).findFirst().orElseThrow().getId());
+                && r.inputId().equals(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g).get("inputId"))).findFirst().orElseThrow().getId());
         consultation.answer(ReferenceConsultation.MARKER + " How is a refusal typed?", "cycle-2");
         assertThat(consultation.keptAnswers(r.inputId())).hasSize(1).first()
                 .extracting(ReferenceConsultation.Kept::cycle).isEqualTo("cycle-2");

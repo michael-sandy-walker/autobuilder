@@ -126,7 +126,7 @@ class AutobuilderServiceCommandTest {
         verify(goals).addInitialGoal(eq(id), eq("  Keep a ledger\n"), eq("operator"));
         assertThat(service.awaitingGoal()).isFalse();
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn(id);
         when(goals.getRootGoal()).thenReturn(root);
         assertThatThrownBy(() -> service.setRootGoal("Something else"))

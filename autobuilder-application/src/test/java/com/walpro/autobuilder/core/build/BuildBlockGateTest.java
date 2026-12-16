@@ -316,7 +316,7 @@ class BuildBlockGateTest {
         GoalEntity g = new GoalEntity();
         g.setStatus(GoalStatus.ACTIVE);
         Map<String, Object> meta = new HashMap<>();
-        meta.put(BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX);
+        meta.put(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE, BlockerTypes.BUILD_FIX);
         g.setMetadata(meta);
         return g;
     }

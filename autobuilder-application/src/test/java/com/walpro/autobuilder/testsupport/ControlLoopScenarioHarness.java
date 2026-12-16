@@ -139,9 +139,8 @@ public final class ControlLoopScenarioHarness {
         root.setStatus(GoalStatus.ACTIVE);
         GoalEntity sub = new GoalEntity("S", subGoalDescription, "planner", GoalType.SUBGOAL, "G");
         sub.setStatus(GoalStatus.ACTIVE);
-        sub.getMetadata().put("acceptanceCriteria", criteria);
-        sub.getMetadata().put(GoalPlannerService.SUBGOAL_ORIGIN_KEY,
-                extraOrigin ? GoalPlannerService.SUBGOAL_ORIGIN_EXTRA : GoalPlannerService.SUBGOAL_ORIGIN_REQUIRED);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(sub, "acceptanceCriteria", criteria);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(sub, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGIN, extraOrigin ? "extra" : "required");
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
@@ -215,7 +214,7 @@ public final class ControlLoopScenarioHarness {
 
     @SuppressWarnings("unchecked")
     private static List<String> readCriteria(GoalView goal) {
-        Object criteria = goal.getMetadata() != null ? goal.getMetadata().get("acceptanceCriteria") : null;
+        Object criteria = goal.getMetadata() != null ? com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(goal).get("acceptanceCriteria") : null;
         return criteria instanceof List<?> l ? (List<String>) l : List.of();
     }
 

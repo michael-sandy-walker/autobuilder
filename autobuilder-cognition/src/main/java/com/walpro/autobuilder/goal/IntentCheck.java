@@ -25,11 +25,15 @@ import java.util.function.Function;
 public final class IntentCheck {
 
     /**
-     * T1-GV: metadata mark on the work item an intent-check refusal raises. Such an item is completed only when the
-     * intent check passes -- gradient-flower-field-2 marked it completed on the evaluation's word while closure kept
-     * refusing, and the item was reopened (closure 18:53 refused, 18:58 "completed", refused again, reopened).
+     * T1-GV: whether the goal is the work item an intent-check refusal raised ({@code WorkItem.intentCheck}). Such an
+     * item is completed only when the intent check passes -- gradient-flower-field-2 marked it completed on the
+     * evaluation's word while closure kept refusing, and the item was reopened (closure 18:53 refused, 18:58
+     * "completed", refused again, reopened).
      */
-    public static final String WORK_ITEM_KEY = "intentCheckItem";
+    public static boolean isWorkItem(com.walpro.autobuilder.run.goal.GoalView goal) {
+        var item = goal == null ? null : goal.getPlanning().workItem();
+        return item != null && item.intentCheck();
+    }
 
     /**
      * A named type the project does not use: its path, the line saying what is missing (for the refusal), and the

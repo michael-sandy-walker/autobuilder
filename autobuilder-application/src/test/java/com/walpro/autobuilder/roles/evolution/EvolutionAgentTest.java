@@ -463,7 +463,7 @@ class EvolutionAgentTest {
         GoalEntity buildFixGoal = new GoalEntity();
         buildFixGoal.setStatus(GoalStatus.ACTIVE);
         java.util.Map<String, Object> meta = new java.util.HashMap<>();
-        meta.put(BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX);
+        meta.put(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE, BlockerTypes.BUILD_FIX);
         buildFixGoal.setMetadata(meta);
         when(goalPlannerService.getGoalById("bf-1")).thenReturn(buildFixGoal);
 

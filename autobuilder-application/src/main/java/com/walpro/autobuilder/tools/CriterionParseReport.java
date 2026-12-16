@@ -118,7 +118,7 @@ public final class CriterionParseReport {
         try (InputStream raw = Files.newInputStream(stack);
              InputStream in = stack.getFileName().toString().endsWith(".gz")
                      ? new GZIPInputStream(raw) : raw) {
-            JsonNode root = MAPPER.readTree(in);
+            JsonNode root = com.walpro.autobuilder.run.goal.LegacyGoalDefinition.asLegacyTree(MAPPER.readTree(in));
             JsonNode tree = root.path("goalTree");
             if (tree.isMissingNode()) return;
             String spec = tree.path("description").asText("");

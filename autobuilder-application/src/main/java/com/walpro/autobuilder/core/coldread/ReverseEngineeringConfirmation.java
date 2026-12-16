@@ -270,7 +270,7 @@ public class ReverseEngineeringConfirmation {
                 goals.addEarnedGoal(id, c.line(), root.getId(), c.claims().stream().map(textOf::get).toList(),
                         "stated later and found to hold already: " + c.claims().size() + " criteria held on the project's "
                                 + "code as it was and stopped holding with their way in taken out");
-                goals.setGoalMetadataString(id, "inputId", inputId);
+                goals.updatePlanning(id, planning -> planning.withInputId(inputId));
                 held.add(id);
                 criteria += c.claims().size();
             } else {

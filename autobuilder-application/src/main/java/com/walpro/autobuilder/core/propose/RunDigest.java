@@ -41,7 +41,7 @@ public final class RunDigest {
 
     public static String of(Path project) {
         List<JsonNode> events = events(project.resolve("logs/behaviour.ndjson"));
-        JsonNode goals = read(project.resolve("meta/GoalStack.json"));
+        JsonNode goals = com.walpro.autobuilder.run.goal.LegacyGoalDefinition.asLegacyTree(read(project.resolve("meta/GoalStack.json")));
         return "TICKET (the operator's text the run was given):\n" + cut(ticket(project, goals), 2500)
                 + "\n\nYARDSTICK RESULT (the operator's own check of the run's final result; the loop never saw it):\n"
                 + first(outcome(project), 3000)

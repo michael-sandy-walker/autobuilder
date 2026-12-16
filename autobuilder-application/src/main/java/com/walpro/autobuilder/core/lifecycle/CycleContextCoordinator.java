@@ -75,7 +75,7 @@ public class CycleContextCoordinator {
 
             @SuppressWarnings("unchecked")
             List<String> subgoalCriteria = subgoal != null && subgoal.getMetadata() != null
-                    && subgoal.getMetadata().get("acceptanceCriteria") instanceof List<?> declared
+                    && subgoal.getAcceptanceCriteria() instanceof List<?> declared
                     ? (List<String>) declared
                     : List.of();
 

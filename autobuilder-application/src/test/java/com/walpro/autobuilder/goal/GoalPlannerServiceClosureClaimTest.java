@@ -67,7 +67,7 @@ class GoalPlannerServiceClosureClaimTest {
         GoalEntity leaf = new GoalEntity("A", "Implement input validation for the Book model",
                 "planner", GoalType.SUBGOAL, "G");
         leaf.setStatus(GoalStatus.ACTIVE);
-        leaf.getMetadata().put("acceptanceCriteria", List.of(CRITERION));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(leaf, "acceptanceCriteria", List.of(CRITERION));
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put("G", root);
@@ -192,7 +192,7 @@ class GoalPlannerServiceClosureClaimTest {
 
     @Test
     void aGoalWithNoCriteriaIsNeverSentToTheVerifier() {
-        service.getGoalById("A").getMetadata().remove("acceptanceCriteria");
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(service.goalEntity("A"), "acceptanceCriteria", null);
         service.setClosureClaimVerifier((goalId, criteria, specText) -> {
             throw new AssertionError("nothing to check, so nothing should have been asked");
         });

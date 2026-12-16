@@ -30,8 +30,8 @@ class EvaluationAdvisoryCriteriaTest {
     private static GoalEntity recordedSubgoal() {
         GoalEntity g = new GoalEntity();
         g.setId("goal-d8626bdc-6f6f-40ed-b130-435bcdfd2d8b");
-        g.getMetadata().put("acceptanceCriteria", RECORDED);
-        g.getMetadata().put("criteriaBinding", Map.of("1", "AUTHORED", "2", "SPEC", "3", "SPEC", "4", "SPEC",
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "acceptanceCriteria", RECORDED);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "criteriaBinding", Map.of("1", "AUTHORED", "2", "SPEC", "3", "SPEC", "4", "SPEC",
                 "5", "SPEC", "6", "SPEC", "7", "SPEC", "8", "SPEC"));
         return g;
     }

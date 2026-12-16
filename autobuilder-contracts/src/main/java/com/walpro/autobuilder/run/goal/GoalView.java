@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.run.goal;
 
+import com.walpro.autobuilder.kernel.domain.goal.GoalPlanning;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -39,16 +41,27 @@ public interface GoalView {
 
     int getMergeCount();
 
+    /** The declared criteria, in order; empty when the goal is judged on its objective. */
+    List<String> getAcceptanceCriteria();
+
+    /** Required or extra for its parent's closure; null when not recorded. */
+    SubgoalOrigin getOrigin();
+
+    /** Where the goal came from, how it was planned and how its planning ended; never null. */
+    GoalPlanning getPlanning();
+
     /** {@code goal} as it reads with {@code description} in place of its wording; nothing changes the goal. */
     static GoalView withDescription(GoalView goal, String description) {
-        return new RevisedGoal(goal, description, goal.getParentId(), goal.getMetadata());
+        return new RevisedGoal(goal, description, goal.getParentId(), goal.getAcceptanceCriteria(), goal.getOrigin(),
+                goal.getPlanning());
     }
 
     /**
-     * {@code goal} as it would read after a change to its wording, parent and metadata -- what a proposal shows the
-     * kernel before anything is applied.
+     * {@code goal} as it would read after a change to its definition -- what a proposal shows the kernel before
+     * anything is applied.
      */
-    static GoalView revised(GoalView goal, String description, String parentId, Map<String, ?> metadata) {
-        return new RevisedGoal(goal, description, parentId, java.util.Collections.unmodifiableMap(new java.util.HashMap<>(metadata)));
+    static GoalView revised(GoalView goal, String description, String parentId, List<String> acceptanceCriteria,
+                            SubgoalOrigin origin, GoalPlanning planning) {
+        return new RevisedGoal(goal, description, parentId, List.copyOf(acceptanceCriteria), origin, planning);
     }
 }

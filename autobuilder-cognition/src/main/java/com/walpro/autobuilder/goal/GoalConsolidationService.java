@@ -303,8 +303,7 @@ public class GoalConsolidationService implements CheckpointableState {
     }
 
     private static boolean isBuildFix(GoalEntity g) {
-        return g.getMetadata() != null
-                && BlockerTypes.BUILD_FIX.equals(g.getMetadata().get(BlockerTypes.METADATA_KEY));
+        return BlockerTypes.isBuildFix(g);
     }
 
     /** True when one goal is an ancestor of the other — decomposition, not duplication. */
@@ -396,7 +395,7 @@ public class GoalConsolidationService implements CheckpointableState {
 
     private static List<String> criteriaOf(GoalEntity g) {
         if (g.getMetadata() == null) return List.of();
-        Object raw = g.getMetadata().get("acceptanceCriteria");
+        Object raw = g.getAcceptanceCriteria();
         if (!(raw instanceof List<?> l) || l.isEmpty()) return List.of();
         return l.stream().filter(o -> o instanceof String).map(o -> (String) o).toList();
     }

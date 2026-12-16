@@ -193,9 +193,9 @@ class GoalConsolidationServiceTest {
         GoalEntity keptGoal = subgoal("keep", "Implement member retrieval in the service");
         GoalEntity duplicate = subgoal("lose", "Add member retrieval method to the service");
         keptGoal.getMetadata().put("mergeCount", 2);
-        keptGoal.getMetadata().put("acceptanceCriteria", List.of("Service exposes a retrieval method"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(keptGoal, "acceptanceCriteria", List.of("Service exposes a retrieval method"));
         duplicate.getMetadata().put("mergeCount", 1);
-        duplicate.getMetadata().put("acceptanceCriteria", List.of(
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(duplicate, "acceptanceCriteria", List.of(
                 "Service exposes a retrieval method",       // duplicate after normalization
                 "Missing entries produce a not-found response")); // genuinely new
 
@@ -270,7 +270,7 @@ class GoalConsolidationServiceTest {
     @Test
     void buildFixSubgoals_areExcluded() {
         GoalEntity buildFix = subgoal("bf", "Fix compile error in the service class");
-        buildFix.getMetadata().put(BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(buildFix, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE, BlockerTypes.BUILD_FIX);
         GoalEntity other = subgoal("oth", "Fix compile error in the service layer");
         when(goalPlannerService.remainingGoalEntities()).thenReturn(List.of(buildFix, other));
         lenient().when(goalPlannerService.completedGoalEntities()).thenReturn(List.of());
@@ -368,7 +368,7 @@ class GoalConsolidationServiceTest {
     void givenUpBlocker_coveredByCompletedEquivalent_carriesCriteriaSoAFalseCompletionCanReopen() {
         GoalEntity givenUp = subgoal("gu", "Implement loan return handling in the service");
         givenUp.setStatus(GoalStatus.GIVEN_UP);
-        givenUp.getMetadata().put("acceptanceCriteria", List.of("Loan return marks the loan returned"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(givenUp, "acceptanceCriteria", List.of("Loan return marks the loan returned"));
         GoalEntity completed = subgoal("done", "Add loan return processing to the service");
         completed.setStatus(GoalStatus.COMPLETED);
 

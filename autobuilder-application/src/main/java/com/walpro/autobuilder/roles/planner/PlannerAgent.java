@@ -539,11 +539,11 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                                 // given up when the subgoal exhausts — so this strands nothing; it
                                 // only removes the one route that discards the observation while
                                 // it still holds.
-                                if (com.walpro.autobuilder.run.build.BlockerTypes.isFromGate(g.getMetadata())) {
+                                if (com.walpro.autobuilder.run.build.BlockerTypes.isFromGate(g)) {
                                     log.warn("Refusing to prune subgoal [{}] — it was raised by {} from a "
                                                     + "direct observation of the artifact, so replanning cannot retire it",
                                             g.getId(),
-                                            g.getMetadata().get(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY));
+                                            com.walpro.autobuilder.run.build.BlockerTypes.originatingGate(g));
                                     return;
                                 }
                                 // T4-DY: a subgoal whose work is done is fulfilled, not superseded:
@@ -559,9 +559,9 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                                 // the receiver's own finished spec in its place; the loop then deleted the imported
                                 // code as a build fix. Replanning may refine such a goal's work, never retire it; it
                                 // still closes the ordinary ways (fulfilled, or given up when it exhausts).
-                                if (g.getMetadata() != null && g.getMetadata().get("inputId") != null) {
+                                if (g.getPlanning().inputId() != null) {
                                     log.warn("T4-EI: refusing to prune subgoal [{}] -- an import the operator kept landed it ({}), "
-                                            + "so replanning cannot retire it", g.getId(), g.getMetadata().get("inputId"));
+                                            + "so replanning cannot retire it", g.getId(), g.getPlanning().inputId());
                                     return;
                                 }
                                 // Planner removal IS supersession — replacement work carries
@@ -666,7 +666,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         // the stale empty list captured at cycle-start by CycleContextCoordinator.
         @SuppressWarnings("unchecked")
         List<String> subgoalCriteria = current != null && current.getMetadata() != null
-                && current.getMetadata().get("acceptanceCriteria") instanceof List<?> declared
+                && current.getAcceptanceCriteria() instanceof List<?> declared
                 ? (List<String>) declared
                 : List.of();
 

@@ -95,13 +95,13 @@ class ClosureRefutationRepairScenarioTest {
         assertThat(items).as("a refused closure must leave something pointing at the defect").hasSize(1);
         GoalView item = items.get(0);
         assertThat(item.getStatus()).isEqualTo(GoalStatus.ACTIVE);
-        assertThat(item.getMetadata().get(BlockerTypes.ORIGINATING_GATE_KEY))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(item).get(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE))
                 .as("the gate stamp is what stops a COMPILE_OK observation retiring it")
                 .isEqualTo(BlockerTypes.GATE_CRITERIA);
 
         // 3. Its done-when is the refuted criterion itself, not the log sentence -- so the next
         //    closure of this item is judged against the thing that actually failed.
-        assertThat(item.getMetadata().get("acceptanceCriteria"))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(item).get("acceptanceCriteria"))
                 .as("the work item names the criterion, which is what the widened port bought")
                 .isEqualTo(List.of(REFUTED));
     }

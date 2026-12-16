@@ -115,16 +115,12 @@ final class WorkItemIntake {
         if (injected.injected().isEmpty()) return false;
         boolean attributed = refutedCriteria != null && !refutedCriteria.isEmpty();
         for (String id : injected.injectedIds()) {
-            planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                    com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT);
-            planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.BOOT_CLAIM_KEY,
-                    claim != null ? claim
+            planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT));
+            planner.updateWorkItem(id, item -> item.withClaim(claim != null ? claim
                     : attributed ? com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_CRITERION
-                               : com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_SERVES);
+                               : com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_SERVES));
             if (attributed) {
-                planner.setGoalMetadataStrings(id,
-                        com.walpro.autobuilder.run.build.BlockerTypes.BOOT_CLAIM_CRITERIA_KEY,
-                        refutedCriteria);
+                planner.updateWorkItem(id, item -> item.withClaimedCriteria(refutedCriteria));
             }
         }
         log.warn("T4-CY: observed behavioural defect injected as work: {}", description);
@@ -168,13 +164,11 @@ final class WorkItemIntake {
         for (String id : injected.injectedIds()) {
             planner.setAcceptanceCriteria(id, List.of(
                     com.walpro.autobuilder.build.EntryPointScan.ENTRY_POINT_CRITERION));
-            planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                    com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT);
+            planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT));
             // T4-DW: a claim about the SOURCES, so the scan that raised it is the evidence that
             // retires it — no launch required, which matters because this item lives in runs whose
             // tree does not compile.
-            planner.setGoalMetadataString(id, com.walpro.autobuilder.run.build.BlockerTypes.BOOT_CLAIM_KEY,
-                    com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_ENTRY_POINT);
+            planner.updateWorkItem(id, item -> item.withClaim(com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_ENTRY_POINT));
         }
         log.warn("T4-CZ: the specification names endpoints and no source declares an entry point —"
                 + " requirement injected mid-run rather than waiting for a closure attempt");
@@ -341,7 +335,7 @@ final class WorkItemIntake {
             if (twin == null) return NONE;
             if (twin.getStatus() == GoalStatus.ACTIVE) return QUEUED;
             if (twin.getStatus() == GoalStatus.GIVEN_UP) return EXHAUSTED;
-            if (Boolean.TRUE.equals(twin.getMetadata().get(GoalPlannerService.LET_GO_KEY))) return LET_GO;
+            if (twin.getPlanning().letGoWithObjectiveMet()) return LET_GO;
             return CONTRADICTED;
         }
     }
@@ -393,7 +387,7 @@ final class WorkItemIntake {
     /** Reopens a given-up gate item under the gate's current observation; returns its reopen count. */
     private int reopenForGateObservation(GoalEntity g, String observation) {
         planner.recordGoalDisposition(g, GoalDisposition.REOPENED, List.of(), observation);
-        planner.redefine(List.of(GoalCommands.Redefinition.wording(g, observation)));
+        planner.redefine(List.of(GoalCommands.Redefinition.of(g).wording(observation)));
         g.getMetadata().remove("criteriaPassStatus");
         g.getMetadata().remove("cumulativeStagnatingCycles");
         Object prior = g.getMetadata().get("closureEdgeReopens");

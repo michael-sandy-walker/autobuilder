@@ -159,7 +159,7 @@ class GivenUpCascadeDeadlockReplayTest {
                 });
 
         // refreshGoalState stubs
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         lenient().when(root.getId()).thenReturn("root-1");
         lenient().when(root.getDescription()).thenReturn("Library REST API");
         when(goalPlannerService.getRootGoal()).thenReturn(root);

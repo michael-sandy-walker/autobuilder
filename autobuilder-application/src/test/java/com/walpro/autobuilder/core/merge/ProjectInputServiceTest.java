@@ -99,7 +99,7 @@ class ProjectInputServiceTest {
 
     /** T4-EG: the goal a kept import's intent landed as. */
     private GoalView intentGoal(String inputId) {
-        return goals.getAllGoals().stream().filter(g -> g.getMetadata() != null && inputId.equals(g.getMetadata().get("inputId"))
+        return goals.getAllGoals().stream().filter(g -> g.getMetadata() != null && inputId.equals(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g).get("inputId"))
                 && INTENT.equals(g.getDescription())).findFirst().orElseThrow();
     }
 
@@ -120,7 +120,7 @@ class ProjectInputServiceTest {
 
         // T4-EG: pending, it is not in the goal tree, and a finished project stays finished
         assertThat(r.goalId()).isNull();
-        assertThat(goals.getAllGoals()).noneMatch(g -> g.getMetadata() != null && input.id().equals(g.getMetadata().get("inputId")));
+        assertThat(goals.getAllGoals()).noneMatch(g -> g.getMetadata() != null && input.id().equals(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g).get("inputId")));
         assertThat(goals.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
 
         service.keep(r.inputId(), "operator");
@@ -152,7 +152,7 @@ class ProjectInputServiceTest {
         ProjectInputService.Report r = bring();
         service.keep(r.inputId(), "operator");
 
-        assertThat(intentGoal(r.inputId()).getMetadata().get("acceptanceCriteria")).asList().isNotEmpty();
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(intentGoal(r.inputId())).get("acceptanceCriteria")).asList().isNotEmpty();
     }
 
     @Test
@@ -171,7 +171,7 @@ class ProjectInputServiceTest {
         GoalView landed = intentGoal(r.inputId());
         // T4-EG: the import's root is not copied; what it asked goes onto the intent goal -- unmet as work, met as banked
         @SuppressWarnings("unchecked")
-        List<Object> criteria = (List<Object>) landed.getMetadata().get("acceptanceCriteria");
+        List<Object> criteria = (List<Object>) com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(landed).get("acceptanceCriteria");
         assertThat(criteria).contains("Knot is final", "Knot exists");
         assertThat(goals.getCriteriaPassStatus(landed)).containsEntry(criteria.indexOf("Knot exists") + 1, true)
                 .doesNotContainEntry(criteria.indexOf("Knot is final") + 1, true);
@@ -192,7 +192,7 @@ class ProjectInputServiceTest {
                 .doesNotContain("the turn limit: at most 9 turns", "A knot holds.");
         assertThat(goals.specification()).isEqualTo(SEED);
         assertThat(goals.getAllGoals()).as("a pending import never entered the goal tree")
-                .noneMatch(g -> g.getMetadata() != null && r.inputId().equals(g.getMetadata().get("inputId")));
+                .noneMatch(g -> g.getMetadata() != null && r.inputId().equals(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g).get("inputId")));
         assertThat(goals.getRootGoal().getStatus()).as("a finished project stays finished").isEqualTo(GoalStatus.COMPLETED);
         assertThat(goals.getAllGoals()).as("nothing was built on it, so there is nothing to repair")
                 .noneMatch(g -> g.getDescription().startsWith("The project builds and works without"));
@@ -797,7 +797,7 @@ class ProjectInputServiceTest {
 
         service.keep(r.inputId(), "operator");
         @SuppressWarnings("unchecked")
-        List<String> criteria = (List<String>) intentGoal(r.inputId()).getMetadata().get("acceptanceCriteria");
+        List<String> criteria = (List<String>) com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(intentGoal(r.inputId())).get("acceptanceCriteria");
         assertThat(criteria).isNotEmpty();
         assertThat(before).as("pending, it stated nothing").doesNotContainAnyElementsOf(criteria);
         assertThat(goals.statedRules()).containsAll(criteria);

@@ -78,7 +78,7 @@ public final class GoalStackFixtureLoader {
         if (metadata != null && metadata.isObject()) {
             @SuppressWarnings("unchecked")
             Map<String, Object> md = MAPPER.convertValue(metadata, Map.class);
-            g.getMetadata().putAll(md);
+            g.setMetadata(md);   // a stored goal: its definition keys go into the typed fields
         }
         out.put(g.getId(), g);
         JsonNode children = node.get("subGoals");

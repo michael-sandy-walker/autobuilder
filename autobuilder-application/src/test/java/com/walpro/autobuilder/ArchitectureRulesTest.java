@@ -207,23 +207,29 @@ class ArchitectureRulesTest {
     }
 
     /**
-     * T4-MD step 2: a goal's wording and status are set only by {@code GoalCommands}, after the journal admitted the
-     * change, and by {@code GoalEntityMapping}, which puts committed state onto the planner's goal. The graph store
-     * sets them when it loads a goal (step 6 makes the tree a projection).
+     * T4-MD step 2: a goal's definition (wording, criteria, origin, planning) and status are set only by
+     * {@code GoalCommands}, after the journal admitted the change, and by {@code GoalEntityMapping}, which puts
+     * committed state onto the planner's goal. The graph store sets them when it loads a goal (step 6 makes the tree
+     * a projection), and the goal itself when it takes a definition stored in its metadata before 2026-12-16
+     * ({@code setMetadata}). The metadata map holds working state only: it refuses a definition key at run time.
      */
     static final java.util.Set<String> GOAL_DEFINITION_SETTERS = java.util.Set.of(
-            "setDescription", "setStatus", "setCompleted", "setGivenUp", "setResolution");
+            "setDescription", "setStatus", "setCompleted", "setGivenUp", "setResolution",
+            "setAcceptanceCriteria", "setOrigin", "setPlanning", "setMetadata");
 
     static ArchRule goalDefinitionWriterRule() {
         return noClasses().that().doNotHaveFullyQualifiedName(ROOT + ".goal.GoalCommands")
                 .and().doNotHaveFullyQualifiedName(ROOT + ".goal.GoalCommands$Redefinition")
                 .and().doNotHaveFullyQualifiedName(ROOT + ".goal.GoalEntityMapping")
                 .and().doNotHaveFullyQualifiedName(GOAL_GRAPH_STORE)
+                .and().resideOutsideOfPackage(ROOT + ".run.goal..")
                 .should().callCodeUnitWhere(com.tngtech.archunit.base.DescribedPredicate.describe(
-                        "a wording or status setter of GoalEntity",
+                        "a definition or status setter of GoalEntity, or the stored form's fixture setter",
                         call -> call.getTargetOwner().getName().equals(ROOT + ".run.goal.GoalEntity")
-                                && GOAL_DEFINITION_SETTERS.contains(call.getName())))
-                .as("a goal's wording and status change only through GoalCommands");
+                                && GOAL_DEFINITION_SETTERS.contains(call.getName())
+                                || call.getTargetOwner().getName().equals(ROOT + ".run.goal.LegacyGoalDefinition")
+                                && call.getName().equals("put")))
+                .as("a goal's definition and status change only through GoalCommands");
     }
 
     static ArchRule capabilityApiRule() {

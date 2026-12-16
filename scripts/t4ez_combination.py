@@ -9,6 +9,7 @@ whole search.
 Usage: python3 scripts/t4ez_combination.py [--perms N] [--control-only] [--rows]
 """
 import bisect
+from goal_definition import stored_metadata
 import collections
 import gzip
 import json
@@ -168,7 +169,7 @@ def build_rows():
             if g is None:
                 sub = "unknown"
             else:
-                sub = "repair" if (g.get("metadata") or {}).get("blockerType") else "behavioural"
+                sub = "repair" if stored_metadata(g).get("blockerType") else "behavioural"
             fmt = "none"
             if writes is not None:
                 before = [c for n, c in wcycles if n <= first]

@@ -91,7 +91,7 @@ public class MergeSessionMirror implements com.walpro.autobuilder.goal.GoalTreeO
 
     /** The session node a goal is: a parent's goal keeps its node; the root and every new goal get one of their own. */
     private String nodeFor(MergeSession s, GoalView g, boolean isRoot, Map<String, List<GoalView>> children) {
-        Object from = g.getMetadata().get("mergedFrom"), source = g.getMetadata().get("sourceGoalId");
+        Object from = g.getMetadata().get("mergedFrom"), source = g.getPlanning().sourceGoalId();
         if (from != null && source != null) {
             String carried = from + ":goal:" + source;
             if (s.nodes().containsKey(carried)) return carried;
@@ -132,7 +132,7 @@ public class MergeSessionMirror implements com.walpro.autobuilder.goal.GoalTreeO
             apply("setMeta", Map.of("target", node, "key", "status", "value", status));
         }
         mirroredStatus.put(g.getId(), status);
-        Object criteria = g.getMetadata().get("acceptanceCriteria");
+        Object criteria = g.getAcceptanceCriteria();
         if (criteria instanceof List<?> l && !l.isEmpty() && !Integer.valueOf(l.size()).equals(mirroredCriteria.get(g.getId()))
                 && node.startsWith("loop:")) {
             apply("setMeta", Map.of("target", node, "key", "criteria", "value", List.copyOf(l)));

@@ -9,6 +9,7 @@ written to ~/.autobuilder/t4ez/drafts/<case>/ for scoring by hand.
 Usage: python3 scripts/t4ez_draft_tickets.py [--case <run, as its archive stamp>] [--digest-only] [--reasoning default]
 """
 import collections
+from goal_definition import stored_metadata
 import glob
 import gzip
 import json
@@ -154,7 +155,7 @@ def authored_section(case):
     """REQUIREMENTS THE LOOP ADDED: per goal, the criteria its grounding check stamped AUTHORED."""
     lines = []
     for g in walk_goals(goal_tree(case), []):
-        md = g.get("metadata") or {}
+        md = stored_metadata(g)
         crit, binding = md.get("acceptanceCriteria") or [], md.get("criteriaBinding") or {}
         added = [c for i, c in enumerate(crit, 1) if binding.get(str(i)) == "AUTHORED"]
         if added:

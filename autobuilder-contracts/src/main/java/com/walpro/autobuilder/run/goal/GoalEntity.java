@@ -6,6 +6,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.walpro.autobuilder.kernel.domain.goal.GoalPlanning;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -30,8 +32,15 @@ public class GoalEntity implements GoalView {
     private Instant completed;
     private Instant givenUp;
     private String resolution;
-    private Map<String, Object> metadata = new HashMap<>();
+    /** Working state only: counters, banks, attempt ids (see {@link WorkingState}). */
+    private Map<String, Object> metadata = new WorkingState();
     private GoalKind kind;
+
+    // The goal's definition besides its wording and parent; the journal is its source (T4-MD).
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private List<String> acceptanceCriteria = List.of();
+    private SubgoalOrigin origin;
+    private GoalPlanning planning = GoalPlanning.NONE;
 
     @JsonProperty("subGoals")
     private List<GoalEntity> subGoals = new ArrayList<>();
@@ -58,9 +67,34 @@ public class GoalEntity implements GoalView {
     	this.status = status != null ? status : GoalStatus.ACTIVE;
     	this.created = created != null ? created : Instant.now();
     	this.parentId = parentId;
-    	this.metadata = metadata != null ? metadata : new HashMap<>();
+    	setMetadata(metadata);
     }
     
+    /**
+     * Sets the working state. A goal stored before 2026-12-16 kept its definition in this map: those keys are taken
+     * into the typed fields, the rest is the working state.
+     */
+    public void setMetadata(Map<String, Object> metadata) {
+        this.metadata = new WorkingState();
+        if (metadata == null) return;
+        var definition = new HashMap<String, Object>();
+        metadata.forEach((key, value) -> {
+            if (LegacyGoalDefinition.isDefinitionKey(key)) definition.put(key, value);
+            else this.metadata.put(key, value);
+        });
+        LegacyGoalDefinition.takeInto(definition, this);
+    }
+
+    /** The declared criteria, in order; empty when the goal is judged on its objective. */
+    public void setAcceptanceCriteria(List<String> acceptanceCriteria) {
+        this.acceptanceCriteria = acceptanceCriteria == null ? List.of()
+                : java.util.Collections.unmodifiableList(new ArrayList<>(acceptanceCriteria));
+    }
+
+    public void setPlanning(GoalPlanning planning) {
+        this.planning = planning == null ? GoalPlanning.NONE : planning;
+    }
+
     @JsonIgnore
     @Override
     public int getMergeCount() {

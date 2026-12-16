@@ -193,7 +193,7 @@ public class GoalStateEventPublisher {
     }
 
     private GoalStateSnapshotDto toSnapshot(GoalView g, String currentId) {
-        List<String> criteria = GoalExplorerService.asStringList(g.getMetadata().get("acceptanceCriteria"));
+        List<String> criteria = GoalExplorerService.asStringList(g.getAcceptanceCriteria());
         Map<Integer, Boolean> passStatus = goalPlannerService.getCriteriaPassStatus(g);
         int met = 0;
         for (int i = 1; i <= criteria.size(); i++) {

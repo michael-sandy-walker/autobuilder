@@ -697,9 +697,7 @@ Data must never be written to disk.
     }
 
     private static boolean isBuildFix(GoalView goal) {
-        if (goal == null || goal.getMetadata() == null) return false;
-        return com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX
-                .equals(goal.getMetadata().get(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY));
+        return com.walpro.autobuilder.run.build.BlockerTypes.isBuildFix(goal);
     }
 
     @SuppressWarnings("unchecked")

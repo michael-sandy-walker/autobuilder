@@ -174,8 +174,8 @@ class DefaultSubgoalScopeGuardTest {
                 .withProjectDiff(diffWithChanges())
                 .withUnmergedEvolutionWork(true);
 
-        List<GoalView> remaining = List.of(mock(GoalEntity.class));
-        List<GoalView> completed = List.of(mock(GoalEntity.class));
+        List<GoalView> remaining = List.of(org.mockito.Mockito.spy(new GoalEntity()));
+        List<GoalView> completed = List.of(org.mockito.Mockito.spy(new GoalEntity()));
         when(goalPlannerService.getRemainingGoals()).thenReturn(remaining);
         when(goalPlannerService.getCompletedGoals()).thenReturn(completed);
 

@@ -58,7 +58,7 @@ class StagedTestFailureHeuristicTest {
         purpose.recordSeed(SEED, "test");
         when(planner.requirements()).thenReturn(purpose);
         when(planner.writtenRequirementLines()).thenAnswer(i -> purpose.writtenLines());
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getDescription()).thenReturn(SEED);
         when(planner.getRootGoal()).thenReturn(root);
         when(planner.specification()).thenReturn(SEED);

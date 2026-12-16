@@ -90,7 +90,7 @@ class PlacementMoveInvalidatesCriteriaReplayTest {
 
     @SuppressWarnings("unchecked")
     private List<String> criteriaOf(String goalId) {
-        return (List<String>) goals.getGoalById(goalId).getMetadata().get("acceptanceCriteria");
+        return (List<String>) com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(goals.getGoalById(goalId)).get("acceptanceCriteria");
     }
 
     @Test

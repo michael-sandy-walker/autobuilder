@@ -3,6 +3,8 @@
 # RecordFirstReplay.java, which prints the record's answer (UnchangedClaims.answer) where it has one.
 # Final tree, not decision time: a later change can contradict a claim true when it was judged (conservative).
 import gzip, json, os, sys, tarfile, hashlib, io
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from goal_definition import stored_metadata
 arch=os.path.expanduser('~/.autobuilder/run-archive'); S=sys.argv[1]
 def tree(root):
     out={}
@@ -36,6 +38,6 @@ for r in sorted(os.listdir(arch)):
     goal=(root.get('description') or '').replace('\t',' ').replace('\n',' ')
     for g in nodes(root):
         st=g.get('status'); desc=(g.get('description') or '').replace('\t',' ').replace('\n',' ')
-        for c in (g.get('metadata') or {}).get('acceptanceCriteria') or []:
+        for c in stored_metadata(g).get('acceptanceCriteria') or []:
             if isinstance(c,str): rows.append('\t'.join([r,st or '',c.replace('\t',' ').replace('\n',' '),goal+' '+desc,','.join(mod),','.join(add),','.join(rem)]))
 open(f'{S}/rows.tsv','w').write('\n'.join(rows)); print(len(rows),'criteria', file=sys.stderr)

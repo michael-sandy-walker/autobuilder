@@ -34,6 +34,58 @@ public record GoalPlanning(
     public GoalPlanning {
         undefinedSymbols = undefinedSymbols == null ? List.of() : List.copyOf(undefinedSymbols);
         criteriaBinding = criteriaBinding == null ? Map.of() : Map.copyOf(criteriaBinding);
+        // A work item that records nothing is no work item, so there is one form for "none".
+        if (WorkItem.EMPTY.equals(workItem)) workItem = null;
+    }
+
+    public GoalPlanning withInputId(String value) {
+        return new GoalPlanning(value, sourceGoalId, earnedBy, rationale, undefinedSymbols, criteriaBinding, workItem,
+                subsumptionReason, letGoWithObjectiveMet);
+    }
+
+    public GoalPlanning withSourceGoalId(String value) {
+        return new GoalPlanning(inputId, value, earnedBy, rationale, undefinedSymbols, criteriaBinding, workItem,
+                subsumptionReason, letGoWithObjectiveMet);
+    }
+
+    public GoalPlanning withEarnedBy(String value) {
+        return new GoalPlanning(inputId, sourceGoalId, value, rationale, undefinedSymbols, criteriaBinding, workItem,
+                subsumptionReason, letGoWithObjectiveMet);
+    }
+
+    public GoalPlanning withRationale(String value) {
+        return new GoalPlanning(inputId, sourceGoalId, earnedBy, value, undefinedSymbols, criteriaBinding, workItem,
+                subsumptionReason, letGoWithObjectiveMet);
+    }
+
+    public GoalPlanning withUndefinedSymbols(List<String> value) {
+        return new GoalPlanning(inputId, sourceGoalId, earnedBy, rationale, value, criteriaBinding, workItem,
+                subsumptionReason, letGoWithObjectiveMet);
+    }
+
+    public GoalPlanning withCriteriaBinding(Map<String, String> value) {
+        return new GoalPlanning(inputId, sourceGoalId, earnedBy, rationale, undefinedSymbols, value, workItem,
+                subsumptionReason, letGoWithObjectiveMet);
+    }
+
+    public GoalPlanning withWorkItem(WorkItem value) {
+        return new GoalPlanning(inputId, sourceGoalId, earnedBy, rationale, undefinedSymbols, criteriaBinding, value,
+                subsumptionReason, letGoWithObjectiveMet);
+    }
+
+    public GoalPlanning withSubsumptionReason(String value) {
+        return new GoalPlanning(inputId, sourceGoalId, earnedBy, rationale, undefinedSymbols, criteriaBinding, workItem,
+                value, letGoWithObjectiveMet);
+    }
+
+    public GoalPlanning withLetGoWithObjectiveMet(boolean value) {
+        return new GoalPlanning(inputId, sourceGoalId, earnedBy, rationale, undefinedSymbols, criteriaBinding, workItem,
+                subsumptionReason, value);
+    }
+
+    /** The work item, or one that records nothing yet -- to add a field to. */
+    public WorkItem workItemOrEmpty() {
+        return workItem != null ? workItem : WorkItem.EMPTY;
     }
 
     /**
@@ -49,6 +101,28 @@ public record GoalPlanning(
                            boolean intentCheck) {
         public WorkItem {
             claimedCriteria = claimedCriteria == null ? List.of() : List.copyOf(claimedCriteria);
+        }
+
+        public static final WorkItem EMPTY = new WorkItem(null, null, List.of(), null, false);
+
+        public WorkItem withOriginatingGate(String value) {
+            return new WorkItem(value, claim, claimedCriteria, blockerType, intentCheck);
+        }
+
+        public WorkItem withClaim(String value) {
+            return new WorkItem(originatingGate, value, claimedCriteria, blockerType, intentCheck);
+        }
+
+        public WorkItem withClaimedCriteria(List<String> value) {
+            return new WorkItem(originatingGate, claim, value, blockerType, intentCheck);
+        }
+
+        public WorkItem withBlockerType(String value) {
+            return new WorkItem(originatingGate, claim, claimedCriteria, value, intentCheck);
+        }
+
+        public WorkItem withIntentCheck(boolean value) {
+            return new WorkItem(originatingGate, claim, claimedCriteria, blockerType, value);
         }
     }
 }

@@ -160,11 +160,9 @@ class GoalAdoptionServiceTest {
     void findEquivalent_rendersAcceptanceCriteria_forSubjectAndCandidates() {
         stubLlm("Match: NONE\nConfidence: 0.9");
         GoalEntity subject = goal("s-1", "Implement loan creation validation returning 404");
-        subject.getMetadata().put("acceptanceCriteria",
-                List.of("POST /loans returns 404 when bookId does not exist"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(subject, "acceptanceCriteria", List.of("POST /loans returns 404 when bookId does not exist"));
         GoalEntity candidate = goal("c-1", "Implement loan creation validation returning 404 for members");
-        candidate.getMetadata().put("acceptanceCriteria",
-                List.of("POST /loans returns 404 when memberId does not exist"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(candidate, "acceptanceCriteria", List.of("POST /loans returns 404 when memberId does not exist"));
 
         service.findEquivalent(subject, List.of(candidate));
 

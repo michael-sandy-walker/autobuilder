@@ -59,7 +59,7 @@ class GoalUnifierTest {
     }
 
     private List<GoalView> broughtBy(String inputId) {
-        return goals.getAllGoals().stream().filter(g -> g.getMetadata() != null && inputId.equals(g.getMetadata().get("inputId")))
+        return goals.getAllGoals().stream().filter(g -> g.getMetadata() != null && inputId.equals(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g).get("inputId")))
                 .filter(g -> !g.getId().equals(intent)).toList();
     }
 
@@ -86,7 +86,7 @@ class GoalUnifierTest {
         GoalView books = goals.getGoalById("books");
         assertThat(broughtBy("input-2")).isEmpty();
         @SuppressWarnings("unchecked")
-        List<Object> criteria = (List<Object>) books.getMetadata().get("acceptanceCriteria");
+        List<Object> criteria = (List<Object>) com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(books).get("acceptanceCriteria");
         assertThat(criteria).contains("GET /books/{id} returns 404 when absent");
         assertThat(goals.getCriteriaPassStatus(books)).containsEntry(criteria.indexOf("GET /books/{id} returns 404 when absent") + 1, true);
     }
@@ -134,7 +134,7 @@ class GoalUnifierTest {
         assertThat(broughtBy("input-2")).singleElement().satisfies(g -> {
             assertThat(g.getParentId()).isEqualTo(intent);
             assertThat(g.getId()).as("a fresh id, never the source project's").isNotEqualTo("src-1");
-            assertThat(g.getMetadata()).extractingByKey("sourceGoalId").isEqualTo("src-1");
+            assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g)).extractingByKey("sourceGoalId").isEqualTo("src-1");
         });
     }
 
@@ -147,7 +147,7 @@ class GoalUnifierTest {
 
         GoalView g = goals.getGoalById(intent);
         @SuppressWarnings("unchecked")
-        List<Object> criteria = (List<Object>) g.getMetadata().get("acceptanceCriteria");
+        List<Object> criteria = (List<Object>) com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g).get("acceptanceCriteria");
         assertThat(criteria).contains("the reader reads lines").doesNotContain("the reader skips blanks");
         assertThat(goals.getCriteriaPassStatus(g)).containsEntry(criteria.indexOf("the reader reads lines") + 1, true);
     }

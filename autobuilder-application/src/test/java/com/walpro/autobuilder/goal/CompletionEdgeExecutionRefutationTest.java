@@ -92,7 +92,7 @@ class CompletionEdgeExecutionRefutationTest {
         root.setStatus(GoalStatus.ACTIVE);
         GoalEntity done = new GoalEntity("D", "Implement the reader", "planner", GoalType.SUBGOAL, "G");
         done.setStatus(GoalStatus.SUBSUMED);
-        done.getMetadata().put("acceptanceCriteria", List.of("The reader class exists"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(done, "acceptanceCriteria", List.of("The reader class exists"));
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
@@ -140,12 +140,12 @@ class CompletionEdgeExecutionRefutationTest {
 
         // Without the stamp a COMPILE_OK observation retires this item, which is how run
         // 2026-08-30_00-06-00 completed with the requirement still unmet.
-        assertThat(item.getMetadata().get(BlockerTypes.ORIGINATING_GATE_KEY))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(item).get(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE))
                 .isEqualTo(BlockerTypes.GATE_CRITERIA);
 
         // The done-when is the EXERCISABLE subset. An obligation no probe can judge would sit here
         // unverifiable and hold the item open for the run's life, which is walling.
-        Object doneWhen = item.getMetadata().get("acceptanceCriteria");
+        Object doneWhen = com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(item).get("acceptanceCriteria");
         assertThat(doneWhen).isInstanceOf(List.class);
         assertThat((List<?>) doneWhen).isNotEmpty();
     }
@@ -183,7 +183,7 @@ class CompletionEdgeExecutionRefutationTest {
         ClosureClaimVerifier abstaining = (goalId, criteria, specText) -> Optional.empty();
 
         GoalPlannerService service = serviceWith(verifier, abstaining);
-        service.getGoalById("D").getMetadata().remove("acceptanceCriteria");
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(service.goalEntity("D"), "acceptanceCriteria", null);
         service.autoCompleteRootIfSatisfied();
 
         verify(verifier).verifyCompletion(any(), any(), any());
@@ -210,7 +210,7 @@ class CompletionEdgeExecutionRefutationTest {
         verify(verifier, org.mockito.Mockito.times(1)).verifyCompletion(any(), any(), any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
 
-        service.goalEntity("D").getMetadata().put("acceptanceCriteria", List.of("The reader class exists", "It reads"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(service.goalEntity("D"), "acceptanceCriteria", List.of("The reader class exists", "It reads"));
         service.autoCompleteRootIfSatisfied();
 
         verify(verifier, org.mockito.Mockito.times(2)).verifyCompletion(any(), any(), any());

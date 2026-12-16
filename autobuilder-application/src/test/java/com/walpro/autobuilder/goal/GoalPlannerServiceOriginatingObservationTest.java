@@ -73,8 +73,8 @@ class GoalPlannerServiceOriginatingObservationTest {
     }
 
     private void stamp(String claim) {
-        leaf.getMetadata().put(BlockerTypes.ORIGINATING_GATE_KEY, BlockerTypes.GATE_BOOT);
-        leaf.getMetadata().put(BlockerTypes.BOOT_CLAIM_KEY, claim);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(leaf, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, BlockerTypes.GATE_BOOT);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(leaf, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.CLAIM, claim);
     }
 
     /** Reproduces or not as told, and records which question it was asked. */
@@ -119,7 +119,7 @@ class GoalPlannerServiceOriginatingObservationTest {
     @Test
     void aCriterionItemHasTheCriteriaItQuotesProbedAgain() {
         stamp(BlockerTypes.CLAIM_CRITERION);
-        leaf.getMetadata().put(BlockerTypes.BOOT_CLAIM_CRITERIA_KEY, List.of(QUOTED));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(leaf, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.CLAIMED_CRITERIA, List.of(QUOTED));
         withVerifier(true);
 
         // The promotion path: the one that injects a repair item for an attributed refusal.
@@ -199,7 +199,7 @@ class GoalPlannerServiceOriginatingObservationTest {
         assertThat(goals.values())
                 .filteredOn(g -> g.getDescription().contains("declares no entry point"))
                 .singleElement()
-                .satisfies(g -> assertThat(g.getMetadata().get(BlockerTypes.BOOT_CLAIM_KEY))
+                .satisfies(g -> assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g).get(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.CLAIM))
                         .isEqualTo(BlockerTypes.CLAIM_ARCHIVE_ENTRY_POINT));
     }
 }

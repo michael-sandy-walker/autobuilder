@@ -1,11 +1,14 @@
 package com.walpro.autobuilder.run.goal;
 
+import com.walpro.autobuilder.kernel.domain.goal.GoalPlanning;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-/** A goal read with another wording, parent and metadata; everything else reads through to the goal. */
-record RevisedGoal(GoalView goal, String description, String parentId, Map<String, ?> metadata) implements GoalView {
+/** A goal read with another definition (wording, parent, criteria, origin, planning); the rest reads through. */
+record RevisedGoal(GoalView goal, String description, String parentId, List<String> acceptanceCriteria,
+                   SubgoalOrigin origin, GoalPlanning planning) implements GoalView {
     @Override public String getId() { return goal.getId(); }
     @Override public String getDescription() { return description; }
     @Override public String getRole() { return goal.getRole(); }
@@ -17,7 +20,10 @@ record RevisedGoal(GoalView goal, String description, String parentId, Map<Strin
     @Override public Instant getGivenUp() { return goal.getGivenUp(); }
     @Override public String getResolution() { return goal.getResolution(); }
     @Override public GoalKind getKind() { return goal.getKind(); }
-    @Override public Map<String, ?> getMetadata() { return metadata; }
+    @Override public Map<String, ?> getMetadata() { return goal.getMetadata(); }
+    @Override public List<String> getAcceptanceCriteria() { return acceptanceCriteria; }
+    @Override public SubgoalOrigin getOrigin() { return origin; }
+    @Override public GoalPlanning getPlanning() { return planning; }
     @Override public List<? extends GoalView> getSubGoals() { return goal.getSubGoals(); }
     @Override public int getMergeCount() { return goal.getMergeCount(); }
 }

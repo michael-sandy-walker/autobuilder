@@ -352,9 +352,10 @@ public class Neo4jGoalGraphService implements GoalGraphService {
         map.put("resolution", g.getResolution());
 
         try {
+            // The graph keeps a goal's definition with its working state, under the keys it was stored under before
+            // 2026-12-16; a goal loaded from here takes them back into its typed fields.
             map.put("metadata", objectMapper.writeValueAsString(
-                    g.getMetadata() != null ? g.getMetadata() : Map.of()
-            ));
+                    com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g)));
         } catch (JsonProcessingException e) {
             log.warn("Failed to serialize metadata for goal {}: {}", g.getId(), e.getMessage());
             map.put("metadata", "{}");

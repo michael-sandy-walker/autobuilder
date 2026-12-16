@@ -78,11 +78,11 @@ class GoalPlannerServiceTest {
         service.addSubGoal("bf", "[BUILD_FIX] Resolve missing symbol Foo referenced by Bar", false, "root");
         service.addSubGoal("plain", "Implement the Foo feature", false, "root");
 
-        assertThat(service.goalEntity("bf").getMetadata())
-                .containsEntry(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY,
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.goalEntity("bf")))
+                .containsEntry(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE,
                         com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX);
-        assertThat(service.getGoalById("plain").getMetadata())
-                .doesNotContainKey(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY);
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.getGoalById("plain")))
+                .doesNotContainKey(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE);
     }
 
     @Test
@@ -115,7 +115,7 @@ class GoalPlannerServiceTest {
                 "* (subgoal is structural — no observable output criterion)",
                 "POST /foo returns HTTP 201 with the stored entity"));
 
-        assertThat(service.getGoalById("s").getMetadata().get("acceptanceCriteria"))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.getGoalById("s")).get("acceptanceCriteria"))
                 .isEqualTo(List.of("POST /foo returns HTTP 201 with the stored entity"));
     }
 
@@ -189,8 +189,7 @@ class GoalPlannerServiceTest {
         service.resetInitialGoal("root", "Main Goal");
         service.addSubGoal(id, description, false, "root");
         GoalEntity g = service.goalEntity(id);
-        g.getMetadata().put(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                com.walpro.autobuilder.run.build.BlockerTypes.GATE_TEST);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, com.walpro.autobuilder.run.build.BlockerTypes.GATE_TEST);
         g.setStatus(GoalStatus.GIVEN_UP);
         GoalSimilarityService similarity = mock(GoalSimilarityService.class);
         when(similarity.countGivenUpMatches(anyString())).thenReturn(1L);
@@ -243,12 +242,11 @@ class GoalPlannerServiceTest {
         service.resetInitialGoal("root", "Main Goal");
         service.addSubGoal("suite", "[BUILD_FIX] Make the project's own test suite pass", false, "root");
         GoalEntity g = service.goalEntity("suite");
-        g.getMetadata().put("acceptanceCriteria", List.of("The project's own automated test suite passes"));
-        g.getMetadata().put("criteriaBinding", java.util.Map.of("1", "AUTHORED"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "acceptanceCriteria", List.of("The project's own automated test suite passes"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "criteriaBinding", java.util.Map.of("1", "AUTHORED"));
         assertThat(service.countUnmetCriteria("suite")).as("an ordinary authored criterion earns nothing").isZero();
 
-        g.getMetadata().put(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                com.walpro.autobuilder.run.build.BlockerTypes.GATE_TEST);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, com.walpro.autobuilder.run.build.BlockerTypes.GATE_TEST);
 
         assertThat(service.countUnmetCriteria("suite")).isEqualTo(1);
     }
@@ -281,7 +279,7 @@ class GoalPlannerServiceTest {
                 "Fix compile error in src/main/java/Foo.java: symbol: class Bar",
                 "POST /loans returns HTTP 201 with the created loan"));
 
-        assertThat(service.getGoalById("s").getMetadata().get("acceptanceCriteria"))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.getGoalById("s")).get("acceptanceCriteria"))
                 .isEqualTo(List.of("POST /loans returns HTTP 201 with the created loan"));
     }
 
@@ -477,7 +475,7 @@ class GoalPlannerServiceTest {
         service.setAcceptanceCriteria("s", List.of(
                 RequirementPhrasingNormalizer.STRUCTURAL_CRITERION_PLACEHOLDER));
 
-        assertThat(service.getGoalById("s").getMetadata()).doesNotContainKey("acceptanceCriteria");
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.getGoalById("s"))).doesNotContainKey("acceptanceCriteria");
     }
 
     @Test
@@ -516,7 +514,7 @@ class GoalPlannerServiceTest {
         assertThat(residue.getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(residue.getRole()).isEqualTo(GoalPlannerService.VERIFICATION_RESIDUE_ROLE);
         assertThat(residue.getParentId()).isEqualTo("root");
-        assertThat(residue.getMetadata().get("acceptanceCriteria"))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(residue).get("acceptanceCriteria"))
                 .isEqualTo(List.of("404 when book or member missing"));
         assertThat(service.getCurrentSubGoal().getId()).isEqualTo(residueId.get());
     }
@@ -565,11 +563,11 @@ class GoalPlannerServiceTest {
         assertThat(first.getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(first.getRole()).isEqualTo(GoalPlannerService.DIVIDED_CRITERION_ROLE);
         assertThat(first.getParentId()).isEqualTo("root");
-        assertThat(first.getMetadata().get("acceptanceCriteria"))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(first).get("acceptanceCriteria"))
                 .isEqualTo(List.of("404 when book or member missing"));
         for (String id : childIds) {
-            assertThat(service.goalEntity(id).getMetadata())
-                    .containsEntry(GoalPlannerService.SUBGOAL_ORIGIN_KEY, GoalPlannerService.SUBGOAL_ORIGIN_REQUIRED);
+            assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.goalEntity(id)))
+                    .containsEntry(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGIN, "required");
         }
         assertThat(service.getCurrentSubGoal().getId()).isEqualTo(childIds.get(0));
     }
@@ -2461,10 +2459,10 @@ class GoalPlannerServiceTest {
         service.transitionGoal("covered", GoalStatus.SUBSUMED, "build cleared",
                 SubsumptionReason.COVERED);
 
-        assertThat(service.goalEntity("replaced").getMetadata())
-                .containsEntry(SubsumptionReason.METADATA_KEY, "REPLACED");
-        assertThat(service.goalEntity("covered").getMetadata())
-                .containsEntry(SubsumptionReason.METADATA_KEY, "COVERED");
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.goalEntity("replaced")))
+                .containsEntry(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.SUBSUMPTION_REASON, "REPLACED");
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.goalEntity("covered")))
+                .containsEntry(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.SUBSUMPTION_REASON, "COVERED");
     }
 
     @Test
@@ -2474,8 +2472,8 @@ class GoalPlannerServiceTest {
 
         service.transitionGoal("sub", GoalStatus.SUBSUMED, "no structured reason");
 
-        assertThat(service.getGoalById("sub").getMetadata())
-                .doesNotContainKey(SubsumptionReason.METADATA_KEY);
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.getGoalById("sub")))
+                .doesNotContainKey(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.SUBSUMPTION_REASON);
     }
 
     // -----------------------------------------------------------------------------------

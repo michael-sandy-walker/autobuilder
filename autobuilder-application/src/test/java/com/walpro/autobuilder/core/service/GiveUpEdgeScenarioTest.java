@@ -72,9 +72,9 @@ class GiveUpEdgeScenarioTest {
         // closure absorption would swallow their failures and the root could falsely complete.
         assertThat(children).allSatisfy(c -> {
             assertThat(c.getStatus()).isEqualTo(GoalStatus.ACTIVE);
-            assertThat(c.getMetadata().get(GoalPlannerService.SUBGOAL_ORIGIN_KEY))
-                    .isEqualTo(GoalPlannerService.SUBGOAL_ORIGIN_REQUIRED);
-            assertThat(c.getMetadata().get("acceptanceCriteria"))
+            assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(c).get(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGIN))
+                    .isEqualTo("required");
+            assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(c).get("acceptanceCriteria"))
                     .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
                     .hasSize(1);
         });
@@ -175,7 +175,7 @@ class GiveUpEdgeScenarioTest {
         // The residue names the original in its description; the unmet criteria travel as its
         // declared acceptance criteria — exactly the ✗ one, none of the banked ✓ ones.
         assertThat(residues.get(0).getDescription()).contains(DESCRIPTION);
-        assertThat(residues.get(0).getMetadata().get("acceptanceCriteria"))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(residues.get(0)).get("acceptanceCriteria"))
                 .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST)
                 .containsExactly(CRITERIA.get(2));
     }

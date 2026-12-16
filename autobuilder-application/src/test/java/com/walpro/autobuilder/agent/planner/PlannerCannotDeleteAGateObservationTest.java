@@ -90,7 +90,7 @@ class PlannerCannotDeleteAGateObservationTest {
     @DisplayName("the planner cannot delete the goal an import the operator kept landed")
     void anImportsGoalSurvivesReplanning() {
         GoalEntity imported = goal("g-input", null, "Capabilities taken from firestarter, as chosen: ...");
-        imported.getMetadata().put("inputId", "input-1");
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(imported, "inputId", "input-1");
 
         planProposing(imported, "Implement Ledger class in package org.cashbook.ledger");
 
@@ -111,14 +111,11 @@ class PlannerCannotDeleteAGateObservationTest {
 
     /** A remaining subgoal, optionally carrying the gate that raised it. */
     private static GoalEntity goal(String id, String originatingGate, String description) {
-        GoalEntity g = mock(GoalEntity.class);
-        Map<String, Object> metadata = new HashMap<>();
-        if (originatingGate != null) metadata.put(BlockerTypes.ORIGINATING_GATE_KEY, originatingGate);
-        lenient().when(g.getId()).thenReturn(id);
-        lenient().when(g.getDescription()).thenReturn(description);
-        lenient().when(g.getStatus()).thenReturn(GoalStatus.ACTIVE);
-        lenient().when(g.getMetadata()).thenReturn(metadata);
-        lenient().when(g.getMergeCount()).thenReturn(0);
+        GoalEntity g = new GoalEntity(id, description, "planner", com.walpro.autobuilder.run.goal.GoalType.SUBGOAL, "root");
+        if (originatingGate != null) {
+            com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g,
+                    com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, originatingGate);
+        }
         return g;
     }
 
@@ -152,7 +149,7 @@ class PlannerCannotDeleteAGateObservationTest {
         lenient().when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
         lenient().when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         lenient().when(root.getId()).thenReturn("root-1");
         lenient().when(root.getDescription()).thenReturn("root desc");
         lenient().when(goalPlannerService.getRootGoal()).thenReturn(root);

@@ -62,7 +62,7 @@ class GoalStateEventPublisherTest {
         GoalEntity root = goal("root", "Main", GoalStatus.ACTIVE, GoalType.GOAL, null);
         GoalEntity sub = goal("sub", "Add endpoint", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
         sub.getMetadata().put("mergeCount", 2);
-        sub.getMetadata().put("acceptanceCriteria", List.of("c1", "c2"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(sub, "acceptanceCriteria", List.of("c1", "c2"));
         Map<String, Boolean> pass = new LinkedHashMap<>();
         pass.put("1", true);
         sub.getMetadata().put("criteriaPassStatus", pass);

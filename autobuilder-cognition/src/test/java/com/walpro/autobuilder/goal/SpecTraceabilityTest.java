@@ -23,7 +23,7 @@ class SpecTraceabilityTest {
 
     private static GoalEntity subgoal(String description, List<String> criteria) {
         GoalEntity g = new GoalEntity("s1", description, "planner", GoalType.SUBGOAL, "root");
-        if (criteria != null) g.getMetadata().put("acceptanceCriteria", criteria);
+        if (criteria != null) com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "acceptanceCriteria", criteria);
         return g;
     }
 

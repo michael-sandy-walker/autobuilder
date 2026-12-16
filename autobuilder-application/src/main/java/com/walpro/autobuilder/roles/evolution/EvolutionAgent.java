@@ -406,9 +406,8 @@ public class EvolutionAgent implements ExecutionAgent {
     private boolean isActiveBuildFixSubgoal(String subGoalId) {
         if (subGoalId == null) return false;
         GoalView g = goalPlannerService.getGoalById(subGoalId);
-        if (g == null || g.getMetadata() == null) return false;
-        if (g.getStatus() != GoalStatus.ACTIVE) return false;
-        return BlockerTypes.BUILD_FIX.equals(g.getMetadata().get(BlockerTypes.METADATA_KEY));
+        if (g == null || g.getStatus() != GoalStatus.ACTIVE) return false;
+        return BlockerTypes.isBuildFix(g);
     }
 
     /**

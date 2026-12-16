@@ -96,7 +96,7 @@ class GoalExplorerServiceTest {
         GoalEntity a = goal("a", "Step A", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
         GoalEntity b = goal("b", "Step B", GoalStatus.COMPLETED, GoalType.SUBGOAL, "root");
 
-        a.getMetadata().put("acceptanceCriteria", List.of("crit-1", "crit-2"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(a, "acceptanceCriteria", List.of("crit-1", "crit-2"));
         a.getMetadata().put("mergeCount", 3);
         Map<String, Boolean> aPass = new LinkedHashMap<>();
         aPass.put("1", true);
@@ -150,7 +150,7 @@ class GoalExplorerServiceTest {
     @Test
     void getGoalDetail_mergesGraphProgressWithMetadata() {
         GoalEntity g = goal("sub-1", "Add endpoint", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
-        g.getMetadata().put("acceptanceCriteria", List.of("Endpoint returns 200", "Endpoint documented"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "acceptanceCriteria", List.of("Endpoint returns 200", "Endpoint documented"));
         g.getMetadata().put("mergedFiles", List.of("FooController.java"));
         Map<String, Boolean> pass = new LinkedHashMap<>();
         pass.put("1", true);
@@ -159,7 +159,7 @@ class GoalExplorerServiceTest {
         Map<String, Integer> streak = new LinkedHashMap<>();
         streak.put("2", 3);
         g.getMetadata().put("criteriaFailStreak", streak);
-        g.getMetadata().put("planRationale", "break down endpoint work");
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "planRationale", "break down endpoint work");
 
         GoalEntity parent = goal("root", "Main", GoalStatus.ACTIVE, GoalType.GOAL, null);
         when(planner.getGoalById("sub-1")).thenReturn(g);
@@ -201,7 +201,7 @@ class GoalExplorerServiceTest {
     void getGoalDetail_falsBackGracefullyWhenSnapshotUnavailable() {
         service.setSnapshotService(null);
         GoalEntity g = goal("sub-1", "x", GoalStatus.ACTIVE, GoalType.SUBGOAL, null);
-        g.getMetadata().put("acceptanceCriteria", List.of("c1"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "acceptanceCriteria", List.of("c1"));
         when(planner.getGoalById("sub-1")).thenReturn(g);
         when(planner.peekCurrentSubGoal()).thenReturn(null);
         when(planner.getCriteriaPassStatus(g)).thenReturn(Map.of(1, false));
@@ -222,10 +222,10 @@ class GoalExplorerServiceTest {
         GoalEntity b = goal("b", "Harden API", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
         GoalEntity c = goal("c", "Unrelated work", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
 
-        a.getMetadata().put("acceptanceCriteria", List.of("JWT token validated on each request"));
-        b.getMetadata().put("acceptanceCriteria", List.of("Each API call validates a JWT token",
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(a, "acceptanceCriteria", List.of("JWT token validated on each request"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(b, "acceptanceCriteria", List.of("Each API call validates a JWT token",
                                                           "Rate-limit exceeded returns 429"));
-        c.getMetadata().put("acceptanceCriteria", List.of("Analytics dashboard renders"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(c, "acceptanceCriteria", List.of("Analytics dashboard renders"));
 
         when(planner.getGoalById("a")).thenReturn(a);
         when(planner.getAllGoals()).thenReturn(List.of(a, b, c));
@@ -280,7 +280,7 @@ class GoalExplorerServiceTest {
     @Test
     void markCriterionMet_banksStatusAndClearsStreak() {
         GoalEntity g = goal("sub", "x", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
-        g.getMetadata().put("acceptanceCriteria", List.of("c1", "c2"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "acceptanceCriteria", List.of("c1", "c2"));
         Map<Integer, Boolean> existingPass = new LinkedHashMap<>();
         existingPass.put(1, false);
         existingPass.put(2, false);
@@ -309,7 +309,7 @@ class GoalExplorerServiceTest {
     @Test
     void markCriterionMet_rejectsOutOfRangeIndex() {
         GoalEntity g = goal("sub", "x", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
-        g.getMetadata().put("acceptanceCriteria", List.of("only-crit"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "acceptanceCriteria", List.of("only-crit"));
         when(planner.getGoalById("sub")).thenReturn(g);
         when(planner.getCriteriaPassStatus(g)).thenReturn(Map.of());
         when(planner.getCriteriaFailStreak(g)).thenReturn(Map.of());
@@ -487,7 +487,7 @@ class GoalExplorerServiceTest {
     @Test
     void writeActions_broadcastTreeChangedWhenPublisherWired() {
         GoalEntity g = goal("sub", "x", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
-        g.getMetadata().put("acceptanceCriteria", List.of("c1"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "acceptanceCriteria", List.of("c1"));
         when(planner.getGoalById("sub")).thenReturn(g);
         when(planner.getCriteriaPassStatus(g)).thenReturn(new LinkedHashMap<>());
         when(planner.getCriteriaFailStreak(g)).thenReturn(new LinkedHashMap<>());

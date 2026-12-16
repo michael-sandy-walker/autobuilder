@@ -522,7 +522,7 @@ class ProjectKernelTest {
 
         var parser = restarted.getGoalById("parser");
         assertThat(parser.getDescription()).isEqualTo("Parse ledger entries and their dates");
-        assertThat(parser.getMetadata().get("acceptanceCriteria")).isEqualTo(List.of("Entries are parsed", "Dates are parsed"));
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(parser).get("acceptanceCriteria")).isEqualTo(List.of("Entries are parsed", "Dates are parsed"));
         var committed = commands.committedGoal("parser", restarted.getAllGoals()).orElseThrow();
         assertThat(committed.description()).isEqualTo("Parse ledger entries and their dates");
         assertThat(committed.criteria()).containsExactly("Entries are parsed", "Dates are parsed");
@@ -542,7 +542,7 @@ class ProjectKernelTest {
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         var staleView = Files.readString(project.resolve("meta/GoalStack.json"));
 
-        planner.setGoalMetadataString("parser", com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY, "boot-gate");
+        planner.updateWorkItem("parser", item -> item.withOriginatingGate("boot-gate"));
         planner.setPlanRationale("root", "parse before reporting");
         Files.writeString(project.resolve("meta/GoalStack.json"), staleView);
 
@@ -553,13 +553,13 @@ class ProjectKernelTest {
                 .isEqualTo("parse before reporting");
 
         var restarted = planner(files, commands);
-        assertThat(restarted.getGoalById("parser").getMetadata())
-                .doesNotContainKey(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY);
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(restarted.getGoalById("parser")))
+                .doesNotContainKey(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE);
         restarted.importGoalsTheJournalLacks();
         restarted.recoverJournalGoals();
-        assertThat(restarted.getGoalById("parser").getMetadata())
-                .extractingByKey(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY).isEqualTo("boot-gate");
-        assertThat(restarted.getGoalById("root").getMetadata())
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(restarted.getGoalById("parser")))
+                .extractingByKey(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE).isEqualTo("boot-gate");
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(restarted.getGoalById("root")))
                 .extractingByKey("planRationale").isEqualTo("parse before reporting");
     }
 
@@ -585,7 +585,7 @@ class ProjectKernelTest {
         assertThat(commands.committedGoal("parser", planner.getAllGoals()).orElseThrow().planning())
                 .isEqualTo(com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.NONE);
         var restarted = planner(files, commands);
-        GoalEntities.goal(restarted, "parser").getMetadata().put("inputId", "input-1");
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(GoalEntities.goal(restarted, "parser"), "inputId", "input-1");
         restarted.importGoalsTheJournalLacks();
         assertThat(commands.committedGoal("parser", restarted.getAllGoals()).orElseThrow().planning().inputId())
                 .isEqualTo("input-1");
@@ -773,10 +773,8 @@ class ProjectKernelTest {
         planner.resetInitialGoal("root", "Serve the library");
         planner.addSubGoal("gate", defect, true, "root");
         planner.addSubGoal("later", "Report the loans", false, "root");
-        planner.setGoalMetadataString("gate", com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY,
-                com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT);
-        planner.setGoalMetadataString("gate", com.walpro.autobuilder.run.build.BlockerTypes.BOOT_CLAIM_KEY,
-                com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_SERVES);
+        planner.updateWorkItem("gate", item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT)
+                .withClaim(com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_SERVES));
         kernel.open("root", "Serve the library", planner.getAllGoals());
 
         // The launch abstained: nothing was seen, so the model's check of the wording decides, and it refuses.
@@ -941,7 +939,7 @@ class ProjectKernelTest {
                 .hasMessageContaining("refused the changed definition");
 
         var debits = planner.getGoalById("debits");
-        assertThat(debits.getMetadata().get("acceptanceCriteria")).isEqualTo(List.of("Records a debit"));
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(debits).get("acceptanceCriteria")).isEqualTo(List.of("Records a debit"));
         assertThat(debits.getDescription()).isEqualTo("Record debits");
         assertThat(Files.readString(project.resolve("meta/GoalStack.json"))).doesNotContain("Records a credit");
     }

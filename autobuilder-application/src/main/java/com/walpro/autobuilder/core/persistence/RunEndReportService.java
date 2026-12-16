@@ -200,7 +200,7 @@ public class RunEndReportService {
 
     @SuppressWarnings("unchecked")
     private static List<String> criteriaOf(GoalView g) {
-        Object raw = g.getMetadata() != null ? g.getMetadata().get("acceptanceCriteria") : null;
+        Object raw = g.getAcceptanceCriteria();
         return raw instanceof List<?> l ? (List<String>) l : List.of();
     }
 

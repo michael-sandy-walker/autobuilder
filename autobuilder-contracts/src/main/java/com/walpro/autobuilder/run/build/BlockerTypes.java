@@ -5,7 +5,7 @@ package com.walpro.autobuilder.run.build;
  * by agents rather than proposed by the LLM planner.
  */
 public final class BlockerTypes {
-    public static final String METADATA_KEY = "blockerType";
+    /** A goal's work item records this blocker type when it fixes the build ({@code GoalPlanning.WorkItem}). */
     public static final String BUILD_FIX = "BUILD_FIX";
 
     /** Description prefix the planner prompt mandates for build-fix subgoals; creation-time
@@ -27,12 +27,11 @@ public final class BlockerTypes {
     public static final String BUILD_FIX_TOOL_ERROR_PREFIX = "Fix build error";
 
     /**
-     * T4-CC: goal-metadata key naming the deterministic completion-edge check whose failure
-     * created a blocker work item. A mutation on such a work item is accepted by re-running
+     * T4-CC: the deterministic completion-edge checks a work item records as its originating gate
+     * ({@code GoalPlanning.WorkItem.originatingGate}) when their failure created it. A mutation on such a work item is accepted by re-running
      * that check against the staged candidate — the check's result takes precedence over the
      * LLM assessment (which falsely rejected the correct packaging fix on 2026-07-16).
      */
-    public static final String ORIGINATING_GATE_KEY = "originatingGate";
     public static final String GATE_PACKAGE = "package-gate";
     public static final String GATE_BOOT = "boot-gate";
     public static final String GATE_TEST = "test-gate";
@@ -52,19 +51,17 @@ public final class BlockerTypes {
     public static final String GATE_CRITERIA = "criteria-gate";
 
     /**
-     * T4-DW: goal-metadata key naming WHICH CLAIM a boot-gate work item makes, so the observation
-     * that retires it can be the one that actually attests to it.
+     * T4-DW: the claims a boot-gate work item can make ({@code GoalPlanning.WorkItem.claim}), so the
+     * observation that retires it can be the one that actually attests to it.
      *
      * <p>The gate stamp alone says who raised an item, which is enough to stop the wrong
-     * observation retiring it ({@link #ORIGINATING_GATE_KEY}) and not enough to let the right one
+     * observation retiring it (the originating gate) and not enough to let the right one
      * do it: this gate raises three different claims and answers them with one
      * {@code Optional.empty()}, which also means "abstained". An item saying the sources declare
      * no entry point, one saying the packaged artifact does not serve what the specification
      * names, and one quoting a contradicted acceptance criterion need three different pieces of
      * evidence, and a gate run that judged none of them must retire none of them.
      */
-    public static final String BOOT_CLAIM_KEY = "bootClaim";
-
     /** The sources declare no runnable entry point (T4-CZ / T4-CV). Retired by the same scan. */
     public static final String CLAIM_ENTRY_POINT = "entry-point";
 
@@ -92,8 +89,6 @@ public final class BlockerTypes {
      */
     public static final String CLAIM_ARCHIVE_ENTRY_POINT = "archive-entry-point";
 
-    /** Metadata key holding the criteria a {@link #CLAIM_CRITERION} item was raised from. */
-    public static final String BOOT_CLAIM_CRITERIA_KEY = "bootClaimCriteria";
 
     /**
      * T2-ES: a work item raised because one deterministic heuristic reported the SAME structural
@@ -125,14 +120,31 @@ public final class BlockerTypes {
      * <p>The distinction decides who may retire it. See the planner's prune loop: a plan can be
      * rewritten, but a failure that was observed cannot be un-observed by rewriting one.
      */
-    public static boolean isFromGate(java.util.Map<String, ?> metadata) {
-        if (metadata == null) return false;
-        Object gate = metadata.get(ORIGINATING_GATE_KEY);
-        return gate != null && !String.valueOf(gate).isBlank();
+    public static boolean isFromGate(com.walpro.autobuilder.run.goal.GoalView goal) {
+        String gate = originatingGate(goal);
+        return gate != null && !gate.isBlank();
     }
 
-    public static boolean isFromCriteriaGate(java.util.Map<String, Object> metadata) {
-        return metadata != null && GATE_CRITERIA.equals(metadata.get(ORIGINATING_GATE_KEY));
+    public static boolean isFromCriteriaGate(com.walpro.autobuilder.run.goal.GoalView goal) {
+        return GATE_CRITERIA.equals(originatingGate(goal));
+    }
+
+    /** The check that raised the goal as work, or null. */
+    public static String originatingGate(com.walpro.autobuilder.run.goal.GoalView goal) {
+        var item = goal == null ? null : goal.getPlanning().workItem();
+        return item == null ? null : item.originatingGate();
+    }
+
+    /** The claim a boot-gate work item makes, or null. */
+    public static String claim(com.walpro.autobuilder.run.goal.GoalView goal) {
+        var item = goal == null ? null : goal.getPlanning().workItem();
+        return item == null ? null : item.claim();
+    }
+
+    /** True when the goal is a build-fix work item. */
+    public static boolean isBuildFix(com.walpro.autobuilder.run.goal.GoalView goal) {
+        var item = goal == null ? null : goal.getPlanning().workItem();
+        return item != null && BUILD_FIX.equals(item.blockerType());
     }
 
     /**

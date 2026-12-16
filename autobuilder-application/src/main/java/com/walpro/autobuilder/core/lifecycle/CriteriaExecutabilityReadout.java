@@ -156,7 +156,7 @@ public final class CriteriaExecutabilityReadout {
 
     private static List<String> criteriaOf(GoalView goal) {
         if (goal == null || goal.getMetadata() == null) return List.of();
-        Object raw = goal.getMetadata().get("acceptanceCriteria");
+        Object raw = goal.getAcceptanceCriteria();
         if (!(raw instanceof List<?> list)) return List.of();
         List<String> out = new java.util.ArrayList<>();
         for (Object o : list) {

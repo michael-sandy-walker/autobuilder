@@ -60,7 +60,7 @@ class PlannerAgentTest {
 
     /** T2-EU: builds a goal whose only interesting properties are status and description. */
     private static GoalEntity goalWith(GoalStatus status, String description) {
-        GoalEntity g = mock(GoalEntity.class);
+        GoalEntity g = org.mockito.Mockito.spy(new GoalEntity());
         lenient().when(g.getStatus()).thenReturn(status);
         lenient().when(g.getDescription()).thenReturn(description);
         lenient().when(g.getMergeCount()).thenReturn(0);
@@ -96,7 +96,7 @@ class PlannerAgentTest {
         when(goalPlannerService.getAllGoals()).thenReturn(allGoals);
         lenient().when(similarityService.isDuplicate(anyString(), anyList())).thenReturn(false);
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         lenient().when(root.getId()).thenReturn("root-1");
         lenient().when(root.getDescription()).thenReturn("root desc");
         lenient().when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -183,7 +183,7 @@ class PlannerAgentTest {
         lenient().when(goalPlannerService.getAllGoals()).thenReturn(List.of(done));
         lenient().when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(done));
         lenient().when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         lenient().when(root.getId()).thenReturn("root-1");
         lenient().when(root.getDescription()).thenReturn("root desc");
         lenient().when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -257,7 +257,7 @@ class PlannerAgentTest {
         when(similarityService.isDuplicate(eq("Duplicate goal"), anyList())).thenReturn(true);
 
         // refreshGoalState: keep it simple
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("root desc");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -309,12 +309,12 @@ class PlannerAgentTest {
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
         when(similarityService.isDuplicate(anyString(), anyList())).thenReturn(false);
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn("root-1");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
         { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
 
-        GoalEntity current = mock(GoalEntity.class);
+        GoalEntity current = org.mockito.Mockito.spy(new GoalEntity());
         when(current.getId()).thenReturn("sub-1");
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(current);
 
@@ -367,8 +367,8 @@ class PlannerAgentTest {
         when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
 
         GoalEntity now = new GoalEntity("now", "the build-fix subgoal", null, null, "root-1");
-        now.getMetadata().put("acceptanceCriteria", List.of("Create X.java", "Create Y.java", "it compiles"));
-        now.getMetadata().put("criteriaBinding", Map.of("1", "AUTHORED", "2", "AUTHORED", "3", "AUTHORED"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(now, "acceptanceCriteria", List.of("Create X.java", "Create Y.java", "it compiles"));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(now, "criteriaBinding", Map.of("1", "AUTHORED", "2", "AUTHORED", "3", "AUTHORED"));
         when(goalPlannerService.getRootGoal()).thenReturn(null);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(now);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
@@ -519,7 +519,7 @@ class PlannerAgentTest {
         // PLANNING_THROTTLED must not block it — the throttle signal is stale at the point
         // planInto() is called (set at cycle start, before completions are applied).
         String parentId = "goal-parent";
-        GoalEntity parent = mock(GoalEntity.class);
+        GoalEntity parent = org.mockito.Mockito.spy(new GoalEntity());
         when(parent.getId()).thenReturn(parentId);
         when(parent.getDescription()).thenReturn("Parent");
 
@@ -527,7 +527,7 @@ class PlannerAgentTest {
         when(goalPlannerService.ensureAttemptIdsFor(parentId))
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent"));
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -556,7 +556,7 @@ class PlannerAgentTest {
     @Test
     void planInto_withNullCtx_buildsPlanningContextWithAttemptIdsAndDescriptions() {
         String parentId = "goal-parent";
-        GoalEntity parent = mock(GoalEntity.class);
+        GoalEntity parent = org.mockito.Mockito.spy(new GoalEntity());
         when(parent.getId()).thenReturn(parentId);
         when(parent.getDescription()).thenReturn("Parent desc");
         when(goalPlannerService.getGoalById(parentId)).thenReturn(parent);
@@ -564,7 +564,7 @@ class PlannerAgentTest {
         when(goalPlannerService.ensureAttemptIdsFor(parentId))
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent"));
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root desc");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -595,7 +595,7 @@ class PlannerAgentTest {
     void planInto_injectsNestedSubGoalsUnderParent_skipsDuplicates_andUsesSanitizedList() {
         String parentId = "goal-parent";
 
-        GoalEntity parent = mock(GoalEntity.class);
+        GoalEntity parent = org.mockito.Mockito.spy(new GoalEntity());
         when(parent.getId()).thenReturn(parentId);
         when(parent.getDescription()).thenReturn("Parent description");
         when(goalPlannerService.getGoalById(parentId)).thenReturn(parent);
@@ -603,7 +603,7 @@ class PlannerAgentTest {
         when(goalPlannerService.ensureAttemptIdsFor(parentId))
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent"));
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn("root-goal");
         when(root.getDescription()).thenReturn("Root goal");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -646,7 +646,7 @@ class PlannerAgentTest {
     @Test
     void planInto_withNonNullCtx_overwritesPlanningScopeFields() {
         String parentId = "goal-parent";
-        GoalEntity parent = mock(GoalEntity.class);
+        GoalEntity parent = org.mockito.Mockito.spy(new GoalEntity());
         when(parent.getId()).thenReturn(parentId);
         when(parent.getDescription()).thenReturn("Parent desc");
         when(goalPlannerService.getGoalById(parentId)).thenReturn(parent);
@@ -654,7 +654,7 @@ class PlannerAgentTest {
         when(goalPlannerService.ensureAttemptIdsFor(parentId))
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent"));
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root desc");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -701,7 +701,7 @@ class PlannerAgentTest {
         when(plannerHost.plan(any())).thenReturn(outcome);
 
         // refreshGoalState would change descriptions if root/current exist
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("root-desc-refreshed");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -723,7 +723,7 @@ class PlannerAgentTest {
     @Test
     void planInto_preservesSignalsFromCtxWhileOverwritingScopeFields() {
         String parentId = "goal-parent";
-        GoalEntity parent = mock(GoalEntity.class);
+        GoalEntity parent = org.mockito.Mockito.spy(new GoalEntity());
         when(parent.getId()).thenReturn(parentId);
         when(parent.getDescription()).thenReturn("Parent desc");
         when(goalPlannerService.getGoalById(parentId)).thenReturn(parent);
@@ -731,7 +731,7 @@ class PlannerAgentTest {
         when(goalPlannerService.ensureAttemptIdsFor(parentId))
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent"));
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root desc");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -764,7 +764,7 @@ class PlannerAgentTest {
         String currentSubId = "sub-current";
         String bestMatchId = "sub-best";
 
-        GoalEntity bestMatch = mock(GoalEntity.class);
+        GoalEntity bestMatch = org.mockito.Mockito.spy(new GoalEntity());
         when(bestMatch.getId()).thenReturn(bestMatchId);
         when(bestMatch.getDescription()).thenReturn("Best match description");
 
@@ -852,7 +852,7 @@ class PlannerAgentTest {
 
     @Test
     void execute_whenOutcomeHasGoalsToRemove_marksMatchingGoalsGivenUp() {
-        GoalEntity toRemove = mock(GoalEntity.class);
+        GoalEntity toRemove = org.mockito.Mockito.spy(new GoalEntity());
         when(toRemove.getId()).thenReturn("sub-obsolete");
         when(toRemove.getDescription()).thenReturn("Obsolete goal");
 
@@ -861,7 +861,7 @@ class PlannerAgentTest {
         when(plannerHost.plan(any())).thenReturn(outcome);
 
         // First call: before removal; second call: after marking given up the current is no longer given up
-        GoalEntity currentAfterRemoval = mock(GoalEntity.class);
+        GoalEntity currentAfterRemoval = org.mockito.Mockito.spy(new GoalEntity());
         when(currentAfterRemoval.getStatus()).thenReturn(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(currentAfterRemoval);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(toRemove));
@@ -880,14 +880,14 @@ class PlannerAgentTest {
 
     @Test
     void execute_whenGoalToRemoveIsId_marksMatchingGoalGivenUpById() {
-        GoalEntity toRemove = mock(GoalEntity.class);
+        GoalEntity toRemove = org.mockito.Mockito.spy(new GoalEntity());
         when(toRemove.getId()).thenReturn("goal-abc-123");
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of("goal-abc-123")); // ID, not description
         when(plannerHost.plan(any())).thenReturn(outcome);
 
-        GoalEntity currentAfterRemoval = mock(GoalEntity.class);
+        GoalEntity currentAfterRemoval = org.mockito.Mockito.spy(new GoalEntity());
         when(currentAfterRemoval.getStatus()).thenReturn(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(currentAfterRemoval);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(toRemove));
@@ -909,10 +909,10 @@ class PlannerAgentTest {
         when(outcome.goalsToRemove()).thenReturn(List.of("Nonexistent goal"));
         when(plannerHost.plan(any())).thenReturn(outcome);
 
-        GoalEntity unrelated = mock(GoalEntity.class);
+        GoalEntity unrelated = org.mockito.Mockito.spy(new GoalEntity());
         when(unrelated.getDescription()).thenReturn("Something else");
 
-        GoalEntity current = mock(GoalEntity.class);
+        GoalEntity current = org.mockito.Mockito.spy(new GoalEntity());
         when(current.getStatus()).thenReturn(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(current);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(unrelated));
@@ -970,12 +970,12 @@ class PlannerAgentTest {
 
     @Test
     void execute_whenRemovedGoalWasCurrent_advancesToNextActiveSubgoal() {
-        GoalEntity givenUpGoal = mock(GoalEntity.class);
+        GoalEntity givenUpGoal = org.mockito.Mockito.spy(new GoalEntity());
         when(givenUpGoal.getId()).thenReturn("sub-current");
         when(givenUpGoal.getDescription()).thenReturn("Current goal");
         when(givenUpGoal.getStatus()).thenReturn(com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP);
 
-        GoalEntity nextGoal = mock(GoalEntity.class);
+        GoalEntity nextGoal = org.mockito.Mockito.spy(new GoalEntity());
         when(nextGoal.getId()).thenReturn("sub-next");
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
@@ -1005,12 +1005,12 @@ class PlannerAgentTest {
         // T1-BV: SUBGOAL_EXHAUSTED was raised for "sub-old". The planner removes it,
         // advancing to "sub-next". The stale signal must be cleared so the new subgoal
         // is not immediately given up by deriveCycleResult.
-        GoalEntity givenUpGoal = mock(GoalEntity.class);
+        GoalEntity givenUpGoal = org.mockito.Mockito.spy(new GoalEntity());
         when(givenUpGoal.getId()).thenReturn("sub-old");
         when(givenUpGoal.getDescription()).thenReturn("Old goal");
         when(givenUpGoal.getStatus()).thenReturn(GoalStatus.GIVEN_UP);
 
-        GoalEntity nextGoal = mock(GoalEntity.class);
+        GoalEntity nextGoal = org.mockito.Mockito.spy(new GoalEntity());
         when(nextGoal.getId()).thenReturn("sub-next");
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
@@ -1048,12 +1048,12 @@ class PlannerAgentTest {
         // T1-BX: STAGNATION was raised for "sub-old". The planner removes it,
         // advancing to "sub-next". The stale signal must be cleared so Rule C in
         // GoalExhaustionDetector does not fire immediately on the new subgoal.
-        GoalEntity givenUpGoal = mock(GoalEntity.class);
+        GoalEntity givenUpGoal = org.mockito.Mockito.spy(new GoalEntity());
         when(givenUpGoal.getId()).thenReturn("sub-old");
         when(givenUpGoal.getDescription()).thenReturn("Old goal");
         when(givenUpGoal.getStatus()).thenReturn(GoalStatus.GIVEN_UP);
 
-        GoalEntity nextGoal = mock(GoalEntity.class);
+        GoalEntity nextGoal = org.mockito.Mockito.spy(new GoalEntity());
         when(nextGoal.getId()).thenReturn("sub-next");
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
@@ -1125,7 +1125,7 @@ class PlannerAgentTest {
         // proposed in the same response must be nested under the dead parent (preserving
         // root completion ratio), NOT injected at root level.
 
-        GoalEntity givenUpGoal = mock(GoalEntity.class);
+        GoalEntity givenUpGoal = org.mockito.Mockito.spy(new GoalEntity());
         when(givenUpGoal.getId()).thenReturn("sub-pruned");
         when(givenUpGoal.getDescription()).thenReturn("Stagnant subgoal");
         when(givenUpGoal.getStatus()).thenReturn(GoalStatus.GIVEN_UP);
@@ -1149,7 +1149,7 @@ class PlannerAgentTest {
         // so it still returns the GIVEN_UP goal after removal
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(givenUpGoal);
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -1180,7 +1180,7 @@ class PlannerAgentTest {
      */
     @Test
     void execute_whenTheCurrentSubgoalWasFulfilledNotGivenUp_injectsAtItsLevelNotUnderIt() {
-        GoalEntity fulfilled = mock(GoalEntity.class);
+        GoalEntity fulfilled = org.mockito.Mockito.spy(new GoalEntity());
         when(fulfilled.getId()).thenReturn("sub-done");
         when(fulfilled.getDescription()).thenReturn("Investigate the flagged deletion");
         when(fulfilled.getStatus()).thenReturn(GoalStatus.COMPLETED);
@@ -1196,7 +1196,7 @@ class PlannerAgentTest {
         when(plannerHost.plan(any())).thenReturn(outcome);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(fulfilled)).thenReturn(List.of()).thenReturn(List.of());
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(fulfilled);
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -1217,14 +1217,14 @@ class PlannerAgentTest {
     @Test
     void planInto_skipsSubgoalWithNoCriteria_doesNotAddToGoalStore() {
         String parentId = "goal-parent";
-        GoalEntity parent = mock(GoalEntity.class);
+        GoalEntity parent = org.mockito.Mockito.spy(new GoalEntity());
         when(parent.getId()).thenReturn(parentId);
         when(parent.getDescription()).thenReturn("Parent");
         when(goalPlannerService.getGoalById(parentId)).thenReturn(parent);
         when(goalPlannerService.ensureAttemptIdsFor(parentId))
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent"));
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -1256,7 +1256,7 @@ class PlannerAgentTest {
         // lastEvaluatedEvolutionFingerprint so the scope guard does not compare new subgoal
         // descriptions against the dead subgoal's stale diff.
 
-        GoalEntity givenUpGoal = mock(GoalEntity.class);
+        GoalEntity givenUpGoal = org.mockito.Mockito.spy(new GoalEntity());
         when(givenUpGoal.getId()).thenReturn("sub-pruned");
         when(givenUpGoal.getDescription()).thenReturn("Stagnant subgoal");
         when(givenUpGoal.getStatus()).thenReturn(GoalStatus.GIVEN_UP);
@@ -1275,7 +1275,7 @@ class PlannerAgentTest {
                 .thenReturn(List.of());
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(givenUpGoal);
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -1304,7 +1304,7 @@ class PlannerAgentTest {
         // T1-CH guard: fingerprints must be preserved when T1-CA does NOT fire
         // (backlog is non-empty → normal injection path, not root injection).
 
-        GoalEntity activeGoal = mock(GoalEntity.class);
+        GoalEntity activeGoal = org.mockito.Mockito.spy(new GoalEntity());
         when(activeGoal.getId()).thenReturn("sub-active");
         when(activeGoal.getDescription()).thenReturn("Active subgoal");
 
@@ -1315,7 +1315,7 @@ class PlannerAgentTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(activeGoal));
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(activeGoal);
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -1340,7 +1340,7 @@ class PlannerAgentTest {
 
     @Test
     void processRemovals_refusesPruneWhenEvolutionUnevaluated() {
-        GoalEntity target = mock(GoalEntity.class);
+        GoalEntity target = org.mockito.Mockito.spy(new GoalEntity());
         when(target.getId()).thenReturn("sub-target");
         when(target.getDescription()).thenReturn("Target goal");
 
@@ -1348,7 +1348,7 @@ class PlannerAgentTest {
         when(outcome.goalsToRemove()).thenReturn(List.of("Target goal"));
         when(plannerHost.plan(any())).thenReturn(outcome);
 
-        GoalEntity current = mock(GoalEntity.class);
+        GoalEntity current = org.mockito.Mockito.spy(new GoalEntity());
         when(current.getStatus()).thenReturn(GoalStatus.ACTIVE);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(current);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(target));
@@ -1373,7 +1373,7 @@ class PlannerAgentTest {
         // When fingerprints match, evaluation has caught up — pruning is safe even with
         // ACCEPTED + !merged because EvaluationAgent's ROLE_MERGE signal will run merge
         // before the planner is consulted (and merge gates on its own state).
-        GoalEntity target = mock(GoalEntity.class);
+        GoalEntity target = org.mockito.Mockito.spy(new GoalEntity());
         when(target.getId()).thenReturn("sub-target");
         when(target.getDescription()).thenReturn("Target goal");
 
@@ -1381,7 +1381,7 @@ class PlannerAgentTest {
         when(outcome.goalsToRemove()).thenReturn(List.of("Target goal"));
         when(plannerHost.plan(any())).thenReturn(outcome);
 
-        GoalEntity givenUp = mock(GoalEntity.class);
+        GoalEntity givenUp = org.mockito.Mockito.spy(new GoalEntity());
         when(givenUp.getStatus()).thenReturn(GoalStatus.GIVEN_UP);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(givenUp);
         when(goalPlannerService.getRemainingGoals())
@@ -1407,7 +1407,7 @@ class PlannerAgentTest {
     @Test
     void processRemovals_allowsPruneWhenNoEvolutionFingerprint() {
         // No evolution this cycle (planner-only or first-ever cycle): nothing to lose, allow prune.
-        GoalEntity target = mock(GoalEntity.class);
+        GoalEntity target = org.mockito.Mockito.spy(new GoalEntity());
         when(target.getId()).thenReturn("sub-target");
         when(target.getDescription()).thenReturn("Target goal");
 
@@ -1415,7 +1415,7 @@ class PlannerAgentTest {
         when(outcome.goalsToRemove()).thenReturn(List.of("Target goal"));
         when(plannerHost.plan(any())).thenReturn(outcome);
 
-        GoalEntity givenUp = mock(GoalEntity.class);
+        GoalEntity givenUp = org.mockito.Mockito.spy(new GoalEntity());
         when(givenUp.getStatus()).thenReturn(GoalStatus.GIVEN_UP);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(givenUp);
         when(goalPlannerService.getRemainingGoals())
@@ -1436,7 +1436,7 @@ class PlannerAgentTest {
 
     @Test
     void processRemovals_allowsPruneWhenMutationStateRejected() {
-        GoalEntity target = mock(GoalEntity.class);
+        GoalEntity target = org.mockito.Mockito.spy(new GoalEntity());
         when(target.getId()).thenReturn("sub-target");
         when(target.getDescription()).thenReturn("Target goal");
 
@@ -1444,7 +1444,7 @@ class PlannerAgentTest {
         when(outcome.goalsToRemove()).thenReturn(List.of("Target goal"));
         when(plannerHost.plan(any())).thenReturn(outcome);
 
-        GoalEntity givenUp = mock(GoalEntity.class);
+        GoalEntity givenUp = org.mockito.Mockito.spy(new GoalEntity());
         when(givenUp.getStatus()).thenReturn(GoalStatus.GIVEN_UP);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(givenUp);
         when(goalPlannerService.getRemainingGoals())
@@ -1467,7 +1467,7 @@ class PlannerAgentTest {
 
     @Test
     void processRemovals_allowsPruneWhenAlreadyMerged() {
-        GoalEntity target = mock(GoalEntity.class);
+        GoalEntity target = org.mockito.Mockito.spy(new GoalEntity());
         when(target.getId()).thenReturn("sub-target");
         when(target.getDescription()).thenReturn("Target goal");
 
@@ -1475,7 +1475,7 @@ class PlannerAgentTest {
         when(outcome.goalsToRemove()).thenReturn(List.of("Target goal"));
         when(plannerHost.plan(any())).thenReturn(outcome);
 
-        GoalEntity givenUp = mock(GoalEntity.class);
+        GoalEntity givenUp = org.mockito.Mockito.spy(new GoalEntity());
         when(givenUp.getStatus()).thenReturn(GoalStatus.GIVEN_UP);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(givenUp);
         when(goalPlannerService.getRemainingGoals())
@@ -1498,7 +1498,7 @@ class PlannerAgentTest {
 
     @Test
     void processRemovals_allowsPruneWhenEvolutionNoOp() {
-        GoalEntity target = mock(GoalEntity.class);
+        GoalEntity target = org.mockito.Mockito.spy(new GoalEntity());
         when(target.getId()).thenReturn("sub-target");
         when(target.getDescription()).thenReturn("Target goal");
 
@@ -1506,7 +1506,7 @@ class PlannerAgentTest {
         when(outcome.goalsToRemove()).thenReturn(List.of("Target goal"));
         when(plannerHost.plan(any())).thenReturn(outcome);
 
-        GoalEntity givenUp = mock(GoalEntity.class);
+        GoalEntity givenUp = org.mockito.Mockito.spy(new GoalEntity());
         when(givenUp.getStatus()).thenReturn(GoalStatus.GIVEN_UP);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(givenUp);
         when(goalPlannerService.getRemainingGoals())
@@ -1534,11 +1534,11 @@ class PlannerAgentTest {
         // (e.g. "Add Maven POM file") in the same response. Backlog goes from 2 → 1 after
         // removal — non-empty. Without the structured-replan branch the new goal is dropped
         // by the "skipping injection — N active subgoals already in backlog" guard.
-        GoalEntity toRemove = mock(GoalEntity.class);
+        GoalEntity toRemove = org.mockito.Mockito.spy(new GoalEntity());
         when(toRemove.getId()).thenReturn("sub-stuck");
         when(toRemove.getDescription()).thenReturn("Stuck goal");
 
-        GoalEntity sibling = mock(GoalEntity.class);
+        GoalEntity sibling = org.mockito.Mockito.spy(new GoalEntity());
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.updated()).thenReturn(true);
@@ -1553,7 +1553,7 @@ class PlannerAgentTest {
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
         when(similarityService.isDuplicate(anyString(), anyList())).thenReturn(false);
 
-        GoalEntity activeAfterRemoval = mock(GoalEntity.class);
+        GoalEntity activeAfterRemoval = org.mockito.Mockito.spy(new GoalEntity());
         when(activeAfterRemoval.getStatus()).thenReturn(GoalStatus.ACTIVE);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(activeAfterRemoval);
 
@@ -1580,7 +1580,7 @@ class PlannerAgentTest {
     void execute_noRemovals_doesNotInjectWhenBacklogNonEmpty() {
         // Guard against regression: REPLAN_REQUESTED-driven pile-on (no removals) must still
         // be suppressed when the backlog is non-empty. Only paired removal+append unlocks it.
-        GoalEntity existing = mock(GoalEntity.class);
+        GoalEntity existing = org.mockito.Mockito.spy(new GoalEntity());
 
         PlannerOutcome outcome = mock(PlannerOutcome.class);
         when(outcome.goalsToRemove()).thenReturn(List.of()); // no removals

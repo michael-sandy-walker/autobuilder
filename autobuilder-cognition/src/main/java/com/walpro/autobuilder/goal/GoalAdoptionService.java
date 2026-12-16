@@ -206,7 +206,7 @@ public class GoalAdoptionService {
      *  bounded by call budgets, not by hiding observations. */
     private static void appendCriteria(StringBuilder sb, GoalEntity goal) {
         if (goal.getMetadata() == null) return;
-        Object raw = goal.getMetadata().get("acceptanceCriteria");
+        Object raw = goal.getAcceptanceCriteria();
         if (!(raw instanceof List<?> l) || l.isEmpty()) return;
         for (Object o : l) {
             if (!(o instanceof String c) || c.isBlank()) continue;

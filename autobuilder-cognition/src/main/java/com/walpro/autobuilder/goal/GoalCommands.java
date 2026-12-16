@@ -1,15 +1,17 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.kernel.domain.goal.GoalPlanning;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalView;
+import com.walpro.autobuilder.run.goal.SubgoalOrigin;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * T4-MD step 2: the one path that creates a goal or changes its definition or status. A change is shown to the
@@ -17,9 +19,9 @@ import java.util.function.Supplier;
  * committed it: a refused change is never visible in the tree, not even while the journal decides. Before the
  * project's journal exists, the journal admits every change and the planner's own records are the store.
  *
- * <p>The tree is the planner's goal map until the goal tree becomes a read model of its own (step 6). Working state
- * that is not part of a goal's definition (counters, banks) is written here too, without the journal (step 5 gives
- * it an owner).
+ * <p>A goal's definition is its wording, parent, declared criteria, origin and planning -- typed fields a goal's
+ * working state (its metadata map) cannot hold. The tree is the planner's goal map until the goal tree becomes a read
+ * model of its own (step 6). Working state is written here too, without the journal (step 5 gives it an owner).
  */
 final class GoalCommands {
 
@@ -32,41 +34,66 @@ final class GoalCommands {
     }
 
     /**
-     * A proposed change to one goal's definition: a new wording, a new parent, definition keys to set. A null
-     * wording or parent leaves it as it is; a key mapped to null is removed.
+     * A proposed change to one goal's definition: its wording, parent, declared criteria, origin and planning. A null
+     * part is left as it is.
      */
-    record Redefinition(GoalEntity goal, String description, String parentId, Map<String, Object> keys) {
+    record Redefinition(GoalEntity goal, String description, String parentId, List<String> criteria,
+                        SubgoalOrigin origin, GoalPlanning planning) {
 
-        static Redefinition wording(GoalEntity goal, String description) {
-            return new Redefinition(goal, description, null, Map.of());
+        static Redefinition of(GoalEntity goal) {
+            return new Redefinition(goal, null, null, null, null, null);
         }
 
-        static Redefinition keys(GoalEntity goal, Map<String, ?> keys) {
-            return new Redefinition(goal, null, null, new HashMap<>(keys));
+        Redefinition wording(String value) {
+            return new Redefinition(goal, value, parentId, criteria, origin, planning);
         }
 
-        static Redefinition parent(GoalEntity goal, String parentId) {
-            return new Redefinition(goal, null, parentId, Map.of());
+        Redefinition parent(String value) {
+            return new Redefinition(goal, description, value, criteria, origin, planning);
+        }
+
+        Redefinition criteria(List<String> value) {
+            return new Redefinition(goal, description, parentId, value, origin, planning);
+        }
+
+        Redefinition origin(SubgoalOrigin value) {
+            return new Redefinition(goal, description, parentId, criteria, value, planning);
+        }
+
+        Redefinition planning(GoalPlanning value) {
+            return new Redefinition(goal, description, parentId, criteria, origin, value);
+        }
+
+        /** The planning as {@code change} makes it of the goal's current one (or of the one already proposed). */
+        Redefinition planning(UnaryOperator<GoalPlanning> change) {
+            return planning(change.apply(planning != null ? planning : goal.getPlanning()));
         }
 
         /** The goal as it would read after the change. */
         GoalView proposed() {
-            var metadata = new HashMap<String, Object>(goal.getMetadata() == null ? Map.of() : goal.getMetadata());
-            putAll(metadata, keys);
             return GoalView.revised(goal, description != null ? description : goal.getDescription(),
-                    parentId != null ? parentId : goal.getParentId(), metadata);
+                    parentId != null ? parentId : goal.getParentId(),
+                    criteria != null ? criteria : goal.getAcceptanceCriteria(),
+                    origin != null ? origin : goal.getOrigin(),
+                    planning != null ? planning : goal.getPlanning());
         }
 
         private void apply() {
             if (description != null) goal.setDescription(description);
             if (parentId != null) goal.setParentId(parentId);
-            if (goal.getMetadata() == null) goal.setMetadata(new HashMap<>());
-            putAll(goal.getMetadata(), keys);
+            if (criteria != null) goal.setAcceptanceCriteria(criteria);
+            if (origin != null) goal.setOrigin(origin);
+            if (planning != null) goal.setPlanning(planning);
         }
     }
 
-    /** Creates {@code goal}, built but not yet in the tree: the journal admits its definition, then it joins. */
-    void create(GoalEntity goal) {
+    /**
+     * Creates {@code goal}, built but not yet in the tree, with its origin and planning: the journal admits its
+     * definition, then it joins.
+     */
+    void create(GoalEntity goal, SubgoalOrigin origin, GoalPlanning planning) {
+        goal.setOrigin(origin);
+        goal.setPlanning(planning);
         var proposed = new ArrayList<GoalView>(tree.get().values());
         proposed.add(goal);
         submit(proposed, "new goal " + goal.getId());
@@ -87,21 +114,9 @@ final class GoalCommands {
         return applyCommittedStatuses();
     }
 
-    /**
-     * Sets metadata on a goal: the definition keys among {@code entries} as a redefinition, the rest (working
-     * state) directly.
-     *
-     * @return the goals whose status changed
-     */
-    List<GoalEntity> putMetadata(GoalEntity goal, Map<String, ?> entries) {
-        var definition = new HashMap<String, Object>();
-        var working = new HashMap<String, Object>();
-        entries.forEach((key, value) -> (GoalEntityMapping.DEFINITION_KEYS.contains(key) ? definition : working)
-                .put(key, value));
-        var changed = definition.isEmpty() ? List.<GoalEntity>of() : redefine(List.of(Redefinition.keys(goal, definition)));
-        if (goal.getMetadata() == null) goal.setMetadata(new HashMap<>());
-        putAll(goal.getMetadata(), working);
-        return changed;
+    /** Sets a goal's working state; a null value removes the entry. Not part of the definition: no journal. */
+    void putWorkingState(GoalEntity goal, Map<String, ?> entries) {
+        putAll(goal.getMetadata(), entries);
     }
 
     /** Submits a disposition with the current plan, and puts the status the journal committed onto the goal. */

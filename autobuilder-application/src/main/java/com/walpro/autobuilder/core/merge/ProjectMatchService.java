@@ -162,7 +162,7 @@ public class ProjectMatchService {
     /** A parent's criteria: every node's, and its non-rule obligations, each text once. */
     public static List<String> criteria(ProjectMerge.Parent p) throws IOException {
         Set<String> out = new LinkedHashSet<>();
-        JsonNode stack = MAPPER.readTree(p.dir().resolve("meta/GoalStack.json").toFile());
+        JsonNode stack = com.walpro.autobuilder.run.goal.LegacyGoalDefinition.asLegacyTree(MAPPER.readTree(p.dir().resolve("meta/GoalStack.json").toFile()));
         collect(stack.path("goalTree"), out);
         Path seed = p.dir().resolve("bootstrap/seed.txt"), obl = p.dir().resolve("bootstrap/seed.obligations.txt");
         if (Files.isRegularFile(seed)) {

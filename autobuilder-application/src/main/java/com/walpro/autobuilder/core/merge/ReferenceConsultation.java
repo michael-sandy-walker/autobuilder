@@ -66,7 +66,7 @@ public class ReferenceConsultation implements com.walpro.autobuilder.agent.evolu
             GoalView g = goals.getCurrentSubGoal();
             Set<String> seen = new HashSet<>();
             while (g != null && seen.add(g.getId())) {
-                Object input = g.getMetadata() == null ? null : g.getMetadata().get("inputId");
+                Object input = g.getPlanning().inputId();
                 if (input != null) {
                     Reference r = referenceOf(String.valueOf(input));
                     if (r != null) return r;

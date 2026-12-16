@@ -293,8 +293,7 @@ public class EvaluationAgent implements ExecutionAgent {
                 GoalView currentGoal = goalPlannerService.getGoalById(context.currentSubGoalId());
                 boolean isBuildFix = currentGoal != null
                         && currentGoal.getStatus() == GoalStatus.ACTIVE
-                        && currentGoal.getMetadata() != null
-                        && BlockerTypes.BUILD_FIX.equals(currentGoal.getMetadata().get(BlockerTypes.METADATA_KEY));
+                        && BlockerTypes.isBuildFix(currentGoal);
                 if (isBuildFix) {
                     log.warn("EvaluationAgent T3-BR: retry cap reached on BUILD_FIX subgoal {} — skipping REPLAN to avoid goal explosion",
                             context.currentSubGoalId());
@@ -874,7 +873,7 @@ public class EvaluationAgent implements ExecutionAgent {
         if (subGoalId == null) {
             return unchanged;
         }
-        String gate = goalPlannerService.getGoalMetadataString(subGoalId, BlockerTypes.ORIGINATING_GATE_KEY);
+        String gate = BlockerTypes.originatingGate(goalPlannerService.getGoalById(subGoalId));
         if (gate == null) {
             return unchanged;
         }
@@ -1105,7 +1104,7 @@ public class EvaluationAgent implements ExecutionAgent {
         int banked = 0;
         int unbanked = 0;
         Object raw = currentGoal != null && currentGoal.getMetadata() != null
-                ? currentGoal.getMetadata().get("acceptanceCriteria") : null;
+                ? currentGoal.getAcceptanceCriteria() : null;
         if (raw instanceof java.util.List<?> criteria && !criteria.isEmpty()) {
             java.util.Map<Integer, Boolean> passStatus = goalPlannerService.getCriteriaPassStatus(currentGoal);
             for (int i = 1; i <= criteria.size(); i++) {

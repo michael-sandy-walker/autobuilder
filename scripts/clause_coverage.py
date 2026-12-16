@@ -26,6 +26,7 @@ the Java side is right and this file is stale.
     clause_coverage.py --executability <run_dir> ...       T2-EX share, computed from the GoalStack
 """
 import json
+from goal_definition import stored_metadata
 import os
 import re
 import sys
@@ -115,7 +116,7 @@ def executability(goal_stack_path):
 
     def walk(node):
         nonlocal authored, naming, executable
-        criteria = (node.get("metadata") or {}).get("acceptanceCriteria") or []
+        criteria = stored_metadata(node).get("acceptanceCriteria") or []
         for criterion in criteria:
             criterion = str(criterion)
             authored += 1

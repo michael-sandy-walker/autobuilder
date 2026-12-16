@@ -89,7 +89,7 @@ class ExecutionEligibilityExplainerTest {
 
     private CycleContextData evolutionReadyOn(String subGoalId) {
         CycleContextData ctx = mock(CycleContextData.class);
-        GoalEntity current = mock(GoalEntity.class);
+        GoalEntity current = org.mockito.Mockito.spy(new GoalEntity());
         when(current.getId()).thenReturn(subGoalId);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(current);
         when(ctx.currentSubGoalId()).thenReturn(subGoalId);
@@ -312,7 +312,7 @@ class ExecutionEligibilityExplainerTest {
         when(ctx.deliberationResult()).thenReturn(null);
         when(ctx.hasStrongRequest(eq(BasicSignals.REPLAN_REQUESTED), anyDouble())).thenReturn(false);
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(goalPlannerService.getRootGoal()).thenReturn(root);
         when(root.getMetadata()).thenReturn(Map.of()); // plannedOnce absent
 
@@ -455,7 +455,7 @@ class ExecutionEligibilityExplainerTest {
         when(ctx.currentGoalId()).thenReturn("g1");
         when(ctx.currentSubGoalId()).thenReturn("g1");
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(goalPlannerService.getRootGoal()).thenReturn(root);
         when(root.getMetadata()).thenReturn(Map.of("plannedOnce", Boolean.TRUE));
 
@@ -468,7 +468,7 @@ class ExecutionEligibilityExplainerTest {
         when(ctx.currentGoalId()).thenReturn("g1");
         when(ctx.currentSubGoalId()).thenReturn("g1");
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(goalPlannerService.getRootGoal()).thenReturn(root);
         when(root.getMetadata()).thenReturn(Map.of());
 
@@ -507,7 +507,7 @@ class ExecutionEligibilityExplainerTest {
         when(ctx.currentGoalId()).thenReturn("g1");
         when(ctx.currentSubGoalId()).thenReturn("g1");
 
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(goalPlannerService.getRootGoal()).thenReturn(root);
         when(root.getMetadata()).thenReturn(null);
 

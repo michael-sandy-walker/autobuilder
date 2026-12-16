@@ -28,8 +28,10 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.walpro.autobuilder.kernel.domain.goal.GoalPlanning;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalView;
+import com.walpro.autobuilder.run.goal.SubgoalOrigin;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.run.goal.GoalKind;
@@ -393,7 +395,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         String id = "goal-" + java.util.UUID.randomUUID();
         // Work under way finishes first: a half-made change is not landed over, and the planner reaches this goal next.
         addSubGoal(id, intent, current == null || current.getStatus() != GoalStatus.ACTIVE, rootGoalId, "planner", null);
-        setGoalMetadataString(id, "inputId", inputId);
+        updatePlanning(id, planning -> planning.withInputId(inputId));
         if (!criteria.isEmpty()) setAcceptanceCriteria(id, criteria);
         persist();
         return id;
@@ -410,8 +412,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                                 boolean met, String inputId, String sourceGoalId) {
         String id = "goal-" + java.util.UUID.randomUUID();
         addSubGoal(id, description, false, parentId, "planner", null);
-        setGoalMetadataString(id, "inputId", inputId);
-        if (sourceGoalId != null) setGoalMetadataString(id, "sourceGoalId", sourceGoalId);
+        updatePlanning(id, planning -> planning.withInputId(inputId).withSourceGoalId(sourceGoalId));
         if (criteria != null && !criteria.isEmpty()) setAcceptanceCriteria(id, criteria);
         if (passStatus != null && !passStatus.isEmpty()) saveCriteriaPassStatus(id, passStatus);
         if (met) {
@@ -447,9 +448,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         Set<String> out = new LinkedHashSet<>(requirements().obligationsOrClauses());
         var ledger = purpose().ledger();
         for (GoalEntity g : goalMap.values()) {
-            if (g.getMetadata() == null) continue;
-            if (g.getMetadata().get("inputId") instanceof String inputId && ledger.pending(inputId)) continue;
-            if (g.getMetadata().get("acceptanceCriteria") instanceof List<?> criteria) criteria.forEach(c -> out.add(String.valueOf(c)));
+            if (g.getPlanning().inputId() != null && ledger.pending(g.getPlanning().inputId())) continue;
+            g.getAcceptanceCriteria().forEach(c -> out.add(String.valueOf(c)));
         }
         return new ArrayList<>(out);
     }
@@ -471,7 +471,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     public List<String> withdrawGoals(String inputId) {
         List<String> carried = new ArrayList<>();
         for (GoalEntity g : List.copyOf(goalMap.values())) {
-            if (g.getMetadata() == null || !inputId.equals(g.getMetadata().get("inputId"))) continue;
+            if (!inputId.equals(g.getPlanning().inputId())) continue;
             carried.addAll(acceptanceCriteriaOf(g));
             if (g.getStatus() == GoalStatus.ACTIVE || g.getStatus() == GoalStatus.COMPLETED) {
                 recordGoalDisposition(g, GoalDisposition.SUBSUMED, List.of(), "its import was cancelled");
@@ -504,7 +504,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         unanswerableAtClosure = null;
         String id = "goal-" + java.util.UUID.randomUUID();
         addSubGoal(id, description, currentSubGoalId == null, rootGoalId, "planner", null);
-        setGoalMetadataString(id, "inputId", inputId);
+        updatePlanning(id, planning -> planning.withInputId(inputId));
         if (conflictId != null && !conflictId.isBlank()) setGoalMetadataString(id, CONFLICT_ID, conflictId);
         setAcceptanceCriteria(id, List.of(description));
         persist();
@@ -670,19 +670,32 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
     /** The declared criteria at their bank positions; a null entry stays, so later positions do not shift. */
     private static List<String> declaredCriteria(GoalEntity goal) {
-        Object raw = goal.getMetadata() == null ? null : goal.getMetadata().get("acceptanceCriteria");
+        Object raw = goal.getAcceptanceCriteria();
         if (!(raw instanceof List<?> declared)) return List.of();
         List<String> out = new ArrayList<>(declared.size());
         for (Object criterion : declared) out.add(criterion == null ? null : criterion.toString());
         return out;
     }
 
-    /** Stores several metadata entries on a goal and persists them in one save (a new work item's stamps). */
+    /** Stores working-state entries on a goal and persists them in one save; a definition key is refused. */
     public void putGoalMetadata(String goalId, Map<String, ?> entries) {
         GoalEntity goal = goalEntity(goalId);
         if (goal == null || entries.isEmpty()) return;
-        saveStatusChanges(commands.putMetadata(goal, entries));
+        commands.putWorkingState(goal, entries);
         saveGoalMetadata(goal);
+    }
+
+    /** Changes a goal's planning as {@code change} makes it; the journal admits the change first. */
+    public void updatePlanning(String goalId, java.util.function.UnaryOperator<GoalPlanning> change) {
+        GoalEntity goal = goalEntity(goalId);
+        if (goal == null) return;
+        redefine(List.of(GoalCommands.Redefinition.of(goal).planning(change)));
+        saveGoalMetadata(goal);
+    }
+
+    /** Changes the work item a goal records -- the check that raised it, its claim, its blocker type. */
+    public void updateWorkItem(String goalId, java.util.function.UnaryOperator<GoalPlanning.WorkItem> change) {
+        updatePlanning(goalId, planning -> planning.withWorkItem(change.apply(planning.workItemOrEmpty())));
     }
 
     /** T4-CC: stores a string flag in goal metadata and persists the change. */
@@ -761,13 +774,13 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     /**
      * T2-DC: persist the set of Java identifiers cited in this goal's description or criteria
      * that could not be grounded against the on-disk output tree. Stored as a comma-joined
-     * string under {@code metadata["undefinedSymbols"]} so future heuristics (e.g. T2-DD's
+     * list in the goal's planning so future heuristics (e.g. T2-DD's
      * rollback streak escalation) can query repeated hallucinations cross-cycle without
      * re-deriving from the description.
      */
     public void setUndefinedSymbols(String goalId, java.util.Collection<String> symbols) {
         if (symbols == null || symbols.isEmpty()) return;
-        putGoalMetadata(goalId, Map.of("undefinedSymbols", String.join(",", symbols)));
+        updatePlanning(goalId, planning -> planning.withUndefinedSymbols(List.copyOf(symbols)));
     }
 
     /**
@@ -891,7 +904,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         for (GoalEntity g : goalMap.values()) {
             if (g == null) continue;
             String newDescription = null;
-            Map<String, Object> newKeys = Map.of();
+            List<String> newCriteria = null;
 
             String description = g.getDescription();
             if (description != null) {
@@ -900,8 +913,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 if (!rewritten.equals(description)) newDescription = rewritten;
             }
 
-            Object raw = g.getMetadata() != null ? g.getMetadata().get("acceptanceCriteria") : null;
-            if (raw instanceof List<?> list && !list.isEmpty()) {
+            List<String> list = g.getAcceptanceCriteria();
+            if (!list.isEmpty()) {
                 List<String> rewritten = new ArrayList<>(list.size());
                 boolean criteriaChanged = false;
                 for (Object o : list) {
@@ -910,11 +923,11 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                     rewritten.add(r);
                     if (r != null && !r.equals(c)) criteriaChanged = true;
                 }
-                if (criteriaChanged) newKeys = Map.of("acceptanceCriteria", rewritten);
+                if (criteriaChanged) newCriteria = rewritten;
             }
 
-            if (newDescription != null || !newKeys.isEmpty()) {
-                changes.add(new GoalCommands.Redefinition(g, newDescription, null, new HashMap<>(newKeys)));
+            if (newDescription != null || newCriteria != null) {
+                changes.add(GoalCommands.Redefinition.of(g).wording(newDescription).criteria(newCriteria));
             }
         }
         int changed = changes.size();
@@ -942,7 +955,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     public int countUnmetCriteria(String subGoalId) {
         GoalEntity goal = subGoalId != null ? goalMap.get(subGoalId) : null;
         if (goal == null) return 1;
-        Object raw = goal.getMetadata().get("acceptanceCriteria");
+        Object raw = goal.getAcceptanceCriteria();
         if (!(raw instanceof List<?> l) || l.isEmpty()) return 1;
         Map<Integer, Boolean> passStatus = getCriteriaPassStatus(goal);
         int unmet = 0;
@@ -964,8 +977,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     }
 
     static boolean raisedByClosureGate(GoalEntity g) {
-        return g.getMetadata() != null
-                && g.getMetadata().get(com.walpro.autobuilder.run.build.BlockerTypes.ORIGINATING_GATE_KEY) != null;
+        return com.walpro.autobuilder.run.build.BlockerTypes.originatingGate(g) != null;
     }
 
     /**
@@ -976,7 +988,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     public boolean hasAcceptanceCriteria(String goalId) {
         GoalEntity goal = goalId != null ? goalMap.get(goalId) : null;
         if (goal == null) return false;
-        Object raw = goal.getMetadata().get("acceptanceCriteria");
+        Object raw = goal.getAcceptanceCriteria();
         return raw instanceof List<?> l && !l.isEmpty();
     }
 
@@ -1052,7 +1064,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (endpointSurfaceQuery == null) return 0;
         GoalEntity goal = goalId != null ? goalMap.get(goalId) : null;
         if (goal == null || goal.getMetadata() == null) return 0;
-        Object raw = goal.getMetadata().get("acceptanceCriteria");
+        Object raw = goal.getAcceptanceCriteria();
         if (!(raw instanceof List<?> criteria) || criteria.isEmpty()) return 0;
         Map<String, String> output = outputNow();
         if (output == null || output.isEmpty()) return 0; // cannot see the artifact — no opinion
@@ -1407,7 +1419,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
     /** A goal's acceptance criteria as stated, or empty when it declares none. */
     private List<String> criteriaTextOf(GoalEntity goal) {
-        Object raw = goal.getMetadata() == null ? null : goal.getMetadata().get("acceptanceCriteria");
+        Object raw = goal.getAcceptanceCriteria();
         if (!(raw instanceof List<?> list)) return List.of();
         return list.stream()
                 .filter(String.class::isInstance).map(String.class::cast)
@@ -1424,7 +1436,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     public boolean areCriteriaCumulativelySatisfied(String goalId) {
         GoalEntity goal = goalId != null ? goalMap.get(goalId) : null;
         if (goal == null) return false;
-        Object raw = goal.getMetadata().get("acceptanceCriteria");
+        Object raw = goal.getAcceptanceCriteria();
         if (raw instanceof List<?> l && !l.isEmpty()) {
             Map<Integer, Boolean> passStatus = getCriteriaPassStatus(goal);
             for (int i = 1; i <= l.size(); i++) {
@@ -1531,8 +1543,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             String microGoalId = "micro-" + java.util.UUID.randomUUID();
             String description = "Satisfy remaining criterion: " + criterionText;
             addSubGoal(microGoalId, description, false, parentId, "graduation", null);
-            setAcceptanceCriteria(microGoalId, List.of(criterionText), isExtraOrigin(graduating)
-                    ? Map.of() : Map.of(SUBGOAL_ORIGIN_KEY, SUBGOAL_ORIGIN_REQUIRED));
+            setAcceptanceCriteria(microGoalId, List.of(criterionText),
+                    isExtraOrigin(graduating) ? null : SubgoalOrigin.REQUIRED);
             followUp.add(microGoalId);
         }
         if (followUp.isEmpty()) return Optional.empty();
@@ -1613,23 +1625,9 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             return new AttemptIds(null, null);
         }
 
+        // A goal holds its own mutable working-state map whatever it was loaded from (GoalEntity.setMetadata); an
+        // immutable map once failed the application's boot here (2026-07-26).
         Map<String, Object> meta = g.getMetadata();
-        if (meta == null) {
-            meta = new HashMap<>();
-            g.setMetadata(meta);
-        } else {
-            // Field-caught 2026-07-26: a goal whose metadata deserialised to an IMMUTABLE map
-            // (absent/empty metadata property) made the put below throw
-            // UnsupportedOperationException from @PostConstruct — i.e. the whole application
-            // failed to boot over one odd goal. Copy into a mutable map rather than trusting the
-            // shape a row happened to produce.
-            try {
-                meta.put(META_ATTEMPT_ID, meta.get(META_ATTEMPT_ID));
-            } catch (UnsupportedOperationException immutable) {
-                meta = new HashMap<>(meta);
-                g.setMetadata(meta);
-            }
-        }
 
         boolean changed = false;
 
@@ -2105,8 +2103,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         Map<String, String> binding = new HashMap<>();
         for (int i = 1; i <= kept.size(); i++) binding.put(String.valueOf(i), "SPEC");
         // T4-MJ: the journal is the source of a goal's criteria; admitted now, or the next recovery takes them back.
-        redefine(List.of(GoalCommands.Redefinition.keys(g, Map.of("acceptanceCriteria", new ArrayList<>(kept),
-                "criteriaBinding", binding, "earnedBy", "reverse-engineering"))));
+        redefine(List.of(GoalCommands.Redefinition.of(g).criteria(kept)
+                .planning(planning -> planning.withCriteriaBinding(binding).withEarnedBy("reverse-engineering"))));
         persist();
         try {
             goalGraphService.save(g);
@@ -2177,8 +2175,9 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         // (BlockerSubgoalInjector stamps it only on its own injections) — observed 2026-06-11
         // when GoalConsolidationService folded a planner-created BUILD_FIX subgoal its
         // metadata-based exclusion couldn't see. Creation is the one home for the tag.
+        GoalPlanning planning = GoalPlanning.NONE;
         if (normalizedDescription != null && normalizedDescription.trim().startsWith(BlockerTypes.BUILD_FIX_DESCRIPTION_PREFIX)) {
-            subGoalMeta.put(BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX);
+            planning = planning.withWorkItem(GoalPlanning.WorkItem.EMPTY.withBlockerType(BlockerTypes.BUILD_FIX));
         }
         // T2-EI (D1, origin-based required/extra classification): a subgoal is EXTRA when it is an
         // augmentation rather than a top-level requirement — nested under another subgoal (T1-CP
@@ -2190,13 +2189,12 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         boolean extraOrigin = !parentId.equals(rootGoalId)
                 || "graduation".equals(role)
                 || VERIFICATION_RESIDUE_ROLE.equals(role);
-        subGoalMeta.put(SUBGOAL_ORIGIN_KEY, extraOrigin ? SUBGOAL_ORIGIN_EXTRA : SUBGOAL_ORIGIN_REQUIRED);
         GoalEntity subGoal = new GoalEntity(id, normalizedDescription, role != null ? role : "planner", GoalType.SUBGOAL,
                 GoalStatus.ACTIVE, Instant.now(), parentId, subGoalMeta);
         subGoal.setKind(kind);
 
         // The journal admits the new goal before the tree, GoalStack or the graph show it.
-        commands.create(subGoal);
+        commands.create(subGoal, extraOrigin ? SubgoalOrigin.EXTRA : SubgoalOrigin.REQUIRED, planning);
 
         // ensure parent attempt exists first (so child can link to it)
         ensureAttemptIdsFor(parentId);
@@ -2242,18 +2240,11 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     public static final String VERIFICATION_RESIDUE_ROLE = "verification-residue";
 
     /**
-     * T2-EI (D1): metadata key + values recording whether a subgoal is a top-level requirement
-     * (REQUIRED) or an augmentation (EXTRA). Consumed by {@link #autoCompleteRootIfSatisfied()} to
-     * absorb EXTRA-subgoal closure failures instead of dooming the root under depth-first.
+     * T2-EI: true when the subgoal is an augmentation (EXTRA origin) rather than a top-level requirement.
+     * {@link #autoCompleteRootIfSatisfied()} absorbs an extra subgoal's closure failures instead of dooming the root.
      */
-    public static final String SUBGOAL_ORIGIN_KEY = "subgoalOrigin";
-    public static final String SUBGOAL_ORIGIN_REQUIRED = "required";
-    public static final String SUBGOAL_ORIGIN_EXTRA = "extra";
-
-    /** T2-EI: true when the subgoal is an EXTRA-origin augmentation (see {@link #SUBGOAL_ORIGIN_KEY}). */
-    static boolean isExtraOrigin(GoalEntity g) {
-        return g != null && g.getMetadata() != null
-                && SUBGOAL_ORIGIN_EXTRA.equals(g.getMetadata().get(SUBGOAL_ORIGIN_KEY));
+    static boolean isExtraOrigin(GoalView g) {
+        return g != null && g.getOrigin() == SubgoalOrigin.EXTRA;
     }
 
     /**
@@ -2331,7 +2322,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (distinct.isEmpty()) return List.of();
 
         String parentId = g.getParentId() != null ? g.getParentId() : rootGoalId;
-        Object origin = g.getMetadata() != null ? g.getMetadata().get(SUBGOAL_ORIGIN_KEY) : null;
+        SubgoalOrigin origin = g.getOrigin();
         List<String> childIds = new ArrayList<>();
         for (String criterion : distinct) {
             String description = GoalRescope.dividedDescription(g.getDescription(), criterion);
@@ -2343,8 +2334,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             String id = "goal-" + UUID.randomUUID();
             addSubGoal(id, description, childIds.isEmpty(), parentId, DIVIDED_CRITERION_ROLE,
                     GoalKind.EXECUTABLE);
-            setAcceptanceCriteria(id, List.of(criterion),
-                    origin != null ? Map.of(SUBGOAL_ORIGIN_KEY, origin) : Map.of());
+            setAcceptanceCriteria(id, List.of(criterion), origin);
             childIds.add(id);
         }
         if (childIds.isEmpty()) {
@@ -2364,15 +2354,15 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * Called by PlannerAgent after injecting a subgoal when the LLM provided criteria.
      */
     public void setAcceptanceCriteria(String goalId, List<String> criteria) {
-        setAcceptanceCriteria(goalId, criteria, Map.of());
+        setAcceptanceCriteria(goalId, criteria, null);
     }
 
-    /** As above, with other definition keys of the goal (its origin) admitted in the same change. */
-    private void setAcceptanceCriteria(String goalId, List<String> criteria, Map<String, ?> alsoDefined) {
+    /** As above, with the goal's origin admitted in the same change; a null origin is left as it is. */
+    private void setAcceptanceCriteria(String goalId, List<String> criteria, SubgoalOrigin origin) {
         GoalEntity g = goalMap.get(goalId);
         if (g == null) return;
         if (criteria == null || criteria.isEmpty()) {
-            if (!alsoDefined.isEmpty()) redefine(List.of(GoalCommands.Redefinition.keys(g, alsoDefined)));
+            if (origin != null) redefine(List.of(GoalCommands.Redefinition.of(g).origin(origin)));
             return;
         }
         // Two classes of text are sentenced to never become criteria, both dropped here at the
@@ -2399,14 +2389,15 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             log.info("setAcceptanceCriteria: dropped {} placeholder/instruction criterion(s) for goal {}",
                     criteria.size() - declared.size(), goalId);
         }
-        var keys = new HashMap<String, Object>(alsoDefined);
+        var change = GoalCommands.Redefinition.of(g).origin(origin);
         if (!declared.isEmpty()) {
-            keys.put("acceptanceCriteria", declared);
+            change = change.criteria(declared);
             var binding = criteriaBinding(g, declared);
-            if (binding != null) keys.put("criteriaBinding", binding);
+            if (binding != null) change = change.planning(planning -> planning.withCriteriaBinding(binding));
+        } else if (origin == null) {
+            return;
         }
-        if (keys.isEmpty()) return;
-        redefine(List.of(GoalCommands.Redefinition.keys(g, keys)));
+        redefine(List.of(change));
         persist();
         try {
             goalGraphService.save(g);
@@ -2430,12 +2421,10 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      */
     private Map<String, String> criteriaBinding(GoalEntity g, List<String> declared) {
         if (goalPlannerConfig == null) return null;
-        boolean gateOwned = g.getMetadata() != null
-                && com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX.equals(
-                        g.getMetadata().get(com.walpro.autobuilder.run.build.BlockerTypes.METADATA_KEY))
+        boolean gateOwned = com.walpro.autobuilder.run.build.BlockerTypes.isBuildFix(g)
                 // The criteria gate's item carries seed requirements verbatim; stamping them
                 // AUTHORED demoted the specification's own words to advisory.
-                && !com.walpro.autobuilder.run.build.BlockerTypes.isFromCriteriaGate(g.getMetadata());
+                && !com.walpro.autobuilder.run.build.BlockerTypes.isFromCriteriaGate(g);
         Map<String, String> binding = new HashMap<>();
         if (gateOwned) {
             for (int i = 1; i <= declared.size(); i++) binding.put(String.valueOf(i), "AUTHORED");
@@ -2679,7 +2668,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             }
         }
         for (GoalEntity g : allGoalEntities()) {
-            Object raw = g.getMetadata() != null ? g.getMetadata().get("acceptanceCriteria") : null;
+            Object raw = g.getAcceptanceCriteria();
             if (!(raw instanceof List<?> l)) continue;
             for (int i = 0; i < l.size(); i++) {
                 Object c = l.get(i);
@@ -2697,7 +2686,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (rationale == null || rationale.isBlank()) return;
         GoalEntity g = goalMap.get(goalId);
         if (g == null) return;
-        redefine(List.of(GoalCommands.Redefinition.keys(g, Map.of("planRationale", rationale))));
+        redefine(List.of(GoalCommands.Redefinition.of(g).planning(planning -> planning.withRationale(rationale))));
         persist();
         try {
             goalGraphService.save(g);
@@ -2711,9 +2700,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * Returns null when no rationale has been stored.
      */
     public String getPlanRationale(GoalView goal) {
-        if (goal == null || goal.getMetadata() == null) return null;
-        Object raw = goal.getMetadata().get("planRationale");
-        return raw instanceof String s ? s : null;
+        return goal == null ? null : goal.getPlanning().rationale();
     }
 
     public List<String> sanitizeProposedSubGoals(List<String> raw) {
@@ -3037,7 +3024,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
         recordGoalDisposition(g, kind, followUp, resolution);
         if (subsumptionReason != null) {
-            redefine(List.of(GoalCommands.Redefinition.keys(g, Map.of(SubsumptionReason.METADATA_KEY, subsumptionReason.name()))));
+            redefine(List.of(GoalCommands.Redefinition.of(g)
+                    .planning(planning -> planning.withSubsumptionReason(subsumptionReason.name()))));
         }
         persist();
         goalGraphService.save(g);
@@ -3147,7 +3135,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     public synchronized boolean updateDescription(String goalId, String description) {
         GoalEntity g = goalMap.get(goalId);
         if (g == null) return false;
-        redefine(List.of(GoalCommands.Redefinition.wording(g, description)));
+        redefine(List.of(GoalCommands.Redefinition.of(g).wording(description)));
         persist();
         saveGoalMetadata(g);
         return true;
@@ -3227,7 +3215,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         // A goal the journal recorded before it held planning (envelope schema 1) takes the view's planning once.
         var lacking = goalMap.values().stream().filter(goal -> !held.containsKey(goal.getId())
                 || held.get(goal.getId()).planning().equals(com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.NONE)
-                && !GoalEntityMapping.planning(goal).equals(com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.NONE)).toList();
+                && !goal.getPlanning().equals(com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.NONE)).toList();
         if (!lacking.isEmpty()) journalGoals.define(lacking);
     }
 
@@ -3248,8 +3236,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             if (goal == null) {
                 var type = published.root() ? GoalType.GOAL : GoalType.SUBGOAL;
                 goal = new GoalEntity(published.source(), published.description(), "planner", type, published.parent());
-                if (!published.criteria().isEmpty()) goal.getMetadata().put("acceptanceCriteria", published.criteria());
-                goal.getMetadata().put(SUBGOAL_ORIGIN_KEY, published.optional() ? SUBGOAL_ORIGIN_EXTRA : SUBGOAL_ORIGIN_REQUIRED);
                 goalMap.put(published.source(), goal);
                 pendingGoalGraphProjections.add(published.source());
             }
@@ -3399,7 +3385,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
         String originalParentId = child.getParentId();
         // T4-MJ: the journal is the source of a goal's parent; admitted first, or the next recovery moves it back.
-        redefine(List.of(GoalCommands.Redefinition.parent(child, targetParentId)));
+        redefine(List.of(GoalCommands.Redefinition.of(child).parent(targetParentId)));
 
         Map<String, Object> meta = new HashMap<>();
         meta.put("adoptedFromParentId", originalParentId);
@@ -3413,7 +3399,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         meta.put("adoptionPlanningRunId", currentPlanningRunId);
         // Re-stamp planningRunId so isStaleOrphan no longer flags the adopted child.
         meta.put("planningRunId", currentPlanningRunId);
-        commands.putMetadata(child, meta);
+        commands.putWorkingState(child, meta);
 
         try {
             goalGraphService.save(child);
@@ -3945,7 +3931,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
     /** T2-EH: reads a subgoal's declared acceptance criteria as a string list (empty when none). */
     private List<String> acceptanceCriteriaOf(GoalEntity g) {
-        Object raw = g.getMetadata() != null ? g.getMetadata().get("acceptanceCriteria") : null;
+        Object raw = g.getAcceptanceCriteria();
         if (!(raw instanceof List<?> l)) return List.of();
         List<String> out = new ArrayList<>(l.size());
         for (Object o : l) {
@@ -4106,8 +4092,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         }
     }
 
-    /** T4-EC: metadata mark of a criteria-gate work item let go with the objective met; it is never reopened. */
-    static final String LET_GO_KEY = "letGoWithObjectiveMet";
 
     /** T4-CQ: inputs of the last closure attempt that left the root ACTIVE; derived, not restored. */
     private String lastIncompleteClosureInputs;
@@ -4127,10 +4111,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         sb.append('|');
         new java.util.TreeMap<>(goalMap).forEach((id, g) -> {
             sb.append(id).append(':').append(g.getStatus());
-            if (g.getMetadata() != null) {
-                // All of it: origin, criteria, banks, reopen counts -- any of them can change a verdict.
-                sb.append(':').append(new java.util.TreeMap<>(g.getMetadata()));
-            }
+            // All of it: origin, criteria, planning, banks, reopen counts -- any of them can change a verdict.
+            sb.append(':').append(new java.util.TreeMap<>(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g)));
             sb.append(';');
         });
         // T6-T: whether the project's own tests meet the objective decides closure too (criteria refused persistently,
@@ -4359,12 +4341,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 ? goalMap.get(rootGoalId).getStatus()
                 : null;
 
-        // Ensure we have a metadata map
         Map<String, Object> metadata = g.getMetadata();
-        if (metadata == null) {
-            metadata = new HashMap<>();
-            g.setMetadata(metadata);
-        }
 
         metadata.put("lastProgressState", progress.name());
         metadata.put("lastUpdated", Instant.now().toString());
@@ -4410,7 +4387,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 // marked fulfilled by "score-based closure" and by the interpreter, every criterion banked met, and the
                 // next closure refused the identical four criteria again -- a chain only the deadline ended. A
                 // contradiction keeps the item open; no answer lets it through (the closure checks again).
-                if (com.walpro.autobuilder.run.build.BlockerTypes.isFromCriteriaGate(g.getMetadata())
+                if (com.walpro.autobuilder.run.build.BlockerTypes.isFromCriteriaGate(g)
                         && criteriaVerificationService != null) {
                     List<String> criteria = acceptanceCriteriaOf(g);
                     Map<String, String> output = outputNow();
@@ -4446,7 +4423,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                                 // review reopened the very item it had let go (it is the gap's exact twin); the loop ground
                                 // on it until stopped. The mark keeps the review from reopening it (injectCoverageGaps).
                                 objectiveMetClosure.stalledOnUnchangedTree(acceptanceCriteriaOf(g));
-                                redefine(List.of(GoalCommands.Redefinition.keys(g, Map.of(LET_GO_KEY, Boolean.TRUE))));
+                                redefine(List.of(GoalCommands.Redefinition.of(g)
+                                        .planning(planning -> planning.withLetGoWithObjectiveMet(true))));
                                 log.warn("T6-T: criteria-gate work item [{}] stalled -- the objective is met by the project's own"
                                         + " tests and the same criteria are refused again and again: {}", goalId, check.unconfirmed().get());
                             }

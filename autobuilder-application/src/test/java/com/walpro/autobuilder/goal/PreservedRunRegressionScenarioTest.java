@@ -42,7 +42,7 @@ class PreservedRunRegressionScenarioTest {
         Map<String, GoalEntity> goals = GoalStackFixtureLoader.load(harness, "endgame-closed-but-unmet-run18");
         GoalStackFixtureLoader.reactivateRoot(goals, RUN18_ROOT);
         assertThat(goals.get(RUN18_BLOCKER).getStatus()).isEqualTo(GoalStatus.COMPLETED);
-        goals.get(RUN18_BLOCKER).getMetadata().put(GoalPlannerService.SUBGOAL_ORIGIN_KEY, GoalPlannerService.SUBGOAL_ORIGIN_REQUIRED);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(goals.get(RUN18_BLOCKER), com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGIN, "required");
 
         harness.goalPlannerService.autoCompleteRootIfSatisfied();
 

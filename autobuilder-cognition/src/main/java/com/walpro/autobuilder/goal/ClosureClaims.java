@@ -72,7 +72,7 @@ final class ClosureClaims {
         // T2-ET widened this from the criteria gate to every gate: a boot-gate item refused on the
         // criteria it quotes is in the same position — its done-when IS those criteria.
         GoalEntity refused = planner.goalMap.get(goalId);
-        if (refused != null && BlockerTypes.isFromGate(refused.getMetadata())) {
+        if (refused != null && BlockerTypes.isFromGate(refused)) {
             log.info("T4-CU: {} is itself a gate-raised repair item — not injecting a twin;"
                     + " the existing item stays the work", goalId);
             return;
@@ -94,7 +94,7 @@ final class ClosureClaims {
             return;
         }
         for (String id : injected.injectedIds()) {
-            planner.setGoalMetadataString(id, BlockerTypes.ORIGINATING_GATE_KEY, BlockerTypes.GATE_CRITERIA);
+            planner.updateWorkItem(id, item -> item.withOriginatingGate(BlockerTypes.GATE_CRITERIA));
             planner.setAcceptanceCriteria(id, refutation.refutedCriteria());
         }
         log.warn("T4-CU: {} closure refused and a repair item injected for {} refuted criterion(s)",
@@ -134,7 +134,7 @@ final class ClosureClaims {
         // follow.
         Optional<ClaimRefutation> observed = refuteOriginatingObservation(g);
         if (observed.isPresent()) return observed;
-        Object raw = g.getMetadata().get("acceptanceCriteria");
+        Object raw = g.getAcceptanceCriteria();
         if (!(raw instanceof List<?> l) || l.isEmpty()) {
             // INFO, not DEBUG: this is the THIRD way this check can be silent, and until
             // 2026-09-17 it was the only one invisible. The bean-absent case got the presence
@@ -212,11 +212,11 @@ final class ClosureClaims {
      */
     private Optional<ClaimRefutation> refuteOriginatingObservation(GoalEntity g) {
         servedCleanly.remove(g.getId());
-        Map<String, Object> md = g.getMetadata();
-        if (!BlockerTypes.GATE_BOOT.equals(md.get(BlockerTypes.ORIGINATING_GATE_KEY))) {
+        var item = g.getPlanning().workItemOrEmpty();
+        if (!BlockerTypes.GATE_BOOT.equals(item.originatingGate())) {
             return Optional.empty();
         }
-        Object claim = md.get(BlockerTypes.BOOT_CLAIM_KEY);
+        String claim = item.claim();
         String specText = planner.specification();
         try {
             if (BlockerTypes.CLAIM_SERVES.equals(claim)) {
@@ -225,10 +225,8 @@ final class ClosureClaims {
                 return recheck.reproduced();
             }
             if (BlockerTypes.CLAIM_CRITERION.equals(claim)
-                    && md.get(BlockerTypes.BOOT_CLAIM_CRITERIA_KEY) instanceof List<?> quoted
-                    && !quoted.isEmpty()) {
-                return planner.closureClaimVerifier.refute(g.getId(),
-                        quoted.stream().map(String::valueOf).toList(), specText);
+                    && !item.claimedCriteria().isEmpty()) {
+                return planner.closureClaimVerifier.refute(g.getId(), item.claimedCriteria(), specText);
             }
             // T4-DW: the archive's missing entry point is answered by the build config and the jar,
             // not by a launch. Closing on a score while that evidence is absent is the hole T2-ET
@@ -277,8 +275,7 @@ final class ClosureClaims {
     /** T1-GV: an intent-check work item stays open while the intent check still finds something missing. */
     private Optional<ClaimRefutation> refuteIntentCheckItem(String goalId) {
         GoalEntity g = planner.goalMap.get(goalId);
-        if (g == null || g.getMetadata() == null
-                || !"true".equals(String.valueOf(g.getMetadata().get(com.walpro.autobuilder.goal.IntentCheck.WORK_ITEM_KEY)))) {
+        if (!com.walpro.autobuilder.goal.IntentCheck.isWorkItem(g)) {
             return Optional.empty();
         }
         List<com.walpro.autobuilder.goal.IntentCheck.Missing> still = planner.inputTypesUnused();

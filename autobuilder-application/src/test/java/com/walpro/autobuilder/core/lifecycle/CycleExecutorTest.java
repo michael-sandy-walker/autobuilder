@@ -77,11 +77,11 @@ class CycleExecutorTest {
     }
 
     private void stubGoalSync(String rootId, String rootDesc, String subId, String subDesc) {
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn(rootId);
         when(root.getDescription()).thenReturn(rootDesc);
 
-        GoalEntity sub = mock(GoalEntity.class);
+        GoalEntity sub = org.mockito.Mockito.spy(new GoalEntity());
         when(sub.getId()).thenReturn(subId);
         when(sub.getDescription()).thenReturn(subDesc);
 
@@ -461,8 +461,8 @@ class CycleExecutorTest {
         when(applied.newSubGoalId()).thenReturn("sub-2");
         when(goalPlannerService.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(applied);
 
-        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(mock(GoalEntity.class)));
-        when(goalPlannerService.getCompletedGoals()).thenReturn(List.of(mock(GoalEntity.class)));
+        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(org.mockito.Mockito.spy(new GoalEntity())));
+        when(goalPlannerService.getCompletedGoals()).thenReturn(List.of(org.mockito.Mockito.spy(new GoalEntity())));
 
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
@@ -477,13 +477,13 @@ class CycleExecutorTest {
         //   (leafCompletedNow || PROGRESSING) && ACCEPTED && remainingGoals.isEmpty()
         // fired GOAL_FULFILLED because PROGRESSING && ACCEPTED && [] = true, even though the root
         // goal was still ACTIVE and no subgoal was actually completed.
-        GoalEntity sub = mock(GoalEntity.class);
+        GoalEntity sub = org.mockito.Mockito.spy(new GoalEntity());
         when(sub.getId()).thenReturn("sub-1");
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(sub);
         when(goalPlannerService.ensureAttemptIdsForCurrentScope())
                 .thenReturn(new AttemptIds("a1", "p1"));
 
-        GoalEntity activeRoot = mock(GoalEntity.class);
+        GoalEntity activeRoot = org.mockito.Mockito.spy(new GoalEntity());
         when(activeRoot.getId()).thenReturn("goal-root");
         when(activeRoot.getDescription()).thenReturn("Root goal");
         // getStatus() not stubbed — returns null (not COMPLETED), which is sufficient to verify
@@ -520,14 +520,14 @@ class CycleExecutorTest {
         // When the last subgoal is fulfilled and promoted (leafCompletedNow=true), remainingGoals
         // is empty, AND the root goal is actually COMPLETED — GOAL_FULFILLED must still fire.
         // Verifies the T1-BH fix does not suppress legitimate completions.
-        GoalEntity sub = mock(GoalEntity.class);
+        GoalEntity sub = org.mockito.Mockito.spy(new GoalEntity());
         when(sub.getId()).thenReturn("sub-1");
         // First call: syncContextFromGoals; second: nextGoalEntity in applyCompletion (null = no successor)
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(sub, (GoalEntity) null);
         when(goalPlannerService.ensureAttemptIdsForCurrentScope())
                 .thenReturn(new AttemptIds("a1", "p1"));
 
-        GoalEntity completedRoot = mock(GoalEntity.class);
+        GoalEntity completedRoot = org.mockito.Mockito.spy(new GoalEntity());
         when(completedRoot.getId()).thenReturn("goal-root");
         when(completedRoot.getDescription()).thenReturn("Root goal");
         when(completedRoot.getStatus()).thenReturn(GoalStatus.COMPLETED);
@@ -552,7 +552,7 @@ class CycleExecutorTest {
                 .thenReturn(fulfilled);
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
-        when(goalPlannerService.getCompletedGoals()).thenReturn(List.of(mock(GoalEntity.class)));
+        when(goalPlannerService.getCompletedGoals()).thenReturn(List.of(org.mockito.Mockito.spy(new GoalEntity())));
 
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
@@ -577,7 +577,7 @@ class CycleExecutorTest {
         when(goalPlannerService.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(applied);
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
-        when(goalPlannerService.getCompletedGoals()).thenReturn(List.of(mock(GoalEntity.class)));
+        when(goalPlannerService.getCompletedGoals()).thenReturn(List.of(org.mockito.Mockito.spy(new GoalEntity())));
 
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
@@ -743,13 +743,13 @@ class CycleExecutorTest {
     void runCycle_t3bl_allCriteriaBankedAndMergeOccurred_appliesFulfilledAndSkipsAgents() {
         // syncContextFromGoals picks up sub-1 on the first call; the early-exit then promotes
         // to sub-2 and calls getCurrentSubGoal() a second time to get the next entity.
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn("goal-root");
         when(root.getDescription()).thenReturn("Root goal");
-        GoalEntity sub1 = mock(GoalEntity.class);
+        GoalEntity sub1 = org.mockito.Mockito.spy(new GoalEntity());
         when(sub1.getId()).thenReturn("sub-1");
         when(sub1.getDescription()).thenReturn("Sub goal 1");
-        GoalEntity sub2 = mock(GoalEntity.class);
+        GoalEntity sub2 = org.mockito.Mockito.spy(new GoalEntity());
         when(goalPlannerService.getRootGoal()).thenReturn(root);
         { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(sub1, sub2);
@@ -878,7 +878,7 @@ class CycleExecutorTest {
      * getRootGoal() is called both by syncContextFromGoals and deriveCycleResult.
      */
     private void stubGoalSyncNullSubgoal(String rootId, String rootDesc, GoalStatus rootStatus) {
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn(rootId);
         when(root.getDescription()).thenReturn(rootDesc);
         when(root.getStatus()).thenReturn(rootStatus);
@@ -1048,7 +1048,7 @@ class CycleExecutorTest {
         when(fulfilled.promoted()).thenReturn(true);
         when(fulfilled.newSubGoalId()).thenReturn("sub-2");
         when(goalPlannerService.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(fulfilled);
-        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(mock(GoalEntity.class)));
+        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(org.mockito.Mockito.spy(new GoalEntity())));
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
@@ -1077,7 +1077,7 @@ class CycleExecutorTest {
         when(fulfilled.promoted()).thenReturn(true);
         when(fulfilled.newSubGoalId()).thenReturn("sub-2");
         when(goalPlannerService.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(fulfilled);
-        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(mock(GoalEntity.class)));
+        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(org.mockito.Mockito.spy(new GoalEntity())));
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
@@ -1104,7 +1104,7 @@ class CycleExecutorTest {
         when(fulfilled.promoted()).thenReturn(true);
         when(fulfilled.newSubGoalId()).thenReturn("sub-2");
         when(goalPlannerService.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(fulfilled);
-        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(mock(GoalEntity.class)));
+        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(org.mockito.Mockito.spy(new GoalEntity())));
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));

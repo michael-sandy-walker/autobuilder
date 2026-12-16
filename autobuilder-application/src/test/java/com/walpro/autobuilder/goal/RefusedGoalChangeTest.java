@@ -42,7 +42,7 @@ class RefusedGoalChangeTest {
 
     @Test
     void aRefusedCriteriaChangeIsNeverVisible() {
-        Supplier<Object> criteria = () -> planner.getGoalById("entries").getMetadata().get("acceptanceCriteria");
+        Supplier<Object> criteria = () -> com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(planner.getGoalById("entries")).get("acceptanceCriteria");
         journal.refuseNextWrite(criteria);
 
         assertThatThrownBy(() -> planner.setAcceptanceCriteria("entries", List.of("an entry is stored twice")))
@@ -66,14 +66,21 @@ class RefusedGoalChangeTest {
 
     @Test
     void aRefusedDefinitionStampIsNeverVisible() {
-        Supplier<Object> gate = () -> planner.getGoalById("entries").getMetadata().get(BlockerTypes.ORIGINATING_GATE_KEY);
+        Supplier<Object> gate = () -> BlockerTypes.originatingGate(planner.getGoalById("entries"));
         journal.refuseNextWrite(gate);
 
-        assertThatThrownBy(() -> planner.setGoalMetadataString("entries", BlockerTypes.ORIGINATING_GATE_KEY, "boot-gate"))
+        assertThatThrownBy(() -> planner.updateWorkItem("entries", item -> item.withOriginatingGate("boot-gate")))
                 .isInstanceOf(IllegalStateException.class);
 
         assertThat(journal.seen).isNull();
         assertThat(gate.get()).isNull();
+    }
+
+    @Test
+    void aDefinitionKeyCannotBeWrittenAsWorkingState() {
+        assertThatThrownBy(() -> planner.setGoalMetadataString("entries", "originatingGate", "boot-gate"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(BlockerTypes.originatingGate(planner.getGoalById("entries"))).isNull();
     }
 
     @Test

@@ -225,7 +225,7 @@ public class MergeSessionService {
         String label = p.label();
         add(edits, now, "addNode", Map.of("id", label, "kind", "PROJECT", "project", label, "title", label,
                 "metadata", Map.of("runId", p.runId())));
-        JsonNode root = MAPPER.readTree(p.dir().resolve("meta/GoalStack.json").toFile()).path("goalTree");
+        JsonNode root = com.walpro.autobuilder.run.goal.LegacyGoalDefinition.asLegacyTree(MAPPER.readTree(p.dir().resolve("meta/GoalStack.json").toFile())).path("goalTree");
         Set<String> criteriaSeen = new LinkedHashSet<>();
         goal(label, root, label, now, edits, criteriaSeen);
         Path seed = p.dir().resolve("bootstrap/seed.txt"), obl = p.dir().resolve("bootstrap/seed.obligations.txt");

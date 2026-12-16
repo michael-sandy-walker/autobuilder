@@ -26,7 +26,6 @@ import com.walpro.autobuilder.run.goal.GoalView;
  */
 public final class CriteriaBinding {
 
-    private static final String METADATA_KEY = "criteriaBinding";
     private static final String AUTHORED = "AUTHORED";
 
     private CriteriaBinding() {
@@ -37,10 +36,8 @@ public final class CriteriaBinding {
      * specification. False whenever there is no stamp to read.
      */
     public static boolean isAuthored(GoalView goal, int oneBasedIndex) {
-        if (goal == null || goal.getMetadata() == null) return false;
-        Object raw = goal.getMetadata().get(METADATA_KEY);
-        if (!(raw instanceof Map<?, ?> m)) return false;
-        return AUTHORED.equals(m.get(String.valueOf(oneBasedIndex)));
+        if (goal == null) return false;
+        return AUTHORED.equals(goal.getPlanning().criteriaBinding().get(String.valueOf(oneBasedIndex)));
     }
 
     /**

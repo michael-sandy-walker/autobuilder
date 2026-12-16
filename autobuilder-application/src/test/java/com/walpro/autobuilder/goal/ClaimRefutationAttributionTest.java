@@ -73,7 +73,7 @@ class ClaimRefutationAttributionTest {
         root.setStatus(GoalStatus.ACTIVE);
         leaf = new GoalEntity("A", "Implement Book validation", "planner", GoalType.SUBGOAL, "G");
         leaf.setStatus(GoalStatus.ACTIVE);
-        leaf.getMetadata().put("acceptanceCriteria", List.of(HELD, REFUTED));
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(leaf, "acceptanceCriteria", List.of(HELD, REFUTED));
         // Both criteria banked ✓ — the state a refuted closure arrives in.
         leaf.getMetadata().put("criteriaPassStatus", new LinkedHashMap<>(Map.of(1, true, 2, true)));
 
@@ -168,10 +168,10 @@ class ClaimRefutationAttributionTest {
         assertThat(injected).as("a refuted closure must leave something pointing at the defect")
                 .hasSize(1);
         GoalEntity item = injected.get(0);
-        assertThat(item.getMetadata().get(BlockerTypes.ORIGINATING_GATE_KEY))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(item).get(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE))
                 .as("the criteria-gate stamp is what stops a COMPILE_OK observation retiring it")
                 .isEqualTo(BlockerTypes.GATE_CRITERIA);
-        assertThat(item.getMetadata().get("acceptanceCriteria"))
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(item).get("acceptanceCriteria"))
                 .as("the done-when is the refuted criteria themselves, not the log sentence")
                 .isEqualTo(List.of(REFUTED));
     }

@@ -59,7 +59,7 @@ class GoalPlannerServiceRelocationRewriteTest {
 
     @SuppressWarnings("unchecked")
     private List<String> criteriaOf(String goalId) {
-        Object raw = service.getGoalById(goalId).getMetadata().get("acceptanceCriteria");
+        Object raw = com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.getGoalById(goalId)).get("acceptanceCriteria");
         return (List<String>) raw;
     }
 

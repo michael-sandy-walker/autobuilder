@@ -480,7 +480,7 @@ class ObservedLeafPromotionTest {
             GoalEntity g = new GoalEntity("L" + n++, leaf.getKey(), "planner", GoalType.SUBGOAL, "G");
             g.setStatus(GoalStatus.ACTIVE);
             if (!leaf.getValue().isEmpty()) {
-                g.getMetadata().put("acceptanceCriteria", leaf.getValue());
+                com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "acceptanceCriteria", leaf.getValue());
             }
             goalMap.put(g.getId(), g);
         }

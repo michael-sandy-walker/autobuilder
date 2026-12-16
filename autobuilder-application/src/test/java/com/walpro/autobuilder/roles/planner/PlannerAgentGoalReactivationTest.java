@@ -177,7 +177,7 @@ class PlannerAgentGoalReactivationTest {
     }
 
     private void stubRefreshGoalState(GoalEntity current) {
-        GoalEntity root = mock(GoalEntity.class);
+        GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         lenient().when(root.getId()).thenReturn("root-1");
         lenient().when(root.getDescription()).thenReturn("root");
         lenient().when(goalPlannerService.getRootGoal()).thenReturn(root);

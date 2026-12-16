@@ -16,6 +16,7 @@ Usage:
 """
 
 import argparse
+from goal_definition import stored_metadata
 import json
 import os
 import re
@@ -104,7 +105,7 @@ def render_goalstack(path):
     blockers = []
     for g in walk_goals(tree):
         statuses[g.get("status", "?")] += 1
-        md = g.get("metadata") or {}
+        md = stored_metadata(g)
         criteria = md.get("acceptanceCriteria") or []
         passed = md.get("criteriaPassStatus") or {}
         unmet = [c for i, c in enumerate(criteria) if not passed.get(str(i + 1), False)]

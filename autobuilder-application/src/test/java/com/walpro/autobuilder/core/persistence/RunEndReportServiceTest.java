@@ -60,7 +60,7 @@ class RunEndReportServiceTest {
         GoalEntity g = new GoalEntity(id, description, null, GoalType.SUBGOAL, "root-1");
         g.setStatus(status);
         if (criteria != null) {
-            g.getMetadata().put("acceptanceCriteria", criteria);
+            com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "acceptanceCriteria", criteria);
         }
         return g;
     }

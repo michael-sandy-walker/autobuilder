@@ -282,13 +282,13 @@ public class GoalExplorerService {
     public List<SynergyCandidateDto> findSynergies(String sourceGoalId) {
         GoalView source = goalPlannerService.getGoalById(sourceGoalId);
         if (source == null) return List.of();
-        List<String> sourceCriteria = asStringList(source.getMetadata().get("acceptanceCriteria"));
+        List<String> sourceCriteria = asStringList(source.getAcceptanceCriteria());
         if (sourceCriteria.isEmpty()) return List.of();
 
         List<SynergyCandidateDto> out = new ArrayList<>();
         for (GoalView other : goalPlannerService.getAllGoals()) {
             if (Objects.equals(other.getId(), sourceGoalId)) continue;
-            List<String> otherCriteria = asStringList(other.getMetadata().get("acceptanceCriteria"));
+            List<String> otherCriteria = asStringList(other.getAcceptanceCriteria());
             if (otherCriteria.isEmpty()) continue;
             for (int i = 0; i < sourceCriteria.size(); i++) {
                 String src = sourceCriteria.get(i);
@@ -368,7 +368,7 @@ public class GoalExplorerService {
     private ActionResultDto doMarkCriterionMet(String goalId, int criterionIndex, String reason) {
         GoalView g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
-        List<String> criteria = asStringList(g.getMetadata().get("acceptanceCriteria"));
+        List<String> criteria = asStringList(g.getAcceptanceCriteria());
         if (criterionIndex < 1 || criterionIndex > criteria.size()) {
             return ActionResultDto.fail("Criterion index out of range: " + criterionIndex);
         }
@@ -395,7 +395,7 @@ public class GoalExplorerService {
         GoalView g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
         if (text == null || text.isBlank()) return ActionResultDto.fail("Criterion text must not be blank");
-        List<String> criteria = new ArrayList<>(asStringList(g.getMetadata().get("acceptanceCriteria")));
+        List<String> criteria = new ArrayList<>(asStringList(g.getAcceptanceCriteria()));
         if (criterionIndex < 1 || criterionIndex > criteria.size()) {
             return ActionResultDto.fail("Criterion index out of range: " + criterionIndex);
         }
@@ -417,7 +417,7 @@ public class GoalExplorerService {
     private ActionResultDto doDeleteCriterion(String goalId, int criterionIndex) {
         GoalView g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
-        List<String> criteria = new ArrayList<>(asStringList(g.getMetadata().get("acceptanceCriteria")));
+        List<String> criteria = new ArrayList<>(asStringList(g.getAcceptanceCriteria()));
         if (criterionIndex < 1 || criterionIndex > criteria.size()) {
             return ActionResultDto.fail("Criterion index out of range: " + criterionIndex);
         }
@@ -439,7 +439,7 @@ public class GoalExplorerService {
         GoalView g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
         if (text == null || text.isBlank()) return ActionResultDto.fail("Criterion text must not be blank");
-        List<String> criteria = new ArrayList<>(asStringList(g.getMetadata().get("acceptanceCriteria")));
+        List<String> criteria = new ArrayList<>(asStringList(g.getAcceptanceCriteria()));
         criteria.add(text.trim());
         goalPlannerService.setAcceptanceCriteria(goalId, criteria);
         log.info("T5-BB: addCriterion goalId={} newIndex={}", goalId, criteria.size());
@@ -637,7 +637,7 @@ public class GoalExplorerService {
         for (GoalView c : children) {
             childDtos.add(buildTreeNode(c, currentId));
         }
-        List<String> criteria = asStringList(g.getMetadata().get("acceptanceCriteria"));
+        List<String> criteria = asStringList(g.getAcceptanceCriteria());
         Map<Integer, Boolean> passStatus = goalPlannerService.getCriteriaPassStatus(g);
         int met = 0;
         for (int i = 1; i <= criteria.size(); i++) {
@@ -663,7 +663,7 @@ public class GoalExplorerService {
     }
 
     private List<CriterionStatusDto> buildCriteria(GoalView g) {
-        List<String> criteria = asStringList(g.getMetadata().get("acceptanceCriteria"));
+        List<String> criteria = asStringList(g.getAcceptanceCriteria());
         if (criteria.isEmpty()) return List.of();
 
         Map<Integer, Boolean> passStatus = goalPlannerService.getCriteriaPassStatus(g);

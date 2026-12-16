@@ -114,8 +114,7 @@ class EvaluationAgentGateCheckTest {
 
     @Test
     void packagingBornBlocker_gatePasses_keepsRejectionAndGoalProgress() {
-        when(goalPlannerService.getGoalMetadataString("goal-blocker", BlockerTypes.ORIGINATING_GATE_KEY))
-                .thenReturn(BlockerTypes.GATE_PACKAGE);
+        when(goalPlannerService.getGoalById("goal-blocker")).thenReturn(raisedBy("goal-blocker", BlockerTypes.GATE_PACKAGE));
         when(packageGate.observePackageableIn(any(), eq("cycle-t4cc"))).thenReturn(packaged(Optional.empty()));
         CycleContextData ctx = contextOnBlocker("goal-blocker", BuildResult.COMPILE_OK);
         EvaluationOutcome rejected = hallucinatedRejection();
@@ -141,8 +140,7 @@ class EvaluationAgentGateCheckTest {
 
     @Test
     void gateStillFailing_keepsTheReject_butCarriesTheGateOutputAsTheReason() {
-        when(goalPlannerService.getGoalMetadataString("goal-blocker", BlockerTypes.ORIGINATING_GATE_KEY))
-                .thenReturn(BlockerTypes.GATE_PACKAGE);
+        when(goalPlannerService.getGoalById("goal-blocker")).thenReturn(raisedBy("goal-blocker", BlockerTypes.GATE_PACKAGE));
         when(packageGate.observePackageableIn(any(), eq("cycle-t4cc")))
                 .thenReturn(packaged(Optional.of("[ERROR] Unable to find main class")));
         CycleContextData ctx = contextOnBlocker("goal-blocker", BuildResult.COMPILE_OK);
@@ -175,8 +173,7 @@ class EvaluationAgentGateCheckTest {
 
     @Test
     void nonGateBornSubgoal_isUntouched() {
-        when(goalPlannerService.getGoalMetadataString("goal-plain", BlockerTypes.ORIGINATING_GATE_KEY))
-                .thenReturn(null);
+        when(goalPlannerService.getGoalById("goal-plain")).thenReturn(raisedBy("goal-plain", null));
         CycleContextData ctx = contextOnBlocker("goal-plain", BuildResult.COMPILE_OK);
         EvaluationOutcome rejected = hallucinatedRejection();
 
@@ -188,8 +185,7 @@ class EvaluationAgentGateCheckTest {
 
     @Test
     void probeNotGreen_gateNeverConsulted() {
-        lenient().when(goalPlannerService.getGoalMetadataString("goal-blocker", BlockerTypes.ORIGINATING_GATE_KEY))
-                .thenReturn(BlockerTypes.GATE_PACKAGE);
+        lenient().when(goalPlannerService.getGoalById("goal-blocker")).thenReturn(raisedBy("goal-blocker", BlockerTypes.GATE_PACKAGE));
         CycleContextData ctx = contextOnBlocker("goal-blocker", BuildResult.COMPILE_ERROR);
         EvaluationOutcome rejected = hallucinatedRejection();
 
@@ -215,8 +211,7 @@ class EvaluationAgentGateCheckTest {
 
     @Test
     void bootGate_usesRootSpecText_andFlipsOnPass() {
-        when(goalPlannerService.getGoalMetadataString("goal-boot", BlockerTypes.ORIGINATING_GATE_KEY))
-                .thenReturn(BlockerTypes.GATE_BOOT);
+        when(goalPlannerService.getGoalById("goal-boot")).thenReturn(raisedBy("goal-boot", BlockerTypes.GATE_BOOT));
         var root = new com.walpro.autobuilder.run.goal.GoalEntity();
         root.setDescription("Evolve the app; expose GET /books");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -244,8 +239,7 @@ class EvaluationAgentGateCheckTest {
     @Test
     void gateBeanAbsent_fallsBackToTheNegotiatedOutcome() {
         agent.setPackageGate(null);
-        when(goalPlannerService.getGoalMetadataString("goal-blocker", BlockerTypes.ORIGINATING_GATE_KEY))
-                .thenReturn(BlockerTypes.GATE_PACKAGE);
+        when(goalPlannerService.getGoalById("goal-blocker")).thenReturn(raisedBy("goal-blocker", BlockerTypes.GATE_PACKAGE));
         CycleContextData ctx = contextOnBlocker("goal-blocker", BuildResult.COMPILE_OK);
         EvaluationOutcome rejected = hallucinatedRejection();
 
@@ -256,8 +250,7 @@ class EvaluationAgentGateCheckTest {
 
     @Test
     void gateThrowing_fallsBackToTheNegotiatedOutcome() {
-        when(goalPlannerService.getGoalMetadataString("goal-test", BlockerTypes.ORIGINATING_GATE_KEY))
-                .thenReturn(BlockerTypes.GATE_TEST);
+        when(goalPlannerService.getGoalById("goal-test")).thenReturn(raisedBy("goal-test", BlockerTypes.GATE_TEST));
         var root = new com.walpro.autobuilder.run.goal.GoalEntity();
         root.setDescription("plain spec");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
@@ -270,5 +263,14 @@ class EvaluationAgentGateCheckTest {
         EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected, workspace());
 
         assertThat(result).isSameAs(rejected);
+    }
+
+    /** A work item the gate {@code gate} raised (none when null). */
+    private static com.walpro.autobuilder.run.goal.GoalEntity raisedBy(String id, String gate) {
+        var goal = new com.walpro.autobuilder.run.goal.GoalEntity(id, "work item", "planner",
+                com.walpro.autobuilder.run.goal.GoalType.SUBGOAL, "root");
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(goal,
+                com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, gate);
+        return goal;
     }
 }

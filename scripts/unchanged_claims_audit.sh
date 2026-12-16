@@ -9,8 +9,10 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-python3 - "$TMP/candidates.txt" "$@" <<'PY'
+SCRIPTS="$ROOT/scripts" python3 - "$TMP/candidates.txt" "$@" <<'PY'
 import gzip, json, os, re, sys
+sys.path.insert(0, os.environ["SCRIPTS"])
+from goal_definition import stored_metadata
 out_path, runs = sys.argv[1], sys.argv[2:]
 arch = os.path.expanduser('~/.autobuilder/run-archive')
 KW = re.compile(r"(unchanged|unmodified|not (?:be )?(?:modified|changed|altered|touched)|no (?:files?|class(?:es)?|changes?|tests?|sources?)\b[^.]*(?:modified|changed|touched|altered)|only \S+ (?:is|was|has been|gets) (?:modified|changed)|only \S+ under \S+ (?:is|was|has been|gets) (?:modified|changed)|remains? (?:as|intact|untouched)|preserved|kept as|left intact|untouched|as adopted)", re.I)
@@ -27,7 +29,7 @@ for r in runs or sorted(os.listdir(arch)):
     if 'goalTree' not in d: continue
     n += 1
     for g in nodes(d['goalTree']):
-        for c in (g.get('metadata') or {}).get('acceptanceCriteria') or []:
+        for c in stored_metadata(g).get('acceptanceCriteria') or []:
             if isinstance(c, str) and KW.search(c): found.add(c.strip())
 open(out_path, 'w').write('\n'.join(sorted(found)))
 print(f'{n} run(s), {len(found)} distinct candidate criteria', file=sys.stderr)

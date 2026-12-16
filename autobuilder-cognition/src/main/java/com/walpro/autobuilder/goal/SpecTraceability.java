@@ -100,7 +100,7 @@ public class SpecTraceability {
     private static String subgoalText(GoalEntity subgoal) {
         StringBuilder sb = new StringBuilder();
         if (subgoal.getDescription() != null) sb.append(subgoal.getDescription());
-        Object raw = subgoal.getMetadata() != null ? subgoal.getMetadata().get("acceptanceCriteria") : null;
+        Object raw = subgoal.getAcceptanceCriteria();
         if (raw instanceof List<?> l) {
             for (Object c : l) {
                 if (c != null) sb.append('\n').append(c);

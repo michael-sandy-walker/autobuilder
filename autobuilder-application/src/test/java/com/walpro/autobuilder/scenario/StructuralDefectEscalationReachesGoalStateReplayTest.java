@@ -148,7 +148,7 @@ class StructuralDefectEscalationReachesGoalStateReplayTest {
         assertThat(injected.getId()).isNotEqualTo(SUBGOAL);
         assertThat(injected.getStatus()).isEqualTo(GoalStatus.ACTIVE);
 
-        Object criteria = injected.getMetadata().get("acceptanceCriteria");
+        Object criteria = com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(injected).get("acceptanceCriteria");
         assertThat(criteria).isInstanceOf(List.class);
         @SuppressWarnings("unchecked")
         List<String> banked = (List<String>) criteria;
@@ -173,7 +173,7 @@ class StructuralDefectEscalationReachesGoalStateReplayTest {
         assertThat(BlockerTypes.isDiagnosticInstruction(injected.getDescription())).isTrue();
 
         @SuppressWarnings("unchecked")
-        List<String> banked = (List<String>) injected.getMetadata().get("acceptanceCriteria");
+        List<String> banked = (List<String>) com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(injected).get("acceptanceCriteria");
         assertThat(banked).noneMatch(BlockerTypes::isDiagnosticInstruction);
         assertThat(banked).doesNotContain(injected.getDescription());
     }

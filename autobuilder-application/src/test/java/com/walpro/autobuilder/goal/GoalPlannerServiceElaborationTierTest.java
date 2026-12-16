@@ -63,8 +63,8 @@ class GoalPlannerServiceElaborationTierTest {
     private static GoalEntity goalWith(List<String> criteria, Map<String, String> binding) {
         GoalEntity g = new GoalEntity("W", "warp coil alignment", "planner", GoalType.SUBGOAL, "G");
         g.setStatus(GoalStatus.COMPLETED);
-        g.getMetadata().put("acceptanceCriteria", criteria);
-        if (binding != null) g.getMetadata().put("criteriaBinding", binding);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "acceptanceCriteria", criteria);
+        if (binding != null) com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "criteriaBinding", binding);
         return g;
     }
 

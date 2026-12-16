@@ -72,9 +72,9 @@ class BlockerSubgoalInjectorTest {
         assertThat(idCaptor.getValue()).startsWith("goal-");
         assertThat(descCaptor.getValue()).startsWith("Fix compile error:").contains("pom.xml not found");
 
-        assertThat(injected.getMetadata())
-                .containsEntry(BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX);
-        verify(goalPlannerService).putGoalMetadata(anyString(), anyMap());
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(injected))
+                .containsEntry(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE, BlockerTypes.BUILD_FIX);
+        verify(goalPlannerService).updateWorkItem(anyString(), any());
         verify(goalPlannerService).setAcceptanceCriteria(eq(idCaptor.getValue()), anyList());
     }
 
@@ -117,8 +117,8 @@ class BlockerSubgoalInjectorTest {
                 .contains("Member")
                 .contains("7 subgoals")
                 .contains("import for Member");
-        assertThat(injected.getMetadata()).containsEntry(BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX);
-        verify(goalPlannerService).putGoalMetadata(anyString(), anyMap());
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(injected)).containsEntry(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE, BlockerTypes.BUILD_FIX);
+        verify(goalPlannerService).updateWorkItem(anyString(), any());
         verify(goalPlannerService).setAcceptanceCriteria(anyString(), anyList());
     }
 
@@ -279,7 +279,7 @@ class BlockerSubgoalInjectorTest {
 
     @Test
     void hasActive_ignoresGoalsWithWrongMetadataValue() {
-        GoalEntity g = goalEntityWithMeta(Map.of(BlockerTypes.METADATA_KEY, "OTHER_TYPE"));
+        GoalEntity g = goalEntityWithMeta(Map.of(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE, "OTHER_TYPE"));
         g.setStatus(GoalStatus.ACTIVE);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(g);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
@@ -331,7 +331,7 @@ class BlockerSubgoalInjectorTest {
     void clear_leavesCriteriaGateWorkItemAlone() {
         GoalEntity current = activeBuildFixGoal();
         current.setId("goal-criteria");
-        current.getMetadata().put(BlockerTypes.ORIGINATING_GATE_KEY, BlockerTypes.GATE_CRITERIA);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(current, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, BlockerTypes.GATE_CRITERIA);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(current);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
 
@@ -347,7 +347,7 @@ class BlockerSubgoalInjectorTest {
     void clear_leavesBootGateWorkItemAlone() {
         GoalEntity remaining = activeBuildFixGoal();
         remaining.setId("goal-boot");
-        remaining.getMetadata().put(BlockerTypes.ORIGINATING_GATE_KEY, BlockerTypes.GATE_BOOT);
+        com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(remaining, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, BlockerTypes.GATE_BOOT);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(remaining));
 
@@ -543,9 +543,9 @@ class BlockerSubgoalInjectorTest {
         injector.injectStructuralDefectRedirection(
                 "StoreCoherenceHeuristic", "Book", List.of("one type declares it"), 3);
 
-        assertThat(injected.getMetadata())
-                .containsEntry(BlockerTypes.ORIGINATING_GATE_KEY, BlockerTypes.GATE_STRUCTURAL_DEFECT);
-        assertThat(BlockerTypes.isFromGate(injected.getMetadata())).isTrue();
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(injected))
+                .containsEntry(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, BlockerTypes.GATE_STRUCTURAL_DEFECT);
+        assertThat(BlockerTypes.isFromGate(injected)).isTrue();
 
         // And the compile-OK sweep leaves it alone.
         injected.setStatus(GoalStatus.ACTIVE);
@@ -589,9 +589,9 @@ class BlockerSubgoalInjectorTest {
 
     private static GoalEntity bootItem(String id, String claim, List<String> criteria) {
         Map<String, Object> meta = new HashMap<>();
-        meta.put(BlockerTypes.ORIGINATING_GATE_KEY, BlockerTypes.GATE_BOOT);
-        meta.put(BlockerTypes.BOOT_CLAIM_KEY, claim);
-        if (criteria != null) meta.put(BlockerTypes.BOOT_CLAIM_CRITERIA_KEY, criteria);
+        meta.put(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, BlockerTypes.GATE_BOOT);
+        meta.put(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.CLAIM, claim);
+        if (criteria != null) meta.put(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.CLAIMED_CRITERIA, criteria);
         GoalEntity g = goalEntityWithMeta(meta);
         g.setId(id);
         g.setStatus(GoalStatus.ACTIVE);
@@ -749,8 +749,8 @@ class BlockerSubgoalInjectorTest {
     @Test
     void anItemFromAnotherGateIsNeverRetiredByABootObservation() {
         GoalEntity packaging = goalEntityWithMeta(new HashMap<>(Map.of(
-                BlockerTypes.ORIGINATING_GATE_KEY, BlockerTypes.GATE_PACKAGE,
-                BlockerTypes.BOOT_CLAIM_KEY, BlockerTypes.CLAIM_SERVES)));
+                com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, BlockerTypes.GATE_PACKAGE,
+                com.walpro.autobuilder.run.goal.LegacyGoalDefinition.CLAIM, BlockerTypes.CLAIM_SERVES)));
         packaging.setId("goal-package");
         packaging.setStatus(GoalStatus.ACTIVE);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(packaging);
@@ -774,7 +774,7 @@ class BlockerSubgoalInjectorTest {
     }
 
     private static GoalEntity activeBuildFixGoal() {
-        GoalEntity g = goalEntityWithMeta(new HashMap<>(Map.of(BlockerTypes.METADATA_KEY, BlockerTypes.BUILD_FIX)));
+        GoalEntity g = goalEntityWithMeta(new HashMap<>(Map.of(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE, BlockerTypes.BUILD_FIX)));
         g.setStatus(GoalStatus.ACTIVE);
         return g;
     }
@@ -868,8 +868,8 @@ class BlockerSubgoalInjectorTest {
         // The criteria are the planner's own words for the missing behaviour, so they stay
         // confirmable once it is there — a criterion about the loop's state would not be.
         verify(goalPlannerService).setAcceptanceCriteria(idCaptor.getValue(), UNMET);
-        assertThat(injected.getMetadata())
-                .containsEntry(BlockerTypes.ORIGINATING_GATE_KEY, BlockerTypes.GATE_NODIFF_DISAGREEMENT);
+        assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(injected))
+                .containsEntry(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, BlockerTypes.GATE_NODIFF_DISAGREEMENT);
     }
 
     /**
@@ -886,7 +886,7 @@ class BlockerSubgoalInjectorTest {
 
         injector.injectNoDiffDisagreementRedirection(UNMET, 3, List.of());
 
-        assertThat(BlockerTypes.isFromGate(injected.getMetadata())).isTrue();
+        assertThat(BlockerTypes.isFromGate(injected)).isTrue();
         injected.setStatus(GoalStatus.ACTIVE);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(injected);
         injector.clearActiveBuildFixSubgoals();
@@ -995,11 +995,17 @@ class BlockerSubgoalInjectorTest {
         verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
     }
 
-    /** The planner stores a new work item's stamps; here they land on the goal the test reads back. */
+    /** The planner stores a new work item's stamps and work item; here they land on the goal the test reads back. */
     private void stampsLandOn(GoalEntity injected) {
-        org.mockito.Mockito.doAnswer(call -> {
+        org.mockito.Mockito.lenient().doAnswer(call -> {
             injected.getMetadata().putAll(call.<Map<String, ?>>getArgument(1));
             return null;
         }).when(goalPlannerService).putGoalMetadata(anyString(), anyMap());
+        org.mockito.Mockito.doAnswer(call -> {
+            java.util.function.UnaryOperator<com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.WorkItem> change =
+                    call.getArgument(1);
+            injected.setPlanning(injected.getPlanning().withWorkItem(change.apply(injected.getPlanning().workItemOrEmpty())));
+            return null;
+        }).when(goalPlannerService).updateWorkItem(anyString(), any());
     }
 }

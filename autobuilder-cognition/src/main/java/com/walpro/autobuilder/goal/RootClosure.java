@@ -154,10 +154,10 @@ final class RootClosure {
             GoalEntity sg = planner.goalMap.get(reopening.goalId());
             planner.recordGoalDisposition(sg, GoalDisposition.REOPENED, List.of(), reopening.reason());
             if (reopen.suiteMoved()) {
-                sg.getMetadata().put(GoalPlannerService.SUITE_MOVED_REOPENS, 1);
-                sg.getMetadata().put("cumulativeStagnatingCycles", 0);
+                sg.getMetadata().put(GoalWorkingState.SUITE_MOVED_REOPENS, 1);
+                sg.getMetadata().put(GoalWorkingState.STAGNATING_CYCLES, 0);
             } else {
-                sg.getMetadata().put("closureEdgeReopens", 1);
+                sg.getMetadata().put(GoalWorkingState.CLOSURE_EDGE_REOPENS, 1);
             }
             planner.workItems().countClosureEdgeReopen();
             log.warn("T2-DR: {}{}", reopening.detail(), reopen.suiteMoved() ? "" : " — reopened for rework");

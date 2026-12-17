@@ -32,7 +32,7 @@ public final class ResumeRegrounding {
      * planner's own record of the goal (GoalStack), and this list is where a new run lets it go.
      */
     private static final List<String> RUN_SCOPED_KEYS =
-            List.of("criteriaPassStatus", "subgoalRequests", "criteriaFailStreak");
+            List.of(CriteriaLedger.RESULTS, GoalWorkingState.SUBGOAL_REQUESTS, CriteriaLedger.FAIL_STREAKS);
 
     private final GoalPlannerService planner;
 

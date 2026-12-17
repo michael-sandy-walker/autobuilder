@@ -107,7 +107,7 @@ public class GoalExhaustionDetector {
         boolean historyExhausted = cumulativeStagnating >= 5;
         boolean exhaustedByHistory = !criteriaProgressing && historyExhausted && isStagnating;
 
-        observations.put("cumulativeStagnatingCycles", cumulativeStagnating);
+        observations.put(com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES, cumulativeStagnating);
         observations.put("exhaustedByHistory", exhaustedByHistory);
 
         if (!exhaustedByStagnationCombo && !exhaustedByGlobalStuckness

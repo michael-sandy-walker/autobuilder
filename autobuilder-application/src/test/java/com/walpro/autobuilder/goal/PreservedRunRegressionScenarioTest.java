@@ -52,7 +52,7 @@ class PreservedRunRegressionScenarioTest {
         assertThat(goals.get(RUN18_BLOCKER).getStatus())
                 .as("the contradicted completion goes back to the ladder")
                 .isEqualTo(GoalStatus.ACTIVE);
-        assertThat(goals.get(RUN18_BLOCKER).getMetadata().get("closureEdgeReopens")).isEqualTo(1);
+        assertThat(goals.get(RUN18_BLOCKER).getMetadata().get(GoalWorkingState.CLOSURE_EDGE_REOPENS)).isEqualTo(1);
     }
 
     @Test

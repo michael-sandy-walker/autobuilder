@@ -21,7 +21,7 @@ class NextGoalSelectionTest {
         var goal = new GoalEntity(id, "work " + id, "planner", parent == null ? GoalType.GOAL : GoalType.SUBGOAL, parent);
         goal.setStatus(status);
         goal.setCreated(Instant.EPOCH.plusSeconds(clock++));
-        goal.setMetadata(new HashMap<>(Map.of("planningRunId", 2)));
+        goal.setMetadata(new HashMap<>(Map.of(GoalWorkingState.PLANNING_RUN, 2)));
         goals.put(id, goal);
         return goal;
     }
@@ -80,7 +80,7 @@ class NextGoalSelectionTest {
 
         // A branch is re-planned once.
         goals.get("b").setStatus(GoalStatus.COMPLETED);
-        goals.get("root").getMetadata().put("plannedOnce", true);
+        goals.get("root").getMetadata().put(GoalWorkingState.PLANNED_ONCE, true);
         assertThat(selection("a2", 0).afterFinished("a2"))
                 .isEqualTo(new NextGoalSelection.AfterFinished(null, null));
     }
@@ -103,7 +103,7 @@ class NextGoalSelectionTest {
         goal("root", null, GoalStatus.ACTIVE);
         goal("dead", "root", GoalStatus.GIVEN_UP);
         var leftOver = goal("left-over", "dead", GoalStatus.ACTIVE);
-        leftOver.getMetadata().put("planningRunId", 1);
+        leftOver.getMetadata().put(GoalWorkingState.PLANNING_RUN, 1);
         var replacement = goal("replacement", "dead", GoalStatus.ACTIVE);
 
         assertThat(selection(null, 0).isStaleOrphan(leftOver)).isTrue();

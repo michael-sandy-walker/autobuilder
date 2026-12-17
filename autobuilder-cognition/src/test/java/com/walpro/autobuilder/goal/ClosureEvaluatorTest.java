@@ -290,7 +290,7 @@ class ClosureEvaluatorTest {
         assertThat(first).isInstanceOf(ClosureVerdict.Reopen.class);
         assertThat(((ClosureVerdict.Reopen) first).reopenings()).extracting(ClosureVerdict.Reopening::goalId).containsExactly("a");
 
-        contradicted.getMetadata().put("closureEdgeReopens", 1);
+        contradicted.getMetadata().put(GoalWorkingState.CLOSURE_EDGE_REOPENS, 1);
         var second = evaluator.recovery(List.of(contradicted), ledger, readings(banks), () -> null);
         assertThat(second).isInstanceOf(ClosureVerdict.GiveUp.class);
         assertThat(((ClosureVerdict.GiveUp) second).reason()).isEqualTo("1 subgoal(s) blocking closure");
@@ -299,8 +299,8 @@ class ClosureEvaluatorTest {
     @Test
     void aGivenUpBlockerTheSuiteHasMovedPastIsReopened() {
         var givenUp = subgoal("a", com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP, List.of("an entry is stored"));
-        givenUp.getMetadata().put(GoalPlannerService.SUITE_AT_GIVE_UP_COMPILES, true);
-        givenUp.getMetadata().put(GoalPlannerService.SUITE_AT_GIVE_UP_FAILING, 6);
+        givenUp.getMetadata().put(GoalWorkingState.SUITE_AT_GIVE_UP_COMPILES, true);
+        givenUp.getMetadata().put(GoalWorkingState.SUITE_AT_GIVE_UP_FAILING, 6);
         var ledger = evaluator.ledger(List.of(givenUp), readings(java.util.Map.of()));
 
         var verdict = evaluator.recovery(List.of(givenUp), ledger, readings(java.util.Map.of()),

@@ -45,7 +45,7 @@ class GoalCounterNamesTest {
         var loaded = planner().goalEntity("parser");
 
         assertThat(loaded.getMetadata())
-                .containsEntry(GoalPlannerService.POSTPONED_GIVE_UPS_KEY, 2)
+                .containsEntry(GoalWorkingState.POSTPONED_GIVE_UPS, 2)
                 .containsEntry("reproposals", 1)
                 .containsEntry("lastReproposedCycle", "cycle-7")
                 .containsEntry("reactivations", 1)

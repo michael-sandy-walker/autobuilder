@@ -199,7 +199,7 @@ public class GoalStateEventPublisher {
         for (int i = 1; i <= criteria.size(); i++) {
             if (Boolean.TRUE.equals(passStatus.get(i))) met++;
         }
-        Integer planningRunId = GoalExplorerService.readInt(g.getMetadata().get("planningRunId"));
+        Integer planningRunId = GoalExplorerService.readInt(g.getMetadata().get(com.walpro.autobuilder.goal.GoalWorkingState.PLANNING_RUN));
         return new GoalStateSnapshotDto(
                 g.getId(),
                 g.getParentId(),
@@ -208,7 +208,7 @@ public class GoalStateEventPublisher {
                 g.getStatus() != null ? g.getStatus().name() : null,
                 g.getRole(),
                 g.getMergeCount(),
-                goalPlannerService.getGoalMetadataInt(g, "cumulativeStagnatingCycles"),
+                goalPlannerService.getGoalMetadataInt(g, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES),
                 planningRunId,
                 criteria.size(),
                 met,

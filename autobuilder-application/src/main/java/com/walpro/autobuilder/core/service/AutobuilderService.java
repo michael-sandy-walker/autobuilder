@@ -1231,11 +1231,11 @@ public class AutobuilderService implements CheckpointableState {
                     // T1-BY: cap postponement at MAX_POSTPONED_GIVE_UPS to prevent a plateau-merging
                     // subgoal from becoming immortal. After the cap is hit, let the give-up proceed.
                     if (context.merged()) {
-                        int suppressedCount = goalPlannerService.getGoalMetadataInt(subGoalId, GoalPlannerService.POSTPONED_GIVE_UPS_KEY);
+                        int suppressedCount = goalPlannerService.getGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
                         if (suppressedCount < MAX_POSTPONED_GIVE_UPS) {
                             log.info("SUBGOAL_EXHAUSTED but merge occurred — postponing the give-up (count={}/{}) for subGoalId={}.",
                                     suppressedCount + 1, MAX_POSTPONED_GIVE_UPS, subGoalId);
-                            goalPlannerService.incrementGoalMetadataInt(subGoalId, GoalPlannerService.POSTPONED_GIVE_UPS_KEY);
+                            goalPlannerService.incrementGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
                             context = context.consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED);
                             break;
                         }
@@ -1346,7 +1346,7 @@ public class AutobuilderService implements CheckpointableState {
                         int budget = goalPlannerService.countUnmetCriteria(subGoalId);
                         int used = subgoalRetryCount.merge(subGoalId, 1, Integer::sum);
                         if (used <= budget) {
-                            goalPlannerService.resetGoalMetadataInt(subGoalId, "cumulativeStagnatingCycles");
+                            goalPlannerService.resetGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
                             consecutiveStagnatingCyclesWithoutMerge = 0;
                             lastEvaluatedScore = Double.NaN;
                             context = context.withPlateauCycles(0)
@@ -1450,7 +1450,7 @@ public class AutobuilderService implements CheckpointableState {
                 case STAGNATING -> {
                     // T2-AA: track cumulative stagnation per subgoal for pre-emptive exhaustion.
                     if (context.currentSubGoalId() != null) {
-                        goalPlannerService.incrementGoalMetadataInt(context.currentSubGoalId(), "cumulativeStagnatingCycles");
+                        goalPlannerService.incrementGoalMetadataInt(context.currentSubGoalId(), com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
                     }
                     // T1-AH: stagnation circuit breaker — count stagnating cycles without a merge.
                     // T1-BU: do not count null-subgoal stagnation cycles — with no active subgoal

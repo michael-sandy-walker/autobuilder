@@ -72,7 +72,7 @@ public final class FrozenCycleObserver {
             sub.setKind(GoalKind.EXECUTABLE);
             GoalEntity root = new GoalEntity("root-1", "root goal", "planner",
                     com.walpro.autobuilder.run.goal.GoalType.GOAL, null);
-            root.getMetadata().put("plannedOnce", true);
+            root.getMetadata().put(com.walpro.autobuilder.goal.GoalWorkingState.PLANNED_ONCE, true);
             return new StubbedServices(sub, root, false, false, false, false,
                     GoalKind.EXECUTABLE, false, Set.of());
         }

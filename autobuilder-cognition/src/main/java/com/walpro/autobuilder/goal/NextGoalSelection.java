@@ -137,7 +137,7 @@ public final class NextGoalSelection {
             GoalEntity parent = goals.get(parentId);
             if (parent == null) break;
             if (children(parentId).stream().anyMatch(child -> child.getStatus() == GoalStatus.ACTIVE)) return false;
-            if (Boolean.TRUE.equals(parent.getMetadata().get("plannedOnce"))) return false;
+            if (Boolean.TRUE.equals(parent.getMetadata().get(GoalWorkingState.PLANNED_ONCE))) return false;
             if (parentId.equals(rootId)) return true;
             parentId = parent.getParentId();
         }
@@ -185,7 +185,7 @@ public final class NextGoalSelection {
         if (parentId == null || parentId.equals(rootId)) return false;
         GoalEntity parent = goals.get(parentId);
         if (parent == null || parent.getStatus() != GoalStatus.GIVEN_UP) return false;
-        Object run = goal.getMetadata().get("planningRunId");
+        Object run = goal.getMetadata().get(GoalWorkingState.PLANNING_RUN);
         return !(run instanceof Number n && n.intValue() == planningRunId);
     }
 }

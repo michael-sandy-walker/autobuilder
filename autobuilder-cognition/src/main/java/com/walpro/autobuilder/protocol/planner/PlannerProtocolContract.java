@@ -707,7 +707,7 @@ Data must never be written to disk.
                 .map(g -> {
                     StringBuilder sb = new StringBuilder("- ").append(g.getDescription());
                     int merges = g.getMergeCount();
-                    Object rawFiles = g.getMetadata() != null ? g.getMetadata().get("mergedFiles") : null;
+                    Object rawFiles = g.getMetadata() != null ? g.getMetadata().get(com.walpro.autobuilder.goal.GoalWorkingState.MERGED_FILES) : null;
                     List<String> files = rawFiles instanceof List<?> list
                             ? list.stream().map(Object::toString).toList()
                             : List.of();

@@ -128,7 +128,7 @@ public final class GoalEntityMapping {
         if (goal.getStatus() == status && java.util.Objects.equals(goal.getCompleted(), completed)
                 && java.util.Objects.equals(goal.getGivenUp(), givenUp) && java.util.Objects.equals(goal.getResolution(), rationale)) return false;
         if (goal.getStatus() != status && status == GoalStatus.ACTIVE && goal.getMetadata() != null) {
-            goal.getMetadata().remove("criteriaPassStatus");
+            goal.getMetadata().remove(CriteriaLedger.RESULTS);
         }
         goal.setStatus(status);
         goal.setCompleted(completed);

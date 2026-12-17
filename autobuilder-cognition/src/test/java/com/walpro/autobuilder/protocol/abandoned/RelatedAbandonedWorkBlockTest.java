@@ -29,7 +29,7 @@ class RelatedAbandonedWorkBlockTest {
         GoalEntity root = givenUp("g-root", "Implement loans endpoints", "after stagnating cycles");
         GoalEntity active = active("g-active", "POST /loans");
         GoalEntity merged = givenUp("g-merged", "Create MemberService", null);
-        merged.getMetadata().put("mergeCount", 1);
+        merged.getMetadata().put(com.walpro.autobuilder.goal.GoalWorkingState.MERGES, 1);
 
         AbandonedGoalCluster cluster = new AbandonedGoalCluster(
                 root,

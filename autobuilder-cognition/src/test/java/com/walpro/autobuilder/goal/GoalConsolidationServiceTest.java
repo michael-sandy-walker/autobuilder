@@ -192,9 +192,9 @@ class GoalConsolidationServiceTest {
     void activeDuplicate_foldsOneOfThePairToSubsumedCovered_withCriteriaAndMergeCarry() {
         GoalEntity keptGoal = subgoal("keep", "Implement member retrieval in the service");
         GoalEntity duplicate = subgoal("lose", "Add member retrieval method to the service");
-        keptGoal.getMetadata().put("mergeCount", 2);
+        keptGoal.getMetadata().put(GoalWorkingState.MERGES, 2);
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(keptGoal, "acceptanceCriteria", List.of("Service exposes a retrieval method"));
-        duplicate.getMetadata().put("mergeCount", 1);
+        duplicate.getMetadata().put(GoalWorkingState.MERGES, 1);
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(duplicate, "acceptanceCriteria", List.of(
                 "Service exposes a retrieval method",       // duplicate after normalization
                 "Missing entries produce a not-found response")); // genuinely new
@@ -202,8 +202,8 @@ class GoalConsolidationServiceTest {
         when(goalPlannerService.remainingGoalEntities()).thenReturn(List.of(keptGoal, duplicate));
         lenient().when(goalPlannerService.completedGoalEntities()).thenReturn(List.of());
         lenient().when(goalPlannerService.abandonedGoalEntities()).thenReturn(List.of());
-        when(goalPlannerService.getGoalMetadataInt(keptGoal, "mergeCount")).thenReturn(2);
-        when(goalPlannerService.getGoalMetadataInt(duplicate, "mergeCount")).thenReturn(1);
+        when(goalPlannerService.getGoalMetadataInt(keptGoal, GoalWorkingState.MERGES)).thenReturn(2);
+        when(goalPlannerService.getGoalMetadataInt(duplicate, GoalWorkingState.MERGES)).thenReturn(1);
         stubSimilarity(0.9f);
         when(goalAdoptionService.findEquivalent(eq(keptGoal), anyList(), any()))
                 .thenReturn(Optional.of(new GoalAdoptionService.ReviewedMatch(duplicate, 0.92)));
@@ -222,7 +222,7 @@ class GoalConsolidationServiceTest {
                 "Service exposes a retrieval method",
                 "Missing entries produce a not-found response")));
         // mergeCount carry: 2 + 1
-        assertThat(keptGoal.getMetadata().get("mergeCount")).isEqualTo(3);
+        assertThat(keptGoal.getMetadata().get(GoalWorkingState.MERGES)).isEqualTo(3);
         verify(goalPlannerService).saveGoalMetadata(keptGoal);
         verify(behaviourLogger).goalConsolidation(anyString(), eq("keep"), eq("lose"),
                 eq(0.92), eq("active-duplicate"), eq(1));

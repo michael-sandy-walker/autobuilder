@@ -149,11 +149,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     @Autowired(required = false)
     com.walpro.autobuilder.build.OperatorSuiteMeasure suiteMeasure;
 
-    /** T6-T: the operator's suite on the tree when a subgoal was given up (see reopenGivenUpBlockersTheSuiteMovedPast). */
-    static final String SUITE_AT_GIVE_UP_COMPILES = "suiteAtGiveUpCompiles";
-    static final String SUITE_AT_GIVE_UP_FAILING = "suiteAtGiveUpFailing";
-    static final String SUITE_MOVED_REOPENS = "suiteMovedReopens";
-
     /** Off: a given-up blocker is never reopened because the suite moved past it (as before option B'). */
     @org.springframework.beans.factory.annotation.Value("${autobuilder.goal.reopen-when-suite-moved:true}")
     boolean reopenWhenSuiteMoved = true;
@@ -359,7 +354,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
     @Override
     public com.walpro.autobuilder.run.goal.InputEvent decidedInput(String goalId) {
-        String eventId = getGoalMetadataString(goalId, CONFLICT_ID);
+        String eventId = getGoalMetadataString(goalId, GoalWorkingState.CONFLICT_ID);
         if (eventId == null || eventId.isBlank()) return null;
         return purpose().event(eventId);
     }
@@ -436,7 +431,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         Map<Integer, Boolean> bank = getCriteriaPassStatus(g);
         setAcceptanceCriteria(goalId, all);
         // Banked by where each one actually stands: the write may drop a line it will not keep as a criterion.
-        saveCriteriaPassStatus(goalId, CriteriaBank.withMet(acceptanceCriteriaOf(g), added, bank));
+        saveCriteriaPassStatus(goalId, CriteriaLedger.withMet(acceptanceCriteriaOf(g), added, bank));
         persist();
     }
 
@@ -462,7 +457,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * convergence brake halted the run, with the work undone (field121; three runs of 2026-10-26 before it).
      */
     private void unbank(GoalEntity g, List<String> criteria, List<String> refused) {
-        saveCriteriaPassStatus(g.getId(), CriteriaBank.withRefused(criteria, refused, getCriteriaPassStatus(g)));
+        saveCriteriaPassStatus(g.getId(), CriteriaLedger.withRefused(criteria, refused, getCriteriaPassStatus(g)));
     }
 
     /**
@@ -490,8 +485,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return addDecidedWork(description, inputId, null);
     }
 
-    /** Metadata key: the conflict whose decision made a work item (T1-GX; a merge of a file both projects have). */
-    public static final String CONFLICT_ID = "conflictId";
 
     /** T1-GX: as above, the work item carrying the id of the conflict whose decision made it. */
     public String addDecidedWork(String description, String inputId, String conflictId) {
@@ -504,7 +497,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         String id = "goal-" + java.util.UUID.randomUUID();
         addSubGoal(id, description, current.id() == null, rootGoalId, "planner", null);
         updatePlanning(id, planning -> planning.withInputId(inputId));
-        if (conflictId != null && !conflictId.isBlank()) setGoalMetadataString(id, CONFLICT_ID, conflictId);
+        if (conflictId != null && !conflictId.isBlank()) setGoalMetadataString(id, GoalWorkingState.CONFLICT_ID, conflictId);
         setAcceptanceCriteria(id, List.of(description));
         persist();
         return id;
@@ -603,8 +596,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
     /** Returns an integer counter stored in goal metadata, defaulting to 0 if absent. */
     public int getGoalMetadataInt(GoalView goal, String key) {
-        Object val = goal.getMetadata().get(key);
-        return val instanceof Number n ? n.intValue() : 0;
+        return GoalWorkingState.count(goal, key);
     }
 
     /** Returns an integer counter stored in goal metadata by goalId, defaulting to 0 if absent or goal not found. */
@@ -615,10 +607,9 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
     /** Increments an integer counter in goal metadata and persists the change. */
     public void incrementGoalMetadataInt(String goalId, String key) {
-        GoalEntity goal = goalId != null ? goalMap.get(goalId) : null;
+        GoalEntity goal = goalEntity(goalId);
         if (goal == null) return;
-        int current = getGoalMetadataInt(goal, key);
-        goal.getMetadata().put(key, current + 1);
+        GoalWorkingState.increment(goal, key);
         saveGoalMetadata(goal);
     }
 
@@ -647,9 +638,9 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     boolean clearCriteriaBankAfterRefutation(String goalId, List<String> refutedCriteria) {
         GoalEntity goal = goalId != null ? goalMap.get(goalId) : null;
         if (goal == null || goal.getMetadata() == null) return false;
-        Object banks = goal.getMetadata().get("criteriaPassStatus");
-        if (!(banks instanceof Map<?, ?> m) || m.isEmpty()) return false;
-        var narrowed = CriteriaBank.afterRefutation(declaredCriteria(goal), refutedCriteria, getCriteriaPassStatus(goal))
+        Map<Integer, Boolean> m = CriteriaLedger.results(goal);
+        if (m.isEmpty()) return false;
+        var narrowed = CriteriaLedger.afterRefutation(declaredCriteria(goal), refutedCriteria, getCriteriaPassStatus(goal))
                 .orElse(null);
         if (narrowed != null) {
             saveCriteriaPassStatus(goalId, narrowed);
@@ -658,7 +649,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                     m.size() - narrowed.size(), m.size(), goalId);
             return true;
         }
-        goal.getMetadata().remove("criteriaPassStatus");
+        CriteriaLedger.forget(goal);
         saveGoalMetadata(goal);
         log.info("T2-FB: cleared {} banked criterion read(s) for {} — the claim they supported was"
                 + " refuted, so they must be re-earned before it can be made again", m.size(), goalId);
@@ -721,9 +712,9 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
     /** T2-EI slice 1b: resets an integer counter in goal metadata to 0 (e.g. on a granted retry). */
     public void resetGoalMetadataInt(String goalId, String key) {
-        GoalEntity goal = goalId != null ? goalMap.get(goalId) : null;
+        GoalEntity goal = goalEntity(goalId);
         if (goal == null) return;
-        goal.getMetadata().put(key, 0);
+        GoalWorkingState.reset(goal, key);
         saveGoalMetadata(goal);
     }
 
@@ -742,7 +733,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
     /** Increments the merge count for a goal (called by MergeAgent after a successful merge). */
     public void incrementGoalMergeCount(String goalId) {
-        incrementGoalMetadataInt(goalId, "mergeCount");
+        incrementGoalMetadataInt(goalId, GoalWorkingState.MERGES);
     }
 
     /**
@@ -767,7 +758,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (goalId == null || paths == null || paths.isEmpty()) return;
         GoalEntity g = goalMap.get(goalId);
         if (g == null) return;
-        List<String> stored = (List<String>) g.getMetadata().computeIfAbsent("mergedFiles", k -> new java.util.ArrayList<>());
+        List<String> stored = (List<String>) g.getMetadata().computeIfAbsent(GoalWorkingState.MERGED_FILES, k -> new java.util.ArrayList<>());
         for (String p : paths) {
             if (p == null) continue;
             // Store only the filename portion for readability in prompts
@@ -786,15 +777,15 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (goalId == null) return 0;
         GoalEntity g = goalMap.get(goalId);
         if (g == null) return 0;
-        Object lastCycle = g.getMetadata().get("lastReproposedCycle");
+        Object lastCycle = g.getMetadata().get(GoalWorkingState.LAST_REPROPOSED_CYCLE);
         if (cycleName != null && cycleName.equals(lastCycle)) {
-            return getGoalMetadataInt(g, "reproposals");
+            return getGoalMetadataInt(g, GoalWorkingState.REPROPOSALS);
         }
-        int current = getGoalMetadataInt(g, "reproposals");
+        int current = getGoalMetadataInt(g, GoalWorkingState.REPROPOSALS);
         int next = current + 1;
-        g.getMetadata().put("reproposals", next);
+        g.getMetadata().put(GoalWorkingState.REPROPOSALS, next);
         if (cycleName != null) {
-            g.getMetadata().put("lastReproposedCycle", cycleName);
+            g.getMetadata().put(GoalWorkingState.LAST_REPROPOSED_CYCLE, cycleName);
         }
         saveGoalMetadata(g);
         return next;
@@ -805,8 +796,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (goalId == null) return;
         GoalEntity g = goalMap.get(goalId);
         if (g == null) return;
-        g.getMetadata().remove("reproposals");
-        g.getMetadata().remove("lastReproposedCycle");
+        g.getMetadata().remove(GoalWorkingState.REPROPOSALS);
+        g.getMetadata().remove(GoalWorkingState.LAST_REPROPOSED_CYCLE);
         saveGoalMetadata(g);
     }
 
@@ -832,35 +823,16 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         }
     }
 
-    /**
-     * T1-BG/T3-BI: Reads the cumulative criteria pass status from goal metadata.
-     * Keys are stored as Strings in JSON but returned as Integer → Boolean.
-     */
-    @SuppressWarnings("unchecked")
+    /** T1-BG/T3-BI: the goal's criteria bank (the ledger's read). */
     public Map<Integer, Boolean> getCriteriaPassStatus(GoalView goal) {
-        if (goal == null || goal.getMetadata() == null) return new HashMap<>();
-        Object raw = goal.getMetadata().get("criteriaPassStatus");
-        if (!(raw instanceof Map<?, ?> rawMap)) return new HashMap<>();
-        Map<Integer, Boolean> result = new HashMap<>();
-        for (Map.Entry<?, ?> entry : rawMap.entrySet()) {
-            try {
-                int key = Integer.parseInt(String.valueOf(entry.getKey()));
-                if (entry.getValue() instanceof Boolean b) result.put(key, b);
-            } catch (NumberFormatException ignored) {}
-        }
-        return result;
+        return CriteriaLedger.results(goal);
     }
 
-    /**
-     * T1-BG/T3-BI: Persists the cumulative criteria pass status to goal metadata.
-     * Integer keys are converted to String for JSON serialization compatibility.
-     */
+    /** T1-BG/T3-BI: records the goal's criteria bank and saves the goal. */
     public void saveCriteriaPassStatus(String goalId, Map<Integer, Boolean> status) {
-        GoalEntity goal = goalId != null ? goalMap.get(goalId) : null;
+        GoalEntity goal = goalEntity(goalId);
         if (goal == null) return;
-        Map<String, Boolean> serializable = new LinkedHashMap<>();
-        status.forEach((k, v) -> serializable.put(String.valueOf(k), v));
-        goal.getMetadata().put("criteriaPassStatus", serializable);
+        CriteriaLedger.record(goal, status);
         saveGoalMetadata(goal);
     }
 
@@ -921,33 +893,9 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return changed;
     }
 
-    /**
-     * T2-BW: Returns the count of unmet acceptance criteria for the given subgoal.
-     * A criterion is unmet when it is absent from the pass-status map or explicitly false.
-     * Returns 1 (minimum budget floor) when the goal is unknown or has no criteria.
-     */
+    /** T2-BW: the unmet criteria that earn retry budget (the ledger's rule), at least 1. */
     public int countUnmetCriteria(String subGoalId) {
-        GoalEntity goal = subGoalId != null ? goalMap.get(subGoalId) : null;
-        if (goal == null) return 1;
-        Object raw = goal.getAcceptanceCriteria();
-        if (!(raw instanceof List<?> l) || l.isEmpty()) return 1;
-        Map<Integer, Boolean> passStatus = getCriteriaPassStatus(goal);
-        int unmet = 0;
-        for (int i = 1; i <= l.size(); i++) {
-            Boolean passing = passStatus.get(i);
-            // Spec-grounding (run 19): only spec-bound unmet criteria earn retry budget —
-            // an all-authored goal gets the floor of 1 attempt instead of churning cycles
-            // on requirements the loop invented (run 19's "strings" goal burned its whole
-            // endgame this way before killing the root).
-            // T4-CQ: an item a closure gate raised is the exception. Its criteria are stamped
-            // AUTHORED so the closure ledger does not count what the gate re-checks itself, and
-            // that stamp left it a budget of ZERO: the test gate's item on the first adopted
-            // project was given up after one attempt ("1/0"), and the gate then refused closure
-            // for the rest of the run with nothing left to work on. The gate's requirement is
-            // not one the loop invented -- the root cannot close without it.
-            if ((passing == null || !passing) && (raisedByClosureGate(goal) || !isAuthoredCriterion(goal, i))) unmet++;
-        }
-        return unmet;
+        return CriteriaLedger.unmetForRetryBudget(goalEntity(subGoalId));
     }
 
     static boolean raisedByClosureGate(GoalEntity g) {
@@ -987,15 +935,9 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return true;
     }
 
-    /**
-     * T3-BL: Returns true when the subgoal has a non-empty acceptance-criteria list AND every
-     * criterion index is recorded as {@code true} in the persisted pass-status map.
-     * Criteria-less subgoals always return false (handled by T2-CD instead).
-     */
+    /** T3-BL: the goal declares criteria and every one is banked as met (the ledger's rule). */
     public boolean allCriteriaDefinedAndBanked(String goalId) {
-        GoalEntity goal = goalId != null ? goalMap.get(goalId) : null;
-        if (goal == null) return false;
-        return CriteriaBank.allBanked(declaredCriteria(goal).size(), getCriteriaPassStatus(goal));
+        return CriteriaLedger.allBanked(goalEntity(goalId));
     }
 
     /**
@@ -1403,7 +1345,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (rootGoalId == null) return;
         GoalEntity root = goalMap.get(rootGoalId);
         if (root == null) return;
-        currentPlanningRunId = getGoalMetadataInt(root, "planningRunId");
+        currentPlanningRunId = getGoalMetadataInt(root, GoalWorkingState.PLANNING_RUN);
         log.info("planningRunId loaded from root metadata: {}", currentPlanningRunId);
     }
 
@@ -1421,7 +1363,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (rootGoalId != null) {
             GoalEntity root = goalMap.get(rootGoalId);
             if (root != null) {
-                root.getMetadata().put("planningRunId", currentPlanningRunId);
+                root.getMetadata().put(GoalWorkingState.PLANNING_RUN, currentPlanningRunId);
                 try {
                     goalGraphService.save(root);
                 } catch (Exception e) {
@@ -1433,35 +1375,16 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return currentPlanningRunId;
     }
 
-    /**
-     * T3-BK: Reads per-criterion consecutive-fail streak counts from goal metadata.
-     * Keys are stored as Strings in JSON but returned as Integer → Integer.
-     */
-    @SuppressWarnings("unchecked")
+    /** T3-BK: the goal's per-criterion fail streaks (the ledger's read). */
     public Map<Integer, Integer> getCriteriaFailStreak(GoalView goal) {
-        if (goal == null || goal.getMetadata() == null) return new HashMap<>();
-        Object raw = goal.getMetadata().get("criteriaFailStreak");
-        if (!(raw instanceof Map<?, ?> rawMap)) return new HashMap<>();
-        Map<Integer, Integer> result = new HashMap<>();
-        for (Map.Entry<?, ?> entry : rawMap.entrySet()) {
-            try {
-                int key = Integer.parseInt(String.valueOf(entry.getKey()));
-                if (entry.getValue() instanceof Number n) result.put(key, n.intValue());
-            } catch (NumberFormatException ignored) {}
-        }
-        return result;
+        return CriteriaLedger.failStreaks(goal);
     }
 
-    /**
-     * T3-BK: Persists per-criterion consecutive-fail streak counts to goal metadata.
-     * Integer keys are converted to String for JSON serialization compatibility.
-     */
+    /** T3-BK: records the goal's fail streaks and saves the goal. */
     public void saveCriteriaFailStreak(String goalId, Map<Integer, Integer> streak) {
-        GoalEntity goal = goalId != null ? goalMap.get(goalId) : null;
+        GoalEntity goal = goalEntity(goalId);
         if (goal == null) return;
-        Map<String, Integer> serializable = new LinkedHashMap<>();
-        streak.forEach((k, v) -> serializable.put(String.valueOf(k), v));
-        goal.getMetadata().put("criteriaFailStreak", serializable);
+        CriteriaLedger.recordFailStreaks(goal, streak);
         saveGoalMetadata(goal);
     }
 
@@ -1505,7 +1428,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         GoalEntity goal = goalId != null ? goalMap.get(goalId) : null;
         if (goal == null) return;
         if (requests == null || requests.isEmpty()) {
-            if (goal.getMetadata().remove("subgoalRequests") != null) {
+            if (goal.getMetadata().remove(GoalWorkingState.SUBGOAL_REQUESTS) != null) {
                 saveGoalMetadata(goal);
             }
             return;
@@ -1519,14 +1442,14 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             if (r.validForCycles() != null) entry.put("validForCycles", r.validForCycles());
             serializable.put(r.kind().name(), entry);
         }
-        goal.getMetadata().put("subgoalRequests", serializable);
+        goal.getMetadata().put(GoalWorkingState.SUBGOAL_REQUESTS, serializable);
         saveGoalMetadata(goal);
     }
 
     /** T4-BZ-3 (I6): loads the persisted subgoal-scoped open requests; empty if none. */
     public java.util.List<com.walpro.autobuilder.run.ChannelRequest> getSubgoalRequests(GoalView goal) {
         if (goal == null || goal.getMetadata() == null) return java.util.List.of();
-        Object raw = goal.getMetadata().get("subgoalRequests");
+        Object raw = goal.getMetadata().get(GoalWorkingState.SUBGOAL_REQUESTS);
         if (!(raw instanceof Map<?, ?> rawMap)) return java.util.List.of();
         java.util.List<com.walpro.autobuilder.run.ChannelRequest> result = new java.util.ArrayList<>();
         for (Map.Entry<?, ?> entry : rawMap.entrySet()) {
@@ -1961,7 +1884,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     public void markPlannedOnce(String goalId) {
         GoalEntity g = goalMap.get(goalId);
         if (g != null) {
-            g.getMetadata().put("plannedOnce", true);
+            g.getMetadata().put(GoalWorkingState.PLANNED_ONCE, true);
             try {
                 goalGraphService.save(g);   // properties-only metadata update
             } catch (HttpServerErrorException e) { // ignore server error exceptions for now TODO: think about a potential delay or something else
@@ -2001,7 +1924,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         // T2-BW: seed run ID so subgoals added after reset share run 1 and GIVEN_UP goals
         // created in the same test session are correctly counted by the budget formula.
         currentPlanningRunId = 1;
-        g.getMetadata().put("planningRunId", currentPlanningRunId);
+        g.getMetadata().put(GoalWorkingState.PLANNING_RUN, currentPlanningRunId);
         goalMap.put(g.getId(), g);
         rootGoalId = g.getId();
 //        currentSubGoalId = g.getId();
@@ -2102,7 +2025,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         Map<String, Object> subGoalMeta = new HashMap<>();
         // T2-BW: stamp the current planning run so the global budget can exclude goals
         // created in prior sessions when they are later given up.
-        subGoalMeta.put("planningRunId", currentPlanningRunId);
+        subGoalMeta.put(GoalWorkingState.PLANNING_RUN, currentPlanningRunId);
         // T2-EB: keep the original phrasing for provenance when a rewrite occurred.
         if (rephrased) {
             subGoalMeta.put("normalizedFrom", description);
@@ -2151,21 +2074,16 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         }
     }
 
-    /**
-     * T1-AR, T1-BY: how often a subgoal's give-up was postponed because its cycle merged -- counted over the goal's
-     * life, never reset.
-     */
-    public static final String POSTPONED_GIVE_UPS_KEY = "postponedGiveUps";
 
     /**
      * T4-MJ: the names these counters were stored under before 2026-12-09, read once on load. The first claimed a
      * reset it never had; the others were legal words for planning counts.
      */
     private static final Map<String, String> COUNTER_KEYS_BEFORE_2026_12_09 = Map.of(
-            "consecutiveSuppressedEvictions", POSTPONED_GIVE_UPS_KEY,
-            "rehabilitationVotes", "reproposals",
-            "rehabilitationVoteLastCycle", "lastReproposedCycle",
-            "rehabilitationCount", "reactivations");
+            "consecutiveSuppressedEvictions", GoalWorkingState.POSTPONED_GIVE_UPS,
+            "rehabilitationVotes", GoalWorkingState.REPROPOSALS,
+            "rehabilitationVoteLastCycle", GoalWorkingState.LAST_REPROPOSED_CYCLE,
+            "rehabilitationCount", GoalWorkingState.REACTIVATIONS);
 
     /** Role stamped on residue subgoals created by {@link #rescopeResidueSubGoal}. */
     public static final String VERIFICATION_RESIDUE_ROLE = "verification-residue";
@@ -2942,7 +2860,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         GoalEntity g = goalMap.get(goalId);
         if (g == null) return;
         int count = declaredCriteria(g).size();
-        if (count > 0) saveCriteriaPassStatus(goalId, CriteriaBank.allMet(count));
+        if (count > 0) saveCriteriaPassStatus(goalId, CriteriaLedger.allMet(count));
     }
 
     /**
@@ -3116,8 +3034,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     /** Nothing recorded of work on the goal yet: still ACTIVE, no merge, no stagnation, no banked result, never reopened. */
     private boolean beforeAnyWork(GoalEntity g) {
         if (g.getStatus() != GoalStatus.ACTIVE) return false;
-        for (String key : List.of("mergeCount", "cumulativeStagnatingCycles", POSTPONED_GIVE_UPS_KEY,
-                "closureEdgeReopens", "reactivations", SUITE_MOVED_REOPENS)) {
+        for (String key : List.of(GoalWorkingState.MERGES, GoalWorkingState.STAGNATING_CYCLES, GoalWorkingState.POSTPONED_GIVE_UPS,
+                GoalWorkingState.CLOSURE_EDGE_REOPENS, GoalWorkingState.REACTIVATIONS, GoalWorkingState.SUITE_MOVED_REOPENS)) {
             if (getGoalMetadataInt(g, key) > 0) return false;
         }
         return getCriteriaPassStatus(g).isEmpty();
@@ -3315,8 +3233,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             if (g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.GIVEN_UP && suiteMeasure != null) {
                 com.walpro.autobuilder.run.build.TreeTestMeasure atGiveUp = suiteMeasure.ofTree();
                 if (atGiveUp != null) {
-                    g.getMetadata().put(SUITE_AT_GIVE_UP_COMPILES, atGiveUp.testsCompile());
-                    g.getMetadata().put(SUITE_AT_GIVE_UP_FAILING, atGiveUp.failing());
+                    g.getMetadata().put(GoalWorkingState.SUITE_AT_GIVE_UP_COMPILES, atGiveUp.testsCompile());
+                    g.getMetadata().put(GoalWorkingState.SUITE_AT_GIVE_UP_FAILING, atGiveUp.failing());
                 }
             }
             goalGraphService.save(g); // properties-only update of status + resolution
@@ -3328,7 +3246,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             for (GoalEntity child : subGoalEntities(id)) {
                 if (child.getStatus() != GoalStatus.ACTIVE) continue;
                 if (GoalRetirement.keepsMergedWork(child.getMergeCount(),
-                        getGoalMetadataInt(child, POSTPONED_GIVE_UPS_KEY))) {
+                        getGoalMetadataInt(child, GoalWorkingState.POSTPONED_GIVE_UPS))) {
                     // T1-EK: reparent merge-bearing protected children so the loop can still reach them.
                     String adopted = adoptStrandedChild(child, id, resolution);
                     log.info("markGoalGivenUp cascade: goalId={} PROTECTED (mergeCount={}, parent={}) — adopted to ancestorId={}",
@@ -3375,7 +3293,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         }
         meta.put("adoptionPlanningRunId", currentPlanningRunId);
         // Re-stamp planningRunId so isStaleOrphan no longer flags the adopted child.
-        meta.put("planningRunId", currentPlanningRunId);
+        meta.put(GoalWorkingState.PLANNING_RUN, currentPlanningRunId);
         commands.putWorkingState(child, meta);
 
         try {
@@ -3506,7 +3424,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return (int) goalMap.values().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL)
                 .filter(g -> g.getStatus() == GoalStatus.COMPLETED)
-                .filter(g -> getGoalMetadataInt(g, "mergeCount") > 0
+                .filter(g -> getGoalMetadataInt(g, GoalWorkingState.MERGES) > 0
                         || ClosureEvaluator.criteriaMet(g, getCriteriaPassStatus(g)))
                 .count();
     }

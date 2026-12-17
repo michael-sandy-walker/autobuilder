@@ -696,7 +696,7 @@ class ProjectInputServiceTest {
         var work = goals.getAllGoals().stream().filter(g -> g.getDescription().startsWith("Merge src/main/java/org/knot/Knot.java"))
                 .findFirst().orElseThrow();
         assertThat(work.getDescription()).doesNotContain("conflict:").endsWith("use ours, add what theirs needs");
-        assertThat(goals.getGoalMetadataString(work.getId(), GoalPlannerService.CONFLICT_ID)).isEqualTo(id);
+        assertThat(goals.getGoalMetadataString(work.getId(), com.walpro.autobuilder.goal.GoalWorkingState.CONFLICT_ID)).isEqualTo(id);
     }
 
     /** T1-GX: a base belongs to an own merge of a file; on a rule's decision there is nothing to start from. */

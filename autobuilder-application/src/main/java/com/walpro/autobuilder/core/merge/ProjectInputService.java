@@ -909,7 +909,7 @@ public class ProjectInputService {
         index(tree, nodes);
         for (ObjectNode node : nodes.values()) {
             JsonNode carried = node.path("metadata").path("parentCriteriaPassStatus");
-            if (carried.isObject()) ((ObjectNode) node.get("metadata")).set("criteriaPassStatus", carried.deepCopy());
+            if (carried.isObject()) ((ObjectNode) node.get("metadata")).set(com.walpro.autobuilder.goal.CriteriaLedger.RESULTS, carried.deepCopy());
         }
         for (Verdict v : verdicts) {
             for (ProjectMerge.Origin o : v.origins()) {

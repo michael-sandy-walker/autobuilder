@@ -622,7 +622,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
             log.info("T1-EI: #SubGoalReactivate flipped {} goal(s) back to ACTIVE (target={})",
                     flipped.size(), id);
             goalPlannerService.clearReproposals(id);
-            goalPlannerService.incrementGoalMetadataInt(id, "reactivations");
+            goalPlannerService.incrementGoalMetadataInt(id, com.walpro.autobuilder.goal.GoalWorkingState.REACTIVATIONS);
         }
         return context;
     }

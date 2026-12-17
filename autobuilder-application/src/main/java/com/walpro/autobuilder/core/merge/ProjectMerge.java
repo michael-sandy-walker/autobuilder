@@ -218,13 +218,13 @@ public final class ProjectMerge {
         String id = "goal-" + UUID.nameUUIDFromBytes((p.label() + ":" + p.runId() + ":" + sourceId).getBytes(StandardCharsets.UTF_8));
         node.put("id", id);
         ObjectNode meta = node.has("metadata") && node.get("metadata").isObject() ? (ObjectNode) node.get("metadata") : node.putObject("metadata");
-        meta.put("mergedFrom", p.label());
+        meta.put(com.walpro.autobuilder.goal.GoalWorkingState.MERGED_FROM, p.label());
         meta.put("sourceRunId", p.runId());
         meta.put("sourceGoalId", sourceId);
         if (lineage != null) meta.put("sourceLineageId", lineage);
-        JsonNode verdicts = meta.remove("criteriaPassStatus");
+        JsonNode verdicts = meta.remove(com.walpro.autobuilder.goal.CriteriaLedger.RESULTS);
         if (verdicts != null) meta.set("parentCriteriaPassStatus", verdicts);
-        meta.remove("criteriaFailStreak");
+        meta.remove(com.walpro.autobuilder.goal.CriteriaLedger.FAIL_STREAKS);
         JsonNode list = meta.path("acceptanceCriteria");
         if (list.isArray() && requires(node)) {
             for (int i = 0; i < list.size(); i++) {

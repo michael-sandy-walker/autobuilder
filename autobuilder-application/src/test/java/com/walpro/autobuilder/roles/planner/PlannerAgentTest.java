@@ -938,7 +938,7 @@ class PlannerAgentTest {
         // standard isDuplicate check misses it. buildKnownDescriptions() adds it back so the
         // re-injection is blocked by the isDuplicate guard.
         GoalEntity prunedWithMerge = new GoalEntity("pruned-1", "Implement POST /books", "role", GoalType.SUBGOAL, "root-1");
-        prunedWithMerge.getMetadata().put("mergeCount", 1);
+        prunedWithMerge.getMetadata().put(com.walpro.autobuilder.goal.GoalWorkingState.MERGES, 1);
         prunedWithMerge.setStatus(GoalStatus.GIVEN_UP);
 
         GoalEntity root = new GoalEntity("root-1", "root goal", "role", GoalType.GOAL, null);

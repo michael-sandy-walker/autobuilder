@@ -527,7 +527,7 @@ public final class ClosureEvaluator {
             if (sg.getStatus() != com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED) continue;
             SubgoalCheck check = check(sg, readings);
             if (check.passes()) continue;
-            if (sg.getMetadata().get("closureEdgeReopens") instanceof Number n && n.intValue() >= 1) continue;
+            if (sg.getMetadata().get(GoalWorkingState.CLOSURE_EDGE_REOPENS) instanceof Number n && n.intValue() >= 1) continue;
             contradicted.add(new ClosureVerdict.Reopening(sg.getId(), check.reason(),
                     "COMPLETED blocker [" + sg.getId() + "] contradicts its banked criteria (" + check.reason() + ")"));
         }
@@ -537,11 +537,11 @@ public final class ClosureEvaluator {
             List<ClosureVerdict.Reopening> moved = new java.util.ArrayList<>();
             for (GoalView sg : subgoals) {
                 if (sg.getStatus() != com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP) continue;
-                if (!(sg.getMetadata().get(GoalPlannerService.SUITE_AT_GIVE_UP_COMPILES) instanceof Boolean compiles)
-                        || !(sg.getMetadata().get(GoalPlannerService.SUITE_AT_GIVE_UP_FAILING) instanceof Number failing)) continue;
+                if (!(sg.getMetadata().get(GoalWorkingState.SUITE_AT_GIVE_UP_COMPILES) instanceof Boolean compiles)
+                        || !(sg.getMetadata().get(GoalWorkingState.SUITE_AT_GIVE_UP_FAILING) instanceof Number failing)) continue;
                 var atGiveUp = new com.walpro.autobuilder.run.build.TreeTestMeasure(compiles, failing.intValue());
                 if (!atGiveUp.worseThan(now)) continue;
-                if (sg.getMetadata().get(GoalPlannerService.SUITE_MOVED_REOPENS) instanceof Number n && n.intValue() >= 1) continue;
+                if (sg.getMetadata().get(GoalWorkingState.SUITE_MOVED_REOPENS) instanceof Number n && n.intValue() >= 1) continue;
                 if (check(sg, readings).passes()) continue;
                 moved.add(new ClosureVerdict.Reopening(sg.getId(), "The published suite has improved",
                         "given-up blocker [" + sg.getId() + "] reopened -- " + atGiveUp.describe()
@@ -571,7 +571,7 @@ public final class ClosureEvaluator {
             }
             return true;
         }
-        return intOf(goal, "mergeCount") > 0 && intOf(goal, GoalPlannerService.POSTPONED_GIVE_UPS_KEY) == 0;
+        return intOf(goal, GoalWorkingState.MERGES) > 0 && intOf(goal, GoalWorkingState.POSTPONED_GIVE_UPS) == 0;
     }
 
     private static int intOf(GoalView goal, String key) {
@@ -679,7 +679,7 @@ public final class ClosureEvaluator {
     Optional<DoneBy> doneByEvidence(GoalView sg, SubgoalReadings readings,
                                     com.walpro.autobuilder.run.CycleContextData context) {
         List<String> declared = sg.getAcceptanceCriteria();
-        if (CriteriaBank.allBanked(declared.size(), readings.bank().apply(sg))) return Optional.of(DoneBy.BANKED);
+        if (CriteriaLedger.allBanked(declared.size(), readings.bank().apply(sg))) return Optional.of(DoneBy.BANKED);
         List<String> criteriaNow = declared.stream().filter(java.util.Objects::nonNull).toList();
         if (criteria.verifier() == null || context == null || criteriaNow.isEmpty()) return Optional.empty();
         java.util.Map<Integer, Boolean> passMap = criteria.verifier().verifyAndRecord(

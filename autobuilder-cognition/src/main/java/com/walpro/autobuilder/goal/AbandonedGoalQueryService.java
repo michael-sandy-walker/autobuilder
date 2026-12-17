@@ -143,7 +143,7 @@ public class AbandonedGoalQueryService {
     @SuppressWarnings("unchecked")
     private static void addMergedFiles(Collection<String> out, GoalEntity g) {
         if (g.getMetadata() == null) return;
-        Object raw = g.getMetadata().get("mergedFiles");
+        Object raw = g.getMetadata().get(GoalWorkingState.MERGED_FILES);
         if (raw instanceof List<?> list) {
             for (Object o : list) {
                 if (o != null) out.add(o.toString());
@@ -154,7 +154,7 @@ public class AbandonedGoalQueryService {
     @SuppressWarnings("unchecked")
     private static Map<Integer, Boolean> readCriteriaStatus(GoalEntity g) {
         if (g.getMetadata() == null) return Map.of();
-        Object raw = g.getMetadata().get("criteriaPassStatus");
+        Object raw = g.getMetadata().get(CriteriaLedger.RESULTS);
         if (raw instanceof Map<?, ?> m) {
             Map<Integer, Boolean> out = new LinkedHashMap<>();
             for (Map.Entry<?, ?> e : m.entrySet()) {

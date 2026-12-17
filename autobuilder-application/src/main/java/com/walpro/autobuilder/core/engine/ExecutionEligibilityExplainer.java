@@ -262,7 +262,7 @@ public class ExecutionEligibilityExplainer {
         GoalView root = goalPlannerService.getRootGoal();
         if (root == null) return false;
 
-        Object plannedOnce = root.getMetadata() != null ? root.getMetadata().get("plannedOnce") : null;
+        Object plannedOnce = root.getMetadata() != null ? root.getMetadata().get(com.walpro.autobuilder.goal.GoalWorkingState.PLANNED_ONCE) : null;
         if (Boolean.TRUE.equals(plannedOnce)) return false;
 
         return true;

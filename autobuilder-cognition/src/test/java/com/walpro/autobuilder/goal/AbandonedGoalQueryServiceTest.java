@@ -46,8 +46,8 @@ class AbandonedGoalQueryServiceTest {
 
         GoalEntity active = active("g-active", "g-root", "POST /loans");
         GoalEntity completedMerge = goal("g-merged", "g-root", "Create MemberService", GoalStatus.GIVEN_UP);
-        completedMerge.getMetadata().put("mergeCount", 2);
-        completedMerge.getMetadata().put("mergedFiles", new ArrayList<>(List.of("MemberService.java")));
+        completedMerge.getMetadata().put(GoalWorkingState.MERGES, 2);
+        completedMerge.getMetadata().put(GoalWorkingState.MERGED_FILES, new ArrayList<>(List.of("MemberService.java")));
 
         when(graphService.findAll()).thenReturn(List.of(root, active, completedMerge));
         when(similarityService.similarity("Loans", root.getDescription())).thenReturn(0.85f);

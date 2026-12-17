@@ -347,10 +347,10 @@ final class WorkItemIntake {
         // it, T3-BL's "all criteria banked" early exit re-promotes the reopened goal the
         // next cycle with zero work, and the edge oscillates (run 9, 2026-07-04: 262
         // reopens of one goal at ~4/min). Reopened work must earn its promotion again.
-        twin.getMetadata().remove("criteriaPassStatus");
-        Object prior = twin.getMetadata().get("closureEdgeReopens");
+        CriteriaLedger.forget(twin);
+        Object prior = twin.getMetadata().get(GoalWorkingState.CLOSURE_EDGE_REOPENS);
         int reopens = prior instanceof Number n ? n.intValue() + 1 : 1;
-        twin.getMetadata().put("closureEdgeReopens", reopens);
+        twin.getMetadata().put(GoalWorkingState.CLOSURE_EDGE_REOPENS, reopens);
         log.warn("coverage-review: gap contradicts recorded completion — reopening [{}] (reopen #{}) instead of injecting a twin: {}",
                 twin.getId(), reopens, desc);
         try {
@@ -388,11 +388,11 @@ final class WorkItemIntake {
     private int reopenForGateObservation(GoalEntity g, String observation) {
         planner.recordGoalDisposition(g, GoalDisposition.REOPENED, List.of(), observation);
         planner.redefine(List.of(GoalCommands.Redefinition.of(g).wording(observation)));
-        g.getMetadata().remove("criteriaPassStatus");
-        g.getMetadata().remove("cumulativeStagnatingCycles");
-        Object prior = g.getMetadata().get("closureEdgeReopens");
+        CriteriaLedger.forget(g);
+        g.getMetadata().remove(GoalWorkingState.STAGNATING_CYCLES);
+        Object prior = g.getMetadata().get(GoalWorkingState.CLOSURE_EDGE_REOPENS);
         int reopens = prior instanceof Number n ? n.intValue() + 1 : 1;
-        g.getMetadata().put("closureEdgeReopens", reopens);
+        g.getMetadata().put(GoalWorkingState.CLOSURE_EDGE_REOPENS, reopens);
         log.warn("T4-CQ: the gate still observes the defect a given-up item was raised for — reopening [{}]"
                 + " (reopen #{}) under the current observation: {}", g.getId(), reopens, observation);
         try {

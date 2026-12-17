@@ -192,7 +192,7 @@ public class CycleExecutor implements CheckpointableState {
         String earlyExitSubGoalId = context.currentSubGoalId();
         if (earlyExitSubGoalId != null && GoalProgress.closesFromBank(
                 goalPlannerService.allCriteriaDefinedAndBanked(earlyExitSubGoalId),
-                goalPlannerService.getGoalMetadataInt(earlyExitSubGoalId, "mergeCount"),
+                goalPlannerService.getGoalMetadataInt(earlyExitSubGoalId, com.walpro.autobuilder.goal.GoalWorkingState.MERGES),
                 goalPlannerService.hasNoActiveDescendants(earlyExitSubGoalId))) {
             log.info("T3-BL: all criteria banked for subGoalId={}. Applying FULFILLED early exit.", earlyExitSubGoalId);
             GoalProgressApplicationResult earlyResult =
@@ -678,7 +678,7 @@ public class CycleExecutor implements CheckpointableState {
         // so no merge step is needed) or when the subgoal has a prior successful merge (mergeCount>0)
         // so we only block the very first merge-less FULFILLED on a freshly-started subgoal.
         if (GoalProgress.awaitsMerge(ctx.mutationState() == MutationAcceptanceState.ACCEPTED && !ctx.merged(),
-                ctx.hasOpenRequest(BasicSignals.EVOLUTION_NOOP), goalPlannerService.getGoalMetadataInt(subGoalId, "mergeCount"))) {
+                ctx.hasOpenRequest(BasicSignals.EVOLUTION_NOOP), goalPlannerService.getGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.MERGES))) {
             log.warn("T1-CU: suppressing FULFILLED — accepted mutation not merged and mergeCount=0. subGoalId={}", subGoalId);
             return ctx;
         }

@@ -168,7 +168,7 @@ final class GoalUnifier {
 
     private static Map<Integer, Boolean> passOf(JsonNode node) {
         Map<Integer, Boolean> out = new HashMap<>();
-        node.path("metadata").path("criteriaPassStatus").fields().forEachRemaining(e -> {
+        node.path("metadata").path(com.walpro.autobuilder.goal.CriteriaLedger.RESULTS).fields().forEachRemaining(e -> {
             try {
                 if (e.getValue().isBoolean()) out.put(Integer.parseInt(e.getKey()), e.getValue().asBoolean());
             } catch (NumberFormatException ignored) {

@@ -58,7 +58,7 @@ public class CycleContextCoordinator {
 
             int depth = computeGoalDepth(subgoal == null ? null : subgoal.getId());
             int cumulativeStagnating = subgoal != null
-                    ? goalPlannerService.getGoalMetadataInt(subgoal, "cumulativeStagnatingCycles")
+                    ? goalPlannerService.getGoalMetadataInt(subgoal, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES)
                     : 0;
 
             // T1-BG/T3-BI: load cumulative criteria pass status from the subgoal entity.

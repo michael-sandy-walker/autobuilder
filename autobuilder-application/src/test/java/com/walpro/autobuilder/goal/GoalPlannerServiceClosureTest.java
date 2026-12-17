@@ -307,7 +307,7 @@ public class GoalPlannerServiceClosureTest {
         // its closure again, GoalEntityMapping.applyCommittedStatus); the run-9 oscillation is held by the reopen count.
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.getGoalById("C").getStatus()).isEqualTo(GoalStatus.ACTIVE);
-        assertThat(closedUnmet.getMetadata().get("closureEdgeReopens")).isEqualTo(1);
+        assertThat(closedUnmet.getMetadata().get(GoalWorkingState.CLOSURE_EDGE_REOPENS)).isEqualTo(1);
 
         // Second contradiction on the same goal: closed again, then a late ✗ banked -- honest give-up.
         service.markGoalCompleted("C");
@@ -335,7 +335,7 @@ public class GoalPlannerServiceClosureTest {
         item.setStatus(GoalStatus.ACTIVE);
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(item, "acceptanceCriteria", java.util.List.of("the grind detector's tests pass"));
         item.getMetadata().put("criteriaPassStatus", Map.of("1", false));
-        item.getMetadata().put("cumulativeStagnatingCycles", 7);
+        item.getMetadata().put(GoalWorkingState.STAGNATING_CYCLES, 7);
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);

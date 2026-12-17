@@ -243,7 +243,7 @@ public class GoalExplorerService {
         if (g == null) return null;
         String currentId = currentSubGoalId();
         List<CriterionStatusDto> criteria = buildCriteria(g);
-        List<String> mergedFiles = asStringList(g.getMetadata().get("mergedFiles"));
+        List<String> mergedFiles = asStringList(g.getMetadata().get(com.walpro.autobuilder.goal.GoalWorkingState.MERGED_FILES));
         List<String> ancestry = buildAncestry(g);
         String planRationale = goalPlannerService.getPlanRationale(g);
         return new GoalNodeDetailDto(
@@ -258,8 +258,8 @@ public class GoalExplorerService {
                 g.getGivenUp(),
                 g.getResolution(),
                 g.getMergeCount(),
-                goalPlannerService.getGoalMetadataInt(g, "cumulativeStagnatingCycles"),
-                readInt(g.getMetadata().get("planningRunId")),
+                goalPlannerService.getGoalMetadataInt(g, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES),
+                readInt(g.getMetadata().get(com.walpro.autobuilder.goal.GoalWorkingState.PLANNING_RUN)),
                 Objects.equals(g.getId(), currentId),
                 criteria,
                 mergedFiles,
@@ -320,7 +320,7 @@ public class GoalExplorerService {
     public List<FileOverlayDto> getFileOverlay() {
         Map<String, List<String>> index = new LinkedHashMap<>();
         for (GoalView g : goalPlannerService.getAllGoals()) {
-            List<String> files = asStringList(g.getMetadata().get("mergedFiles"));
+            List<String> files = asStringList(g.getMetadata().get(com.walpro.autobuilder.goal.GoalWorkingState.MERGED_FILES));
             for (String f : files) {
                 if (f == null || f.isBlank()) continue;
                 index.computeIfAbsent(f, k -> new ArrayList<>()).add(g.getId());
@@ -653,8 +653,8 @@ public class GoalExplorerService {
                 g.getCompleted(),
                 g.getGivenUp(),
                 g.getMergeCount(),
-                goalPlannerService.getGoalMetadataInt(g, "cumulativeStagnatingCycles"),
-                readInt(g.getMetadata().get("planningRunId")),
+                goalPlannerService.getGoalMetadataInt(g, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES),
+                readInt(g.getMetadata().get(com.walpro.autobuilder.goal.GoalWorkingState.PLANNING_RUN)),
                 criteria.size(),
                 met,
                 Objects.equals(g.getId(), currentId),

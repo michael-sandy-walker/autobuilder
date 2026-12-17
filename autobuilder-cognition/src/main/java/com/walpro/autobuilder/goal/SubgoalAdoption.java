@@ -200,7 +200,7 @@ public class SubgoalAdoption {
         GoalView match = similarity.findGivenUpMatch(candidate, givenUp);
         if (match == null) return null;
 
-        if (goals.getGoalMetadataInt(match, "reactivations") >= MAX_REACTIVATIONS) {
+        if (goals.getGoalMetadataInt(match, GoalWorkingState.REACTIVATIONS) >= MAX_REACTIVATIONS) {
             log.warn("T1-EI: reactivation cap reached for goalId={} — IRREDUCIBLE_GAP", match.getId());
             goals.clearReproposals(match.getId());
             return match.getId();
@@ -213,7 +213,7 @@ public class SubgoalAdoption {
         boolean flipped = !goals.reactivateGoal(match.getId()).isEmpty();
         goals.clearReproposals(match.getId());
         if (flipped) {
-            goals.incrementGoalMetadataInt(match.getId(), "reactivations");
+            goals.incrementGoalMetadataInt(match.getId(), GoalWorkingState.REACTIVATIONS);
             reactivated.add(match.getId());
         }
         return match.getId();

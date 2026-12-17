@@ -36,7 +36,6 @@ import com.walpro.autobuilder.run.build.BuildErrorKind;
 @RequiredArgsConstructor
 public class BlockerSubgoalInjector {
 
-    static final String METADATA_KEY_BUILD_ERROR_KIND = "buildErrorKind";
 
     private final GoalPlannerService goalPlannerService;
     private final BuildErrorClassifierAgent buildErrorClassifierAgent;
@@ -167,7 +166,7 @@ public class BlockerSubgoalInjector {
         goalPlannerService.updateWorkItem(newId, packagingFailure
                 ? item -> item.withBlockerType(BlockerTypes.BUILD_FIX).withOriginatingGate(BlockerTypes.GATE_PACKAGE)
                 : item -> item.withBlockerType(BlockerTypes.BUILD_FIX));
-        goalPlannerService.putGoalMetadata(newId, Map.of(METADATA_KEY_BUILD_ERROR_KIND, classification.kind().name()));
+        goalPlannerService.putGoalMetadata(newId, Map.of(com.walpro.autobuilder.goal.GoalWorkingState.BUILD_ERROR_KIND, classification.kind().name()));
         // T2-CY: when a file is identified, prepend a per-file criterion so the evaluator and
         // evolver have a concrete repair target in addition to the generic mvn-compile criterion.
         java.util.List<String> criteria;
@@ -244,7 +243,7 @@ public class BlockerSubgoalInjector {
             return;
         }
         goalPlannerService.updateWorkItem(newId, item -> item.withBlockerType(BlockerTypes.BUILD_FIX));
-        if (errorKind != null) goalPlannerService.putGoalMetadata(newId, Map.of(METADATA_KEY_BUILD_ERROR_KIND, errorKind));
+        if (errorKind != null) goalPlannerService.putGoalMetadata(newId, Map.of(com.walpro.autobuilder.goal.GoalWorkingState.BUILD_ERROR_KIND, errorKind));
         goalPlannerService.setAcceptanceCriteria(newId, java.util.List.of(
                 token + ".java exists and defines " + token,
                 "mvn compile exits 0 with no errors"));

@@ -332,8 +332,8 @@ public class GoalConsolidationService implements CheckpointableState {
             if (a.getId().equals(current.getId())) return a;
             if (b.getId().equals(current.getId())) return b;
         }
-        int mergesA = goalPlannerService.getGoalMetadataInt(a, "mergeCount");
-        int mergesB = goalPlannerService.getGoalMetadataInt(b, "mergeCount");
+        int mergesA = goalPlannerService.getGoalMetadataInt(a, GoalWorkingState.MERGES);
+        int mergesB = goalPlannerService.getGoalMetadataInt(b, GoalWorkingState.MERGES);
         return mergesB > mergesA ? b : a;
     }
 
@@ -386,10 +386,10 @@ public class GoalConsolidationService implements CheckpointableState {
     }
 
     private void carryMergeCount(GoalEntity subsumedGoal, GoalEntity keptGoal) {
-        int subsumedMerges = goalPlannerService.getGoalMetadataInt(subsumedGoal, "mergeCount");
+        int subsumedMerges = goalPlannerService.getGoalMetadataInt(subsumedGoal, GoalWorkingState.MERGES);
         if (subsumedMerges <= 0) return;
-        int keptMerges = goalPlannerService.getGoalMetadataInt(keptGoal, "mergeCount");
-        keptGoal.getMetadata().put("mergeCount", keptMerges + subsumedMerges);
+        int keptMerges = goalPlannerService.getGoalMetadataInt(keptGoal, GoalWorkingState.MERGES);
+        keptGoal.getMetadata().put(GoalWorkingState.MERGES, keptMerges + subsumedMerges);
         goalPlannerService.saveGoalMetadata(keptGoal);
     }
 

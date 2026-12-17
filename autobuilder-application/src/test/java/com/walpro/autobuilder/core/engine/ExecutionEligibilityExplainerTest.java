@@ -457,7 +457,7 @@ class ExecutionEligibilityExplainerTest {
 
         GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        when(root.getMetadata()).thenReturn(Map.of("plannedOnce", Boolean.TRUE));
+        when(root.getMetadata()).thenReturn(Map.of(com.walpro.autobuilder.goal.GoalWorkingState.PLANNED_ONCE, Boolean.TRUE));
 
         assertThat(explainer.needsInitialRootDecomposition(ctx)).isFalse();
     }

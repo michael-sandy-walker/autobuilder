@@ -34,10 +34,10 @@ class MergeSessionMirrorTest {
 
         GoalEntity root = goal("root", "Integrate lamp into wick", null);
         GoalEntity a = goal("ca", "Make wick", "root");
-        a.getMetadata().put("mergedFrom", "wick");
+        a.getMetadata().put(com.walpro.autobuilder.goal.GoalWorkingState.MERGED_FROM, "wick");
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(a, "sourceGoalId", "g-wick");
         GoalEntity b = goal("cb", "Make lamp", "root");
-        b.getMetadata().put("mergedFrom", "lamp");
+        b.getMetadata().put(com.walpro.autobuilder.goal.GoalWorkingState.MERGED_FROM, "lamp");
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(b, "sourceGoalId", "g-lamp");
         GoalEntity work = goal("w1", "Convert Heat at the boundary", "root");
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(work, "acceptanceCriteria", List.of("Heat converts"));

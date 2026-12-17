@@ -85,7 +85,7 @@ class GivenUpCascadeDeadlockReplayTest {
         loansCluster.setGivenUp(Instant.parse("2026-05-19T22:07:38Z"));
         loansCluster.setResolution("cascade from per-parent exhaustion");
         loansCluster.setMetadata(new HashMap<>());
-        loansCluster.getMetadata().put("mergedFiles", new ArrayList<>(List.of("MemberService.java")));
+        loansCluster.getMetadata().put(com.walpro.autobuilder.goal.GoalWorkingState.MERGED_FILES, new ArrayList<>(List.of("MemberService.java")));
     }
 
     @Test

@@ -760,7 +760,7 @@ class CycleExecutorTest {
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent-0"));
 
         when(goalPlannerService.allCriteriaDefinedAndBanked("sub-1")).thenReturn(true);
-        when(goalPlannerService.getGoalMetadataInt("sub-1", "mergeCount")).thenReturn(1);
+        when(goalPlannerService.getGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.MERGES)).thenReturn(1);
         // T1-ET Part B: T3-BL early-exit guard now also requires no ACTIVE descendants.
         when(goalPlannerService.hasNoActiveDescendants("sub-1")).thenReturn(true);
 
@@ -785,7 +785,7 @@ class CycleExecutorTest {
         stubIdentityPipeline();
 
         when(goalPlannerService.allCriteriaDefinedAndBanked("sub-1")).thenReturn(true);
-        when(goalPlannerService.getGoalMetadataInt("sub-1", "mergeCount")).thenReturn(0);
+        when(goalPlannerService.getGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.MERGES)).thenReturn(0);
 
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
@@ -804,7 +804,7 @@ class CycleExecutorTest {
         stubIdentityPipeline();
 
         when(goalPlannerService.allCriteriaDefinedAndBanked("sub-1")).thenReturn(true);
-        when(goalPlannerService.getGoalMetadataInt("sub-1", "mergeCount")).thenReturn(1);
+        when(goalPlannerService.getGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.MERGES)).thenReturn(1);
         // T1-ET guard: tree still has active descendants under sub-1 — refuse the fast path.
         when(goalPlannerService.hasNoActiveDescendants("sub-1")).thenReturn(false);
 
@@ -1022,7 +1022,7 @@ class CycleExecutorTest {
                 .thenReturn(mock(GoalCompletionDecider.CompletionDecision.class));
 
         // merged=false this cycle, mergeCount=0 — accepted mutation not yet merged
-        when(goalPlannerService.getGoalMetadataInt("sub-1", "mergeCount")).thenReturn(0);
+        when(goalPlannerService.getGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.MERGES)).thenReturn(0);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
@@ -1074,7 +1074,7 @@ class CycleExecutorTest {
                 .thenReturn(mock(GoalCompletionDecider.CompletionDecision.class));
 
         // merged=false this cycle but mergeCount=1 from a prior cycle — allowed
-        when(goalPlannerService.getGoalMetadataInt("sub-1", "mergeCount")).thenReturn(1);
+        when(goalPlannerService.getGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.MERGES)).thenReturn(1);
 
         GoalProgressApplicationResult fulfilled = mock(GoalProgressApplicationResult.class);
         when(fulfilled.promoted()).thenReturn(true);

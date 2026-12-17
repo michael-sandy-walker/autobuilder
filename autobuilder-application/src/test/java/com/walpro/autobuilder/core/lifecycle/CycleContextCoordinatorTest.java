@@ -101,7 +101,7 @@ class CycleContextCoordinatorTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
         when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
-        when(goalPlannerService.getGoalMetadataInt(newSubgoal, "cumulativeStagnatingCycles")).thenReturn(0);
+        when(goalPlannerService.getGoalMetadataInt(newSubgoal, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES)).thenReturn(0);
         when(goalPlannerService.getCriteriaPassStatus(newSubgoal)).thenReturn(Map.of());
         // New subgoal has no previously persisted signals
 
@@ -152,7 +152,7 @@ class CycleContextCoordinatorTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
         when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
-        when(goalPlannerService.getGoalMetadataInt(subgoal, "cumulativeStagnatingCycles")).thenReturn(0);
+        when(goalPlannerService.getGoalMetadataInt(subgoal, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES)).thenReturn(0);
         when(goalPlannerService.getCriteriaPassStatus(subgoal)).thenReturn(Map.of());
         // Entity has an open STAGNATION request persisted from a previous cycle
         when(goalPlannerService.getSubgoalRequests(subgoal)).thenReturn(java.util.List.of(
@@ -197,7 +197,7 @@ class CycleContextCoordinatorTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
         when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
-        when(goalPlannerService.getGoalMetadataInt(newSubgoal, "cumulativeStagnatingCycles")).thenReturn(0);
+        when(goalPlannerService.getGoalMetadataInt(newSubgoal, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES)).thenReturn(0);
         when(goalPlannerService.getCriteriaPassStatus(newSubgoal)).thenReturn(Map.of());
         when(lineageTracker.emptyMergeTrace()).thenReturn(null);
         when(cycleStartSignalSeeder.seedIfEmpty(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -233,7 +233,7 @@ class CycleContextCoordinatorTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
         when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
-        when(goalPlannerService.getGoalMetadataInt(sameSubgoal, "cumulativeStagnatingCycles")).thenReturn(0);
+        when(goalPlannerService.getGoalMetadataInt(sameSubgoal, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES)).thenReturn(0);
         when(goalPlannerService.getCriteriaPassStatus(sameSubgoal)).thenReturn(Map.of());
         when(lineageTracker.emptyMergeTrace()).thenReturn(null);
         when(cycleStartSignalSeeder.seedIfEmpty(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -271,7 +271,7 @@ class CycleContextCoordinatorTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
         when(goalPlannerService.getAbandonedGoals()).thenReturn(List.of());
-        when(goalPlannerService.getGoalMetadataInt(promotedSubgoal, "cumulativeStagnatingCycles")).thenReturn(0);
+        when(goalPlannerService.getGoalMetadataInt(promotedSubgoal, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES)).thenReturn(0);
         when(goalPlannerService.getCriteriaPassStatus(promotedSubgoal)).thenReturn(Map.of());
         when(lineageTracker.emptyMergeTrace()).thenReturn(null);
         when(cycleStartSignalSeeder.seedIfEmpty(any())).thenAnswer(inv -> inv.getArgument(0));

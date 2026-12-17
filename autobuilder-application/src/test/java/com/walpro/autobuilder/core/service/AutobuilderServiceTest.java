@@ -256,7 +256,7 @@ class AutobuilderServiceTest {
 
         // First exhaustion within budget → retry: no give-up, stagnation history reset, signal cleared.
         verify(goalPlannerService, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
-        verify(goalPlannerService).resetGoalMetadataInt("sub-1", "cumulativeStagnatingCycles");
+        verify(goalPlannerService).resetGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
         var ctxCaptor = org.mockito.ArgumentCaptor.forClass(CycleContextData.class);
         verify(contextCoordinator).prepareRuntimeContext(ctxCaptor.capture());
         assertThat(ctxCaptor.getValue().hasOpenRequest(BasicSignals.SUBGOAL_EXHAUSTED)).isFalse();
@@ -311,7 +311,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(goalPlannerService, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
-        verify(goalPlannerService).resetGoalMetadataInt("sub-1", "cumulativeStagnatingCycles");
+        verify(goalPlannerService).resetGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
     }
 
     @Test
@@ -333,7 +333,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(goalPlannerService).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
-        verify(goalPlannerService, never()).resetGoalMetadataInt("sub-1", "cumulativeStagnatingCycles");
+        verify(goalPlannerService, never()).resetGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
     }
 
     @Test
@@ -646,7 +646,7 @@ class AutobuilderServiceTest {
                 .build();
         setStoredContext(exhaustedCtx);
 
-        when(goalPlannerService.getGoalMetadataInt("sub-1", GoalPlannerService.POSTPONED_GIVE_UPS_KEY)).thenReturn(0);
+        when(goalPlannerService.getGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS)).thenReturn(0);
 
         CycleContextData prepared = emptyContext();
         CycleContextData afterRun = emptyContext();
@@ -659,7 +659,7 @@ class AutobuilderServiceTest {
         // Must NOT call applyGoalProgress with GIVEN_UP
         verify(goalPlannerService, never()).applyGoalProgress(any(), eq(GoalProgressState.GIVEN_UP));
         // Must increment the suppression counter
-        verify(goalPlannerService).incrementGoalMetadataInt("sub-1", GoalPlannerService.POSTPONED_GIVE_UPS_KEY);
+        verify(goalPlannerService).incrementGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
         // Cycle must still run (not halted)
         verify(cycleExecutor).runCycle(prepared);
         // SUBGOAL_EXHAUSTED signal should be cleared from the context passed to prepare
@@ -681,7 +681,7 @@ class AutobuilderServiceTest {
                 .build();
         setStoredContext(exhaustedCtx);
 
-        when(goalPlannerService.getGoalMetadataInt("sub-1", GoalPlannerService.POSTPONED_GIVE_UPS_KEY)).thenReturn(3);
+        when(goalPlannerService.getGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS)).thenReturn(3);
 
         CycleContextData prepared = emptyContext();
         CycleContextData afterRun = emptyContext();
@@ -694,7 +694,7 @@ class AutobuilderServiceTest {
         // Suppression cap exceeded — subgoal must be given up
         verify(goalPlannerService).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
         // Counter must NOT be incremented further
-        verify(goalPlannerService, never()).incrementGoalMetadataInt("sub-1", GoalPlannerService.POSTPONED_GIVE_UPS_KEY);
+        verify(goalPlannerService, never()).incrementGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
         // Cycle still runs
         verify(cycleExecutor).runCycle(prepared);
     }

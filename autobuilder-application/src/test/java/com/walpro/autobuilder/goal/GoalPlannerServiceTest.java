@@ -921,7 +921,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("dying-parent", "Old loans branch valid text", false, "root");
         service.addSubGoal("orphan", "Implement LoanService validation valid text", false, "dying-parent");
         service.addSubGoal("semantic-target", "Loan service business logic valid text", false, "root");
-        service.goalEntity("orphan").getMetadata().put("mergeCount", 1);
+        service.goalEntity("orphan").getMetadata().put(GoalWorkingState.MERGES, 1);
 
         when(adoption.findAdoptiveParent(argThat(g -> g != null && g.getId().equals("orphan")), anyList()))
                 .thenReturn(java.util.Optional.of(service.goalEntity("semantic-target")));
@@ -943,7 +943,7 @@ class GoalPlannerServiceTest {
         service.resetInitialGoal("root", "Root");
         service.addSubGoal("dying-parent", "Old loans branch valid text", false, "root");
         service.addSubGoal("orphan", "Implement LoanService validation valid text", false, "dying-parent");
-        service.goalEntity("orphan").getMetadata().put("mergeCount", 1);
+        service.goalEntity("orphan").getMetadata().put(GoalWorkingState.MERGES, 1);
 
         service.markGoalGivenUp("dying-parent");
 
@@ -1612,7 +1612,7 @@ class GoalPlannerServiceTest {
 
         // Manually revert old-child to ACTIVE and stamp a prior planningRunId to simulate a stale orphan
         service.goalEntity("old-child").setStatus(GoalStatus.ACTIVE);
-        service.goalEntity("old-child").getMetadata().put("planningRunId", 0);
+        service.goalEntity("old-child").getMetadata().put(GoalWorkingState.PLANNING_RUN, 0);
 
         List<GoalEntity> remaining = service.remainingGoalEntities();
         assertThat(remaining).extracting(GoalEntity::getId).doesNotContain("old-child");
@@ -1670,7 +1670,7 @@ class GoalPlannerServiceTest {
         // Each invocation must advance the counter by 1 and mirror the new value onto the root
         // goal's metadata so that future starts can resume from the correct run-id.
         service.resetInitialGoal("root", "Root");
-        int before = (int) service.rootGoalEntity().getMetadata().getOrDefault("planningRunId", 0);
+        int before = (int) service.rootGoalEntity().getMetadata().getOrDefault(GoalWorkingState.PLANNING_RUN, 0);
 
         int first = service.beginPlanningRun();
         int second = service.beginPlanningRun();
@@ -1679,7 +1679,7 @@ class GoalPlannerServiceTest {
         assertThat(first).isEqualTo(before + 1);
         assertThat(second).isEqualTo(before + 2);
         assertThat(third).isEqualTo(before + 3);
-        assertThat(service.getRootGoal().getMetadata().get("planningRunId")).isEqualTo(third);
+        assertThat(service.getRootGoal().getMetadata().get(GoalWorkingState.PLANNING_RUN)).isEqualTo(third);
     }
 
     @Test
@@ -1689,11 +1689,11 @@ class GoalPlannerServiceTest {
         service.resetInitialGoal("root", "Root");
 
         service.addSubGoal("fw1", "First wave one", false, "root");
-        int firstWaveRunId = (int) service.getGoalById("fw1").getMetadata().get("planningRunId");
+        int firstWaveRunId = (int) service.getGoalById("fw1").getMetadata().get(GoalWorkingState.PLANNING_RUN);
 
         service.beginPlanningRun();
         service.addSubGoal("sw1", "Second wave one", false, "root");
-        int secondWaveRunId = (int) service.getGoalById("sw1").getMetadata().get("planningRunId");
+        int secondWaveRunId = (int) service.getGoalById("sw1").getMetadata().get(GoalWorkingState.PLANNING_RUN);
 
         assertThat(secondWaveRunId).isEqualTo(firstWaveRunId + 1);
     }
@@ -2008,7 +2008,7 @@ class GoalPlannerServiceTest {
         GoalEntity injected = service.subGoalEntities("root").stream()
                 .filter(g -> g.getDescription().contains("POST /books"))
                 .findFirst().orElseThrow();
-        assertThat(injected.getMetadata().get("planningRunId")).isEqualTo(0);
+        assertThat(injected.getMetadata().get(GoalWorkingState.PLANNING_RUN)).isEqualTo(0);
     }
 
     // ── T1-DD: parent terminal status must reconcile with descendants ──────────

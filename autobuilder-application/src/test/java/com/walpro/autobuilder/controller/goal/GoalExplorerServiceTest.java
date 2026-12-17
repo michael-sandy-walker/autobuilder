@@ -97,7 +97,7 @@ class GoalExplorerServiceTest {
         GoalEntity b = goal("b", "Step B", GoalStatus.COMPLETED, GoalType.SUBGOAL, "root");
 
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(a, "acceptanceCriteria", List.of("crit-1", "crit-2"));
-        a.getMetadata().put("mergeCount", 3);
+        a.getMetadata().put(com.walpro.autobuilder.goal.GoalWorkingState.MERGES, 3);
         Map<String, Boolean> aPass = new LinkedHashMap<>();
         aPass.put("1", true);
         aPass.put("2", false);
@@ -151,7 +151,7 @@ class GoalExplorerServiceTest {
     void getGoalDetail_mergesGraphProgressWithMetadata() {
         GoalEntity g = goal("sub-1", "Add endpoint", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "acceptanceCriteria", List.of("Endpoint returns 200", "Endpoint documented"));
-        g.getMetadata().put("mergedFiles", List.of("FooController.java"));
+        g.getMetadata().put(com.walpro.autobuilder.goal.GoalWorkingState.MERGED_FILES, List.of("FooController.java"));
         Map<String, Boolean> pass = new LinkedHashMap<>();
         pass.put("1", true);
         pass.put("2", false);
@@ -260,9 +260,9 @@ class GoalExplorerServiceTest {
         GoalEntity a = goal("a", "x", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
         GoalEntity b = goal("b", "y", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
         GoalEntity c = goal("c", "z", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
-        a.getMetadata().put("mergedFiles", List.of("Foo.java", "Bar.java"));
-        b.getMetadata().put("mergedFiles", List.of("Foo.java"));
-        c.getMetadata().put("mergedFiles", List.of("Baz.java"));
+        a.getMetadata().put(com.walpro.autobuilder.goal.GoalWorkingState.MERGED_FILES, List.of("Foo.java", "Bar.java"));
+        b.getMetadata().put(com.walpro.autobuilder.goal.GoalWorkingState.MERGED_FILES, List.of("Foo.java"));
+        c.getMetadata().put(com.walpro.autobuilder.goal.GoalWorkingState.MERGED_FILES, List.of("Baz.java"));
 
         when(planner.getAllGoals()).thenReturn(List.of(a, b, c));
 

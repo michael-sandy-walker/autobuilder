@@ -273,7 +273,7 @@ class BlockerSubgoalInjectorTest {
         injector.injectBuildFixSubgoalIfAbsent(buildOutcome(missingPomStderr), java.util.List.of());
 
         assertThat(injected.getMetadata())
-                .containsKey(BlockerSubgoalInjector.METADATA_KEY_BUILD_ERROR_KIND);
+                .containsKey(com.walpro.autobuilder.goal.GoalWorkingState.BUILD_ERROR_KIND);
     }
 
     // ── hasActiveBuildFixSubgoal ──

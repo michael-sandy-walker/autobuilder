@@ -100,14 +100,14 @@ class PlannerAgentGoalReactivationTest {
 
         verify(goalPlannerService).reactivateGoal("g-loans");
         verify(goalPlannerService).clearReproposals("g-loans");
-        verify(goalPlannerService).incrementGoalMetadataInt("g-loans", "reactivations");
+        verify(goalPlannerService).incrementGoalMetadataInt("g-loans", com.walpro.autobuilder.goal.GoalWorkingState.REACTIVATIONS);
     }
 
     @Test
     void failCapReached_doesNotReactivate() {
         CycleContextData ctx = ctxNoSubgoal("cycle-9");
         GoalEntity givenUpMatch = givenUp("g-loans", "Implement loans endpoints");
-        givenUpMatch.getMetadata().put("reactivations", 2);
+        givenUpMatch.getMetadata().put(com.walpro.autobuilder.goal.GoalWorkingState.REACTIVATIONS, 2);
 
         PlannerOutcome outcome = outcomeProposing("Implement loans endpoints");
         when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
@@ -138,7 +138,7 @@ class PlannerAgentGoalReactivationTest {
 
         verify(goalPlannerService).reactivateGoal("g-explicit");
         verify(goalPlannerService).clearReproposals("g-explicit");
-        verify(goalPlannerService).incrementGoalMetadataInt("g-explicit", "reactivations");
+        verify(goalPlannerService).incrementGoalMetadataInt("g-explicit", com.walpro.autobuilder.goal.GoalWorkingState.REACTIVATIONS);
     }
 
     // --- helpers -------------------------------------------------------------
@@ -171,7 +171,7 @@ class PlannerAgentGoalReactivationTest {
         when(goalPlannerService.getAllGoals()).thenReturn(List.of(givenUpMatch));
         when(similarityService.findGivenUpMatch(eq(description), anyList())).thenReturn(givenUpMatch);
         when(goalPlannerService.getGoalMetadataInt(eq(givenUpMatch), eq("reactivations")))
-                .thenReturn(toInt(givenUpMatch.getMetadata().get("reactivations")));
+                .thenReturn(toInt(givenUpMatch.getMetadata().get(com.walpro.autobuilder.goal.GoalWorkingState.REACTIVATIONS)));
 
         stubRefreshGoalState(null);
     }

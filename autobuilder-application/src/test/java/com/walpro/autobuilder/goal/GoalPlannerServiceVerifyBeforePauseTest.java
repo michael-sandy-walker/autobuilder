@@ -56,7 +56,7 @@ class GoalPlannerServiceVerifyBeforePauseTest {
         sg.setStatus(GoalStatus.ACTIVE);
         Map<String, Object> md = new LinkedHashMap<>();
         md.put("acceptanceCriteria", List.of(criterion));
-        md.put("mergeCount", 1);
+        md.put(GoalWorkingState.MERGES, 1);
         sg.setMetadata(md);
         return sg;
     }

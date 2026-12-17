@@ -85,3 +85,4 @@ Each step removes the path it replaces in the same commit.
 - 2026-12-17: D2 at `035414b9` (requiredness decided at definition from the specification; derived goals carry the source's criteria stamps; stamps are never renewed when the specification changes -- noted, not filed, no case observed).
 - 2026-12-17: step 4 at `c2a0071c` (`GoalSelection`: the pointer and its moves; each move given the order read now, not the planner's fields).
 - 2026-12-17: step 5 at `646fa652` (`CriteriaLedger`, `GoalWorkingState`; today's form, T4-MK's evidence model not built).
+- 2026-12-17: step 6 at `eef7c121` (`GoalTree`; six readers on it, enforced; four wait for T4-MK's requirements view).

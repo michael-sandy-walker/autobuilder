@@ -29,6 +29,7 @@ class BlockerSubgoalInjectorTest {
 
     @Mock
     private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalCommands goalCommands;
     @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
 
     @Mock(strictness = Mock.Strictness.LENIENT)
@@ -50,7 +51,7 @@ class BlockerSubgoalInjectorTest {
         // (which describe creation scenarios) keep firing the injection path. Tests exercising the
         // phantom-diagnostic skip branch override exists/readString explicitly.
         when(fileService.exists(anyString())).thenReturn(false);
-        injector = new BlockerSubgoalInjector(goalPlannerService, goalProgression, buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
+        injector = new BlockerSubgoalInjector(goalPlannerService, goalCommands, goalProgression, buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
     }
 
     // ── injectBuildFixSubgoalIfAbsent ──
@@ -68,15 +69,15 @@ class BlockerSubgoalInjectorTest {
 
         ArgumentCaptor<String> idCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> descCaptor = ArgumentCaptor.forClass(String.class);
-        verify(goalPlannerService).addSubGoal(idCaptor.capture(), descCaptor.capture(), eq(true));
+        verify(goalCommands).addSubGoal(idCaptor.capture(), descCaptor.capture(), eq(true));
 
         assertThat(idCaptor.getValue()).startsWith("goal-");
         assertThat(descCaptor.getValue()).startsWith("Fix compile error:").contains("pom.xml not found");
 
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(injected))
                 .containsEntry(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE, BlockerTypes.BUILD_FIX);
-        verify(goalPlannerService).updateWorkItem(anyString(), any());
-        verify(goalPlannerService).setAcceptanceCriteria(eq(idCaptor.getValue()), anyList());
+        verify(goalCommands).updateWorkItem(anyString(), any());
+        verify(goalCommands).setAcceptanceCriteria(eq(idCaptor.getValue()), anyList());
     }
 
     @Test
@@ -85,8 +86,8 @@ class BlockerSubgoalInjectorTest {
 
         injector.injectBuildFixSubgoalIfAbsent(buildOutcome("[ERROR] still broken"), java.util.List.of());
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean());
-        verify(goalPlannerService, never()).setAcceptanceCriteria(anyString(), anyList());
+        verify(goalCommands, never()).addSubGoal(anyString(), anyString(), anyBoolean());
+        verify(goalCommands, never()).setAcceptanceCriteria(anyString(), anyList());
     }
 
     @Test
@@ -96,7 +97,7 @@ class BlockerSubgoalInjectorTest {
 
         injector.injectBuildFixSubgoalIfAbsent(buildOutcome("[ERROR] still broken"), java.util.List.of());
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean());
+        verify(goalCommands, never()).addSubGoal(anyString(), anyString(), anyBoolean());
     }
 
     /**
@@ -116,7 +117,7 @@ class BlockerSubgoalInjectorTest {
                 + "DiagnosticScanServiceIT.java:[3,36] cannot find symbol"), List.of(), 3, "CANNOT_FIND_SYMBOL|x");
 
         ArgumentCaptor<String> desc = ArgumentCaptor.forClass(String.class);
-        verify(goalPlannerService).addSubGoal(anyString(), desc.capture(), eq(true));
+        verify(goalCommands).addSubGoal(anyString(), desc.capture(), eq(true));
         assertThat(desc.getValue()).contains("without changing a protected file")
                 .contains("src/test/java/com/x/DiagnosticScanServiceIT.java, which must not be changed")
                 .contains("files that are not protected").contains("answer #NoDiff and say so")
@@ -135,7 +136,7 @@ class BlockerSubgoalInjectorTest {
         injector.injectRecurringDefectRedirection("CANNOT_FIND_SYMBOL", "Member", 7, true);
 
         ArgumentCaptor<String> descCaptor = ArgumentCaptor.forClass(String.class);
-        verify(goalPlannerService).addSubGoal(anyString(), descCaptor.capture(), eq(true));
+        verify(goalCommands).addSubGoal(anyString(), descCaptor.capture(), eq(true));
         // Symbol-centric ("create the type"), names the symbol + the cross-subgoal span, and
         // surfaces the standing-fix knowledge (hadGreenFix=true) in the hint.
         assertThat(descCaptor.getValue())
@@ -143,15 +144,15 @@ class BlockerSubgoalInjectorTest {
                 .contains("7 subgoals")
                 .contains("import for Member");
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(injected)).containsEntry(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE, BlockerTypes.BUILD_FIX);
-        verify(goalPlannerService).updateWorkItem(anyString(), any());
-        verify(goalPlannerService).setAcceptanceCriteria(anyString(), anyList());
+        verify(goalCommands).updateWorkItem(anyString(), any());
+        verify(goalCommands).setAcceptanceCriteria(anyString(), anyList());
     }
 
     @Test
     void injectRecurringDefectRedirection_skipsWhenBuildFixAlreadyActive() {
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(activeBuildFixGoal());
         injector.injectRecurringDefectRedirection("CANNOT_FIND_SYMBOL", "Member", 7, false);
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean());
+        verify(goalCommands, never()).addSubGoal(anyString(), anyString(), anyBoolean());
     }
 
     // ── T2-CY: BUILD_FIX subgoal description names the actually-failed file ──
@@ -175,14 +176,14 @@ class BlockerSubgoalInjectorTest {
         injector.injectBuildFixSubgoalIfAbsent(buildOutcome(stderr), List.of());
 
         ArgumentCaptor<String> descCaptor = ArgumentCaptor.forClass(String.class);
-        verify(goalPlannerService).addSubGoal(anyString(), descCaptor.capture(), eq(true));
+        verify(goalCommands).addSubGoal(anyString(), descCaptor.capture(), eq(true));
         assertThat(descCaptor.getValue())
                 .startsWith("Fix compile error in src/main/java/com/example/library/Foo.java:")
                 .contains("Bar");
 
         // Per-file criterion prepended.
         ArgumentCaptor<List> criteriaCaptor = ArgumentCaptor.forClass(List.class);
-        verify(goalPlannerService).setAcceptanceCriteria(anyString(), criteriaCaptor.capture());
+        verify(goalCommands).setAcceptanceCriteria(anyString(), criteriaCaptor.capture());
         assertThat(criteriaCaptor.getValue().get(0))
                 .isEqualTo("src/main/java/com/example/library/Foo.java compiles without errors");
     }
@@ -204,7 +205,7 @@ class BlockerSubgoalInjectorTest {
         injector.injectBuildFixSubgoalIfAbsent(outcome, contextPaths);
 
         ArgumentCaptor<String> descCaptor = ArgumentCaptor.forClass(String.class);
-        verify(goalPlannerService).addSubGoal(anyString(), descCaptor.capture(), eq(true));
+        verify(goalCommands).addSubGoal(anyString(), descCaptor.capture(), eq(true));
         assertThat(descCaptor.getValue())
                 .startsWith("Fix compile error in pom.xml:")
                 .contains("no POM in this directory");
@@ -223,7 +224,7 @@ class BlockerSubgoalInjectorTest {
                 List.of());
 
         ArgumentCaptor<String> descCaptor = ArgumentCaptor.forClass(String.class);
-        verify(goalPlannerService).addSubGoal(anyString(), descCaptor.capture(), eq(true));
+        verify(goalCommands).addSubGoal(anyString(), descCaptor.capture(), eq(true));
         assertThat(descCaptor.getValue())
                 .startsWith("Fix compile error: ")
                 .doesNotContain("Fix compile error in ");
@@ -249,7 +250,7 @@ class BlockerSubgoalInjectorTest {
         injector.injectBuildFixSubgoalIfAbsent(outcome, javaOnlyContextPaths);
 
         ArgumentCaptor<String> descCaptor = ArgumentCaptor.forClass(String.class);
-        verify(goalPlannerService).addSubGoal(anyString(), descCaptor.capture(), eq(true));
+        verify(goalCommands).addSubGoal(anyString(), descCaptor.capture(), eq(true));
         assertThat(descCaptor.getValue())
                 .as("MISSING_POM must always name pom.xml as the repair target")
                 .startsWith("Fix compile error in pom.xml:")
@@ -258,7 +259,7 @@ class BlockerSubgoalInjectorTest {
 
         // Per-file criterion names pom.xml, not the Java files.
         ArgumentCaptor<List> criteriaCaptor = ArgumentCaptor.forClass(List.class);
-        verify(goalPlannerService).setAcceptanceCriteria(anyString(), criteriaCaptor.capture());
+        verify(goalCommands).setAcceptanceCriteria(anyString(), criteriaCaptor.capture());
         assertThat(criteriaCaptor.getValue().get(0)).isEqualTo("pom.xml compiles without errors");
     }
 
@@ -415,8 +416,8 @@ class BlockerSubgoalInjectorTest {
 
         ArgumentCaptor<String> descCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<List<String>> criteriaCaptor = ArgumentCaptor.forClass(List.class);
-        verify(goalPlannerService).addSubGoal(anyString(), descCaptor.capture(), eq(true));
-        verify(goalPlannerService).setAcceptanceCriteria(anyString(), criteriaCaptor.capture());
+        verify(goalCommands).addSubGoal(anyString(), descCaptor.capture(), eq(true));
+        verify(goalCommands).setAcceptanceCriteria(anyString(), criteriaCaptor.capture());
 
         // Divergence-shaped description: names the symbol and offers two paths.
         assertThat(descCaptor.getValue())
@@ -444,7 +445,7 @@ class BlockerSubgoalInjectorTest {
                 java.util.List.of("src/main/java/Foo.java"), 1, "CANNOT_FIND_SYMBOL|Foo.java");
 
         ArgumentCaptor<String> descCaptor = ArgumentCaptor.forClass(String.class);
-        verify(goalPlannerService).addSubGoal(anyString(), descCaptor.capture(), eq(true));
+        verify(goalCommands).addSubGoal(anyString(), descCaptor.capture(), eq(true));
         assertThat(descCaptor.getValue()).doesNotStartWith("Diverge");
         assertThat(descCaptor.getValue()).startsWith("Fix compile error in");
     }
@@ -468,8 +469,8 @@ class BlockerSubgoalInjectorTest {
                 """;
         injector.injectBuildFixSubgoalIfAbsent(buildOutcome(stderr), List.of());
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean());
-        verify(goalPlannerService, never()).setAcceptanceCriteria(anyString(), anyList());
+        verify(goalCommands, never()).addSubGoal(anyString(), anyString(), anyBoolean());
+        verify(goalCommands, never()).setAcceptanceCriteria(anyString(), anyList());
     }
 
     @Test
@@ -489,7 +490,7 @@ class BlockerSubgoalInjectorTest {
                 """;
         injector.injectBuildFixSubgoalIfAbsent(buildOutcome(stderr), List.of());
 
-        verify(goalPlannerService).addSubGoal(anyString(), anyString(), eq(true));
+        verify(goalCommands).addSubGoal(anyString(), anyString(), eq(true));
     }
 
     @Test
@@ -509,7 +510,7 @@ class BlockerSubgoalInjectorTest {
                 """;
         injector.injectBuildFixSubgoalIfAbsent(buildOutcome(stderr), List.of());
 
-        verify(goalPlannerService).addSubGoal(anyString(), anyString(), eq(true));
+        verify(goalCommands).addSubGoal(anyString(), anyString(), eq(true));
     }
 
     // ── T2-ES: structural-defect redirection ─────────────────────────────────
@@ -538,7 +539,7 @@ class BlockerSubgoalInjectorTest {
 
         ArgumentCaptor<String> idCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> descCaptor = ArgumentCaptor.forClass(String.class);
-        verify(goalPlannerService).addSubGoal(idCaptor.capture(), descCaptor.capture(), eq(true));
+        verify(goalCommands).addSubGoal(idCaptor.capture(), descCaptor.capture(), eq(true));
 
         String description = descCaptor.getValue();
         assertThat(description).startsWith(BlockerTypes.DIVERGENCE_DESCRIPTION_PREFIX);
@@ -550,7 +551,7 @@ class BlockerSubgoalInjectorTest {
         // criterion (the T1-FF/T1-FG hazard).
         assertThat(BlockerTypes.isDiagnosticInstruction(description)).isTrue();
 
-        verify(goalPlannerService).setAcceptanceCriteria(idCaptor.getValue(), paths);
+        verify(goalCommands).setAcceptanceCriteria(idCaptor.getValue(), paths);
     }
 
     /**
@@ -587,7 +588,7 @@ class BlockerSubgoalInjectorTest {
     @Test
     void structuralDefect_withNoResolutionPaths_doesNotInject() {
         injector.injectStructuralDefectRedirection("SomeHeuristic", "Book", List.of(), 5);
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean());
+        verify(goalCommands, never()).addSubGoal(anyString(), anyString(), anyBoolean());
     }
 
     /** A broken build is the more urgent blocker; do not stack a second work item behind it. */
@@ -598,7 +599,7 @@ class BlockerSubgoalInjectorTest {
         var outcome = injector.injectStructuralDefectRedirection(
                 "StoreCoherenceHeuristic", "Book", List.of("one type declares it"), 4);
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean());
+        verify(goalCommands, never()).addSubGoal(anyString(), anyString(), anyBoolean());
         // The skip is reported, not buried: the caller records it on the escalation event.
         assertThat(outcome.injected()).isFalse();
         assertThat(outcome.outcome()).isEqualTo("skipped: a blocker subgoal is already active");
@@ -833,7 +834,7 @@ class BlockerSubgoalInjectorTest {
                         + "[ERROR]   symbol:   class GLCapabilities"), java.util.List.of());
 
         var captor = org.mockito.ArgumentCaptor.forClass(List.class);
-        verify(goalPlannerService).setAcceptanceCriteria(anyString(), captor.capture());
+        verify(goalCommands).setAcceptanceCriteria(anyString(), captor.capture());
         List<String> criteria = captor.getValue();
         assertThat(criteria).anySatisfy(c ->
                 assertThat(c).contains("no longer imported").contains("no published artifact provides it"));
@@ -857,7 +858,7 @@ class BlockerSubgoalInjectorTest {
                         + "[ERROR]   symbol:   class Thing"), java.util.List.of());
 
         var captor = org.mockito.ArgumentCaptor.forClass(List.class);
-        verify(goalPlannerService).setAcceptanceCriteria(anyString(), captor.capture());
+        verify(goalCommands).setAcceptanceCriteria(anyString(), captor.capture());
         assertThat((List<String>) captor.getValue()).anySatisfy(c ->
                 assertThat(c).contains("available on the compile classpath"));
     }
@@ -880,7 +881,7 @@ class BlockerSubgoalInjectorTest {
         assertThat(outcome.injected()).isTrue();
         ArgumentCaptor<String> idCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> descCaptor = ArgumentCaptor.forClass(String.class);
-        verify(goalPlannerService).addSubGoal(idCaptor.capture(), descCaptor.capture(), eq(true));
+        verify(goalCommands).addSubGoal(idCaptor.capture(), descCaptor.capture(), eq(true));
 
         String description = descCaptor.getValue();
         assertThat(description).startsWith(BlockerTypes.DIVERGENCE_DESCRIPTION_PREFIX);
@@ -892,7 +893,7 @@ class BlockerSubgoalInjectorTest {
 
         // The criteria are the planner's own words for the missing behaviour, so they stay
         // confirmable once it is there — a criterion about the loop's state would not be.
-        verify(goalPlannerService).setAcceptanceCriteria(idCaptor.getValue(), UNMET);
+        verify(goalCommands).setAcceptanceCriteria(idCaptor.getValue(), UNMET);
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(injected))
                 .containsEntry(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, BlockerTypes.GATE_NODIFF_DISAGREEMENT);
     }
@@ -927,7 +928,7 @@ class BlockerSubgoalInjectorTest {
         injector.injectNoDiffDisagreementRedirection(UNMET, 4, List.of());
 
         ArgumentCaptor<String> descCaptor = ArgumentCaptor.forClass(String.class);
-        verify(goalPlannerService).addSubGoal(anyString(), descCaptor.capture(), eq(true));
+        verify(goalCommands).addSubGoal(anyString(), descCaptor.capture(), eq(true));
         assertThat(descCaptor.getValue())
                 .contains("Investigate why the code that exists does not behave")
                 .contains(UNMET.get(0));
@@ -942,7 +943,7 @@ class BlockerSubgoalInjectorTest {
     void noDiffDisagreement_withNoUnmetCriterion_doesNotInject() {
         var outcome = injector.injectNoDiffDisagreementRedirection(List.of(), 9, List.of("a difference"));
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean());
+        verify(goalCommands, never()).addSubGoal(anyString(), anyString(), anyBoolean());
         assertThat(outcome.injected()).isFalse();
         assertThat(outcome.outcome()).isEqualTo("skipped: no unmet criterion on record");
     }
@@ -953,7 +954,7 @@ class BlockerSubgoalInjectorTest {
 
         var outcome = injector.injectNoDiffDisagreementRedirection(UNMET, 5, List.of());
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean());
+        verify(goalCommands, never()).addSubGoal(anyString(), anyString(), anyBoolean());
         assertThat(outcome.outcome()).isEqualTo("skipped: a blocker subgoal is already active");
     }
 
@@ -972,7 +973,7 @@ class BlockerSubgoalInjectorTest {
                 List.of("the stated behaviour is observable"), 3, List.of("Alpha differs from its peers"));
 
         ArgumentCaptor<String> descCaptor = ArgumentCaptor.forClass(String.class);
-        verify(goalPlannerService).addSubGoal(anyString(), descCaptor.capture(), eq(true));
+        verify(goalCommands).addSubGoal(anyString(), descCaptor.capture(), eq(true));
         String lower = descCaptor.getValue().toLowerCase(java.util.Locale.ROOT);
         for (String banned : List.of("spring", "boot", "restcontroller", "requestmapping", "annotation",
                 "controller", "endpoint", "http", "rest ", "repository", "entity", "bean")) {
@@ -1025,12 +1026,12 @@ class BlockerSubgoalInjectorTest {
         org.mockito.Mockito.lenient().doAnswer(call -> {
             injected.getMetadata().putAll(call.<Map<String, ?>>getArgument(1));
             return null;
-        }).when(goalPlannerService).putGoalMetadata(anyString(), anyMap());
+        }).when(goalCommands).putGoalMetadata(anyString(), anyMap());
         org.mockito.Mockito.doAnswer(call -> {
             java.util.function.UnaryOperator<com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.WorkItem> change =
                     call.getArgument(1);
             injected.setPlanning(injected.getPlanning().withWorkItem(change.apply(injected.getPlanning().workItemOrEmpty())));
             return null;
-        }).when(goalPlannerService).updateWorkItem(anyString(), any());
+        }).when(goalCommands).updateWorkItem(anyString(), any());
     }
 }

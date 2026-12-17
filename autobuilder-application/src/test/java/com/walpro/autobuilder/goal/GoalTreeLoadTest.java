@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -40,8 +42,8 @@ class GoalTreeLoadTest {
     @Test
     void aProjectWithAGoalStackLoadsItAndNeverReadsTheGraph() throws Exception {
         var stored = planner(mock(GoalGraphService.class));
-        stored.resetInitialGoal("root", "Keep a balanced ledger");
-        stored.addSubGoal("parser", "Parse ledger entries", false, "root");
+        Commands.of(stored).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(stored).addSubGoal("parser", "Parse ledger entries", false, "root");
 
         var graph = mock(GoalGraphService.class);
         var loaded = planner(graph);
@@ -53,7 +55,7 @@ class GoalTreeLoadTest {
     @Test
     void aGoalStackRecordsItsFormat_anUnversionedOneLoads_aNewerOneIsRefused() throws Exception {
         var stored = planner(mock(GoalGraphService.class));
-        stored.resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(stored).resetInitialGoal("root", "Keep a balanced ledger");
         var file = project.resolve("meta/GoalStack.json");
         assertThat(Files.readString(file)).contains("\"formatVersion\" : 1");
 

@@ -51,6 +51,7 @@ class PlannerCannotDeleteAGateObservationTest {
 
     @Mock private PlannerHost plannerHost;
     @Mock private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalCommands goalCommands;
     @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
     @Mock private GoalSimilarityService similarityService;
     @Mock private SymbolGroundingService groundingService;
@@ -64,8 +65,8 @@ class PlannerCannotDeleteAGateObservationTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
-        agent = new PlannerAgent(plannerHost, goalPlannerService, goalProgression,
-                new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService,
+        agent = new PlannerAgent(plannerHost, goalPlannerService, goalCommands, goalProgression,
+                new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, goalCommands, similarityService,
                         org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalKindClassifier.class)),
                 groundingService, abandonedGoalQueryService);
     }
@@ -142,7 +143,7 @@ class PlannerCannotDeleteAGateObservationTest {
         lenient().when(outcome.goalCriteria()).thenReturn(Map.of());
         lenient().when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
 
-        lenient().when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of(proposed));
+        lenient().when(goalCommands.sanitizeProposedSubGoals(anyList())).thenReturn(List.of(proposed));
         lenient().when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
         lenient().when(goalPlannerService.getAllGoals()).thenReturn(List.of(toRemove));
         lenient().when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(toRemove));

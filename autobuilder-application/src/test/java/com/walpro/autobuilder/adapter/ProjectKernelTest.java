@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.adapter;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.Progression;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -343,9 +345,9 @@ class ProjectKernelTest {
         var kernel = newKernel();
         var definitions = goalCommands(kernel);
         var planner = planner(files, definitions);
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
-        planner.addSubGoal("child", "Record all ledger entries", false, "root");
-        planner.setAcceptanceCriteria("child", List.of("Records a debit", "Records a credit"));
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).addSubGoal("child", "Record all ledger entries", false, "root");
+        Commands.of(planner).setAcceptanceCriteria("child", List.of("Records a debit", "Records a credit"));
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
 
         assertThat(planner.graduateSubgoal("child", List.of(2), List.of("Records a debit", "Records a credit"))).isPresent();
@@ -368,7 +370,7 @@ class ProjectKernelTest {
         assertThat(replayed.getRootGoal().getResolution()).isEqualTo(planner.getRootGoal().getResolution());
         assertThat(project.resolve("meta/GoalStack.json")).exists();
 
-        assertThat(replayed.reactivateGoal(followUp)).containsExactly(followUp, "root");
+        assertThat(Commands.of(replayed).reactivateGoal(followUp)).containsExactly(followUp, "root");
         new com.walpro.autobuilder.goal.ResumeRegrounding(replayed).reground("resumed");
         var transitions = kernel.journal().readAfter(0, 1000).stream().map(EventEnvelope::payload)
                 .filter(GoalDispositionRecorded.class::isInstance).map(GoalDispositionRecorded.class::cast).toList();
@@ -384,9 +386,9 @@ class ProjectKernelTest {
         files.writeFile("output/Ledger.txt", "published");
         var kernel = newKernel();
         var planner = planner(files, goalCommands(kernel));
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
-        planner.addSubGoal("parser", "Parse ledger entries", false, "root");
-        planner.addSubGoal("report", "Report the balance", false, "root");
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).addSubGoal("parser", "Parse ledger entries", false, "root");
+        Commands.of(planner).addSubGoal("report", "Report the balance", false, "root");
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
 
         Progression.of(planner).transitionGoal("parser", com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP, "stuck on the format");
@@ -412,14 +414,14 @@ class ProjectKernelTest {
         files.writeFile("output/Ledger.txt", "published");
         var kernel = newKernel();
         var planner = planner(files, goalCommands(kernel));
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
-        planner.addSubGoal("parser", "Parse ledger entries", false, "root");
-        planner.addSubGoal("report", "Report the balance", false, "root");
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).addSubGoal("parser", "Parse ledger entries", false, "root");
+        Commands.of(planner).addSubGoal("report", "Report the balance", false, "root");
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         long point = kernel.committedRevision();
 
         Progression.of(planner).transitionGoal("parser", com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP, "stuck on the format");
-        planner.addSubGoal("export", "Export the ledger", false, "root");
+        Commands.of(planner).addSubGoal("export", "Export the ledger", false, "root");
         Progression.of(planner).transitionGoal("export", com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP, "no exporter");
         assertThat(kernel.committedRevision()).isGreaterThan(point);
 
@@ -465,8 +467,8 @@ class ProjectKernelTest {
         files.writeFile("output/Ledger.txt", "published");
         var kernel = newKernel();
         var planner = planner(files, goalCommands(kernel));
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
-        planner.addSubGoal("parser", "Parse ledger entries", false, "root");
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).addSubGoal("parser", "Parse ledger entries", false, "root");
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
 
         var stack = project.resolve("meta/GoalStack.json");
@@ -506,14 +508,14 @@ class ProjectKernelTest {
         files.writeFile("output/Ledger.txt", "published");
         var kernel = newKernel();
         var planner = planner(files, goalCommands(kernel));
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
-        planner.addSubGoal("parser", "Parse ledger entries", false, "root");
-        planner.setAcceptanceCriteria("parser", List.of("Entries are parsed"));
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).addSubGoal("parser", "Parse ledger entries", false, "root");
+        Commands.of(planner).setAcceptanceCriteria("parser", List.of("Entries are parsed"));
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         var staleView = Files.readString(project.resolve("meta/GoalStack.json"));
 
-        planner.updateDescription("parser", "Parse ledger entries and their dates");
-        planner.setAcceptanceCriteria("parser", List.of("Entries are parsed", "Dates are parsed"));
+        Commands.of(planner).updateDescription("parser", "Parse ledger entries and their dates");
+        Commands.of(planner).setAcceptanceCriteria("parser", List.of("Entries are parsed", "Dates are parsed"));
         Files.writeString(project.resolve("meta/GoalStack.json"), staleView);
 
         var commands = goalCommands(newKernel());
@@ -539,12 +541,12 @@ class ProjectKernelTest {
         files.writeFile("output/Ledger.txt", "published");
         var kernel = newKernel();
         var planner = planner(files, goalCommands(kernel));
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
-        planner.addSubGoal("parser", "Parse ledger entries", false, "root");
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).addSubGoal("parser", "Parse ledger entries", false, "root");
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         var staleView = Files.readString(project.resolve("meta/GoalStack.json"));
 
-        planner.updateWorkItem("parser", item -> item.withOriginatingGate("boot-gate"));
+        Commands.of(planner).updateWorkItem("parser", item -> item.withOriginatingGate("boot-gate"));
         planner.setPlanRationale("root", "parse before reporting");
         Files.writeString(project.resolve("meta/GoalStack.json"), staleView);
 
@@ -573,8 +575,8 @@ class ProjectKernelTest {
         files.writeFile("output/Ledger.txt", "published");
         var kernel = newKernel();
         var planner = planner(files, goalCommands(kernel));
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
-        planner.addSubGoal("parser", "Parse ledger entries", false, "root");
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).addSubGoal("parser", "Parse ledger entries", false, "root");
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         var journalFile = project.resolve("meta/kernel/project-events.json");
         var schemaOne = Files.readString(journalFile).replaceAll("\"schemaVersion\"\\s*:\\s*2", "\"schemaVersion\" : 1")
@@ -601,7 +603,7 @@ class ProjectKernelTest {
         files.writeFile("output/Ledger.txt", "published");
         var kernel = newKernel();
         var planner = planner(files, goalCommands(kernel));
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         var commands = goalCommands(newKernel());
         var restarted = planner(files, commands);
@@ -625,16 +627,16 @@ class ProjectKernelTest {
         files.writeFile("output/Ledger.txt", "published");
         var kernel = newKernel();
         var planner = planner(files, goalCommands(kernel));
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
-        planner.addSubGoal("child", "Record ledger entries", false, "root");
-        planner.addSubGoal("later", "Report the balance", false, "root");
-        planner.setAcceptanceCriteria("child", List.of("Records a debit"));
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).addSubGoal("child", "Record ledger entries", false, "root");
+        Commands.of(planner).addSubGoal("later", "Report the balance", false, "root");
+        Commands.of(planner).setAcceptanceCriteria("child", List.of("Records a debit"));
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         Progression.of(planner).applyGoalProgress("child", GoalProgressState.FULFILLED, "debit observed");
         assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
 
-        planner.setAcceptanceCriteria("child", List.of("Records a debit", "Records a credit"));
-        planner.publishGoalDefinitions();
+        Commands.of(planner).setAcceptanceCriteria("child", List.of("Records a debit", "Records a credit"));
+        Commands.of(planner).publishGoalDefinitions();
         planner.recoverJournalGoals();
 
         assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
@@ -649,12 +651,12 @@ class ProjectKernelTest {
         files.writeFile("output/Ledger.txt", "published");
         var kernel = newKernel();
         var planner = planner(files, goalCommands(kernel));
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         var graph = mock(GoalGraphService.class);
         when(graph.findAllDescriptions(org.mockito.ArgumentMatchers.anyInt())).thenAnswer(call ->
                 planner.getAllGoals().stream().map(GoalView::getDescription).toList());
-        var adoption = new com.walpro.autobuilder.goal.SubgoalAdoption(planner,
+        var adoption = new com.walpro.autobuilder.goal.SubgoalAdoption(planner, com.walpro.autobuilder.testsupport.Commands.of(planner),
                 new com.walpro.autobuilder.goal.GoalSimilarityService(graph), mock(com.walpro.autobuilder.goal.GoalKindClassifier.class));
         var criteria = Map.of(
                 "Record every debit entry in the ledger", List.of("A debit is stored"),
@@ -700,17 +702,17 @@ class ProjectKernelTest {
                     : CriteriaVerificationService.CompletionVerification.blocked("not observed", unconfirmed);
         });
         planner.setCriteriaVerificationService(verifier);
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
-        planner.addSubGoal("child", "Record ledger entries", true, "root");
-        planner.addSubGoal("later", "Report the balance", false, "root");
-        planner.setAcceptanceCriteria("child", List.of("Records a debit"));
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).addSubGoal("child", "Record ledger entries", true, "root");
+        Commands.of(planner).addSubGoal("later", "Report the balance", false, "root");
+        Commands.of(planner).setAcceptanceCriteria("child", List.of("Records a debit"));
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         Progression.of(planner).applyGoalProgress("child", GoalProgressState.FULFILLED, "debit observed");
         assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
 
         // The plan revises the goal; the cycle boundary publishes it and the journal reopens it.
-        planner.setAcceptanceCriteria("child", List.of("Records a debit", "Records a credit"));
-        planner.publishGoalDefinitions();
+        Commands.of(planner).setAcceptanceCriteria("child", List.of("Records a debit", "Records a credit"));
+        Commands.of(planner).publishGoalDefinitions();
         planner.recoverJournalGoals();
         assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
 
@@ -772,10 +774,10 @@ class ProjectKernelTest {
                 return new DefectRecheck(java.util.Optional.empty(), servesCleanly[0], lookedOn[0]);
             }
         });
-        planner.resetInitialGoal("root", "Serve the library");
-        planner.addSubGoal("gate", defect, true, "root");
-        planner.addSubGoal("later", "Report the loans", false, "root");
-        planner.updateWorkItem("gate", item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT)
+        Commands.of(planner).resetInitialGoal("root", "Serve the library");
+        Commands.of(planner).addSubGoal("gate", defect, true, "root");
+        Commands.of(planner).addSubGoal("later", "Report the loans", false, "root");
+        Commands.of(planner).updateWorkItem("gate", item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT)
                 .withClaim(com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_SERVES));
         kernel.open("root", "Serve the library", planner.getAllGoals());
 
@@ -813,11 +815,11 @@ class ProjectKernelTest {
         var files = new FileService(project.toString(), new ObjectMapper());
         var kernel = newKernel();
         var planner = planner(files, goalCommands(kernel));
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
 
         // The shape a gate uses for a repair item: added at the root and made current, outside any planning wave.
-        planner.addSubGoal("gate-item", "Fix the compile error in Ledger.java", true);
+        Commands.of(planner).addSubGoal("gate-item", "Fix the compile error in Ledger.java", true);
 
         assertThat(newKernel().view().goalSources().values()).contains("gate-item");
     }
@@ -829,9 +831,9 @@ class ProjectKernelTest {
         org.mockito.Mockito.doThrow(new java.io.IOException("refused")).when(definitions)
                 .define(org.mockito.ArgumentMatchers.any());
         var planner = planner(files, definitions);
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
 
-        assertThatThrownBy(() -> planner.addSubGoal("refused", "Fix the compile error in Ledger.java", true))
+        assertThatThrownBy(() -> Commands.of(planner).addSubGoal("refused", "Fix the compile error in Ledger.java", true))
                 .hasMessageContaining("refused");
         assertThat(planner.getGoalById("refused")).isNull();
         assertThat(planner.getCurrentSubGoalId()).isNotEqualTo("refused");
@@ -843,9 +845,9 @@ class ProjectKernelTest {
         var files = new FileService(project.toString(), new ObjectMapper());
         var kernel = newKernel();
         var planner = planner(files, goalCommands(kernel));
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
-        planner.addSubGoal("loans", "Implement the loans endpoint", true, "root");
-        planner.setAcceptanceCriteria("loans", List.of("POST /loans answers 201", "an unknown book answers 404"));
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).addSubGoal("loans", "Implement the loans endpoint", true, "root");
+        Commands.of(planner).setAcceptanceCriteria("loans", List.of("POST /loans answers 201", "an unknown book answers 404"));
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
 
         var residue = planner.rescopeResidueSubGoal("loans", List.of("an unknown book answers 404")).orElseThrow();
@@ -895,7 +897,7 @@ class ProjectKernelTest {
         assertThat(kernelStatus("root")).isEqualTo(GoalStatus.FULFILLED);
 
         // The operator rewords the root in the goal explorer; no cycle boundary follows.
-        assertThat(planner.updateDescription("root", "Keep a balanced ledger in two currencies")).isTrue();
+        assertThat(Commands.of(planner).updateDescription("root", "Keep a balanced ledger in two currencies")).isTrue();
 
         assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         assertThat(kernelStatus("root")).isEqualTo(GoalStatus.ACTIVE);
@@ -913,7 +915,7 @@ class ProjectKernelTest {
         Progression.of(planner).applyGoalProgress("credits", GoalProgressState.FULFILLED, "credit observed");
         assertThat(kernelStatus("root")).isEqualTo(GoalStatus.FULFILLED);
 
-        planner.setAcceptanceCriteria("debits", List.of("Records a debit", "Refuses a negative debit"));
+        Commands.of(planner).setAcceptanceCriteria("debits", List.of("Records a debit", "Refuses a negative debit"));
 
         assertThat(newKernel().view().state().goals().get(kernelId("debits")).completionCriteria())
                 .extracting(c -> c.description()).containsExactly("Records a debit", "Refuses a negative debit");
@@ -929,15 +931,15 @@ class ProjectKernelTest {
         var files = new FileService(project.toString(), new ObjectMapper());
         var definitions = mock(com.walpro.autobuilder.goal.GoalLifecycleCommands.class);
         var planner = planner(files, definitions);
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
-        planner.addSubGoal("debits", "Record debits", true, "root");
-        planner.setAcceptanceCriteria("debits", List.of("Records a debit"));
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).addSubGoal("debits", "Record debits", true, "root");
+        Commands.of(planner).setAcceptanceCriteria("debits", List.of("Records a debit"));
         org.mockito.Mockito.doThrow(new java.io.IOException("refused")).when(definitions)
                 .define(org.mockito.ArgumentMatchers.any());
 
-        assertThatThrownBy(() -> planner.setAcceptanceCriteria("debits", List.of("Records a credit")))
+        assertThatThrownBy(() -> Commands.of(planner).setAcceptanceCriteria("debits", List.of("Records a credit")))
                 .hasMessageContaining("refused the changed definition");
-        assertThatThrownBy(() -> planner.updateDescription("debits", "Record credits"))
+        assertThatThrownBy(() -> Commands.of(planner).updateDescription("debits", "Record credits"))
                 .hasMessageContaining("refused the changed definition");
 
         var debits = planner.getGoalById("debits");
@@ -983,12 +985,12 @@ class ProjectKernelTest {
         var kernel = newKernel();
         var planner = ledgerWithTwoChildren(files, kernel);
         Progression.of(planner).applyGoalProgress("debits", GoalProgressState.FULFILLED, "debit observed");
-        planner.saveCriteriaPassStatus("credits", Map.of(1, true));
+        Commands.of(planner).saveCriteriaPassStatus("credits", Map.of(1, true));
         planner.saveCriteriaFailStreak("credits", Map.of(1, 3));
 
         // A new process: the resume of a kernel lineage in AutobuilderService.performStart.
         var resumed = planner(files, goalCommands(newKernel()));
-        resumed.publishGoalDefinitions();
+        Commands.of(resumed).publishGoalDefinitions();
         resumed.recoverJournalGoals();
         new com.walpro.autobuilder.goal.ResumeRegrounding(resumed).reground("Resumed kernel lineage");
 
@@ -1008,11 +1010,11 @@ class ProjectKernelTest {
     /** A root with two children, each with one criterion, the first current, and the journal opened on them. */
     private GoalPlannerService ledgerWithTwoChildren(FileService files, ProjectKernel kernel) throws Exception {
         var planner = planner(files, goalCommands(kernel));
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
-        planner.addSubGoal("debits", "Record debits", true, "root");
-        planner.addSubGoal("credits", "Record credits", false, "root");
-        planner.setAcceptanceCriteria("debits", List.of("Records a debit"));
-        planner.setAcceptanceCriteria("credits", List.of("Records a credit"));
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).addSubGoal("debits", "Record debits", true, "root");
+        Commands.of(planner).addSubGoal("credits", "Record credits", false, "root");
+        Commands.of(planner).setAcceptanceCriteria("debits", List.of("Records a debit"));
+        Commands.of(planner).setAcceptanceCriteria("credits", List.of("Records a credit"));
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         return planner;
     }

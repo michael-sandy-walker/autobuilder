@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.build;
 
 import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalCommands;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -56,7 +56,7 @@ public class StructuralTreeRepair {
     private static final Logger log = LoggerFactory.getLogger(StructuralTreeRepair.class);
 
     private final FileService fileService;
-    private final GoalPlannerService goalPlannerService;
+    private final GoalCommands goalCommands;
 
     /** Absent in slices that do not build the analyzer; both repairs then decline. */
     @Autowired(required = false)
@@ -71,9 +71,9 @@ public class StructuralTreeRepair {
         this.protectedPaths = protectedPaths;
     }
 
-    public StructuralTreeRepair(FileService fileService, GoalPlannerService goalPlannerService) {
+    public StructuralTreeRepair(FileService fileService, GoalCommands goalCommands) {
         this.fileService = fileService;
-        this.goalPlannerService = goalPlannerService;
+        this.goalCommands = goalCommands;
     }
 
     /** Test seam for the analyzer, which is optional at injection. */
@@ -124,7 +124,7 @@ public class StructuralTreeRepair {
 
     private void recordRelocation(PeerPlacementRelocation.Relocation relocation) {
         // A banked criterion can name the old path even after the code has moved.
-        goalPlannerService.rewriteRelocatedFileReferences(relocation.fromPath(), relocation.toPath());
+        goalCommands.rewriteRelocatedFileReferences(relocation.fromPath(), relocation.toPath());
     }
 
     private void applyRelocations(RepairFiles tree, Consumer<PeerPlacementRelocation.Relocation> moved) throws IOException {

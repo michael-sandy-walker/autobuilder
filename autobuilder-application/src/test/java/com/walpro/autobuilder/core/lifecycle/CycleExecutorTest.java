@@ -46,6 +46,7 @@ class CycleExecutorTest {
 
     @Mock private ExecutionEngine adaptiveExecutionEngine;
     @Mock private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalCommands goalCommands;
     @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
     @Mock private SubGoalFulfillmentHeuristic subGoalFulfillmentHeuristic;
     @Mock private InterpretationService interpretationService;
@@ -1147,7 +1148,7 @@ class CycleExecutorTest {
         cycleExecutor.runCycle(baseContext("cycle-1"));
 
         // T1-DY: not rolled back → criteria are persisted to GoalEntity metadata.
-        verify(goalPlannerService).saveCriteriaPassStatus("sub-1", pass);
+        verify(goalCommands).saveCriteriaPassStatus("sub-1", pass);
         verify(goalPlannerService).saveCriteriaFailStreak("sub-1", fail);
     }
 
@@ -1170,7 +1171,7 @@ class CycleExecutorTest {
         cycleExecutor.runCycle(baseContext("cycle-rb"));
 
         // T1-DY: rolled back → no criteria persistence (would otherwise pollute T3-BL early-exit).
-        verify(goalPlannerService, never()).saveCriteriaPassStatus(anyString(), any());
+        verify(goalCommands, never()).saveCriteriaPassStatus(anyString(), any());
         verify(goalPlannerService, never()).saveCriteriaFailStreak(anyString(), any());
     }
 

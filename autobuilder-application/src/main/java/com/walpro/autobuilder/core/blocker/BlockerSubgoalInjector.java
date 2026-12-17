@@ -38,6 +38,7 @@ public class BlockerSubgoalInjector {
 
 
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final BuildErrorClassifierAgent buildErrorClassifierAgent;
     private final FileService fileService;
@@ -156,7 +157,7 @@ public class BlockerSubgoalInjector {
 
         String newId = "goal-" + UUID.randomUUID();
         try {
-            goalPlannerService.addSubGoal(newId, description, true);
+            goalCommands.addSubGoal(newId, description, true);
         } catch (RuntimeException e) {
             log.warn("T1-DM: failed to inject BUILD_FIX subgoal: {}", e.getMessage());
             return;
@@ -164,10 +165,10 @@ public class BlockerSubgoalInjector {
 
         // T2-EQ: a packaging failure records the check that produced this work item (T4-CC), so the
         // COMPILE_OK cleanup can tell a leaf it has actually resolved from one it has not.
-        goalPlannerService.updateWorkItem(newId, packagingFailure
+        goalCommands.updateWorkItem(newId, packagingFailure
                 ? item -> item.withBlockerType(BlockerTypes.BUILD_FIX).withOriginatingGate(BlockerTypes.GATE_PACKAGE)
                 : item -> item.withBlockerType(BlockerTypes.BUILD_FIX));
-        goalPlannerService.putGoalMetadata(newId, Map.of(com.walpro.autobuilder.goal.GoalWorkingState.BUILD_ERROR_KIND, classification.kind().name()));
+        goalCommands.putGoalMetadata(newId, Map.of(com.walpro.autobuilder.goal.GoalWorkingState.BUILD_ERROR_KIND, classification.kind().name()));
         // T2-CY: when a file is identified, prepend a per-file criterion so the evaluator and
         // evolver have a concrete repair target in addition to the generic mvn-compile criterion.
         java.util.List<String> criteria;
@@ -204,7 +205,7 @@ public class BlockerSubgoalInjector {
                 criteria = withPath;
             }
         }
-        goalPlannerService.setAcceptanceCriteria(newId, criteria);
+        goalCommands.setAcceptanceCriteria(newId, criteria);
 
         if (divergence) {
             log.info("T2-DD: injected BUILD_FIX divergence subgoal [{}] — streak={} key={} desc='{}'",
@@ -238,14 +239,14 @@ public class BlockerSubgoalInjector {
                     : "");
         String newId = "goal-" + UUID.randomUUID();
         try {
-            goalPlannerService.addSubGoal(newId, description, true);
+            goalCommands.addSubGoal(newId, description, true);
         } catch (RuntimeException e) {
             log.warn("T2-EF: failed to inject recurring-defect redirection subgoal: {}", e.getMessage());
             return;
         }
-        goalPlannerService.updateWorkItem(newId, item -> item.withBlockerType(BlockerTypes.BUILD_FIX));
-        if (errorKind != null) goalPlannerService.putGoalMetadata(newId, Map.of(com.walpro.autobuilder.goal.GoalWorkingState.BUILD_ERROR_KIND, errorKind));
-        goalPlannerService.setAcceptanceCriteria(newId, java.util.List.of(
+        goalCommands.updateWorkItem(newId, item -> item.withBlockerType(BlockerTypes.BUILD_FIX));
+        if (errorKind != null) goalCommands.putGoalMetadata(newId, Map.of(com.walpro.autobuilder.goal.GoalWorkingState.BUILD_ERROR_KIND, errorKind));
+        goalCommands.setAcceptanceCriteria(newId, java.util.List.of(
                 token + ".java exists and defines " + token,
                 "mvn compile exits 0 with no errors"));
         log.info("T2-EF: injected recurring-defect redirection subgoal [{}] for {} (spans {} subgoals, hadGreenFix={}) — '{}'",
@@ -324,7 +325,7 @@ public class BlockerSubgoalInjector {
 
         String newId = "goal-" + UUID.randomUUID();
         try {
-            goalPlannerService.addSubGoal(newId, description.toString(), true);
+            goalCommands.addSubGoal(newId, description.toString(), true);
         } catch (RuntimeException e) {
             log.warn("T2-ES: failed to inject structural-defect redirection subgoal: {}", e.getMessage());
             return StructuralDefectEscalation.skipped("injection failed: " + e.getMessage());
@@ -332,13 +333,13 @@ public class BlockerSubgoalInjector {
 
         // The defect compiles, so a compile observation can attest to nothing about it. The
         // gate stamp is what keeps the COMPILE_OK cleanup off this item (T2-EQ's carve-out).
-        goalPlannerService.updateWorkItem(newId, item -> item.withBlockerType(BlockerTypes.BUILD_FIX)
+        goalCommands.updateWorkItem(newId, item -> item.withBlockerType(BlockerTypes.BUILD_FIX)
                 .withOriginatingGate(BlockerTypes.GATE_STRUCTURAL_DEFECT));
 
         // Any ONE path clears the defect, so each is its own criterion — the same shape T2-DD uses
         // for its creation/removal pair. Phrased as requirements about the code, never about the
         // loop's own state, so they stay confirmable after the defect is gone.
-        goalPlannerService.setAcceptanceCriteria(newId, java.util.List.copyOf(resolutionPaths));
+        goalCommands.setAcceptanceCriteria(newId, java.util.List.copyOf(resolutionPaths));
 
         log.info("T2-ES: injected structural-defect redirection subgoal [{}] — {} reported '{}' for "
                         + "{} consecutive cycles; offering {} resolution path(s)",
@@ -407,7 +408,7 @@ public class BlockerSubgoalInjector {
 
         String newId = "goal-" + UUID.randomUUID();
         try {
-            goalPlannerService.addSubGoal(newId, description.toString(), true);
+            goalCommands.addSubGoal(newId, description.toString(), true);
         } catch (RuntimeException e) {
             log.warn("T2-ES: failed to inject #NoDiff disagreement redirection subgoal: {}", e.getMessage());
             return StructuralDefectEscalation.skipped("injection failed: " + e.getMessage());
@@ -415,12 +416,12 @@ public class BlockerSubgoalInjector {
 
         // The code compiles — that is the whole shape of this defect — so the COMPILE_OK
         // cleanup must not retire the item. Same carve-out as the structural-defect gate.
-        goalPlannerService.updateWorkItem(newId, item -> item.withBlockerType(BlockerTypes.BUILD_FIX)
+        goalCommands.updateWorkItem(newId, item -> item.withBlockerType(BlockerTypes.BUILD_FIX)
                 .withOriginatingGate(BlockerTypes.GATE_NODIFF_DISAGREEMENT));
 
         // The criteria are the planner's own words for the behaviour that is missing, so they stay
         // confirmable after the defect is gone — which a criterion about the loop's state would not.
-        goalPlannerService.setAcceptanceCriteria(newId, java.util.List.copyOf(unmetCriteria));
+        goalCommands.setAcceptanceCriteria(newId, java.util.List.copyOf(unmetCriteria));
 
         log.info("T2-ES: injected #NoDiff disagreement redirection subgoal [{}] — {} repeats, "
                         + "{} unmet criterion(s), {} structural difference(s) named",

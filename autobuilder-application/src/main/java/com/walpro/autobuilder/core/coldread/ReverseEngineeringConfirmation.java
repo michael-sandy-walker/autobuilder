@@ -41,23 +41,27 @@ public class ReverseEngineeringConfirmation {
     static final String TEST_PREFIX = "Earned";
 
     private final GoalPlannerService goals;
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final CriterionExercises exercises;
     private final LibraryStyleAdapter library;
     private final com.walpro.autobuilder.build.ClaimTests claimTests;
     private final Path base;
 
-    public ReverseEngineeringConfirmation(GoalPlannerService goals, com.walpro.autobuilder.goal.GoalProgression goalProgression, CriterionExercises exercises, LibraryStyleAdapter library,
+    public ReverseEngineeringConfirmation(GoalPlannerService goals, com.walpro.autobuilder.goal.GoalCommands goalCommands,
+                                          com.walpro.autobuilder.goal.GoalProgression goalProgression, CriterionExercises exercises, LibraryStyleAdapter library,
                                           @Value("${file.base-path}") String fileBasePath) {
-        this(goals, goalProgression, exercises, library, new com.walpro.autobuilder.build.ClaimTests(fileBasePath), fileBasePath);
+        this(goals, goalCommands, goalProgression, exercises, library, new com.walpro.autobuilder.build.ClaimTests(fileBasePath), fileBasePath);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
-    public ReverseEngineeringConfirmation(GoalPlannerService goals, com.walpro.autobuilder.goal.GoalProgression goalProgression, CriterionExercises exercises, LibraryStyleAdapter library,
+    public ReverseEngineeringConfirmation(GoalPlannerService goals, com.walpro.autobuilder.goal.GoalCommands goalCommands,
+                                          com.walpro.autobuilder.goal.GoalProgression goalProgression, CriterionExercises exercises, LibraryStyleAdapter library,
                                           com.walpro.autobuilder.build.ClaimTests claimTests,
                                           @Value("${file.base-path}") String fileBasePath) {
         this.claimTests = claimTests;
         this.goals = goals;
+        this.goalCommands = goalCommands;
         this.goalProgression = goalProgression;
         this.exercises = exercises;
         this.library = library;
@@ -152,7 +156,7 @@ public class ReverseEngineeringConfirmation {
         Files.createDirectories(base.resolve("bootstrap"));
         Files.writeString(base.resolve("bootstrap/seed.txt"), seed);
         String root = "goal-" + UUID.randomUUID();
-        goals.addInitialGoal(root, seed, com.walpro.autobuilder.run.goal.InputEntry.BY_REVERSE_ENGINEERING);
+        goalCommands.addInitialGoal(root, seed, com.walpro.autobuilder.run.goal.InputEntry.BY_REVERSE_ENGINEERING);
 
         writeRules(seed, lines.stream().filter(l -> l.kind().equals(SeedComposer.Line.RULE))
                 .map(SeedComposer.Line::text).distinct().toList());
@@ -188,7 +192,7 @@ public class ReverseEngineeringConfirmation {
                 criteria += shown.size();
                 continue;
             }
-            goals.addSubGoal(id, l.text(), false, root, "operator", null);
+            goalCommands.addSubGoal(id, l.text(), false, root, "operator", null);
             open.add(id);
         }
         log.warn("T4-EK: confirmed -- root {}, {} earned goal(s) with {} criteria, {} open requirement(s) from the operator",
@@ -272,7 +276,7 @@ public class ReverseEngineeringConfirmation {
                 goalProgression.addEarnedGoal(id, c.line(), root.getId(), c.claims().stream().map(textOf::get).toList(),
                         "stated later and found to hold already: " + c.claims().size() + " criteria held on the project's "
                                 + "code as it was and stopped holding with their way in taken out");
-                goals.updatePlanning(id, planning -> planning.withInputId(inputId));
+                goalCommands.updatePlanning(id, planning -> planning.withInputId(inputId));
                 held.add(id);
                 criteria += c.claims().size();
             } else {

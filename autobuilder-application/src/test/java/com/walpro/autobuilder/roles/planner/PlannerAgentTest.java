@@ -38,6 +38,7 @@ class PlannerAgentTest {
 
     @Mock private PlannerHost plannerHost;
     @Mock private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalCommands goalCommands;
     @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
     @Mock private GoalSimilarityService similarityService;
     @Mock private SymbolGroundingService groundingService;
@@ -57,8 +58,8 @@ class PlannerAgentTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
-        agent = new PlannerAgent(plannerHost, goalPlannerService, goalProgression,
-                new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService,
+        agent = new PlannerAgent(plannerHost, goalPlannerService, goalCommands, goalProgression,
+                new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, goalCommands, similarityService,
                         org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalKindClassifier.class)), groundingService, abandonedGoalQueryService);
     }
 
@@ -95,7 +96,7 @@ class PlannerAgentTest {
         lenient().when(outcome.message()).thenReturn("m");
         lenient().when(outcome.goalCriteria()).thenReturn(Map.of());
         when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
-        when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of(proposed));
+        when(goalCommands.sanitizeProposedSubGoals(anyList())).thenReturn(List.of(proposed));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(graphDescriptions);
         when(goalPlannerService.getAllGoals()).thenReturn(allGoals);
         lenient().when(similarityService.isDuplicate(anyString(), anyList())).thenReturn(false);
@@ -183,7 +184,7 @@ class PlannerAgentTest {
         lenient().when(outcome.message()).thenReturn("m");
         lenient().when(outcome.goalCriteria()).thenReturn(Map.of());
         when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
-        lenient().when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of());
+        lenient().when(goalCommands.sanitizeProposedSubGoals(anyList())).thenReturn(List.of());
         lenient().when(goalPlannerService.getAllGoals()).thenReturn(List.of(done));
         lenient().when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(done));
         lenient().when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
@@ -253,7 +254,7 @@ class PlannerAgentTest {
 
         when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
 
-        when(goalPlannerService.sanitizeProposedSubGoals(anyList()))
+        when(goalCommands.sanitizeProposedSubGoals(anyList()))
                 .thenReturn(List.of("First goal", "Duplicate goal"));
 
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
@@ -276,8 +277,8 @@ class PlannerAgentTest {
         assertThat(updated.lastPlannerOutcome()).isSameAs(outcome);
 
         // Root injection (no parent)
-        verify(goalPlannerService).addSubGoal(anyString(), eq("First goal"), eq(true), atRoot(), eq("planner"), isNull());
-        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Duplicate goal"), anyBoolean(), atRoot(), eq("planner"), isNull());
+        verify(goalCommands).addSubGoal(anyString(), eq("First goal"), eq(true), atRoot(), eq("planner"), isNull());
+        verify(goalCommands, never()).addSubGoal(anyString(), eq("Duplicate goal"), anyBoolean(), atRoot(), eq("planner"), isNull());
 
         verify(similarityService).isDuplicate(eq("First goal"), anyList());
         verify(similarityService).isDuplicate(eq("Duplicate goal"), anyList());
@@ -307,7 +308,7 @@ class PlannerAgentTest {
 
         when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
 
-        when(goalPlannerService.sanitizeProposedSubGoals(anyList()))
+        when(goalCommands.sanitizeProposedSubGoals(anyList()))
                 .thenReturn(List.of("Nested 1", "Nested 2"));
 
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
@@ -327,8 +328,8 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Nested 1"), eq(true), eq("sub-1"), eq("planner"), isNull());
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Nested 2"), eq(false), eq("sub-1"), eq("planner"), isNull());
+        verify(goalCommands).addSubGoal(anyString(), eq("Nested 1"), eq(true), eq("sub-1"), eq("planner"), isNull());
+        verify(goalCommands).addSubGoal(anyString(), eq("Nested 2"), eq(false), eq("sub-1"), eq("planner"), isNull());
     }
 
     @Test
@@ -347,8 +348,8 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), atRoot(), eq("planner"), isNull());
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), any(), eq("planner"), isNull());
+        verify(goalCommands, never()).addSubGoal(anyString(), anyString(), anyBoolean(), atRoot(), eq("planner"), isNull());
+        verify(goalCommands, never()).addSubGoal(anyString(), anyString(), anyBoolean(), any(), eq("planner"), isNull());
         verify(similarityService, never()).isDuplicate(anyString());
 
         verify(plannerHost).evolveGraph(any(CycleContextData.class), eq(outcome));
@@ -399,7 +400,7 @@ class PlannerAgentTest {
         when(outcome.goalCriteria()).thenReturn(Map.of("New goal", List.of("criterion")));
 
         when(plannerHost.plan(any())).thenReturn(outcome);
-        when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("New goal"));
+        when(goalCommands.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("New goal"));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
         when(similarityService.isDuplicate(eq("New goal"), anyList())).thenReturn(false);
 
@@ -411,7 +412,7 @@ class PlannerAgentTest {
         CycleContextData updated = agent.execute(ctx);
 
         // Goal was injected despite throttle
-        verify(goalPlannerService).addSubGoal(anyString(), eq("New goal"), eq(true), atRoot(), eq("planner"), isNull());
+        verify(goalCommands).addSubGoal(anyString(), eq("New goal"), eq(true), atRoot(), eq("planner"), isNull());
         // REPLAN_REQUESTED was consumed; PLANNING_THROTTLED remains (not cleared by override)
         assertThat(updated.hasOpenRequest(BasicSignals.REPLAN_REQUESTED)).isFalse();
         assertThat(updated.hasOpenRequest(BasicSignals.PLANNING_THROTTLED)).isTrue();
@@ -435,12 +436,12 @@ class PlannerAgentTest {
 
         CycleContextData updated = agent.execute(ctx);
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), atRoot(), eq("planner"), isNull());
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), any(), eq("planner"), isNull());
+        verify(goalCommands, never()).addSubGoal(anyString(), anyString(), anyBoolean(), atRoot(), eq("planner"), isNull());
+        verify(goalCommands, never()).addSubGoal(anyString(), anyString(), anyBoolean(), any(), eq("planner"), isNull());
         verify(similarityService, never()).isDuplicate(anyString());
 
         verify(plannerHost).evolveGraph(any(CycleContextData.class), eq(outcome));
-        verify(goalPlannerService, never()).sanitizeProposedSubGoals(anyList());
+        verify(goalCommands, never()).sanitizeProposedSubGoals(anyList());
         assertThat(updated.plannerOutcome()).isSameAs(outcome);
         assertThat(updated.lastPlannerOutcome()).isSameAs(outcome);
     }
@@ -514,7 +515,7 @@ class PlannerAgentTest {
         agent.planInto(CycleContextData.builder().build(), parentId);
 
         verify(plannerHost, never()).plan(any());
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), any(), eq("planner"), isNull());
+        verify(goalCommands, never()).addSubGoal(anyString(), anyString(), anyBoolean(), any(), eq("planner"), isNull());
     }
 
     @Test
@@ -528,7 +529,7 @@ class PlannerAgentTest {
         when(parent.getDescription()).thenReturn("Parent");
 
         when(goalPlannerService.getGoalById(parentId)).thenReturn(parent);
-        when(goalPlannerService.ensureAttemptIdsFor(parentId))
+        when(goalCommands.ensureAttemptIdsFor(parentId))
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent"));
 
         GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
@@ -544,7 +545,7 @@ class PlannerAgentTest {
         when(outcome.newGoals()).thenReturn(List.of("Integration tests"));
         when(outcome.goalCriteria()).thenReturn(Map.of("Integration tests", List.of("tests pass")));
         when(plannerHost.plan(any())).thenReturn(outcome);
-        when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("Integration tests"));
+        when(goalCommands.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("Integration tests"));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
         when(similarityService.isDuplicate(eq("Integration tests"), anyList())).thenReturn(false);
 
@@ -554,7 +555,7 @@ class PlannerAgentTest {
 
         agent.planInto(throttledCtx, parentId);
 
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Integration tests"), eq(true), eq(parentId), eq("planner"), isNull());
+        verify(goalCommands).addSubGoal(anyString(), eq("Integration tests"), eq(true), eq(parentId), eq("planner"), isNull());
     }
 
     @Test
@@ -565,7 +566,7 @@ class PlannerAgentTest {
         when(parent.getDescription()).thenReturn("Parent desc");
         when(goalPlannerService.getGoalById(parentId)).thenReturn(parent);
 
-        when(goalPlannerService.ensureAttemptIdsFor(parentId))
+        when(goalCommands.ensureAttemptIdsFor(parentId))
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent"));
 
         GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
@@ -604,7 +605,7 @@ class PlannerAgentTest {
         when(parent.getDescription()).thenReturn("Parent description");
         when(goalPlannerService.getGoalById(parentId)).thenReturn(parent);
 
-        when(goalPlannerService.ensureAttemptIdsFor(parentId))
+        when(goalCommands.ensureAttemptIdsFor(parentId))
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent"));
 
         GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
@@ -629,7 +630,7 @@ class PlannerAgentTest {
 
         when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
 
-        when(goalPlannerService.sanitizeProposedSubGoals(anyList()))
+        when(goalCommands.sanitizeProposedSubGoals(anyList()))
                 .thenReturn(List.of("Goal A", "Goal dup", "Goal B"));
 
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
@@ -639,10 +640,10 @@ class PlannerAgentTest {
 
         agent.planInto(CycleContextData.builder().build(), parentId);
 
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Goal A"), eq(true), eq(parentId), eq("planner"), isNull());
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Goal B"), eq(false), eq(parentId), eq("planner"), isNull());
+        verify(goalCommands).addSubGoal(anyString(), eq("Goal A"), eq(true), eq(parentId), eq("planner"), isNull());
+        verify(goalCommands).addSubGoal(anyString(), eq("Goal B"), eq(false), eq(parentId), eq("planner"), isNull());
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Goal dup"), anyBoolean(), any(), eq("planner"), isNull());
+        verify(goalCommands, never()).addSubGoal(anyString(), eq("Goal dup"), anyBoolean(), any(), eq("planner"), isNull());
 
         verify(plannerHost).evolveGraph(any(CycleContextData.class), eq(outcome));
     }
@@ -655,7 +656,7 @@ class PlannerAgentTest {
         when(parent.getDescription()).thenReturn("Parent desc");
         when(goalPlannerService.getGoalById(parentId)).thenReturn(parent);
 
-        when(goalPlannerService.ensureAttemptIdsFor(parentId))
+        when(goalCommands.ensureAttemptIdsFor(parentId))
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent"));
 
         GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
@@ -732,7 +733,7 @@ class PlannerAgentTest {
         when(parent.getDescription()).thenReturn("Parent desc");
         when(goalPlannerService.getGoalById(parentId)).thenReturn(parent);
 
-        when(goalPlannerService.ensureAttemptIdsFor(parentId))
+        when(goalCommands.ensureAttemptIdsFor(parentId))
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent"));
 
         GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
@@ -956,7 +957,7 @@ class PlannerAgentTest {
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
         when(goalPlannerService.getAllGoals()).thenReturn(List.of(root, prunedWithMerge));
-        when(goalPlannerService.sanitizeProposedSubGoals(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(goalCommands.sanitizeProposedSubGoals(any())).thenAnswer(inv -> inv.getArgument(0));
         // snapshotKnownDescriptions returns nothing (GIVEN_UP excluded from graph query)
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
         // isDuplicate returns true when the pruned description is in the known list
@@ -969,7 +970,7 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Implement POST /books"), anyBoolean(), atRoot(), eq("planner"), isNull());
+        verify(goalCommands, never()).addSubGoal(anyString(), eq("Implement POST /books"), anyBoolean(), atRoot(), eq("planner"), isNull());
     }
 
     @Test
@@ -1106,7 +1107,7 @@ class PlannerAgentTest {
         when(outcome.goalCriteria()).thenReturn(Map.of("Subgoal with criteria", List.of("Returns HTTP 200")));
 
         when(plannerHost.plan(any())).thenReturn(outcome);
-        when(goalPlannerService.sanitizeProposedSubGoals(anyList()))
+        when(goalCommands.sanitizeProposedSubGoals(anyList()))
                 .thenReturn(List.of("Subgoal with criteria", "Subgoal no criteria"));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
         when(similarityService.isDuplicate(anyString(), anyList())).thenReturn(false);
@@ -1118,8 +1119,8 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Subgoal with criteria"), eq(true), atRoot(), eq("planner"), isNull());
-        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Subgoal no criteria"), anyBoolean(), atRoot(), eq("planner"), isNull());
+        verify(goalCommands).addSubGoal(anyString(), eq("Subgoal with criteria"), eq(true), atRoot(), eq("planner"), isNull());
+        verify(goalCommands, never()).addSubGoal(anyString(), eq("Subgoal no criteria"), anyBoolean(), atRoot(), eq("planner"), isNull());
     }
 
     @Test
@@ -1160,7 +1161,7 @@ class PlannerAgentTest {
         { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
-        when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("Fresh replacement"));
+        when(goalCommands.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("Fresh replacement"));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
         when(similarityService.isDuplicate(anyString(), anyList())).thenReturn(false);
 
@@ -1172,8 +1173,8 @@ class PlannerAgentTest {
         agent.execute(ctx);
 
         // T1-CP: must inject under the GIVEN_UP parent (4-arg), never at root level (3-arg)
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Fresh replacement"), eq(true), eq("sub-pruned"), eq("planner"), isNull());
-        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Fresh replacement"), anyBoolean(), atRoot(), eq("planner"), isNull());
+        verify(goalCommands).addSubGoal(anyString(), eq("Fresh replacement"), eq(true), eq("sub-pruned"), eq("planner"), isNull());
+        verify(goalCommands, never()).addSubGoal(anyString(), eq("Fresh replacement"), anyBoolean(), atRoot(), eq("planner"), isNull());
     }
 
     /**
@@ -1206,15 +1207,15 @@ class PlannerAgentTest {
         when(goalPlannerService.getRootGoal()).thenReturn(root);
         { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
-        when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("Implement GET /books"));
+        when(goalCommands.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("Implement GET /books"));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
         when(similarityService.isDuplicate(anyString(), anyList())).thenReturn(false);
         CycleContextData ctx = CycleContextData.builder().currentGoalId("root-1").currentSubGoalId("sub-done").build();
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Implement GET /books"), anyBoolean(), eq("root-1"), eq("planner"), isNull());
-        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("Implement GET /books"), anyBoolean(), eq("sub-done"), eq("planner"), isNull());
+        verify(goalCommands).addSubGoal(anyString(), eq("Implement GET /books"), anyBoolean(), eq("root-1"), eq("planner"), isNull());
+        verify(goalCommands, never()).addSubGoal(anyString(), eq("Implement GET /books"), anyBoolean(), eq("sub-done"), eq("planner"), isNull());
         verify(goalPlannerService).setCurrentCycleContext(ctx);
     }
 
@@ -1225,7 +1226,7 @@ class PlannerAgentTest {
         when(parent.getId()).thenReturn(parentId);
         when(parent.getDescription()).thenReturn("Parent");
         when(goalPlannerService.getGoalById(parentId)).thenReturn(parent);
-        when(goalPlannerService.ensureAttemptIdsFor(parentId))
+        when(goalCommands.ensureAttemptIdsFor(parentId))
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent"));
 
         GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
@@ -1242,15 +1243,15 @@ class PlannerAgentTest {
         when(outcome.goalCriteria()).thenReturn(Map.of("Has criteria", List.of("* GET /items returns 200")));
 
         when(plannerHost.plan(any())).thenReturn(outcome);
-        when(goalPlannerService.sanitizeProposedSubGoals(anyList()))
+        when(goalCommands.sanitizeProposedSubGoals(anyList()))
                 .thenReturn(List.of("Has criteria", "No criteria"));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
         when(similarityService.isDuplicate(anyString(), anyList())).thenReturn(false);
 
         agent.planInto(CycleContextData.builder().build(), parentId);
 
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Has criteria"), eq(true), eq(parentId), eq("planner"), isNull());
-        verify(goalPlannerService, never()).addSubGoal(anyString(), eq("No criteria"), anyBoolean(), any(), eq("planner"), isNull());
+        verify(goalCommands).addSubGoal(anyString(), eq("Has criteria"), eq(true), eq(parentId), eq("planner"), isNull());
+        verify(goalCommands, never()).addSubGoal(anyString(), eq("No criteria"), anyBoolean(), any(), eq("planner"), isNull());
     }
 
     @Test
@@ -1286,7 +1287,7 @@ class PlannerAgentTest {
         { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
-        when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("Fresh replacement"));
+        when(goalCommands.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("Fresh replacement"));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
         when(similarityService.isDuplicate(anyString(), anyList())).thenReturn(false);
 
@@ -1552,7 +1553,7 @@ class PlannerAgentTest {
                 "Add Maven POM file", List.of("Project root contains pom.xml")));
         when(plannerHost.plan(any())).thenReturn(outcome);
 
-        when(goalPlannerService.sanitizeProposedSubGoals(anyList()))
+        when(goalCommands.sanitizeProposedSubGoals(anyList()))
                 .thenReturn(List.of("Add Maven POM file"));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
         when(similarityService.isDuplicate(anyString(), anyList())).thenReturn(false);
@@ -1577,7 +1578,7 @@ class PlannerAgentTest {
 
         verify(goalProgression).transitionGoal(eq("sub-stuck"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
         // The new goal must be injected at root level (parent=null) — same scope as the removed one.
-        verify(goalPlannerService).addSubGoal(anyString(), eq("Add Maven POM file"), eq(true), atRoot(), eq("planner"), isNull());
+        verify(goalCommands).addSubGoal(anyString(), eq("Add Maven POM file"), eq(true), atRoot(), eq("planner"), isNull());
     }
 
     @Test
@@ -1602,7 +1603,7 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean(), atRoot(), eq("planner"), isNull());
+        verify(goalCommands, never()).addSubGoal(anyString(), anyString(), anyBoolean(), atRoot(), eq("planner"), isNull());
     }
 
 

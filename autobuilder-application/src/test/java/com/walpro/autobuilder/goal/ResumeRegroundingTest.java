@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.Progression;
 
 import com.walpro.autobuilder.testsupport.PlannerJournals;
@@ -65,9 +67,9 @@ class ResumeRegroundingTest {
         var files = new FileService(tempDir.resolve("project").toString(), new com.fasterxml.jackson.databind.ObjectMapper());
         var live = PlannerJournals.planner(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
         live.init();
-        live.resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(live).resetInitialGoal("root", "Keep a balanced ledger");
         for (var id : List.of("debits", "credits", "balance")) {
-            live.addSubGoal(id, "Implement the " + id + " part of the ledger", id.equals("debits"), "root");
+            Commands.of(live).addSubGoal(id, "Implement the " + id + " part of the ledger", id.equals("debits"), "root");
         }
         Progression.of(live).applyGoalProgress("debits", GoalProgressState.FULFILLED, "debits recorded");
         assertThat(live.getCurrentSubGoalId()).isEqualTo("credits");
@@ -83,13 +85,13 @@ class ResumeRegroundingTest {
 
     @Test
     void reground_clearsActiveBanks_keepsTerminalBanks() {
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("sub-active", "Implement the Book resource", true, "root");
-        service.addSubGoal("sub-done", "Implement the Member resource", false, "root");
-        service.setAcceptanceCriteria("sub-active", List.of("books endpoint answers 200"));
-        service.setAcceptanceCriteria("sub-done", List.of("members endpoint answers 200"));
-        service.saveCriteriaPassStatus("sub-active", Map.of(1, true));
-        service.saveCriteriaPassStatus("sub-done", Map.of(1, true));
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("sub-active", "Implement the Book resource", true, "root");
+        Commands.of(service).addSubGoal("sub-done", "Implement the Member resource", false, "root");
+        Commands.of(service).setAcceptanceCriteria("sub-active", List.of("books endpoint answers 200"));
+        Commands.of(service).setAcceptanceCriteria("sub-done", List.of("members endpoint answers 200"));
+        Commands.of(service).saveCriteriaPassStatus("sub-active", Map.of(1, true));
+        Commands.of(service).saveCriteriaPassStatus("sub-done", Map.of(1, true));
         Progression.of(service).transitionGoal("sub-done", GoalStatus.COMPLETED, "verified");
 
         int touched = new ResumeRegrounding(service).reground("resume re-ground");
@@ -106,8 +108,8 @@ class ResumeRegroundingTest {
         // subgoal-scoped requests restored into cycle 1 and suppressed the cycle-start window
         // seeding — evolution starved 21 cycles to an honest stall. Across a run boundary the
         // entity-persisted brake state is the parent's and must reset.
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("sub-1", "Implement the Book resource", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("sub-1", "Implement the Book resource", true, "root");
         service.saveSubgoalRequests("sub-1", List.of(new com.walpro.autobuilder.run.ChannelRequest(
                 com.walpro.autobuilder.run.SignalType.of("REPETITION_DETECTED"),
                 3.0, "test", "sub-1", 2, null, Map.of())));
@@ -122,9 +124,9 @@ class ResumeRegroundingTest {
 
     @Test
     void reground_nothingToDrop_isaNoOp() {
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("sub-1", "Implement the Book resource", true, "root");
-        service.setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("sub-1", "Implement the Book resource", true, "root");
+        Commands.of(service).setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
 
         assertThat(new ResumeRegrounding(service).reground("resume re-ground")).isZero();
     }

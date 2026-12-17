@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
@@ -29,8 +31,8 @@ class ReadingTheCurrentSubgoalTest {
     void setUp() {
         planner = PlannerJournals.spiedPlanner(mock(FileService.class), mock(GoalGraphService.class),
                 mock(GoalPlannerConfigProperties.class));
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
-        planner.addSubGoal("entries", "Record ledger entries", true);
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).addSubGoal("entries", "Record ledger entries", true);
         progression = spy(new GoalProgression(planner));
     }
 

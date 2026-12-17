@@ -90,7 +90,7 @@ class MergeAgentTest {
         // when(...).thenReturn(Optional.of(...)) override.
         org.mockito.Mockito.lenient().when(packageFragmentationCheck.check(anyMap(), anyString(), org.mockito.ArgumentMatchers.anyCollection()))
                 .thenReturn(java.util.Optional.empty());
-        BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
+        BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
         agent = new MergeAgent(
                 fileService,
                 fileVariantCollector,
@@ -201,7 +201,7 @@ class MergeAgentTest {
                 .build()
                 .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("merge", 0.5, 0.1, "test"));
 
-        BlockerSubgoalInjector inj = new BlockerSubgoalInjector(goalPlannerService, com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
+        BlockerSubgoalInjector inj = new BlockerSubgoalInjector(goalPlannerService, com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
         MergeRollbackService rollbackSvc = new MergeRollbackService();
         MergeAgent spyCoordinator = spy(new MergeAgent(
                 fileService,

@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.merge;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalEntities;
 
@@ -82,7 +84,7 @@ class ProjectInputServiceTest {
 
         goals = PlannerJournals.planner(files, mock(GoalGraphService.class), mock(GoalPlannerConfigProperties.class));
         goals.init();
-        goals.addInitialGoal("root", SEED);
+        Commands.of(goals).addInitialGoal("root", SEED);
         GoalEntities.root(goals).setStatus(GoalStatus.COMPLETED);
 
         manifest = new AdoptionManifest(files);
@@ -92,7 +94,7 @@ class ProjectInputServiceTest {
         when(verifier.structuralAnswer(anyString(), any(), any())).thenReturn(null);
         when(verifier.verifyWithTestRun(anyString(), any(), any())).thenReturn(Map.of(1, true, 2, false));
         ObjectProvider<SeedObligationsGenerator> none = mock(ObjectProvider.class);
-        service = new ProjectInputService(goals, files, manifest, gate, verifier, none, comparison);
+        service = new ProjectInputService(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), files, manifest, gate, verifier, none, comparison);
         org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher",
                 com.walpro.autobuilder.adapter.JournaledPublisherFixture.unopened(files));
     }
@@ -288,7 +290,7 @@ class ProjectInputServiceTest {
     /** T4-EC slice 7: a half-made change is not landed over. */
     @Test
     void workUnderWayFinishesFirst() throws IOException {
-        goals.addSubGoal("under-way", "Wind the coil", true);
+        Commands.of(goals).addSubGoal("under-way", "Wind the coil", true);
 
         ProjectInputService.Report r = bring();
         service.keep(r.inputId(), "operator");
@@ -391,8 +393,8 @@ class ProjectInputServiceTest {
     /** field120: decided for 200 characters, and closure went on demanding the 120 the project's goals had banked. */
     @Test
     void aDecidedRuleReachesTheCriteriaBankedOnTheProjectsGoalsToo() throws IOException {
-        goals.addSubGoal("done", "Limit the turns", false);
-        goals.setAcceptanceCriteria("done", List.of("A coil of 4 turns is refused."));
+        Commands.of(goals).addSubGoal("done", "Limit the turns", false);
+        Commands.of(goals).setAcceptanceCriteria("done", List.of("A coil of 4 turns is refused."));
         differs(TURNS, false);
         org.mockito.ArgumentCaptor<List<String>> asked = org.mockito.ArgumentCaptor.forClass(List.class);
         when(comparison.stating(asked.capture(), any())).thenReturn(List.of("A coil of 4 turns is refused."));

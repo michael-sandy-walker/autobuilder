@@ -69,6 +69,7 @@ public class AutobuilderService implements CheckpointableState {
     private final CyclePersistenceService cyclePersistenceService;
     private final CycleLoggingService cycleLoggingService;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
 
     private final BehaviourLogger behaviourLogger;
@@ -518,9 +519,9 @@ public class AutobuilderService implements CheckpointableState {
     private void bankVerifiedCriteria(String subGoalId, CycleContextData ctx, Map<Integer, Boolean> verified) {
         java.util.List<String> declared = ctx.currentSubGoalCriteria();
         if ((declared == null || declared.isEmpty()) && ctx.currentSubGoalDescription() != null) {
-            goalPlannerService.setAcceptanceCriteria(subGoalId, java.util.List.of(ctx.currentSubGoalDescription()));
+            goalCommands.setAcceptanceCriteria(subGoalId, java.util.List.of(ctx.currentSubGoalDescription()));
         }
-        goalPlannerService.saveCriteriaPassStatus(subGoalId, verified);
+        goalCommands.saveCriteriaPassStatus(subGoalId, verified);
     }
 
     /** T4-BP-4: texts of the criteria the verification graded ✗ (1-based pass-map indices). */
@@ -784,7 +785,7 @@ public class AutobuilderService implements CheckpointableState {
             // The same bytes as the seed file, for the same reason: obligations are keyed to the hash
             // of the root goal's text, and a stripped copy never matched (both adopted runs of
             // 2026-09-24 read SEED_MOVED). A seed-driven run keeps its text as written, so this does too.
-            goalPlannerService.addInitialGoal(goalId, goalText, "operator");
+            goalCommands.addInitialGoal(goalId, goalText, "operator");
             goalProvided();
             pointOutsideACycle("a root goal was set");
             log.warn("T4-CQ: root goal set by request on an adopted project — {}", goalId);
@@ -1996,7 +1997,7 @@ public class AutobuilderService implements CheckpointableState {
             // retry ladder and the evolution prompt see exactly the unmet work.
             var verdict = ClosureEvaluator.verifyingWith(criteriaVerificationService)
                     .noDiff(context, this::adoptedAndUnchanged);
-            if (!verdict.answers().isEmpty()) goalPlannerService.saveCriteriaPassStatus(noOpSubGoalId, verdict.answers());
+            if (!verdict.answers().isEmpty()) goalCommands.saveCriteriaPassStatus(noOpSubGoalId, verdict.answers());
             String refusalReason = verdict.refusal().orElse(null);
             if (refusalReason != null) {
                 log.warn("T1-DN: refusing #NoDiff promotion — {} (subGoalId={})", refusalReason, noOpSubGoalId);

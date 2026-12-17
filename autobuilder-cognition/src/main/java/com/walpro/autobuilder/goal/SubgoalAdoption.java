@@ -42,6 +42,7 @@ public class SubgoalAdoption {
     private static final int MAX_REACTIVATIONS = 2;
 
     private final GoalPlannerService goals;
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final GoalSimilarityService similarity;
     private final GoalKindClassifier kindClassifier;
 
@@ -85,7 +86,7 @@ public class SubgoalAdoption {
                           String cycleName) {
         String parentId = proposal.parentGoalId() != null ? proposal.parentGoalId()
                 : goals.getRootGoal() != null ? goals.getRootGoal().getId() : null;
-        List<String> sanitized = goals.sanitizeProposedSubGoals(proposal.descriptions());
+        List<String> sanitized = goalCommands.sanitizeProposedSubGoals(proposal.descriptions());
         if (sanitized.isEmpty()) return new Adoption(parentId, 0, List.of(), List.of(), List.of(), Map.of());
 
         // T1-DG: stamp this wave with its own planning run so the first-wave ratio at root closure stays undiluted.
@@ -140,16 +141,16 @@ public class SubgoalAdoption {
     private String add(String parentId, String description, boolean current, String role,
                        GoalKind kind, List<String> criteria, Map<String, Set<String>> undefinedSymbols) {
         String id = "goal-" + UUID.randomUUID();
-        goals.addSubGoal(id, description, current, parentId, role, kind);
-        if (criteria != null && !criteria.isEmpty()) goals.setAcceptanceCriteria(id, criteria);
+        goalCommands.addSubGoal(id, description, current, parentId, role, kind);
+        if (criteria != null && !criteria.isEmpty()) goalCommands.setAcceptanceCriteria(id, criteria);
         Set<String> undefined = undefinedSymbols != null ? undefinedSymbols.get(description) : null;
-        if (undefined != null && !undefined.isEmpty()) goals.setUndefinedSymbols(id, undefined);
+        if (undefined != null && !undefined.isEmpty()) goalCommands.setUndefinedSymbols(id, undefined);
         return id;
     }
 
     private void admit() {
         try {
-            goals.publishGoalDefinitions();
+            goalCommands.publishGoalDefinitions();
         } catch (IOException e) {
             throw new UncheckedIOException("The journal refused the adopted subgoals' criteria", e);
         }
@@ -210,7 +211,7 @@ public class SubgoalAdoption {
         if (votes < REPROPOSALS_BEFORE_REACTIVATION) return match.getId();
 
         log.info("T1-EI: reproposal count reached for goalId={} — reactivating", match.getId());
-        boolean flipped = !goals.reactivateGoal(match.getId()).isEmpty();
+        boolean flipped = !goalCommands.reactivateGoal(match.getId()).isEmpty();
         goals.clearReproposals(match.getId());
         if (flipped) {
             goals.incrementGoalMetadataInt(match.getId(), GoalWorkingState.REACTIVATIONS);

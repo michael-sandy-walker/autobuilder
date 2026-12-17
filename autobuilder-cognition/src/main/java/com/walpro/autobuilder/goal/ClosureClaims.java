@@ -94,8 +94,8 @@ final class ClosureClaims {
             return;
         }
         for (String id : injected.injectedIds()) {
-            planner.updateWorkItem(id, item -> item.withOriginatingGate(BlockerTypes.GATE_CRITERIA));
-            planner.setAcceptanceCriteria(id, refutation.refutedCriteria());
+            planner.commands.updateWorkItem(id, item -> item.withOriginatingGate(BlockerTypes.GATE_CRITERIA));
+            planner.commands.setAcceptanceCriteria(id, refutation.refutedCriteria());
         }
         log.warn("T4-CU: {} closure refused and a repair item injected for {} refuted criterion(s)",
                 goalId, refutation.refutedCriteria().size());

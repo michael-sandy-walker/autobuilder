@@ -32,6 +32,10 @@ import com.walpro.autobuilder.platform.FileService;
  */
 class AutobuilderServiceCommandTest {
 
+    /** T4-MD step 8: the goal writes, mocked as the planner is. */
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands =
+            org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalCommands.class);
+
     private AutobuilderService service;
     private ReentrantLock lock;
     private GoalPlannerService goals;
@@ -43,6 +47,7 @@ class AutobuilderServiceCommandTest {
         files = mock(FileService.class);
         service = AutobuilderServiceBuilder.service()
                 .with(GoalPlannerService.class, goals)
+                .with(com.walpro.autobuilder.goal.GoalCommands.class, goalCommands)
                 .with(FileService.class, files)
                 .build();
         lock = (ReentrantLock) ReflectionTestUtils.getField(service, "lock");
@@ -77,7 +82,7 @@ class AutobuilderServiceCommandTest {
         assertThatThrownBy(() -> service.setRootGoal("Keep a ledger"))
                 .isInstanceOf(AutobuilderService.CycleStillRunning.class)
                 .hasMessageContaining("nothing was applied");
-        verify(goals, never()).addInitialGoal(anyString(), anyString(), anyString());
+        verify(goalCommands, never()).addInitialGoal(anyString(), anyString(), anyString());
         verify(files, never()).writeFile(anyString(), anyString());
     }
 
@@ -123,7 +128,7 @@ class AutobuilderServiceCommandTest {
         String id = service.setRootGoal("  Keep a ledger\n");
 
         verify(files).writeFile("bootstrap/seed.txt", "  Keep a ledger\n");
-        verify(goals).addInitialGoal(eq(id), eq("  Keep a ledger\n"), eq("operator"));
+        verify(goalCommands).addInitialGoal(eq(id), eq("  Keep a ledger\n"), eq("operator"));
         assertThat(service.awaitingGoal()).isFalse();
 
         GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
@@ -131,7 +136,7 @@ class AutobuilderServiceCommandTest {
         when(goals.getRootGoal()).thenReturn(root);
         assertThatThrownBy(() -> service.setRootGoal("Something else"))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining(id);
-        verify(goals).addInitialGoal(anyString(), any(), any());
+        verify(goalCommands).addInitialGoal(anyString(), any(), any());
     }
 
     private void holdTheLockInAnotherThread() throws InterruptedException {

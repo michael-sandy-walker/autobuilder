@@ -45,16 +45,16 @@ public final class ResumeRegrounding {
         int touched = 0;
         for (GoalEntity goal : planner.allGoalEntities()) {
             if (goal.getType() != GoalType.SUBGOAL || goal.getStatus() != GoalStatus.ACTIVE) continue;
-            planner.recordGoalDisposition(goal, GoalDisposition.REGROUNDED, List.of(), reason);
+            planner.commands.recordGoalDisposition(goal, GoalDisposition.REGROUNDED, List.of(), reason);
             if (dropRunScopedState(goal)) {
-                planner.saveGoalMetadata(goal);
+                planner.commands.saveGoalMetadata(goal);
                 touched++;
             }
         }
         if (touched > 0) {
             log.info("T4-CD: re-grounded {} ACTIVE subgoal(s) (banks + run-scoped entity state dropped) — {}",
                     touched, reason);
-            planner.persist();
+            planner.commands.persist();
         }
         return touched;
     }

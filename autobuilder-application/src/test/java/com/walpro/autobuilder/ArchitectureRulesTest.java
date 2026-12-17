@@ -153,7 +153,8 @@ class ArchitectureRulesTest {
                 .or().haveFullyQualifiedName(GOAL_READERS[5])
                 .should().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.GoalPlannerService")
                 .orShould().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.GoalProgression")
-                .as("goal readers depend on the goal tree, not on the planner or the goal progression");
+                .orShould().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.GoalCommands")
+                .as("goal readers depend on the goal tree, not on the planner, the goal progression or the goal commands");
     }
 
     /**

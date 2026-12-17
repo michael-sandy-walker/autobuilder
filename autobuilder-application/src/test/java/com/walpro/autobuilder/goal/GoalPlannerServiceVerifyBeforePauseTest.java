@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.Progression;
 
 import com.walpro.autobuilder.testsupport.PlannerJournals;
@@ -73,7 +75,7 @@ class GoalPlannerServiceVerifyBeforePauseTest {
                 .cycleName("cycle-1")
                 .previousOutput(Map.of("Foo.java", "class Foo {}"))
                 .build();
-        ReflectionTestUtils.setField(service, "currentCycleContext", ctx);
+        service.setCurrentCycleContext(ctx);
     }
 
     private CycleContextData ctx() {

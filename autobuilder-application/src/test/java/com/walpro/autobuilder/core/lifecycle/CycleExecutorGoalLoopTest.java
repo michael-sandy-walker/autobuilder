@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.lifecycle;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.walpro.autobuilder.analysis.heuristic.SubGoalFulfillmentHeuristic;
@@ -93,13 +95,13 @@ class CycleExecutorGoalLoopTest {
                 .when(goalPlannerService).ensureAttemptIdsForCurrentScope();
 
         doAnswer(inv -> new AttemptIds("attempt-x", "attempt-y"))
-                .when(goalPlannerService).ensureAttemptIdsFor(anyString());
+                .when(com.walpro.autobuilder.testsupport.Commands.spied(goalPlannerService)).ensureAttemptIdsFor(anyString());
 
         MutationSnapshotService mutationSnapshotService = mock(MutationSnapshotService.class);
 
         cycleExecutor = new CycleExecutor(
                 adaptiveExecutionEngine,
-                goalPlannerService, com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService),
+                goalPlannerService, com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService),
                 subGoalFulfillmentHeuristic,
                 interpretationService,
                 cycleScoreRecorder,
@@ -127,10 +129,10 @@ class CycleExecutorGoalLoopTest {
     /** T4-MN: the cycle tells the live goal view it ended through an event, with the context it ended with. */
     @Test
     void theEndOfACycleIsPublishedAsAnEvent() {
-        goalPlannerService.resetInitialGoal("root", "Root");
-        goalPlannerService.addSubGoal("g1", "Only leaf", true, "root");
-        goalPlannerService.setAcceptanceCriteria("g1", List.of("done"));
-        goalPlannerService.saveCriteriaPassStatus("g1", java.util.Map.of(1, true));
+        Commands.of(goalPlannerService).resetInitialGoal("root", "Root");
+        Commands.of(goalPlannerService).addSubGoal("g1", "Only leaf", true, "root");
+        Commands.of(goalPlannerService).setAcceptanceCriteria("g1", List.of("done"));
+        Commands.of(goalPlannerService).saveCriteriaPassStatus("g1", java.util.Map.of(1, true));
         when(subGoalFulfillmentHeuristic.decide(any()))
                 .thenReturn(SubGoalFulfillmentHeuristic.FulfillmentDecision.yes(0.95, "ok"));
         var events = mock(org.springframework.context.ApplicationEventPublisher.class);
@@ -151,11 +153,11 @@ class CycleExecutorGoalLoopTest {
         // the pre-plan auto-complete check fires first. With ratio 1/1 = 1.0 > 0.5 the root is
         // marked COMPLETED and the planner callback is NOT invoked — preventing the cycle-7
         // duplicate-injection waste described in the T1-DH ticket.
-        goalPlannerService.resetInitialGoal("root", "Root");
-        goalPlannerService.addSubGoal("g1", "Only leaf", true, "root");
+        Commands.of(goalPlannerService).resetInitialGoal("root", "Root");
+        Commands.of(goalPlannerService).addSubGoal("g1", "Only leaf", true, "root");
         // T2-DR: closure consults the observation ledger; seed banked criteria so g1 satisfies it.
-        goalPlannerService.setAcceptanceCriteria("g1", List.of("done"));
-        goalPlannerService.saveCriteriaPassStatus("g1", java.util.Map.of(1, true));
+        Commands.of(goalPlannerService).setAcceptanceCriteria("g1", List.of("done"));
+        Commands.of(goalPlannerService).saveCriteriaPassStatus("g1", java.util.Map.of(1, true));
 
         assertThat(goalPlannerService.getCurrentSubGoal()).isNotNull();
         assertThat(goalPlannerService.getCurrentSubGoal().getId()).isEqualTo("g1");
@@ -164,7 +166,7 @@ class CycleExecutorGoalLoopTest {
         boolean[] callbackInvoked = {false};
         PlanningCallback callback = (ctx, parentId) -> {
             callbackInvoked[0] = true;
-            goalPlannerService.addSubGoal("n1", "New 1", true, parentId);
+            Commands.of(goalPlannerService).addSubGoal("n1", "New 1", true, parentId);
             return 1;
         };
         goalPlannerService.setPlanningCallback(callback);
@@ -195,11 +197,11 @@ class CycleExecutorGoalLoopTest {
         // auto-complete check fires before the callback is reached, so root is marked COMPLETED
         // and the T1-BK fallback never runs (planInto returning 0 becomes structurally unreachable
         // from this entrypoint).
-        goalPlannerService.resetInitialGoal("root", "Root");
-        goalPlannerService.addSubGoal("g1", "Only leaf", true, "root");
+        Commands.of(goalPlannerService).resetInitialGoal("root", "Root");
+        Commands.of(goalPlannerService).addSubGoal("g1", "Only leaf", true, "root");
         // T2-DR: closure consults the observation ledger; seed banked criteria so g1 satisfies it.
-        goalPlannerService.setAcceptanceCriteria("g1", List.of("done"));
-        goalPlannerService.saveCriteriaPassStatus("g1", java.util.Map.of(1, true));
+        Commands.of(goalPlannerService).setAcceptanceCriteria("g1", List.of("done"));
+        Commands.of(goalPlannerService).saveCriteriaPassStatus("g1", java.util.Map.of(1, true));
 
         PlanningCallback callback = (ctx, parentId) -> 0;
         goalPlannerService.setPlanningCallback(callback);

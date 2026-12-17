@@ -57,6 +57,7 @@ class GivenUpCascadeDeadlockReplayTest {
 
     @Mock private PlannerHost plannerHost;
     @Mock private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalCommands goalCommands;
     @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
     @Mock private GoalSimilarityService similarityService;
     @Mock private SymbolGroundingService groundingService;
@@ -75,8 +76,8 @@ class GivenUpCascadeDeadlockReplayTest {
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
 
-        planner = new PlannerAgent(plannerHost, goalPlannerService, goalProgression,
-                new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService,
+        planner = new PlannerAgent(plannerHost, goalPlannerService, goalCommands, goalProgression,
+                new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, goalCommands, similarityService,
                         org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalKindClassifier.class)),
                 groundingService, abandonedGoalQueryService);
 
@@ -143,7 +144,7 @@ class GivenUpCascadeDeadlockReplayTest {
         when(outcome.newGoals()).thenReturn(List.of(proposal));
         when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
 
-        when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of(proposal));
+        when(goalCommands.sanitizeProposedSubGoals(anyList())).thenReturn(List.of(proposal));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of(loansCluster.getDescription()));
         when(similarityService.isDuplicate(eq(proposal), anyList())).thenReturn(true);
         when(goalPlannerService.getAllGoals()).thenReturn(List.of(loansCluster));
@@ -156,7 +157,7 @@ class GivenUpCascadeDeadlockReplayTest {
                     voteCounter.set(next);
                     return next;
                 });
-        when(goalPlannerService.reactivateGoal("g-loans"))
+        when(goalCommands.reactivateGoal("g-loans"))
                 .thenAnswer(inv -> {
                     loansCluster.setStatus(GoalStatus.ACTIVE);
                     return List.of("g-loans");
@@ -194,6 +195,6 @@ class GivenUpCascadeDeadlockReplayTest {
                 .as("T1-EI: matched GIVEN_UP cluster must reactivate within ≤3 cycles of dedup-blocked re-proposals")
                 .isTrue();
         verify(goalPlannerService, atLeastOnce()).countReproposal(eq("g-loans"), anyString());
-        verify(goalPlannerService).reactivateGoal("g-loans");
+        verify(goalCommands).reactivateGoal("g-loans");
     }
 }

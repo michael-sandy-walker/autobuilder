@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.Progression;
 
 import com.walpro.autobuilder.testsupport.PlannerJournals;
@@ -103,7 +105,7 @@ class ClaimRefutationAttributionTest {
 
     @Test
     void anAttributedRefutationDropsOnlyTheRefutedCriterionAndLeavesTheOneThatHeld() {
-        boolean cleared = service.clearCriteriaBankAfterRefutation("A", List.of(REFUTED));
+        boolean cleared = Commands.of(service).clearCriteriaBankAfterRefutation("A", List.of(REFUTED));
 
         assertThat(cleared).isTrue();
         assertThat(bank())
@@ -115,7 +117,7 @@ class ClaimRefutationAttributionTest {
     void anUnattributedRefutationStillDropsTheWholeBank() {
         // A boot failure refutes the claim without belonging to any one criterion. Reading empty
         // as "nothing was at fault" would leave a refuted claim banked and re-declarable.
-        boolean cleared = service.clearCriteriaBankAfterRefutation("A", List.of());
+        boolean cleared = Commands.of(service).clearCriteriaBankAfterRefutation("A", List.of());
 
         assertThat(cleared).isTrue();
         assertThat(bankAbsent()).as("nothing may stay banked when the refutation cannot be placed").isTrue();
@@ -125,7 +127,7 @@ class ClaimRefutationAttributionTest {
     void aCriterionTextThatIsNotInTheDeclaredListForcesTheWideDrop() {
         // The bank is keyed by POSITION in acceptanceCriteria. A refuted text that cannot be
         // located there must not be guessed at — dropping everything is the safe answer.
-        boolean cleared = service.clearCriteriaBankAfterRefutation("A",
+        boolean cleared = Commands.of(service).clearCriteriaBankAfterRefutation("A",
                 List.of("POST /members returns HTTP 409 for a duplicate"));
 
         assertThat(cleared).isTrue();
@@ -136,7 +138,7 @@ class ClaimRefutationAttributionTest {
     void everyCriterionBeingRefutedNarrowsToAnEmptyBankRatherThanDeclining() {
         // Narrowing to nothing is a legitimate result and must not be confused with "do not
         // narrow" — which is why the internal helper signals refusal with null, not an empty map.
-        boolean cleared = service.clearCriteriaBankAfterRefutation("A", List.of(HELD, REFUTED));
+        boolean cleared = Commands.of(service).clearCriteriaBankAfterRefutation("A", List.of(HELD, REFUTED));
 
         assertThat(cleared).isTrue();
         assertThat(bankAbsent()).as("an empty bank is stored, not removed").isFalse();
@@ -145,7 +147,7 @@ class ClaimRefutationAttributionTest {
 
     @Test
     void theOneArgumentFormKeepsTheWholeBankBehaviourItAlwaysHad() {
-        assertThat(service.clearCriteriaBankAfterRefutation("A")).isTrue();
+        assertThat(Commands.of(service).clearCriteriaBankAfterRefutation("A")).isTrue();
         assertThat(bankAbsent()).isTrue();
     }
 
@@ -153,7 +155,7 @@ class ClaimRefutationAttributionTest {
     void aGoalWithNoBankReportsThatNothingWasCleared() {
         leaf.getMetadata().remove("criteriaPassStatus");
 
-        assertThat(service.clearCriteriaBankAfterRefutation("A", List.of(REFUTED))).isFalse();
+        assertThat(Commands.of(service).clearCriteriaBankAfterRefutation("A", List.of(REFUTED))).isFalse();
     }
 
     @Test
@@ -184,7 +186,7 @@ class ClaimRefutationAttributionTest {
         // reported it with a log.warn alone, so "which gate refused, and on what" could only be
         // answered by a regex over an archived log.
         BehaviourLogger logger = mock(BehaviourLogger.class);
-        ReflectionTestUtils.setField(service, "behaviourLogger", logger);
+        ReflectionTestUtils.setField(com.walpro.autobuilder.testsupport.Commands.of(service), "behaviourLogger", logger);
         service.setClosureClaimVerifier((goalId, criteria, specText) ->
                 Optional.of(new ClaimRefutation("the running application answered 201", List.of(REFUTED))));
 
@@ -202,7 +204,7 @@ class ClaimRefutationAttributionTest {
     void recordingSurvivesAnAbsentLogger() {
         // The field is @Autowired(required = false) and null in most unit contexts; a refusal
         // must not depend on observability being wired.
-        ReflectionTestUtils.setField(service, "behaviourLogger", null);
+        ReflectionTestUtils.setField(com.walpro.autobuilder.testsupport.Commands.of(service), "behaviourLogger", null);
         service.setClosureClaimVerifier((goalId, criteria, specText) ->
                 Optional.of(new ClaimRefutation("answered 201", List.of(REFUTED))));
 

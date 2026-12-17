@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,14 +35,14 @@ class GoalCounterNamesTest {
     @Test
     void countsStoredUnderTheEarlierNamesAreReadUnderTheNewOnes() throws Exception {
         var stored = planner();
-        stored.resetInitialGoal("root", "Keep a balanced ledger");
-        stored.addSubGoal("parser", "Parse ledger entries", false, "root");
+        Commands.of(stored).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(stored).addSubGoal("parser", "Parse ledger entries", false, "root");
         var metadata = stored.goalEntity("parser").getMetadata();
         metadata.put("consecutiveSuppressedEvictions", 2);
         metadata.put("rehabilitationVotes", 1);
         metadata.put("rehabilitationVoteLastCycle", "cycle-7");
         metadata.put("rehabilitationCount", 1);
-        stored.persist();
+        Commands.of(stored).persist();
 
         var loaded = planner().goalEntity("parser");
 

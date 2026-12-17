@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 import com.walpro.autobuilder.kernel.domain.goal.GoalId;
@@ -34,10 +36,10 @@ class RefusedGoalChangeTest {
     void setUp() throws IOException {
         planner = PlannerJournals.planner(mock(FileService.class), mock(GoalGraphService.class),
                 mock(GoalPlannerConfigProperties.class), inner -> journal = new RefusingJournal(inner));
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
-        planner.addSubGoal("entries", "Record ledger entries", true);
-        planner.setAcceptanceCriteria("entries", List.of("an entry is stored"));
-        planner.publishGoalDefinitions();
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).addSubGoal("entries", "Record ledger entries", true);
+        Commands.of(planner).setAcceptanceCriteria("entries", List.of("an entry is stored"));
+        Commands.of(planner).publishGoalDefinitions();
     }
 
     @Test
@@ -45,7 +47,7 @@ class RefusedGoalChangeTest {
         Supplier<Object> criteria = () -> com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(planner.getGoalById("entries")).get("acceptanceCriteria");
         journal.refuseNextWrite(criteria);
 
-        assertThatThrownBy(() -> planner.setAcceptanceCriteria("entries", List.of("an entry is stored twice")))
+        assertThatThrownBy(() -> Commands.of(planner).setAcceptanceCriteria("entries", List.of("an entry is stored twice")))
                 .isInstanceOf(IllegalStateException.class);
 
         assertThat(journal.seen).isEqualTo(List.of("an entry is stored"));
@@ -57,7 +59,7 @@ class RefusedGoalChangeTest {
         Supplier<Object> wording = () -> planner.getGoalById("entries").getDescription();
         journal.refuseNextWrite(wording);
 
-        assertThatThrownBy(() -> planner.updateDescription("entries", "Record and delete ledger entries"))
+        assertThatThrownBy(() -> Commands.of(planner).updateDescription("entries", "Record and delete ledger entries"))
                 .isInstanceOf(IllegalStateException.class);
 
         assertThat(journal.seen).isEqualTo("Record ledger entries");
@@ -69,7 +71,7 @@ class RefusedGoalChangeTest {
         Supplier<Object> gate = () -> BlockerTypes.originatingGate(planner.getGoalById("entries"));
         journal.refuseNextWrite(gate);
 
-        assertThatThrownBy(() -> planner.updateWorkItem("entries", item -> item.withOriginatingGate("boot-gate")))
+        assertThatThrownBy(() -> Commands.of(planner).updateWorkItem("entries", item -> item.withOriginatingGate("boot-gate")))
                 .isInstanceOf(IllegalStateException.class);
 
         assertThat(journal.seen).isNull();
@@ -78,7 +80,7 @@ class RefusedGoalChangeTest {
 
     @Test
     void aDefinitionKeyCannotBeWrittenAsWorkingState() {
-        assertThatThrownBy(() -> planner.setGoalMetadataString("entries", "originatingGate", "boot-gate"))
+        assertThatThrownBy(() -> Commands.of(planner).setGoalMetadataString("entries", "originatingGate", "boot-gate"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(BlockerTypes.originatingGate(planner.getGoalById("entries"))).isNull();
     }
@@ -88,7 +90,7 @@ class RefusedGoalChangeTest {
         Supplier<Object> created = () -> planner.getGoalById("totals");
         journal.refuseNextWrite(created);
 
-        assertThatThrownBy(() -> planner.addSubGoal("totals", "Report the totals", false))
+        assertThatThrownBy(() -> Commands.of(planner).addSubGoal("totals", "Report the totals", false))
                 .isInstanceOf(IllegalStateException.class);
 
         assertThat(journal.seen).isNull();

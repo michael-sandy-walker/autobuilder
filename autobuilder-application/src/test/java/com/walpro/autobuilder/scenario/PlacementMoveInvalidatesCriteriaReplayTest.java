@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.scenario;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -96,10 +98,10 @@ class PlacementMoveInvalidatesCriteriaReplayTest {
     @Test
     void afterTheMoveNoGoalStillAssertsTheVacatedPath() {
         // The goal tree as the planner banked it, with the run's own criterion text.
-        goals.resetInitialGoal("root", "Build a library book-lending REST API");
-        goals.addSubGoal("book", "Implement the Book domain model with id, title and isbn fields "
+        Commands.of(goals).resetInitialGoal("root", "Build a library book-lending REST API");
+        Commands.of(goals).addSubGoal("book", "Implement the Book domain model with id, title and isbn fields "
                 + "in the `com.example.library.domain` package.", false, "root");
-        goals.setAcceptanceCriteria("book", List.of(
+        Commands.of(goals).setAcceptanceCriteria("book", List.of(
                 "A Java class `Book` exists at `" + ROOT + "domain/Book.java`.",
                 "The class contains private fields for `id` (Long or UUID), `title` (String), and `isbn` (String)."));
 
@@ -109,7 +111,7 @@ class PlacementMoveInvalidatesCriteriaReplayTest {
         assertThat(plan).hasSize(1);
         var relocation = plan.get(0);
 
-        goals.rewriteRelocatedFileReferences(relocation.fromPath(), relocation.toPath());
+        Commands.of(goals).rewriteRelocatedFileReferences(relocation.fromPath(), relocation.toPath());
 
         assertThat(criteriaOf("book"))
                 .describedAs("no banked criterion may assert the path the mover vacated")
@@ -123,9 +125,9 @@ class PlacementMoveInvalidatesCriteriaReplayTest {
     void aRunWhereTheMoverDoesNotActLeavesTheGoalTreeAlone() {
         // The control case: an internally consistent tree yields no finding, so nothing is
         // rewritten. Ten of the eleven field runs without a move scored full marks.
-        goals.resetInitialGoal("root", "Build a library book-lending REST API");
-        goals.addSubGoal("book", "Implement the Book domain model", false, "root");
-        goals.setAcceptanceCriteria("book", List.of(
+        Commands.of(goals).resetInitialGoal("root", "Build a library book-lending REST API");
+        Commands.of(goals).addSubGoal("book", "Implement the Book domain model", false, "root");
+        Commands.of(goals).setAcceptanceCriteria("book", List.of(
                 "A Java class `Book` exists at `" + ROOT + "domain/model/Book.java`."));
 
         Map<String, String> consistent = tree();

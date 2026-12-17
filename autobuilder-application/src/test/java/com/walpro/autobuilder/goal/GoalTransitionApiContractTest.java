@@ -55,7 +55,7 @@ class GoalTransitionApiContractTest {
 
         assertThat(offenders)
                 .as("Every external terminal-status transition must call "
-                        + "Progression.of(GoalPlannerService).transitionGoal(...) so banking stays paired with the status flip.")
+                        + "GoalProgression.transitionGoal(...) so banking stays paired with the status flip.")
                 .isEmpty();
     }
 

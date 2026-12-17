@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -55,7 +57,7 @@ class GoalPlannerServiceRewindTest {
         FileService fileService = new FileService(tmp.toString(), mapper);
         log = new GoalTransitionLog(fileService, mapper);
         service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
-        service.setGoalTransitionLog(log);
+        Commands.of(service).setGoalTransitionLog(log);
         service.setCurrentCycleContext(CycleContextData.builder().cycleName("cycle-9").build());
     }
 

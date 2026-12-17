@@ -40,13 +40,16 @@ final class GoalUnifier {
     private static final int MODEL_CANDIDATES = 3;
 
     private final GoalPlannerService goals;
+    private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final InputComparison comparison;
     private final String specification;
     private final String inputId;
     private int unified, added, skipped, asked;
 
-    GoalUnifier(GoalPlannerService goals, InputComparison comparison, String specification, String inputId) {
+    GoalUnifier(GoalPlannerService goals, com.walpro.autobuilder.goal.GoalProgression goalProgression, InputComparison comparison,
+                String specification, String inputId) {
         this.goals = goals;
+        this.goalProgression = goalProgression;
         this.comparison = comparison;
         this.specification = specification == null ? "" : specification;
         this.inputId = inputId;
@@ -92,7 +95,7 @@ final class GoalUnifier {
         } else {
             boolean meets = GoalStatus.COMPLETED.name().equals(status)
                     && (criteria.isEmpty() || pass.values().stream().allMatch(Boolean::booleanValue) && pass.size() >= criteria.size());
-            counterpart = goals.addLandedGoal(parentCounterpart, description, criteria, pass, meets, inputId,
+            counterpart = goalProgression.addLandedGoal(parentCounterpart, description, criteria, pass, meets, inputId,
                     node.path("id").asText(null));
             goals.purpose().linkBrought(inputId, counterpart, "added");
             added++;

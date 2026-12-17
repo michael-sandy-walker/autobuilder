@@ -63,6 +63,10 @@ import static org.mockito.Mockito.*;
  */
 class MergeAgentRegistrationRepairMergePathTest {
 
+    /** T4-MD step 8: the goal writes, mocked as the planner is. */
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands =
+            org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalCommands.class);
+
     @TempDir
     Path tempDir;
 
@@ -161,7 +165,7 @@ class MergeAgentRegistrationRepairMergePathTest {
         });
 
         BlockerSubgoalInjector injector = new BlockerSubgoalInjector(
-                goalPlannerService, com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), classifierAgent, fileService,
+                goalPlannerService, goalCommands, com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), classifierAgent, fileService,
                 com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
 
         var rollback = new MergeRollbackService();
@@ -177,7 +181,7 @@ class MergeAgentRegistrationRepairMergePathTest {
         // Wired here with the REAL FileService, because what this test exists to prove is which
         // tree the repair reads -- mocking the read would mock the behaviour in question.
         var structuralTreeRepair = new com.walpro.autobuilder.core.build.StructuralTreeRepair(
-                fileService, goalPlannerService);
+                fileService, goalCommands);
         structuralTreeRepair.setWiringFactsAnalyzer(new WiringFactsAnalyzer());
         agent.setStructuralTreeRepair(structuralTreeRepair);
 

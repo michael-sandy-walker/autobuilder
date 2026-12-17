@@ -150,7 +150,7 @@ class JournalSelectedMergeTest {
         assertThat(result.buildOutcome()).isEqualTo(baselineBuild);
         assertThat(result.lastRollback().restoredPaths()).containsExactly(path);
         assertThat(result.consecutiveBuildFixAttempts()).isEqualTo(buildFixAttempts);
-        verify(fixture.goals()).addSubGoal(anyString(), contains("invalid build input"), eq(true));
+        verify(com.walpro.autobuilder.testsupport.Commands.of(fixture.goals())).addSubGoal(anyString(), contains("invalid build input"), eq(true));
         assertThat(fixture.kernel().view().state().mutations().get(fixture.mutation()).status()).isEqualTo(MutationStatus.REJECTED);
         assertThat(project.resolve("output").resolve(path)).hasContent("baseline");
     }
@@ -229,7 +229,7 @@ class JournalSelectedMergeTest {
         when(errors.classify(anyString())).thenAnswer(call -> BuildErrorClassifier.classify(call.getArgument(0)));
         var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
                 mock(MergeActionRegistrar.class), goals, build,
-                new BlockerSubgoalInjector(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
+                new BlockerSubgoalInjector(goals, com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
         ReflectionTestUtils.setField(agent, "kernelMergeObserver", merges);
         ReflectionTestUtils.setField(agent, "kernelPublisher", new KernelArtifactPublisher(kernel, files, classifier, contributors));

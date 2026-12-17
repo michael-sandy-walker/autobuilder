@@ -51,12 +51,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     /** The test gate's work item, followed by the gate's blocker as it was when the item was made. */
     public static final String TEST_SUITE_WORK_ITEM = "[BUILD_FIX] Make the project's own test suite pass — ";
 
-    private static final String META_ATTEMPT_ID = "activeAttemptId";
-    private static final String META_PARENT_ATTEMPT_ID = "parentAttemptId";
 
 
-    private static final int DEFAULT_MAX_NEW_SUBGOALS = 8;
-    private static final int DEFAULT_MIN_CHARS = 12;
 
     final FileService fileService;
     final GoalGraphService goalGraphService;
@@ -67,10 +63,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     @Autowired(required = false)
     CoverageRetrospectiveService coverageRetrospectiveService;
 
-    /** T5-BO: tells the live goal view the tree changed ({@link GoalTreePersistedEvent}); absent in plain unit tests. */
-    @Setter
-    @Autowired(required = false)
-    private org.springframework.context.ApplicationEventPublisher applicationEventPublisher;
 
     /**
      * T4-DT: the same exercisability question the probe asks, used here only to give a refused
@@ -88,7 +80,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     /** T4-AJ: semantic equivalence reviewer for orphan adoption — optional, wired by Spring if present. */
     @Setter
     @Autowired(required = false)
-    private GoalAdoptionService goalAdoptionService;
+    GoalAdoptionService goalAdoptionService;
 
     /** T4-BP: code-aware feature verification for the T2-EA coverage gate — optional, wired by Spring if present. */
     @Setter
@@ -98,8 +90,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     /** T4-MJ, T4-MN: the project journal, the source of every goal it holds; required. */
     private final GoalLifecycleCommands journalGoals;
 
-    /** T4-MD step 2: every goal creation, definition change and status change, admitted by the journal first. */
-    private final GoalCommands commands;
+    /** T4-MD steps 2 and 8: every goal creation, definition, status and working-state change, and saving the tree. */
+    final GoalCommands commands;
 
     /** A planner over a tree of its own (tests, and every caller that does not share a tree). */
     public GoalPlannerService(FileService fileService, GoalGraphService goalGraphService,
@@ -107,17 +99,29 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         this(fileService, goalGraphService, goalPlannerConfig, journalGoals, new GoalTree(fileService, goalPlannerConfig));
     }
 
-    /** T4-MD step 6: the planner changes the goal tree readers read ({@link GoalTree}). */
-    @Autowired
+    /** A planner over the given tree, changing it through commands of its own (the inputs read from the files alone). */
     public GoalPlannerService(FileService fileService, GoalGraphService goalGraphService,
                               GoalPlannerConfigProperties goalPlannerConfig, GoalLifecycleCommands journalGoals,
                               GoalTree tree) {
+        this(fileService, goalGraphService, goalPlannerConfig, journalGoals, tree,
+                new GoalCommands(journalGoals, tree, goalGraphService,
+                        com.walpro.autobuilder.goal.purpose.PurposeService.fileOnly(fileService), goalPlannerConfig));
+    }
+
+    /**
+     * T4-MD step 6: the planner reads the goal tree readers read ({@link GoalTree}); step 8: it changes it through
+     * {@link GoalCommands}, the one writer.
+     */
+    @Autowired
+    public GoalPlannerService(FileService fileService, GoalGraphService goalGraphService,
+                              GoalPlannerConfigProperties goalPlannerConfig, GoalLifecycleCommands journalGoals,
+                              GoalTree tree, GoalCommands commands) {
         this.fileService = fileService;
         this.goalGraphService = goalGraphService;
         this.goalPlannerConfig = goalPlannerConfig;
         this.journalGoals = journalGoals;
         this.tree = tree;
-        this.commands = new GoalCommands(journalGoals, () -> tree.goals);
+        this.commands = commands;
         this.current = tree.current;
     }
 
@@ -129,10 +133,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     @Autowired(required = false)
     ObjectiveMetClosure objectiveMetClosure;
 
-    /** T6-U: the tests written from the requirements' wording; optional, absent on targets that mark no such line. */
-    @Setter
-    @Autowired(required = false)
-    DerivedTests derivedTests;
 
     /** Spec-grounding of authored criteria (run 19) — optional, wired by Spring if present. */
     @Setter
@@ -206,38 +206,12 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     @Autowired(required = false)
     private com.walpro.autobuilder.structure.SpecEndpointBehaviourQuery specBehaviourQuery;
 
-    /**
-     * T4-BT: criteria-traceability required/extra classification — optional, wired by Spring if
-     * present. Behind {@code autobuilder.goal.spec-traceability-enabled} (default true).
-     */
-    @Setter
-    @Autowired(required = false)
-    SpecTraceability specTraceability;
 
 
-    @Setter
-    @Autowired(required = false)
-    BehaviourLogger behaviourLogger;
-
-    /**
-     * T4-DQ blocker 1: the append-only goal-status history. Optional so the many unit tests that
-     * construct this service by hand need no stub; without it goal state is exactly as
-     * un-rewindable as it was before, which is the honest degradation.
-     */
-    @Setter
-    @Autowired(required = false)
-    private GoalTransitionLog goalTransitionLog;
-
-    /**
-     * T4-DQ: true only while {@link #restoreGoalStateAsOf} is writing, so the chokepoint's own
-     * diff does not double-append the same reversion the rewind already recorded as REWOUND.
-     */
-    private boolean rewindInProgress;
 
 
-    // T5-I: shadow of each goal's last persisted status, diffed in persist() to emit
-    // goal_status_changed from ONE home regardless of which mutation path flipped the status.
-    private final Map<String, GoalStatus> lastObservedStatus = new HashMap<>();
+
+
 
     /** T4-MD step 4: the current-subgoal pointer and the order it moves in. */
     final GoalSelection current;
@@ -250,7 +224,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return -1;
     };
 
-    transient CycleContextData currentCycleContext;
 
 
 
@@ -303,26 +276,14 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     // Every new subgoal is stamped with this value so the budget formula can exclude GIVEN_UP
     // goals from previous sessions without relying on wall-clock timestamps.
 
-    /** T4-EC slice 1: the project's inputs; built from the files alone when no Spring context supplies one. */
-    @Autowired(required = false)
-    private com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
-
-    public synchronized com.walpro.autobuilder.goal.purpose.PurposeService purpose() {
-        if (purposeService == null) purposeService = com.walpro.autobuilder.goal.purpose.PurposeService.fileOnly(fileService);
-        return purposeService;
+    /** T4-EC slice 1: the project's inputs, as the goal commands hold them. */
+    public com.walpro.autobuilder.goal.purpose.PurposeService purpose() {
+        return commands.purpose();
     }
 
-    /**
-     * T4-EC slice 1: what this project is for -- the inputs so far as one specification. Every reader of the purpose
-     * reads this, not the root goal's text; null while there is no root.
-     */
+    /** What this project is for; see {@link com.walpro.autobuilder.goal.purpose.PurposeService#specification(GoalView)}. */
     public String specification() {
-        GoalEntity root = rootGoalEntity();
-        if (root == null) return null;
-        var purpose = purpose();
-        // The boot rule (init), for a root set without recording its seed: entry 1 is made from the root's text once.
-        if (purpose.ledger().isEmpty()) purpose.ensureFor(root.getDescription());
-        return purpose.specification();
+        return purpose().specification(rootGoalEntity());
     }
 
     /** T4-EC slice 3: what the project must do, across every input; the seed's authority is every input's. */
@@ -351,7 +312,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         specification();
         var input = purpose().addInput(com.walpro.autobuilder.run.goal.InputEntry.KIND_TEXT, content, addedBy);
         if (seedObligationsGenerator != null) seedObligationsGenerator.ensureFor(content, purpose().obligationsPath(input));
-        if (derivedTests != null) derivedTests.ensureFor(specification());
+        if (commands.derivedTests != null) commands.derivedTests.ensureFor(specification());
         return input;
     }
 
@@ -368,41 +329,20 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         GoalEntity current = currentSubGoalEntity();
         GoalEntity root = rootGoalEntity();
         if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
-            recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New project input");
+            commands.recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New project input");
             goalGraphService.save(root);
             log.info("T4-EC: root goal reset to ACTIVE: an input arrived");
         }
         unanswerableAtClosure = null;
         String id = "goal-" + java.util.UUID.randomUUID();
         // Work under way finishes first: a half-made change is not landed over, and the planner reaches this goal next.
-        addSubGoal(id, intent, current == null || current.getStatus() != GoalStatus.ACTIVE, tree.rootId, "planner", null);
-        updatePlanning(id, planning -> planning.withInputId(inputId));
-        if (!criteria.isEmpty()) setAcceptanceCriteria(id, criteria);
-        persist();
+        commands.addSubGoal(id, intent, current == null || current.getStatus() != GoalStatus.ACTIVE, tree.rootId, "planner", null);
+        commands.updatePlanning(id, planning -> planning.withInputId(inputId));
+        if (!criteria.isEmpty()) commands.setAcceptanceCriteria(id, criteria);
+        commands.persist();
         return id;
     }
 
-    /**
-     * T4-EG: a goal a kept import brought that matches nothing in the project, added under {@code parentId} -- with a
-     * fresh id, so it belongs to this project's lineage (a reused source id matched the source project's own graph node
-     * and re-parented it). Lands COMPLETED when the merged code already meets it.
-     *
-     * @return the new goal's id
-     */
-    public String addLandedGoal(String parentId, String description, List<String> criteria, Map<Integer, Boolean> passStatus,
-                                boolean met, String inputId, String sourceGoalId) {
-        String id = "goal-" + java.util.UUID.randomUUID();
-        addSubGoal(id, description, false, parentId, "planner", null);
-        updatePlanning(id, planning -> planning.withInputId(inputId).withSourceGoalId(sourceGoalId));
-        if (criteria != null && !criteria.isEmpty()) setAcceptanceCriteria(id, criteria);
-        if (passStatus != null && !passStatus.isEmpty()) saveCriteriaPassStatus(id, passStatus);
-        if (met) {
-            GoalEntity g = tree.goals.get(id);
-            markGoalCompleted(id, "already met when its import was kept");
-        }
-        persist();
-        return id;
-    }
 
     /** T4-EG: {@code criteria} added to a goal a kept import's goal was unified with, each banked as met. */
     public void addMetCriteria(String goalId, List<String> criteria) {
@@ -413,10 +353,10 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (added.isEmpty()) return;
         all.addAll(added);
         Map<Integer, Boolean> bank = getCriteriaPassStatus(g);
-        setAcceptanceCriteria(goalId, all);
+        commands.setAcceptanceCriteria(goalId, all);
         // Banked by where each one actually stands: the write may drop a line it will not keep as a criterion.
-        saveCriteriaPassStatus(goalId, CriteriaLedger.withMet(acceptanceCriteriaOf(g), added, bank));
-        persist();
+        commands.saveCriteriaPassStatus(goalId, CriteriaLedger.withMet(acceptanceCriteriaOf(g), added, bank));
+        commands.persist();
     }
 
     /**
@@ -441,7 +381,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * convergence brake halted the run, with the work undone (field121; three runs of 2026-10-26 before it).
      */
     void unbank(GoalEntity g, List<String> criteria, List<String> refused) {
-        saveCriteriaPassStatus(g.getId(), CriteriaLedger.withRefused(criteria, refused, getCriteriaPassStatus(g)));
+        commands.saveCriteriaPassStatus(g.getId(), CriteriaLedger.withRefused(criteria, refused, getCriteriaPassStatus(g)));
     }
 
     /**
@@ -455,12 +395,12 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             if (!inputId.equals(g.getPlanning().inputId())) continue;
             carried.addAll(acceptanceCriteriaOf(g));
             if (g.getStatus() == GoalStatus.ACTIVE || g.getStatus() == GoalStatus.COMPLETED) {
-                recordGoalDisposition(g, GoalDisposition.SUBSUMED, List.of(), "its import was cancelled");
+                commands.recordGoalDisposition(g, GoalDisposition.SUBSUMED, List.of(), "its import was cancelled");
                 goalGraphService.save(g);
             }
         }
         if (current.isStale(selection()) && tree.goals.get(current.id()) != null) current.point(null);
-        persist();
+        commands.persist();
         return carried;
     }
 
@@ -474,25 +414,25 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     public String addDecidedWork(String description, String inputId, String conflictId) {
         GoalEntity root = rootGoalEntity();
         if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
-            recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New decided work");
+            commands.recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New decided work");
             goalGraphService.save(root);
         }
         unanswerableAtClosure = null;
         String id = "goal-" + java.util.UUID.randomUUID();
-        addSubGoal(id, description, current.id() == null, tree.rootId, "planner", null);
-        updatePlanning(id, planning -> planning.withInputId(inputId));
-        if (conflictId != null && !conflictId.isBlank()) setGoalMetadataString(id, GoalWorkingState.CONFLICT_ID, conflictId);
-        setAcceptanceCriteria(id, List.of(description));
-        persist();
+        commands.addSubGoal(id, description, current.id() == null, tree.rootId, "planner", null);
+        commands.updatePlanning(id, planning -> planning.withInputId(inputId));
+        if (conflictId != null && !conflictId.isBlank()) commands.setGoalMetadataString(id, GoalWorkingState.CONFLICT_ID, conflictId);
+        commands.setAcceptanceCriteria(id, List.of(description));
+        commands.persist();
         return id;
     }
 
     public void setCurrentCycleContext(CycleContextData ctx) {
-        this.currentCycleContext = ctx;
+        tree.cycleContext = ctx;
     }
 
     public CycleContextData getCurrentCycleContext() {
-        return this.currentCycleContext;
+        return tree.cycleContext;
     }
 
     /**
@@ -516,10 +456,10 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
         // Ensure attempt lineage exists for root + current scope (idempotent)
         if (tree.rootId != null) {
-            ensureAttemptIdsFor(tree.rootId);
+            commands.ensureAttemptIdsFor(tree.rootId);
         }
         if (current.id() != null) {
-            ensureAttemptIdsFor(current.id());
+            commands.ensureAttemptIdsFor(current.id());
         }
 
         // T2-BW: advance planning run ID so this session's GIVEN_UP goals are tracked separately
@@ -542,7 +482,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         GoalEntity loadedRoot = rootGoalEntity();
         if (loadedRoot != null) purpose().ensureFor(loadedRoot.getDescription());
 
-        persist();
+        commands.persist();
 
         if (goalPlannerConfig.isMigrateToGraph()) {
             migrateToGraph();
@@ -568,15 +508,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return id != null ? tree.goals.get(id) : null;
     }
 
-    /**
-     * Persists a goal's working state to the views. A definition key never reaches a goal here: it goes through
-     * {@link GoalCommands}, which the journal admits first (T4-MD step 2).
-     */
-    void saveGoalMetadata(GoalEntity goal) {
-        if (goal == null) return;
-        goalGraphService.save(goal);
-        publishTreePersisted();   // T5-BO: criteria met, merge count, description -- the view shows them all
-    }
 
     /** Returns an integer counter stored in goal metadata, defaulting to 0 if absent. */
     public int getGoalMetadataInt(GoalView goal, String key) {
@@ -594,88 +525,15 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         GoalEntity goal = goalEntity(goalId);
         if (goal == null) return;
         GoalWorkingState.increment(goal, key);
-        saveGoalMetadata(goal);
+        commands.saveGoalMetadata(goal);
     }
 
-    /**
-     * T2-FB: drops a subgoal's banked criteria after its closure claim was refuted, so
-     * {@link #allCriteriaDefinedAndBanked} reads false and T3-BL's early exit yields instead of
-     * re-making the refuted claim. Returns true when a bank was actually present and removed —
-     * the caller logs on that, so a run shows the livelock being broken rather than a line that
-     * fires whether or not it did anything.
-     */
-    boolean clearCriteriaBankAfterRefutation(String goalId) {
-        return clearCriteriaBankAfterRefutation(goalId, List.of());
-    }
 
-    /**
-     * T4-CU: as above, dropping only the banked reads for {@code refutedCriteria} when the
-     * verifier could say which criteria were refuted.
-     *
-     * <p>Dropping the WHOLE map was deliberate and is still the fallback, but the reason it was
-     * deliberate has gone: the refutation used to arrive as prose that did not name a criterion,
-     * so matching it back to one would have been code consuming prose for control flow. The port
-     * now returns the criteria themselves, so the narrow drop is available without that coupling.
-     * Re-verifying a criterion that did hold costs a re-check; trusting one inside a refuted claim
-     * is how false completions happen — so an UNATTRIBUTED refutation still clears everything.
-     */
-    boolean clearCriteriaBankAfterRefutation(String goalId, List<String> refutedCriteria) {
-        GoalEntity goal = goalId != null ? tree.goals.get(goalId) : null;
-        if (goal == null || goal.getMetadata() == null) return false;
-        Map<Integer, Boolean> m = CriteriaLedger.results(goal);
-        if (m.isEmpty()) return false;
-        var narrowed = CriteriaLedger.afterRefutation(declaredCriteria(goal), refutedCriteria, getCriteriaPassStatus(goal))
-                .orElse(null);
-        if (narrowed != null) {
-            saveCriteriaPassStatus(goalId, narrowed);
-            log.info("T2-FB: cleared {} of {} banked criterion read(s) for {} — the refutation named"
-                            + " which criteria it contradicted, so the rest stand",
-                    m.size() - narrowed.size(), m.size(), goalId);
-            return true;
-        }
-        CriteriaLedger.forget(goal);
-        saveGoalMetadata(goal);
-        log.info("T2-FB: cleared {} banked criterion read(s) for {} — the claim they supported was"
-                + " refuted, so they must be re-earned before it can be made again", m.size(), goalId);
-        return true;
-    }
 
-    /** The declared criteria at their bank positions; a null entry stays, so later positions do not shift. */
-    private static List<String> declaredCriteria(GoalEntity goal) {
-        Object raw = goal.getAcceptanceCriteria();
-        if (!(raw instanceof List<?> declared)) return List.of();
-        List<String> out = new ArrayList<>(declared.size());
-        for (Object criterion : declared) out.add(criterion == null ? null : criterion.toString());
-        return out;
-    }
 
-    /** Stores working-state entries on a goal and persists them in one save; a definition key is refused. */
-    public void putGoalMetadata(String goalId, Map<String, ?> entries) {
-        GoalEntity goal = goalEntity(goalId);
-        if (goal == null || entries.isEmpty()) return;
-        commands.putWorkingState(goal, entries);
-        saveGoalMetadata(goal);
-    }
 
-    /** Changes a goal's planning as {@code change} makes it; the journal admits the change first. */
-    public void updatePlanning(String goalId, java.util.function.UnaryOperator<GoalPlanning> change) {
-        GoalEntity goal = goalEntity(goalId);
-        if (goal == null) return;
-        redefine(List.of(GoalCommands.Redefinition.of(goal).planning(change)));
-        saveGoalMetadata(goal);
-    }
 
-    /** Changes the work item a goal records -- the check that raised it, its claim, its blocker type. */
-    public void updateWorkItem(String goalId, java.util.function.UnaryOperator<GoalPlanning.WorkItem> change) {
-        updatePlanning(goalId, planning -> planning.withWorkItem(change.apply(planning.workItemOrEmpty())));
-    }
 
-    /** T4-CC: stores a string flag in goal metadata and persists the change. */
-    public void setGoalMetadataString(String goalId, String key, String value) {
-        var entry = new HashMap<String, Object>();
-        entry.put(key, value);
-        putGoalMetadata(goalId, entry);
-    }
 
     /**
      * T4-DW: stores the criteria a boot-gate work item was raised from, so the retirement can
@@ -684,7 +542,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      */
     public void setGoalMetadataStrings(String goalId, String key, List<String> values) {
         if (values == null || values.isEmpty()) return;
-        putGoalMetadata(goalId, Map.of(key, List.copyOf(values)));
+        commands.putGoalMetadata(goalId, Map.of(key, List.copyOf(values)));
     }
 
     /** T4-CC: reads a string flag from goal metadata (null when absent or goal not found). */
@@ -699,7 +557,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         GoalEntity goal = goalEntity(goalId);
         if (goal == null) return;
         GoalWorkingState.reset(goal, key);
-        saveGoalMetadata(goal);
+        commands.saveGoalMetadata(goal);
     }
 
     /** T2-EI: true when the subgoal is an EXTRA-origin augmentation (see {@link #SUBGOAL_ORIGIN_KEY}). */
@@ -720,17 +578,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         incrementGoalMetadataInt(goalId, GoalWorkingState.MERGES);
     }
 
-    /**
-     * T2-DC: persist the set of Java identifiers cited in this goal's description or criteria
-     * that could not be grounded against the on-disk output tree. Stored as a comma-joined
-     * list in the goal's planning so future heuristics (e.g. T2-DD's
-     * rollback streak escalation) can query repeated hallucinations cross-cycle without
-     * re-deriving from the description.
-     */
-    public void setUndefinedSymbols(String goalId, java.util.Collection<String> symbols) {
-        if (symbols == null || symbols.isEmpty()) return;
-        updatePlanning(goalId, planning -> planning.withUndefinedSymbols(List.copyOf(symbols)));
-    }
 
     /**
      * Records the file paths that were merged for a goal so the planner can surface
@@ -749,7 +596,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             String name = p.contains("/") ? p.substring(p.lastIndexOf('/') + 1) : p;
             if (!stored.contains(name)) stored.add(name);
         }
-        saveGoalMetadata(g);
+        commands.saveGoalMetadata(g);
     }
 
     /**
@@ -771,7 +618,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (cycleName != null) {
             g.getMetadata().put(GoalWorkingState.LAST_REPROPOSED_CYCLE, cycleName);
         }
-        saveGoalMetadata(g);
+        commands.saveGoalMetadata(g);
         return next;
     }
 
@@ -782,7 +629,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (g == null) return;
         g.getMetadata().remove(GoalWorkingState.REPROPOSALS);
         g.getMetadata().remove(GoalWorkingState.LAST_REPROPOSED_CYCLE);
-        saveGoalMetadata(g);
+        commands.saveGoalMetadata(g);
     }
 
 
@@ -791,70 +638,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return CriteriaLedger.results(goal);
     }
 
-    /** T1-BG/T3-BI: records the goal's criteria bank and saves the goal. */
-    public void saveCriteriaPassStatus(String goalId, Map<Integer, Boolean> status) {
-        GoalEntity goal = goalEntity(goalId);
-        if (goal == null) return;
-        CriteriaLedger.record(goal, status);
-        saveGoalMetadata(goal);
-    }
 
-    /**
-     * T3-BZ: re-points every banked criterion and goal description at a file the loop has just
-     * relocated, so a repair cannot leave the goal tree asserting something it made false.
-     *
-     * <p>Walks every goal, not only the active one: a criterion banked on a COMPLETED goal is
-     * still read at the closure edge, and a description on a queued goal still steers the
-     * planner. Returns the number of goals changed, for the caller's log.
-     */
-    public int rewriteRelocatedFileReferences(String oldPath, String newPath) {
-        if (oldPath == null || newPath == null || oldPath.equals(newPath)) return 0;
-        List<GoalCommands.Redefinition> changes = new ArrayList<>();
-        for (GoalEntity g : tree.goals.values()) {
-            if (g == null) continue;
-            String newDescription = null;
-            List<String> newCriteria = null;
-
-            String description = g.getDescription();
-            if (description != null) {
-                String rewritten = RequirementPhrasingNormalizer
-                        .rewriteRelocatedReferences(description, oldPath, newPath);
-                if (!rewritten.equals(description)) newDescription = rewritten;
-            }
-
-            List<String> list = g.getAcceptanceCriteria();
-            if (!list.isEmpty()) {
-                List<String> rewritten = new ArrayList<>(list.size());
-                boolean criteriaChanged = false;
-                for (Object o : list) {
-                    String c = o == null ? null : o.toString();
-                    String r = RequirementPhrasingNormalizer.rewriteRelocatedReferences(c, oldPath, newPath);
-                    rewritten.add(r);
-                    if (r != null && !r.equals(c)) criteriaChanged = true;
-                }
-                if (criteriaChanged) newCriteria = rewritten;
-            }
-
-            if (newDescription != null || newCriteria != null) {
-                changes.add(GoalCommands.Redefinition.of(g).wording(newDescription).criteria(newCriteria));
-            }
-        }
-        int changed = changes.size();
-        redefine(changes);
-        for (var change : changes) {
-            try {
-                goalGraphService.save(change.goal());
-            } catch (Exception e) {
-                log.debug("T3-BZ: graph update failed for goal {} (ignoring): {}", change.goal().getId(), e.toString());
-            }
-        }
-        if (changed > 0) {
-            persist();
-            log.info("T3-BZ: {} relocated to {} — re-pointed {} goal(s) whose criteria or description "
-                    + "named the vacated path.", oldPath, newPath, changed);
-        }
-        return changed;
-    }
 
     /** T2-BW: the unmet criteria that earn retry budget (the ledger's rule), at least 1. */
     public int countUnmetCriteria(String subGoalId) {
@@ -902,7 +686,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (goal == null) return false;
         var demanded = endpointSurfaceQuery.endpointFromWorkItem(goal.getDescription());
         if (demanded.isEmpty()) return false;
-        Map<String, String> output = currentCycleContext != null ? currentCycleContext.previousOutput() : null;
+        Map<String, String> output = tree.cycleContext != null ? tree.cycleContext.previousOutput() : null;
         Optional<Boolean> built = endpointSurfaceQuery.isBuilt(demanded.get(), output);
         return built.isPresent() && !built.get();
     }
@@ -975,7 +759,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         GoalEntity goal = goalEntity(goalId);
         if (goal == null) return;
         CriteriaLedger.recordFailStreaks(goal, streak);
-        saveGoalMetadata(goal);
+        commands.saveGoalMetadata(goal);
     }
 
     /**
@@ -996,12 +780,12 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             String criterionText = allCriteria.get(idx - 1);
             String microGoalId = "micro-" + java.util.UUID.randomUUID();
             String description = "Satisfy remaining criterion: " + criterionText;
-            addSubGoal(microGoalId, description, false, parentId, "graduation", null);
-            setAcceptanceCriteria(microGoalId, List.of(criterionText), graduating);
+            commands.addSubGoal(microGoalId, description, false, parentId, "graduation", null);
+            commands.setAcceptanceCriteria(microGoalId, List.of(criterionText), graduating);
             followUp.add(microGoalId);
         }
         if (followUp.isEmpty()) return Optional.empty();
-        return Optional.of(transitionToSubsumed(graduating, "Remaining criteria transferred to graduation follow-ups",
+        return Optional.of(commands.transitionToSubsumed(graduating, "Remaining criteria transferred to graduation follow-ups",
                 SubsumptionReason.COVERED, GoalDisposition.GRADUATED, followUp));
     }
 
@@ -1019,7 +803,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (goal == null) return;
         if (requests == null || requests.isEmpty()) {
             if (goal.getMetadata().remove(GoalWorkingState.SUBGOAL_REQUESTS) != null) {
-                saveGoalMetadata(goal);
+                commands.saveGoalMetadata(goal);
             }
             return;
         }
@@ -1033,7 +817,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             serializable.put(r.kind().name(), entry);
         }
         goal.getMetadata().put(GoalWorkingState.SUBGOAL_REQUESTS, serializable);
-        saveGoalMetadata(goal);
+        commands.saveGoalMetadata(goal);
     }
 
     /** T4-BZ-3 (I6): loads the persisted subgoal-scoped open requests; empty if none. */
@@ -1068,67 +852,10 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return tree.goals.get(tree.rootId);
     }
 
-    public AttemptIds ensureAttemptIdsFor(String goalId) {
-        if (goalId == null || goalId.isBlank()) {
-            return new AttemptIds(null, null);
-        }
-
-        GoalEntity g = tree.goals.get(goalId);
-        if (g == null) {
-            return new AttemptIds(null, null);
-        }
-
-        // A goal holds its own mutable working-state map whatever it was loaded from (GoalEntity.setMetadata); an
-        // immutable map once failed the application's boot here (2026-07-26).
-        Map<String, Object> meta = g.getMetadata();
-
-        boolean changed = false;
-
-        String attemptId = asString(meta.get(META_ATTEMPT_ID));
-        if (attemptId == null || attemptId.isBlank()) {
-            attemptId = "attempt-" + UUID.randomUUID();
-            meta.put(META_ATTEMPT_ID, attemptId);
-            changed = true;
-        }
-
-        String parentAttemptId = asString(meta.get(META_PARENT_ATTEMPT_ID));
-        String parentGoalId = g.getParentId();
-
-        if (parentGoalId == null || parentGoalId.isBlank()) {
-            // root scope
-            parentAttemptId = null;
-            if (meta.containsKey(META_PARENT_ATTEMPT_ID)) {
-                meta.remove(META_PARENT_ATTEMPT_ID);
-                changed = true;
-            }
-        } else {
-            AttemptIds parent = ensureAttemptIdsFor(parentGoalId);
-            String expectedParentAttemptId = parent.attemptId();
-
-            if (expectedParentAttemptId != null && !expectedParentAttemptId.isBlank()) {
-                if (parentAttemptId == null || parentAttemptId.isBlank()
-                        || !expectedParentAttemptId.equals(parentAttemptId)) {
-                    parentAttemptId = expectedParentAttemptId;
-                    meta.put(META_PARENT_ATTEMPT_ID, parentAttemptId);
-                    changed = true;
-                }
-            }
-        }
-
-        if (changed) {
-            persist();
-            try {
-                goalGraphService.save(g);
-            } catch (Exception ignored) {
-            }
-        }
-
-        return new AttemptIds(attemptId, parentAttemptId);
-    }
 
     public AttemptIds ensureAttemptIdsForCurrentScope() {
         String scope = (current.id() != null && !current.id().isBlank()) ? current.id() : tree.rootId;
-        return ensureAttemptIdsFor(scope);
+        return commands.ensureAttemptIdsFor(scope);
     }
 
     private static String asString(Object o) {
@@ -1175,8 +902,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     public SubGoalRepair repairCurrentSubGoalIfStale() {
         GoalSelection.Move move = current.repairIfStale(selection());
         if (move == null) return null;
-        if (move.to() != null) ensureAttemptIdsFor(move.to());
-        persist();
+        if (move.to() != null) commands.ensureAttemptIdsFor(move.to());
+        commands.persist();
         log.warn("T1-EL: current_subgoal_repaired oldId={} reason={} -> newId={}", move.from(), move.reason(), move.to());
         return new SubGoalRepair(move.from(), move.to(), move.reason());
     }
@@ -1200,10 +927,10 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         current.point(goalId);
 
         // ensure attempt context for the newly active scope
-        ensureAttemptIdsFor(goalId);
-        persistPointersToGraph();
+        commands.ensureAttemptIdsFor(goalId);
+        commands.persistPointersToGraph();
 
-        persist();
+        commands.persist();
     }
 
     /** T4-BE: direct accessor for the active subgoal pointer (callers needing the id without
@@ -1265,165 +992,17 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             } catch (HttpServerErrorException e) { // ignore server error exceptions for now TODO: think about a potential delay or something else
                 log.debug("Neo4j save failed temporarily for goal {} (ignoring for now): {}", goalId, e.getMessage());
             }
-            persist();
+            commands.persist();
         }
     }
 
-    public void addInitialGoal(String id, String description) {
-        addInitialGoal(id, description, "seed-file");
-    }
 
-    /** @param addedBy who gave the seed, recorded on its input: {@code seed-file}, {@code operator}, ... */
-    public void addInitialGoal(String id, String description, String addedBy) {
-        GoalEntity g = new GoalEntity(id, description, "system", GoalType.GOAL, null);
-        tree.goals.put(g.getId(), g);
-        tree.rootId = g.getId();
 
-        // write node + state to graph as authoritative
-        goalGraphService.save(g);
-        persistPointersToGraph();
 
-        persist();
-        purpose().recordSeed(description, addedBy);
-        ensureSeedObligations(description);
-    }
 
-    public void resetInitialGoal(String id, String description) {
-        resetInitialGoal(id, description, "seed-file");
-    }
 
-    /** @param addedBy who gave the seed, recorded on its input: {@code seed-file}, {@code reset}, ... */
-    public void resetInitialGoal(String id, String description, String addedBy) {
-        tree.goals.clear();
-        GoalEntity g = new GoalEntity(id, description, "system", GoalType.GOAL, null);
-        // T2-BW: seed run ID so subgoals added after reset share run 1 and GIVEN_UP goals
-        // created in the same test session are correctly counted by the budget formula.
-        tree.planningRunId = 1;
-        g.getMetadata().put(GoalWorkingState.PLANNING_RUN, tree.planningRunId);
-        tree.goals.put(g.getId(), g);
-        tree.rootId = g.getId();
-//        currentSubGoalId = g.getId();
 
-        // write node + state to graph as authoritative
-        goalGraphService.save(g);
-        persistPointersToGraph();
 
-        persist();
-        purpose().recordSeed(description, addedBy);
-        ensureSeedObligations(description);
-    }
-
-    /**
-     * T4-CQ: every way a root goal is set (seed bootstrap, reset, an operator's {@code /goal}) comes
-     * through the two methods above, so this is the one place the obligations file is generated.
-     * Keyed to the text exactly as the root holds it, which is what the file's seed hash is read
-     * against.
-     */
-    private void ensureSeedObligations(String rootDescription) {
-        if (seedObligationsGenerator != null) seedObligationsGenerator.ensureFor(rootDescription);
-        // T6-U: the tests of the lines marked gate: derived-test, written from their wording before any code changes.
-        if (derivedTests != null) derivedTests.ensureFor(rootDescription);
-    }
-
-    public void addSubGoal(String id, String description, boolean setAsCurrent) {
-        addSubGoal(id, description, setAsCurrent, tree.rootId);
-    }
-
-    public void addSubGoal(String id, String description, boolean setAsCurrent, String parentId) {
-        addSubGoal(id, description, setAsCurrent, parentId, "planner", null);
-    }
-
-    public void addSubGoal(
-            String id,
-            String description,
-            boolean setAsCurrent,
-            String parentId,
-            String role,
-            GoalKind kind
-    ) {
-        GoalEntity parent = tree.goals.get(parentId);
-        if (parent == null) {
-            throw new IllegalArgumentException("Parent goal not found: " + parentId);
-        }
-        // T4-FK: a subgoal added under a COMPLETED parent re-opens that parent (and the ancestors above it), so the
-        // T1-DD state "COMPLETED with ACTIVE children" is never created. Re-open, not refuse: completing a root's last
-        // child completes the root, and work added afterwards -- the planner's next item, a project input kept after
-        // the goal is done (T4-EC) -- belongs under it (GoalPlannerServiceStatusEventTest, ProjectInputServiceTest).
-        // reactivateGoal clears the completed time and resolution and saves each re-opened goal to the graph.
-        // Written by Autobuilder in carry-through attempt 2026-11-24_15-26-06 (T4-FK#34); landed with reactivateGoal.
-        if (parent.getStatus() == GoalStatus.COMPLETED) {
-            log.info("T4-FK: re-opening COMPLETED parent [{}] before adding subgoal [{}]", parentId, id);
-            reactivateGoal(parentId);
-        }
-        // T1-CP: allow injection under a GIVEN_UP parent so that replacement subgoals
-        // are nested under the stagnated subgoal rather than promoted to root level.
-        // Promoting to root inflates the root's direct-child denominator and makes the
-        // completion ratio unreachable when multiple replan rounds occur.
-        if (parent.getStatus() == GoalStatus.GIVEN_UP) {
-            log.warn("addSubGoal: parent [{}] is GIVEN_UP — allowing fresh injection under dead parent (T1-CP replacement nesting)", parentId);
-        }
-
-        // T2-EB: descriptions double as the single verification requirement on criteria-less
-        // goals — a defect-statement phrasing inverts that check. Creation is the one home
-        // for the requirement-form invariant (same rationale as the BUILD_FIX stamp below).
-        String normalizedDescription = RequirementPhrasingNormalizer.normalize(description);
-        boolean rephrased = description != null && !description.equals(normalizedDescription);
-        if (rephrased) {
-            log.info("T2-EB: normalized defect-statement description for [{}]: '{}' -> '{}'",
-                    id, description, normalizedDescription);
-        }
-
-        Map<String, Object> subGoalMeta = new HashMap<>();
-        // T2-BW: stamp the current planning run so the global budget can exclude goals
-        // created in prior sessions when they are later given up.
-        subGoalMeta.put(GoalWorkingState.PLANNING_RUN, tree.planningRunId);
-        // T2-EB: keep the original phrasing for provenance when a rewrite occurred.
-        if (rephrased) {
-            subGoalMeta.put("normalizedFrom", description);
-        }
-        // The planner prompt instructs a "[BUILD_FIX]" description prefix but planner-created
-        // subgoals never carried the metadata tag the rest of the system filters on
-        // (BlockerSubgoalInjector stamps it only on its own injections) — observed 2026-06-11
-        // when GoalConsolidationService folded a planner-created BUILD_FIX subgoal its
-        // metadata-based exclusion couldn't see. Creation is the one home for the tag.
-        GoalPlanning planning = GoalPlanning.NONE;
-        if (normalizedDescription != null && normalizedDescription.trim().startsWith(BlockerTypes.BUILD_FIX_DESCRIPTION_PREFIX)) {
-            planning = planning.withWorkItem(GoalPlanning.WorkItem.EMPTY.withBlockerType(BlockerTypes.BUILD_FIX));
-        }
-        GoalEntity subGoal = new GoalEntity(id, normalizedDescription, role != null ? role : "planner", GoalType.SUBGOAL,
-                GoalStatus.ACTIVE, Instant.now(), parentId, subGoalMeta);
-        subGoal.setKind(kind);
-
-        // The journal admits the new goal before the tree, GoalStack or the graph show it.
-        // T4-MD D2: required or optional from the specification, not from where the goal is created (T2-EI's
-        // position rule is gone). With no criteria yet the description is the requirement; the criteria, when set,
-        // decide again (redefine), before any work on the goal.
-        GoalView asCreated = GoalView.revised(subGoal, subGoal.getDescription(), parentId, List.of(), null, planning);
-        commands.create(subGoal, ClosureEvaluator.requiredness(asCreated, traceability(asCreated)), planning);
-
-        // ensure parent attempt exists first (so child can link to it)
-        ensureAttemptIdsFor(parentId);
-        ensureAttemptIdsFor(id);
-
-        if (setAsCurrent) {
-            current.point(id);
-            persistPointersToGraph();
-        }
-
-        persist(); // TODO: persist is also called by the ensure methods, maybe deduplicate this
-
-        try {
-            // Graph writes:
-            // 1) properties-only upsert
-//            goalGraphService.save(parent);
-            goalGraphService.save(subGoal);
-
-            // 2) explicit topology operation (no longer hidden inside save())
-            goalGraphService.setParent(subGoal.getId(), parentId);
-        } catch (HttpServerErrorException e) { // ignore server error exceptions for now TODO: think about a potential delay or something else
-            log.debug("Neo4j save failed temporarily for goal {} (ignoring for now): {}", subGoal.getId(), e.getMessage());
-        }
-    }
 
 
     /**
@@ -1479,11 +1058,11 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         }
         String id = "goal-" + UUID.randomUUID();
         String parentId = g.getParentId() != null ? g.getParentId() : tree.rootId;
-        addSubGoal(id, residueDescription, true, parentId, VERIFICATION_RESIDUE_ROLE,
+        commands.addSubGoal(id, residueDescription, true, parentId, VERIFICATION_RESIDUE_ROLE,
                 GoalKind.EXECUTABLE);
-        setAcceptanceCriteria(id, unmetCriteria, g);
+        commands.setAcceptanceCriteria(id, unmetCriteria, g);
         // Delegated, not merely subsumed: the journal links the original to the goal that now carries its criteria.
-        transitionToSubsumed(g, "unmet verified criteria re-scoped into " + id, SubsumptionReason.COVERED,
+        commands.transitionToSubsumed(g, "unmet verified criteria re-scoped into " + id, SubsumptionReason.COVERED,
                 GoalDisposition.DELEGATED, List.of(id));
         log.info("T4-BP-4: re-scoped {} unmet criteria of {} into residue subgoal {} (original SUBSUMED)",
                 unmetCriteria.size(), exhaustedGoalId, id);
@@ -1531,9 +1110,9 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 continue;
             }
             String id = "goal-" + UUID.randomUUID();
-            addSubGoal(id, description, childIds.isEmpty(), parentId, DIVIDED_CRITERION_ROLE,
+            commands.addSubGoal(id, description, childIds.isEmpty(), parentId, DIVIDED_CRITERION_ROLE,
                     GoalKind.EXECUTABLE);
-            setAcceptanceCriteria(id, List.of(criterion), g);
+            commands.setAcceptanceCriteria(id, List.of(criterion), g);
             childIds.add(id);
         }
         if (childIds.isEmpty()) {
@@ -1541,139 +1120,16 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                     exhaustedGoalId);
             return List.of();
         }
-        transitionToSubsumed(g, "unmet criteria divided into per-criterion subgoals " + childIds,
+        commands.transitionToSubsumed(g, "unmet criteria divided into per-criterion subgoals " + childIds,
                 SubsumptionReason.COVERED, GoalDisposition.DELEGATED, childIds);
         log.info("T2-EJ: divided {} unmet criteria of {} into {} per-criterion subgoals {} (original SUBSUMED)",
                 distinct.size(), exhaustedGoalId, childIds.size(), childIds);
         return childIds;
     }
 
-    /**
-     * T3-AW: stores acceptance criteria in a goal's metadata and re-persists.
-     * Called by PlannerAgent after injecting a subgoal when the LLM provided criteria.
-     */
-    public void setAcceptanceCriteria(String goalId, List<String> criteria) {
-        setAcceptanceCriteria(goalId, criteria, null);
-    }
 
-    /**
-     * As above, for a goal derived from {@code source} (divided, graduated, a residue): a criterion the source
-     * declared keeps the source's binding stamp instead of being classified again (T4-MD D2) -- the stamps were
-     * decided before any work, and a second classification after the source failed is how a stated requirement could
-     * turn optional. A null source classifies every criterion.
-     */
-    private void setAcceptanceCriteria(String goalId, List<String> criteria, GoalView source) {
-        GoalEntity g = tree.goals.get(goalId);
-        if (g == null) return;
-        if (criteria == null || criteria.isEmpty()) return;
-        // Two classes of text are sentenced to never become criteria, both dropped here at the
-        // single write choke point (a goal left criteria-less falls back to
-        // description-as-requirement):
-        // 1. the structural placeholder — a protocol sentinel, not a requirement;
-        // 2. diagnostic INSTRUCTIONS ("Diverge — …", "[BUILD_FIX] …") — work orders about a past
-        //    build state, unconfirmable once the defect is fixed. They leak in as criteria via
-        //    description-copying paths (consolidation merges, unconfirmed-criteria attachment);
-        //    run 9 (2026-07-04) ended with two stale divergence instructions as the artifact's
-        //    only closure wall.
-        // 3. T4-DJ: an invented FILE PATH inside an otherwise-fine criterion. The seed states
-        //    behaviour, not layout, so "X.java exists at <path>" asserts something nothing stated
-        //    and lets the loop contradict itself — a correct file rejected at 0.42 for sitting
-        //    where the loop's own package constraint put it. The file requirement survives; the
-        //    invented location does not.
-        List<String> declared = criteria.stream()
-                .filter(c -> c != null && !c.isBlank())
-                .filter(c -> !RequirementPhrasingNormalizer.isStructuralCriterionPlaceholder(c))
-                .filter(c -> !com.walpro.autobuilder.run.build.BlockerTypes.isDiagnosticInstruction(c))
-                .map(RequirementPhrasingNormalizer::stripInventedFilePath)
-                .toList();
-        if (declared.size() < criteria.size()) {
-            log.info("setAcceptanceCriteria: dropped {} placeholder/instruction criterion(s) for goal {}",
-                    criteria.size() - declared.size(), goalId);
-        }
-        if (declared.isEmpty()) return;
-        var change = GoalCommands.Redefinition.of(g).criteria(declared);
-        var binding = carriedOrClassified(g, declared, source);
-        if (binding != null) change = change.planning(planning -> planning.withCriteriaBinding(binding));
-        redefine(List.of(change));
-        persist();
-        try {
-            goalGraphService.save(g);
-        } catch (HttpServerErrorException e) {
-            log.debug("Neo4j criteria update failed for goal {} (ignoring): {}", goalId, e.getMessage());
-        }
-    }
 
-    /**
-     * The binding stamps of {@code declared}: a criterion {@code source} declares (same text) carries the source's
-     * stamp, or none when the source had none (which reads as stated by the specification); the rest are classified.
-     * Null when nothing is stamped.
-     */
-    private Map<String, String> carriedOrClassified(GoalEntity g, List<String> declared, GoalView source) {
-        List<String> sourceCriteria = source == null ? List.of()
-                : source.getAcceptanceCriteria().stream().map(c -> c == null ? null : c.trim()).toList();
-        Map<String, String> binding = new HashMap<>();
-        List<Integer> unmatched = new ArrayList<>();
-        for (int i = 0; i < declared.size(); i++) {
-            int k = sourceCriteria.indexOf(declared.get(i).trim());
-            if (k < 0) {
-                unmatched.add(i);
-                continue;
-            }
-            String stamp = source.getPlanning().criteriaBinding().get(String.valueOf(k + 1));
-            if (stamp != null) binding.put(String.valueOf(i + 1), stamp);
-        }
-        if (!unmatched.isEmpty()) {
-            var classified = criteriaBinding(g, unmatched.stream().map(declared::get).toList());
-            if (classified != null) {
-                for (int j = 0; j < unmatched.size(); j++) {
-                    String stamp = classified.get(String.valueOf(j + 1));
-                    if (stamp != null) binding.put(String.valueOf(unmatched.get(j) + 1), stamp);
-                }
-            }
-        }
-        return binding.isEmpty() && unmatched.size() == declared.size() ? null : binding;
-    }
 
-    /**
-     * Spec-grounding stamp (run 19, 2026-07-07): classifies each declared criterion against the
-     * root specification and records the per-criterion binding as goal metadata
-     * ({@code criteriaBinding}: 1-based index → {@code "SPEC"} | {@code "AUTHORED"}). Runs at
-     * the same choke point that already drops placeholders/instructions, so every write path
-     * (planner, analysis, consolidation carry, division, closure-edge injection) is covered.
-     *
-     * <p>Two layers: (1) deterministic — criteria on BUILD_FIX-stamped goals are always
-     * AUTHORED (build health is gate-owned; run 19's root-blocker "handled as strings where
-     * required" was a compile-diagnostic snapshot fossilized as a requirement); (2) one cached LLM pass
-     * for the rest. Abstain (no answer) stamps nothing — absent binding means SPEC, so the
-     * gate never fails open into advisory when the model is down.
-     */
-    private Map<String, String> criteriaBinding(GoalEntity g, List<String> declared) {
-        if (goalPlannerConfig == null) return null;
-        boolean gateOwned = com.walpro.autobuilder.run.build.BlockerTypes.isBuildFix(g)
-                // The criteria gate's item carries seed requirements verbatim; stamping them
-                // AUTHORED demoted the specification's own words to advisory.
-                && !com.walpro.autobuilder.run.build.BlockerTypes.isFromCriteriaGate(g);
-        Map<String, String> binding = new HashMap<>();
-        if (gateOwned) {
-            for (int i = 1; i <= declared.size(); i++) binding.put(String.valueOf(i), "AUTHORED");
-        } else {
-            if (criteriaGroundingService == null) return null;
-            GoalEntity root = rootGoalEntity();
-            if (root == null || specification() == null || specification().isBlank()) return null;
-            Map<Integer, Boolean> grounded = criteriaGroundingService.classifyGrounded(
-                    specification(), declared);
-            if (grounded.isEmpty()) return null; // no answer — keep the SPEC default
-            for (Map.Entry<Integer, Boolean> e : grounded.entrySet()) {
-                binding.put(String.valueOf(e.getKey()), e.getValue() ? "SPEC" : "AUTHORED");
-            }
-        }
-        long authored = binding.values().stream().filter("AUTHORED"::equals).count();
-        if (authored > 0) {
-            log.info("criteria-grounding: goal [{}] — {} of {} criterion(s) stamped AUTHORED (advisory; cannot block closure or burn budget)",
-                    g.getId(), authored, declared.size());
-        }
-        return binding;
-    }
 
     /**
      * Reads the per-criterion binding stamp. A criterion with no entry is SPEC — the
@@ -1898,8 +1354,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (rationale == null || rationale.isBlank()) return;
         GoalEntity g = tree.goals.get(goalId);
         if (g == null) return;
-        redefine(List.of(GoalCommands.Redefinition.of(g).planning(planning -> planning.withRationale(rationale))));
-        persist();
+        commands.redefine(List.of(GoalCommands.Redefinition.of(g).planning(planning -> planning.withRationale(rationale))));
+        commands.persist();
         try {
             goalGraphService.save(g);
         } catch (HttpServerErrorException e) {
@@ -1915,75 +1371,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return goal == null ? null : goal.getPlanning().rationale();
     }
 
-    public List<String> sanitizeProposedSubGoals(List<String> raw) {
-        if (raw == null || raw.isEmpty()) return List.of();
 
-        Set<String> seen = new LinkedHashSet<>();
-        List<String> out = new ArrayList<>();
 
-        for (String s : raw) {
-            String cleaned = normalizeGoalText(s);
-            if (cleaned == null) continue;
-
-            // local (within-batch) exact de-dup
-            if (!seen.add(cleaned)) continue;
-
-            out.add(cleaned);
-            if (out.size() >= DEFAULT_MAX_NEW_SUBGOALS) break;
-        }
-
-        return out;
-    }
-
-    private String normalizeGoalText(String s) {
-        if (s == null) return null;
-
-        String cleaned = s
-                .replace('\u00A0', ' ')
-                .replaceAll("\\s+", " ")
-                .trim();
-
-        if (cleaned.isBlank()) return null;
-        if (cleaned.length() < DEFAULT_MIN_CHARS) return null;
-
-        String lc = cleaned.toLowerCase(Locale.ROOT);
-
-        // Drop obvious junk/meta
-        if (lc.startsWith("as an ai")) return null;
-        if (lc.equals("fix") || lc.equals("improve") || lc.equals("refactor")) return null;
-
-        return cleaned;
-    }
-
-    /**
-     * Batch helper: adds all sanitized subgoals under parentId.
-     * The first accepted entry can become current if setFirstAsCurrent is true.
-     */
-    public List<String> addSubGoalsBatch(
-            List<String> rawDescriptions,
-            String parentId,
-            boolean setFirstAsCurrent,
-            String role,
-            GoalKind kind
-    ) {
-        List<String> sanitized = sanitizeProposedSubGoals(rawDescriptions);
-        if (sanitized.isEmpty()) return List.of();
-
-        List<String> createdIds = new ArrayList<>();
-        boolean first = true;
-
-        for (String desc : sanitized) {
-            String id = "goal-" + java.util.UUID.randomUUID();
-            boolean setAsCurrent = setFirstAsCurrent && first;
-
-            addSubGoal(id, desc, setAsCurrent, parentId, role, kind);
-
-            createdIds.add(id);
-            first = false;
-        }
-
-        return createdIds;
-    }
 
     /**
      * Guard-friendly scope switch:
@@ -2020,77 +1409,22 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         current.point(subGoalId);
 
         // ensure lineage context exists for this scope
-        ensureAttemptIdsFor(subGoalId);
+        commands.ensureAttemptIdsFor(subGoalId);
 
         // graph-primary pointer update
-        persistPointersToGraph();
+        commands.persistPointersToGraph();
 
         // JSON snapshot (derived)
-        persist();
+        commands.persist();
 
         log.info("Activated subgoal: {} (reason={})", subGoalId, reason);
         return true;
     }
 
-    void persist() {
-        emitStatusTransitions();
-        try {
-            tree.write();
-        } catch (IOException e) {
-            log.error("Failed to persist goal stack", e);
-        }
-        publishTreePersisted();
-    }
 
-    /** T5-BO: best-effort -- a view that cannot be told must never fail the write it would be told about. */
-    private void publishTreePersisted() {
-        if (applicationEventPublisher == null) return;
-        try {
-            applicationEventPublisher.publishEvent(new GoalTreePersistedEvent(currentCycleContext));
-        } catch (RuntimeException e) {
-            log.debug("T5-BO: goal tree change not relayed to the live view: {}", e.getMessage());
-        }
-    }
 
-    /**
-     * T5-I: goal_status_changed has ONE home — the persist() durability chokepoint. Every status
-     * write (transitionGoal, cascade setStatus, entity markCompleted/markGivenUp, T2-DR
-     * promotion, reactivation) becomes durable through persist(), so diffing a shadow map here
-     * observes them all without instrumenting each mutation site. First sighting of an id seeds
-     * silently: goal creation is planning_run's story, and startup load/sync must not replay a
-     * prior run's history as fresh transitions. Seeding happens even while the logger is unwired
-     * so a late-autowired logger cannot replay the backlog either.
-     */
-    private void emitStatusTransitions() {
-        String cycleId = currentCycleContext != null ? currentCycleContext.cycleName() : null;
-        for (GoalEntity g : tree.goals.values()) {
-            GoalStatus prev = lastObservedStatus.put(g.getId(), g.getStatus());
-            if (behaviourLogger != null && prev != null && prev != g.getStatus()) {
-                behaviourLogger.goalStatusChanged(cycleId, g.getId(),
-                        prev.name(), g.getStatus().name(), g.getResolution());
-            }
-            appendGoalTransition(cycleId, g, prev);
-        }
-        lastObservedStatus.keySet().retainAll(tree.goals.keySet());
-        // T4-EC: a run made from a merge session reports its goal tree into it, as it happens.
-        if (mergeSessionMirror != null) mergeSessionMirror.observe(List.copyOf(tree.goals.values()), tree.rootId);
-    }
 
-    /** T4-EC slice 4: optional -- inert unless the target records a merge session. */
-    @Setter
-    @Autowired(required = false)
-    private GoalTreeObserver mergeSessionMirror;
 
-    /**
-     * T4-DQ blocker 1: the same chokepoint now also APPENDS the change to the goal-transition log,
-     * which is what makes goal state rewindable — it used to be overwritten in place, and an
-     * overwritten value has nothing to return to. The behaviour event above answers "what changed
-     * during this run" and seeds a first sighting silently; the log's own seeding rule is
-     * {@link GoalTransitionLog#observe}. A rewind writes its own events, so nothing is observed while it runs.
-     */
-    private void appendGoalTransition(String cycleId, GoalEntity g, GoalStatus prev) {
-        if (goalTransitionLog != null && !rewindInProgress) goalTransitionLog.observe(g, prev, cycleId);
-    }
 
 
 
@@ -2136,252 +1470,26 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             stuckLayer.report(com.walpro.autobuilder.run.StuckObservation.Source.CLOSURE_REFUSAL,
                     "closing '" + what + "' was refused: " + why, criteria == null ? List.of() : criteria);
         }
-        if (behaviourLogger == null) return;
-        behaviourLogger.closureRefused(
-                currentCycleContext != null ? currentCycleContext.cycleName() : null,
+        if (commands.behaviourLogger == null) return;
+        commands.behaviourLogger.closureRefused(
+                tree.cycleContext != null ? tree.cycleContext.cycleName() : null,
                 gate, goalId, reason, criteria == null ? List.of() : criteria);
     }
 
-    private void bankAllCriteriaTrueIfDefined(String goalId) {
-        GoalEntity g = tree.goals.get(goalId);
-        if (g == null) return;
-        int count = declaredCriteria(g).size();
-        if (count > 0) saveCriteriaPassStatus(goalId, CriteriaLedger.allMet(count));
-    }
 
-    /**
-     * Sets status SUBSUMED directly (skipping the GIVEN_UP transition + cascade in
-     * {@link #markGoalGivenUp}) so the T2-DR closure rule and abandoned-goal query treat the
-     * goal as intentionally retired rather than failed work. Advances {@code currentSubGoalId}
-     * when the retired goal was current. Persists to Neo4j and JSON.
-     */
-    GoalProgressApplicationResult transitionToSubsumed(GoalEntity g, String resolution,
-                                                                SubsumptionReason subsumptionReason) {
-        return transitionToSubsumed(g, resolution, subsumptionReason, GoalDisposition.SUBSUMED, List.of());
-    }
 
-    GoalProgressApplicationResult transitionToSubsumed(GoalEntity g, String resolution,
-                                                                SubsumptionReason subsumptionReason,
-                                                                GoalDisposition kind, List<String> followUp) {
-        String goalId = g.getId();
-        String beforeCurrentSubGoalId = current.id();
-        GoalStatus rootBefore = (tree.rootId != null && tree.goals.get(tree.rootId) != null)
-                ? tree.goals.get(tree.rootId).getStatus()
-                : null;
 
-        recordGoalDisposition(g, kind, followUp, resolution);
-        if (subsumptionReason != null) {
-            redefine(List.of(GoalCommands.Redefinition.of(g)
-                    .planning(planning -> planning.withSubsumptionReason(subsumptionReason.name()))));
-        }
-        persist();
-        goalGraphService.save(g);
-        log.info("transitionGoal: goalId={} -> SUBSUMED (reason={}, resolution='{}')",
-                goalId, subsumptionReason, resolution);
 
-        if (goalId.equals(current.id())) {
-            String next = current.moveOnFrom(goalId, selection());
-            if (next != null) ensureAttemptIdsFor(next);
-            persistPointersToGraph();
-        }
 
-        GoalStatus rootAfter = (tree.rootId != null && tree.goals.get(tree.rootId) != null)
-                ? tree.goals.get(tree.rootId).getStatus()
-                : null;
-        boolean rootAutoCompleted = (rootBefore == GoalStatus.ACTIVE && rootAfter == GoalStatus.COMPLETED);
-        boolean advanced = kind == GoalDisposition.GRADUATED && !Objects.equals(beforeCurrentSubGoalId, current.id());
-        return new GoalProgressApplicationResult(goalId, advanced,
-                beforeCurrentSubGoalId, current.id(), rootAutoCompleted);
-    }
 
-    /**
-     * @deprecated External callers must use
-     * {@link GoalProgression#transitionGoal(String, GoalStatus, String)} with {@link GoalStatus#COMPLETED} so
-     * criteria banking is paired with the status flip. Kept package-private as a cascade /
-     * promotion adapter for internal use.
-     */
-    @Deprecated
-    MarkCompletedResult markGoalCompleted(String id) {
-        return markGoalCompleted(id, null);
-    }
 
-    /** @deprecated see {@link #markGoalCompleted(String)}. */
-    @Deprecated
-    MarkCompletedResult markGoalCompleted(String id, String resolution) {
-        // T1-DD: refuse to mark a node COMPLETED while any direct descendant is ACTIVE.
-        // Otherwise children become unreachable — getRemainingGoals filters them out via the
-        // now-COMPLETED parent and firstActiveLeaf cannot re-enter through a terminal
-        // ancestor — so the dead branch silently drops out of the active backlog and the
-        // first-wave completion ratio drifts off the actual tree state.
-        // T1-ET Part B: returns a structured {@link MarkCompletedResult} so callers
-        // (promoteCurrentSubGoal, applyGoalProgress) can distinguish a real flip from a
-        // T1-DD refusal — previously the refusal was a silent side-effect on
-        // {@code currentSubGoalId} that callers clobbered immediately after.
-        GoalEntity g = tree.goals.get(id);
-        if (g == null) {
-            return new MarkCompletedResult.UnknownGoal(id);
-        }
-        long activeChildren = getSubGoals(id).stream()
-                .filter(c -> c.getStatus() == GoalStatus.ACTIVE)
-                .count();
-        if (activeChildren > 0) {
-            String activeLeaf = selection().firstActiveLeaf(id);
-            log.warn("T1-DD: refusing to mark [{}] COMPLETED — {} active descendants. Re-pointing currentSubGoalId to next active leaf {}.",
-                    id, activeChildren, activeLeaf);
-            if (behaviourLogger != null) {
-                String cycleId = currentCycleContext != null ? currentCycleContext.cycleName() : "unknown";
-                behaviourLogger.guardViolated(cycleId, "T1-DD",
-                        "refused COMPLETED on goalId=" + id + " with " + activeChildren + " active descendants; repointing to " + activeLeaf);
-            }
-            if (activeLeaf != null && !activeLeaf.equals(current.id())) {
-                current.point(activeLeaf);
-                ensureAttemptIdsFor(activeLeaf);
-                persistPointersToGraph();
-            }
-            return new MarkCompletedResult.RefusedActiveDescendants(id, activeLeaf, activeChildren);
-        }
-        // T4-CU: the last point before the flip, and the one both completion paths reach —
-        // transitionGoal(COMPLETED) arrives via applyGoalProgress, promoteCurrentSubGoal calls
-        // here directly. A claim the running artifact contradicts must not become a banked fact:
-        // run 2026-07-30_21-25-43 closed a validation subgoal whose criteria said POST /books
-        // answers 400 while the endpoint answered 201, and the banked tick then starved the
-        // parent that had correctly diagnosed the same defect.
-        //
-        // The verifier only ever refutes — silence means "not checked" as often as "holds" — so
-        // this can turn a false COMPLETED into an honest still-ACTIVE and can never block a
-        // closure on absence of evidence.
-        Optional<ClaimRefutation> refuted = closureClaims.refuteClosureClaim(id);
-        if (refuted.isPresent()) {
-            closureClaims.recordRefutedClosure(id, refuted.get());
-            return new MarkCompletedResult.RefusedClaimRefuted(id, refuted.get());
-        }
 
-        var refusal = completeJournalGoal(g, resolution);
-        if (refusal.isPresent()) {
-            log.info("Goal {} awaits kernel fulfillment: {}", id, refusal.get());
-            return new MarkCompletedResult.RefusedByKernel(id, refusal.get());
-        }
-        bankAllCriteriaTrueIfDefined(id);
-        commands.applyCommittedStatus(g);
-        persist();
-        if (resolution != null) {
-            goalGraphService.markCompleted(id, resolution);
-        } else {
-            goalGraphService.markCompleted(id);
-        }
-        return new MarkCompletedResult.Completed(id);
-    }
 
-    /**
-     * Rewords a goal (the operator's edit in the goal explorer); the journal admits the new wording at once.
-     *
-     * @return false when there is no such goal
-     */
-    public synchronized boolean updateDescription(String goalId, String description) {
-        GoalEntity g = tree.goals.get(goalId);
-        if (g == null) return false;
-        redefine(List.of(GoalCommands.Redefinition.of(g).wording(description)));
-        persist();
-        saveGoalMetadata(g);
-        return true;
-    }
 
-    /** Admits definition changes and applies them; a goal whose status the journal changed (a reopen) is saved. */
-    void redefine(List<GoalCommands.Redefinition> changes) {
-        saveStatusChanges(commands.redefine(changes.stream().map(this::withRequiredness).toList()));
-    }
 
-    /**
-     * T4-MD D2: a definition change carries the subgoal's requiredness as the specification decides it
-     * ({@link ClosureEvaluator#requiredness}). It may tighten at any time (a gate stamp arriving after the criteria);
-     * it relaxes only with new criteria on a goal nobody has worked on yet -- never because work failed
-     * ([[feedback-decide-requiredness-before-the-outcome]]). A goal derived from another carries that goal's criteria
-     * stamps, not its requiredness: it is required when one of its own criteria is stated.
-     */
-    private GoalCommands.Redefinition withRequiredness(GoalCommands.Redefinition change) {
-        GoalEntity g = change.goal();
-        if (g.getType() != GoalType.SUBGOAL) return change;
-        GoalView proposed = change.proposed();
-        SubgoalOrigin decided = ClosureEvaluator.requiredness(proposed, traceability(proposed));
-        // A goal recorded without an origin is required, as the journal maps it.
-        boolean requiredNow = g.getOrigin() != SubgoalOrigin.EXTRA;
-        if (requiredNow && (change.criteria() == null || !beforeAnyWork(g))) decided = SubgoalOrigin.REQUIRED;
-        if (decided != g.getOrigin()) {
-            log.info("T4-MD D2: subgoal [{}] is {} ({})", g.getId(), decided, g.getDescription());
-        }
-        return change.origin(decided);
-    }
 
-    /** T4-BT's reading of the specification for one goal, or UNKNOWN without one. */
-    private SpecTraceability.Binding traceability(GoalView goal) {
-        return specTraceability == null ? SpecTraceability.Binding.UNKNOWN : specTraceability.classify(specification(), goal);
-    }
 
-    /** Nothing recorded of work on the goal yet: still ACTIVE, no merge, no stagnation, no banked result, never reopened. */
-    private boolean beforeAnyWork(GoalEntity g) {
-        if (g.getStatus() != GoalStatus.ACTIVE) return false;
-        for (String key : List.of(GoalWorkingState.MERGES, GoalWorkingState.STAGNATING_CYCLES, GoalWorkingState.POSTPONED_GIVE_UPS,
-                GoalWorkingState.CLOSURE_EDGE_REOPENS, GoalWorkingState.REACTIVATIONS, GoalWorkingState.SUITE_MOVED_REOPENS)) {
-            if (getGoalMetadataInt(g, key) > 0) return false;
-        }
-        return getCriteriaPassStatus(g).isEmpty();
-    }
 
-    private void saveStatusChanges(List<GoalEntity> changed) {
-        for (GoalEntity goal : changed) goalGraphService.save(goal);
-    }
-
-    /**
-     * Publishes the planner's goal definitions to the journal, so the kernel decides on the current plan.
-     * A changed definition of a fulfilled goal reopens it there; {@link #recoverJournalGoals()} brings that back.
-     */
-    public synchronized void publishGoalDefinitions() throws IOException {
-        journalGoals.define(tree.goals.values());
-    }
-
-    private Optional<String> completeJournalGoal(GoalEntity goal, String resolution) {
-        // T1-HN: an item raised from an observation and declaring no criteria is judged on its objective -- the defect
-        // it was raised for, which a reading of the files cannot confirm. When its closure re-check has just seen the
-        // application serve cleanly, that observation is the evidence (run 2026-12-07_22-58-07: a fixed 404 item
-        // stayed open after a clean boot because the model could not confirm the defect's wording).
-        var servedOn = closureClaims.consumeServedCleanly(goal.getId());
-        // T4-MG: the clean look is evidence only for the inputs it was made on; on any other it is like an abstained
-        // look, and the ordinary check below decides.
-        if (servedOn.isPresent() && declaredCriteria(goal).isEmpty() && publishedOn(servedOn.get())) {
-            try {
-                publishGoalDefinitions();
-                return journalGoals.close(goal.getId(), resolution,
-                        "Observed: the application served every endpoint the specification names", servedOn.get(),
-                        (criteria, files) -> true);
-            } catch (IOException | RuntimeException e) {
-                return Optional.of(e.toString());
-            }
-        }
-        if (criteriaVerificationService == null) return Optional.of("Published-tree criteria verifier is unavailable");
-        try {
-            publishGoalDefinitions();
-            return journalGoals.close(goal.getId(), resolution, (criteria, files) -> {
-                var result = criteriaVerificationService.verifySecondOpinion(goal.getDescription(), criteria, files);
-                return result.answered() && result.unconfirmed().isEmpty() && result.outsideTree().isEmpty();
-            });
-        } catch (IOException | RuntimeException e) {
-            return Optional.of(e.toString());
-        }
-    }
-
-    private boolean publishedOn(Map<String, String> inputs) {
-        try {
-            return journalGoals.arePublishedInputs(inputs);
-        } catch (IOException | RuntimeException e) {
-            log.debug("T4-MG: published inputs unreadable: {}", e.toString());
-            return false;
-        }
-    }
-
-    /** Submits a disposition to the journal and mirrors the committed status onto the goal. */
-    void recordGoalDisposition(GoalEntity goal, GoalDisposition kind, List<String> followUp, String rationale) {
-        commands.dispose(goal, kind, followUp, rationale);
-    }
 
     private final Set<String> pendingGoalGraphProjections = new HashSet<>();
 
@@ -2434,11 +1542,11 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (current.id() == null ? restoredActiveWork : !selection().isActive(current.id())) {
             String to = getRootGoal().getStatus() == GoalStatus.ACTIVE ? current.toFirstActiveLeaf(selection()) : null;
             if (to == null) current.point(null);
-            if (to != null) ensureAttemptIdsFor(to);
-            persistPointersToGraph();
+            if (to != null) commands.ensureAttemptIdsFor(to);
+            commands.persistPointersToGraph();
             changed = true;
         }
-        if (changed) persist();
+        if (changed) commands.persist();
         pendingGoalGraphProjections.clear();
     }
 
@@ -2453,176 +1561,12 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return true;
     }
 
-    /**
-     * Reverses a terminal ({@code COMPLETED} or {@code GIVEN_UP}) goal back to {@code ACTIVE}.
-     * Clears the completed/givenUp timestamps and the resolution so downstream logic no longer
-     * treats the goal as terminal. Cascades up to any terminal ancestors (including the root)
-     * so the reactivated node is actually reachable by the loop — a subgoal under a GIVEN_UP
-     * parent would otherwise still be effectively dead.
-     *
-     * <p>No-op when the goal is already ACTIVE. Returns the ordered list of goal ids that were
-     * flipped (target first, then ancestors in parent-walk order) — useful for the UI and for
-     * tests. Writes each affected goal to Neo4j and re-persists the JSON snapshot.
-     */
-    public List<String> reactivateGoal(String id) {
-        GoalEntity g = tree.goals.get(id);
-        if (g == null) {
-            log.warn("reactivateGoal: unknown goalId={}", id);
-            return List.of();
-        }
-
-        List<String> flipped = GoalRetirement.reopenedByReactivating(id, tree.goals);
-        for (String reopenedId : flipped) {
-            GoalEntity cursor = tree.goals.get(reopenedId);
-            recordGoalDisposition(cursor, GoalDisposition.REOPENED, List.of(), "Goal reactivated");
-            clearCriteriaBankAfterRefutation(cursor.getId());
-            try {
-                goalGraphService.save(cursor);
-            } catch (HttpServerErrorException e) {
-                log.debug("Neo4j reactivate save failed for {} (ignoring): {}", cursor.getId(), e.getMessage());
-            }
-        }
-
-        if (!flipped.isEmpty()) {
-            persist();
-            log.info("reactivateGoal: flipped {} goal(s) back to ACTIVE (target={}, cascade={})",
-                    flipped.size(), id, flipped);
-        } else {
-            log.info("reactivateGoal: goalId={} already ACTIVE — nothing to flip", id);
-        }
-        return flipped;
-    }
-
-    /**
-     * @deprecated External callers must use
-     * {@link GoalProgression#transitionGoal(String, GoalStatus, String)} — pass
-     * {@link GoalStatus#GIVEN_UP} when criteria are genuinely unmet, or
-     * {@link GoalStatus#SUBSUMED} when retiring the goal because replacement work covers it.
-     * Kept package-private as a cascade adapter.
-     */
-    @Deprecated
-    void markGoalGivenUp(String id) {
-        markGoalGivenUp(id, null);
-    }
-
-    /** @deprecated see {@link #markGoalGivenUp(String)}. */
-    @Deprecated
-    void markGoalGivenUp(String id, String resolution) {
-        GoalEntity g = tree.goals.get(id);
-        if (g == null) return;
-        recordGoalDisposition(g, GoalDisposition.ABANDONED, List.of(), resolution);
-        persist();
-
-        if (g != null) {
-            // T6-T: what the operator's suite said of the tree this was given up on -- the root give-up
-            // asks whether the tree has moved past it since.
-            if (g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.GIVEN_UP && suiteMeasure != null) {
-                com.walpro.autobuilder.run.build.TreeTestMeasure atGiveUp = suiteMeasure.ofTree();
-                if (atGiveUp != null) {
-                    g.getMetadata().put(GoalWorkingState.SUITE_AT_GIVE_UP_COMPILES, atGiveUp.testsCompile());
-                    g.getMetadata().put(GoalWorkingState.SUITE_AT_GIVE_UP_FAILING, atGiveUp.failing());
-                }
-            }
-            goalGraphService.save(g); // properties-only update of status + resolution
-            // T1-CA + T1-EJ: cascade GIVEN_UP to direct ACTIVE children, but skip merge-bearing
-            // descendants — children with mergeCount > 0 and no postponed give-ups
-            // carry real merged work and must not be silently wiped. They may still exhaust
-            // naturally via the per-parent exhaustion path. Mirrors the isMergeBearingProtected
-            // criterion at line ~374.
-            for (GoalEntity child : subGoalEntities(id)) {
-                if (child.getStatus() != GoalStatus.ACTIVE) continue;
-                if (GoalRetirement.keepsMergedWork(child.getMergeCount(),
-                        getGoalMetadataInt(child, GoalWorkingState.POSTPONED_GIVE_UPS))) {
-                    // T1-EK: reparent merge-bearing protected children so the loop can still reach them.
-                    String adopted = adoptStrandedChild(child, id, resolution);
-                    log.info("markGoalGivenUp cascade: goalId={} PROTECTED (mergeCount={}, parent={}) — adopted to ancestorId={}",
-                            child.getId(), child.getMergeCount(), id, adopted);
-                    continue;
-                }
-                log.info("markGoalGivenUp cascade: goalId={} marked GIVEN_UP (parent={})", child.getId(), id);
-                markGoalGivenUp(child.getId(), "cascade from parent: " + (resolution != null ? resolution : "given up"));
-            }
-        }
-    }
-
-    /**
-     * T1-EK: when the cascade in {@link #markGoalGivenUp} would strand a merge-bearing
-     * child under a GIVEN_UP parent, reparent the child to its closest ACTIVE ancestor
-     * (root if none). Records adoption lineage on the child's metadata so the transition
-     * is auditable and the {@link NextGoalSelection#isStaleOrphan} guard recognises the child as belonging
-     * to the current planning run.
-     *
-     * <p>Returns the id of the new parent the child was adopted to.
-     */
-    private String adoptStrandedChild(GoalEntity child, String givenUpParentId, String givenUpResolution) {
-        // T4-AJ Part A: prefer a semantically compatible ACTIVE goal anywhere in the tree over
-        // the purely structural nearest-ACTIVE-ancestor choice. Candidates exclude descendants
-        // of the dying parent (would re-strand the child) and the root. Best-effort: reviewer
-        // unavailable / no confident match → fall through to the T1-EK ancestor logic.
-        String semanticParentId = findSemanticAdoptiveParent(child, givenUpParentId);
-
-        String targetParentId = GoalRetirement.adoptiveParent(semanticParentId, tree.goals.get(givenUpParentId), tree.goals,
-                tree.rootId);
-
-        String originalParentId = child.getParentId();
-        // T4-MJ: the journal is the source of a goal's parent; admitted first, or the next recovery moves it back.
-        redefine(List.of(GoalCommands.Redefinition.of(child).parent(targetParentId)));
-
-        Map<String, Object> meta = new HashMap<>();
-        meta.put("adoptedFromParentId", originalParentId);
-        meta.put("adoptionReason", "parent given up: " + (givenUpResolution != null ? givenUpResolution : "given up"));
-        // T4-AJ: record how the parent was chosen — semantic (reviewer match) vs structural
-        // (nearest ACTIVE ancestor / root fallback).
-        meta.put("adoptionSource", semanticParentId != null ? "semantic-reviewer" : "structural-ancestor");
-        if (currentCycleContext != null && currentCycleContext.cycleName() != null) {
-            meta.put("adoptionCycleId", currentCycleContext.cycleName());
-        }
-        meta.put("adoptionPlanningRunId", tree.planningRunId);
-        // Re-stamp planningRunId so isStaleOrphan no longer flags the adopted child.
-        meta.put(GoalWorkingState.PLANNING_RUN, tree.planningRunId);
-        commands.putWorkingState(child, meta);
-
-        try {
-            goalGraphService.save(child);
-            goalGraphService.setParent(child.getId(), targetParentId);
-        } catch (HttpServerErrorException e) {
-            log.debug("Neo4j adoption save failed for {} (ignoring): {}", child.getId(), e.getMessage());
-        }
-        persist();
-        return targetParentId;
-    }
-
-    /**
-     * T4-AJ Part A: consults the shared equivalence reviewer for an ACTIVE goal the orphan's
-     * work logically belongs with. Candidates: ACTIVE subgoals that are not the root, not the
-     * orphan itself, and not descendants of the dying parent (avoid cycles / re-stranding).
-     * Returns the chosen parent id, or {@code null} when the reviewer is unwired, finds no
-     * confident match, or the candidate set is empty.
-     */
-    private String findSemanticAdoptiveParent(GoalEntity child, String givenUpParentId) {
-        if (goalAdoptionService == null) return null;
-        List<GoalEntity> candidates = tree.goals.values().stream()
-                .filter(g -> g.getStatus() == GoalStatus.ACTIVE)
-                .filter(g -> g.getType() == GoalType.SUBGOAL)
-                .filter(g -> !g.getId().equals(child.getId()))
-                .filter(g -> !g.getId().equals(givenUpParentId))
-                .filter(g -> !isDescendantOf(g, givenUpParentId))
-                .filter(g -> !isDescendantOf(g, child.getId()))
-                .toList();
-        if (candidates.isEmpty()) return null;
-        return goalAdoptionService.findAdoptiveParent(child, candidates)
-                .map(GoalEntity::getId)
-                .orElse(null);
-    }
 
 
-    void markGoalStatus(String id, Function<GoalEntity, Void> action) {
-        GoalEntity g = tree.goals.get(id);
-        if (g != null) {
-            action.apply(g);
-            persist();
-        }
-    }
+
+
+
+
 
     public List<GoalView> getAllGoals() {
         return List.copyOf(tree.goals.values());
@@ -2668,7 +1612,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 log.error("Failed to migrate goal: {}", g.getId(), e);
             }
         }
-        persistPointersToGraph();
+        commands.persistPointersToGraph();
         log.info("Migration completed. {} goals written to graph database.", migrated);
     }
 
@@ -2715,7 +1659,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         int restored = 0;
         int removed = 0;
         java.util.List<String> toRemoveIds = new java.util.ArrayList<>();
-        rewindInProgress = true;
+        commands.rewindInProgress = true;
         try {
             java.util.List<String> toRemove = new java.util.ArrayList<>();
             for (String id : tree.goals.keySet()) {
@@ -2724,8 +1668,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             toRemoveIds.addAll(toRemove);
             for (String id : toRemove) {
                 GoalEntity g = tree.goals.remove(id);
-                if (g != null && goalTransitionLog != null) {
-                    goalTransitionLog.append(id, g.getStatus() != null ? g.getStatus().name() : null,
+                if (g != null && commands.goalTransitionLog != null) {
+                    commands.goalTransitionLog.append(id, g.getStatus() != null ? g.getStatus().name() : null,
                             g.getStatus() != null ? g.getStatus().name() : GoalStatus.ACTIVE.name(),
                             GoalTransition.Kind.REMOVED, currentCycleName(), "rewound out — planned after the cut point");
                 }
@@ -2786,8 +1730,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                     GoalStatus before = g.getStatus();
                     if (before == entry.getValue()) continue;
                     GoalEntityMapping.applyRewoundStatus(g, entry.getValue());
-                    if (goalTransitionLog != null) {
-                        goalTransitionLog.append(g.getId(), before != null ? before.name() : null,
+                    if (commands.goalTransitionLog != null) {
+                        commands.goalTransitionLog.append(g.getId(), before != null ? before.name() : null,
                                 entry.getValue().name(), GoalTransition.Kind.REWOUND,
                                 currentCycleName(), "rewound to the checkpoint's fold");
                     }
@@ -2819,13 +1763,13 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             if (selection().isActive(restoredSubGoalId)) current.point(restoredSubGoalId);
             else current.toFirstActiveLeaf(selection());
         } finally {
-            rewindInProgress = false;
+            commands.rewindInProgress = false;
         }
 
-        lastObservedStatus.clear();
-        for (GoalEntity g : tree.goals.values()) lastObservedStatus.put(g.getId(), g.getStatus());
-        persistPointersToGraph();
-        persist();
+        commands.lastObservedStatus.clear();
+        for (GoalEntity g : tree.goals.values()) commands.lastObservedStatus.put(g.getId(), g.getStatus());
+        commands.persistPointersToGraph();
+        commands.persist();
         log.info("T4-DQ: goal state rewound — {} statuses restored, {} goals rewound out, currentSubGoalId={}",
                 restored, removed, current.id());
         return new RewindResult(restored, removed, current.id(), new java.util.HashSet<>(toRemoveIds));
@@ -2849,8 +1793,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         GoalEntity wanted = restoredSubGoalId == null ? null : tree.goals.get(restoredSubGoalId);
         if (wanted != null && wanted.getStatus() == GoalStatus.ACTIVE && !restoredSubGoalId.equals(current.id())) {
             current.point(restoredSubGoalId);
-            persistPointersToGraph();
-            persist();
+            commands.persistPointersToGraph();
+            commands.persist();
         }
         log.info("T4-KO: {} goal(s) restored in the journal to their status at revision {}", journalChanged, journalRevision);
         return new RewindResult(planner.statusesRestored(), planner.goalsRewoundOut(), current.id(),
@@ -2870,7 +1814,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     }
 
     private String currentCycleName() {
-        return currentCycleContext != null ? currentCycleContext.cycleName() : null;
+        return tree.cycleContext != null ? tree.cycleContext.cycleName() : null;
     }
 
     /** A project whose GoalStack is gone: its goals as the graph recorded them, written to a new GoalStack. */
@@ -2916,11 +1860,11 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             }
 
             // Persist authoritative pointers back (normalizes state)
-            persistPointersToGraph();
+            commands.persistPointersToGraph();
 
             // Snapshot to JSON (derived)
             tree.stackFile().startOver();
-            persist();
+            commands.persist();
 
             log.info("T4-MJ: GoalStack was missing -- the goal tree was read from the graph and written back to it");
 
@@ -3055,7 +1999,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * the tree cannot be read (or reads empty).
      */
     public Map<String, String> outputNow() {
-        Map<String, String> atStart = currentCycleContext != null ? currentCycleContext.previousOutput() : null;
+        Map<String, String> atStart = tree.cycleContext != null ? tree.cycleContext.previousOutput() : null;
         try {
             Map<String, String> now = fileService.readFolderContentsResolved(fileService.resolveSecurePath("output"));
             return now == null || now.isEmpty() ? atStart : now;
@@ -3073,15 +2017,15 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         int savedRunId = this.tree.planningRunId;
         this.tree.planningRunId = 0;
         try {
-            return addSubGoalsBatch(descriptions, tree.rootId, true, "coverage-retro", null);
+            return commands.addSubGoalsBatch(descriptions, tree.rootId, true, "coverage-retro", null);
         } finally {
             this.tree.planningRunId = savedRunId;
         }
     }
 
     void requestReplanForCoverage() {
-        if (currentCycleContext != null) {
-            currentCycleContext = currentCycleContext.issueRequest(
+        if (tree.cycleContext != null) {
+            tree.cycleContext = tree.cycleContext.issueRequest(
                     com.walpro.autobuilder.run.ChannelRequest.of(
                             BasicSignals.REPLAN_REQUESTED, 1.0, "coverage-retro",
                             com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.2)));
@@ -3145,9 +2089,9 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             if (activeChildren > 0) {
                 log.warn("T1-DD: tree integrity violation goalId={} status=COMPLETED activeChildren={}",
                         g.getId(), activeChildren);
-                if (behaviourLogger != null) {
-                    String cycleId = currentCycleContext != null ? currentCycleContext.cycleName() : "unknown";
-                    behaviourLogger.guardViolated(cycleId, "T1-DD",
+                if (commands.behaviourLogger != null) {
+                    String cycleId = tree.cycleContext != null ? tree.cycleContext.cycleName() : "unknown";
+                    commands.behaviourLogger.guardViolated(cycleId, "T1-DD",
                             "tree integrity violation: goalId=" + g.getId() + " COMPLETED with " + activeChildren + " ACTIVE children");
                 }
                 violations++;
@@ -3200,13 +2144,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         }
 
         log.info("Pruned {} completed branches.", toPrune.size());
-        persist();
+        commands.persist();
     }
 
 
-    void persistPointersToGraph() {
-        if (tree.rootId == null || tree.rootId.isBlank()) return;
-        // currentSubGoalId may be null when exhausted; that's still valuable state.
-        goalGraphService.setState(tree.rootId, current.id());
-    }
 }

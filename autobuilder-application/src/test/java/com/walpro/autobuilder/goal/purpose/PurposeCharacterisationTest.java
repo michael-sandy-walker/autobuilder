@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal.purpose;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -51,7 +53,7 @@ class PurposeCharacterisationTest {
     void aSeedFileBootstrapReadsTheRootsText(Path seedFile) throws Exception {
         String raw = Files.readString(seedFile);
         GoalPlannerService planner = planner(project(seedFile));
-        planner.addInitialGoal("goal-1", raw.trim());
+        Commands.of(planner).addInitialGoal("goal-1", raw.trim());
 
         assertThat(planner.specification()).isEqualTo(planner.getRootGoal().getDescription());
         assertThat(planner.purpose().ledger().seed().addedBy()).isEqualTo("seed-file");
@@ -62,7 +64,7 @@ class PurposeCharacterisationTest {
     void anOperatorsGoalReadsTheTextAsGiven(Path seedFile) throws Exception {
         String raw = Files.readString(seedFile);
         GoalPlannerService planner = planner(project(seedFile));
-        planner.addInitialGoal("goal-1", raw, "operator");
+        Commands.of(planner).addInitialGoal("goal-1", raw, "operator");
 
         assertThat(planner.specification()).isEqualTo(raw).isEqualTo(planner.getRootGoal().getDescription());
     }
@@ -72,7 +74,7 @@ class PurposeCharacterisationTest {
     void aRestartKeepsTheSameSeedEntry_andAProjectWithoutTheFileGetsOneFromItsRoot(Path seedFile) throws Exception {
         Path dir = project(seedFile);
         GoalPlannerService first = planner(dir);
-        first.addInitialGoal("goal-1", Files.readString(seedFile).trim());
+        Commands.of(first).addInitialGoal("goal-1", Files.readString(seedFile).trim());
         InputEntry seed = first.purpose().ledger().seed();
 
         GoalPlannerService restarted = planner(dir);

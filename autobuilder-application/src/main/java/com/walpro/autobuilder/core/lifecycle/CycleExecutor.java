@@ -47,6 +47,7 @@ public class CycleExecutor implements CheckpointableState {
 
     private final ExecutionEngine executionEngine;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
 
     /** T4-CY: mid-run behavioural observation — optional so unit tests need no stub. */
@@ -533,7 +534,7 @@ public class CycleExecutor implements CheckpointableState {
         String subGoalId = ctx.currentSubGoalId();
         if (subGoalId == null) return;
         if (ctx.cumulativeCriteriaStatus() != null) {
-            goalPlannerService.saveCriteriaPassStatus(subGoalId, ctx.cumulativeCriteriaStatus());
+            goalCommands.saveCriteriaPassStatus(subGoalId, ctx.cumulativeCriteriaStatus());
         }
         if (ctx.criteriaConsecutiveFailCount() != null) {
             goalPlannerService.saveCriteriaFailStreak(subGoalId, ctx.criteriaConsecutiveFailCount());

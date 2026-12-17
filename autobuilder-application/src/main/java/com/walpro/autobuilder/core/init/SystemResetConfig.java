@@ -23,6 +23,7 @@ public class SystemResetConfig {
     private final AutobuilderConfigProperties config;
     private final FileService fileService;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService criteriaVerificationService;
     private final RunIdentityService runIdentityService;
 
@@ -121,7 +122,7 @@ public class SystemResetConfig {
         runIdentityService.renewLineage();
 
         String goalId = "goal-" + java.util.UUID.randomUUID();
-        goalPlannerService.resetInitialGoal(goalId, seedContent, "reset");
+        goalCommands.resetInitialGoal(goalId, seedContent, "reset");
         log.info("Goal stack reset with root goal: {}", seedContent);
     }
 

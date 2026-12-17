@@ -49,6 +49,7 @@ class PlannerAgentGoalReactivationTest {
 
     @Mock private PlannerHost plannerHost;
     @Mock private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalCommands goalCommands;
     @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
     @Mock private GoalSimilarityService similarityService;
     @Mock private SymbolGroundingService groundingService;
@@ -62,8 +63,8 @@ class PlannerAgentGoalReactivationTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
-        agent = new PlannerAgent(plannerHost, goalPlannerService, goalProgression,
-                new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService,
+        agent = new PlannerAgent(plannerHost, goalPlannerService, goalCommands, goalProgression,
+                new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, goalCommands, similarityService,
                         org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalKindClassifier.class)),
                 groundingService, abandonedGoalQueryService);
     }
@@ -81,7 +82,7 @@ class PlannerAgentGoalReactivationTest {
         CycleContextData updated = agent.execute(ctx);
 
         verify(goalPlannerService).countReproposal("g-loans", "cycle-1");
-        verify(goalPlannerService, never()).reactivateGoal(anyString());
+        verify(goalCommands, never()).reactivateGoal(anyString());
         assertThat(updated.skippedProposalMatches()).containsEntry(
                 "Implement loans endpoints", "g-loans");
     }
@@ -95,11 +96,11 @@ class PlannerAgentGoalReactivationTest {
         when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
         stubBlockingDedup("Implement loans endpoints", givenUpMatch);
         when(goalPlannerService.countReproposal(eq("g-loans"), eq("cycle-3"))).thenReturn(2);
-        when(goalPlannerService.reactivateGoal("g-loans")).thenReturn(List.of("g-loans"));
+        when(goalCommands.reactivateGoal("g-loans")).thenReturn(List.of("g-loans"));
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).reactivateGoal("g-loans");
+        verify(goalCommands).reactivateGoal("g-loans");
         verify(goalPlannerService).clearReproposals("g-loans");
         verify(goalPlannerService).incrementGoalMetadataInt("g-loans", com.walpro.autobuilder.goal.GoalWorkingState.REACTIVATIONS);
     }
@@ -116,7 +117,7 @@ class PlannerAgentGoalReactivationTest {
 
         CycleContextData updated = agent.execute(ctx);
 
-        verify(goalPlannerService, never()).reactivateGoal(anyString());
+        verify(goalCommands, never()).reactivateGoal(anyString());
         verify(goalPlannerService, never()).countReproposal(anyString(), anyString());
         verify(goalPlannerService).clearReproposals("g-loans");
     }
@@ -131,13 +132,13 @@ class PlannerAgentGoalReactivationTest {
         when(outcome.reactivateGoalIds()).thenReturn(List.of("g-explicit"));
 
         when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
-        when(goalPlannerService.sanitizeProposedSubGoals(anyList())).thenReturn(List.of());
-        when(goalPlannerService.reactivateGoal("g-explicit")).thenReturn(List.of("g-explicit"));
+        when(goalCommands.sanitizeProposedSubGoals(anyList())).thenReturn(List.of());
+        when(goalCommands.reactivateGoal("g-explicit")).thenReturn(List.of("g-explicit"));
         stubRefreshGoalState(null);
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).reactivateGoal("g-explicit");
+        verify(goalCommands).reactivateGoal("g-explicit");
         verify(goalPlannerService).clearReproposals("g-explicit");
         verify(goalPlannerService).incrementGoalMetadataInt("g-explicit", com.walpro.autobuilder.goal.GoalWorkingState.REACTIVATIONS);
     }
@@ -164,7 +165,7 @@ class PlannerAgentGoalReactivationTest {
     }
 
     private void stubBlockingDedup(String description, GoalEntity givenUpMatch) {
-        when(goalPlannerService.sanitizeProposedSubGoals(anyList()))
+        when(goalCommands.sanitizeProposedSubGoals(anyList()))
                 .thenReturn(List.of(description));
         when(similarityService.snapshotKnownDescriptions())
                 .thenReturn(List.of(givenUpMatch.getDescription()));

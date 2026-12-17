@@ -67,6 +67,10 @@ import static org.mockito.Mockito.when;
  */
 class MergeAgentDeletionMergePathTest {
 
+    /** T4-MD step 8: the goal writes, mocked as the planner is. */
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands =
+            org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalCommands.class);
+
     @TempDir Path tempDir;
 
     private static final String STORE_PATH = "src/main/java/com/example/library/domain/store/BookStore.java";
@@ -259,7 +263,7 @@ class MergeAgentDeletionMergePathTest {
             var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
             var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
                     mock(MergeActionRegistrar.class), goals, build,
-                    new BlockerSubgoalInjector(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
+                    new BlockerSubgoalInjector(goals, goalCommands, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                     probe, errors, fragmentation, classifier);
             journal.wire(agent);
 
@@ -295,7 +299,7 @@ class MergeAgentDeletionMergePathTest {
         var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
         var registrar = mock(MergeActionRegistrar.class);
         var agent = new MergeAgent(files, collector, processor, tracker, registrar, goals, build,
-                new BlockerSubgoalInjector(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
+                new BlockerSubgoalInjector(goals, goalCommands, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
         journal.wire(agent);
 
@@ -442,7 +446,7 @@ class MergeAgentDeletionMergePathTest {
         var errors = mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
         var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
                 mock(MergeActionRegistrar.class), goals, build,
-                new BlockerSubgoalInjector(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
+                new BlockerSubgoalInjector(goals, goalCommands, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
         journal.wire(agent);
         var context = CycleContextData.builder().cycleName("cycle-publish").outputPath("output").currentSubGoalId("goal-1").build();

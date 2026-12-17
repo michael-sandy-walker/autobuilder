@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.checkpoint;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -68,7 +70,7 @@ class RewindRoundTripPropertyTest {
         GoalGraphService graph = mock(GoalGraphService.class);
         planner = PlannerJournals.planner(fileService, graph, mock(GoalPlannerConfigProperties.class));
         log = new GoalTransitionLog(fileService, mapper);
-        planner.setGoalTransitionLog(log);
+        Commands.of(planner).setGoalTransitionLog(log);
         planner.setCurrentCycleContext(CycleContextData.builder().cycleName("cycle-1").build());
         captured = new CheckpointServiceTest.CountingHolder();
         leaky = new LeakyHolder();
@@ -201,7 +203,7 @@ class RewindRoundTripPropertyTest {
     }
 
     private void persist() {
-        ReflectionTestUtils.invokeMethod(planner, "persist");
+        ReflectionTestUtils.invokeMethod(com.walpro.autobuilder.testsupport.Commands.of(planner), "persist");
     }
 
     /** Writes {@code output/} and its per-cycle snapshot, the way the loop does every cycle. */

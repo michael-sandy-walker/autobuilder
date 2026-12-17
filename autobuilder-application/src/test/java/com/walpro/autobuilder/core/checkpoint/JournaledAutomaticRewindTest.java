@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.checkpoint;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.Progression;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -67,9 +69,9 @@ class JournaledAutomaticRewindTest {
         files.writeFile("cache/resolutions.json", "{}");
         planner = PlannerJournals.planner(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
         GoalTransitionLog log = new GoalTransitionLog(files, mapper);
-        planner.setGoalTransitionLog(log);
-        planner.resetInitialGoal("root", "Keep a balanced ledger");
-        planner.addSubGoal("parser", "Parse ledger entries", false, "root");
+        Commands.of(planner).setGoalTransitionLog(log);
+        Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
+        Commands.of(planner).addSubGoal("parser", "Parse ledger entries", false, "root");
         planner.setCurrentSubGoal("parser");
         kernel = PlannerJournals.kernelFor(files);
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
@@ -113,7 +115,7 @@ class JournaledAutomaticRewindTest {
                 Map.of("Ledger.txt", HashingUtils.hashSha256("balance 7"), "Export.txt", HashingUtils.hashSha256("csv")),
                 Map.of("Ledger.txt", "balance 7", "Export.txt", "csv"), Set.of()));
         Progression.of(planner).transitionGoal("parser", GoalStatus.GIVEN_UP, "stuck on the format");
-        planner.addSubGoal("export", "Export the ledger", false, "root");
+        Commands.of(planner).addSubGoal("export", "Export the ledger", false, "root");
         Progression.of(planner).transitionGoal("export", GoalStatus.GIVEN_UP, "no exporter");
         cycle("cycle-2", false);
         assertThat(publisher.committedRevision()).isGreaterThan(point);

@@ -36,6 +36,7 @@ import com.walpro.autobuilder.run.goal.GoalType;
 class GoalConsolidationServiceTest {
 
     @Mock private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalCommands goalCommands;
     @Mock private GoalAdoptionService goalAdoptionService;
     @Mock private GoalSimilarityService goalSimilarityService;
     @Mock private GoalProgression goalProgression;
@@ -44,7 +45,7 @@ class GoalConsolidationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new GoalConsolidationService(goalPlannerService, goalAdoptionService, goalSimilarityService, goalProgression);
+        service = new GoalConsolidationService(goalPlannerService, goalCommands, goalAdoptionService, goalSimilarityService, goalProgression);
         service.setStagnationStreakTrigger(3);
         service.setActiveLeafThreshold(10);
         service.setMaxReviewerCalls(5);
@@ -219,12 +220,12 @@ class GoalConsolidationServiceTest {
         verify(goalProgression).transitionGoal(eq("lose"), eq(GoalStatus.SUBSUMED),
                 anyString(), eq(SubsumptionReason.COVERED));
         // criteria carry: only the non-duplicate criterion is appended
-        verify(goalPlannerService).setAcceptanceCriteria(eq("keep"), eq(List.of(
+        verify(goalCommands).setAcceptanceCriteria(eq("keep"), eq(List.of(
                 "Service exposes a retrieval method",
                 "Missing entries produce a not-found response")));
         // mergeCount carry: 2 + 1
         assertThat(keptGoal.getMetadata().get(GoalWorkingState.MERGES)).isEqualTo(3);
-        verify(goalPlannerService).saveGoalMetadata(keptGoal);
+        verify(goalCommands).saveGoalMetadata(keptGoal);
         verify(behaviourLogger).goalConsolidation(anyString(), eq("keep"), eq("lose"),
                 eq(0.92), eq("active-duplicate"), eq(1));
     }
@@ -391,7 +392,7 @@ class GoalConsolidationServiceTest {
                 anyString(), eq(SubsumptionReason.COVERED));
         // The criterion must land on the COMPLETED goal: that is the evidence
         // reopenClosedButUnmetBlockers reads to reopen a completion its own bank contradicts.
-        verify(goalPlannerService).setAcceptanceCriteria(eq("done"),
+        verify(goalCommands).setAcceptanceCriteria(eq("done"),
                 argThat(cs -> cs.contains("Loan return marks the loan returned")));
         verify(behaviourLogger).goalConsolidation(anyString(), eq("done"), eq("gu"),
                 eq(0.88), eq("given-up-covered"), eq(1));

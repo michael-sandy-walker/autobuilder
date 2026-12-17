@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.lifecycle;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.walpro.autobuilder.analysis.heuristic.SubGoalFulfillmentHeuristic;
@@ -75,14 +77,14 @@ class CycleExecutorSignalLifetimeWiringTest {
         GoalPlannerService goalPlannerService = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         goalPlannerService.setCurrentCycleContext(CycleContextData.builder().build());
         goalPlannerService.init();
-        goalPlannerService.resetInitialGoal("root", "Root");
-        goalPlannerService.addSubGoal("g1", "Leaf", true, "root");
+        Commands.of(goalPlannerService).resetInitialGoal("root", "Root");
+        Commands.of(goalPlannerService).addSubGoal("g1", "Leaf", true, "root");
 
         MutationSnapshotService mutationSnapshotService = mock(MutationSnapshotService.class);
 
         cycleExecutor = new CycleExecutor(
                 adaptiveExecutionEngine,
-                goalPlannerService, com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService),
+                goalPlannerService, com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService),
                 subGoalFulfillmentHeuristic,
                 interpretationService,
                 cycleScoreRecorder,

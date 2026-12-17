@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.Progression;
 
 import com.walpro.autobuilder.testsupport.PlannerJournals;
@@ -63,15 +65,15 @@ class GoalPlannerServiceStatusEventTest {
 
         behaviourLogger = mock(BehaviourLogger.class);
         service = PlannerJournals.planner(fileService, goalGraphService, config);
-        service.setBehaviourLogger(behaviourLogger);
+        Commands.of(service).setBehaviourLogger(behaviourLogger);
         service.setCurrentCycleContext(CycleContextData.builder().cycleName("cycle-t5i").build());
         service.init();
     }
 
     @Test
     void goalCreation_seedsShadowSilently_noStatusEvent() {
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("sub-1", "Implement the Book resource", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("sub-1", "Implement the Book resource", true, "root");
 
         verify(behaviourLogger, never()).goalStatusChanged(
                 anyString(), anyString(), anyString(), anyString(), any());
@@ -79,28 +81,28 @@ class GoalPlannerServiceStatusEventTest {
 
     @Test
     void transitionToCompleted_emitsActiveToCompleted_once() {
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("sub-1", "Implement the Book resource", true, "root");
-        service.setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("sub-1", "Implement the Book resource", true, "root");
+        Commands.of(service).setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
 
         Progression.of(service).transitionGoal("sub-1", GoalStatus.COMPLETED, "verified against code");
 
         verify(behaviourLogger, times(1)).goalStatusChanged(
                 eq("cycle-t5i"), eq("sub-1"), eq("ACTIVE"), eq("COMPLETED"), any());
         // No phantom second transition on subsequent persists.
-        service.addSubGoal("sub-2", "Implement the Member resource", false, "root");
+        Commands.of(service).addSubGoal("sub-2", "Implement the Member resource", false, "root");
         verify(behaviourLogger, times(1)).goalStatusChanged(
                 anyString(), eq("sub-1"), anyString(), anyString(), any());
     }
 
     @Test
     void giveUp_emitsOneDurableTransition() {
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("sub-1", "Implement the Book resource", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("sub-1", "Implement the Book resource", true, "root");
         // T4-MN: a give-up is the journal's ABANDONED, banked criteria or not -- no second transition follows it
         // (the T2-DR promotion to SUBSUMED ran only without a journal and is gone).
-        service.setAcceptanceCriteria("sub-1", List.of("done"));
-        service.saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true));
+        Commands.of(service).setAcceptanceCriteria("sub-1", List.of("done"));
+        Commands.of(service).saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true));
 
         Progression.of(service).transitionGoal("sub-1", GoalStatus.GIVEN_UP, "retry budget exhausted");
 
@@ -112,10 +114,10 @@ class GoalPlannerServiceStatusEventTest {
 
     @Test
     void promoteCurrentSubGoal_emitsSubgoalPromoted_withFromAndTo() {
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("sub-1", "Implement the Book resource", true, "root");
-        service.addSubGoal("sub-2", "Implement the Member resource", false, "root");
-        service.setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("sub-1", "Implement the Book resource", true, "root");
+        Commands.of(service).addSubGoal("sub-2", "Implement the Member resource", false, "root");
+        Commands.of(service).setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
 
         Progression.of(service).promoteCurrentSubGoal();
 
@@ -124,12 +126,12 @@ class GoalPlannerServiceStatusEventTest {
 
     @Test
     void promoteLastLeaf_emitsSubgoalPromoted_withNullTo() {
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("sub-1", "Implement the Book resource", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("sub-1", "Implement the Book resource", true, "root");
         // Bank the criterion — an unbanked criterion gets the completed leaf reopened at the
         // closure edge (T1-FG) and re-picked as current, which is its own trace, not this one.
-        service.setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
-        service.saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true));
+        Commands.of(service).setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
+        Commands.of(service).saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true));
 
         Progression.of(service).promoteCurrentSubGoal();
 
@@ -141,13 +143,13 @@ class GoalPlannerServiceStatusEventTest {
         // A completed leaf reopened: before T5-I this was reconstructible only from log prose; now both flips are events.
         // (T4-MN: was the T1-FG closure-edge shape, a leaf completed with unbanked criteria; the journal banks every
         // criterion when it closes a goal, and closing the last leaf closes the root, so the reopen is asked directly.)
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("sub-1", "Implement the Book resource", true, "root");
-        service.addSubGoal("sub-2", "Implement the Member resource", false, "root");
-        service.setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("sub-1", "Implement the Book resource", true, "root");
+        Commands.of(service).addSubGoal("sub-2", "Implement the Member resource", false, "root");
+        Commands.of(service).setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
 
         Progression.of(service).promoteCurrentSubGoal();
-        service.reactivateGoal("sub-1");
+        Commands.of(service).reactivateGoal("sub-1");
 
         verify(behaviourLogger, times(1)).goalStatusChanged(
                 eq("cycle-t5i"), eq("sub-1"), eq("ACTIVE"), eq("COMPLETED"), any());

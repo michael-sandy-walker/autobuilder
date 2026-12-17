@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.ControlLoopScenarioHarness;
 import com.walpro.autobuilder.testsupport.GoalStackFixtureLoader;
 import org.junit.jupiter.api.Test;
@@ -115,7 +117,7 @@ class PreservedRunRegressionScenarioTest {
         // The field state at the deadlock: bank says MET (the GoalStack snapshot does not
         // carry the in-flight bank, so restore it), sources say ABSENT — run 20's real
         // LoanController served GET /loans and POST /loans/{id}/return but not POST /loans.
-        harness.goalPlannerService.saveCriteriaPassStatus(RUN20_REPAIR_LEAF, Map.of(1, true));
+        Commands.of(harness.goalPlannerService).saveCriteriaPassStatus(RUN20_REPAIR_LEAF, Map.of(1, true));
         String run20Controller = """
                 package com.example.app;
                 import org.springframework.web.bind.annotation.*;

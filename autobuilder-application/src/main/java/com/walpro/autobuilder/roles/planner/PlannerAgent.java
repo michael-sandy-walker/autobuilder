@@ -81,6 +81,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
 
     private final PlannerHost plannerHost;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final SubgoalAdoption subgoalAdoption;
     private final SymbolGroundingService groundingService;
@@ -370,7 +371,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
             return 0;
         }
 
-        AttemptIds ids = goalPlannerService.ensureAttemptIdsFor(parent.getId());
+        AttemptIds ids = goalCommands.ensureAttemptIdsFor(parent.getId());
 
         GoalView root = goalPlannerService.getRootGoal();
         String goalId = root != null ? root.getId() : null;
@@ -615,7 +616,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         if (ids == null || ids.isEmpty()) return context;
 
         for (String id : ids) {
-            List<String> flipped = goalPlannerService.reactivateGoal(id);
+            List<String> flipped = goalCommands.reactivateGoal(id);
             if (flipped.isEmpty()) {
                 log.warn("T1-EI: #SubGoalReactivate ignored — goalId={} unknown or already ACTIVE", id);
                 continue;

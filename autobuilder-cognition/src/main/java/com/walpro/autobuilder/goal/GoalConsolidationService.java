@@ -72,6 +72,7 @@ import com.walpro.autobuilder.run.goal.GoalType;
 public class GoalConsolidationService implements CheckpointableState {
 
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final GoalAdoptionService goalAdoptionService;
     private final GoalSimilarityService goalSimilarityService;
     private final GoalProgression goalProgression;
@@ -381,7 +382,7 @@ public class GoalConsolidationService implements CheckpointableState {
             if (known.add(CriterionResultEntity.keyOf(c)) && merged.add(c)) carried++;
         }
         if (carried > 0) {
-            goalPlannerService.setAcceptanceCriteria(keptGoal.getId(), new ArrayList<>(merged));
+            goalCommands.setAcceptanceCriteria(keptGoal.getId(), new ArrayList<>(merged));
         }
         return carried;
     }
@@ -391,7 +392,7 @@ public class GoalConsolidationService implements CheckpointableState {
         if (subsumedMerges <= 0) return;
         int keptMerges = goalPlannerService.getGoalMetadataInt(keptGoal, GoalWorkingState.MERGES);
         keptGoal.getMetadata().put(GoalWorkingState.MERGES, keptMerges + subsumedMerges);
-        goalPlannerService.saveGoalMetadata(keptGoal);
+        goalCommands.saveGoalMetadata(keptGoal);
     }
 
     private static List<String> criteriaOf(GoalEntity g) {

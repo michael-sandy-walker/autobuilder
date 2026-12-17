@@ -187,6 +187,17 @@ public class PurposeService implements CheckpointableState {
         return ledger.specification();
     }
 
+    /**
+     * T4-EC slice 1, T4-MD step 8: what the project with this root is for -- the inputs so far as one specification;
+     * null while there is no root. The boot rule (a root set without recording its seed): the ledger's first entry is
+     * made from the root's wording once. Every reader of the purpose reads this, not the root goal's text.
+     */
+    public String specification(com.walpro.autobuilder.run.goal.GoalView root) {
+        if (root == null) return null;
+        if (ledger().isEmpty()) ensureFor(root.getDescription());
+        return specification();
+    }
+
     /** {@value #SPEC_FILE} as the ledger now says the project is: removed while it is only the seed. */
     private void writeSpecification() {
         try {

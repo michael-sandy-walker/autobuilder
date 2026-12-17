@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
 import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
 import com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap;
@@ -72,6 +74,7 @@ class AutobuilderServiceTest {
 
     @Mock
     private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalCommands goalCommands;
     @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
 
     @Mock
@@ -482,7 +485,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService).saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true, 2, true, 3, true));
+        verify(goalCommands).saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true, 2, true, 3, true));
         verify(goalProgression).applyGoalProgress("sub-1", GoalProgressState.FULFILLED,
                 "exhausted but output verification confirmed all acceptance criteria");
         verify(goalProgression, never()).applyGoalProgress(any(), eq(GoalProgressState.GIVEN_UP));
@@ -507,7 +510,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         // The proven criterion is banked so later checks see real coverage; the give-up proceeds.
-        verify(goalPlannerService).saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true, 2, false));
+        verify(goalCommands).saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true, 2, false));
         verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), any());
     }
 
@@ -916,7 +919,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(goalProgression, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
-        verify(goalPlannerService).saveCriteriaPassStatus("fresh-unmet-sub", Map.of(1, true, 2, false));
+        verify(goalCommands).saveCriteriaPassStatus("fresh-unmet-sub", Map.of(1, true, 2, false));
         CycleContextData stored = getStoredContext();
         assertThat(stored.hasOpenRequest(BasicSignals.DIVERGENCE_REQUEST)).isTrue();
         assertThat(stored.hasOpenRequest(BasicSignals.EVOLUTION_NOOP)).isFalse();
@@ -940,7 +943,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService).saveCriteriaPassStatus("fresh-met-sub", Map.of(1, true, 2, true));
+        verify(goalCommands).saveCriteriaPassStatus("fresh-met-sub", Map.of(1, true, 2, true));
         verify(goalProgression).transitionGoal("fresh-met-sub",
                 com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");

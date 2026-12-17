@@ -21,9 +21,11 @@ final class RootClosure {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalPlannerService.class);
 
     private final GoalPlannerService planner;
+    private final GoalProgression progression;
 
-    RootClosure(GoalPlannerService planner) {
+    RootClosure(GoalPlannerService planner, GoalProgression progression) {
         this.planner = planner;
+        this.progression = progression;
     }
 
 
@@ -122,7 +124,7 @@ final class RootClosure {
                 planner.bootGate, planner.testRunGate, planner.brokenTestQuarantine,
                 new ClosureEvaluator.Criteria(planner.criteriaVerificationService, planner.closureClaimVerifier,
                         planner.exercisableCriterionQuery, planner.valueObservationProbe, planner.protectedPaths,
-                        planner.derivedTests, planner.objectiveMetClosure)));
+                        planner.commands.derivedTests, planner.objectiveMetClosure)));
     }
 
     /** Applies whatever the evaluator decided, if it decided anything. True when the attempt ends here. */
@@ -141,18 +143,18 @@ final class RootClosure {
     /** What the ledger reads of a subgoal through the planner (T4-MD step 5 gives these their owners). */
     private ClosureEvaluator.SubgoalReadings readings() {
         String specification = planner.specification();
-        boolean traceable = planner.specTraceability != null && specification != null
-                && planner.specTraceability.hasTraceabilitySignal(specification);
+        boolean traceable = planner.commands.specTraceability != null && specification != null
+                && planner.commands.specTraceability.hasTraceabilitySignal(specification);
         return new ClosureEvaluator.SubgoalReadings(planner::getCriteriaPassStatus, CriteriaBinding::isAuthored,
                 planner::isExtraForClosure,
-                g -> !traceable || planner.specTraceability.classify(specification, g) == SpecTraceability.Binding.REQUIRED);
+                g -> !traceable || planner.commands.specTraceability.classify(specification, g) == SpecTraceability.Binding.REQUIRED);
     }
 
     /** Reopens blockers that can still be worked, each once; the convergence brake counts each first reopen. */
     private boolean reopens(ClosureVerdict.Reopen reopen) {
         for (var reopening : reopen.reopenings()) {
             GoalEntity sg = planner.tree.goals.get(reopening.goalId());
-            planner.recordGoalDisposition(sg, GoalDisposition.REOPENED, List.of(), reopening.reason());
+            planner.commands.recordGoalDisposition(sg, GoalDisposition.REOPENED, List.of(), reopening.reason());
             if (reopen.suiteMoved()) {
                 sg.getMetadata().put(GoalWorkingState.SUITE_MOVED_REOPENS, 1);
                 sg.getMetadata().put(GoalWorkingState.STAGNATING_CYCLES, 0);
@@ -167,13 +169,13 @@ final class RootClosure {
                 log.debug("Neo4j reopen update failed for goal {} (ignoring): {}", sg.getId(), e.getMessage());
             }
         }
-        planner.persist();
+        planner.commands.persist();
         if (reopen.suiteMoved()) {
             log.warn("T2-DR: {} given-up blocker(s) reopened -- the operator's suite has improved since they were "
                     + "given up -- instead of giving up the root", reopen.reopenings().size());
         } else {
-            if (planner.currentCycleContext != null) {
-                planner.currentCycleContext = planner.currentCycleContext.issueRequest(
+            if (planner.tree.cycleContext != null) {
+                planner.tree.cycleContext = planner.tree.cycleContext.issueRequest(
                         com.walpro.autobuilder.run.ChannelRequest.of(
                                 BasicSignals.REPLAN_REQUESTED, 1.0, "closed-but-unmet-reopen",
                                 com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.2)));
@@ -186,10 +188,10 @@ final class RootClosure {
 
     /** No blocker can be reopened: the root is given up, and the run told its goal is exhausted. */
     private boolean givesUp(GoalEntity root, ClosureVerdict.GiveUp giveUp) {
-        planner.markGoalGivenUp(root.getId(), "root goal exhausted: " + giveUp.reason());
+        progression.markGoalGivenUp(root.getId(), "root goal exhausted: " + giveUp.reason());
         log.warn("T2-DR: root '{}' marked GIVEN_UP — {}; blockers={}", root.getId(), giveUp.reason(), giveUp.blockers());
-        if (planner.currentCycleContext != null) {
-            planner.currentCycleContext = planner.currentCycleContext.withGoalExhaustedReason("root-given-up");
+        if (planner.tree.cycleContext != null) {
+            planner.tree.cycleContext = planner.tree.cycleContext.withGoalExhaustedReason("root-given-up");
         }
         return true;
     }
@@ -211,7 +213,7 @@ final class RootClosure {
             GoalEntity workItem = planner.tree.goals.get(id);
             if (workItem == null) continue;
             List<String> criteria = gaps.criteriaFor().apply(workItem.getDescription());
-            if (!criteria.isEmpty()) planner.setAcceptanceCriteria(id, criteria);
+            if (!criteria.isEmpty()) planner.commands.setAcceptanceCriteria(id, criteria);
         }
         if (gaps.entryPointMissing()) {
             log.warn("T4-CV: root closure blocked — the specification names endpoints but no"
@@ -227,7 +229,7 @@ final class RootClosure {
     }
 
     private String cycleId() {
-        return planner.currentCycleContext != null ? planner.currentCycleContext.cycleName() : "completion-edge";
+        return planner.tree.cycleContext != null ? planner.tree.cycleContext.cycleName() : "completion-edge";
     }
 
     /** Applies an evaluator's refusal, if there is one: its repair becomes a work item. True when it refused. */
@@ -246,12 +248,12 @@ final class RootClosure {
             // and asked before the stamp it read "gate-owned build health" and stamped the specification's own words
             // AUTHORED (run 2026-09-09_23-39-58).
             if (repair.originatingGate() != null || repair.claim() != null || repair.intentCheck()) {
-                planner.updateWorkItem(id, item -> item
+                planner.commands.updateWorkItem(id, item -> item
                         .withOriginatingGate(repair.originatingGate() != null ? repair.originatingGate() : item.originatingGate())
                         .withClaim(repair.claim() != null ? repair.claim() : item.claim())
                         .withIntentCheck(repair.intentCheck() || item.intentCheck()));
             }
-            if (!repair.criteria().isEmpty()) planner.setAcceptanceCriteria(id, repair.criteria());
+            if (!repair.criteria().isEmpty()) planner.commands.setAcceptanceCriteria(id, repair.criteria());
         };
         if (refusal.recording() == ClosureVerdict.Recording.NOT_RECORDED) {
             planner.workItems().injectCoverageGaps(root, List.of(repair.description()), repair.gateObservation())
@@ -340,7 +342,7 @@ final class RootClosure {
         var evaluator = evaluator();
         var on = attemptOn(root);
         if (refuses(root, evaluator.intentCheck(on)) || refuses(root, evaluator.derivedRequirements(on))) return true;
-        if (planner.markGoalCompleted(root.getId(), "root goal satisfied: " + completion.reason())
+        if (progression.markGoalCompleted(root.getId(), "root goal satisfied: " + completion.reason())
                 instanceof MarkCompletedResult.Completed) {
             log.info("T2-DR: root '{}' marked COMPLETED — {}", root.getId(), completion.reason());
         }

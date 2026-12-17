@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.goal;
 
+
 import com.walpro.autobuilder.build.BootGate;
 import com.walpro.autobuilder.build.BrokenTestQuarantine;
 import com.walpro.autobuilder.build.PackageGate;

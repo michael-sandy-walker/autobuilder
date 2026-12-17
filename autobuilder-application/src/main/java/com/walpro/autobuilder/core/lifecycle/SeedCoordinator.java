@@ -19,6 +19,7 @@ import java.time.Instant;
 public class SeedCoordinator {
     private final FileService fileService;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final GoalSimilarityService similarityService;
 
     /**
@@ -49,11 +50,11 @@ public class SeedCoordinator {
             GoalView existingRoot = goalPlannerService.getRootGoal();
 
             if (existingRoot == null) {
-                goalPlannerService.addInitialGoal(goalId, seedPrompt);
+                goalCommands.addInitialGoal(goalId, seedPrompt);
                 log.info("Initial goal injected from seed prompt.");
             } else if (!normalise(existingRoot.getDescription()).equals(normalise(seedPrompt))) {
                 log.warn("Detected mismatched or legacy root goal. Overwriting goal stack with seed prompt.");
-                goalPlannerService.resetInitialGoal(goalId, seedPrompt);
+                goalCommands.resetInitialGoal(goalId, seedPrompt);
             }
 
             fileService.writeFileResolved(bootstrapFlag, Instant.now().toString());

@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.Progression;
 
 import com.walpro.autobuilder.testsupport.PlannerJournals;
@@ -152,7 +154,7 @@ class ObservedLeafPromotionTest {
     void aSweepThatPromotesReportsTheCandidatesItConsidered() throws IOException {
         GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
         BehaviourLogger behaviourLogger = mock(BehaviourLogger.class);
-        service.setBehaviourLogger(behaviourLogger);
+        Commands.of(service).setBehaviourLogger(behaviourLogger);
 
         Progression.of(service).promoteSatisfiedLeaves(observing(claimsOf(service, RESIDUAL_LEAVES)));
 
@@ -164,7 +166,7 @@ class ObservedLeafPromotionTest {
     void aSweepThatDeclinesEveryLeafSaysSoAndNamesWhatItObjectedTo() throws IOException {
         GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
         BehaviourLogger behaviourLogger = mock(BehaviourLogger.class);
-        service.setBehaviourLogger(behaviourLogger);
+        Commands.of(service).setBehaviourLogger(behaviourLogger);
 
         // An abstained observation judged nothing, so every leaf carrying a behavioural criterion
         // is declined -- the shape the watch reads as OPPORTUNITY-NO-FIRE.
@@ -183,7 +185,7 @@ class ObservedLeafPromotionTest {
         GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT,
                 new LinkedHashMap<>(Map.of("Implement GET /members/{id} endpoint in MemberController", List.of())));
         BehaviourLogger behaviourLogger = mock(BehaviourLogger.class);
-        service.setBehaviourLogger(behaviourLogger);
+        Commands.of(service).setBehaviourLogger(behaviourLogger);
 
         Progression.of(service).promoteSatisfiedLeaves(observing(List.of("GET /members/{} \u2192 200")));
 

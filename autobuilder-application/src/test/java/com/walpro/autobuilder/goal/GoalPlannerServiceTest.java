@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.Progression;
 
 import com.walpro.autobuilder.testsupport.PlannerJournals;
@@ -68,17 +70,17 @@ class GoalPlannerServiceTest {
      */
     private void seedCriteriaPassed(String... goalIds) {
         for (String id : goalIds) {
-            service.setAcceptanceCriteria(id, List.of("done"));
-            service.saveCriteriaPassStatus(id, java.util.Map.of(1, true));
+            Commands.of(service).setAcceptanceCriteria(id, List.of("done"));
+            Commands.of(service).saveCriteriaPassStatus(id, java.util.Map.of(1, true));
         }
     }
 
     @Test
     void addSubGoal_buildFixDescriptionPrefix_stampsBlockerMetadata() {
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
 
-        service.addSubGoal("bf", "[BUILD_FIX] Resolve missing symbol Foo referenced by Bar", false, "root");
-        service.addSubGoal("plain", "Implement the Foo feature", false, "root");
+        Commands.of(service).addSubGoal("bf", "[BUILD_FIX] Resolve missing symbol Foo referenced by Bar", false, "root");
+        Commands.of(service).addSubGoal("plain", "Implement the Foo feature", false, "root");
 
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.goalEntity("bf")))
                 .containsEntry(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE,
@@ -89,11 +91,11 @@ class GoalPlannerServiceTest {
 
     @Test
     void addSubGoal_defectStatementDescription_normalizedWithProvenance() {
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
 
         String defect = "GET /loans?memberId={id} endpoint does not list all loans for a member including returned ones";
-        service.addSubGoal("d", defect, false, "root");
-        service.addSubGoal("r", "The endpoint returns HTTP 404 when the record does not exist", false, "root");
+        Commands.of(service).addSubGoal("d", defect, false, "root");
+        Commands.of(service).addSubGoal("r", "The endpoint returns HTTP 404 when the record does not exist", false, "root");
 
         GoalEntity normalized = service.goalEntity("d");
         assertThat(normalized.getDescription())
@@ -110,10 +112,10 @@ class GoalPlannerServiceTest {
     void setAcceptanceCriteria_dropsStructuralPlaceholder_keepsRealCriteria() {
         // Run 4 (2026-07-03): the planner-prompted placeholder was persisted as a criterion and,
         // unconfirmable against code by construction, led every T4-BP-3 closure block.
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("s", "Implement the Foo feature", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("s", "Implement the Foo feature", false, "root");
 
-        service.setAcceptanceCriteria("s", List.of(
+        Commands.of(service).setAcceptanceCriteria("s", List.of(
                 "* (subgoal is structural — no observable output criterion)",
                 "POST /foo returns HTTP 201 with the stored entity"));
 
@@ -126,11 +128,11 @@ class GoalPlannerServiceTest {
         // Run 7 (2026-07-03): D2 re-detected the same missing endpoint 8×; each injection minted
         // a twin while 4 earlier twins sat falsely COMPLETED. The re-detected gap is deterministic
         // proof the completion is false — the twin reopens, no copy is created.
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
         String gap = "Provide the POST /loans endpoint named in the goal specification — no request mapping for it exists in the output.";
-        service.addSubGoal("twin", gap, false, "root");
-        service.setAcceptanceCriteria("twin", List.of("the endpoint responds"));
-        service.saveCriteriaPassStatus("twin", java.util.Map.of(1, true));
+        Commands.of(service).addSubGoal("twin", gap, false, "root");
+        Commands.of(service).setAcceptanceCriteria("twin", List.of("the endpoint responds"));
+        Commands.of(service).saveCriteriaPassStatus("twin", java.util.Map.of(1, true));
         service.goalEntity("twin").setStatus(GoalStatus.COMPLETED);
         long before = service.getAllGoals().size();
 
@@ -149,9 +151,9 @@ class GoalPlannerServiceTest {
 
     @Test
     void injectCoverageGaps_repeatReopen_isNotBrakeObservation() {
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
         String gap = "Provide the POST /loans endpoint named in the goal specification — no request mapping for it exists in the output.";
-        service.addSubGoal("twin", gap, false, "root");
+        Commands.of(service).addSubGoal("twin", gap, false, "root");
         service.goalEntity("twin").setStatus(GoalStatus.COMPLETED);
 
         long base = service.countClosureEdgeInjections();
@@ -172,9 +174,9 @@ class GoalPlannerServiceTest {
 
     @Test
     void injectCoverageGaps_activeTwin_blocksWithoutDuplicating() {
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
         String gap = "Provide the GET /books endpoint named in the goal specification — no request mapping for it exists in the output.";
-        service.addSubGoal("twin", gap, false, "root");
+        Commands.of(service).addSubGoal("twin", gap, false, "root");
         long before = service.getAllGoals().size();
 
         CoverageReviewResult result = service.workItems().injectCoverageGaps(service.goalEntity("root"), List.of(gap));
@@ -188,8 +190,8 @@ class GoalPlannerServiceTest {
 
     /** A GIVEN_UP item a closure gate raised, as the test gate leaves one. */
     private GoalSimilarityService givenUpGateItem(String id, String description) {
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal(id, description, false, "root");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal(id, description, false, "root");
         GoalEntity g = service.goalEntity(id);
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE, com.walpro.autobuilder.run.build.BlockerTypes.GATE_TEST);
         g.setStatus(GoalStatus.GIVEN_UP);
@@ -241,8 +243,8 @@ class GoalPlannerServiceTest {
     void countUnmetCriteria_aClosureGatesItemEarnsBudgetThoughItsCriterionIsStampedAuthored() {
         // Run 2026-09-24_13-28-12: "exhausted its retry budget (1/0)" -- the test gate's item got
         // one attempt, because its gate-owned criterion is AUTHORED for the closure ledger.
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("suite", "[BUILD_FIX] Make the project's own test suite pass", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("suite", "[BUILD_FIX] Make the project's own test suite pass", false, "root");
         GoalEntity g = service.goalEntity("suite");
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "acceptanceCriteria", List.of("The project's own automated test suite passes"));
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(g, "criteriaBinding", java.util.Map.of("1", "AUTHORED"));
@@ -255,7 +257,7 @@ class GoalPlannerServiceTest {
 
     @Test
     void injectCoverageGaps_freshGap_createsSubgoal() {
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
         String gap = "Provide the GET /members/{} endpoint named in the goal specification — no request mapping for it exists in the output.";
         long before = service.getAllGoals().size();
 
@@ -272,10 +274,10 @@ class GoalPlannerServiceTest {
         // Run 9 (2026-07-04): stale divergence instructions leaked in as criteria through
         // criteria-copying paths and became the artifact's only closure wall — a diagnostic
         // instruction describes a PAST defect and is unconfirmable once the defect is fixed.
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("s", "Implement the Foo feature", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("s", "Implement the Foo feature", false, "root");
 
-        service.setAcceptanceCriteria("s", List.of(
+        Commands.of(service).setAcceptanceCriteria("s", List.of(
                 "Diverge — the type 'LoanAlreadyExistsException' is missing but is referenced across 3 subgoals; it dominates this run's compile failures.",
                 "[BUILD_FIX] Implement the unconfirmed acceptance criteria against the current code — 2 criteria",
                 "Fix compile error in src/main/java/Foo.java: symbol: class Bar",
@@ -292,9 +294,9 @@ class GoalPlannerServiceTest {
         // (262-reopen oscillation). Promotion of an endpoint work item now consults the same
         // deterministic query: mapping absent → refuse; mapping present → promote.
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
         String workItem = "Provide the POST /loans endpoint named in the goal specification — no request mapping for it exists in the output.";
-        service.addSubGoal("wi", workItem, false, "root");
+        Commands.of(service).addSubGoal("wi", workItem, false, "root");
 
         String emptyController = """
                 package a;
@@ -328,9 +330,9 @@ class GoalPlannerServiceTest {
         // No output on the context — the query has no opinion; promotion must not be blocked
         // on a missing observation (same abstain semantics as the closure edge).
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
         String workItem = "Provide the POST /loans endpoint named in the goal specification — no request mapping for it exists in the output.";
-        service.addSubGoal("wi", workItem, false, "root");
+        Commands.of(service).addSubGoal("wi", workItem, false, "root");
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
         Progression.of(service).applyGoalProgress("wi", GoalProgressState.FULFILLED);
@@ -346,11 +348,11 @@ class GoalPlannerServiceTest {
         // The FULFILLED application now reconciles the criteria against the structural view:
         // refuse the promotion AND correct the bank so the early exit yields next cycle.
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("s", "Provide loan creation in the controller layer", false, "root");
-        service.setAcceptanceCriteria("s",
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("s", "Provide loan creation in the controller layer", false, "root");
+        Commands.of(service).setAcceptanceCriteria("s",
                 List.of("A request mapping for POST /loans exists in the application sources"));
-        service.saveCriteriaPassStatus("s", java.util.Map.of(1, true)); // the false bank
+        Commands.of(service).saveCriteriaPassStatus("s", java.util.Map.of(1, true)); // the false bank
 
         String controllerWithoutCreate = """
                 package a;
@@ -391,10 +393,10 @@ class GoalPlannerServiceTest {
         // An absence requirement is satisfied by a missing endpoint — the reconciliation
         // must not read "does not expose DELETE /loans" as a contradicted claim.
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("s", "Restrict the loans surface", false, "root");
-        service.setAcceptanceCriteria("s", List.of("The API does not expose DELETE /loans"));
-        service.saveCriteriaPassStatus("s", java.util.Map.of(1, true));
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("s", "Restrict the loans surface", false, "root");
+        Commands.of(service).setAcceptanceCriteria("s", List.of("The API does not expose DELETE /loans"));
+        Commands.of(service).saveCriteriaPassStatus("s", java.util.Map.of(1, true));
         service.setCurrentCycleContext(CycleContextData.builder()
                 .previousOutput(java.util.Map.of("LoanController.java", """
                         package a;
@@ -416,11 +418,11 @@ class GoalPlannerServiceTest {
         // No output on the context — the structural query has no opinion; the promotion must
         // not be blocked on a missing observation (same abstain semantics as the closure edge).
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("s", "Provide loan creation in the controller layer", false, "root");
-        service.setAcceptanceCriteria("s",
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("s", "Provide loan creation in the controller layer", false, "root");
+        Commands.of(service).setAcceptanceCriteria("s",
                 List.of("A request mapping for POST /loans exists in the application sources"));
-        service.saveCriteriaPassStatus("s", java.util.Map.of(1, true));
+        Commands.of(service).saveCriteriaPassStatus("s", java.util.Map.of(1, true));
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
         Progression.of(service).applyGoalProgress("s", GoalProgressState.FULFILLED);
@@ -433,10 +435,10 @@ class GoalPlannerServiceTest {
         // T2-EM's recognition rule: description is a D2 work item AND the demanded endpoint is
         // definitively absent. Built endpoint, non-template description, or no output → false.
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
         String workItem = "Provide the POST /loans endpoint named in the goal specification — no request mapping for it exists in the output.";
-        service.addSubGoal("wi", workItem, false, "root");
-        service.addSubGoal("plain", "Implement the loan feature", false, "root");
+        Commands.of(service).addSubGoal("wi", workItem, false, "root");
+        Commands.of(service).addSubGoal("plain", "Implement the loan feature", false, "root");
 
         String withoutCreate = """
                 package a;
@@ -471,10 +473,10 @@ class GoalPlannerServiceTest {
     void setAcceptanceCriteria_allPlaceholders_leavesGoalCriteriaLess() {
         // A purely structural subgoal stays criteria-less — its description doubles as the
         // requirement downstream; the sentinel must never become a declared criterion.
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("s", "Refactor controller wiring", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("s", "Refactor controller wiring", false, "root");
 
-        service.setAcceptanceCriteria("s", List.of(
+        Commands.of(service).setAcceptanceCriteria("s", List.of(
                 RequirementPhrasingNormalizer.STRUCTURAL_CRITERION_PLACEHOLDER));
 
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.getGoalById("s"))).doesNotContainKey("acceptanceCriteria");
@@ -485,14 +487,14 @@ class GoalPlannerServiceTest {
         // T4-I measure extension: rescue-promoted subgoals complete with verified banked
         // criteria but no mergeCount of their own (work landed under siblings) — they are
         // observation-backed convergence progress and must move the brake's count.
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("m", "merged work", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("m", "merged work", false, "root");
         service.incrementGoalMergeCount("m");
-        service.addSubGoal("v", "verified rescue promotion", false, "root");
-        service.setAcceptanceCriteria("v", List.of("c1", "c2"));
-        service.saveCriteriaPassStatus("v", java.util.Map.of(1, true, 2, true));
+        Commands.of(service).addSubGoal("v", "verified rescue promotion", false, "root");
+        Commands.of(service).setAcceptanceCriteria("v", List.of("c1", "c2"));
+        Commands.of(service).saveCriteriaPassStatus("v", java.util.Map.of(1, true, 2, true));
         // Completed but neither merged nor verified — must NOT count.
-        service.addSubGoal("n", "bare completion", false, "root");
+        Commands.of(service).addSubGoal("n", "bare completion", false, "root");
         // Statuses set last: each new goal is admitted to the journal, which restores the committed statuses.
         for (var id : List.of("m", "v", "n")) service.goalEntity(id).setStatus(GoalStatus.COMPLETED);
 
@@ -503,9 +505,9 @@ class GoalPlannerServiceTest {
     void rescopeResidueSubGoal_createsFollowUpWithUnmetCriteria_andSubsumesOriginal() {
         // T4-BP-4: partial verification at the give-up edge — unmet criteria become one
         // focused follow-up; the exhausted goal passes the closure ledger as SUBSUMED.
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("x", "Validate book and member before loan creation", true, "root");
-        service.setAcceptanceCriteria("x", List.of("helpers exist", "404 when book or member missing"));
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("x", "Validate book and member before loan creation", true, "root");
+        Commands.of(service).setAcceptanceCriteria("x", List.of("helpers exist", "404 when book or member missing"));
 
         var residueId = service.rescopeResidueSubGoal("x", List.of("404 when book or member missing"));
 
@@ -523,9 +525,9 @@ class GoalPlannerServiceTest {
 
     @Test
     void rescopeResidueSubGoal_oneGenerationOnly_residueGoalsAreNotRescoped() {
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("x", "Validate input shapes", true, "root");
-        service.setAcceptanceCriteria("x", List.of("a", "b"));
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("x", "Validate input shapes", true, "root");
+        Commands.of(service).setAcceptanceCriteria("x", List.of("a", "b"));
 
         var gen1 = service.rescopeResidueSubGoal("x", List.of("b"));
         assertThat(gen1).isPresent();
@@ -537,8 +539,8 @@ class GoalPlannerServiceTest {
 
     @Test
     void rescopeResidueSubGoal_emptyUnmetOrUnknownGoal_noOp() {
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("x", "Some work", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("x", "Some work", true, "root");
 
         assertThat(service.rescopeResidueSubGoal("x", List.of())).isEmpty();
         assertThat(service.rescopeResidueSubGoal("nope", List.of("c"))).isEmpty();
@@ -551,9 +553,9 @@ class GoalPlannerServiceTest {
         // per-criterion subgoals. The children must inherit the REQUIRED origin — addSubGoal's
         // own rule would stamp the injected role as EXTRA and the slice-1a closure would absorb
         // their failures, falsely completing the root.
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("x", "Implement the loan creation endpoint", true, "root");
-        service.setAcceptanceCriteria("x", List.of(
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("x", "Implement the loan creation endpoint", true, "root");
+        Commands.of(service).setAcceptanceCriteria("x", List.of(
                 "404 when book or member missing", "409 when book already on loan", "422 when member has too many active loans"));
 
         List<String> childIds = service.divideExhaustedSubGoal("x", List.of(
@@ -576,17 +578,17 @@ class GoalPlannerServiceTest {
 
     @Test
     void divideExhaustedSubGoal_oneDivisionLevelOnly_dividedAndResidueGoalsAreNotDivided() {
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("x", "Implement the loan endpoints", true, "root");
-        service.setAcceptanceCriteria("x", List.of("a", "b"));
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("x", "Implement the loan endpoints", true, "root");
+        Commands.of(service).setAcceptanceCriteria("x", List.of("a", "b"));
 
         List<String> gen1 = service.divideExhaustedSubGoal("x", List.of("a", "b"));
         assertThat(gen1).hasSize(2);
         assertThat(service.divideExhaustedSubGoal(gen1.get(0), List.of("a1", "a2"))).isEmpty();
         assertThat(service.getGoalById(gen1.get(0)).getStatus()).isEqualTo(GoalStatus.ACTIVE);
 
-        service.addSubGoal("y", "Validate input shapes", true, "root");
-        service.setAcceptanceCriteria("y", List.of("c", "d"));
+        Commands.of(service).addSubGoal("y", "Validate input shapes", true, "root");
+        Commands.of(service).setAcceptanceCriteria("y", List.of("c", "d"));
         var residue = service.rescopeResidueSubGoal("y", List.of("c", "d"));
         assertThat(residue).isPresent();
         assertThat(service.divideExhaustedSubGoal(residue.get(), List.of("c", "d"))).isEmpty();
@@ -594,8 +596,8 @@ class GoalPlannerServiceTest {
 
     @Test
     void divideExhaustedSubGoal_fewerThanTwoDistinctCriteria_noOp() {
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("x", "Some work", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("x", "Some work", true, "root");
 
         assertThat(service.divideExhaustedSubGoal("x", List.of())).isEmpty();
         assertThat(service.divideExhaustedSubGoal("x", List.of("only one"))).isEmpty();
@@ -609,8 +611,8 @@ class GoalPlannerServiceTest {
     void divideExhaustedSubGoal_allChildrenFilteredByGivenUpDedup_noOp() {
         // T1-DE dedup: a child description matching an already-GIVEN_UP goal is not re-proposed;
         // when every child is filtered, the caller proceeds with the normal give-up.
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("x", "Some work", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("x", "Some work", true, "root");
         GoalSimilarityService similarity = mock(GoalSimilarityService.class);
         when(similarity.countGivenUpMatches(anyString()))
                 .thenReturn((long) GoalSimilarityService.GIVEN_UP_RETRY_LIMIT);
@@ -622,11 +624,11 @@ class GoalPlannerServiceTest {
 
     @Test
     void testDeepGoalTreeAndSubgoalPromotion() {
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
 
-        service.addSubGoal("a", "Step A", true, "root");
-        service.addSubGoal("b", "Step B", true, "a");
-        service.addSubGoal("c", "Step C", true, "b");
+        Commands.of(service).addSubGoal("a", "Step A", true, "root");
+        Commands.of(service).addSubGoal("b", "Step B", true, "a");
+        Commands.of(service).addSubGoal("c", "Step C", true, "b");
         seedCriteriaPassed("a", "b", "c");
 
         assertEquals("c", service.getCurrentSubGoal().getId());
@@ -653,8 +655,8 @@ class GoalPlannerServiceTest {
         PlanningCallback mockCallback = mock(PlanningCallback.class);
         service.setPlanningCallback(mockCallback);
 
-        service.resetInitialGoal("root", "Milestone");
-        service.addSubGoal("g1", "Single Goal", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Milestone");
+        Commands.of(service).addSubGoal("g1", "Single Goal", true, "root");
         seedCriteriaPassed("g1");
         assertEquals("g1", service.getCurrentSubGoal().getId());
 
@@ -671,12 +673,12 @@ class GoalPlannerServiceTest {
 
     @Test
     void testStructureWithMultipleBranches() {
-        service.resetInitialGoal("root", "Root Goal");
+        Commands.of(service).resetInitialGoal("root", "Root Goal");
 
-        service.addSubGoal("a", "Branch A", false, "root");
-        service.addSubGoal("b", "Branch B", true, "root"); // Set as current
-        service.addSubGoal("b1", "Sub B.1", true, "b");
-        service.addSubGoal("b2", "Sub B.2", true, "b1");
+        Commands.of(service).addSubGoal("a", "Branch A", false, "root");
+        Commands.of(service).addSubGoal("b", "Branch B", true, "root"); // Set as current
+        Commands.of(service).addSubGoal("b1", "Sub B.1", true, "b");
+        Commands.of(service).addSubGoal("b2", "Sub B.2", true, "b1");
 
         // Should promote back up through B.2 → B.1 → B → then continue to A
         assertEquals("b2", service.getCurrentSubGoal().getId());
@@ -690,10 +692,10 @@ class GoalPlannerServiceTest {
 
     @Test
     void testMigrateToGraphWritesGoals() {
-        service.resetInitialGoal("root", "Main Goal"); // 2 saves
-        service.addSubGoal("a", "A", true); // 2 saves
-        service.addSubGoal("b", "B under A", true, "a"); // 2 saves
-        service.addSubGoal("c", "C under B", true, "b"); // 2 saves
+        Commands.of(service).resetInitialGoal("root", "Main Goal"); // 2 saves
+        Commands.of(service).addSubGoal("a", "A", true); // 2 saves
+        Commands.of(service).addSubGoal("b", "B under A", true, "a"); // 2 saves
+        Commands.of(service).addSubGoal("c", "C under B", true, "b"); // 2 saves
 
         service.migrateToGraph(); // 4 saves
 
@@ -706,16 +708,16 @@ class GoalPlannerServiceTest {
 
     @Test
     void testPruneShouldRemoveCompletedOrGivenUpBranches() {
-        service.resetInitialGoal("root", "Goal");
+        Commands.of(service).resetInitialGoal("root", "Goal");
 
-        service.addSubGoal("g1", "G1", true, "root");
-        service.addSubGoal("g2", "G2", true, "g1");
-        service.addSubGoal("g3", "G3", true, "g2");
+        Commands.of(service).addSubGoal("g1", "G1", true, "root");
+        Commands.of(service).addSubGoal("g2", "G2", true, "g1");
+        Commands.of(service).addSubGoal("g3", "G3", true, "g2");
 
         // Mark all as completed
-        service.markGoalCompleted("g3");
-        service.markGoalCompleted("g2");
-        service.markGoalCompleted("g1");
+        Progression.of(service).markGoalCompleted("g3");
+        Progression.of(service).markGoalCompleted("g2");
+        Progression.of(service).markGoalCompleted("g1");
 
         // Trigger pruning
         service.pruneCompletedBranches();
@@ -736,8 +738,8 @@ class GoalPlannerServiceTest {
         PlanningCallback mockCallback = mock(PlanningCallback.class);
         service.setPlanningCallback(mockCallback);
 
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "Only leaf", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("g1", "Only leaf", true, "root");
         seedCriteriaPassed("g1");
         assertEquals("g1", service.getCurrentSubGoal().getId());
 
@@ -762,8 +764,8 @@ class GoalPlannerServiceTest {
         CycleContextData ctx = CycleContextData.builder().evaluationFeedback("fb").build();
         service.setCurrentCycleContext(ctx);
 
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "Only leaf", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("g1", "Only leaf", true, "root");
         seedCriteriaPassed("g1");
         Progression.of(service).promoteCurrentSubGoal();
 
@@ -781,14 +783,14 @@ class GoalPlannerServiceTest {
         // when the first wave is already satisfied. After promotion, root is COMPLETED and the
         // currentSubGoalId stays null — no spurious second-wave subgoals are added.
         PlanningCallback callback = (ctx, parentId) -> {
-            service.addSubGoal("n1", "New 1", true, parentId);
-            service.addSubGoal("n2", "New 2", false, parentId);
+            Commands.of(service).addSubGoal("n1", "New 1", true, parentId);
+            Commands.of(service).addSubGoal("n2", "New 2", false, parentId);
             return 2;
         };
         service.setPlanningCallback(callback);
 
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "Only leaf", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("g1", "Only leaf", true, "root");
         seedCriteriaPassed("g1");
 
         Progression.of(service).promoteCurrentSubGoal();
@@ -807,8 +809,8 @@ class GoalPlannerServiceTest {
         };
         service.setPlanningCallback(callback);
 
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "Only leaf", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("g1", "Only leaf", true, "root");
 
         Progression.of(service).promoteCurrentSubGoal();
 
@@ -825,8 +827,8 @@ class GoalPlannerServiceTest {
         PlanningCallback callback = (ctx, parentId) -> 0;
         service.setPlanningCallback(callback);
 
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "Only leaf", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("g1", "Only leaf", true, "root");
         seedCriteriaPassed("g1");
 
         CycleContextData ctx = CycleContextData.builder().evaluationFeedback("test").build();
@@ -842,20 +844,20 @@ class GoalPlannerServiceTest {
     void autoCompleteRootIfSatisfied_T1BZ_majorityGivenUp_marksRootGivenUpAndRaisesGoalExhausted() {
         // T1-BZ: when the majority of direct children are GIVEN_UP, root must be marked GIVEN_UP
         // and GOAL_EXHAUSTED must be raised on currentCycleContext (not COMPLETED).
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "Child one valid text", false, "root");
-        service.addSubGoal("g2", "Child two valid text", false, "root");
-        service.addSubGoal("g3", "Child three valid text", false, "root");
-        service.addSubGoal("g4", "Child four valid text", false, "root");
-        service.addSubGoal("g5", "Child five valid text", false, "root");
-        service.addSubGoal("g6", "Child six valid text", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("g1", "Child one valid text", false, "root");
+        Commands.of(service).addSubGoal("g2", "Child two valid text", false, "root");
+        Commands.of(service).addSubGoal("g3", "Child three valid text", false, "root");
+        Commands.of(service).addSubGoal("g4", "Child four valid text", false, "root");
+        Commands.of(service).addSubGoal("g5", "Child five valid text", false, "root");
+        Commands.of(service).addSubGoal("g6", "Child six valid text", false, "root");
         // 4 GIVEN_UP, 2 COMPLETED → ratio = 2/6 ≈ 0.33 ≤ 0.5 threshold → GIVEN_UP
-        service.markGoalGivenUp("g1");
-        service.markGoalGivenUp("g2");
-        service.markGoalGivenUp("g3");
-        service.markGoalGivenUp("g4");
-        service.markGoalCompleted("g5");
-        service.markGoalCompleted("g6");
+        Progression.of(service).markGoalGivenUp("g1");
+        Progression.of(service).markGoalGivenUp("g2");
+        Progression.of(service).markGoalGivenUp("g3");
+        Progression.of(service).markGoalGivenUp("g4");
+        Progression.of(service).markGoalCompleted("g5");
+        Progression.of(service).markGoalCompleted("g6");
 
         CycleContextData ctx = CycleContextData.builder().evaluationFeedback("test").build();
         service.setCurrentCycleContext(ctx);
@@ -871,17 +873,17 @@ class GoalPlannerServiceTest {
     void autoCompleteRootIfSatisfied_T2DR_allCompletedAndSubsumed_marksRootCompleted() {
         // T2-DR: 4 COMPLETED with banked criteria + 1 SUBSUMED. The observation-ledger closure
         // rule accepts both states and marks root COMPLETED.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "Child one valid text", false, "root");
-        service.addSubGoal("g2", "Child two valid text", false, "root");
-        service.addSubGoal("g3", "Child three valid text", false, "root");
-        service.addSubGoal("g4", "Child four valid text", false, "root");
-        service.addSubGoal("g5", "Child five valid text", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("g1", "Child one valid text", false, "root");
+        Commands.of(service).addSubGoal("g2", "Child two valid text", false, "root");
+        Commands.of(service).addSubGoal("g3", "Child three valid text", false, "root");
+        Commands.of(service).addSubGoal("g4", "Child four valid text", false, "root");
+        Commands.of(service).addSubGoal("g5", "Child five valid text", false, "root");
         seedCriteriaPassed("g1", "g2", "g3", "g4", "g5");
-        service.markGoalCompleted("g1");
-        service.markGoalCompleted("g2");
-        service.markGoalCompleted("g3");
-        service.markGoalCompleted("g4");
+        Progression.of(service).markGoalCompleted("g1");
+        Progression.of(service).markGoalCompleted("g2");
+        Progression.of(service).markGoalCompleted("g3");
+        Progression.of(service).markGoalCompleted("g4");
         Progression.of(service).transitionGoal("g5", GoalStatus.SUBSUMED, "covered by its siblings");
         assertThat(service.getGoalById("g5").getStatus()).isEqualTo(GoalStatus.SUBSUMED);
 
@@ -898,10 +900,10 @@ class GoalPlannerServiceTest {
     void autoCompleteRootIfSatisfied_deferredWhileReplanInFlight() {
         // Replan atomicity: the planner prunes before it injects; the transiently empty
         // active set must not complete the root mid-replan (2026-06-08 23:53:26 false positive).
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "Only child valid text", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("g1", "Only child valid text", false, "root");
         seedCriteriaPassed("g1");
-        service.markGoalCompleted("g1");
+        Progression.of(service).markGoalCompleted("g1");
 
         Progression.of(service).beginPlanning();
         Progression.of(service).autoCompleteRootIfSatisfied();
@@ -919,16 +921,16 @@ class GoalPlannerServiceTest {
         var adoption = mock(GoalAdoptionService.class);
         service.setGoalAdoptionService(adoption);
 
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("dying-parent", "Old loans branch valid text", false, "root");
-        service.addSubGoal("orphan", "Implement LoanService validation valid text", false, "dying-parent");
-        service.addSubGoal("semantic-target", "Loan service business logic valid text", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("dying-parent", "Old loans branch valid text", false, "root");
+        Commands.of(service).addSubGoal("orphan", "Implement LoanService validation valid text", false, "dying-parent");
+        Commands.of(service).addSubGoal("semantic-target", "Loan service business logic valid text", false, "root");
         service.goalEntity("orphan").getMetadata().put(GoalWorkingState.MERGES, 1);
 
         when(adoption.findAdoptiveParent(argThat(g -> g != null && g.getId().equals("orphan")), anyList()))
                 .thenReturn(java.util.Optional.of(service.goalEntity("semantic-target")));
 
-        service.markGoalGivenUp("dying-parent");
+        Progression.of(service).markGoalGivenUp("dying-parent");
 
         GoalEntity orphan = service.goalEntity("orphan");
         assertThat(orphan.getParentId()).isEqualTo("semantic-target");
@@ -942,12 +944,12 @@ class GoalPlannerServiceTest {
         when(adoption.findAdoptiveParent(any(), anyList())).thenReturn(java.util.Optional.empty());
         service.setGoalAdoptionService(adoption);
 
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("dying-parent", "Old loans branch valid text", false, "root");
-        service.addSubGoal("orphan", "Implement LoanService validation valid text", false, "dying-parent");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("dying-parent", "Old loans branch valid text", false, "root");
+        Commands.of(service).addSubGoal("orphan", "Implement LoanService validation valid text", false, "dying-parent");
         service.goalEntity("orphan").getMetadata().put(GoalWorkingState.MERGES, 1);
 
-        service.markGoalGivenUp("dying-parent");
+        Progression.of(service).markGoalGivenUp("dying-parent");
 
         GoalEntity orphan = service.goalEntity("orphan");
         assertThat(orphan.getParentId()).isEqualTo("root");
@@ -963,10 +965,10 @@ class GoalPlannerServiceTest {
         var coverage = mock(com.walpro.autobuilder.analysis.coverage.CoverageRetrospectiveService.class);
         service.setCoverageRetrospectiveService(coverage);
 
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "Only child valid text", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("g1", "Only child valid text", true, "root");
         seedCriteriaPassed("g1");
-        service.markGoalCompleted("g1");
+        Progression.of(service).markGoalCompleted("g1");
         // All children terminal, pointer cleared — exactly run 4's end state.
         com.walpro.autobuilder.testsupport.PlannerPointer.point(service, null);
 
@@ -975,7 +977,7 @@ class GoalPlannerServiceTest {
         verifyNoInteractions(coverage);
 
         // A live pointer is returned as-is.
-        service.addSubGoal("g2", "Second child valid text", true, "root");
+        Commands.of(service).addSubGoal("g2", "Second child valid text", true, "root");
         assertThat(service.peekCurrentSubGoal().getId()).isEqualTo("g2");
         verifyNoInteractions(coverage);
     }
@@ -988,10 +990,10 @@ class GoalPlannerServiceTest {
         var coverage = mock(com.walpro.autobuilder.analysis.coverage.CoverageRetrospectiveService.class);
         service.setCoverageRetrospectiveService(coverage);
 
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "Only child valid text", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("g1", "Only child valid text", false, "root");
         seedCriteriaPassed("g1");
-        service.markGoalCompleted("g1");
+        Progression.of(service).markGoalCompleted("g1");
 
         Progression.of(service).autoCompleteRootIfSatisfied();
 
@@ -1001,7 +1003,7 @@ class GoalPlannerServiceTest {
 
     @Test
     void sanitizeProposedSubGoals_dedupesWithinBatch_afterNormalization() {
-        List<String> out = service.sanitizeProposedSubGoals(List.of(
+        List<String> out = Commands.of(service).sanitizeProposedSubGoals(List.of(
                 "  Add unit tests for /hello endpoint   ",
                 "Add   unit   tests for /hello endpoint",
                 "ADD UNIT TESTS FOR /HELLO ENDPOINT", // NOTE: your normalizeGoalText does not lowercase result,
@@ -1038,7 +1040,7 @@ class GoalPlannerServiceTest {
                 "Subgoal 10 valid text"
         );
 
-        List<String> out = service.sanitizeProposedSubGoals(raw);
+        List<String> out = Commands.of(service).sanitizeProposedSubGoals(raw);
 
         // DEFAULT_MAX_NEW_SUBGOALS is 8
         assertThat(out).hasSize(8);
@@ -1048,12 +1050,12 @@ class GoalPlannerServiceTest {
 
     @Test
     void addSubGoalsBatch_addsOnlySanitized_andSetsOnlyFirstAsCurrent() {
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
 
         // Create a container subgoal (parent) under root so we can add children to it.
-        service.addSubGoal("goal-parent", "Container subgoal for planning", true, "root");
+        Commands.of(service).addSubGoal("goal-parent", "Container subgoal for planning", true, "root");
 
-        List<String> created = service.addSubGoalsBatch(
+        List<String> created = Commands.of(service).addSubGoalsBatch(
                 List.of(
                         "  First valid planned subgoal  ",
                         "Second valid planned subgoal",
@@ -1082,11 +1084,11 @@ class GoalPlannerServiceTest {
 
     @Test
     void promoteCurrentSubGoal_marksPlannedOnceAndDoesNotReplanAgain_forSameParent() {
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
 
         // Build: root -> parent -> leaf
-        service.addSubGoal("goal-parent", "Parent container for branch", false, "root");
-        service.addSubGoal("goal-leaf", "Leaf actionable subgoal", true, "goal-parent");
+        Commands.of(service).addSubGoal("goal-parent", "Parent container for branch", false, "root");
+        Commands.of(service).addSubGoal("goal-leaf", "Leaf actionable subgoal", true, "goal-parent");
 
         // Simulate: leaf is completed, no active siblings remain -> shouldTriggerPlanner would consider replanning
         // We want to ensure: if plannedOnce is set, it should NOT call planningCallback.
@@ -1110,11 +1112,11 @@ class GoalPlannerServiceTest {
 
     @Test
     void applyGoalProgress_whenFulfilledForCurrent_promotes_andReturnsActuallyPromotedTrue() {
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
 
         // Arrange: root -> leaf1 (current) and leaf2 (sibling)
-        service.addSubGoal("goal-leaf-1", "First leaf subgoal to complete", true, "root");
-        service.addSubGoal("goal-leaf-2", "Second leaf subgoal to become current", false, "root");
+        Commands.of(service).addSubGoal("goal-leaf-1", "First leaf subgoal to complete", true, "root");
+        Commands.of(service).addSubGoal("goal-leaf-2", "Second leaf subgoal to become current", false, "root");
 
         String before = service.getCurrentSubGoal().getId();
         assertThat(before).isEqualTo("goal-leaf-1");
@@ -1144,11 +1146,11 @@ class GoalPlannerServiceTest {
 
     @Test
     void applyGoalProgress_whenFulfilledForNonCurrent_marksCompleted_butDoesNotPromote() {
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
 
         // Arrange: root -> leaf1 (current) and leaf2 (non-current sibling)
-        service.addSubGoal("goal-leaf-1", "First leaf subgoal to remain current", true, "root");
-        service.addSubGoal("goal-leaf-2", "Second leaf subgoal to be fulfilled non-current", false, "root");
+        Commands.of(service).addSubGoal("goal-leaf-1", "First leaf subgoal to remain current", true, "root");
+        Commands.of(service).addSubGoal("goal-leaf-2", "Second leaf subgoal to be fulfilled non-current", false, "root");
 
         String beforeCurrent = service.getCurrentSubGoal().getId();
         assertThat(beforeCurrent).isEqualTo("goal-leaf-1");
@@ -1175,9 +1177,9 @@ class GoalPlannerServiceTest {
 
     @Test
     void applyGoalProgress_whenCalledWithNullArgs_returnsNotPromoted_andKeepsPointer() {
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
 
-        service.addSubGoal("goal-leaf-1", "First leaf subgoal to remain current", true, "root");
+        Commands.of(service).addSubGoal("goal-leaf-1", "First leaf subgoal to remain current", true, "root");
         String beforeCurrent = service.getCurrentSubGoal().getId();
         assertThat(beforeCurrent).isEqualTo("goal-leaf-1");
 
@@ -1204,10 +1206,10 @@ class GoalPlannerServiceTest {
 
     @Test
     void applyGoalProgress_whenGivenUpForCurrent_advancesCurrentSubGoalToNextSibling() {
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
 
-        service.addSubGoal("goal-leaf-1", "First leaf — will be given up", true, "root");
-        service.addSubGoal("goal-leaf-2", "Second leaf — should become current", false, "root");
+        Commands.of(service).addSubGoal("goal-leaf-1", "First leaf — will be given up", true, "root");
+        Commands.of(service).addSubGoal("goal-leaf-2", "Second leaf — should become current", false, "root");
 
         assertThat(service.getCurrentSubGoal().getId()).isEqualTo("goal-leaf-1");
 
@@ -1228,10 +1230,10 @@ class GoalPlannerServiceTest {
 
     @Test
     void applyGoalProgress_whenGivenUpForNonCurrent_doesNotMoveCurrentSubGoal() {
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
 
-        service.addSubGoal("goal-leaf-1", "First leaf — current", true, "root");
-        service.addSubGoal("goal-leaf-2", "Second leaf — will be given up", false, "root");
+        Commands.of(service).addSubGoal("goal-leaf-1", "First leaf — current", true, "root");
+        Commands.of(service).addSubGoal("goal-leaf-2", "Second leaf — will be given up", false, "root");
 
         assertThat(service.getCurrentSubGoal().getId()).isEqualTo("goal-leaf-1");
 
@@ -1244,10 +1246,10 @@ class GoalPlannerServiceTest {
 
     @Test
     void completedGoal_cannotBeReactivatedBySetCurrentSubGoal() {
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("goal-leaf-1", "Leaf 1", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("goal-leaf-1", "Leaf 1", true, "root");
 
-        service.markGoalCompleted("goal-leaf-1");
+        Progression.of(service).markGoalCompleted("goal-leaf-1");
 
         assertThat(service.getGoalById("goal-leaf-1").getStatus()).isEqualTo(GoalStatus.COMPLETED);
 
@@ -1262,10 +1264,10 @@ class GoalPlannerServiceTest {
     @Test
     void exhaustParentIfStuck_belowFloorAndBelowMajority_doesNothing() {
         // 2 children, 1 GIVEN_UP: floor=3 not reached, majority (ceil(2*0.51)=2) not reached either
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent", false, "root");
-        service.addSubGoal("c1", "Child 1", true, "parent");
-        service.addSubGoal("c2", "Child 2", false, "parent");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent", false, "root");
+        Commands.of(service).addSubGoal("c1", "Child 1", true, "parent");
+        Commands.of(service).addSubGoal("c2", "Child 2", false, "parent");
 
         Progression.of(service).applyGoalProgress("c1", GoalProgressState.GIVEN_UP);
 
@@ -1278,11 +1280,11 @@ class GoalPlannerServiceTest {
     @Test
     void exhaustParentIfStuck_strictMajorityGivenUpWithNoCompletions_marksParentGivenUp() {
         // 3 children, 3 GIVEN_UP: floor=3 reached, majority (ceil(3*0.51)=2) exceeded
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent", false, "root");
-        service.addSubGoal("c1", "Child 1", true, "parent");
-        service.addSubGoal("c2", "Child 2", false, "parent");
-        service.addSubGoal("c3", "Child 3", false, "parent");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent", false, "root");
+        Commands.of(service).addSubGoal("c1", "Child 1", true, "parent");
+        Commands.of(service).addSubGoal("c2", "Child 2", false, "parent");
+        Commands.of(service).addSubGoal("c3", "Child 3", false, "parent");
 
         Progression.of(service).applyGoalProgress("c1", GoalProgressState.GIVEN_UP);
         Progression.of(service).applyGoalProgress("c2", GoalProgressState.GIVEN_UP);
@@ -1298,10 +1300,10 @@ class GoalPlannerServiceTest {
     void exhaustParentIfStuck_majorityRuleOverridesFloor_largeFamilyFiresLater() {
         // 10 children: floor=3 would fire at 3, but majority rule requires ceil(10*0.51)=6
         // 5 GIVEN_UP → below majority → should NOT fire
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent", false, "root");
         for (int i = 1; i <= 10; i++) {
-            service.addSubGoal("c" + i, "Child " + i, i == 1, "parent");
+            Commands.of(service).addSubGoal("c" + i, "Child " + i, i == 1, "parent");
         }
         for (int i = 1; i <= 5; i++) {
             Progression.of(service).applyGoalProgress("c" + i, GoalProgressState.GIVEN_UP);
@@ -1317,10 +1319,10 @@ class GoalPlannerServiceTest {
     void exhaustParentIfStuck_majorityRuleOverridesFloor_largeFamilyFiresAtMajority() {
         // 10 children: majority threshold = ceil(10*0.51) = 6
         // 6 GIVEN_UP → fires
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent", false, "root");
         for (int i = 1; i <= 10; i++) {
-            service.addSubGoal("c" + i, "Child " + i, i == 1, "parent");
+            Commands.of(service).addSubGoal("c" + i, "Child " + i, i == 1, "parent");
         }
         for (int i = 1; i <= 6; i++) {
             Progression.of(service).applyGoalProgress("c" + i, GoalProgressState.GIVEN_UP);
@@ -1335,11 +1337,11 @@ class GoalPlannerServiceTest {
     @Test
     void exhaustParentIfStuck_withCompletedChild_doesNotExhaustParent() {
         // c1 completes (merge happened), c2 and c3 give up — completions block exhaustion
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent", false, "root");
-        service.addSubGoal("c1", "Child 1", true, "parent");
-        service.addSubGoal("c2", "Child 2", false, "parent");
-        service.addSubGoal("c3", "Child 3", false, "parent");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent", false, "root");
+        Commands.of(service).addSubGoal("c1", "Child 1", true, "parent");
+        Commands.of(service).addSubGoal("c2", "Child 2", false, "parent");
+        Commands.of(service).addSubGoal("c3", "Child 3", false, "parent");
 
         Progression.of(service).applyGoalProgress("c1", GoalProgressState.FULFILLED);
         Progression.of(service).applyGoalProgress("c2", GoalProgressState.GIVEN_UP);
@@ -1353,10 +1355,10 @@ class GoalPlannerServiceTest {
 
     @Test
     void exhaustParentIfStuck_skipsRootParent() {
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("c1", "Child 1", true, "root");
-        service.addSubGoal("c2", "Child 2", false, "root");
-        service.addSubGoal("c3", "Child 3", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("c1", "Child 1", true, "root");
+        Commands.of(service).addSubGoal("c2", "Child 2", false, "root");
+        Commands.of(service).addSubGoal("c3", "Child 3", false, "root");
 
         Progression.of(service).applyGoalProgress("c1", GoalProgressState.GIVEN_UP);
         Progression.of(service).applyGoalProgress("c2", GoalProgressState.GIVEN_UP);
@@ -1371,12 +1373,12 @@ class GoalPlannerServiceTest {
     @Test
     void exhaustParentIfStuck_cascadesRemainingActiveChildren() {
         // 4 children, 3 GIVEN_UP (majority reached), c4 still ACTIVE → must be cascaded
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent", false, "root");
-        service.addSubGoal("c1", "Child 1", true, "parent");
-        service.addSubGoal("c2", "Child 2", false, "parent");
-        service.addSubGoal("c3", "Child 3", false, "parent");
-        service.addSubGoal("c4", "Child 4", false, "parent");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent", false, "root");
+        Commands.of(service).addSubGoal("c1", "Child 1", true, "parent");
+        Commands.of(service).addSubGoal("c2", "Child 2", false, "parent");
+        Commands.of(service).addSubGoal("c3", "Child 3", false, "parent");
+        Commands.of(service).addSubGoal("c4", "Child 4", false, "parent");
 
         Progression.of(service).applyGoalProgress("c1", GoalProgressState.GIVEN_UP);
         Progression.of(service).applyGoalProgress("c2", GoalProgressState.GIVEN_UP);
@@ -1392,12 +1394,12 @@ class GoalPlannerServiceTest {
     @Test
     void markGoalGivenUp_cascade_marksAllActiveChildrenGivenUp() {
         // T1-CA: ACTIVE children with no merged work are cascaded GIVEN_UP when the parent is given up.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent", false, "root");
-        service.addSubGoal("c1", "Child one", false, "parent");
-        service.addSubGoal("c2", "Child two", false, "parent");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent", false, "root");
+        Commands.of(service).addSubGoal("c1", "Child one", false, "parent");
+        Commands.of(service).addSubGoal("c2", "Child two", false, "parent");
 
-        service.markGoalGivenUp("parent");
+        Progression.of(service).markGoalGivenUp("parent");
 
         assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
         assertThat(service.getGoalById("c1").getStatus()).isEqualTo(GoalStatus.GIVEN_UP); // cascaded
@@ -1407,12 +1409,12 @@ class GoalPlannerServiceTest {
     @Test
     void markGoalGivenUp_cascade_marksEntireSubtreeGivenUp() {
         // T1-CA: entire merge-less subtree (including grandchildren) is cascaded.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent", false, "root");
-        service.addSubGoal("c1", "Child of parent", false, "parent");
-        service.addSubGoal("grandchild", "Grandchild of c1", false, "c1");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent", false, "root");
+        Commands.of(service).addSubGoal("c1", "Child of parent", false, "parent");
+        Commands.of(service).addSubGoal("grandchild", "Grandchild of c1", false, "c1");
 
-        service.markGoalGivenUp("parent");
+        Progression.of(service).markGoalGivenUp("parent");
 
         assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
         assertThat(service.getGoalById("c1").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
@@ -1423,14 +1425,14 @@ class GoalPlannerServiceTest {
     void markGoalGivenUp_T1EJ_protectsMergeBearingChildFromCascade() {
         // T1-EJ: cascade must skip merge-bearing descendants. C1 (mergeCount=0) is cascaded
         // GIVEN_UP; C2 (mergeCount=1) carries real merged work and stays ACTIVE.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent", false, "root");
-        service.addSubGoal("c1", "Child without merge", false, "parent");
-        service.addSubGoal("c2", "Child with merge", false, "parent");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent", false, "root");
+        Commands.of(service).addSubGoal("c1", "Child without merge", false, "parent");
+        Commands.of(service).addSubGoal("c2", "Child with merge", false, "parent");
 
         service.incrementGoalMergeCount("c2");
 
-        service.markGoalGivenUp("parent");
+        Progression.of(service).markGoalGivenUp("parent");
 
         assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
         assertThat(service.getGoalById("c1").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
@@ -1440,13 +1442,13 @@ class GoalPlannerServiceTest {
     @Test
     void markGoalGivenUp_cascade_childrenOfGivenUpParentNotReturnedByGetRemainingGoals() {
         // T1-CA: orphaned children must not appear in getRemainingGoals() after parent is given up
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent", false, "root");
-        service.addSubGoal("c1", "Child one", false, "parent");
-        service.addSubGoal("c2", "Child two", false, "parent");
-        service.addSubGoal("grandchild", "Grandchild", false, "c1");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent", false, "root");
+        Commands.of(service).addSubGoal("c1", "Child one", false, "parent");
+        Commands.of(service).addSubGoal("c2", "Child two", false, "parent");
+        Commands.of(service).addSubGoal("grandchild", "Grandchild", false, "c1");
 
-        service.markGoalGivenUp("parent");
+        Progression.of(service).markGoalGivenUp("parent");
 
         List<GoalEntity> remaining = service.remainingGoalEntities();
         assertThat(remaining).extracting(GoalEntity::getId)
@@ -1459,11 +1461,11 @@ class GoalPlannerServiceTest {
     void getCurrentSubGoal_T1CB_whenRootGivenUpAndCurrentSubGoalIdNull_doesNotClobberToCompleted() {
         // Reproduces the bug where T1-BZ marks root GIVEN_UP, then getCurrentSubGoal()
         // overwrites it to COMPLETED — causing GOAL_FULFILLED instead of GOAL_EXHAUSTED.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("s1", "S1", false, "root"); // setAsCurrent=false → currentSubGoalId stays null
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("s1", "S1", false, "root"); // setAsCurrent=false → currentSubGoalId stays null
 
         // Simulate T1-BZ: root marked GIVEN_UP (T1-CA cascades to s1)
-        service.markGoalGivenUp("root");
+        Progression.of(service).markGoalGivenUp("root");
 
         // currentSubGoalId is null, root is GIVEN_UP — calling getCurrentSubGoal() must NOT
         // clobber root back to COMPLETED
@@ -1477,10 +1479,10 @@ class GoalPlannerServiceTest {
     void getCurrentSubGoal_T1CB_whenRootCompletedAndCurrentSubGoalIdNull_returnsNull() {
         // Ensure the existing COMPLETED guard still works correctly after the GIVEN_UP guard is added.
         // T1-DD: complete the leaf first so root completion is allowed by the active-descendants guard.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("s1", "S1", false, "root");
-        service.markGoalCompleted("s1");
-        service.markGoalCompleted("root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("s1", "S1", false, "root");
+        Progression.of(service).markGoalCompleted("s1");
+        Progression.of(service).markGoalCompleted("root");
 
         GoalEntity result = service.currentSubGoalEntity();
 
@@ -1494,14 +1496,14 @@ class GoalPlannerServiceTest {
     void getCurrentSubGoal_T1DB_whenCurrentSubGoalIdNullButActiveReplacementsExist_advancesPointer() {
         // Reproduces the T2-CH deadlock: first replacement fulfils → pointer goes null,
         // then planner injects more replacements, but currentSubGoalId stays null forever.
-        service.resetInitialGoal("root", "Root");
+        Commands.of(service).resetInitialGoal("root", "Root");
 
         // Simulate: original subgoal given up, replacement under it active
-        service.addSubGoal("given-up-parent", "Original endpoint", false, "root");
-        service.markGoalGivenUp("given-up-parent");
+        Commands.of(service).addSubGoal("given-up-parent", "Original endpoint", false, "root");
+        Progression.of(service).markGoalGivenUp("given-up-parent");
 
         // Add fresh replacement under the GIVEN_UP parent (T1-CP pattern)
-        service.addSubGoal("replacement-1", "Replacement A", false, "given-up-parent");
+        Commands.of(service).addSubGoal("replacement-1", "Replacement A", false, "given-up-parent");
         // currentSubGoalId is null (never set — simulates mid-cycle injection after pointer went null)
 
         var result = Progression.of(service).settleCurrentSubGoal();
@@ -1524,8 +1526,8 @@ class GoalPlannerServiceTest {
 
     @Test
     void countUnmetCriteria_noCriteria_returnsOne() {
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("s1", "Do something", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("s1", "Do something", false, "root");
         // no acceptance criteria set
 
         assertThat(service.countUnmetCriteria("s1")).isEqualTo(1);
@@ -1533,20 +1535,20 @@ class GoalPlannerServiceTest {
 
     @Test
     void countUnmetCriteria_allPassing_returnsZero() {
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("s1", "Do something", false, "root");
-        service.setAcceptanceCriteria("s1", List.of("Criterion A", "Criterion B"));
-        service.saveCriteriaPassStatus("s1", java.util.Map.of(1, true, 2, true));
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("s1", "Do something", false, "root");
+        Commands.of(service).setAcceptanceCriteria("s1", List.of("Criterion A", "Criterion B"));
+        Commands.of(service).saveCriteriaPassStatus("s1", java.util.Map.of(1, true, 2, true));
 
         assertThat(service.countUnmetCriteria("s1")).isEqualTo(0);
     }
 
     @Test
     void countUnmetCriteria_somePassingSomeNot_returnsUnmetCount() {
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("s1", "Do something", false, "root");
-        service.setAcceptanceCriteria("s1", List.of("Criterion A", "Criterion B", "Criterion C"));
-        service.saveCriteriaPassStatus("s1", java.util.Map.of(1, true, 2, false));
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("s1", "Do something", false, "root");
+        Commands.of(service).setAcceptanceCriteria("s1", List.of("Criterion A", "Criterion B", "Criterion C"));
+        Commands.of(service).saveCriteriaPassStatus("s1", java.util.Map.of(1, true, 2, false));
         // index 3 absent → unmet
 
         assertThat(service.countUnmetCriteria("s1")).isEqualTo(2); // indices 2 and 3
@@ -1560,13 +1562,13 @@ class GoalPlannerServiceTest {
     void getCurrentSubGoal_T1CJ_majorityGivenUpChildren_marksRootGivenUpNotCompleted() {
         // Reproduces: currentSubGoalId == null + all direct children GIVEN_UP → root must end
         // GIVEN_UP (not COMPLETED) so that GOAL_EXHAUSTED is raised rather than GOAL_FULFILLED.
-        service.resetInitialGoal("root", "Root");
+        Commands.of(service).resetInitialGoal("root", "Root");
 
         // Two GIVEN_UP children (majority = all, ratio = 0/2 = 0 < threshold 0.5)
-        service.addSubGoal("s1", "Child one", false, "root");
-        service.addSubGoal("s2", "Child two", false, "root");
-        service.markGoalGivenUp("s1");
-        service.markGoalGivenUp("s2");
+        Commands.of(service).addSubGoal("s1", "Child one", false, "root");
+        Commands.of(service).addSubGoal("s2", "Child two", false, "root");
+        Progression.of(service).markGoalGivenUp("s1");
+        Progression.of(service).markGoalGivenUp("s2");
 
         // currentSubGoalId is null (both subgoals are terminal)
         service.setCurrentCycleContext(CycleContextData.builder().build());
@@ -1581,13 +1583,13 @@ class GoalPlannerServiceTest {
     @Test
     void getCurrentSubGoal_T1CJ_majorityCompletedChildren_marksRootCompleted() {
         // Verify the COMPLETED path still works after the T1-CJ delegation change.
-        service.resetInitialGoal("root", "Root");
+        Commands.of(service).resetInitialGoal("root", "Root");
 
-        service.addSubGoal("s1", "Child one", false, "root");
-        service.addSubGoal("s2", "Child two", false, "root");
+        Commands.of(service).addSubGoal("s1", "Child one", false, "root");
+        Commands.of(service).addSubGoal("s2", "Child two", false, "root");
         seedCriteriaPassed("s1", "s2");
-        service.markGoalCompleted("s1");
-        service.markGoalCompleted("s2");
+        Progression.of(service).markGoalCompleted("s1");
+        Progression.of(service).markGoalCompleted("s2");
 
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
@@ -1605,12 +1607,12 @@ class GoalPlannerServiceTest {
         // A stale orphan is an ACTIVE goal under a GIVEN_UP parent whose planningRunId
         // is older than the current run. In practice the cascade ensures these don't exist,
         // but the filter must handle them as a safety net.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("sg1", "Stagnated subgoal under root", true, "root");
-        service.addSubGoal("old-child", "Old child of stagnated subgoal", false, "sg1");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("sg1", "Stagnated subgoal under root", true, "root");
+        Commands.of(service).addSubGoal("old-child", "Old child of stagnated subgoal", false, "sg1");
 
         // Mark sg1 GIVEN_UP — cascade marks old-child GIVEN_UP too
-        service.markGoalGivenUp("sg1");
+        Progression.of(service).markGoalGivenUp("sg1");
 
         // Manually revert old-child to ACTIVE and stamp a prior planningRunId to simulate a stale orphan
         service.goalEntity("old-child").setStatus(GoalStatus.ACTIVE);
@@ -1624,12 +1626,12 @@ class GoalPlannerServiceTest {
     void getRemainingGoals_T1CP_includesFreshInjectionsUnderGivenUpParent() {
         // Fresh replacement goals injected under a GIVEN_UP parent (T1-CP) carry the
         // current planningRunId and must appear in getRemainingGoals().
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("sg1", "Stagnated subgoal under root", true, "root");
-        service.markGoalGivenUp("sg1");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("sg1", "Stagnated subgoal under root", true, "root");
+        Progression.of(service).markGoalGivenUp("sg1");
 
         // T1-CP: inject fresh replacement directly under the GIVEN_UP subgoal
-        service.addSubGoal("fresh-replacement", "Fresh replacement subgoal with valid description", true, "sg1");
+        Commands.of(service).addSubGoal("fresh-replacement", "Fresh replacement subgoal with valid description", true, "sg1");
 
         List<GoalEntity> remaining = service.remainingGoalEntities();
         assertThat(remaining).extracting(GoalEntity::getId).contains("fresh-replacement");
@@ -1642,18 +1644,18 @@ class GoalPlannerServiceTest {
         // T2-DR replaces the first-wave ratio. Even if most subgoals completed cleanly,
         // a single GIVEN_UP subgoal whose acceptance criteria are not banked blocks
         // closure — root flips to GIVEN_UP + GOAL_EXHAUSTED.
-        service.resetInitialGoal("root", "Root");
+        Commands.of(service).resetInitialGoal("root", "Root");
 
-        service.addSubGoal("fw1", "First wave subgoal one", false, "root");
-        service.addSubGoal("fw2", "First wave subgoal two", false, "root");
+        Commands.of(service).addSubGoal("fw1", "First wave subgoal one", false, "root");
+        Commands.of(service).addSubGoal("fw2", "First wave subgoal two", false, "root");
         seedCriteriaPassed("fw1", "fw2");
-        service.markGoalCompleted("fw1");
-        service.markGoalCompleted("fw2");
+        Progression.of(service).markGoalCompleted("fw1");
+        Progression.of(service).markGoalCompleted("fw2");
 
         // Later-wave feature subgoal: criteria declared but never banked → unmet
-        service.addSubGoal("fw3", "Later feature missing implementation", false, "root");
-        service.setAcceptanceCriteria("fw3", List.of("done"));
-        service.markGoalGivenUp("fw3");
+        Commands.of(service).addSubGoal("fw3", "Later feature missing implementation", false, "root");
+        Commands.of(service).setAcceptanceCriteria("fw3", List.of("done"));
+        Progression.of(service).markGoalGivenUp("fw3");
         assertThat(service.getGoalById("fw3").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
 
         CycleContextData ctx = CycleContextData.builder().evaluationFeedback("test").build();
@@ -1671,7 +1673,7 @@ class GoalPlannerServiceTest {
     void beginPlanningRun_incrementsCounterAndStampsOnRoot() {
         // Each invocation must advance the counter by 1 and mirror the new value onto the root
         // goal's metadata so that future starts can resume from the correct run-id.
-        service.resetInitialGoal("root", "Root");
+        Commands.of(service).resetInitialGoal("root", "Root");
         int before = (int) service.rootGoalEntity().getMetadata().getOrDefault(GoalWorkingState.PLANNING_RUN, 0);
 
         int first = service.beginPlanningRun();
@@ -1688,13 +1690,13 @@ class GoalPlannerServiceTest {
     void addSubGoalAfterBeginPlanningRun_stampsSubgoalsWithCurrentRunId() {
         // T1-DG: subgoals injected after beginPlanningRun() carry the new run-id, allowing the
         // T1-CQ first-wave filter to distinguish replan waves from the original plan.
-        service.resetInitialGoal("root", "Root");
+        Commands.of(service).resetInitialGoal("root", "Root");
 
-        service.addSubGoal("fw1", "First wave one", false, "root");
+        Commands.of(service).addSubGoal("fw1", "First wave one", false, "root");
         int firstWaveRunId = (int) service.getGoalById("fw1").getMetadata().get(GoalWorkingState.PLANNING_RUN);
 
         service.beginPlanningRun();
-        service.addSubGoal("sw1", "Second wave one", false, "root");
+        Commands.of(service).addSubGoal("sw1", "Second wave one", false, "root");
         int secondWaveRunId = (int) service.getGoalById("sw1").getMetadata().get(GoalWorkingState.PLANNING_RUN);
 
         assertThat(secondWaveRunId).isEqualTo(firstWaveRunId + 1);
@@ -1705,17 +1707,17 @@ class GoalPlannerServiceTest {
         // T2-DR: planning-wave grouping is irrelevant under the observation-ledger rule. Any
         // mix of waves passes closure as long as every subgoal is COMPLETED-with-banked or
         // SUBSUMED. Here a later wave is subsumed.
-        service.resetInitialGoal("root", "Root");
+        Commands.of(service).resetInitialGoal("root", "Root");
 
         for (int i = 1; i <= 8; i++) {
-            service.addSubGoal("fw" + i, "First wave subgoal " + i, false, "root");
+            Commands.of(service).addSubGoal("fw" + i, "First wave subgoal " + i, false, "root");
             seedCriteriaPassed("fw" + i);
-            service.markGoalCompleted("fw" + i);
+            Progression.of(service).markGoalCompleted("fw" + i);
         }
 
         service.beginPlanningRun();
         for (int i = 1; i <= 7; i++) {
-            service.addSubGoal("sw" + i, "Second wave subgoal " + i, false, "root");
+            Commands.of(service).addSubGoal("sw" + i, "Second wave subgoal " + i, false, "root");
             seedCriteriaPassed("sw" + i);
             Progression.of(service).transitionGoal("sw" + i, GoalStatus.SUBSUMED, "covered by the first wave");
             assertThat(service.getGoalById("sw" + i).getStatus()).isEqualTo(GoalStatus.SUBSUMED);
@@ -1741,13 +1743,13 @@ class GoalPlannerServiceTest {
         PlanningCallback mockCallback = mock(PlanningCallback.class);
         service.setPlanningCallback(mockCallback);
 
-        service.resetInitialGoal("root", "Root");
+        Commands.of(service).resetInitialGoal("root", "Root");
         for (int i = 1; i <= 7; i++) {
-            service.addSubGoal("fw" + i, "First wave subgoal " + i, false, "root");
+            Commands.of(service).addSubGoal("fw" + i, "First wave subgoal " + i, false, "root");
             seedCriteriaPassed("fw" + i);
-            service.markGoalCompleted("fw" + i);
+            Progression.of(service).markGoalCompleted("fw" + i);
         }
-        service.addSubGoal("fw8", "Last first wave subgoal", true, "root");
+        Commands.of(service).addSubGoal("fw8", "Last first wave subgoal", true, "root");
         seedCriteriaPassed("fw8");
         assertEquals("fw8", service.getCurrentSubGoal().getId());
 
@@ -1766,12 +1768,12 @@ class GoalPlannerServiceTest {
         PlanningCallback mockCallback = mock(PlanningCallback.class);
         service.setPlanningCallback(mockCallback);
 
-        service.resetInitialGoal("root", "Root");
+        Commands.of(service).resetInitialGoal("root", "Root");
         for (int i = 1; i <= 5; i++) {
-            service.addSubGoal("fw" + i, "First wave subgoal " + i, false, "root");
-            service.markGoalGivenUp("fw" + i);
+            Commands.of(service).addSubGoal("fw" + i, "First wave subgoal " + i, false, "root");
+            Progression.of(service).markGoalGivenUp("fw" + i);
         }
-        service.addSubGoal("fw6", "Last first wave subgoal", true, "root");
+        Commands.of(service).addSubGoal("fw6", "Last first wave subgoal", true, "root");
         assertEquals("fw6", service.getCurrentSubGoal().getId());
 
         CycleContextData ctx = CycleContextData.builder().evaluationFeedback("test").build();
@@ -1791,13 +1793,13 @@ class GoalPlannerServiceTest {
         // Reproduces: currentSubGoalId == null + all direct children COMPLETED + REPLAN_REQUESTED present.
         // The stale REPLAN_REQUESTED was raised by T1-BK in a prior cycle (dedup-blocked injection),
         // but all work is genuinely done — root must be marked COMPLETED and planner not re-entered.
-        service.resetInitialGoal("root", "Root");
+        Commands.of(service).resetInitialGoal("root", "Root");
 
-        service.addSubGoal("s1", "Child one", false, "root");
-        service.addSubGoal("s2", "Child two", false, "root");
+        Commands.of(service).addSubGoal("s1", "Child one", false, "root");
+        Commands.of(service).addSubGoal("s2", "Child two", false, "root");
         seedCriteriaPassed("s1", "s2");
-        service.markGoalCompleted("s1");
-        service.markGoalCompleted("s2");
+        Progression.of(service).markGoalCompleted("s1");
+        Progression.of(service).markGoalCompleted("s2");
 
         // Inject stale REPLAN_REQUESTED into the cycle context
         CycleContextData ctxWithReplan = CycleContextData.builder().build()
@@ -1814,19 +1816,19 @@ class GoalPlannerServiceTest {
 
     private void buildLowRatioTree() {
         // 4 GIVEN_UP, 2 COMPLETED → ratio = 2/6 ≈ 0.33 ≤ 0.5 threshold → normally GIVEN_UP
-        service.resetInitialGoal("root", "Build a REST API with POST /members and GET /members endpoints");
-        service.addSubGoal("g1", "POST /members endpoint", false, "root");
-        service.addSubGoal("g2", "GET /members endpoint", false, "root");
-        service.addSubGoal("g3", "Child three valid text", false, "root");
-        service.addSubGoal("g4", "Child four valid text", false, "root");
-        service.addSubGoal("g5", "Child five valid text", false, "root");
-        service.addSubGoal("g6", "Child six valid text", false, "root");
-        service.markGoalGivenUp("g1");
-        service.markGoalGivenUp("g2");
-        service.markGoalGivenUp("g3");
-        service.markGoalGivenUp("g4");
-        service.markGoalCompleted("g5");
-        service.markGoalCompleted("g6");
+        Commands.of(service).resetInitialGoal("root", "Build a REST API with POST /members and GET /members endpoints");
+        Commands.of(service).addSubGoal("g1", "POST /members endpoint", false, "root");
+        Commands.of(service).addSubGoal("g2", "GET /members endpoint", false, "root");
+        Commands.of(service).addSubGoal("g3", "Child three valid text", false, "root");
+        Commands.of(service).addSubGoal("g4", "Child four valid text", false, "root");
+        Commands.of(service).addSubGoal("g5", "Child five valid text", false, "root");
+        Commands.of(service).addSubGoal("g6", "Child six valid text", false, "root");
+        Progression.of(service).markGoalGivenUp("g1");
+        Progression.of(service).markGoalGivenUp("g2");
+        Progression.of(service).markGoalGivenUp("g3");
+        Progression.of(service).markGoalGivenUp("g4");
+        Progression.of(service).markGoalCompleted("g5");
+        Progression.of(service).markGoalCompleted("g6");
         service.setCurrentCycleContext(CycleContextData.builder().build());
     }
 
@@ -1849,24 +1851,24 @@ class GoalPlannerServiceTest {
         // Planner injected replacement subgoals under a GIVEN_UP child (T1-CP).
         // autoCompleteRootIfSatisfied must defer when those replacements are still ACTIVE,
         // not immediately mark root COMPLETED because the first-wave ratio is > threshold.
-        service.resetInitialGoal("root", "REST API with GET /loans endpoint");
+        Commands.of(service).resetInitialGoal("root", "REST API with GET /loans endpoint");
         // First wave: 6 COMPLETED + 1 GIVEN_UP = 7 children → ratio 6/7 ≈ 0.86 > 0.5
-        service.addSubGoal("g1", "Child one valid text", false, "root");
-        service.addSubGoal("g2", "Child two valid text", false, "root");
-        service.addSubGoal("g3", "Child three valid text", false, "root");
-        service.addSubGoal("g4", "Child four valid text", false, "root");
-        service.addSubGoal("g5", "Child five valid text", false, "root");
-        service.addSubGoal("g6", "Child six valid text", false, "root");
-        service.addSubGoal("g7", "Implement GET /loans endpoint", false, "root");
-        service.markGoalCompleted("g1");
-        service.markGoalCompleted("g2");
-        service.markGoalCompleted("g3");
-        service.markGoalCompleted("g4");
-        service.markGoalCompleted("g5");
-        service.markGoalCompleted("g6");
-        service.markGoalGivenUp("g7");
+        Commands.of(service).addSubGoal("g1", "Child one valid text", false, "root");
+        Commands.of(service).addSubGoal("g2", "Child two valid text", false, "root");
+        Commands.of(service).addSubGoal("g3", "Child three valid text", false, "root");
+        Commands.of(service).addSubGoal("g4", "Child four valid text", false, "root");
+        Commands.of(service).addSubGoal("g5", "Child five valid text", false, "root");
+        Commands.of(service).addSubGoal("g6", "Child six valid text", false, "root");
+        Commands.of(service).addSubGoal("g7", "Implement GET /loans endpoint", false, "root");
+        Progression.of(service).markGoalCompleted("g1");
+        Progression.of(service).markGoalCompleted("g2");
+        Progression.of(service).markGoalCompleted("g3");
+        Progression.of(service).markGoalCompleted("g4");
+        Progression.of(service).markGoalCompleted("g5");
+        Progression.of(service).markGoalCompleted("g6");
+        Progression.of(service).markGoalGivenUp("g7");
         // T1-CP: planner injected a replacement under the GIVEN_UP g7 — this is ACTIVE
-        service.addSubGoal("r1", "Add GET /loans retrieval logic", true, "g7");
+        Commands.of(service).addSubGoal("r1", "Add GET /loans retrieval logic", true, "g7");
 
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
@@ -1882,16 +1884,16 @@ class GoalPlannerServiceTest {
     void autoCompleteRootIfSatisfied_T2CH_givenUpChildWithTerminalDescendant_proceeds() {
         // T2-CH: once the replacement under the GIVEN_UP child is also terminal,
         // auto-completion must fire normally (not defer forever).
-        service.resetInitialGoal("root", "REST API");
-        service.addSubGoal("g1", "Child one valid text", false, "root");
-        service.addSubGoal("g2", "Child two valid text", false, "root");
-        service.addSubGoal("g3", "Child three valid text", false, "root");
+        Commands.of(service).resetInitialGoal("root", "REST API");
+        Commands.of(service).addSubGoal("g1", "Child one valid text", false, "root");
+        Commands.of(service).addSubGoal("g2", "Child two valid text", false, "root");
+        Commands.of(service).addSubGoal("g3", "Child three valid text", false, "root");
         seedCriteriaPassed("g1", "g2", "g3");
-        service.markGoalCompleted("g1");
-        service.markGoalCompleted("g2");
+        Progression.of(service).markGoalCompleted("g1");
+        Progression.of(service).markGoalCompleted("g2");
         Progression.of(service).transitionGoal("g3", GoalStatus.SUBSUMED, "covered by its siblings");
         // Replacement under g3 — also subsumed
-        service.addSubGoal("r1", "Replacement for child three", false, "g3");
+        Commands.of(service).addSubGoal("r1", "Replacement for child three", false, "g3");
         seedCriteriaPassed("r1");
         Progression.of(service).transitionGoal("r1", GoalStatus.SUBSUMED, "covered by its siblings");
 
@@ -1907,11 +1909,11 @@ class GoalPlannerServiceTest {
 
     @Test
     void triggerManualCoverageReview_findsGaps_injectsSubgoalsAndRaisesReplan() {
-        service.resetInitialGoal("root", "Build a REST API with all endpoints");
-        service.addSubGoal("g1", "Implement GET /books endpoint", false, "root");
-        service.addSubGoal("g2", "Implement POST /loans endpoint", false, "root");
-        service.markGoalCompleted("g1");
-        service.markGoalGivenUp("g2");
+        Commands.of(service).resetInitialGoal("root", "Build a REST API with all endpoints");
+        Commands.of(service).addSubGoal("g1", "Implement GET /books endpoint", false, "root");
+        Commands.of(service).addSubGoal("g2", "Implement POST /loans endpoint", false, "root");
+        Progression.of(service).markGoalCompleted("g1");
+        Progression.of(service).markGoalGivenUp("g2");
 
         CoverageRetrospectiveService retro = mock(CoverageRetrospectiveService.class);
         when(retro.findMissingFeatures(any(), any()))
@@ -1929,9 +1931,9 @@ class GoalPlannerServiceTest {
 
     @Test
     void triggerManualCoverageReview_noGaps_returnsEmpty() {
-        service.resetInitialGoal("root", "Build a REST API");
-        service.addSubGoal("g1", "Implement GET /books endpoint", false, "root");
-        service.markGoalCompleted("g1");
+        Commands.of(service).resetInitialGoal("root", "Build a REST API");
+        Commands.of(service).addSubGoal("g1", "Implement GET /books endpoint", false, "root");
+        Progression.of(service).markGoalCompleted("g1");
 
         CoverageRetrospectiveService retro = mock(CoverageRetrospectiveService.class);
         when(retro.findMissingFeatures(any(), any())).thenReturn(List.of());
@@ -1946,10 +1948,10 @@ class GoalPlannerServiceTest {
 
     @Test
     void triggerManualCoverageReview_completedRoot_resetsToActive() {
-        service.resetInitialGoal("root", "Build a REST API");
-        service.addSubGoal("g1", "Implement GET /books endpoint", false, "root");
-        service.markGoalCompleted("g1");
-        service.markGoalCompleted("root");
+        Commands.of(service).resetInitialGoal("root", "Build a REST API");
+        Commands.of(service).addSubGoal("g1", "Implement GET /books endpoint", false, "root");
+        Progression.of(service).markGoalCompleted("g1");
+        Progression.of(service).markGoalCompleted("root");
 
         CoverageRetrospectiveService retro = mock(CoverageRetrospectiveService.class);
         when(retro.findMissingFeatures(any(), any()))
@@ -1964,10 +1966,10 @@ class GoalPlannerServiceTest {
 
     @Test
     void triggerManualCoverageReview_givenUpRoot_resetsToActive() {
-        service.resetInitialGoal("root", "Build a REST API");
-        service.addSubGoal("g1", "Implement GET /books endpoint", false, "root");
-        service.markGoalGivenUp("g1");
-        service.markGoalGivenUp("root");
+        Commands.of(service).resetInitialGoal("root", "Build a REST API");
+        Commands.of(service).addSubGoal("g1", "Implement GET /books endpoint", false, "root");
+        Progression.of(service).markGoalGivenUp("g1");
+        Progression.of(service).markGoalGivenUp("root");
 
         CoverageRetrospectiveService retro = mock(CoverageRetrospectiveService.class);
         when(retro.findMissingFeatures(any(), any()))
@@ -1982,9 +1984,9 @@ class GoalPlannerServiceTest {
 
     @Test
     void triggerManualCoverageReview_retroNotWired_returnsEmpty() {
-        service.resetInitialGoal("root", "Build a REST API");
-        service.addSubGoal("g1", "Implement GET /books endpoint", false, "root");
-        service.markGoalGivenUp("g1");
+        Commands.of(service).resetInitialGoal("root", "Build a REST API");
+        Commands.of(service).addSubGoal("g1", "Implement GET /books endpoint", false, "root");
+        Progression.of(service).markGoalGivenUp("g1");
         // No retro wired
 
         CoverageReviewResult result = service.triggerManualCoverageReview();
@@ -1995,9 +1997,9 @@ class GoalPlannerServiceTest {
     @Test
     void triggerManualCoverageReview_injectedGoalsJoinFirstWave() {
         // Injected goals get planningRunId=0 so they join the first-wave minimum.
-        service.resetInitialGoal("root", "Build a REST API");
-        service.addSubGoal("g1", "Implement GET /books endpoint", false, "root");
-        service.markGoalGivenUp("g1");
+        Commands.of(service).resetInitialGoal("root", "Build a REST API");
+        Commands.of(service).addSubGoal("g1", "Implement GET /books endpoint", false, "root");
+        Progression.of(service).markGoalGivenUp("g1");
 
         CoverageRetrospectiveService retro = mock(CoverageRetrospectiveService.class);
         when(retro.findMissingFeatures(any(), any()))
@@ -2020,14 +2022,14 @@ class GoalPlannerServiceTest {
         // A parent must not flip to COMPLETED while a direct child is still ACTIVE.
         // The guard refuses the flip and re-points currentSubGoalId to the active leaf
         // so the descendant remains reachable.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent subgoal valid description", false, "root");
-        service.addSubGoal("child", "Child subgoal valid description", false, "parent");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent subgoal valid description", false, "root");
+        Commands.of(service).addSubGoal("child", "Child subgoal valid description", false, "parent");
 
         // Force currentSubGoalId off the child to verify the guard re-points it.
         service.setCurrentSubGoal("parent");
 
-        service.markGoalCompleted("parent");
+        Progression.of(service).markGoalCompleted("parent");
 
         assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.getGoalById("child").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -2040,14 +2042,14 @@ class GoalPlannerServiceTest {
         // Regression check: when every direct child is terminal, completion must still fire. (A given-up child is
         // required since T4-MD D2 -- its position no longer makes it optional -- so it would block; see
         // SubgoalRequirednessTest. A subsumed one is terminal and lets the parent close.)
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent subgoal valid description", false, "root");
-        service.addSubGoal("c1", "First child valid description", false, "parent");
-        service.addSubGoal("c2", "Second child valid description", false, "parent");
-        service.markGoalCompleted("c1");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent subgoal valid description", false, "root");
+        Commands.of(service).addSubGoal("c1", "First child valid description", false, "parent");
+        Commands.of(service).addSubGoal("c2", "Second child valid description", false, "parent");
+        Progression.of(service).markGoalCompleted("c1");
         Progression.of(service).transitionGoal("c2", GoalStatus.SUBSUMED, "covered by its sibling");
 
-        service.markGoalCompleted("parent");
+        Progression.of(service).markGoalCompleted("parent");
 
         assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -2056,13 +2058,13 @@ class GoalPlannerServiceTest {
     void markGoalCompleted_T1DD_rootWithAllTerminalChildren_completes() {
         // Root-completion path under T2-DR: when every descendant subgoal has banked criteria
         // (COMPLETED or auto-promoted SUBSUMED) the observation ledger is clear and root completes.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "Child one valid description", false, "root");
-        service.addSubGoal("g2", "Child two valid description", false, "root");
-        service.addSubGoal("g3", "Child three valid description", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("g1", "Child one valid description", false, "root");
+        Commands.of(service).addSubGoal("g2", "Child two valid description", false, "root");
+        Commands.of(service).addSubGoal("g3", "Child three valid description", false, "root");
         seedCriteriaPassed("g1", "g2", "g3");
-        service.markGoalCompleted("g1");
-        service.markGoalCompleted("g2");
+        Progression.of(service).markGoalCompleted("g1");
+        Progression.of(service).markGoalCompleted("g2");
         Progression.of(service).transitionGoal("g3", GoalStatus.SUBSUMED, "covered by its siblings");
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
@@ -2075,10 +2077,10 @@ class GoalPlannerServiceTest {
     void applyGoalProgress_T1DD_nonCurrentFulfilledWithActiveDescendants_isNoOp() {
         // The non-current FULFILLED branch routes through markGoalCompleted, so the guard
         // applies there too: a node with ACTIVE direct children stays ACTIVE.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent subgoal valid description", false, "root");
-        service.addSubGoal("child", "Child subgoal valid description", false, "parent");
-        service.addSubGoal("other", "Other current subgoal valid description", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent subgoal valid description", false, "root");
+        Commands.of(service).addSubGoal("child", "Child subgoal valid description", false, "parent");
+        Commands.of(service).addSubGoal("other", "Other current subgoal valid description", false, "root");
         service.setCurrentSubGoal("other"); // make 'parent' non-current
 
         Progression.of(service).applyGoalProgress("parent", GoalProgressState.FULFILLED);
@@ -2091,9 +2093,9 @@ class GoalPlannerServiceTest {
     void assertGoalTreeIntegrity_T1DD_completedNodeWithActiveChild_reportsViolation() {
         // The integrity walk must surface pre-existing violations even though the guard prevents
         // new ones. Force the bad state by setting status directly on the entity.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent subgoal valid description", false, "root");
-        service.addSubGoal("child", "Child subgoal valid description", false, "parent");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent subgoal valid description", false, "root");
+        Commands.of(service).addSubGoal("child", "Child subgoal valid description", false, "parent");
         // Bypass the guard by manipulating the entity directly (simulates a regression).
         service.goalEntity("parent").setStatus(GoalStatus.COMPLETED);
 
@@ -2104,11 +2106,11 @@ class GoalPlannerServiceTest {
 
     @Test
     void assertGoalTreeIntegrity_T1DD_cleanTree_reportsNoViolations() {
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "Child one valid description", false, "root");
-        service.addSubGoal("g2", "Child two valid description", false, "root");
-        service.markGoalCompleted("g1");
-        service.markGoalGivenUp("g2");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("g1", "Child one valid description", false, "root");
+        Commands.of(service).addSubGoal("g2", "Child two valid description", false, "root");
+        Progression.of(service).markGoalCompleted("g1");
+        Progression.of(service).markGoalGivenUp("g2");
 
         int violations = service.assertGoalTreeIntegrity();
 
@@ -2119,8 +2121,8 @@ class GoalPlannerServiceTest {
 
     @Test
     void addSubGoal_plannerRole_doesNotTagSpawnedBy() {
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("p1", "Planner child valid description", false, "root", "planner", null);
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("p1", "Planner child valid description", false, "root", "planner", null);
         GoalEntity goal = service.goalEntity("p1");
         assertThat(goal.getMetadata().containsKey("spawnedBy")).isFalse();
     }
@@ -2129,12 +2131,12 @@ class GoalPlannerServiceTest {
     void exhaustParentIfStuck_mixedRegularAndAnalysisChildren_firesOnRegularThreshold() {
         // 3 regular children GIVEN_UP (threshold=3 → fires), 1 analysis child also GIVEN_UP.
         // The analysis child should not affect the threshold or block exhaustion.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent valid description", false, "root");
-        service.addSubGoal("r1", "Regular child one valid description", false, "parent");
-        service.addSubGoal("r2", "Regular child two valid description", false, "parent");
-        service.addSubGoal("r3", "Regular child three valid description", false, "parent");
-        service.addSubGoal("a1", "Analysis child valid description", false, "parent", "analysis", null);
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent valid description", false, "root");
+        Commands.of(service).addSubGoal("r1", "Regular child one valid description", false, "parent");
+        Commands.of(service).addSubGoal("r2", "Regular child two valid description", false, "parent");
+        Commands.of(service).addSubGoal("r3", "Regular child three valid description", false, "parent");
+        Commands.of(service).addSubGoal("a1", "Analysis child valid description", false, "parent", "analysis", null);
         Progression.of(service).applyGoalProgress("r1", GoalProgressState.GIVEN_UP);
         Progression.of(service).applyGoalProgress("r2", GoalProgressState.GIVEN_UP);
         Progression.of(service).applyGoalProgress("r3", GoalProgressState.GIVEN_UP);
@@ -2149,12 +2151,12 @@ class GoalPlannerServiceTest {
     @Test
     void exhaustParentIfStuck_analysisChildrenAloneDoNotMeetRegularThreshold_noExhaustion() {
         // 2 regular children still active; analysis children GIVEN_UP — threshold not met by regular count.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent valid description", false, "root");
-        service.addSubGoal("r1", "Regular child one valid description", true, "parent");
-        service.addSubGoal("r2", "Regular child two valid description", false, "parent");
-        service.addSubGoal("a1", "Analysis child valid description", false, "parent", "analysis", null);
-        service.addSubGoal("a2", "Analysis child two valid description", false, "parent", "analysis", null);
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent valid description", false, "root");
+        Commands.of(service).addSubGoal("r1", "Regular child one valid description", true, "parent");
+        Commands.of(service).addSubGoal("r2", "Regular child two valid description", false, "parent");
+        Commands.of(service).addSubGoal("a1", "Analysis child valid description", false, "parent", "analysis", null);
+        Commands.of(service).addSubGoal("a2", "Analysis child two valid description", false, "parent", "analysis", null);
         Progression.of(service).applyGoalProgress("a1", GoalProgressState.GIVEN_UP);
         Progression.of(service).applyGoalProgress("a2", GoalProgressState.GIVEN_UP);
         // r1 and r2 still ACTIVE
@@ -2169,9 +2171,9 @@ class GoalPlannerServiceTest {
 
     @Test
     void triggerManualCoverageReview_dropsParaphrasedGivenUpProposals() {
-        service.resetInitialGoal("root", "Build a REST API");
-        service.addSubGoal("g1", "Already tried feature", false, "root");
-        service.markGoalGivenUp("g1");
+        Commands.of(service).resetInitialGoal("root", "Build a REST API");
+        Commands.of(service).addSubGoal("g1", "Already tried feature", false, "root");
+        Progression.of(service).markGoalGivenUp("g1");
 
         CoverageRetrospectiveService retro = mock(CoverageRetrospectiveService.class);
         when(retro.findMissingFeatures(ArgumentMatchers.any(), ArgumentMatchers.any()))
@@ -2196,8 +2198,8 @@ class GoalPlannerServiceTest {
 
     @Test
     void repairCurrentSubGoalIfStale_returnsNull_whenPointerHealthy() {
-        service.resetInitialGoal("root", "Main");
-        service.addSubGoal("a", "Step A", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Main");
+        Commands.of(service).addSubGoal("a", "Step A", true, "root");
 
         GoalPlannerService.SubGoalRepair repair = service.repairCurrentSubGoalIfStale();
 
@@ -2207,7 +2209,7 @@ class GoalPlannerServiceTest {
 
     @Test
     void repairCurrentSubGoalIfStale_returnsNull_whenPointerNull() {
-        service.resetInitialGoal("root", "Main");
+        Commands.of(service).resetInitialGoal("root", "Main");
         // No subgoals — currentSubGoalId is null.
 
         GoalPlannerService.SubGoalRepair repair = service.repairCurrentSubGoalIfStale();
@@ -2217,14 +2219,14 @@ class GoalPlannerServiceTest {
 
     @Test
     void repairCurrentSubGoalIfStale_repairs_whenPointerReferencesGivenUpGoal() {
-        service.resetInitialGoal("root", "Main");
-        service.addSubGoal("a", "Step A (will be given up)", false, "root");
-        service.addSubGoal("b", "Step B (active replacement)", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Main");
+        Commands.of(service).addSubGoal("a", "Step A (will be given up)", false, "root");
+        Commands.of(service).addSubGoal("b", "Step B (active replacement)", false, "root");
 
         // Force the pointer onto "a", then mark "a" GIVEN_UP without going through promotion
         // (mirrors the 22:39 cascade situation where the pointer survived the cascade).
         service.setCurrentSubGoal("a");
-        service.markGoalGivenUp("a");
+        Progression.of(service).markGoalGivenUp("a");
         // markGoalGivenUp's cascade fallback may have advanced the pointer; force it back so
         // we exercise the repair path explicitly.
         // Reach in via reflection to set the field — package-private would be cleaner but the
@@ -2242,8 +2244,8 @@ class GoalPlannerServiceTest {
 
     @Test
     void repairCurrentSubGoalIfStale_repairs_whenPointerReferencesMissingGoal() {
-        service.resetInitialGoal("root", "Main");
-        service.addSubGoal("a", "Step A", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Main");
+        Commands.of(service).addSubGoal("a", "Step A", true, "root");
 
         // Force pointer to a non-existent id.
         com.walpro.autobuilder.testsupport.PlannerPointer.point(service, "ghost-id");
@@ -2265,12 +2267,12 @@ class GoalPlannerServiceTest {
         // blocking it starves root closure on bookkeeping (2 of the 4 final blockers in the
         // 23:57 run). A GIVEN_UP goal without criteria still blocks: abandoned work with no
         // observation of coverage.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "First subgoal valid description", false, "root");
-        service.addSubGoal("g2", "Legacy subgoal valid description", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("g1", "First subgoal valid description", false, "root");
+        Commands.of(service).addSubGoal("g2", "Legacy subgoal valid description", false, "root");
         seedCriteriaPassed("g1");
-        service.markGoalCompleted("g1");
-        service.markGoalCompleted("g2"); // criteria-less, COMPLETED → passes closure
+        Progression.of(service).markGoalCompleted("g1");
+        Progression.of(service).markGoalCompleted("g2"); // criteria-less, COMPLETED → passes closure
 
         service.setCurrentCycleContext(CycleContextData.builder().build());
         Progression.of(service).autoCompleteRootIfSatisfied();
@@ -2280,13 +2282,13 @@ class GoalPlannerServiceTest {
     @Test
     void autoCompleteRootIfSatisfied_T2DR_criteriaLessGivenUpBlocks() {
         // The other half of the split above (one root per project journal): a criteria-less GIVEN_UP still blocks.
-        service.resetInitialGoal("root2", "Root2");
+        Commands.of(service).resetInitialGoal("root2", "Root2");
         service.setCurrentCycleContext(CycleContextData.builder().build());
-        service.addSubGoal("h1", "Subgoal valid description", false, "root2");
+        Commands.of(service).addSubGoal("h1", "Subgoal valid description", false, "root2");
         seedCriteriaPassed("h1");
-        service.markGoalCompleted("h1");
-        service.addSubGoal("h2", "Abandoned criteria-less subgoal", false, "root2");
-        service.markGoalGivenUp("h2", "abandoned");
+        Progression.of(service).markGoalCompleted("h1");
+        Commands.of(service).addSubGoal("h2", "Abandoned criteria-less subgoal", false, "root2");
+        Progression.of(service).markGoalGivenUp("h2", "abandoned");
 
         Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
@@ -2296,13 +2298,13 @@ class GoalPlannerServiceTest {
     void autoCompleteRootIfSatisfied_T2DR_activeDescendant_defersClosure() {
         // T2-DR: an ACTIVE descendant of any depth defers closure. Replaces the prior
         // T2-CH guard which only inspected GIVEN_UP first-wave children for active replacements.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "First subgoal valid description", false, "root");
-        service.addSubGoal("g2", "GivenUp subgoal valid description", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("g1", "First subgoal valid description", false, "root");
+        Commands.of(service).addSubGoal("g2", "GivenUp subgoal valid description", false, "root");
         seedCriteriaPassed("g1");
-        service.markGoalCompleted("g1");
-        service.markGoalGivenUp("g2");
-        service.addSubGoal("r1", "Replacement active descendant", false, "g2");
+        Progression.of(service).markGoalCompleted("g1");
+        Progression.of(service).markGoalGivenUp("g2");
+        Commands.of(service).addSubGoal("r1", "Replacement active descendant", false, "g2");
         seedCriteriaPassed("r1");
 
         service.setCurrentCycleContext(CycleContextData.builder().build());
@@ -2315,12 +2317,12 @@ class GoalPlannerServiceTest {
     @Test
     void markGoalGivenUp_T2DR_subgoalWithUnmetCriteria_staysGivenUp() {
         // T2-DR: GIVEN_UP without banked criteria stays GIVEN_UP (and blocks closure).
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("g1", "Subgoal valid description", false, "root");
-        service.setAcceptanceCriteria("g1", List.of("done"));
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("g1", "Subgoal valid description", false, "root");
+        Commands.of(service).setAcceptanceCriteria("g1", List.of("done"));
         // No saveCriteriaPassStatus → criterion 1 is null/unmet
 
-        service.markGoalGivenUp("g1");
+        Progression.of(service).markGoalGivenUp("g1");
 
         assertThat(service.getGoalById("g1").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
     }
@@ -2331,12 +2333,12 @@ class GoalPlannerServiceTest {
     void markGoalGivenUp_T1EK_mergeBearingChildAdoptedToGrandparent() {
         // T1-EK: when the T1-EJ guard fires, the protected merge-bearing child is reparented
         // to its grandparent so the loop can still reach it.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("mid", "Intermediate parent", false, "root");
-        service.addSubGoal("leaf", "Merge-bearing leaf", false, "mid");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("mid", "Intermediate parent", false, "root");
+        Commands.of(service).addSubGoal("leaf", "Merge-bearing leaf", false, "mid");
         service.incrementGoalMergeCount("leaf");
 
-        service.markGoalGivenUp("mid");
+        Progression.of(service).markGoalGivenUp("mid");
 
         GoalEntity leaf = service.goalEntity("leaf");
         assertThat(leaf.getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -2349,12 +2351,12 @@ class GoalPlannerServiceTest {
     @Test
     void markGoalGivenUp_T1EK_adoptedChildReachableViaGetRemainingGoals() {
         // T1-EK acceptance criterion: the adopted child appears in getRemainingGoals().
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("mid", "Intermediate parent", false, "root");
-        service.addSubGoal("leaf", "Merge-bearing leaf", false, "mid");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("mid", "Intermediate parent", false, "root");
+        Commands.of(service).addSubGoal("leaf", "Merge-bearing leaf", false, "mid");
         service.incrementGoalMergeCount("leaf");
 
-        service.markGoalGivenUp("mid");
+        Progression.of(service).markGoalGivenUp("mid");
 
         List<GoalEntity> remaining = service.remainingGoalEntities();
         assertThat(remaining).extracting(GoalEntity::getId).contains("leaf");
@@ -2364,10 +2366,10 @@ class GoalPlannerServiceTest {
     void markGoalGivenUp_T1EK_grandparentGivenUp_adoptsToRoot() {
         // T1-EK: if the grandparent is also GIVEN_UP, the child is adopted to the root goal
         // rather than left under a dead ancestor.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("gp", "Grandparent", false, "root");
-        service.addSubGoal("mid", "Intermediate parent", false, "gp");
-        service.addSubGoal("leaf", "Merge-bearing leaf", false, "mid");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("gp", "Grandparent", false, "root");
+        Commands.of(service).addSubGoal("mid", "Intermediate parent", false, "gp");
+        Commands.of(service).addSubGoal("leaf", "Merge-bearing leaf", false, "mid");
         service.incrementGoalMergeCount("leaf");
         Progression.of(service).transitionGoal("gp", GoalStatus.GIVEN_UP, null); // cascade gives up mid; leaf protected and adopted
 
@@ -2382,9 +2384,9 @@ class GoalPlannerServiceTest {
 
     @Test
     void transitionGoal_FULFILLED_banksAllCriteriaTrue_andFlipsCompleted() {
-        service.resetInitialGoal("root", "Goal");
-        service.addSubGoal("sub", "Sub", true, "root");
-        service.setAcceptanceCriteria("sub", List.of("c1", "c2", "c3"));
+        Commands.of(service).resetInitialGoal("root", "Goal");
+        Commands.of(service).addSubGoal("sub", "Sub", true, "root");
+        Commands.of(service).setAcceptanceCriteria("sub", List.of("c1", "c2", "c3"));
 
         Progression.of(service).transitionGoal("sub", GoalStatus.COMPLETED, "rationale");
 
@@ -2396,11 +2398,11 @@ class GoalPlannerServiceTest {
 
     @Test
     void transitionGoal_FAILED_setsGivenUp_andLeavesCriteriaAlone() {
-        service.resetInitialGoal("root", "Goal");
-        service.addSubGoal("sub", "Sub", true, "root");
-        service.setAcceptanceCriteria("sub", List.of("c1", "c2"));
+        Commands.of(service).resetInitialGoal("root", "Goal");
+        Commands.of(service).addSubGoal("sub", "Sub", true, "root");
+        Commands.of(service).setAcceptanceCriteria("sub", List.of("c1", "c2"));
         // Pre-set partial criteria status to verify FAILED does NOT clobber it.
-        service.saveCriteriaPassStatus("sub", java.util.Map.of(1, true, 2, false));
+        Commands.of(service).saveCriteriaPassStatus("sub", java.util.Map.of(1, true, 2, false));
 
         Progression.of(service).transitionGoal("sub", GoalStatus.GIVEN_UP, "exhausted");
 
@@ -2412,10 +2414,10 @@ class GoalPlannerServiceTest {
 
     @Test
     void transitionGoal_SUPERSEDED_setsSubsumedDirectly_skippingGivenUpAndCascade() {
-        service.resetInitialGoal("root", "Goal");
-        service.addSubGoal("sub", "Sub", true, "root");
-        service.addSubGoal("child", "Child of sub", false, "sub");
-        service.setAcceptanceCriteria("sub", List.of("c1"));
+        Commands.of(service).resetInitialGoal("root", "Goal");
+        Commands.of(service).addSubGoal("sub", "Sub", true, "root");
+        Commands.of(service).addSubGoal("child", "Child of sub", false, "sub");
+        Commands.of(service).setAcceptanceCriteria("sub", List.of("c1"));
 
         Progression.of(service).transitionGoal("sub", GoalStatus.SUBSUMED, "replaced");
 
@@ -2430,8 +2432,8 @@ class GoalPlannerServiceTest {
 
     @Test
     void transitionGoal_SUBSUMED_setsSubsumedDirectly() {
-        service.resetInitialGoal("root", "Goal");
-        service.addSubGoal("sub", "Sub", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Goal");
+        Commands.of(service).addSubGoal("sub", "Sub", true, "root");
 
         Progression.of(service).transitionGoal("sub", GoalStatus.SUBSUMED, "build cleared");
 
@@ -2442,9 +2444,9 @@ class GoalPlannerServiceTest {
 
     @Test
     void transitionGoal_SUBSUMED_withReason_storesStructuredMetadata() {
-        service.resetInitialGoal("root", "Goal");
-        service.addSubGoal("replaced", "Sub replaced by replanning", true, "root");
-        service.addSubGoal("covered", "Sub passively covered", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Goal");
+        Commands.of(service).addSubGoal("replaced", "Sub replaced by replanning", true, "root");
+        Commands.of(service).addSubGoal("covered", "Sub passively covered", true, "root");
 
         Progression.of(service).transitionGoal("replaced", GoalStatus.SUBSUMED, "superseded by replanning",
                 SubsumptionReason.REPLACED);
@@ -2459,8 +2461,8 @@ class GoalPlannerServiceTest {
 
     @Test
     void transitionGoal_SUBSUMED_withoutReason_omitsMetadataKey() {
-        service.resetInitialGoal("root", "Goal");
-        service.addSubGoal("sub", "Sub", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Goal");
+        Commands.of(service).addSubGoal("sub", "Sub", true, "root");
 
         Progression.of(service).transitionGoal("sub", GoalStatus.SUBSUMED, "no structured reason");
 
@@ -2474,10 +2476,10 @@ class GoalPlannerServiceTest {
 
     @Test
     void markGoalCompleted_T1ET_leafGoal_returnsCompletedOutcome() {
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("leaf", "Leaf", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("leaf", "Leaf", true, "root");
 
-        MarkCompletedResult result = service.markGoalCompleted("leaf");
+        MarkCompletedResult result = Progression.of(service).markGoalCompleted("leaf");
 
         assertThat(result).isInstanceOf(MarkCompletedResult.Completed.class);
         assertThat(result.goalId()).isEqualTo("leaf");
@@ -2486,9 +2488,9 @@ class GoalPlannerServiceTest {
 
     @Test
     void markGoalCompleted_T1ET_unknownGoal_returnsUnknownGoalOutcome() {
-        service.resetInitialGoal("root", "Root");
+        Commands.of(service).resetInitialGoal("root", "Root");
 
-        MarkCompletedResult result = service.markGoalCompleted("nope");
+        MarkCompletedResult result = Progression.of(service).markGoalCompleted("nope");
 
         assertThat(result).isInstanceOf(MarkCompletedResult.UnknownGoal.class);
     }
@@ -2498,15 +2500,15 @@ class GoalPlannerServiceTest {
         // Parent goal with two ACTIVE leaves. Try to complete the parent — T1-DD should
         // refuse and re-point currentSubGoalId to one of the active leaves. T1-ET's outcome
         // record now carries that re-point so callers can react.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent", true, "root");
-        service.addSubGoal("leaf-a", "Leaf A", false, "parent");
-        service.addSubGoal("leaf-b", "Leaf B", false, "parent");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent", true, "root");
+        Commands.of(service).addSubGoal("leaf-a", "Leaf A", false, "parent");
+        Commands.of(service).addSubGoal("leaf-b", "Leaf B", false, "parent");
 
         // Force currentSubGoalId to the parent so the refusal needs to relocate it.
         service.setCurrentSubGoal("parent");
 
-        MarkCompletedResult result = service.markGoalCompleted("parent");
+        MarkCompletedResult result = Progression.of(service).markGoalCompleted("parent");
 
         assertThat(result).isInstanceOf(MarkCompletedResult.RefusedActiveDescendants.class);
         MarkCompletedResult.RefusedActiveDescendants refused =
@@ -2527,10 +2529,10 @@ class GoalPlannerServiceTest {
         // promoteCurrentSubGoal fires on the parent, T1-DD inside markGoalCompleted refuses;
         // promoteCurrentSubGoal must now early-return WITHOUT clobbering the leaf pointer
         // T1-DD just set.
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent", true, "root");
-        service.addSubGoal("leaf-a", "Leaf A", false, "parent");
-        service.addSubGoal("leaf-b", "Leaf B", false, "parent");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent", true, "root");
+        Commands.of(service).addSubGoal("leaf-a", "Leaf A", false, "parent");
+        Commands.of(service).addSubGoal("leaf-b", "Leaf B", false, "parent");
         service.setCurrentSubGoal("parent");
 
         boolean promoted = Progression.of(service).promoteCurrentSubGoal();
@@ -2546,30 +2548,30 @@ class GoalPlannerServiceTest {
 
     @Test
     void hasNoActiveDescendants_T1ET_emptySubtreeReturnsTrue() {
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("leaf", "Leaf", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("leaf", "Leaf", true, "root");
 
         assertThat(service.hasNoActiveDescendants("leaf")).isTrue();
     }
 
     @Test
     void hasNoActiveDescendants_T1ET_activeChildReturnsFalse() {
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent", true, "root");
-        service.addSubGoal("leaf", "Leaf", false, "parent");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent", true, "root");
+        Commands.of(service).addSubGoal("leaf", "Leaf", false, "parent");
 
         assertThat(service.hasNoActiveDescendants("parent")).isFalse();
     }
 
     @Test
     void hasNoActiveDescendants_T1ET_allDescendantsTerminalReturnsTrue() {
-        service.resetInitialGoal("root", "Root");
-        service.addSubGoal("parent", "Parent", true, "root");
-        service.addSubGoal("leaf-a", "Leaf A", false, "parent");
-        service.addSubGoal("leaf-b", "Leaf B", false, "parent");
+        Commands.of(service).resetInitialGoal("root", "Root");
+        Commands.of(service).addSubGoal("parent", "Parent", true, "root");
+        Commands.of(service).addSubGoal("leaf-a", "Leaf A", false, "parent");
+        Commands.of(service).addSubGoal("leaf-b", "Leaf B", false, "parent");
 
-        service.markGoalCompleted("leaf-a");
-        service.markGoalCompleted("leaf-b");
+        Progression.of(service).markGoalCompleted("leaf-a");
+        Progression.of(service).markGoalCompleted("leaf-b");
 
         assertThat(service.hasNoActiveDescendants("parent")).isTrue();
     }
@@ -2579,9 +2581,9 @@ class GoalPlannerServiceTest {
         // Drives the T2-CC #NoDiff close path: the closer flips status COMPLETED and must
         // bank every criterion or T2-DR's closure rule will count the subgoal as a blocker
         // against root because criteriaPassStatus would otherwise be empty.
-        service.resetInitialGoal("root", "Library API");
-        service.addSubGoal("post-loans", "POST /loans creates a loan", true, "root");
-        service.setAcceptanceCriteria("post-loans", List.of("c1", "c2", "c3", "c4"));
+        Commands.of(service).resetInitialGoal("root", "Library API");
+        Commands.of(service).addSubGoal("post-loans", "POST /loans creates a loan", true, "root");
+        Commands.of(service).setAcceptanceCriteria("post-loans", List.of("c1", "c2", "c3", "c4"));
 
         Progression.of(service).transitionGoal("post-loans", GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");

@@ -35,7 +35,7 @@ class SystemResetConfigTest {
         resetConfig = new SystemResetConfig(
                 mock(AutobuilderConfigProperties.class),
                 fileService,
-                mock(GoalPlannerService.class),
+                mock(GoalPlannerService.class), org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalCommands.class),
                 mock(CriteriaVerificationService.class),
                 runIdentityService,
                 new com.walpro.autobuilder.goal.GoalTransitionLog(fileService, new ObjectMapper().findAndRegisterModules()));

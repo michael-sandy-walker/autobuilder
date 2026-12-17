@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.Progression;
 
 import com.walpro.autobuilder.testsupport.PlannerJournals;
@@ -62,7 +64,7 @@ class GoalPlannerServiceClosureClaimTest {
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
 
         service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
-        ReflectionTestUtils.setField(service, "behaviourLogger", behaviour);
+        ReflectionTestUtils.setField(com.walpro.autobuilder.testsupport.Commands.of(service), "behaviourLogger", behaviour);
 
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
@@ -114,7 +116,7 @@ class GoalPlannerServiceClosureClaimTest {
      */
     @Test
     void aRefusedPromotionDropsTheBankThatWouldReMakeTheClaim() {
-        service.saveCriteriaPassStatus("A", Map.of(1, true));
+        Commands.of(service).saveCriteriaPassStatus("A", Map.of(1, true));
         assertThat(service.allCriteriaDefinedAndBanked("A"))
                 .as("precondition — this is exactly what arms T3-BL's early exit")
                 .isTrue();
@@ -137,7 +139,7 @@ class GoalPlannerServiceClosureClaimTest {
      */
     @Test
     void anUnrefutedClaimKeepsItsBankAndCloses() {
-        service.saveCriteriaPassStatus("A", Map.of(1, true));
+        Commands.of(service).saveCriteriaPassStatus("A", Map.of(1, true));
         withVerifier(Optional.empty());
 
         Progression.of(service).promoteCurrentSubGoal();

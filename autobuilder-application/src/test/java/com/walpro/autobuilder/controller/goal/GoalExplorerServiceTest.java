@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.controller.goal;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.core.service.AutobuilderService;
@@ -33,6 +35,10 @@ import static org.mockito.Mockito.when;
 
 class GoalExplorerServiceTest {
 
+    /** T4-MD step 8: the goal writes, mocked as the planner is. */
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands =
+            org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalCommands.class);
+
     private GoalPlannerService planner;
     private com.walpro.autobuilder.goal.GoalProgression progression;
     private GoalSimilarityService similarity;
@@ -45,7 +51,7 @@ class GoalExplorerServiceTest {
         progression = mock(com.walpro.autobuilder.goal.GoalProgression.class);
         similarity = mock(GoalSimilarityService.class);
         snapshot = mock(OrchestrationSnapshotService.class);
-        service = new GoalExplorerService(planner, progression, similarity);
+        service = new GoalExplorerService(planner, goalCommands, progression, similarity);
         service.setSnapshotService(snapshot);
     }
 
@@ -73,17 +79,17 @@ class GoalExplorerServiceTest {
         assertThat(r.ok()).isFalse();
         assertThat(r.isBusy()).isTrue();
         // The refusal happens before the action runs — the planner is never consulted.
-        verify(planner, never()).updateDescription(anyString(), anyString());
+        verify(goalCommands, never()).updateDescription(anyString(), anyString());
     }
 
     @Test
     void writeAction_runsDirectlyWhenNoAutobuilderServiceWired() {
-        when(planner.updateDescription("g1", "clarified")).thenReturn(true);
+        when(goalCommands.updateDescription("g1", "clarified")).thenReturn(true);
 
         ActionResultDto r = service.updateDescription("g1", "clarified");
 
         assertThat(r.ok()).isTrue();
-        verify(planner).updateDescription("g1", "clarified");
+        verify(goalCommands).updateDescription("g1", "clarified");
     }
 
     @Test
@@ -299,7 +305,7 @@ class GoalExplorerServiceTest {
         assertThat(r.ok()).isTrue();
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<Integer, Boolean>> passCap = ArgumentCaptor.forClass(Map.class);
-        verify(planner).saveCriteriaPassStatus(eq("sub"), passCap.capture());
+        verify(goalCommands).saveCriteriaPassStatus(eq("sub"), passCap.capture());
         assertThat(passCap.getValue()).containsEntry(1, true).containsEntry(2, false);
 
         @SuppressWarnings("unchecked")
@@ -319,7 +325,7 @@ class GoalExplorerServiceTest {
         ActionResultDto r = service.markCriterionMet("sub", 5, null);
 
         assertThat(r.ok()).isFalse();
-        verify(planner, never()).saveCriteriaPassStatus(anyString(), any());
+        verify(goalCommands, never()).saveCriteriaPassStatus(anyString(), any());
     }
 
     @Test
@@ -385,10 +391,10 @@ class GoalExplorerServiceTest {
         assertThat(r.goalId()).startsWith("user-");
 
         ArgumentCaptor<String> idCap = ArgumentCaptor.forClass(String.class);
-        verify(planner).addSubGoal(idCap.capture(), eq("Add /health endpoint"), eq(true),
+        verify(goalCommands).addSubGoal(idCap.capture(), eq("Add /health endpoint"), eq(true),
                 eq("root"), eq("user"), any());
         String createdId = idCap.getValue();
-        verify(planner).setAcceptanceCriteria(eq(createdId),
+        verify(goalCommands).setAcceptanceCriteria(eq(createdId),
                 eq(List.of("returns 200", "JSON body")));
         // setAsCurrent=true → REPLAN_REQUESTED injected
         ArgumentCaptor<com.walpro.autobuilder.run.ChannelRequest> sigCap =
@@ -409,7 +415,7 @@ class GoalExplorerServiceTest {
         ));
 
         assertThat(r.ok()).isTrue();
-        verify(planner).addSubGoal(anyString(), eq("work item"), eq(false),
+        verify(goalCommands).addSubGoal(anyString(), eq("work item"), eq(false),
                 eq("root"), eq("custom-role"), any());
         verify(autobuilder, never()).injectRequest(any());
     }
@@ -418,7 +424,7 @@ class GoalExplorerServiceTest {
     void injectSubgoal_rejectsBlankDescription() {
         ActionResultDto r = service.injectSubgoal("root", new GoalInjectSubgoalRequest("  ", false, null, null));
         assertThat(r.ok()).isFalse();
-        verify(planner, never()).addSubGoal(anyString(), anyString(), anyBoolean(),
+        verify(goalCommands, never()).addSubGoal(anyString(), anyString(), anyBoolean(),
                 anyString(), anyString(), any());
     }
 
@@ -465,12 +471,12 @@ class GoalExplorerServiceTest {
 
     @Test
     void updateDescription_passesTheTrimmedValueToThePlanner() {
-        when(planner.updateDescription("sub", "shiny new description")).thenReturn(true);
+        when(goalCommands.updateDescription("sub", "shiny new description")).thenReturn(true);
 
         ActionResultDto r = service.updateDescription("sub", "  shiny new description  ");
 
         assertThat(r.ok()).isTrue();
-        verify(planner).updateDescription("sub", "shiny new description");
+        verify(goalCommands).updateDescription("sub", "shiny new description");
     }
 
     @Test
@@ -483,7 +489,7 @@ class GoalExplorerServiceTest {
     void updateDescription_rejectsBlank() {
         ActionResultDto r = service.updateDescription("sub", "   ");
         assertThat(r.ok()).isFalse();
-        verify(planner, never()).updateDescription(anyString(), anyString());
+        verify(goalCommands, never()).updateDescription(anyString(), anyString());
     }
 
     @Test

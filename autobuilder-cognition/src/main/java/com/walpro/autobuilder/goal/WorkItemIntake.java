@@ -115,12 +115,12 @@ final class WorkItemIntake {
         if (injected.injected().isEmpty()) return false;
         boolean attributed = refutedCriteria != null && !refutedCriteria.isEmpty();
         for (String id : injected.injectedIds()) {
-            planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT));
-            planner.updateWorkItem(id, item -> item.withClaim(claim != null ? claim
+            planner.commands.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT));
+            planner.commands.updateWorkItem(id, item -> item.withClaim(claim != null ? claim
                     : attributed ? com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_CRITERION
                                : com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_SERVES));
             if (attributed) {
-                planner.updateWorkItem(id, item -> item.withClaimedCriteria(refutedCriteria));
+                planner.commands.updateWorkItem(id, item -> item.withClaimedCriteria(refutedCriteria));
             }
         }
         log.warn("T4-CY: observed behavioural defect injected as work: {}", description);
@@ -162,13 +162,13 @@ final class WorkItemIntake {
                 com.walpro.autobuilder.build.EntryPointScan.MISSING_ENTRY_POINT_WORK_ITEM), true);
         if (injected.injected().isEmpty()) return false;
         for (String id : injected.injectedIds()) {
-            planner.setAcceptanceCriteria(id, List.of(
+            planner.commands.setAcceptanceCriteria(id, List.of(
                     com.walpro.autobuilder.build.EntryPointScan.ENTRY_POINT_CRITERION));
-            planner.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT));
+            planner.commands.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT));
             // T4-DW: a claim about the SOURCES, so the scan that raised it is the evidence that
             // retires it — no launch required, which matters because this item lives in runs whose
             // tree does not compile.
-            planner.updateWorkItem(id, item -> item.withClaim(com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_ENTRY_POINT));
+            planner.commands.updateWorkItem(id, item -> item.withClaim(com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_ENTRY_POINT));
         }
         log.warn("T4-CZ: the specification names endpoints and no source declares an entry point —"
                 + " requirement injected mid-run rather than waiting for a closure attempt");
@@ -202,7 +202,7 @@ final class WorkItemIntake {
         List<String> revivedIds = screened.revivedIds();
 
         if (toInject.isEmpty() && !revivedIds.isEmpty()) {
-            planner.persist();
+            planner.commands.persist();
             closureEdgeInjections += screened.revivedFirstTime();
             planner.requestReplanForCoverage();
             return new CoverageReviewResult(List.copyOf(revivedIds), dropped, List.copyOf(revivedIds));
@@ -268,7 +268,7 @@ final class WorkItemIntake {
         if (!toCreate.isEmpty()) {
             liveIds.addAll(planner.createFirstWaveWork(toCreate));
         } else if (reopened > 0) {
-            planner.persist();
+            planner.commands.persist();
         }
 
         planner.requestReplanForCoverage();
@@ -342,7 +342,7 @@ final class WorkItemIntake {
 
     /** Reopens a completion the re-detected gap contradicts; returns its reopen count. */
     private int reopenContradictedCompletion(GoalEntity twin, String desc) {
-        planner.recordGoalDisposition(twin, GoalDisposition.REOPENED, List.of(), desc);
+        planner.commands.recordGoalDisposition(twin, GoalDisposition.REOPENED, List.of(), desc);
         // The banked pass-map is part of the contradicted completion — without clearing
         // it, T3-BL's "all criteria banked" early exit re-promotes the reopened goal the
         // next cycle with zero work, and the edge oscillates (run 9, 2026-07-04: 262
@@ -364,7 +364,7 @@ final class WorkItemIntake {
     /** Reactivates a terminal root so the loop can work the gaps. */
     private void reopenRootForCoverageWork(GoalEntity root) {
         if (root.getStatus() != GoalStatus.COMPLETED && root.getStatus() != GoalStatus.GIVEN_UP) return;
-        planner.recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "Coverage review found remaining work");
+        planner.commands.recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "Coverage review found remaining work");
         log.info("coverage-review: root goal reset to ACTIVE to allow new subgoals to be worked on");
     }
 
@@ -386,8 +386,8 @@ final class WorkItemIntake {
 
     /** Reopens a given-up gate item under the gate's current observation; returns its reopen count. */
     private int reopenForGateObservation(GoalEntity g, String observation) {
-        planner.recordGoalDisposition(g, GoalDisposition.REOPENED, List.of(), observation);
-        planner.redefine(List.of(GoalCommands.Redefinition.of(g).wording(observation)));
+        planner.commands.recordGoalDisposition(g, GoalDisposition.REOPENED, List.of(), observation);
+        planner.commands.redefine(List.of(GoalCommands.Redefinition.of(g).wording(observation)));
         CriteriaLedger.forget(g);
         g.getMetadata().remove(GoalWorkingState.STAGNATING_CYCLES);
         Object prior = g.getMetadata().get(GoalWorkingState.CLOSURE_EDGE_REOPENS);

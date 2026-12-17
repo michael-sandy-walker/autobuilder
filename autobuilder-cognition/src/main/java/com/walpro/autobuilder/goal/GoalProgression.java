@@ -31,6 +31,7 @@ public class GoalProgression {
     private final GoalPlannerService planner;
     private final GoalTree tree;
     private final GoalSelection current;
+    private final GoalCommands commands;
 
     /** Whether the root goal can complete now; see {@link RootClosure}. */
     private final RootClosure rootClosure;
@@ -65,7 +66,8 @@ public class GoalProgression {
         this.planner = planner;
         this.tree = planner.tree;
         this.current = planner.current;
-        this.rootClosure = new RootClosure(planner);
+        this.commands = planner.commands;
+        this.rootClosure = new RootClosure(planner, this);
     }
 
     /** Convenience wrapper that also records a resolution rationale for GIVEN_UP or FULFILLED transitions. */
@@ -189,7 +191,7 @@ public class GoalProgression {
                                 // review reopened the very item it had let go (it is the gap's exact twin); the loop ground
                                 // on it until stopped. The mark keeps the review from reopening it (injectCoverageGaps).
                                 planner.objectiveMetClosure.stalledOnUnchangedTree(GoalPlannerService.acceptanceCriteriaOf(g));
-                                planner.redefine(List.of(GoalCommands.Redefinition.of(g)
+                                commands.redefine(List.of(GoalCommands.Redefinition.of(g)
                                         .planning(planning -> planning.withLetGoWithObjectiveMet(true))));
                                 log.warn("T6-T: criteria-gate work item [{}] stalled -- the objective is met by the project's own"
                                         + " tests and the same criteria are refused again and again: {}", goalId, check.unconfirmed().get());
@@ -218,7 +220,7 @@ public class GoalProgression {
                     promoted = advanced;
                 } else {
                     log.info("applyGoalProgress: FULFILLED for non-current goalId={} -> marking completed.", goalId);
-                    MarkCompletedResult nonCurrentResult = planner.markGoalCompleted(goalId,
+                    MarkCompletedResult nonCurrentResult = markGoalCompleted(goalId,
                             pendingFulfillmentResolution);
                     // T1-ET Part B: the result carries the T1-DD refusal directly — no need to
                     // re-read goalMap state to infer what markGoalCompleted just did. The
@@ -240,12 +242,12 @@ public class GoalProgression {
             }
             case GIVEN_UP -> {
                 log.info("applyGoalProgress: GIVEN_UP for goalId={} -> marking given up.", goalId);
-                planner.markGoalGivenUp(goalId, goalId.equals(pendingGiveUpGoalId) ? pendingGiveUpResolution : g.getResolution());
+                markGoalGivenUp(goalId, goalId.equals(pendingGiveUpGoalId) ? pendingGiveUpResolution : g.getResolution());
                 if (goalId.equals(current.id())) {
                     String next = current.moveOnFrom(goalId, planner.selection());
-                    if (next != null) planner.ensureAttemptIdsFor(next);
+                    if (next != null) commands.ensureAttemptIdsFor(next);
                     log.info("applyGoalProgress: GIVEN_UP advanced currentSubGoalId from {} to {}", goalId, next);
-                    planner.persistPointersToGraph();
+                    commands.persistPointersToGraph();
                 }
             }
             default -> {
@@ -277,7 +279,7 @@ public class GoalProgression {
             }
         }
 
-        planner.persist();
+        commands.persist();
 
         // Important: “adopted” should mean “subgoal changed”
         boolean actuallyPromoted = promoted && (beforeCurrentSubGoalId == null || !beforeCurrentSubGoalId.equals(afterCurrentSubGoalId));
@@ -306,7 +308,7 @@ public class GoalProgression {
      *       replacement carries the obligation; the original criteria are not claimed met).</li>
      * </ul>
      * Throws {@link IllegalArgumentException} for {@link GoalStatus#ACTIVE} — reactivation has
-     * its own path ({@link #planner.reactivateGoal(String)}).
+     * its own path ({@link #commands.reactivateGoal(String)}).
      */
     public GoalProgressApplicationResult transitionGoal(String goalId, GoalStatus targetStatus, String resolution) {
         return transitionGoal(goalId, targetStatus, resolution, null);
@@ -327,7 +329,7 @@ public class GoalProgression {
         }
         if (targetStatus == GoalStatus.ACTIVE) {
             throw new IllegalArgumentException(
-                    "transitionGoal: ACTIVE is not a terminal transition — use planner.reactivateGoal(id)");
+                    "transitionGoal: ACTIVE is not a terminal transition — use commands.reactivateGoal(id)");
         }
         GoalEntity g = tree.goals.get(goalId);
         if (g == null) {
@@ -347,7 +349,7 @@ public class GoalProgression {
                 yield applyGoalProgress(goalId, GoalProgressState.FULFILLED, resolution);
             }
             case GIVEN_UP -> applyGoalProgress(goalId, GoalProgressState.GIVEN_UP, resolution);
-            case SUBSUMED -> planner.transitionToSubsumed(g, resolution, subsumptionReason);
+            case SUBSUMED -> commands.transitionToSubsumed(g, resolution, subsumptionReason);
             // ACTIVE handled above; exhaustive switch over the remaining cases.
             case ACTIVE -> throw new IllegalStateException("unreachable");
         };
@@ -359,8 +361,8 @@ public class GoalProgression {
         if (completedId == null || !tree.goals.containsKey(completedId)) {
             log.warn("Tried to promote a null or unknown currentSubGoalId.");
             String recovered = current.toFirstActiveLeaf(planner.selection()); // attempt recovery
-            if (recovered != null) planner.ensureAttemptIdsFor(recovered);
-            planner.persist();
+            if (recovered != null) commands.ensureAttemptIdsFor(recovered);
+            commands.persist();
             return false;
         }
 
@@ -369,7 +371,7 @@ public class GoalProgression {
             return false;
         }
 
-        MarkCompletedResult completionResult = planner.markGoalCompleted(completedId, pendingFulfillmentResolution);
+        MarkCompletedResult completionResult = markGoalCompleted(completedId, pendingFulfillmentResolution);
 
         // T1-ET Part B: T1-DD refusal already re-pointed currentSubGoalId to a safe active leaf
         // and persisted to graph. Falling through to nextAfter / firstActiveLeaf
@@ -381,8 +383,8 @@ public class GoalProgression {
             case MarkCompletedResult.RefusedActiveDescendants refused -> {
                 // EVOLUTION_NOOP wipe still belongs to "we moved past the previous subgoal"; we did,
                 // just via the T1-DD repoint rather than the standard promotion path.
-                if (planner.currentCycleContext != null) {
-                    planner.currentCycleContext = planner.currentCycleContext.consumeRequest(BasicSignals.EVOLUTION_NOOP);
+                if (tree.cycleContext != null) {
+                    tree.cycleContext = tree.cycleContext.consumeRequest(BasicSignals.EVOLUTION_NOOP);
                 }
                 return true;
             }
@@ -412,12 +414,12 @@ public class GoalProgression {
                 // not name which criterion failed, and matching it back to one would be code
                 // consuming prose for control flow. Re-verifying a criterion that did hold costs a
                 // re-check; trusting one inside a refuted claim is how false completions happen.
-                planner.clearCriteriaBankAfterRefutation(refuted.goalId(), refuted.refutation().refutedCriteria());
+                commands.clearCriteriaBankAfterRefutation(refuted.goalId(), refuted.refutation().refutedCriteria());
                 planner.closureClaims.injectClaimRefutationRepair(refuted.goalId(), refuted.refutation());
                 return false;
             }
             case MarkCompletedResult.RefusedByKernel refused -> {
-                planner.clearCriteriaBankAfterRefutation(refused.goalId());
+                commands.clearCriteriaBankAfterRefutation(refused.goalId());
                 return false;
             }
             case MarkCompletedResult.Completed completed -> { /* standard promotion continues below */ }
@@ -442,7 +444,7 @@ public class GoalProgression {
                 log.info("T1-DH: skipping re-plan under [{}] — root [{}] became {} via pre-plan auto-complete",
                         parentId, tree.rootId, rootGoal.getStatus());
             } else {
-                plannerInjectedCount = planner.planningCallback.planInto(planner.currentCycleContext, parentId);
+                plannerInjectedCount = planner.planningCallback.planInto(tree.cycleContext, parentId);
                 plannerWasCalled = true;
                 planner.markPlannedOnce(parentId);
                 next = planner.selection().nextAfter(parentId);
@@ -458,13 +460,13 @@ public class GoalProgression {
         current.point(next);
 
         if (next != null) {
-            planner.ensureAttemptIdsFor(next);
+            commands.ensureAttemptIdsFor(next);
         }
 
         // T1-EE Fix #2: a stale EVOLUTION_NOOP must not outlive the subgoal it was emitted for.
         // Belt-and-braces with the subGoalId stamp check in AutobuilderService.
-        if (planner.currentCycleContext != null) {
-            planner.currentCycleContext = planner.currentCycleContext.consumeRequest(BasicSignals.EVOLUTION_NOOP);
+        if (tree.cycleContext != null) {
+            tree.cycleContext = tree.cycleContext.consumeRequest(BasicSignals.EVOLUTION_NOOP);
         }
 
         // T1-BK: if the planner was invoked but injected nothing (all proposals blocked by
@@ -473,8 +475,8 @@ public class GoalProgression {
         // Instead, surface REPLAN_REQUESTED so the next cycle re-attempts planning.
         if (plannerWasCalled && plannerInjectedCount == 0) {
             log.warn("planInto returned 0 injected subgoals — skipping autoCompleteRootIfSatisfied and raising REPLAN_REQUESTED");
-            if (planner.currentCycleContext != null) {
-                planner.currentCycleContext = planner.currentCycleContext.issueRequest(
+            if (tree.cycleContext != null) {
+                tree.cycleContext = tree.cycleContext.issueRequest(
                         com.walpro.autobuilder.run.ChannelRequest.of(
                                 BasicSignals.REPLAN_REQUESTED, 1.0, "planInto-deduped",
                                 com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.2)));
@@ -485,14 +487,14 @@ public class GoalProgression {
 
         // T5-I: the pointer advanced past a completed leaf — the promotion event. The T1-DD
         // refusal path returned earlier (its repoint is a guard_violated, not a promotion).
-        if (planner.behaviourLogger != null) {
-            planner.behaviourLogger.subgoalPromoted(
-                    planner.currentCycleContext != null ? planner.currentCycleContext.cycleName() : null,
+        if (commands.behaviourLogger != null) {
+            commands.behaviourLogger.subgoalPromoted(
+                    tree.cycleContext != null ? tree.cycleContext.cycleName() : null,
                     completedId, current.id());
         }
 
-        planner.persistPointersToGraph();
-        planner.persist();
+        commands.persistPointersToGraph();
+        commands.persist();
 
         return true;
     }
@@ -525,7 +527,7 @@ public class GoalProgression {
                 String recovered = current.recoverWhenNone(planner.remainingGoalEntities(), planner.selection());
                 if (recovered != null) {
                     log.info("T1-DB: recovered null currentSubGoalId — advancing to active subgoal [{}]", recovered);
-                    planner.ensureAttemptIdsFor(recovered);
+                    commands.ensureAttemptIdsFor(recovered);
                     return tree.goals.get(recovered);
                 }
                 decideRootWhenNothingIsLeft(root);
@@ -547,8 +549,8 @@ public class GoalProgression {
         // backlog is empty because all work finished, not because dedup blocked injection.
         // Exception: source "planInto-deduped" means T1-BK just fired; respect that guard.
         if (root != null && allDirectChildrenTerminal()) {
-            com.walpro.autobuilder.run.ChannelRequest replanRequest = planner.currentCycleContext != null
-                    ? planner.currentCycleContext.peekRequest(BasicSignals.REPLAN_REQUESTED) : null;
+            com.walpro.autobuilder.run.ChannelRequest replanRequest = tree.cycleContext != null
+                    ? tree.cycleContext.peekRequest(BasicSignals.REPLAN_REQUESTED) : null;
             boolean dedupBlockedThisCycle = replanRequest != null
                     && "planInto-deduped".equals(replanRequest.source());
             if (!dedupBlockedThisCycle) {
@@ -560,8 +562,8 @@ public class GoalProgression {
         }
         // T1-BK: do not auto-complete root if REPLAN_REQUESTED is pending — the null pointer
         // is due to deduplication blocking injection, not genuine completion.
-        boolean replanPending = planner.currentCycleContext != null
-                && planner.currentCycleContext.hasOpenRequest(BasicSignals.REPLAN_REQUESTED);
+        boolean replanPending = tree.cycleContext != null
+                && tree.cycleContext.hasOpenRequest(BasicSignals.REPLAN_REQUESTED);
         if (root != null && !replanPending) {
             // T1-CJ: delegate to autoCompleteRootIfSatisfied() so that a majority-GIVEN_UP
             // set of subgoals escalates to GIVEN_UP root + GOAL_EXHAUSTED rather than
@@ -738,13 +740,13 @@ public class GoalProgression {
                     givenUpCount, regularSiblings.size(), effectiveThreshold, parentId);
             String exhaustionRationale = "per-parent exhaustion: " + givenUpCount + "/" + regularSiblings.size()
                     + " regular children given up (threshold=" + effectiveThreshold + ")";
-            planner.markGoalGivenUp(parentId, exhaustionRationale); // cascades to remaining ACTIVE children
+            markGoalGivenUp(parentId, exhaustionRationale); // cascades to remaining ACTIVE children
 
             // advance currentSubGoalId past the dead branch (mirrors applyGoalProgress GIVEN_UP path)
             String next = current.moveOnFrom(parentId, planner.selection());
-            if (next != null) planner.ensureAttemptIdsFor(next);
+            if (next != null) commands.ensureAttemptIdsFor(next);
             log.info("Per-parent exhaustion: advanced currentSubGoalId from {} to {}", parentId, next);
-            planner.persistPointersToGraph();
+            commands.persistPointersToGraph();
             return true;
         }
 
@@ -772,15 +774,15 @@ public class GoalProgression {
      * specification was composed from them, so none is authored beyond it, and the closure edge exercises all of them.
      */
     public void addEarnedGoal(String id, String description, String parentId, List<String> criteria, String resolution) {
-        planner.addSubGoal(id, description, false, parentId, "reverse-engineering", null);
+        commands.addSubGoal(id, description, false, parentId, "reverse-engineering", null);
         GoalEntity g = tree.goals.get(id);
         List<String> kept = criteria.stream().filter(c -> c != null && !c.isBlank()).toList();
         Map<String, String> binding = new HashMap<>();
         for (int i = 1; i <= kept.size(); i++) binding.put(String.valueOf(i), "SPEC");
         // T4-MJ: the journal is the source of a goal's criteria; admitted now, or the next recovery takes them back.
-        planner.redefine(List.of(GoalCommands.Redefinition.of(g).criteria(kept)
+        commands.redefine(List.of(GoalCommands.Redefinition.of(g).criteria(kept)
                 .planning(planning -> planning.withCriteriaBinding(binding).withEarnedBy("reverse-engineering"))));
-        planner.persist();
+        commands.persist();
         try {
             planner.goalGraphService.save(g);
         } catch (org.springframework.web.client.HttpServerErrorException e) {
@@ -834,9 +836,9 @@ public class GoalProgression {
             // Said out loud for the same reason the refusals are: an unwired sweep and a sweep
             // with nothing to consider both promoted nothing, and the whole point of the event is
             // that those must not read alike.
-            if (planner.behaviourLogger != null) {
-                planner.behaviourLogger.observedLeafPromotion(
-                        planner.currentCycleContext != null ? planner.currentCycleContext.cycleName() : null,
+            if (commands.behaviourLogger != null) {
+                commands.behaviourLogger.observedLeafPromotion(
+                        tree.cycleContext != null ? tree.cycleContext.cycleName() : null,
                         0, 0, 0, 0,
                         List.of("the criterion query is not wired, so no leaf could be judged"));
             }
@@ -853,7 +855,7 @@ public class GoalProgression {
 
         GoalEntity root = planner.rootGoalEntity();
         String specText = planner.specification();
-        Map<String, String> output = planner.currentCycleContext != null ? planner.currentCycleContext.previousOutput() : null;
+        Map<String, String> output = tree.cycleContext != null ? tree.cycleContext.previousOutput() : null;
 
         // Snapshotted before the loop: a promotion re-points currentSubGoalId and can mark
         // ancestors, so iterating the live map while promoting would be reading a tree that the
@@ -915,9 +917,9 @@ public class GoalProgression {
                 guardRefused++;
             }
         }
-        if (planner.behaviourLogger != null) {
-            planner.behaviourLogger.observedLeafPromotion(
-                    planner.currentCycleContext != null ? planner.currentCycleContext.cycleName() : null,
+        if (commands.behaviourLogger != null) {
+            commands.behaviourLogger.observedLeafPromotion(
+                    tree.cycleContext != null ? tree.cycleContext.cycleName() : null,
                     candidates, promoted, declined, guardRefused, reasons);
         }
         return promoted;
@@ -1150,7 +1152,7 @@ public class GoalProgression {
             }
         }
         if (bankCorrected) {
-            planner.saveCriteriaPassStatus(goalId, passStatus);
+            commands.saveCriteriaPassStatus(goalId, passStatus);
         }
         return contradicted;
     }
@@ -1166,5 +1168,247 @@ public class GoalProgression {
         } catch (java.security.NoSuchAlgorithmException e) {
             return sb.toString(); // every JVM ships SHA-256; the raw text is a correct fallback
         }
+    }
+
+    /**
+     * T4-EG: a goal a kept import brought that matches nothing in the project, added under {@code parentId} -- with a
+     * fresh id, so it belongs to this project's lineage (a reused source id matched the source project's own graph node
+     * and re-parented it). Lands COMPLETED when the merged code already meets it.
+     *
+     * @return the new goal's id
+     */
+    public String addLandedGoal(String parentId, String description, List<String> criteria, Map<Integer, Boolean> passStatus,
+                                boolean met, String inputId, String sourceGoalId) {
+        String id = "goal-" + java.util.UUID.randomUUID();
+        commands.addSubGoal(id, description, false, parentId, "planner", null);
+        commands.updatePlanning(id, planning -> planning.withInputId(inputId).withSourceGoalId(sourceGoalId));
+        if (criteria != null && !criteria.isEmpty()) commands.setAcceptanceCriteria(id, criteria);
+        if (passStatus != null && !passStatus.isEmpty()) commands.saveCriteriaPassStatus(id, passStatus);
+        if (met) {
+            GoalEntity g = tree.goals.get(id);
+            markGoalCompleted(id, "already met when its import was kept");
+        }
+        commands.persist();
+        return id;
+    }
+
+    /**
+     * @deprecated External callers must use
+     * {@link GoalProgression#transitionGoal(String, GoalStatus, String)} with {@link GoalStatus#COMPLETED} so
+     * criteria banking is paired with the status flip. Kept package-private as a cascade /
+     * promotion adapter for internal use.
+     */
+    @Deprecated
+    MarkCompletedResult markGoalCompleted(String id) {
+        return markGoalCompleted(id, null);
+    }
+
+    /** @deprecated see {@link #markGoalCompleted(String)}. */
+    @Deprecated
+    MarkCompletedResult markGoalCompleted(String id, String resolution) {
+        // T1-DD: refuse to mark a node COMPLETED while any direct descendant is ACTIVE.
+        // Otherwise children become unreachable — getRemainingGoals filters them out via the
+        // now-COMPLETED parent and firstActiveLeaf cannot re-enter through a terminal
+        // ancestor — so the dead branch silently drops out of the active backlog and the
+        // first-wave completion ratio drifts off the actual tree state.
+        // T1-ET Part B: returns a structured {@link MarkCompletedResult} so callers
+        // (promoteCurrentSubGoal, applyGoalProgress) can distinguish a real flip from a
+        // T1-DD refusal — previously the refusal was a silent side-effect on
+        // {@code currentSubGoalId} that callers clobbered immediately after.
+        GoalEntity g = tree.goals.get(id);
+        if (g == null) {
+            return new MarkCompletedResult.UnknownGoal(id);
+        }
+        long activeChildren = planner.getSubGoals(id).stream()
+                .filter(c -> c.getStatus() == GoalStatus.ACTIVE)
+                .count();
+        if (activeChildren > 0) {
+            String activeLeaf = planner.selection().firstActiveLeaf(id);
+            log.warn("T1-DD: refusing to mark [{}] COMPLETED — {} active descendants. Re-pointing currentSubGoalId to next active leaf {}.",
+                    id, activeChildren, activeLeaf);
+            if (commands.behaviourLogger != null) {
+                String cycleId = tree.cycleContext != null ? tree.cycleContext.cycleName() : "unknown";
+                commands.behaviourLogger.guardViolated(cycleId, "T1-DD",
+                        "refused COMPLETED on goalId=" + id + " with " + activeChildren + " active descendants; repointing to " + activeLeaf);
+            }
+            if (activeLeaf != null && !activeLeaf.equals(current.id())) {
+                current.point(activeLeaf);
+                commands.ensureAttemptIdsFor(activeLeaf);
+                commands.persistPointersToGraph();
+            }
+            return new MarkCompletedResult.RefusedActiveDescendants(id, activeLeaf, activeChildren);
+        }
+        // T4-CU: the last point before the flip, and the one both completion paths reach —
+        // transitionGoal(COMPLETED) arrives via applyGoalProgress, promoteCurrentSubGoal calls
+        // here directly. A claim the running artifact contradicts must not become a banked fact:
+        // run 2026-07-30_21-25-43 closed a validation subgoal whose criteria said POST /books
+        // answers 400 while the endpoint answered 201, and the banked tick then starved the
+        // parent that had correctly diagnosed the same defect.
+        //
+        // The verifier only ever refutes — silence means "not checked" as often as "holds" — so
+        // this can turn a false COMPLETED into an honest still-ACTIVE and can never block a
+        // closure on absence of evidence.
+        Optional<ClaimRefutation> refuted = planner.closureClaims.refuteClosureClaim(id);
+        if (refuted.isPresent()) {
+            planner.closureClaims.recordRefutedClosure(id, refuted.get());
+            return new MarkCompletedResult.RefusedClaimRefuted(id, refuted.get());
+        }
+
+        var refusal = completeJournalGoal(g, resolution);
+        if (refusal.isPresent()) {
+            log.info("Goal {} awaits kernel fulfillment: {}", id, refusal.get());
+            return new MarkCompletedResult.RefusedByKernel(id, refusal.get());
+        }
+        commands.bankAllCriteriaTrueIfDefined(id);
+        commands.applyCommittedStatus(g);
+        commands.persist();
+        if (resolution != null) {
+            planner.goalGraphService.markCompleted(id, resolution);
+        } else {
+            planner.goalGraphService.markCompleted(id);
+        }
+        return new MarkCompletedResult.Completed(id);
+    }
+
+    private Optional<String> completeJournalGoal(GoalEntity goal, String resolution) {
+        // T1-HN: an item raised from an observation and declaring no criteria is judged on its objective -- the defect
+        // it was raised for, which a reading of the files cannot confirm. When its closure re-check has just seen the
+        // application serve cleanly, that observation is the evidence (run 2026-12-07_22-58-07: a fixed 404 item
+        // stayed open after a clean boot because the model could not confirm the defect's wording).
+        var servedOn = planner.closureClaims.consumeServedCleanly(goal.getId());
+        // T4-MG: the clean look is evidence only for the inputs it was made on; on any other it is like an abstained
+        // look, and the ordinary check below decides.
+        if (servedOn.isPresent() && commands.declaredCriteria(goal).isEmpty() && commands.publishedOn(servedOn.get())) {
+            return commands.close(goal, resolution,
+                    "Observed: the application served every endpoint the specification names", servedOn.get(),
+                    (criteria, files) -> true);
+        }
+        if (planner.criteriaVerificationService == null) return Optional.of("Published-tree criteria verifier is unavailable");
+        return commands.close(goal, resolution, "Confirmed against published inputs", null, (criteria, files) -> {
+            var result = planner.criteriaVerificationService.verifySecondOpinion(goal.getDescription(), criteria, files);
+            return result.answered() && result.unconfirmed().isEmpty() && result.outsideTree().isEmpty();
+        });
+    }
+
+    /**
+     * @deprecated External callers must use
+     * {@link GoalProgression#transitionGoal(String, GoalStatus, String)} — pass
+     * {@link GoalStatus#GIVEN_UP} when criteria are genuinely unmet, or
+     * {@link GoalStatus#SUBSUMED} when retiring the goal because replacement work covers it.
+     * Kept package-private as a cascade adapter.
+     */
+    @Deprecated
+    void markGoalGivenUp(String id) {
+        markGoalGivenUp(id, null);
+    }
+
+    /** @deprecated see {@link #markGoalGivenUp(String)}. */
+    @Deprecated
+    void markGoalGivenUp(String id, String resolution) {
+        GoalEntity g = tree.goals.get(id);
+        if (g == null) return;
+        commands.recordGoalDisposition(g, GoalDisposition.ABANDONED, List.of(), resolution);
+        commands.persist();
+
+        if (g != null) {
+            // T6-T: what the operator's suite said of the tree this was given up on -- the root give-up
+            // asks whether the tree has moved past it since.
+            if (g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.GIVEN_UP && planner.suiteMeasure != null) {
+                com.walpro.autobuilder.run.build.TreeTestMeasure atGiveUp = planner.suiteMeasure.ofTree();
+                if (atGiveUp != null) {
+                    g.getMetadata().put(GoalWorkingState.SUITE_AT_GIVE_UP_COMPILES, atGiveUp.testsCompile());
+                    g.getMetadata().put(GoalWorkingState.SUITE_AT_GIVE_UP_FAILING, atGiveUp.failing());
+                }
+            }
+            planner.goalGraphService.save(g); // properties-only update of status + resolution
+            // T1-CA + T1-EJ: cascade GIVEN_UP to direct ACTIVE children, but skip merge-bearing
+            // descendants — children with mergeCount > 0 and no postponed give-ups
+            // carry real merged work and must not be silently wiped. They may still exhaust
+            // naturally via the per-parent exhaustion path. Mirrors the isMergeBearingProtected
+            // criterion at line ~374.
+            for (GoalEntity child : planner.subGoalEntities(id)) {
+                if (child.getStatus() != GoalStatus.ACTIVE) continue;
+                if (GoalRetirement.keepsMergedWork(child.getMergeCount(),
+                        planner.getGoalMetadataInt(child, GoalWorkingState.POSTPONED_GIVE_UPS))) {
+                    // T1-EK: reparent merge-bearing protected children so the loop can still reach them.
+                    String adopted = adoptStrandedChild(child, id, resolution);
+                    log.info("markGoalGivenUp cascade: goalId={} PROTECTED (mergeCount={}, parent={}) — adopted to ancestorId={}",
+                            child.getId(), child.getMergeCount(), id, adopted);
+                    continue;
+                }
+                log.info("markGoalGivenUp cascade: goalId={} marked GIVEN_UP (parent={})", child.getId(), id);
+                markGoalGivenUp(child.getId(), "cascade from parent: " + (resolution != null ? resolution : "given up"));
+            }
+        }
+    }
+
+    /**
+     * T1-EK: when the cascade in {@link #markGoalGivenUp} would strand a merge-bearing
+     * child under a GIVEN_UP parent, reparent the child to its closest ACTIVE ancestor
+     * (root if none). Records adoption lineage on the child's metadata so the transition
+     * is auditable and the {@link NextGoalSelection#isStaleOrphan} guard recognises the child as belonging
+     * to the current planning run.
+     *
+     * <p>Returns the id of the new parent the child was adopted to.
+     */
+    private String adoptStrandedChild(GoalEntity child, String givenUpParentId, String givenUpResolution) {
+        // T4-AJ Part A: prefer a semantically compatible ACTIVE goal anywhere in the tree over
+        // the purely structural nearest-ACTIVE-ancestor choice. Candidates exclude descendants
+        // of the dying parent (would re-strand the child) and the root. Best-effort: reviewer
+        // unavailable / no confident match → fall through to the T1-EK ancestor logic.
+        String semanticParentId = findSemanticAdoptiveParent(child, givenUpParentId);
+
+        String targetParentId = GoalRetirement.adoptiveParent(semanticParentId, tree.goals.get(givenUpParentId), tree.goals,
+                tree.rootId);
+
+        String originalParentId = child.getParentId();
+        // T4-MJ: the journal is the source of a goal's parent; admitted first, or the next recovery moves it back.
+        commands.redefine(List.of(GoalCommands.Redefinition.of(child).parent(targetParentId)));
+
+        Map<String, Object> meta = new HashMap<>();
+        meta.put("adoptedFromParentId", originalParentId);
+        meta.put("adoptionReason", "parent given up: " + (givenUpResolution != null ? givenUpResolution : "given up"));
+        // T4-AJ: record how the parent was chosen — semantic (reviewer match) vs structural
+        // (nearest ACTIVE ancestor / root fallback).
+        meta.put("adoptionSource", semanticParentId != null ? "semantic-reviewer" : "structural-ancestor");
+        if (tree.cycleContext != null && tree.cycleContext.cycleName() != null) {
+            meta.put("adoptionCycleId", tree.cycleContext.cycleName());
+        }
+        meta.put("adoptionPlanningRunId", tree.planningRunId);
+        // Re-stamp planningRunId so isStaleOrphan no longer flags the adopted child.
+        meta.put(GoalWorkingState.PLANNING_RUN, tree.planningRunId);
+        commands.putWorkingState(child, meta);
+
+        try {
+            planner.goalGraphService.save(child);
+            planner.goalGraphService.setParent(child.getId(), targetParentId);
+        } catch (org.springframework.web.client.HttpServerErrorException e) {
+            log.debug("Neo4j adoption save failed for {} (ignoring): {}", child.getId(), e.getMessage());
+        }
+        commands.persist();
+        return targetParentId;
+    }
+
+    /**
+     * T4-AJ Part A: consults the shared equivalence reviewer for an ACTIVE goal the orphan's
+     * work logically belongs with. Candidates: ACTIVE subgoals that are not the root, not the
+     * orphan itself, and not descendants of the dying parent (avoid cycles / re-stranding).
+     * Returns the chosen parent id, or {@code null} when the reviewer is unwired, finds no
+     * confident match, or the candidate set is empty.
+     */
+    private String findSemanticAdoptiveParent(GoalEntity child, String givenUpParentId) {
+        if (planner.goalAdoptionService == null) return null;
+        List<GoalEntity> candidates = tree.goals.values().stream()
+                .filter(g -> g.getStatus() == GoalStatus.ACTIVE)
+                .filter(g -> g.getType() == GoalType.SUBGOAL)
+                .filter(g -> !g.getId().equals(child.getId()))
+                .filter(g -> !g.getId().equals(givenUpParentId))
+                .filter(g -> !planner.isDescendantOf(g, givenUpParentId))
+                .filter(g -> !planner.isDescendantOf(g, child.getId()))
+                .toList();
+        if (candidates.isEmpty()) return null;
+        return planner.goalAdoptionService.findAdoptiveParent(child, candidates)
+                .map(GoalEntity::getId)
+                .orElse(null);
     }
 }

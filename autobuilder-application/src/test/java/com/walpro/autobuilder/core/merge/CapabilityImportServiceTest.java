@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.core.merge;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalEntities;
 
@@ -124,7 +126,7 @@ class CapabilityImportServiceTest {
 
         goals = PlannerJournals.planner(files, mock(GoalGraphService.class), mock(GoalPlannerConfigProperties.class));
         goals.init();
-        goals.addInitialGoal("root", "Keep a ledger.");
+        Commands.of(goals).addInitialGoal("root", "Keep a ledger.");
         GoalEntities.root(goals).setStatus(GoalStatus.COMPLETED);
         TestRunGate gate = mock(TestRunGate.class);
         when(gate.runOnTree(anyString(), anyBoolean())).thenReturn(Optional.empty());
@@ -132,7 +134,7 @@ class CapabilityImportServiceTest {
         CriteriaVerificationService verifier = mock(CriteriaVerificationService.class);
         when(verifier.verifyWithTestRun(anyString(), any(), any())).thenReturn(Map.of());
         ObjectProvider<SeedObligationsGenerator> none = mock(ObjectProvider.class);
-        inputs = new ProjectInputService(goals, files, new AdoptionManifest(files), gate, verifier, none, mock(InputComparison.class));
+        inputs = new ProjectInputService(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), files, new AdoptionManifest(files), gate, verifier, none, mock(InputComparison.class));
         publisher = com.walpro.autobuilder.adapter.JournaledPublisherFixture.unopened(files);
         org.springframework.test.util.ReflectionTestUtils.setField(inputs, "kernelPublisher", publisher);
         // Discovery answers ANSWER; the cut answers for whichever capability is taken as code.
@@ -305,7 +307,7 @@ class CapabilityImportServiceTest {
     void aCapabilityImportIsNotAskedWhichTypesMustBeUsed() throws IOException {
         InputComparison comparison = mock(InputComparison.class);
         when(comparison.typesToUse(anyString(), anyString(), any())).thenReturn(List.of("LoanRepository"));
-        ProjectInputService asking = new ProjectInputService(goals, files, new AdoptionManifest(files), mock(TestRunGate.class),
+        ProjectInputService asking = new ProjectInputService(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), files, new AdoptionManifest(files), mock(TestRunGate.class),
                 mock(CriteriaVerificationService.class), noGenerator(), comparison);
         org.springframework.test.util.ReflectionTestUtils.setField(asking, "kernelPublisher", publisher);
         CapabilityImportService.Selection s = discovered();
@@ -365,7 +367,7 @@ class CapabilityImportServiceTest {
         inputs.keep(r.inputId(), "operator");
         GoalView landed = goals.getCurrentSubGoal();
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(landed).get("inputId")).isEqualTo(r.inputId());
-        goals.addSubGoal("sub-1", "Make the ledger's refusals typed", true, landed.getId(), "planner", null);
+        Commands.of(goals).addSubGoal("sub-1", "Make the ledger's refusals typed", true, landed.getId(), "planner", null);
         assertThat(goals.getCurrentSubGoal().getId()).isEqualTo("sub-1");
 
         String offer = consultation.offerBlock();
@@ -377,7 +379,7 @@ class CapabilityImportServiceTest {
         org.mockito.Mockito.verify(investigator).investigate(eq("How is a refusal typed?"), eq(Map.of()),
                 eq(base.resolve("meta/inputs/" + r.inputId() + "/reference")), anyInt(), eq("cycle-1"));
 
-        goals.addSubGoal("other", "Something else", true, "root", "planner", null);
+        Commands.of(goals).addSubGoal("other", "Something else", true, "root", "planner", null);
         assertThat(goals.getCurrentSubGoal().getId()).isEqualTo("other");
         assertThat(consultation.offerBlock()).as("outside the import's goal there is nothing to adapt").isNull();
     }
@@ -397,7 +399,7 @@ class CapabilityImportServiceTest {
         assertThat(files.readFile("meta/inputs/" + r.inputId() + ReferenceConsultation.ANSWERS_FILE))
                 .contains("How is a refusal typed?", "cycle-1");
         // The import's goal is done with; what follows is a sibling of it, as a refused closure's work is.
-        goals.addSubGoal("other", "Assert the values the typed refusals return", true, "root", "planner", null);
+        Commands.of(goals).addSubGoal("other", "Assert the values the typed refusals return", true, "root", "planner", null);
         assertThat(goals.getCurrentSubGoal().getId()).isEqualTo("other");
         assertThat(consultation.offerBlock()).as("the offer stays under the import's goal").isNull();
         String block = consultation.answersBlock(10_000);

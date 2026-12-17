@@ -112,6 +112,7 @@ public class ProjectInputService {
     }
 
     private final GoalPlannerService goals;
+    private final com.walpro.autobuilder.goal.GoalProgression progression;
     private final FileService files;
     private final AdoptionManifest manifest;
     private final TestRunGate testRunGate;
@@ -122,10 +123,11 @@ public class ProjectInputService {
     @org.springframework.beans.factory.annotation.Autowired
     private com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
 
-    public ProjectInputService(GoalPlannerService goals, FileService files, AdoptionManifest manifest, TestRunGate testRunGate,
+    public ProjectInputService(GoalPlannerService goals, com.walpro.autobuilder.goal.GoalProgression progression, FileService files, AdoptionManifest manifest, TestRunGate testRunGate,
                                CriteriaVerificationService verifier, ObjectProvider<SeedObligationsGenerator> generator,
                                InputComparison comparison) {
         this.goals = goals;
+        this.progression = progression;
         this.files = files;
         this.manifest = manifest;
         this.testRunGate = testRunGate;
@@ -734,7 +736,7 @@ public class ProjectInputService {
             JsonNode tree = kept.get("tree");
             String sourceRoot = tree == null ? null : tree.path("metadata").path("sourceGoalId").asText(null);
             goals.purpose().linkInput(inputId, goalId, sourceRoot);
-            if (tree != null) new GoalUnifier(goals, comparison, goals.specification(), inputId).unify(tree, goalId);
+            if (tree != null) new GoalUnifier(goals, progression, comparison, goals.specification(), inputId).unify(tree, goalId);
             if (files.exists(dir + WORK_FILE)) {
                 for (String line : files.readFile(dir + WORK_FILE).lines().filter(l -> !l.isBlank()).toList()) {
                     int at = line.indexOf(WORK_CONFLICT);

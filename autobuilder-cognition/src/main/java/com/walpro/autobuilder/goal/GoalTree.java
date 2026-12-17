@@ -36,6 +36,11 @@ public class GoalTree {
     int planningRunId;
     /** T4-MD step 4: the current-subgoal pointer and its moves. */
     final GoalSelection current = new GoalSelection();
+    /**
+     * T4-MD step 8: the cycle the tree is being changed in, as the cycle executor last set it -- the goal package reads
+     * its name and output, and the closure and promotion add requests to it. Set once per cycle; not tree state.
+     */
+    com.walpro.autobuilder.run.CycleContextData cycleContext;
 
     private final FileService fileService;
     private final GoalPlannerConfigProperties config;

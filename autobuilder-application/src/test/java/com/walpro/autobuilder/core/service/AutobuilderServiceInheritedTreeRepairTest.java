@@ -111,7 +111,7 @@ class AutobuilderServiceInheritedTreeRepairTest {
 
     /** The staged repair as production wires it: the real analyzer and repair, a build that compiles. */
     private static StagedLineageRepair stagedRepair(FileService fileService) throws IOException {
-        StructuralTreeRepair repair = new StructuralTreeRepair(fileService, mock(GoalPlannerService.class));
+        StructuralTreeRepair repair = new StructuralTreeRepair(fileService, org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalCommands.class));
         repair.setWiringFactsAnalyzer(new WiringFactsAnalyzer());
         BuildExecutor build = mock(BuildExecutor.class);
         when(build.isEnabled()).thenReturn(true);

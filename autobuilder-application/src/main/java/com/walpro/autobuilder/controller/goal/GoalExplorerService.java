@@ -51,6 +51,7 @@ public class GoalExplorerService {
     private static final int SYNERGY_LIMIT = 50;
 
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final GoalSimilarityService goalSimilarityService;
 
@@ -376,7 +377,7 @@ public class GoalExplorerService {
 
         Map<Integer, Boolean> status = new LinkedHashMap<>(goalPlannerService.getCriteriaPassStatus(g));
         status.put(criterionIndex, true);
-        goalPlannerService.saveCriteriaPassStatus(goalId, status);
+        goalCommands.saveCriteriaPassStatus(goalId, status);
 
         Map<Integer, Integer> streak = new LinkedHashMap<>(goalPlannerService.getCriteriaFailStreak(g));
         streak.remove(criterionIndex);
@@ -401,7 +402,7 @@ public class GoalExplorerService {
             return ActionResultDto.fail("Criterion index out of range: " + criterionIndex);
         }
         criteria.set(criterionIndex - 1, text.trim());
-        goalPlannerService.setAcceptanceCriteria(goalId, criteria);
+        goalCommands.setAcceptanceCriteria(goalId, criteria);
         log.info("T5-BB: updateCriterionText goalId={} index={}", goalId, criterionIndex);
         broadcastTreeChanged();
         return ActionResultDto.ok("Criterion " + criterionIndex + " updated.", goalId);
@@ -423,8 +424,8 @@ public class GoalExplorerService {
             return ActionResultDto.fail("Criterion index out of range: " + criterionIndex);
         }
         criteria.remove(criterionIndex - 1);
-        goalPlannerService.setAcceptanceCriteria(goalId, criteria);
-        goalPlannerService.saveCriteriaPassStatus(goalId, Map.of());
+        goalCommands.setAcceptanceCriteria(goalId, criteria);
+        goalCommands.saveCriteriaPassStatus(goalId, Map.of());
         goalPlannerService.saveCriteriaFailStreak(goalId, Map.of());
         log.info("T5-BB: deleteCriterion goalId={} index={}", goalId, criterionIndex);
         broadcastTreeChanged();
@@ -442,7 +443,7 @@ public class GoalExplorerService {
         if (text == null || text.isBlank()) return ActionResultDto.fail("Criterion text must not be blank");
         List<String> criteria = new ArrayList<>(asStringList(g.getAcceptanceCriteria()));
         criteria.add(text.trim());
-        goalPlannerService.setAcceptanceCriteria(goalId, criteria);
+        goalCommands.setAcceptanceCriteria(goalId, criteria);
         log.info("T5-BB: addCriterion goalId={} newIndex={}", goalId, criteria.size());
         broadcastTreeChanged();
         return ActionResultDto.ok("Criterion " + criteria.size() + " added.", goalId);
@@ -496,7 +497,7 @@ public class GoalExplorerService {
         String newId = "user-" + UUID.randomUUID();
         String role = (req.role() != null && !req.role().isBlank()) ? req.role() : "user";
         try {
-            goalPlannerService.addSubGoal(newId, req.description().trim(), req.setAsCurrent(), parentId, role, null);
+            goalCommands.addSubGoal(newId, req.description().trim(), req.setAsCurrent(), parentId, role, null);
         } catch (RuntimeException ex) {
             return ActionResultDto.fail("addSubGoal failed: " + ex.getMessage());
         }
@@ -507,7 +508,7 @@ public class GoalExplorerService {
                 if (c != null && !c.isBlank()) cleaned.add(c.trim());
             }
             if (!cleaned.isEmpty()) {
-                goalPlannerService.setAcceptanceCriteria(newId, cleaned);
+                goalCommands.setAcceptanceCriteria(newId, cleaned);
             }
         }
 
@@ -567,7 +568,7 @@ public class GoalExplorerService {
         GoalView g = goalPlannerService.getGoalById(goalId);
         if (g == null) return ActionResultDto.fail("Goal not found: " + goalId);
 
-        List<String> flipped = goalPlannerService.reactivateGoal(goalId);
+        List<String> flipped = goalCommands.reactivateGoal(goalId);
         boolean wasTerminal = !flipped.isEmpty();
 
         if (setAsCurrent && g.getType() == GoalType.SUBGOAL) {
@@ -606,7 +607,7 @@ public class GoalExplorerService {
         if (description == null || description.isBlank()) {
             return ActionResultDto.fail("description must not be blank");
         }
-        if (!goalPlannerService.updateDescription(goalId, description.trim())) {
+        if (!goalCommands.updateDescription(goalId, description.trim())) {
             return ActionResultDto.fail("Goal not found: " + goalId);
         }
         log.info("T4-AM: updateDescription goalId={} newLen={}", goalId, description.length());

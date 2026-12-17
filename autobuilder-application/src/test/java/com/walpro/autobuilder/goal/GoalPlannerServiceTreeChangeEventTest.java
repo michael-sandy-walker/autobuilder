@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
@@ -56,7 +58,7 @@ class GoalPlannerServiceTreeChangeEventTest {
 
         events = mock(ApplicationEventPublisher.class);
         service = PlannerJournals.planner(fileService, goalGraphService, config);
-        service.setApplicationEventPublisher(events);
+        Commands.of(service).setApplicationEventPublisher(events);
         service.init();
     }
 
@@ -64,7 +66,7 @@ class GoalPlannerServiceTreeChangeEventTest {
     void aRootGoalSetOutsideACycle_isRelayedAtOnce_withNoCycle() {
         clearInvocations(events);
 
-        service.addInitialGoal("goal-root", "Grow the parser.", "operator");
+        Commands.of(service).addInitialGoal("goal-root", "Grow the parser.", "operator");
 
         ArgumentCaptor<Object> sent = ArgumentCaptor.forClass(Object.class);
         verify(events, atLeastOnce()).publishEvent(sent.capture());
@@ -75,12 +77,12 @@ class GoalPlannerServiceTreeChangeEventTest {
 
     @Test
     void aNewSubgoal_isRelayed_withTheCycleItHappenedIn() {
-        service.resetInitialGoal("root", "Main Goal");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
         CycleContextData cycle = CycleContextData.builder().cycleName("cycle-t5bo").build();
         service.setCurrentCycleContext(cycle);
         clearInvocations(events);
 
-        service.addSubGoal("sub-1", "Read the deleted-files section", true, "root");
+        Commands.of(service).addSubGoal("sub-1", "Read the deleted-files section", true, "root");
 
         ArgumentCaptor<GoalTreePersistedEvent> sent = ArgumentCaptor.forClass(GoalTreePersistedEvent.class);
         verify(events, atLeastOnce()).publishEvent(sent.capture());
@@ -89,11 +91,11 @@ class GoalPlannerServiceTreeChangeEventTest {
 
     @Test
     void aMetadataOnlyChange_isRelayed_soCriteriaCountsUpdateLive() {
-        service.resetInitialGoal("root", "Main Goal");
-        service.addSubGoal("sub-1", "Read the deleted-files section", true, "root");
+        Commands.of(service).resetInitialGoal("root", "Main Goal");
+        Commands.of(service).addSubGoal("sub-1", "Read the deleted-files section", true, "root");
         clearInvocations(events);
 
-        service.saveCriteriaPassStatus("sub-1", java.util.Map.of(0, true));
+        Commands.of(service).saveCriteriaPassStatus("sub-1", java.util.Map.of(0, true));
 
         verify(events, atLeastOnce()).publishEvent(any(GoalTreePersistedEvent.class));
     }
@@ -102,7 +104,7 @@ class GoalPlannerServiceTreeChangeEventTest {
     void aViewThatCannotBeTold_neverFailsTheWrite() {
         doThrow(new IllegalStateException("context closing")).when(events).publishEvent(any(Object.class));
 
-        assertThatCode(() -> service.resetInitialGoal("root", "Main Goal")).doesNotThrowAnyException();
+        assertThatCode(() -> Commands.of(service).resetInitialGoal("root", "Main Goal")).doesNotThrowAnyException();
         assertThat(service.getRootGoal()).isNotNull();
     }
 }

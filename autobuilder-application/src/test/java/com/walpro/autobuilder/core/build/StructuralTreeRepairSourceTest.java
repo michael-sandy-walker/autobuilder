@@ -45,6 +45,7 @@ class StructuralTreeRepairSourceTest {
 
     @Mock private FileService fileService;
     @Mock private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalCommands goalCommands;
 
     private StructuralTreeRepair repair;
 
@@ -105,7 +106,7 @@ class StructuralTreeRepairSourceTest {
 
     @BeforeEach
     void setUp() {
-        repair = new StructuralTreeRepair(fileService, goalPlannerService);
+        repair = new StructuralTreeRepair(fileService, goalCommands);
         repair.setWiringFactsAnalyzer(new WiringFactsAnalyzer());
     }
 

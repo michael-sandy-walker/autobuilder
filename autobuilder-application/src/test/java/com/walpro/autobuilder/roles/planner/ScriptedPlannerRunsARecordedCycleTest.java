@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.roles.planner;
 
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.protocol.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.agent.planner.BuiltInPlanner;
 import com.walpro.autobuilder.agent.planner.PlannerHost;
@@ -116,7 +118,7 @@ class ScriptedPlannerRunsARecordedCycleTest {
                 mock(GoalPlannerConfigProperties.class));
         planner.setCurrentCycleContext(CycleContextData.builder().build());
         planner.init();
-        planner.resetInitialGoal("root", SEED);
+        Commands.of(planner).resetInitialGoal("root", SEED);
 
         SymbolGroundingService grounding = mock(SymbolGroundingService.class);
         lenient().when(grounding.refreshGoalAnnotations(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -125,8 +127,8 @@ class ScriptedPlannerRunsARecordedCycleTest {
         lenient().when(abandoned.findRelatedAbandonedGoals(anyString())).thenReturn(List.of());
         PlannerHost host = new PlannerHost(mock(PlannerGraphFacade.class), mock(PlannerActionRegistrar.class), capability,
                 grounding, mock(SystemCapabilityManifest.class));
-        PlannerAgent agent = new PlannerAgent(host, planner, com.walpro.autobuilder.testsupport.Progression.of(planner),
-                new SubgoalAdoption(planner, mock(GoalSimilarityService.class), mock(GoalKindClassifier.class)),
+        PlannerAgent agent = new PlannerAgent(host, planner, com.walpro.autobuilder.testsupport.Commands.of(planner), com.walpro.autobuilder.testsupport.Progression.of(planner),
+                new SubgoalAdoption(planner, com.walpro.autobuilder.testsupport.Commands.of(planner), mock(GoalSimilarityService.class), mock(GoalKindClassifier.class)),
                 grounding, abandoned);
 
         agent.execute(CycleContextData.builder().cycleName("cycle-1").currentGoalId("root")

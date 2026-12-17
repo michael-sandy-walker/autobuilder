@@ -1,5 +1,9 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,13 +69,13 @@ class GoalPlannerServiceRelocationRewriteTest {
 
     @Test
     void aBankedCriterionFollowsTheRelocatedFile() {
-        service.resetInitialGoal("root", "Build a library API");
-        service.addSubGoal("book", "Implement the Book domain model", false, "root");
-        service.setAcceptanceCriteria("book", List.of(
+        Commands.of(service).resetInitialGoal("root", "Build a library API");
+        Commands.of(service).addSubGoal("book", "Implement the Book domain model", false, "root");
+        Commands.of(service).setAcceptanceCriteria("book", List.of(
                 "A Java class `Book` exists at `" + OLD + "`.",
                 "The class contains private fields for `id`, `title` and `isbn`."));
 
-        int changed = service.rewriteRelocatedFileReferences(OLD, NEW);
+        int changed = Commands.of(service).rewriteRelocatedFileReferences(OLD, NEW);
 
         assertThat(changed).isEqualTo(1);
         assertThat(criteriaOf("book").get(0)).contains("domain/model/Book.java");
@@ -84,24 +88,24 @@ class GoalPlannerServiceRelocationRewriteTest {
     void aCompletedGoalsCriteriaAreRewrittenToo() {
         // The closure edge still reads criteria banked on COMPLETED goals, so a stale path there
         // is as harmful as one on the active goal.
-        service.resetInitialGoal("root", "Build a library API");
-        service.addSubGoal("done", "Implement the Book domain model", false, "root");
-        service.setAcceptanceCriteria("done", List.of("A Java class `Book` exists at `" + OLD + "`."));
-        service.markGoalCompleted("done");
+        Commands.of(service).resetInitialGoal("root", "Build a library API");
+        Commands.of(service).addSubGoal("done", "Implement the Book domain model", false, "root");
+        Commands.of(service).setAcceptanceCriteria("done", List.of("A Java class `Book` exists at `" + OLD + "`."));
+        Progression.of(service).markGoalCompleted("done");
 
-        service.rewriteRelocatedFileReferences(OLD, NEW);
+        Commands.of(service).rewriteRelocatedFileReferences(OLD, NEW);
 
         assertThat(criteriaOf("done").get(0)).contains("domain/model/Book.java");
     }
 
     @Test
     void goalsThatNeverNamedTheFileAreUntouched() {
-        service.resetInitialGoal("root", "Build a library API");
-        service.addSubGoal("member", "Implement the Member domain model", false, "root");
-        service.setAcceptanceCriteria("member", List.of(
+        Commands.of(service).resetInitialGoal("root", "Build a library API");
+        Commands.of(service).addSubGoal("member", "Implement the Member domain model", false, "root");
+        Commands.of(service).setAcceptanceCriteria("member", List.of(
                 "A Java class `Member` exists at `src/main/java/com/example/library/domain/Member.java`."));
 
-        int changed = service.rewriteRelocatedFileReferences(OLD, NEW);
+        int changed = Commands.of(service).rewriteRelocatedFileReferences(OLD, NEW);
 
         assertThat(changed).isZero();
         assertThat(criteriaOf("member").get(0)).contains("domain/Member.java");
@@ -109,10 +113,10 @@ class GoalPlannerServiceRelocationRewriteTest {
 
     @Test
     void aGoalDescriptionNamingTheTypeByFullyQualifiedNameIsRewritten() {
-        service.resetInitialGoal("root", "Build a library API");
-        service.addSubGoal("ctl", "Return com.example.library.domain.Book from the controller", false, "root");
+        Commands.of(service).resetInitialGoal("root", "Build a library API");
+        Commands.of(service).addSubGoal("ctl", "Return com.example.library.domain.Book from the controller", false, "root");
 
-        service.rewriteRelocatedFileReferences(OLD, NEW);
+        Commands.of(service).rewriteRelocatedFileReferences(OLD, NEW);
 
         assertThat(service.getGoalById("ctl").getDescription())
                 .contains("com.example.library.domain.model.Book");

@@ -1,5 +1,9 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
+import com.walpro.autobuilder.testsupport.Commands;
+
 import com.walpro.autobuilder.agent.evaluation.CriteriaGroundingService;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import com.walpro.autobuilder.platform.FileService;
@@ -47,8 +51,8 @@ class SubgoalRequirednessTest {
         service.setCurrentCycleContext(CycleContextData.builder().build());
         service.init();
         grounding = mock(CriteriaGroundingService.class);
-        service.setCriteriaGroundingService(grounding);
-        service.resetInitialGoal("root", "A library service. POST /books creates a book.");
+        Commands.of(service).setCriteriaGroundingService(grounding);
+        Commands.of(service).resetInitialGoal("root", "A library service. POST /books creates a book.");
     }
 
     private SubgoalOrigin origin(String id) {
@@ -57,41 +61,41 @@ class SubgoalRequirednessTest {
 
     @Test
     void aNestedSubgoalIsRequiredWhenItsCriteriaAreStatedBySpecification() {
-        service.addSubGoal("top", "Implement the book resource", false, "root");
-        service.addSubGoal("nested", "Fix the book controller's build", false, "top");
+        Commands.of(service).addSubGoal("top", "Implement the book resource", false, "root");
+        Commands.of(service).addSubGoal("nested", "Fix the book controller's build", false, "top");
         when(grounding.classifyGrounded(anyString(), anyList())).thenReturn(Map.of(1, true));
 
-        service.setAcceptanceCriteria("nested", List.of("POST /books answers 201"));
+        Commands.of(service).setAcceptanceCriteria("nested", List.of("POST /books answers 201"));
 
         assertThat(origin("nested")).as("position no longer makes it optional").isEqualTo(SubgoalOrigin.REQUIRED);
     }
 
     @Test
     void aSubgoalWhoseEveryCriterionTheLoopAuthoredIsOptional() {
-        service.addSubGoal("top", "Tidy the book controller", false, "root");
+        Commands.of(service).addSubGoal("top", "Tidy the book controller", false, "root");
         when(grounding.classifyGrounded(anyString(), anyList())).thenReturn(Map.of(1, false, 2, false));
 
-        service.setAcceptanceCriteria("top", List.of("methods are short", "names are consistent"));
+        Commands.of(service).setAcceptanceCriteria("top", List.of("methods are short", "names are consistent"));
 
         assertThat(origin("top")).as("directly under the root, still optional").isEqualTo(SubgoalOrigin.EXTRA);
     }
 
     @Test
     void aSubgoalWithoutCriteriaIsRequired() {
-        service.addSubGoal("top", "Implement the book resource", false, "root");
-        service.addSubGoal("nested", "Implement the loan resource", false, "top");
+        Commands.of(service).addSubGoal("top", "Implement the book resource", false, "root");
+        Commands.of(service).addSubGoal("nested", "Implement the loan resource", false, "top");
 
         assertThat(origin("nested")).isEqualTo(SubgoalOrigin.REQUIRED);
     }
 
     @Test
     void aGateWorkItemIsRequiredEvenWithAuthoredCriteria() {
-        service.addSubGoal("item", "Make the package build", false, "root");
+        Commands.of(service).addSubGoal("item", "Make the package build", false, "root");
         when(grounding.classifyGrounded(anyString(), anyList())).thenReturn(Map.of(1, false));
-        service.setAcceptanceCriteria("item", List.of("the package builds"));
+        Commands.of(service).setAcceptanceCriteria("item", List.of("the package builds"));
         assertThat(origin("item")).isEqualTo(SubgoalOrigin.EXTRA);
 
-        service.updateWorkItem("item", item -> item.withOriginatingGate(
+        Commands.of(service).updateWorkItem("item", item -> item.withOriginatingGate(
                 com.walpro.autobuilder.run.build.BlockerTypes.GATE_PACKAGE));
 
         assertThat(origin("item")).as("the gate's stamp tightens it").isEqualTo(SubgoalOrigin.REQUIRED);
@@ -99,20 +103,20 @@ class SubgoalRequirednessTest {
 
     @Test
     void requirednessNeverRelaxesOnceWorkBegan() {
-        service.addSubGoal("top", "Implement the book resource", false, "root");
+        Commands.of(service).addSubGoal("top", "Implement the book resource", false, "root");
         when(grounding.classifyGrounded(anyString(), anyList())).thenReturn(Map.of(1, false));
         service.incrementGoalMergeCount("top");
 
-        service.setAcceptanceCriteria("top", List.of("the code reads well"));
+        Commands.of(service).setAcceptanceCriteria("top", List.of("the code reads well"));
 
         assertThat(origin("top")).as("authored criteria after a merge do not let it go").isEqualTo(SubgoalOrigin.REQUIRED);
     }
 
     @Test
     void aDividedGoalCarriesItsCriterionsStampAndIsRequiredOnlyWhenTheSpecificationStatesIt() {
-        service.addSubGoal("top", "Implement the book resource", false, "root");
+        Commands.of(service).addSubGoal("top", "Implement the book resource", false, "root");
         when(grounding.classifyGrounded(anyString(), anyList())).thenReturn(Map.of(1, true, 2, false));
-        service.setAcceptanceCriteria("top", List.of("POST /books answers 201", "the controller methods are short"));
+        Commands.of(service).setAcceptanceCriteria("top", List.of("POST /books answers 201", "the controller methods are short"));
         clearInvocations(grounding);
 
         var children = service.divideExhaustedSubGoal("top",
@@ -127,9 +131,9 @@ class SubgoalRequirednessTest {
 
     @Test
     void aStatedCriterionStaysStatedWhenTheModelWouldNowAnswerOtherwise() {
-        service.addSubGoal("top", "Implement the book resource", false, "root");
+        Commands.of(service).addSubGoal("top", "Implement the book resource", false, "root");
         when(grounding.classifyGrounded(anyString(), anyList())).thenReturn(Map.of(1, true));
-        service.setAcceptanceCriteria("top", List.of("POST /books answers 201"));
+        Commands.of(service).setAcceptanceCriteria("top", List.of("POST /books answers 201"));
         // A second reading after the work failed would now call it the loop's own.
         when(grounding.classifyGrounded(anyString(), anyList())).thenReturn(Map.of(1, false));
 
@@ -141,13 +145,13 @@ class SubgoalRequirednessTest {
 
     @Test
     void aGivenUpRequiredChildBlocksItsParent() {
-        service.addSubGoal("parent", "Implement the book resource", false, "root");
-        service.addSubGoal("c1", "First part of the book resource", false, "parent");
-        service.addSubGoal("c2", "Second part of the book resource", false, "parent");
-        service.markGoalCompleted("c1");
-        service.markGoalGivenUp("c2");
+        Commands.of(service).addSubGoal("parent", "Implement the book resource", false, "root");
+        Commands.of(service).addSubGoal("c1", "First part of the book resource", false, "parent");
+        Commands.of(service).addSubGoal("c2", "Second part of the book resource", false, "parent");
+        Progression.of(service).markGoalCompleted("c1");
+        Progression.of(service).markGoalGivenUp("c2");
 
-        service.markGoalCompleted("parent");
+        Progression.of(service).markGoalCompleted("parent");
 
         assertThat(service.getGoalById("parent").getStatus()).isNotEqualTo(GoalStatus.COMPLETED);
     }

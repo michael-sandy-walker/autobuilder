@@ -30,6 +30,10 @@ import com.walpro.autobuilder.core.build.StructuralTreeRepair;
  */
 class PeerPlacementRelocationTest {
 
+    /** T4-MD step 8: the goal writes, mocked as the planner is. */
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands =
+            org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalCommands.class);
+
     private final WiringFactsAnalyzer analyzer = new WiringFactsAnalyzer();
 
     private static final String SRC = "src/main/java/";
@@ -70,7 +74,7 @@ class PeerPlacementRelocationTest {
     void stagingARelocationDefersGoalReferenceUpdates(@TempDir Path project) throws Exception {
         var files = new FileService(project.toString(), new ObjectMapper());
         var goals = mock(GoalPlannerService.class);
-        var repair = new StructuralTreeRepair(files, goals);
+        var repair = new StructuralTreeRepair(files, goalCommands);
         repair.setWiringFactsAnalyzer(analyzer);
         var sources = anomalous("com.example.domain", "com.example.domain");
         for (var entry : sources.entrySet()) files.writeFile("output/" + entry.getKey(), entry.getValue());
@@ -91,7 +95,7 @@ class PeerPlacementRelocationTest {
 
             repair.recordPublishedRelocations(staged);
 
-            verify(goals).rewriteRelocatedFileReferences(relocation.fromPath(), relocation.toPath());
+            verify(goalCommands).rewriteRelocatedFileReferences(relocation.fromPath(), relocation.toPath());
         }
     }
 

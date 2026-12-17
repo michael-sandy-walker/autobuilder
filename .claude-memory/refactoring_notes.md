@@ -160,6 +160,32 @@ They are fixed.
   **2026-12-17 (T4-MD step 4):** met again -- `GoalSelection`'s first version read the planner's fields through lambdas and
   the spied planner in `CycleExecutorGoalLoopTest` diverged; fixed the suggested way: each move is given the order the
   planner reads now. `RootClosure` and the other helpers built with `this` still have the split.
+  **2026-12-17 (T4-MD step 8, groups 3 and 1):** `RootClosure` is now built by `GoalProgression` with the planner the
+  progression was given (`testsupport.Progression.of(spy)` passes the spy), and `GoalCommands` never holds the planner,
+  so neither has the split. `ClosureClaims` and `WorkItemIntake` are still built with `this`.
+- 2026-12-17 -- `specification()` and `purpose()` stay as pass-throughs to `PurposeService` (T4-MD step 8 group 1) for
+  their ~120 readers, 49 of them in `ProjectInputService`. Suggested: group 5 moves the readers onto `PurposeService`
+  and the two methods go.
+
+## `GoalProgression` -- `autobuilder-cognition/src/main/java/com/walpro/autobuilder/goal/GoalProgression.java`
+
+- 2026-12-17 -- Built in T4-MD step 8 by moving code, so it still reads about ten planner fields directly
+  (`planner.closureClaims`, `goalAdoptionService`, `suiteMeasure`, `criteriaVerificationService`,
+  `endpointSurfaceQuery`, `objectiveMetClosure`, `exercisableCriterionQuery`, `planningCallback`, `goalGraphService`)
+  and widened them from private to package. The design's last step wants each collaborator constructor-required in
+  its owner. Suggested: when the planner is deleted, inject them here and drop the planner reference.
+- 2026-12-17 -- The member order is the planner's old one, regrouped by hand (entry points first, helpers after), and
+  the `@Deprecated` two-argument `markGoalCompleted`/`markGoalGivenUp` overloads came along; check whether any caller
+  still needs the deprecated ones.
+
+## `GoalCommands` -- `autobuilder-cognition/src/main/java/com/walpro/autobuilder/goal/GoalCommands.java`
+
+- 2026-12-17 -- Every member moved from the planner in T4-MD step 8 group 1 lost its `private` by script, so
+  helpers only the class uses (`withRequiredness`, `beforeAnyWork`, `criteriaBinding`, `normalizeGoalText`, ...)
+  are package-visible. Suggested: narrow back to what other classes call, once groups 2, 6, 4 and 5 have settled who
+  calls what.
+- 2026-12-17 -- `markGoalStatus(String, Function<GoalEntity, Void>)` writes any change to a goal and saves it, bypassing
+  the journal; find its callers and replace each with a named write, or remove it.
 
 ## `ClosureEvaluator` -- `autobuilder-cognition/src/main/java/com/walpro/autobuilder/goal/ClosureEvaluator.java`
 

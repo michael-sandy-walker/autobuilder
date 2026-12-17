@@ -17,6 +17,7 @@
 ---
 
 ## Tier 1 — Correctness (195)
+- [ ] `T1-ID` -- a prompt over the context window is cut by the model server to its last half, silently
 - [x] `T1-IC` -- the evolution prompt's CRITERIA PROGRESS block reads the criteria results one position off (criterion 1 always unmet)
 - [ ] `T1-IB` -- The T1-BH guard (correct per its recorded decision) blocks GOAL_FULFILLED 30 times because nothing transitions the root to COMPLETED after the last subgoal is terminal, so the run stalls in a root-convergence-stall loop; filed 2026-12-15 by Autobuilder, not yet reviewed
 - [ ] `T1-IA` -- the boot gate probes a spec-named endpoint without the query parameters the spec states; a correct artifact is refused over a request the spec never makes
@@ -217,6 +218,7 @@
 - [x] `T1-GB` — A `#Delete` directive is parsed and then dropped at every later stage (diff, heuristics' view, probe tree, merge); a mutation that removes one of two parallel stores is rejected for the store it removed. Fixed 2026-09-14, one invariant in four homes; found by the T2-ES rewind
 
 ## Tier 2 — Steering quality (143)
+- [ ] `T2-FW` -- the evolution status block calls a criterion present when one of its names occurs anywhere, and invites #NoDiff
 - [ ] `T2-FV` -- what closure finds out about a subgoal reaches the models without its how and why
 - [ ] `T2-FU` -- the planner and evolution prompts do not say how far each knowledge block can be trusted
 - [ ] `T2-FT` -- The loop's own T4-CV/T4-CZ entry-point gate and T4-CY behavioural self-check inject runnability subgoals (a `static void main` entry point, then a bootable jar with a main manifest) as mandatory work items for a spec that only names HTTP endpoints, so the run burns its deadline on packaging/startup work while all 23 functional smoke tests pass.; filed 2026-12-09 by Autobuilder, not yet reviewed
@@ -415,6 +417,7 @@
 - [x] `T3-CC` — The loop may elaborate beyond the spec and that elaboration was graded as an OBLIGATION: `isAuthoredCriterion` was consulted at 4 closure-side sites and **0 verification-side sites**, so an authored criterion could not block closure but WAS still probed and could record a contradiction against correct code. **CLOSED 2026-09-10 on slices 1+2, DoD met and field-proven** (run 2026-09-09_23-39-58: partition fired on 3 goals, twice saving a package+boot, GOAL_FULFILLED 23/23, `criteria=33 of which 21 elaboration`). The run also found a criteria-gate ORDERING bug that had demoted two verbatim seed requirements — slice 1 had amplified it from unblockable to unverified. **Offer window / two-bar / comparative-usability work lifted to `T4-DS`**; the necessary-for-running axis was dropped deliberately — the boot gate already owns runnability
 
 ## Tier 4 — New systems (173)
+- [ ] `T4-MV` -- Autobuilder divides a context larger than the window into parts it works through in steps
 - [>] `T4-FN` -- Autobuilder builds a capability provider for a gap it met and proposes it through the governed path (level 2 self-development; deferred until T4-M is done)
 - [x] `T4-FM` -- A change that adds or rewrites tests is accepted without those tests ever being run on the merged tree -- the suite runs only at closure (GoalPlannerService:4957) and at project-input (ProjectInputService:821), so a test-only change whose own tests fail is merged, and the same test file can be rewritten without end.; filed 2026-11-25 by Autobuilder, filed on a review
 - [x] `T4-FL` -- The #NoDiff "already implemented" promotion is allowed to proceed when criteria verification abstains (empty pass map) and the behavioural closure verifier cannot execute any criterion -- so a subgoal is marked FULFILLED with zero evidence.; filed 2026-11-23 by Autobuilder, not yet reviewed

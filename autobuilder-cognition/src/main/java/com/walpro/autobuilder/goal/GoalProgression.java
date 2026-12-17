@@ -64,6 +64,15 @@ public class GoalProgression {
      */
     private volatile boolean planningInProgress = false;
 
+    /** The planner's re-plan of a goal whose work ran out; registered by the planner agent. */
+    @lombok.Setter
+    private PlanningCallback planningCallback = (ctx, parentId) -> {
+        // Default: log and ignore. Return -1 to signal "no planner registered" so that
+        // autoCompleteRootIfSatisfied still runs (not the T1-BK dedup-blocked case).
+        log.warn("No planning callback defined. Ignoring planInto({})", parentId);
+        return -1;
+    };
+
     public GoalProgression(GoalPlannerService planner) {
         this.planner = planner;
         this.tree = planner.tree;
@@ -446,7 +455,7 @@ public class GoalProgression {
                 log.info("T1-DH: skipping re-plan under [{}] — root [{}] became {} via pre-plan auto-complete",
                         parentId, tree.rootId, rootGoal.getStatus());
             } else {
-                plannerInjectedCount = planner.planningCallback.planInto(tree.cycleContext, parentId);
+                plannerInjectedCount = planningCallback.planInto(tree.cycleContext, parentId);
                 plannerWasCalled = true;
                 commands.markPlannedOnce(parentId);
                 next = planner.selection().nextAfter(parentId);

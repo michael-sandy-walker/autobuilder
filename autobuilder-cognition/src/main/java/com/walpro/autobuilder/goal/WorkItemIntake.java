@@ -204,7 +204,7 @@ final class WorkItemIntake {
         if (toInject.isEmpty() && !revivedIds.isEmpty()) {
             planner.commands.persist();
             closureEdgeInjections += screened.revivedFirstTime();
-            planner.requestReplanForCoverage();
+            requestReplanForCoverage();
             return new CoverageReviewResult(List.copyOf(revivedIds), dropped, List.copyOf(revivedIds));
         }
         if (toInject.isEmpty()) {
@@ -266,12 +266,12 @@ final class WorkItemIntake {
         reopenRootForCoverageWork(root);
 
         if (!toCreate.isEmpty()) {
-            liveIds.addAll(planner.createFirstWaveWork(toCreate));
+            liveIds.addAll(planner.commands.createFirstWaveWork(toCreate));
         } else if (reopened > 0) {
             planner.commands.persist();
         }
 
-        planner.requestReplanForCoverage();
+        requestReplanForCoverage();
 
         // Brake observations: creations and first reopens change the tree; an already-queued twin or
         // a repeat reopen does not (counting them would reset the convergence brake forever).
@@ -420,5 +420,14 @@ final class WorkItemIntake {
             if (best == null || best.getStatus() == GoalStatus.GIVEN_UP) best = g;
         }
         return best;
+    }
+
+    private void requestReplanForCoverage() {
+        if (planner.tree.cycleContext != null) {
+            planner.tree.cycleContext = planner.tree.cycleContext.issueRequest(
+                    com.walpro.autobuilder.run.ChannelRequest.of(
+                            com.walpro.autobuilder.run.BasicSignals.REPLAN_REQUESTED, 1.0, "coverage-retro",
+                            com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.2)));
+        }
     }
 }

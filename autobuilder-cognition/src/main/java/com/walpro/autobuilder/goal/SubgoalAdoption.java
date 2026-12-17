@@ -90,7 +90,7 @@ public class SubgoalAdoption {
         if (sanitized.isEmpty()) return new Adoption(parentId, 0, List.of(), List.of(), List.of(), Map.of());
 
         // T1-DG: stamp this wave with its own planning run so the first-wave ratio at root closure stays undiluted.
-        goals.beginPlanningRun();
+        goalCommands.beginPlanningRun();
 
         List<String> known = knownDescriptions(retiredThisResponse);
         List<String> adopted = new ArrayList<>();
@@ -130,7 +130,7 @@ public class SubgoalAdoption {
 
         // T3-BH: the rationale shows sibling coordination to the agents working each subgoal.
         if (adopted.size() >= 2 && proposal.rationale() != null && parentId != null) {
-            goals.setPlanRationale(parentId, proposal.rationale());
+            goalCommands.setPlanRationale(parentId, proposal.rationale());
         }
         if (!adopted.isEmpty()) admit();
         return new Adoption(parentId, sanitized.size(), List.copyOf(adopted), List.copyOf(skipped),
@@ -203,16 +203,16 @@ public class SubgoalAdoption {
 
         if (goals.getGoalMetadataInt(match, GoalWorkingState.REACTIVATIONS) >= MAX_REACTIVATIONS) {
             log.warn("T1-EI: reactivation cap reached for goalId={} — IRREDUCIBLE_GAP", match.getId());
-            goals.clearReproposals(match.getId());
+            goalCommands.clearReproposals(match.getId());
             return match.getId();
         }
-        int votes = goals.countReproposal(match.getId(), cycleName);
+        int votes = goalCommands.countReproposal(match.getId(), cycleName);
         log.info("T1-EI: reproposal +1 for goalId={} (total={}, candidate='{}')", match.getId(), votes, candidate);
         if (votes < REPROPOSALS_BEFORE_REACTIVATION) return match.getId();
 
         log.info("T1-EI: reproposal count reached for goalId={} — reactivating", match.getId());
         boolean flipped = !goalCommands.reactivateGoal(match.getId()).isEmpty();
-        goals.clearReproposals(match.getId());
+        goalCommands.clearReproposals(match.getId());
         if (flipped) {
             goals.incrementGoalMetadataInt(match.getId(), GoalWorkingState.REACTIVATIONS);
             reactivated.add(match.getId());

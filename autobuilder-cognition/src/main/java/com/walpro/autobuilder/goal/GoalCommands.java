@@ -1244,4 +1244,94 @@ public class GoalCommands {
             persist();
         }
     }
+
+    // ---- Planning: reproposal counts, the planning wave, the plan's rationale, first-wave work ----
+
+    /**
+     * T1-EI: reproposal — increments {@code reproposals} on a GIVEN_UP goal
+     * at most once per cycle (de-duped on {@code lastReproposedCycle}). Returns the
+     * new vote count after applying the increment.
+     */
+    public int countReproposal(String goalId, String cycleName) {
+        if (goalId == null) return 0;
+        GoalEntity g = tree.goals.get(goalId);
+        if (g == null) return 0;
+        Object lastCycle = g.getMetadata().get(GoalWorkingState.LAST_REPROPOSED_CYCLE);
+        if (cycleName != null && cycleName.equals(lastCycle)) {
+            return getGoalMetadataInt(g, GoalWorkingState.REPROPOSALS);
+        }
+        int current = getGoalMetadataInt(g, GoalWorkingState.REPROPOSALS);
+        int next = current + 1;
+        g.getMetadata().put(GoalWorkingState.REPROPOSALS, next);
+        if (cycleName != null) {
+            g.getMetadata().put(GoalWorkingState.LAST_REPROPOSED_CYCLE, cycleName);
+        }
+        saveGoalMetadata(g);
+        return next;
+    }
+
+    /** T1-EI: clear reproposal count after a reactivation (or other reset path). */
+    public void clearReproposals(String goalId) {
+        if (goalId == null) return;
+        GoalEntity g = tree.goals.get(goalId);
+        if (g == null) return;
+        g.getMetadata().remove(GoalWorkingState.REPROPOSALS);
+        g.getMetadata().remove(GoalWorkingState.LAST_REPROPOSED_CYCLE);
+        saveGoalMetadata(g);
+    }
+
+    /**
+     * T1-DG: Advances {@code tree.planningRunId} by 1 and persists the new value on the root
+     * goal so subsequent {@link #addSubGoal} calls stamp every newly-injected subgoal with the
+     * fresh run-id. Called by the planner at the entry of each injection wave (initial bootstrap,
+     * {@code planInto} re-plan after an exhausted branch, and re-plan via the empty-backlog path).
+     * Without this advance, the {@code minPlanningRunId} filter in
+     * {@link GoalProgression#autoCompleteRootIfSatisfied()} is a no-op because every direct child shares the same
+     * run-id, dilutiug the first-wave completion ratio with later replacement waves.
+     */
+    public int beginPlanningRun() {
+        tree.planningRunId++;
+        if (tree.rootId != null) {
+            GoalEntity root = tree.goals.get(tree.rootId);
+            if (root != null) {
+                root.getMetadata().put(GoalWorkingState.PLANNING_RUN, tree.planningRunId);
+                try {
+                    goalGraphService.save(root);
+                } catch (Exception e) {
+                    log.debug("Neo4j save of planningRunId on root failed (ignoring): {}", e.getMessage());
+                }
+            }
+        }
+        log.info("planningRunId advanced to {}", tree.planningRunId);
+        return tree.planningRunId;
+    }
+
+    /**
+     * T3-BH: stores the plan rationale in the parent goal's metadata and re-persists.
+     * Called by PlannerAgent after injecting a batch of subgoals when PlanRationale: was emitted.
+     */
+    public void setPlanRationale(String goalId, String rationale) {
+        if (rationale == null || rationale.isBlank()) return;
+        GoalEntity g = tree.goals.get(goalId);
+        if (g == null) return;
+        redefine(List.of(GoalCommands.Redefinition.of(g).planning(planning -> planning.withRationale(rationale))));
+        persist();
+        try {
+            goalGraphService.save(g);
+        } catch (HttpServerErrorException e) {
+            log.debug("Neo4j plan-rationale update failed for goal {} (ignoring): {}", goalId, e.getMessage());
+        }
+    }
+
+    /** Adds the gaps under the root with planningRunId 0, so they become the new first-wave minimum. */
+    List<String> createFirstWaveWork(List<String> descriptions) {
+        int savedRunId = tree.planningRunId;
+        tree.planningRunId = 0;
+        try {
+            return addSubGoalsBatch(descriptions, tree.rootId, true, "coverage-retro", null);
+        } finally {
+            tree.planningRunId = savedRunId;
+        }
+    }
+
 }

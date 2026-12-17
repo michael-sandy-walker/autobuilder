@@ -215,13 +215,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     /** T4-MD step 4: the current-subgoal pointer and the order it moves in. */
     final GoalSelection current;
 
-    @Setter
-    PlanningCallback planningCallback = (ctx, parentId) -> {
-        // Default: log and ignore. Return -1 to signal "no planner registered" so that
-        // autoCompleteRootIfSatisfied still runs (not the T1-BK dedup-blocked case).
-        log.warn("No planning callback defined. Ignoring planInto({})", parentId);
-        return -1;
-    };
 
 
 
@@ -598,38 +591,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         commands.saveGoalMetadata(g);
     }
 
-    /**
-     * T1-EI: reproposal — increments {@code reproposals} on a GIVEN_UP goal
-     * at most once per cycle (de-duped on {@code lastReproposedCycle}). Returns the
-     * new vote count after applying the increment.
-     */
-    public int countReproposal(String goalId, String cycleName) {
-        if (goalId == null) return 0;
-        GoalEntity g = tree.goals.get(goalId);
-        if (g == null) return 0;
-        Object lastCycle = g.getMetadata().get(GoalWorkingState.LAST_REPROPOSED_CYCLE);
-        if (cycleName != null && cycleName.equals(lastCycle)) {
-            return getGoalMetadataInt(g, GoalWorkingState.REPROPOSALS);
-        }
-        int current = getGoalMetadataInt(g, GoalWorkingState.REPROPOSALS);
-        int next = current + 1;
-        g.getMetadata().put(GoalWorkingState.REPROPOSALS, next);
-        if (cycleName != null) {
-            g.getMetadata().put(GoalWorkingState.LAST_REPROPOSED_CYCLE, cycleName);
-        }
-        commands.saveGoalMetadata(g);
-        return next;
-    }
 
-    /** T1-EI: clear reproposal count after a reactivation (or other reset path). */
-    public void clearReproposals(String goalId) {
-        if (goalId == null) return;
-        GoalEntity g = tree.goals.get(goalId);
-        if (g == null) return;
-        g.getMetadata().remove(GoalWorkingState.REPROPOSALS);
-        g.getMetadata().remove(GoalWorkingState.LAST_REPROPOSED_CYCLE);
-        commands.saveGoalMetadata(g);
-    }
 
 
     /** T1-BG/T3-BI: the goal's criteria bank (the ledger's read). */
@@ -722,31 +684,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         log.info("planningRunId loaded from root metadata: {}", tree.planningRunId);
     }
 
-    /**
-     * T1-DG: Advances {@link #currentPlanningRunId} by 1 and persists the new value on the root
-     * goal so subsequent {@link #addSubGoal} calls stamp every newly-injected subgoal with the
-     * fresh run-id. Called by the planner at the entry of each injection wave (initial bootstrap,
-     * {@code planInto} re-plan after an exhausted branch, and re-plan via the empty-backlog path).
-     * Without this advance, the {@code minPlanningRunId} filter in
-     * {@link GoalProgression#autoCompleteRootIfSatisfied()} is a no-op because every direct child shares the same
-     * run-id, dilutiug the first-wave completion ratio with later replacement waves.
-     */
-    public int beginPlanningRun() {
-        tree.planningRunId++;
-        if (tree.rootId != null) {
-            GoalEntity root = tree.goals.get(tree.rootId);
-            if (root != null) {
-                root.getMetadata().put(GoalWorkingState.PLANNING_RUN, tree.planningRunId);
-                try {
-                    goalGraphService.save(root);
-                } catch (Exception e) {
-                    log.debug("Neo4j save of planningRunId on root failed (ignoring): {}", e.getMessage());
-                }
-            }
-        }
-        log.info("planningRunId advanced to {}", tree.planningRunId);
-        return tree.planningRunId;
-    }
 
     /** T3-BK: the goal's per-criterion fail streaks (the ledger's read). */
     public Map<Integer, Integer> getCriteriaFailStreak(GoalView goal) {
@@ -1185,30 +1122,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return out;
     }
 
-    /**
-     * T3-BH: stores the plan rationale in the parent goal's metadata and re-persists.
-     * Called by PlannerAgent after injecting a batch of subgoals when PlanRationale: was emitted.
-     */
-    public void setPlanRationale(String goalId, String rationale) {
-        if (rationale == null || rationale.isBlank()) return;
-        GoalEntity g = tree.goals.get(goalId);
-        if (g == null) return;
-        commands.redefine(List.of(GoalCommands.Redefinition.of(g).planning(planning -> planning.withRationale(rationale))));
-        commands.persist();
-        try {
-            goalGraphService.save(g);
-        } catch (HttpServerErrorException e) {
-            log.debug("Neo4j plan-rationale update failed for goal {} (ignoring): {}", goalId, e.getMessage());
-        }
-    }
 
-    /**
-     * T3-BH: reads the plan rationale from a goal's metadata.
-     * Returns null when no rationale has been stored.
-     */
-    public String getPlanRationale(GoalView goal) {
-        return goal == null ? null : goal.getPlanning().rationale();
-    }
 
 
 
@@ -1805,25 +1719,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
 
 
-    /** Adds the gaps under the root with planningRunId 0, so they become the new first-wave minimum. */
-    List<String> createFirstWaveWork(List<String> descriptions) {
-        int savedRunId = this.tree.planningRunId;
-        this.tree.planningRunId = 0;
-        try {
-            return commands.addSubGoalsBatch(descriptions, tree.rootId, true, "coverage-retro", null);
-        } finally {
-            this.tree.planningRunId = savedRunId;
-        }
-    }
 
-    void requestReplanForCoverage() {
-        if (tree.cycleContext != null) {
-            tree.cycleContext = tree.cycleContext.issueRequest(
-                    com.walpro.autobuilder.run.ChannelRequest.of(
-                            BasicSignals.REPLAN_REQUESTED, 1.0, "coverage-retro",
-                            com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.2)));
-        }
-    }
 
     boolean isDescendantOf(GoalEntity g, String ancestorId) {
         String parent = g.getParentId();

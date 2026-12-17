@@ -86,7 +86,7 @@ public class CycleContextCoordinator {
             if (currentSubGoalParentId != null) {
                 GoalView parentGoal = goalPlannerService.getGoalById(currentSubGoalParentId);
                 if (parentGoal != null) {
-                    planRationale = goalPlannerService.getPlanRationale(parentGoal);
+                    planRationale = parentGoal.getPlanning().rationale();
                 }
             }
 

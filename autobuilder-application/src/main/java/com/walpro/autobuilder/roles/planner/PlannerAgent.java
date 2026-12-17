@@ -94,7 +94,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
 
     @PostConstruct
     public void registerPlanningCallback() {
-        goalPlannerService.setPlanningCallback(this::planInto);
+        goalProgression.setPlanningCallback(this::planInto);
     }
 
     @Override
@@ -623,7 +623,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
             }
             log.info("T1-EI: #SubGoalReactivate flipped {} goal(s) back to ACTIVE (target={})",
                     flipped.size(), id);
-            goalPlannerService.clearReproposals(id);
+            goalCommands.clearReproposals(id);
             goalPlannerService.incrementGoalMetadataInt(id, com.walpro.autobuilder.goal.GoalWorkingState.REACTIVATIONS);
         }
         return context;
@@ -681,7 +681,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         if (parentId != null) {
             GoalView parentGoal = goalPlannerService.getGoalById(parentId);
             if (parentGoal != null) {
-                planRationale = goalPlannerService.getPlanRationale(parentGoal);
+                planRationale = parentGoal.getPlanning().rationale();
             }
         }
 

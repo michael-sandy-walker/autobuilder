@@ -169,7 +169,7 @@ class CycleExecutorGoalLoopTest {
             Commands.of(goalPlannerService).addSubGoal("n1", "New 1", true, parentId);
             return 1;
         };
-        goalPlannerService.setPlanningCallback(callback);
+        com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService).setPlanningCallback(callback);
 
         when(subGoalFulfillmentHeuristic.decide(any()))
                 .thenReturn(SubGoalFulfillmentHeuristic.FulfillmentDecision.yes(0.95, "ok"));
@@ -204,7 +204,7 @@ class CycleExecutorGoalLoopTest {
         Commands.of(goalPlannerService).saveCriteriaPassStatus("g1", java.util.Map.of(1, true));
 
         PlanningCallback callback = (ctx, parentId) -> 0;
-        goalPlannerService.setPlanningCallback(callback);
+        com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService).setPlanningCallback(callback);
 
         when(subGoalFulfillmentHeuristic.decide(any()))
                 .thenReturn(SubGoalFulfillmentHeuristic.FulfillmentDecision.yes(0.95, "ok"));

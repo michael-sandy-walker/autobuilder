@@ -247,7 +247,7 @@ public class GoalExplorerService {
         List<CriterionStatusDto> criteria = buildCriteria(g);
         List<String> mergedFiles = asStringList(g.getMetadata().get(com.walpro.autobuilder.goal.GoalWorkingState.MERGED_FILES));
         List<String> ancestry = buildAncestry(g);
-        String planRationale = goalPlannerService.getPlanRationale(g);
+        String planRationale = g.getPlanning().rationale();
         return new GoalNodeDetailDto(
                 g.getId(),
                 g.getDescription(),

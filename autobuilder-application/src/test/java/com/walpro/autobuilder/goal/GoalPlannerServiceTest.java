@@ -653,7 +653,7 @@ class GoalPlannerServiceTest {
         // is marked COMPLETED and the planner callback is NOT invoked — preventing the cycle-7
         // duplicate-injection waste described in the T1-DH ticket.
         PlanningCallback mockCallback = mock(PlanningCallback.class);
-        service.setPlanningCallback(mockCallback);
+        com.walpro.autobuilder.testsupport.Progression.of(service).setPlanningCallback(mockCallback);
 
         Commands.of(service).resetInitialGoal("root", "Milestone");
         Commands.of(service).addSubGoal("g1", "Single Goal", true, "root");
@@ -736,7 +736,7 @@ class GoalPlannerServiceTest {
         // promoted under root, autoComplete marks root terminal and any number of follow-up
         // promote calls leave the planner uninvoked.
         PlanningCallback mockCallback = mock(PlanningCallback.class);
-        service.setPlanningCallback(mockCallback);
+        com.walpro.autobuilder.testsupport.Progression.of(service).setPlanningCallback(mockCallback);
 
         Commands.of(service).resetInitialGoal("root", "Root");
         Commands.of(service).addSubGoal("g1", "Only leaf", true, "root");
@@ -759,7 +759,7 @@ class GoalPlannerServiceTest {
         // root COMPLETED before any planInto call can fire. The callback must therefore never see
         // the cycle context, even when promotion is invoked twice.
         PlanningCallback mockCallback = mock(PlanningCallback.class);
-        service.setPlanningCallback(mockCallback);
+        com.walpro.autobuilder.testsupport.Progression.of(service).setPlanningCallback(mockCallback);
 
         CycleContextData ctx = CycleContextData.builder().evaluationFeedback("fb").build();
         service.setCurrentCycleContext(ctx);
@@ -787,7 +787,7 @@ class GoalPlannerServiceTest {
             Commands.of(service).addSubGoal("n2", "New 2", false, parentId);
             return 2;
         };
-        service.setPlanningCallback(callback);
+        com.walpro.autobuilder.testsupport.Progression.of(service).setPlanningCallback(callback);
 
         Commands.of(service).resetInitialGoal("root", "Root");
         Commands.of(service).addSubGoal("g1", "Only leaf", true, "root");
@@ -807,7 +807,7 @@ class GoalPlannerServiceTest {
             // intentionally inject nothing
             return 0;
         };
-        service.setPlanningCallback(callback);
+        com.walpro.autobuilder.testsupport.Progression.of(service).setPlanningCallback(callback);
 
         Commands.of(service).resetInitialGoal("root", "Root");
         Commands.of(service).addSubGoal("g1", "Only leaf", true, "root");
@@ -825,7 +825,7 @@ class GoalPlannerServiceTest {
         // planInto-injects-zero scenario is now structurally unreachable from this entrypoint and
         // the root is marked COMPLETED instead of being held ACTIVE under REPLAN_REQUESTED.
         PlanningCallback callback = (ctx, parentId) -> 0;
-        service.setPlanningCallback(callback);
+        com.walpro.autobuilder.testsupport.Progression.of(service).setPlanningCallback(callback);
 
         Commands.of(service).resetInitialGoal("root", "Root");
         Commands.of(service).addSubGoal("g1", "Only leaf", true, "root");
@@ -1093,7 +1093,7 @@ class GoalPlannerServiceTest {
         // Simulate: leaf is completed, no active siblings remain -> shouldTriggerPlanner would consider replanning
         // We want to ensure: if plannedOnce is set, it should NOT call planningCallback.
         PlanningCallback cb = mock(PlanningCallback.class);
-        service.setPlanningCallback(cb);
+        com.walpro.autobuilder.testsupport.Progression.of(service).setPlanningCallback(cb);
 
         // Mark parent as already planned once
         com.walpro.autobuilder.testsupport.Commands.of(service).markPlannedOnce("goal-parent");
@@ -1676,9 +1676,9 @@ class GoalPlannerServiceTest {
         Commands.of(service).resetInitialGoal("root", "Root");
         int before = (int) service.rootGoalEntity().getMetadata().getOrDefault(GoalWorkingState.PLANNING_RUN, 0);
 
-        int first = service.beginPlanningRun();
-        int second = service.beginPlanningRun();
-        int third = service.beginPlanningRun();
+        int first = com.walpro.autobuilder.testsupport.Commands.of(service).beginPlanningRun();
+        int second = com.walpro.autobuilder.testsupport.Commands.of(service).beginPlanningRun();
+        int third = com.walpro.autobuilder.testsupport.Commands.of(service).beginPlanningRun();
 
         assertThat(first).isEqualTo(before + 1);
         assertThat(second).isEqualTo(before + 2);
@@ -1695,7 +1695,7 @@ class GoalPlannerServiceTest {
         Commands.of(service).addSubGoal("fw1", "First wave one", false, "root");
         int firstWaveRunId = (int) service.getGoalById("fw1").getMetadata().get(GoalWorkingState.PLANNING_RUN);
 
-        service.beginPlanningRun();
+        com.walpro.autobuilder.testsupport.Commands.of(service).beginPlanningRun();
         Commands.of(service).addSubGoal("sw1", "Second wave one", false, "root");
         int secondWaveRunId = (int) service.getGoalById("sw1").getMetadata().get(GoalWorkingState.PLANNING_RUN);
 
@@ -1715,7 +1715,7 @@ class GoalPlannerServiceTest {
             Progression.of(service).markGoalCompleted("fw" + i);
         }
 
-        service.beginPlanningRun();
+        com.walpro.autobuilder.testsupport.Commands.of(service).beginPlanningRun();
         for (int i = 1; i <= 7; i++) {
             Commands.of(service).addSubGoal("sw" + i, "Second wave subgoal " + i, false, "root");
             seedCriteriaPassed("sw" + i);
@@ -1741,7 +1741,7 @@ class GoalPlannerServiceTest {
         // pre-plan auto-complete check fires before any planner re-entry — root is marked
         // COMPLETED and the planner callback is never invoked.
         PlanningCallback mockCallback = mock(PlanningCallback.class);
-        service.setPlanningCallback(mockCallback);
+        com.walpro.autobuilder.testsupport.Progression.of(service).setPlanningCallback(mockCallback);
 
         Commands.of(service).resetInitialGoal("root", "Root");
         for (int i = 1; i <= 7; i++) {
@@ -1766,7 +1766,7 @@ class GoalPlannerServiceTest {
         // GOAL_EXHAUSTED signal raised by autoComplete rather than churning through more LLM
         // calls on a structurally-failed branch.
         PlanningCallback mockCallback = mock(PlanningCallback.class);
-        service.setPlanningCallback(mockCallback);
+        com.walpro.autobuilder.testsupport.Progression.of(service).setPlanningCallback(mockCallback);
 
         Commands.of(service).resetInitialGoal("root", "Root");
         for (int i = 1; i <= 5; i++) {

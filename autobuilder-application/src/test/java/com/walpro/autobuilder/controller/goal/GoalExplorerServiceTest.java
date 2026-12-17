@@ -176,7 +176,6 @@ class GoalExplorerServiceTest {
         when(planner.getCriteriaPassStatus(g)).thenReturn(Map.of(1, true, 2, false));
         when(planner.getCriteriaFailStreak(g)).thenReturn(Map.of(2, 3));
         when(planner.getGoalMetadataInt(any(GoalEntity.class), any(String.class))).thenReturn(0);
-        when(planner.getPlanRationale(g)).thenReturn("break down endpoint work");
 
         when(snapshot.fetchCriteriaProgress("sub-1")).thenReturn(List.of(
                 new OrchestrationSnapshot.CriterionProgress(1, "Endpoint returns 200", false, true, true, 0),

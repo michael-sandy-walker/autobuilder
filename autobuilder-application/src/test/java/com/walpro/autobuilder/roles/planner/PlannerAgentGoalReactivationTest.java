@@ -77,11 +77,11 @@ class PlannerAgentGoalReactivationTest {
         PlannerOutcome outcome = outcomeProposing("Implement loans endpoints");
         when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
         stubBlockingDedup("Implement loans endpoints", givenUpMatch);
-        when(goalPlannerService.countReproposal(eq("g-loans"), eq("cycle-1"))).thenReturn(1);
+        when(goalCommands.countReproposal(eq("g-loans"), eq("cycle-1"))).thenReturn(1);
 
         CycleContextData updated = agent.execute(ctx);
 
-        verify(goalPlannerService).countReproposal("g-loans", "cycle-1");
+        verify(goalCommands).countReproposal("g-loans", "cycle-1");
         verify(goalCommands, never()).reactivateGoal(anyString());
         assertThat(updated.skippedProposalMatches()).containsEntry(
                 "Implement loans endpoints", "g-loans");
@@ -95,13 +95,13 @@ class PlannerAgentGoalReactivationTest {
         PlannerOutcome outcome = outcomeProposing("Implement loans endpoints");
         when(plannerHost.plan(any(CycleContextData.class))).thenReturn(outcome);
         stubBlockingDedup("Implement loans endpoints", givenUpMatch);
-        when(goalPlannerService.countReproposal(eq("g-loans"), eq("cycle-3"))).thenReturn(2);
+        when(goalCommands.countReproposal(eq("g-loans"), eq("cycle-3"))).thenReturn(2);
         when(goalCommands.reactivateGoal("g-loans")).thenReturn(List.of("g-loans"));
 
         agent.execute(ctx);
 
         verify(goalCommands).reactivateGoal("g-loans");
-        verify(goalPlannerService).clearReproposals("g-loans");
+        verify(goalCommands).clearReproposals("g-loans");
         verify(goalPlannerService).incrementGoalMetadataInt("g-loans", com.walpro.autobuilder.goal.GoalWorkingState.REACTIVATIONS);
     }
 
@@ -118,8 +118,8 @@ class PlannerAgentGoalReactivationTest {
         CycleContextData updated = agent.execute(ctx);
 
         verify(goalCommands, never()).reactivateGoal(anyString());
-        verify(goalPlannerService, never()).countReproposal(anyString(), anyString());
-        verify(goalPlannerService).clearReproposals("g-loans");
+        verify(goalCommands, never()).countReproposal(anyString(), anyString());
+        verify(goalCommands).clearReproposals("g-loans");
     }
 
     @Test
@@ -139,7 +139,7 @@ class PlannerAgentGoalReactivationTest {
         agent.execute(ctx);
 
         verify(goalCommands).reactivateGoal("g-explicit");
-        verify(goalPlannerService).clearReproposals("g-explicit");
+        verify(goalCommands).clearReproposals("g-explicit");
         verify(goalPlannerService).incrementGoalMetadataInt("g-explicit", com.walpro.autobuilder.goal.GoalWorkingState.REACTIVATIONS);
     }
 

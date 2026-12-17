@@ -236,7 +236,7 @@ class PlannerAgentTest {
     @Test
     void registerPlanningCallback_registersPlanIntoCallback() {
         agent.registerPlanningCallback();
-        verify(goalPlannerService).setPlanningCallback(any());
+        verify(goalProgression).setPlanningCallback(any());
     }
 
     @Test

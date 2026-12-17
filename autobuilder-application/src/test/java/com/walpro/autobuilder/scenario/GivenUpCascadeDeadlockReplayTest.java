@@ -151,7 +151,7 @@ class GivenUpCascadeDeadlockReplayTest {
         when(similarityService.findGivenUpMatch(eq(proposal), anyList())).thenReturn(loansCluster);
 
         AtomicReference<Integer> voteCounter = new AtomicReference<>(0);
-        when(goalPlannerService.countReproposal(eq("g-loans"), anyString()))
+        when(goalCommands.countReproposal(eq("g-loans"), anyString()))
                 .thenAnswer(inv -> {
                     int next = voteCounter.get() + 1;
                     voteCounter.set(next);
@@ -194,7 +194,7 @@ class GivenUpCascadeDeadlockReplayTest {
         assertThat(reactivated)
                 .as("T1-EI: matched GIVEN_UP cluster must reactivate within ≤3 cycles of dedup-blocked re-proposals")
                 .isTrue();
-        verify(goalPlannerService, atLeastOnce()).countReproposal(eq("g-loans"), anyString());
+        verify(goalCommands, atLeastOnce()).countReproposal(eq("g-loans"), anyString());
         verify(goalCommands).reactivateGoal("g-loans");
     }
 }

@@ -547,7 +547,7 @@ class ProjectKernelTest {
         var staleView = Files.readString(project.resolve("meta/GoalStack.json"));
 
         Commands.of(planner).updateWorkItem("parser", item -> item.withOriginatingGate("boot-gate"));
-        planner.setPlanRationale("root", "parse before reporting");
+        com.walpro.autobuilder.testsupport.Commands.of(planner).setPlanRationale("root", "parse before reporting");
         Files.writeString(project.resolve("meta/GoalStack.json"), staleView);
 
         var commands = goalCommands(newKernel());

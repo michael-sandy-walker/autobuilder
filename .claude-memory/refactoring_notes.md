@@ -187,7 +187,7 @@ They are fixed.
   calls what.
 - 2026-12-17 -- `markGoalStatus(String, Function<GoalEntity, Void>)` writes any change to a goal and saves it, bypassing
   the journal; find its callers and replace each with a named write, or remove it.
-- 2026-12-17 (T4-MD step 8 group 2) -- `activateSubGoal(id, reason)` and `setCurrentSubGoal(id)` are one write (point
+- 2026-12-17 -- (T4-MD step 8 group 2) `activateSubGoal(id, reason)` and `setCurrentSubGoal(id)` are one write (point
   at an active subgoal, attempt ids, graph pointer, save) with two failure styles: false and a warning, or an
   exception; the first also skips the save when the goal is already current. One production caller each
   (`PlannerAgent` both, `GoalExplorerService` the first); `setCurrentSubGoal` has eight test callers. Moved as they

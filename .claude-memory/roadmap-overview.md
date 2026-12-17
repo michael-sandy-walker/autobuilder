@@ -17,6 +17,7 @@
 ---
 
 ## Tier 1 — Correctness (195)
+- [ ] `T1-IE` -- the loop hands evolution again and again work no allowed change can fix (a build failure in a protected file)
 - [ ] `T1-ID` -- a prompt over the context window is cut by the model server to its last half, silently
 - [x] `T1-IC` -- the evolution prompt's CRITERIA PROGRESS block reads the criteria results one position off (criterion 1 always unmet)
 - [ ] `T1-IB` -- The T1-BH guard (correct per its recorded decision) blocks GOAL_FULFILLED 30 times because nothing transitions the root to COMPLETED after the last subgoal is terminal, so the run stalls in a root-convergence-stall loop; filed 2026-12-15 by Autobuilder, not yet reviewed

@@ -11,7 +11,14 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-17 (Opus 5.5, late afternoon) -- T4-MD STEP 4 DONE AND FIELD-HELD -- START HERE
+## 2026-12-17 (Opus 5.5, evening) -- T4-MD STEPS 5 AND 6 DONE; STEP 6 FIELD-HELD -- START HERE
+
+- **Branch `kernel-model`.** Code head `eef7c121`. Suite 5,096. No run live; Neo4j up.
+- **Step 5** (`646fa652`): `CriteriaLedger`, `GoalWorkingState`. Its two field runs halted (`13-43-47` kernel refusal + nothing left: the T1-IB pattern; `14-05-59` misattributed closure refusal escalated: T1-IF filed); its diff changes no meaning.
+- **Step 6** (`eef7c121`): `GoalTree`; six readers on it, enforced by an architecture rule. Field run `15-39-02` GOAL_FULFILLED 9 cycles / 8 min, 23/23.
+- **Next:** step 7 (a scripted planning capability runs a recorded cycle), step 8 (delete the planner), then T4-MD's acceptance list. Open, filed: T1-IF, T1-IB, T4-MV.
+
+## 2026-12-17 (Opus 5.5, late afternoon) -- T4-MD STEP 4 DONE AND FIELD-HELD
 
 - **Branch `kernel-model`.** Code head `c2a0071c`. Suite 5,094 / 0 / 32. No run live; Neo4j up.
 - **Step 4:** `GoalSelection` owns the current-subgoal pointer and its named moves; each move is given the order the planner reads now. Field run `2026-12-17_13-07-52` GOAL_FULFILLED 8 cycles / 8 min, 23/23.

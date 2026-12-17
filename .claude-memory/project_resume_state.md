@@ -11,7 +11,15 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-17 (Opus 5.5, evening) -- T4-MD STEPS 5 AND 6 DONE; STEP 6 FIELD-HELD -- START HERE
+## 2026-12-17 (Opus 5.5, end of day) -- T4-MD STEPS 3-7 DONE; STEP 8 PLANNED FOR A FRESH SESSION -- START HERE
+
+- **Branch `kernel-model`.** Code head `795e2ab6`. Suite 5,099 / 0 / 32. No run live; Neo4j up. Working tree clean (except the untracked `data/autobuilder/`).
+- **Done today on T4-MD:** steps 3 (closure judges in `ClosureEvaluator`), D2 (requiredness from the specification; derived goals copy criteria stamps), 4 (`GoalSelection`), 5 (`CriteriaLedger`, `GoalWorkingState`), 6 (`GoalTree`, six readers on it), 7 (scripted planner runs a recorded cycle; a planner only proposes). Field runs held on steps 3, D2, 4, 6; step 5's two runs halted on causes outside the step (T1-IB pattern; T1-IF filed).
+- **Also today:** T1-IC (criteria progress off by one), T1-ID (no prompt over the window sent; verifier counts headings), T2-FW (status block -> pointer to where names occur), T1-IE (protected-file failures name the allowed fix; refused answers reach the stuck layer) -- all closed on runs. T2-FV closed as measured (both halves dropped). Filed, open: T1-IF, T4-MV.
+- **Next: T4-MD step 8 in a fresh session (the user: "Should we do this in a fresh session?" -- yes).** The plan is in the T4-MD ticket (entry 2026-12-17 'step 8 sized and planned'): six groups, each its own commit with suite and field run, order 3 (closure orchestration), 1 (create/redefine), 2 (progress/status), 6 (planning support), 4 (journal sync/persistence/rewind), 5 (requirements/inputs, with T4-MK/T4-ML). Then check T4-MD's acceptance list and close it.
+- **Traps met today:** clear `autobuilder-*/target/{classes,test-classes}` after a signature change (stale test classes looked like 181 errors); a carry case needs `scripts/prepare_module_change.sh <case> data/<case>/output` before preflight; never edit sources while a suite compiles them.
+
+## 2026-12-17 (Opus 5.5, evening) -- T4-MD STEPS 5 AND 6 DONE; STEP 6 FIELD-HELD
 
 - **Branch `kernel-model`.** Code head `eef7c121`. Suite 5,096. No run live; Neo4j up.
 - **Step 5** (`646fa652`): `CriteriaLedger`, `GoalWorkingState`. Its two field runs halted (`13-43-47` kernel refusal + nothing left: the T1-IB pattern; `14-05-59` misattributed closure refusal escalated: T1-IF filed); its diff changes no meaning.

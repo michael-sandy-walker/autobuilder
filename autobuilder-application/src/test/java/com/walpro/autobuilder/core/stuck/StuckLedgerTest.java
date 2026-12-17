@@ -98,6 +98,23 @@ class StuckLedgerTest {
         assertThat(l.pending()).as("no late answer for a failure that stopped").isEmpty();
     }
 
+    /** T1-IE: a refused "already implemented", the third time, goes to the operator -- no authority here can answer it. */
+    @Test
+    void aRefusedAnswerTheThirdTimeIsTheOperators() {
+        StuckLedger l = new StuckLedger();
+        String sig = "'already implemented' refused while the build fails in src/test/java/x/DiagnosticScanServiceIT.java";
+        StuckLedger.Change last = null;
+        for (String c : List.of("c1", "c2", "c3")) {
+            last = l.observe(new StuckObservation(StuckObservation.Source.REFUSED_ANSWER, sig, "sg", c,
+                    List.of("a build-fix goal: only a change can complete it")));
+        }
+
+        assertThat(last).isEqualTo(StuckLedger.Change.NOW_PENDING);
+        StuckLedger.Entry e = l.pending().get(0);
+        assertThat(l.noQuestionLeft(e)).isTrue();
+        assertThat(e.status()).isEqualTo(StuckLedger.Status.UNANSWERED);
+    }
+
     @Test
     void aBrakeIsAQuestionAtItsFirstReport() {
         StuckLedger l = new StuckLedger();

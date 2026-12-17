@@ -54,6 +54,13 @@ public record StuckObservation(Source source, String signature, String subGoalId
          * persistent by ratios over the run. Rule-extraction run 2026-10-18_19-33-28: 22 of 27 candidates rejected
          * for the same lost annotations the ticket asked to remove, for 80 minutes, and nothing counted it.
          */
-        VETO
+        VETO,
+        /**
+         * T1-IE: evolution answered that the code already does what the goal asks (#NoDiff), and a check refused it --
+         * evolution's own (a build-fix goal, nothing written yet, a rejected attempt) or the one after the cycle. Run
+         * 2026-11-23_03-29-34: a build failure in a protected test file was handed to evolution again and again, 20
+         * refusals in a row, each answered "the file is protected"; nothing counted them.
+         */
+        REFUSED_ANSWER
     }
 }

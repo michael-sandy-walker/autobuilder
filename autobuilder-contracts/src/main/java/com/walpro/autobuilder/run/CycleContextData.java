@@ -72,6 +72,9 @@ public record CycleContextData(
         // WHY the previous try failed instead of repeating it. Carried one cycle by
         // ContextLineageTracker, cleared on merge. Replaces a dead String that was always null.
         List<String> rejectionFeedback,
+        // T1-IE: why evolution's own check refused its "already implemented" (#NoDiff) answer this cycle; null when it
+        // did not. Read after the cycle, where every refusal is reported to the stuck layer; not carried.
+        String answerRefused,
         String recommendation,
         EvolutionOutcome evolutionOutcome,
         EvaluationOutcome evaluationOutcome,

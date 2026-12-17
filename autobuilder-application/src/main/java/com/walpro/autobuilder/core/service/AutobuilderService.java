@@ -1972,6 +1972,8 @@ public class AutobuilderService implements CheckpointableState {
      * @return the context after promoting, or after refusing and counting the disagreement
      */
     CycleContextData promoteOnNoDiffOrRefuse(CycleContextData context) {
+    // T1-IE: evolution's own check refused the answer during the cycle.
+    if (context.answerRefused() != null) reportRefusedAnswer(context, context.answerRefused());
     if (context.hasStrongRequest(BasicSignals.EVOLUTION_NOOP, 0.5)) {
         com.walpro.autobuilder.run.ChannelRequest noOpSignal =
                 context.peekRequest(BasicSignals.EVOLUTION_NOOP);
@@ -1997,6 +1999,7 @@ public class AutobuilderService implements CheckpointableState {
             String refusalReason = verdict.refusal().orElse(null);
             if (refusalReason != null) {
                 log.warn("T1-DN: refusing #NoDiff promotion — {} (subGoalId={})", refusalReason, noOpSubGoalId);
+                reportRefusedAnswer(context, refusalReason);
                 context = context.issueRequest(ChannelRequest.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, "noDiff-trust-gate:" + refusalReason, ChannelRequest.horizonFromDecay(1.0, 0.1)));
                 // T2-ES: count the disagreement. The DIVERGENCE_REQUEST above is the loop
                 // asking the same question differently, which is what produced 27 identical
@@ -2027,6 +2030,25 @@ public class AutobuilderService implements CheckpointableState {
         }
     }
         return context;
+    }
+
+    /**
+     * T1-IE: every refused "already implemented" answer goes to the stuck layer, which hands a repeat to the operator --
+     * nothing in the loop can unprotect a file or repair an adopted cut. Keyed on the failing files while the build
+     * fails, so the planner rewording the same item does not start the count again; else on the goal.
+     */
+    private void reportRefusedAnswer(CycleContextData context, String reason) {
+        stuckLayer.report(com.walpro.autobuilder.run.StuckObservation.Source.REFUSED_ANSWER,
+                refusedAnswerSignature(context), List.of(reason));
+    }
+
+    static String refusedAnswerSignature(CycleContextData context) {
+        BuildOutcome build = context.buildOutcome();
+        if (build != null && build.failed() && !build.errorFiles().isEmpty()) {
+            return "'already implemented' refused while the build fails in "
+                    + String.join(", ", new java.util.TreeSet<>(build.errorFiles()));
+        }
+        return "'already implemented' refused on: " + context.currentSubGoalDescription();
     }
 
     /** T2-ES: how many identical disagreements before the loop changes the question. */

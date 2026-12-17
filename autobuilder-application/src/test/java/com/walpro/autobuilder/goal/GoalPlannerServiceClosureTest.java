@@ -884,8 +884,8 @@ public class GoalPlannerServiceClosureTest {
         GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.build.PackageGate packageGate =
                 mock(com.walpro.autobuilder.build.PackageGate.class);
-        when(packageGate.verifyPackageable(any()))
-                .thenReturn(java.util.Optional.of("Unable to find main class"));
+        when(packageGate.observePackageable(any()))
+                .thenReturn(obs(java.util.Optional.of("Unable to find main class")));
         service.setPackageGate(packageGate);
 
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
@@ -925,7 +925,7 @@ public class GoalPlannerServiceClosureTest {
                 .isEqualTo(com.walpro.autobuilder.run.build.BlockerTypes.GATE_PACKAGE);
 
         // Gate passing → completion proceeds.
-        when(packageGate.verifyPackageable(any())).thenReturn(java.util.Optional.empty());
+        when(packageGate.observePackageable(any())).thenReturn(obs(java.util.Optional.empty()));
         service.getAllGoals().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
                 .map(GoalView::getId).toList()
@@ -998,10 +998,10 @@ public class GoalPlannerServiceClosureTest {
         GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.build.PackageGate packageGate =
                 mock(com.walpro.autobuilder.build.PackageGate.class);
-        when(packageGate.verifyPackageable(any()))
-                .thenReturn(java.util.Optional.of(
-                        "/x/output/src/test/java/com/example/LoanControllerIntegrationTest.java:[74,6] cannot find symbol: class Test"))
-                .thenReturn(java.util.Optional.empty());
+        when(packageGate.observePackageable(any()))
+                .thenReturn(obs(java.util.Optional.of(
+                        "/x/output/src/test/java/com/example/LoanControllerIntegrationTest.java:[74,6] cannot find symbol: class Test")))
+                .thenReturn(obs(java.util.Optional.empty()));
         service.setPackageGate(packageGate);
         // T4-MH: the fix reaches the tree only as the package gate's staged repair.
         when(packageGate.repairTestDependency("completion-edge")).thenReturn(true);
@@ -1020,7 +1020,7 @@ public class GoalPlannerServiceClosureTest {
         service.autoCompleteRootIfSatisfied();
 
         verify(packageGate).repairTestDependency("completion-edge");
-        verify(packageGate, times(2)).verifyPackageable(any());
+        verify(packageGate, times(2)).observePackageable(any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
@@ -1036,9 +1036,9 @@ public class GoalPlannerServiceClosureTest {
         GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.build.PackageGate packageGate =
                 mock(com.walpro.autobuilder.build.PackageGate.class);
-        when(packageGate.verifyPackageable(any()))
-                .thenReturn(java.util.Optional.of(
-                        "/x/output/src/test/java/com/example/LoanControllerIntegrationTest.java:[74,6] cannot find symbol: class Test"));
+        when(packageGate.observePackageable(any()))
+                .thenReturn(obs(java.util.Optional.of(
+                        "/x/output/src/test/java/com/example/LoanControllerIntegrationTest.java:[74,6] cannot find symbol: class Test")));
         service.setPackageGate(packageGate);
         when(packageGate.repairTestDependency(any())).thenReturn(false);
 
@@ -1055,7 +1055,7 @@ public class GoalPlannerServiceClosureTest {
 
         service.autoCompleteRootIfSatisfied();
 
-        verify(packageGate, times(1)).verifyPackageable(any());
+        verify(packageGate, times(1)).observePackageable(any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.getAllGoals())
                 .anyMatch(g -> g.getStatus() == GoalStatus.ACTIVE
@@ -1064,8 +1064,8 @@ public class GoalPlannerServiceClosureTest {
 
         // Main-source failure (no src/test/ path) → ensurer never consulted.
         org.mockito.Mockito.reset(packageGate);
-        when(packageGate.verifyPackageable(any()))
-                .thenReturn(java.util.Optional.of("Unable to find main class"));
+        when(packageGate.observePackageable(any()))
+                .thenReturn(obs(java.util.Optional.of("Unable to find main class")));
         service.getAllGoals().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
                 .map(GoalView::getId).toList()
@@ -1933,5 +1933,12 @@ public class GoalPlannerServiceClosureTest {
         ReflectionTestUtils.setField(service, "goalMap", goalMap);
         ReflectionTestUtils.setField(service, "rootGoalId", "G");
         return service;
+    }
+
+    /** T1-IE: the closure check reads the gate's observation; a blocker is a failed packaging. */
+    private static com.walpro.autobuilder.build.PackageGate.PackageObservation obs(java.util.Optional<String> blocker) {
+        return new com.walpro.autobuilder.build.PackageGate.PackageObservation(blocker.isPresent()
+                ? com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR
+                : com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK, blocker, false);
     }
 }

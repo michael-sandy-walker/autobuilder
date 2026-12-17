@@ -326,4 +326,49 @@ class AutobuilderServiceNoDiffEscalationTest {
 
         verify(planner).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), anyString());
     }
+
+    // ---- T1-IE: every refused "already implemented" reaches the stuck layer ----
+
+    @Test
+    @DisplayName("T1-IE: a refusal after the cycle is reported to the stuck layer")
+    void aRefusalAfterTheCycleIsReported() {
+        var stuck = mock(com.walpro.autobuilder.core.stuck.StuckLayer.class);
+        AutobuilderService s = withPlanner(mock(GoalPlannerService.class))
+                .with(com.walpro.autobuilder.core.stuck.StuckLayer.class, stuck).build();
+
+        s.promoteOnNoDiffOrRefuse(noDiffWithUnmetCriterion(0));
+
+        verify(stuck).report(eq(com.walpro.autobuilder.run.StuckObservation.Source.REFUSED_ANSWER), anyString(),
+                eq(List.of("criteria-unmet")));
+    }
+
+    @Test
+    @DisplayName("T1-IE: evolution's own refusal during the cycle is reported too")
+    void evolutionsOwnRefusalIsReported() {
+        var stuck = mock(com.walpro.autobuilder.core.stuck.StuckLayer.class);
+        AutobuilderService s = withPlanner(mock(GoalPlannerService.class))
+                .with(com.walpro.autobuilder.core.stuck.StuckLayer.class, stuck).build();
+        CycleContextData refused = CycleContextData.builder().cycleName("cycle-1").currentSubGoalId("sub-1")
+                .currentSubGoalDescription("[BUILD_FIX] Make the application packageable")
+                .answerRefused("a build-fix goal: only a change can complete it").build();
+
+        s.promoteOnNoDiffOrRefuse(refused);
+
+        verify(stuck).report(eq(com.walpro.autobuilder.run.StuckObservation.Source.REFUSED_ANSWER),
+                eq("'already implemented' refused on: [BUILD_FIX] Make the application packageable"),
+                eq(List.of("a build-fix goal: only a change can complete it")));
+    }
+
+    @Test
+    @DisplayName("T1-IE: while the build fails, the count is keyed on the failing files, not the item's wording")
+    void theSignatureIsTheFailingFilesWhileTheBuildFails() {
+        CycleContextData failing = CycleContextData.builder().cycleName("c").currentSubGoalDescription("any wording")
+                .buildOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(
+                        com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, "x", 1L, "mvn", "c",
+                        List.of("src/test/java/x/B.java", "src/test/java/x/A.java")))
+                .build();
+
+        assertThat(AutobuilderService.refusedAnswerSignature(failing))
+                .isEqualTo("'already implemented' refused while the build fails in src/test/java/x/A.java, src/test/java/x/B.java");
+    }
 }

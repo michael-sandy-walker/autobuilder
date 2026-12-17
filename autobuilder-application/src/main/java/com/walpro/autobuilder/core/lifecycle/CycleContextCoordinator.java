@@ -146,6 +146,7 @@ public class CycleContextCoordinator {
                 .completedGoals(goalPlannerService.getCompletedGoals())
                 .abandonedGoals(goalPlannerService.getAbandonedGoals())
                 .rejectionFeedback(null)
+                .answerRefused(null)
                 .recommendation(null)
                 .evolutionOutcome(null)
                 .evaluationOutcome(null)

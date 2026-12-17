@@ -98,6 +98,30 @@ class BlockerSubgoalInjectorTest {
         verify(goalPlannerService, never()).addSubGoal(anyString(), anyString(), anyBoolean());
     }
 
+    /**
+     * T1-IE: run 2026-11-23_03-29-34 -- a protected test imports a class the adopted cut lacks. The item must not send
+     * evolution into the protected file (no edit there, no "remove the reference from it"): it names where an allowed
+     * fix lies, and what to answer when there is none.
+     */
+    @Test
+    void inject_aFailureInAProtectedFile_namesTheAllowedFixInstead() throws java.io.IOException {
+        when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
+        when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
+        stampsLandOn(goalEntityWithMeta(new HashMap<>()));
+        when(fileService.exists(com.walpro.autobuilder.build.ProtectedPaths.PATH)).thenReturn(true);
+        when(fileService.readString(com.walpro.autobuilder.build.ProtectedPaths.PATH)).thenReturn("src/test/**\n");
+
+        injector.injectBuildFixSubgoalIfAbsent(buildOutcome("[ERROR] /data/carry/output/src/test/java/com/x/"
+                + "DiagnosticScanServiceIT.java:[3,36] cannot find symbol"), List.of(), 3, "CANNOT_FIND_SYMBOL|x");
+
+        ArgumentCaptor<String> desc = ArgumentCaptor.forClass(String.class);
+        verify(goalPlannerService).addSubGoal(anyString(), desc.capture(), eq(true));
+        assertThat(desc.getValue()).contains("without changing a protected file")
+                .contains("src/test/java/com/x/DiagnosticScanServiceIT.java, which must not be changed")
+                .contains("files that are not protected").contains("answer #NoDiff and say so")
+                .doesNotContain("remove the reference").doesNotContain(BlockerTypes.DIVERGENCE_DESCRIPTION_PREFIX);
+    }
+
     // ── T2-EF: symbol-centric recurring-defect redirection ──
 
     @Test

@@ -138,7 +138,7 @@ public final class StuckLedger {
      */
     public static int noticeAt(StuckObservation.Source source) {
         return switch (source) {
-            case BUILD, PROTECTED_WRITE, CLOSURE_REFUSAL -> 3;
+            case BUILD, PROTECTED_WRITE, CLOSURE_REFUSAL, REFUSED_ANSWER -> 3;
             // TEST_FAILURES, BOOT and VETO arrive only once their gate has judged them persistent, by ratios over the run.
             case FLAT_ROOT, EXHAUSTION, TEST_FAILURES, BOOT, VETO -> 1;
         };

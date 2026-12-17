@@ -150,6 +150,10 @@ class GoalPlannerServiceOriginatingObservationTest {
         com.walpro.autobuilder.build.PackageGate gate =
                 org.mockito.Mockito.mock(com.walpro.autobuilder.build.PackageGate.class);
         lenient().when(gate.archiveEntryPointDeclared()).thenReturn(entryPointDeclared);
+        // The closure check reads the gate's observation: packaging passes here (T1-IE).
+        lenient().when(gate.observePackageable(org.mockito.ArgumentMatchers.any())).thenReturn(
+                new com.walpro.autobuilder.build.PackageGate.PackageObservation(
+                        com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK, java.util.Optional.empty(), false));
         ReflectionTestUtils.setField(service, "packageGate", gate);
     }
 

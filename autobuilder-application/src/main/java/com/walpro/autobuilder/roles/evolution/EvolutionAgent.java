@@ -175,6 +175,7 @@ public class EvolutionAgent implements ExecutionAgent {
             if (isActiveBuildFixSubgoal(subGoalId)) {
                 log.warn("{}: LLM declared #NoDiff on active BUILD_FIX subgoal {} — forcing divergence (noDiff-on-blocker)", logPrefix, subGoalId);
                 return context
+                        .withAnswerRefused("a build-fix goal: only a change can complete it")
                         .issueRequest(ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 1.0, "noDiff-on-blocker", ChannelRequest.horizonFromDecay(1.0, 0.05)))
                         .issueRequest(ChannelRequest.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, "noDiff-on-blocker", ChannelRequest.horizonFromDecay(1.0, 0.1)));
             }
@@ -191,6 +192,7 @@ public class EvolutionAgent implements ExecutionAgent {
                 if (lastEvalStatus == null && !hasOutputMatchingSubgoal(context)) {
                     log.warn("{}: LLM declared #NoDiff but previousOutput has no observation for subgoal {}. Injecting DIVERGENCE_REQUEST for next cycle.", logPrefix, subGoalId);
                     return context
+                            .withAnswerRefused("no file related to the goal exists yet")
                             .issueRequest(ChannelRequest.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, "T1-CS-no-observation", ChannelRequest.horizonFromDecay(1.0, 0.1)));
                 } else {
                     String reason = lastEvalStatus == null ? "deferred-merge noOp" : "evolution-noop";
@@ -208,6 +210,7 @@ public class EvolutionAgent implements ExecutionAgent {
                 // Force divergence so the LLM produces a substantively different mutation.
                 log.warn("{}: LLM declared #NoDiff but last evaluation for subgoal {} was {}. Forcing divergence.", logPrefix, subGoalId, lastEvalStatus);
                 return context
+                        .withAnswerRefused("the goal's last attempt was evaluated and not accepted")
                         .issueRequest(ChannelRequest.of(BasicSignals.REPETITION_DETECTED, 1.0, "unverified-noDiff", ChannelRequest.horizonFromDecay(1.0, 0.05)))
                         .issueRequest(ChannelRequest.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, "unverified-noDiff", ChannelRequest.horizonFromDecay(1.0, 0.1)));
             }

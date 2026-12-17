@@ -96,7 +96,7 @@ class ClosureEdgeBlindToNonServingTargetReplayTest {
     void setUp() {
         verifier = new BehaviouralClosureVerifier(packageGate, bootGate,
                 new ExercisableCriterionQuery(new CommandSurfaceQuery(), "java -jar {artifact}"));
-        lenient().when(packageGate.verifyPackageable(anyString())).thenReturn(Optional.empty());
+        lenient().when(packageGate.observePackageable(anyString())).thenReturn(obs(Optional.empty()));
     }
 
     @Test
@@ -105,7 +105,7 @@ class ClosureEdgeBlindToNonServingTargetReplayTest {
         // an empty specification. Nothing is packaged, nothing is booted, nothing is observed.
         assertThat(verifier.refute("goal-ba65c7b0", SURFACE_CRITERIA, "")).isEmpty();
 
-        verify(packageGate, never()).verifyPackageable(anyString());
+        verify(packageGate, never()).observePackageable(anyString());
         verify(bootGate, never()).verifyBootsAndServesWithAttribution(anyString(), anyString(), any(), anyBoolean());
     }
 
@@ -146,5 +146,12 @@ class ClosureEdgeBlindToNonServingTargetReplayTest {
         assertThat(verifier.refute("goal-ba65c7b0", CONTENT_CRITERIA, SPEC)).isEmpty();
 
         verify(bootGate, never()).verifyBootsAndServesWithAttribution(anyString(), anyString(), any(), anyBoolean());
+    }
+
+    /** T1-IE: the closure check reads the gate's observation; a blocker is a failed packaging. */
+    private static com.walpro.autobuilder.build.PackageGate.PackageObservation obs(java.util.Optional<String> blocker) {
+        return new com.walpro.autobuilder.build.PackageGate.PackageObservation(blocker.isPresent()
+                ? com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR
+                : com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK, blocker, false);
     }
 }

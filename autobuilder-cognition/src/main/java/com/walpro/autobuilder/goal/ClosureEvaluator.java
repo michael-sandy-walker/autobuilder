@@ -122,13 +122,15 @@ public final class ClosureEvaluator {
     Optional<ClosureVerdict.Refusal> packaging(Attempt attempt) {
         if (packageGate == null) return Optional.empty();
         String cycleId = attempt.cycleId();
-        Optional<String> failure = packageGate.verifyPackageable(cycleId);
+        var observed = packageGate.observePackageable(cycleId);
+        Optional<String> failure = observed.blocker();
         // The packaging step compiles test sources (its -DskipTests skips only execution), so a missing test
         // dependency first fails HERE; the in-cycle consult never fires (2026-07-02 run 2: closure reached 0
         // required blockers, then churned to a T2-CB halt on `cannot find symbol: class Test`).
         if (failure.isPresent() && failure.get().contains("src/test/") && packageGate.repairTestDependency(cycleId)) {
             // The live package supplies the archive that the boot check after this one uses.
-            failure = packageGate.verifyPackageable(cycleId);
+            observed = packageGate.observePackageable(cycleId);
+            failure = observed.blocker();
             if (failure.isEmpty()) log.info("T4-BN-3: packaging failure cleared by adding the test dependency — closure proceeds");
         }
         // Runs 2/16/17 died in this trap with the removal offered only as prose the model never took (run 17: a
@@ -138,7 +140,8 @@ public final class ClosureEvaluator {
                 && !failure.get().contains("src/main/") && !TestRequirement.statedIn(attempt.specification())) {
             List<String> quarantined = brokenTestQuarantine.recordBlockedVisit(attempt.rootId(), failure.get(), cycleId);
             if (!quarantined.isEmpty()) {
-                failure = packageGate.verifyPackageable(cycleId);
+                observed = packageGate.observePackageable(cycleId);
+                failure = observed.blocker();
                 if (failure.isEmpty()) {
                     log.info("T4-BN-3: packaging failure cleared by quarantining {} unrequested "
                             + "non-compiling test source(s) — closure proceeds", quarantined.size());
@@ -149,10 +152,46 @@ public final class ClosureEvaluator {
         }
         // The done-when is the requirement, not the captured build output; the package check re-decides it at every
         // closure attempt (T4-CC).
-        return failure.map(observed -> new ClosureVerdict.Refusal("T4-AN-8", observed, new ClosureVerdict.Repair(
-                "[BUILD_FIX] Make the application packageable and startable — packaging failed: " + observed, true,
+        List<String> protectedFailing = protectedAmong(observed.errorFiles(), attempt);
+        return failure.map(text -> new ClosureVerdict.Refusal("T4-AN-8", text, new ClosureVerdict.Repair(
+                protectedFailing.isEmpty()
+                        ? "[BUILD_FIX] Make the application packageable and startable — packaging failed: " + text
+                        : BlockerTypes.BUILD_FIX_DESCRIPTION_PREFIX + " " + withoutChangingProtected(protectedFailing, text),
+                true,
                 List.of("The project packages into a startable application artifact without build errors"),
                 BlockerTypes.GATE_PACKAGE, null), List.of()));
+    }
+
+    /**
+     * T1-IE: what a build-fix item says when the build fails only in files that must not be changed -- where an
+     * allowed fix lies, and what to answer when there is none. Before, the item named the failure in a protected test
+     * and evolution was asked for it 20 times in a row (run 2026-11-23_03-29-34), answering each time that the file
+     * was protected.
+     */
+    public static String withoutChangingProtected(List<String> protectedFailing, String failure) {
+        return "Make the project build without changing a protected file — the build fails in "
+                + String.join(", ", protectedFailing) + ", which must not be changed: " + failure
+                + " Provide what those files need in files that are not protected (for a missing symbol: the class or"
+                + " method they use). If no change outside the protected files can fix it, answer #NoDiff and say so.";
+    }
+
+    /** The failing files that lie in a protected path, relative to the output; empty when none or not wired. */
+    private List<String> protectedAmong(List<String> errorFiles, Attempt attempt) {
+        if (criteria.protectedPaths() == null || errorFiles.isEmpty()) return List.of();
+        java.nio.file.Path root = attempt.outputRoot() == null ? null : attempt.outputRoot().get();
+        List<String> relative = new java.util.ArrayList<>();
+        for (String f : errorFiles) {
+            String rel = f;
+            if (root != null) {
+                java.nio.file.Path p = java.nio.file.Path.of(f);
+                if (p.isAbsolute() && p.normalize().startsWith(root.toAbsolutePath().normalize())) {
+                    rel = root.toAbsolutePath().normalize().relativize(p.normalize()).toString().replace('\\', '/');
+                }
+            }
+            relative.add(rel);
+        }
+        // Only when every failing file is protected: one allowed file among them is where the fix goes.
+        return relative.stream().allMatch(criteria.protectedPaths()::isProtected) ? relative : List.of();
     }
 
     /**

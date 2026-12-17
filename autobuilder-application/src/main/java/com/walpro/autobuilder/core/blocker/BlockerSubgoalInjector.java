@@ -113,7 +113,12 @@ public class BlockerSubgoalInjector {
         // default branch — the same-failure-streak divergence path is a different shape ("locus
         // stuck after repeated failed attempts") whose intent is to redirect the planner rather
         // than fix a specific live diagnostic.
-        boolean divergence = sameFailureStreak >= 2 && failedPath != null
+        // T1-IE: a failure in a file that must not be changed is never worked on in that file -- not by an edit, not
+        // by removing a reference from it (the divergence and removal paths below): the item says where an allowed fix
+        // lies instead.
+        boolean inProtected = failedPath != null && new com.walpro.autobuilder.build.ProtectedPaths(fileService)
+                .isProtected(failedPath);
+        boolean divergence = !inProtected && sameFailureStreak >= 2 && failedPath != null
                 && classification.kind() == BuildErrorKind.CANNOT_FIND_SYMBOL;
         if (!divergence && sameFailureStreak < 2 && failedPath != null) {
             String candidateSymbol = extractMissingSymbol(summary);
@@ -125,7 +130,10 @@ public class BlockerSubgoalInjector {
         }
 
         String description;
-        if (divergence) {
+        if (inProtected) {
+            description = BlockerTypes.BUILD_FIX_DESCRIPTION_PREFIX + " "
+                    + com.walpro.autobuilder.goal.ClosureEvaluator.withoutChangingProtected(List.of(failedPath), summary);
+        } else if (divergence) {
             String missingSymbol = extractMissingSymbol(summary);
             String namedSymbol = missingSymbol != null ? missingSymbol : "the missing symbol";
             description = BlockerTypes.DIVERGENCE_DESCRIPTION_PREFIX + sameFailureStreak + " consecutive failed attempts on " + failedPath
@@ -172,7 +180,7 @@ public class BlockerSubgoalInjector {
                     namedSymbol + " no longer appears in " + failedPath + " (removal path)",
                     "mvn compile exits 0 with no errors"
             );
-        } else if (unobtainablePackageSymbol(classification, stderr, missingSymbol) != null) {
+        } else if (!inProtected && unobtainablePackageSymbol(classification, stderr, missingSymbol) != null) {
             // T4-DL: the package is not merely absent from THIS project — no published artifact
             // contains the class at all. "The missing package is available on the compile
             // classpath" is then an unachievable criterion, and asking for it sends the loop

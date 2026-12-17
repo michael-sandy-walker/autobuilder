@@ -137,7 +137,22 @@ public class PackageGate {
         return observePackaging(cycleId, tree.toAbsolutePath().normalize().toString(), true);
     }
 
-    public record PackageObservation(BuildResult buildResult, Optional<String> blocker, boolean repairedInput) {}
+    /** @param errorFiles T1-IE: the files the packaging build's compiler errors named (empty when none did) */
+    public record PackageObservation(BuildResult buildResult, Optional<String> blocker, boolean repairedInput,
+                                     List<String> errorFiles) {
+        public PackageObservation {
+            errorFiles = errorFiles == null ? List.of() : List.copyOf(errorFiles);
+        }
+
+        public PackageObservation(BuildResult buildResult, Optional<String> blocker, boolean repairedInput) {
+            this(buildResult, blocker, repairedInput, List.of());
+        }
+    }
+
+    /** As {@link #verifyPackageable}, with what the build saw: the failing files among it (T1-IE). */
+    public PackageObservation observePackageable(String cycleId) {
+        return observePackaging(cycleId, null, true);
+    }
 
     private PackageObservation observePackaging(String cycleId, String candidateTree, boolean allowRepair) {
         long t0 = System.nanoTime();
@@ -320,7 +335,8 @@ public class PackageGate {
             // measures the same thing by starting it for real.
             return new PackageObservation(outcome.result(), Optional.empty(), repairedInput);
         }
-        return new PackageObservation(outcome.result(), Optional.of(summarise(outcome.stderrTail())), repairedInput);
+        return new PackageObservation(outcome.result(), Optional.of(summarise(outcome.stderrTail())), repairedInput,
+                outcome.errorFiles());
     }
 
     /** Entry-point declaration in the build config (build-tool generalisation is T2-CW's scope). */

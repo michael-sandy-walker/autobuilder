@@ -56,7 +56,7 @@ class ClosureEvaluatorTest {
 
     @Test
     void aProjectThatPackagesIsNotRefused() {
-        when(packageGate.verifyPackageable("cycle-7")).thenReturn(Optional.empty());
+        when(packageGate.observePackageable("cycle-7")).thenReturn(obs(Optional.empty()));
 
         assertThat(evaluator.packaging(on(NO_TESTS_ASKED))).isEmpty();
         verify(quarantine).reset("root");
@@ -64,7 +64,7 @@ class ClosureEvaluatorTest {
 
     @Test
     void aPackagingFailureIsRefusedWithARepairTheCheckReDecides() {
-        when(packageGate.verifyPackageable("cycle-7")).thenReturn(Optional.of("src/main/java/Ledger.java: ';' expected"));
+        when(packageGate.observePackageable("cycle-7")).thenReturn(obs(Optional.of("src/main/java/Ledger.java: ';' expected")));
 
         var refusal = evaluator.packaging(on(NO_TESTS_ASKED)).orElseThrow();
 
@@ -79,8 +79,8 @@ class ClosureEvaluatorTest {
 
     @Test
     void aMissingTestDependencyIsRepairedAndThenNothingIsRefused() {
-        when(packageGate.verifyPackageable("cycle-7"))
-                .thenReturn(Optional.of("src/test/java/LedgerTest.java: package org.junit does not exist"), Optional.empty());
+        when(packageGate.observePackageable("cycle-7"))
+                .thenReturn(obs(Optional.of("src/test/java/LedgerTest.java: package org.junit does not exist")), obs(Optional.empty()));
         when(packageGate.repairTestDependency("cycle-7")).thenReturn(true);
 
         assertThat(evaluator.packaging(on(NO_TESTS_ASKED))).isEmpty();
@@ -88,15 +88,15 @@ class ClosureEvaluatorTest {
 
     @Test
     void unrequestedTestsThatDoNotCompileAreQuarantinedOnlyWhenTheSpecificationAsksForNone() {
-        when(packageGate.verifyPackageable("cycle-7"))
-                .thenReturn(Optional.of("src/test/java/LedgerTest.java: cannot find symbol"), Optional.empty());
+        when(packageGate.observePackageable("cycle-7"))
+                .thenReturn(obs(Optional.of("src/test/java/LedgerTest.java: cannot find symbol")), obs(Optional.empty()));
         when(quarantine.recordBlockedVisit(anyString(), anyString(), anyString()))
                 .thenReturn(List.of("src/test/java/LedgerTest.java"));
 
         assertThat(evaluator.packaging(on(NO_TESTS_ASKED))).isEmpty();
 
-        when(packageGate.verifyPackageable("cycle-7"))
-                .thenReturn(Optional.of("src/test/java/LedgerTest.java: cannot find symbol"));
+        when(packageGate.observePackageable("cycle-7"))
+                .thenReturn(obs(Optional.of("src/test/java/LedgerTest.java: cannot find symbol")));
         assertThat(evaluator.packaging(on(TESTS_ASKED))).isPresent();
         verify(quarantine, org.mockito.Mockito.times(1)).recordBlockedVisit(anyString(), anyString(), anyString());
     }
@@ -127,7 +127,7 @@ class ClosureEvaluatorTest {
         assertThat(bare.runnablePackaging(on(NO_TESTS_ASKED))).isEmpty();
         assertThat(bare.startupWiring(on(NO_TESTS_ASKED))).isEmpty();
         assertThat(bare.coverage(on(NO_TESTS_ASKED))).isEmpty();
-        verify(packageGate, never()).verifyPackageable(anyString());
+        verify(packageGate, never()).observePackageable(anyString());
     }
 
     @Test
@@ -352,5 +352,12 @@ class ClosureEvaluatorTest {
         var halt = withDerived.derivedRequirements(on(NO_TESTS_ASKED)).orElseThrow();
         assertThat(halt.repair()).isNull();
         assertThat(halt.recording()).isEqualTo(ClosureVerdict.Recording.UNANSWERABLE);
+    }
+
+    /** T1-IE: the closure check reads the gate's observation; a blocker is a failed packaging. */
+    private static com.walpro.autobuilder.build.PackageGate.PackageObservation obs(java.util.Optional<String> blocker) {
+        return new com.walpro.autobuilder.build.PackageGate.PackageObservation(blocker.isPresent()
+                ? com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR
+                : com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK, blocker, false);
     }
 }

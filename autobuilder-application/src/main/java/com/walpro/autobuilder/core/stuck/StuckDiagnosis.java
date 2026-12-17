@@ -90,7 +90,9 @@ public final class StuckDiagnosis {
             case BUILD -> 4;
             case CLOSURE_REFUSAL -> 2;
             case PROTECTED_WRITE, TEST_FAILURES -> 1;
-            case FLAT_ROOT, EXHAUSTION, BOOT, VETO -> 0;
+            // T1-IE: an answer refused again and again has no question an authority here answers -- what would
+            // break it (unprotecting a file, repairing an adopted cut) is the operator's.
+            case FLAT_ROOT, EXHAUSTION, BOOT, VETO, REFUSED_ANSWER -> 0;
         };
     }
 
@@ -121,7 +123,7 @@ public final class StuckDiagnosis {
             case CLOSURE_REFUSAL -> rung == 0 ? refusedRequirement(signature, detail, authorities)
                     : evidenceRead(signature, authorities);
             case TEST_FAILURES -> executed(signature, detail, authorities);
-            case FLAT_ROOT, EXHAUSTION, BOOT, VETO -> throw new IllegalStateException("no question for " + source);
+            case FLAT_ROOT, EXHAUSTION, BOOT, VETO, REFUSED_ANSWER -> throw new IllegalStateException("no question for " + source);
         });
     }
 

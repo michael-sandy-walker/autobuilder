@@ -476,6 +476,8 @@ class EvolutionAgentTest {
         assertThat(result.hasOpenRequest(BasicSignals.EVOLUTION_NOOP))
                 .as("T1-DN: BUILD_FIX #NoDiff must NOT emit EVOLUTION_NOOP")
                 .isFalse();
+        assertThat(result.answerRefused()).as("T1-IE: the refusal is recorded for the stuck layer")
+                .isEqualTo("a build-fix goal: only a change can complete it");
         assertThat(result.hasOpenRequest(BasicSignals.DIVERGENCE_REQUEST))
                 .as("T1-DN: must inject DIVERGENCE_REQUEST")
                 .isTrue();

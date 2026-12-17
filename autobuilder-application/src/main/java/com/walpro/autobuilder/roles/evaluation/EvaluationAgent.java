@@ -89,6 +89,7 @@ public class EvaluationAgent implements ExecutionAgent {
     private final EvaluationGraphFacade graphFacade;
     private final EvaluationActionRegistrar evaluationActionRegistrar;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
 
     /** T1-EC: compile the tentative merge before the LLM call; rollback on LLM rejection. */
     private final CompileProbeService compileProbeService;
@@ -1019,7 +1020,7 @@ public class EvaluationAgent implements ExecutionAgent {
                     if (packaging.blocker().isPresent()) return GateRun.unverified(packaging.blocker());
                     var criteria = goalPlannerService.specBoundBehaviouralCriteria();
                     var launch = bootGate.observeBootsAndServesIn(workspace.directory(), cycleId,
-                            root != null ? goalPlannerService.specification() : "", criteria);
+                            root != null ? purposeService.specification() : "", criteria);
                     var failure = launch.refutation().map(refutation -> refutation.description());
                     if (failure.isEmpty() && !launch.launchedAndServed()) return null;
 
@@ -1035,7 +1036,7 @@ public class EvaluationAgent implements ExecutionAgent {
                     if (testRunGate == null) return null;
                     GoalView root = goalPlannerService.getRootGoal();
                     boolean testsRequired = root != null
-                            && com.walpro.autobuilder.run.build.TestRequirement.statedIn(goalPlannerService.specification());
+                            && com.walpro.autobuilder.run.build.TestRequirement.statedIn(purposeService.specification());
                     var inputs = originGateInputs(workspace, matched);
                     var candidate = inputs.isEmpty() ? testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired)
                             : testRunGate.runOnCandidate(workspace.directory(), cycleId, testsRequired, gateFileRoles);

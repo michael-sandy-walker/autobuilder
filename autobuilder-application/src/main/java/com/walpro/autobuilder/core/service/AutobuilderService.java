@@ -69,6 +69,7 @@ public class AutobuilderService implements CheckpointableState {
     private final CyclePersistenceService cyclePersistenceService;
     private final CycleLoggingService cycleLoggingService;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final com.walpro.autobuilder.goal.GoalTreeSync goalTreeSync;
@@ -959,7 +960,7 @@ public class AutobuilderService implements CheckpointableState {
         if (!kernelPublisher.hasJournal()) {
             buildSystemBootstrap.seedBuildSystemIfNecessary();
         }
-        kernelPublisher.initialize(goalPlannerService.getRootGoal(), goalPlannerService.specification(),
+        kernelPublisher.initialize(goalPlannerService.getRootGoal(), purposeService.specification(),
                 goalPlannerService.getAllGoals());
     }
 
@@ -1116,7 +1117,7 @@ public class AutobuilderService implements CheckpointableState {
      */
     private void openProjectJournal() {
         GoalView root = goalPlannerService.getRootGoal();
-        String specification = goalPlannerService.specification();
+        String specification = purposeService.specification();
         if (root == null || specification == null || specification.isBlank()) return;
         try {
             projectKernel.open(root.getId(), specification, goalPlannerService.getAllGoals());
@@ -1631,7 +1632,7 @@ public class AutobuilderService implements CheckpointableState {
         // T6-U: the root would have closed but for a requirement no kept test answers. The tests are frozen, so nothing
         // the run does can lift the refusal; halt honestly now rather than refuse it every cycle to the deadline
         // (field112: 31 to 77 refusals per receiver-questions run).
-        Optional<String> unanswerable = goalPlannerService.unanswerableAtClosure();
+        Optional<String> unanswerable = goalProgression.unanswerableAtClosure();
         if (unanswerable.isPresent() && context.goalExhaustedReason() == null) {
             log.error("T6-U: the root cannot close in this run -- {}. Pausing for review.", unanswerable.get());
             emitSystemPausedOnce(context.cycleName(), UNANSWERABLE_HALT, 1);
@@ -2281,7 +2282,7 @@ public class AutobuilderService implements CheckpointableState {
      * halt settles on the furthest branch, and that rewind would take the pending import away with it.
      */
     private boolean importPending() {
-        var purpose = goalPlannerService.purpose();
+        var purpose = purposeService;
         return purpose != null && !purpose.pendingImports().isEmpty();
     }
 

@@ -58,7 +58,7 @@ class PlannerAgentTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
-        agent = new PlannerAgent(plannerHost, goalPlannerService, goalCommands, goalProgression,
+        agent = new PlannerAgent(plannerHost, goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalCommands, goalProgression,
                 new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, goalCommands, similarityService,
                         org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalKindClassifier.class)), groundingService, abandonedGoalQueryService);
     }
@@ -105,7 +105,7 @@ class PlannerAgentTest {
         lenient().when(root.getId()).thenReturn("root-1");
         lenient().when(root.getDescription()).thenReturn("root desc");
         lenient().when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
         lenient().when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         if (goalsToRemove.isEmpty()) {
             lenient().when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
@@ -192,7 +192,7 @@ class PlannerAgentTest {
         lenient().when(root.getId()).thenReturn("root-1");
         lenient().when(root.getDescription()).thenReturn("root desc");
         lenient().when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
 
         agent.execute(ctx);
 
@@ -266,7 +266,7 @@ class PlannerAgentTest {
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("root desc");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
@@ -317,7 +317,7 @@ class PlannerAgentTest {
         GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn("root-1");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
 
         GoalEntity current = org.mockito.Mockito.spy(new GoalEntity());
         when(current.getId()).thenReturn("sub-1");
@@ -464,7 +464,7 @@ class PlannerAgentTest {
         GoalEntity root = new GoalEntity("goal-real-root", "Evolve the application",
                 "system", GoalType.GOAL, null);
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of()); // triggers fallback
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
@@ -536,7 +536,7 @@ class PlannerAgentTest {
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
@@ -573,7 +573,7 @@ class PlannerAgentTest {
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root desc");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
@@ -612,7 +612,7 @@ class PlannerAgentTest {
         when(root.getId()).thenReturn("root-goal");
         when(root.getDescription()).thenReturn("Root goal");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
@@ -663,7 +663,7 @@ class PlannerAgentTest {
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root desc");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
@@ -710,7 +710,7 @@ class PlannerAgentTest {
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("root-desc-refreshed");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
@@ -740,7 +740,7 @@ class PlannerAgentTest {
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root desc");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
@@ -952,7 +952,7 @@ class PlannerAgentTest {
 
         when(goalPlannerService.getRootGoal()).thenReturn(root);
 
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
@@ -1158,7 +1158,7 @@ class PlannerAgentTest {
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
         when(goalCommands.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("Fresh replacement"));
@@ -1205,7 +1205,7 @@ class PlannerAgentTest {
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
         when(goalCommands.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("Implement GET /books"));
         when(similarityService.snapshotKnownDescriptions()).thenReturn(List.of());
@@ -1233,7 +1233,7 @@ class PlannerAgentTest {
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
@@ -1284,7 +1284,7 @@ class PlannerAgentTest {
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
         when(goalCommands.sanitizeProposedSubGoals(anyList())).thenReturn(List.of("Fresh replacement"));
@@ -1324,7 +1324,7 @@ class PlannerAgentTest {
         when(root.getId()).thenReturn("root-1");
         when(root.getDescription()).thenReturn("Root");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
         CycleContextData ctx = CycleContextData.builder()

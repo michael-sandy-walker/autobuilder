@@ -28,6 +28,9 @@ import java.util.Map;
                 + "journal at start; the pointer with it")
 public class GoalTree {
 
+    /** T6-U: set when closure was refused only for a line no kept test answers; the run halts on it. New work clears it. */
+    volatile String unanswerableAtClosure;
+
     /** The goals by id; replaced on a reload, so everyone reads it through the tree. */
     Map<String, GoalEntity> goals = new LinkedHashMap<>();
     /** The root goal's id; null before a root exists. */

@@ -101,7 +101,7 @@ class CycleExecutorGoalLoopTest {
 
         cycleExecutor = new CycleExecutor(
                 adaptiveExecutionEngine,
-                goalPlannerService, com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService),
+                goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService),
                 subGoalFulfillmentHeuristic,
                 interpretationService,
                 cycleScoreRecorder,

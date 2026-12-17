@@ -94,7 +94,7 @@ class ProjectInputServiceTest {
         when(verifier.structuralAnswer(anyString(), any(), any())).thenReturn(null);
         when(verifier.verifyWithTestRun(anyString(), any(), any())).thenReturn(Map.of(1, true, 2, false));
         ObjectProvider<SeedObligationsGenerator> none = mock(ObjectProvider.class);
-        service = new ProjectInputService(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), files, manifest, gate, verifier, none, comparison);
+        service = new ProjectInputService(goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), files, manifest, gate, verifier, none, comparison);
         org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher",
                 com.walpro.autobuilder.adapter.JournaledPublisherFixture.unopened(files));
     }
@@ -114,8 +114,8 @@ class ProjectInputServiceTest {
         ProjectInputService.Report r = bring();
 
         assertThat(base.resolve("output/src/main/java/org/knot/Knot.java")).exists();
-        assertThat(goals.purpose().ledger().entries()).hasSize(2);
-        InputEntry input = goals.purpose().ledger().entries().get(1);
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).ledger().entries()).hasSize(2);
+        InputEntry input = com.walpro.autobuilder.testsupport.Purpose.of(goals).ledger().entries().get(1);
         assertThat(input.kind()).isEqualTo(InputEntry.KIND_PROJECT);
         assertThat(input.content()).isEqualTo(INTENT);
         assertThat(input.sourceRunId()).isEqualTo("run-k");
@@ -133,8 +133,8 @@ class ProjectInputServiceTest {
         assertThat(goals.getCurrentSubGoal().getId()).isEqualTo(landed.getId());
         assertThat(goals.getAllGoals()).as("the import's root is not copied: one tree, one root")
                 .noneMatch(g -> "Tie knots".equals(g.getDescription()));
-        assertThat(goals.requirements().obligationsOrClauses()).contains("A knot holds.");
-        assertThat(goals.requirements().answeredByGate("tests")).contains("The suite passes.");
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).requirements().obligationsOrClauses()).contains("A knot holds.");
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).requirements().answeredByGate("tests")).contains("The suite passes.");
         assertThat(files.readFile("meta/inputs/" + input.id() + "/placed.txt")).contains("org/knot/Knot.java");
     }
 
@@ -143,7 +143,7 @@ class ProjectInputServiceTest {
     void theTypesTheIntentSaysToUseAreRecordedByPath() throws IOException {
         when(comparison.typesToUse(anyString(), anyString(), any())).thenReturn(List.of("Knot"));
         bring();
-        InputEntry input = goals.purpose().ledger().entries().get(1);
+        InputEntry input = com.walpro.autobuilder.testsupport.Purpose.of(goals).ledger().entries().get(1);
         assertThat(files.readFile("meta/inputs/" + input.id() + IntentUse.USES_FILE).strip())
                 .isEqualTo("src/main/java/org/knot/Knot.java");
     }
@@ -189,10 +189,10 @@ class ProjectInputServiceTest {
         service.cancel(r.inputId(), "operator");
 
         assertThat(base.resolve("output/src/main/java/org/knot/Knot.java")).doesNotExist();
-        assertThat(goals.purpose().ledger().entries()).hasSize(2);
-        assertThat(goals.requirements().obligationsOrClauses()).contains("A coil has at most 3 turns.")
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).ledger().entries()).hasSize(2);
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).requirements().obligationsOrClauses()).contains("A coil has at most 3 turns.")
                 .doesNotContain("the turn limit: at most 9 turns", "A knot holds.");
-        assertThat(goals.specification()).isEqualTo(SEED);
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).specification()).isEqualTo(SEED);
         assertThat(goals.getAllGoals()).as("a pending import never entered the goal tree")
                 .noneMatch(g -> g.getMetadata() != null && r.inputId().equals(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g).get("inputId")));
         assertThat(goals.getRootGoal().getStatus()).as("a finished project stays finished").isEqualTo(GoalStatus.COMPLETED);
@@ -216,7 +216,7 @@ class ProjectInputServiceTest {
         write(brought.resolve("output/src/main/java/org/warp/Coil.java"), "package org.warp;\npublic class Coil { int turns; }\n");
         ProjectInputService.Report r = bring();
         assertThat(Files.readString(base.resolve("output/pom.xml"))).contains("org.rope");
-        String held = goals.purpose().openConflicts().stream().filter(e -> e.heldPath() != null).findFirst().orElseThrow().id();
+        String held = com.walpro.autobuilder.testsupport.Purpose.of(goals).openConflicts().stream().filter(e -> e.heldPath() != null).findFirst().orElseThrow().id();
         service.decide(held, com.walpro.autobuilder.run.goal.InputEvent.FOR_INPUT, "operator");
         assertThat(Files.readString(base.resolve("output/src/main/java/org/warp/Coil.java"))).contains("turns");
 
@@ -245,7 +245,7 @@ class ProjectInputServiceTest {
         ProjectInputService.Report r = bring();
         assertThat(base.resolve("output/src/main/java/org/knot/Knot.java")).exists();
         assertThat(Files.readString(base.resolve("output/pom.xml"))).contains("org.rope");
-        String held = goals.purpose().openConflicts().stream().filter(e -> e.heldPath() != null).findFirst().orElseThrow().id();
+        String held = com.walpro.autobuilder.testsupport.Purpose.of(goals).openConflicts().stream().filter(e -> e.heldPath() != null).findFirst().orElseThrow().id();
         service.decide(held, com.walpro.autobuilder.run.goal.InputEvent.FOR_INPUT, "operator");
         assertThat(Files.readString(base.resolve("output/src/main/java/org/warp/Coil.java"))).contains("turns");
         service.cancel(r.inputId(), "operator");
@@ -277,12 +277,12 @@ class ProjectInputServiceTest {
         seedLine();
         differs(TURNS, false);
         ProjectInputService.Report r = bring();
-        assertThat(goals.purpose().openConflicts()).hasSize(1);
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).openConflicts()).hasSize(1);
 
         service.cancel(r.inputId(), "operator");
 
-        assertThat(goals.purpose().openConflicts()).isEmpty();
-        String seed = goals.purpose().ledger().seed().id();
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).openConflicts()).isEmpty();
+        String seed = com.walpro.autobuilder.testsupport.Purpose.of(goals).ledger().seed().id();
         assertThatThrownBy(() -> service.cancel(seed, "operator")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.cancel(r.inputId(), "operator")).isInstanceOf(IllegalArgumentException.class);
     }
@@ -360,9 +360,9 @@ class ProjectInputServiceTest {
         assertThat(r.corrections()).containsExactly("the turn limit");
         assertThat(r.conflicts()).isEmpty();
         service.keep(r.inputId(), "operator");
-        assertThat(goals.requirements().obligationsOrClauses()).doesNotContain("A coil has at most 3 turns.")
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).requirements().obligationsOrClauses()).doesNotContain("A coil has at most 3 turns.")
                 .contains("the turn limit: at most 9 turns");
-        assertThat(goals.specification()).contains("the turn limit: at most 9 turns (this replaces: at most 3 turns)")
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).specification()).contains("the turn limit: at most 9 turns (this replaces: at most 3 turns)")
                 .doesNotContain("---");
     }
 
@@ -374,18 +374,18 @@ class ProjectInputServiceTest {
         ProjectInputService.Report r = bring();
 
         assertThat(r.conflicts()).singleElement().satisfies(c -> assertThat(c.subject()).isEqualTo("the turn limit"));
-        assertThat(goals.requirements().obligationsOrClauses()).as("still the receiving rule while open").contains("A coil has at most 3 turns.");
-        assertThat(goals.purpose().openConflicts()).hasSize(1);
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).requirements().obligationsOrClauses()).as("still the receiving rule while open").contains("A coil has at most 3 turns.");
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).openConflicts()).hasSize(1);
 
         var decided = service.decide(r.conflicts().get(0).id(), "input", "operator");
 
         assertThat(decided.status()).isEqualTo("decided");
         assertThat(decided.by()).isEqualTo("operator");
-        assertThat(goals.purpose().openConflicts()).isEmpty();
-        assertThat(goals.requirements().obligationsOrClauses()).as("decided, but not yet the project's")
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).openConflicts()).isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).requirements().obligationsOrClauses()).as("decided, but not yet the project's")
                 .contains("A coil has at most 3 turns.");
         service.keep(r.inputId(), "operator");
-        assertThat(goals.requirements().obligationsOrClauses()).doesNotContain("A coil has at most 3 turns.")
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).requirements().obligationsOrClauses()).doesNotContain("A coil has at most 3 turns.")
                 .contains("the turn limit: at most 9 turns");
         assertThat(goals.getAllGoals()).anyMatch(g -> g.getDescription().startsWith("the turn limit") && g.getStatus() == GoalStatus.ACTIVE);
     }
@@ -404,7 +404,7 @@ class ProjectInputServiceTest {
         service.keep(r.inputId(), "operator");
 
         assertThat(asked.getValue()).contains("A coil of 4 turns is refused.");
-        assertThat(goals.purpose().linesOut()).contains("A coil of 4 turns is refused.");
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).linesOut()).contains("A coil of 4 turns is refused.");
     }
 
     /**
@@ -420,8 +420,8 @@ class ProjectInputServiceTest {
         var decided = service.decide(id, "own", "operator (home screen)", "at most 5 turns", true);
 
         assertThat(decided.suggested()).isTrue();
-        assertThat(goals.purpose().event(id).suggested()).isTrue();
-        assertThat(goals.purpose().event(id).by()).isEqualTo("operator (home screen)");
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).event(id).suggested()).isTrue();
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).event(id).by()).isEqualTo("operator (home screen)");
     }
 
     @Test
@@ -453,8 +453,8 @@ class ProjectInputServiceTest {
         differs(TURNS, false);
         ProjectInputService.Report r = bring();
         String id = r.conflicts().get(0).id();
-        var input = goals.purpose().ledger().entries().stream().filter(e -> e.id().equals(r.inputId())).findFirst().orElseThrow();
-        Path obligations = base.resolve(goals.purpose().obligationsPath(input));
+        var input = com.walpro.autobuilder.testsupport.Purpose.of(goals).ledger().entries().stream().filter(e -> e.id().equals(r.inputId())).findFirst().orElseThrow();
+        Path obligations = base.resolve(com.walpro.autobuilder.testsupport.Purpose.of(goals).obligationsPath(input));
         Path work = base.resolve("meta/inputs/" + r.inputId() + "/work.txt");
 
         service.decide(id, "own", "operator (home screen)", "at most 5 turns", true);
@@ -464,10 +464,10 @@ class ProjectInputServiceTest {
         var reopened = service.reopen(id, "operator (home screen)");
 
         assertThat(reopened.open()).isTrue();
-        assertThat(goals.purpose().openConflicts()).extracting(e -> e.id()).containsExactly(id);
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).openConflicts()).extracting(e -> e.id()).containsExactly(id);
         assertThat(Files.readString(obligations)).doesNotContain("at most 5 turns");
         assertThat(Files.readString(work)).doesNotContain("at most 5 turns");
-        assertThat(goals.purpose().ledger().events()).filteredOn(e -> "reopened".equals(e.kind())).singleElement()
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).ledger().events()).filteredOn(e -> "reopened".equals(e.kind())).singleElement()
                 .satisfies(h -> {
                     assertThat(h.resolution()).isEqualTo("at most 5 turns");
                     assertThat(h.suggested()).isTrue();
@@ -502,8 +502,8 @@ class ProjectInputServiceTest {
 
         service.decide(id, "receiving", "operator");
 
-        assertThat(goals.requirements().obligationsOrClauses()).contains("A coil has at most 3 turns.");
-        assertThat(goals.specification()).doesNotContain("decided:");
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).requirements().obligationsOrClauses()).contains("A coil has at most 3 turns.");
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).specification()).doesNotContain("decided:");
         assertThatThrownBy(() -> service.decide(id, "input", "operator")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.decide(id, "either", "operator")).isInstanceOf(IllegalArgumentException.class);
     }
@@ -525,12 +525,12 @@ class ProjectInputServiceTest {
         assertThat(r.conflicts()).singleElement().satisfies(c -> assertThat(c.heldLine()).isEqualTo("Knot is final"));
         assertThat(r.unmet()).as("not work to do").isEmpty();
         assertThat(r.met()).as("every criterion but the claim").isEqualTo(r.criteria() - 1);
-        assertThat(goals.requirements().obligationsOrClauses()).as("pending, none of it counts yet")
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).requirements().obligationsOrClauses()).as("pending, none of it counts yet")
                 .doesNotContain("Knot is final", "A knot holds.");
 
         service.decide(r.conflicts().get(0).id(), "input", "operator");
         service.keep(r.inputId(), "operator");
-        assertThat(goals.requirements().obligationsOrClauses()).as("decided to stand").contains("Knot is final", "A knot holds.");
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).requirements().obligationsOrClauses()).as("decided to stand").contains("Knot is final", "A knot holds.");
     }
 
     @Test
@@ -573,8 +573,8 @@ class ProjectInputServiceTest {
 
         assertThat(decided.decision()).isEqualTo("own");
         assertThat(decided.resolution()).isEqualTo("at most 5 turns");
-        assertThat(goals.purpose().openConflicts()).isEmpty();
-        assertThat(goals.requirements().obligationsOrClauses()).doesNotContain("A coil has at most 3 turns.")
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).openConflicts()).isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).requirements().obligationsOrClauses()).doesNotContain("A coil has at most 3 turns.")
                 .contains("the turn limit: at most 5 turns").doesNotContain("the turn limit: at most 9 turns");
         assertThat(goals.getAllGoals()).anyMatch(g -> g.getDescription().startsWith("the turn limit: at most 5")
                 && g.getStatus() == GoalStatus.ACTIVE);
@@ -603,8 +603,8 @@ class ProjectInputServiceTest {
                 .contains("A knot holds.", "A coil may have 9 turns.", "Knot exists", "Knot is final");
         assertThat(decided.replaces()).containsExactly("A coil may have 9 turns.", "Knot is final");
         service.keep(r.inputId(), "operator");
-        assertThat(goals.purpose().linesOut()).contains("A coil may have 9 turns.", "Knot is final");
-        assertThat(goals.requirements().obligationsOrClauses()).contains("A coil has at most 3 turns.", "A knot holds.")
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).linesOut()).contains("A coil may have 9 turns.", "Knot is final");
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).requirements().obligationsOrClauses()).contains("A coil has at most 3 turns.", "A knot holds.")
                 .doesNotContain("A coil may have 9 turns.");
     }
 
@@ -635,7 +635,7 @@ class ProjectInputServiceTest {
         assertThat(asked.getValue()).as("the second decision is not offered the first one's line")
                 .doesNotContain("the turn limit: at most 5 turns").contains("A knot holds.");
         service.keep(r.inputId(), "operator");
-        assertThat(goals.requirements().obligationsOrClauses()).contains("the turn limit: at most 5 turns", "A knot holds.")
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).requirements().obligationsOrClauses()).contains("the turn limit: at most 5 turns", "A knot holds.")
                 .doesNotContain("A coil may have 9 turns.", "A coil has at most 3 turns.");
     }
 
@@ -658,7 +658,7 @@ class ProjectInputServiceTest {
 
         assertThat(asked.getValue()).as("the receiving project's lines are what it is asked of").contains("A coil has at most 3 turns.");
         assertThat(decided.replaces()).isEmpty();
-        assertThat(goals.requirements().obligationsOrClauses()).contains("A coil has at most 3 turns.");
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).requirements().obligationsOrClauses()).contains("A coil has at most 3 turns.");
         org.mockito.Mockito.verify(comparison, org.mockito.Mockito.never()).stating(any(), any());
     }
 
@@ -693,7 +693,7 @@ class ProjectInputServiceTest {
 
         assertThat(decided.base()).isEqualTo("receiving");
         assertThat(decided.mergesOnto("receiving")).isTrue();
-        assertThat(goals.purpose().event(id).base()).as("kept in the ledger").isEqualTo("receiving");
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).event(id).base()).as("kept in the ledger").isEqualTo("receiving");
         service.keep(r.inputId(), "operator");
         var work = goals.getAllGoals().stream().filter(g -> g.getDescription().startsWith("Merge src/main/java/org/knot/Knot.java"))
                 .findFirst().orElseThrow();
@@ -726,7 +726,7 @@ class ProjectInputServiceTest {
         service.decide(r.conflicts().get(0).id(), "own", "operator", "Knot may be extended by Rope only");
         service.keep(r.inputId(), "operator");
 
-        assertThat(goals.requirements().obligationsOrClauses()).doesNotContain("Knot is final")
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).requirements().obligationsOrClauses()).doesNotContain("Knot is final")
                 .contains("Knot may be extended by Rope only");
     }
 
@@ -763,9 +763,9 @@ class ProjectInputServiceTest {
             assertThat(p.newFiles()).isEqualTo(r.placed().size());
             assertThat(p.rulesThatDiffer()).isEqualTo(1);
         });
-        assertThat(goals.purpose().openConflicts()).as("a pending import is not a conflict").hasSize(1);
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).openConflicts()).as("a pending import is not a conflict").hasSize(1);
 
-        service.decide(goals.purpose().openConflicts().get(0).id(), "receiving", "operator");
+        service.decide(com.walpro.autobuilder.testsupport.Purpose.of(goals).openConflicts().get(0).id(), "receiving", "operator");
         service.keep(r.inputId(), "operator");
 
         assertThat(service.pending()).isEmpty();
@@ -784,25 +784,25 @@ class ProjectInputServiceTest {
     /** T4-EG: every import lands pending, scripted or not; keeping it is the one way into the project. */
     @Test
     void everyImportLandsPending_andCountsForNothingUntilKept() throws IOException {
-        String before = goals.purpose().specification();
+        String before = com.walpro.autobuilder.testsupport.Purpose.of(goals).specification();
         ProjectInputService.Report r = bring();
 
         assertThat(service.pending()).extracting(ProjectInputService.Import::inputId).containsExactly(r.inputId());
-        assertThat(goals.purpose().specification()).as("a pending import is a proposal").isEqualTo(before);
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).specification()).as("a pending import is a proposal").isEqualTo(before);
     }
 
     /** T4-EG: a kept import's goals are the project's goals, and their rules count; a pending one's do not yet. */
     @Test
     void aKeptImportsGoalsStateTheProjectsRules_aPendingOnesDoNot() throws IOException {
         ProjectInputService.Report r = bring();
-        List<String> before = goals.statedRules();
+        List<String> before = com.walpro.autobuilder.testsupport.Purpose.of(goals).statedRules();
 
         service.keep(r.inputId(), "operator");
         @SuppressWarnings("unchecked")
         List<String> criteria = (List<String>) com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(intentGoal(r.inputId())).get("acceptanceCriteria");
         assertThat(criteria).isNotEmpty();
         assertThat(before).as("pending, it stated nothing").doesNotContainAnyElementsOf(criteria);
-        assertThat(goals.statedRules()).containsAll(criteria);
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).statedRules()).containsAll(criteria);
     }
 
     /** T4-EG: the pending stage is where conflicts are settled -- or the import is not continued. */
@@ -811,12 +811,12 @@ class ProjectInputServiceTest {
         seedLine();
         differs(TURNS, false);
         ProjectInputService.Report r = bring();
-        assertThat(goals.purpose().openConflicts()).hasSize(1);
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).openConflicts()).hasSize(1);
 
         assertThatThrownBy(() -> service.keep(r.inputId(), "operator")).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("decide its conflicts");
 
-        service.decide(goals.purpose().openConflicts().get(0).id(), "receiving", "operator");
+        service.decide(com.walpro.autobuilder.testsupport.Purpose.of(goals).openConflicts().get(0).id(), "receiving", "operator");
         service.keep(r.inputId(), "operator");
         assertThat(service.pending()).isEmpty();
     }

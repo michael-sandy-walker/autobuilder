@@ -32,6 +32,7 @@ public class AutobuilderController {
     private final com.walpro.autobuilder.core.init.TargetCatalog targetCatalog;
     private final com.walpro.autobuilder.core.init.StartModeService startModeService;
     private final com.walpro.autobuilder.goal.GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final com.walpro.autobuilder.core.propose.ProposeStep proposeStep;
     private final com.walpro.autobuilder.core.merge.ProjectInputService projectInputService;
     private final com.walpro.autobuilder.core.coldread.StatedInputService statedInputService;
@@ -630,7 +631,7 @@ public class AutobuilderController {
     /** T4-EC slice 5: what waits for a decision. */
     @GetMapping("/inputs/conflicts")
     public ResponseEntity<?> openConflicts() {
-        return ResponseEntity.ok(goalPlannerService.purpose().openConflicts());
+        return ResponseEntity.ok(purposeService.openConflicts());
     }
 
     @PostMapping("/inputs/conflicts/{id}")

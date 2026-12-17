@@ -1334,4 +1334,112 @@ public class GoalCommands {
         }
     }
 
+    // ---- Inputs landing in the tree: a further input, an import's intent, decided work, a withdrawal ----
+
+    /**
+     * T4-EC slice 3: a further text input, its obligations generated like the seed's and editable like them. A
+     * project input brings the obligations it verified instead (slice 4).
+     */
+    public com.walpro.autobuilder.run.goal.InputEntry addInput(String content, String addedBy) {
+        purpose.specification();
+        var input = purpose.addInput(com.walpro.autobuilder.run.goal.InputEntry.KIND_TEXT, content, addedBy);
+        if (seedObligationsGenerator != null) seedObligationsGenerator.ensureFor(content, purpose.obligationsPath(input));
+        if (derivedTests != null) derivedTests.ensureFor(purpose.specification());
+        return input;
+    }
+
+    /**
+     * T4-EG: a kept import's intent lands in the goal tree as a goal under the root, carrying what closes it, and current
+     * unless work is under way; a finished root reopened. The import's own goal tree is NOT hung below it: its goals are
+     * unified with the project's ({@code GoalUnifier}), so there is one tree and one root.
+     *
+     * @return the id of the goal the intent landed as
+     */
+    public String landIntent(String inputId, String intent, List<String> criteria) {
+        // Whether work was under way, as it was before the root reopens. (Before T4-MD step 3 this read could itself
+        // close the just-reopened root on its old evidence; reads settle nothing now.)
+        GoalEntity working = current.id() != null ? tree.goals.get(current.id()) : null;
+        GoalEntity root = tree.goals.get(tree.rootId);
+        if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
+            recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New project input");
+            goalGraphService.save(root);
+            log.info("T4-EC: root goal reset to ACTIVE: an input arrived");
+        }
+        tree.unanswerableAtClosure = null;
+        String id = "goal-" + java.util.UUID.randomUUID();
+        // Work under way finishes first: a half-made change is not landed over, and the planner reaches this goal next.
+        addSubGoal(id, intent, working == null || working.getStatus() != GoalStatus.ACTIVE, tree.rootId, "planner", null);
+        updatePlanning(id, planning -> planning.withInputId(inputId));
+        if (!criteria.isEmpty()) setAcceptanceCriteria(id, criteria);
+        persist();
+        return id;
+    }
+
+    /** T4-EG: {@code criteria} added to a goal a kept import's goal was unified with, each banked as met. */
+    public void addMetCriteria(String goalId, List<String> criteria) {
+        GoalEntity g = tree.goals.get(goalId);
+        if (g == null || criteria.isEmpty()) return;
+        List<String> all = new ArrayList<>(GoalPlannerService.acceptanceCriteriaOf(g));
+        List<String> added = criteria.stream().filter(c -> !all.contains(c)).distinct().toList();
+        if (added.isEmpty()) return;
+        all.addAll(added);
+        Map<Integer, Boolean> bank = CriteriaLedger.results(g);
+        setAcceptanceCriteria(goalId, all);
+        // Banked by where each one actually stands: the write may drop a line it will not keep as a criterion.
+        saveCriteriaPassStatus(goalId, CriteriaLedger.withMet(GoalPlannerService.acceptanceCriteriaOf(g), added, bank));
+        persist();
+    }
+
+    /**
+     * What the gate refused is not banked any more. Left true, the early exit took the item as finished every cycle and
+     * skipped the agents, the gate refused it every cycle, and nothing could change: 0.4 s cycles on one item until the
+     * convergence brake halted the run, with the work undone (field121; three runs of 2026-10-26 before it).
+     */
+    void unbank(GoalEntity g, List<String> criteria, List<String> refused) {
+        saveCriteriaPassStatus(g.getId(), CriteriaLedger.withRefused(criteria, refused, CriteriaLedger.results(g)));
+    }
+
+    /**
+     * A cancelled import's goals leave with it: subsumed, so closure's ledger accounts for them.
+     *
+     * @return the criteria they carried, which stop counting
+     */
+    public List<String> withdrawGoals(String inputId) {
+        List<String> carried = new ArrayList<>();
+        for (GoalEntity g : List.copyOf(tree.goals.values())) {
+            if (!inputId.equals(g.getPlanning().inputId())) continue;
+            carried.addAll(GoalPlannerService.acceptanceCriteriaOf(g));
+            if (g.getStatus() == GoalStatus.ACTIVE || g.getStatus() == GoalStatus.COMPLETED) {
+                recordGoalDisposition(g, GoalDisposition.SUBSUMED, List.of(), "its import was cancelled");
+                goalGraphService.save(g);
+            }
+        }
+        if (current.isStale(tree.order()) && tree.goals.get(current.id()) != null) current.point(null);
+        persist();
+        return carried;
+    }
+
+    /** T4-EC slice 5: a decided rule as work: under the root, carrying the rule as its criterion; a finished root reopened. */
+    public String addDecidedWork(String description, String inputId) {
+        return addDecidedWork(description, inputId, null);
+    }
+
+
+    /** T1-GX: as above, the work item carrying the id of the conflict whose decision made it. */
+    public String addDecidedWork(String description, String inputId, String conflictId) {
+        GoalEntity root = tree.goals.get(tree.rootId);
+        if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
+            recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New decided work");
+            goalGraphService.save(root);
+        }
+        tree.unanswerableAtClosure = null;
+        String id = "goal-" + java.util.UUID.randomUUID();
+        addSubGoal(id, description, current.id() == null, tree.rootId, "planner", null);
+        updatePlanning(id, planning -> planning.withInputId(inputId));
+        if (conflictId != null && !conflictId.isBlank()) setGoalMetadataString(id, GoalWorkingState.CONFLICT_ID, conflictId);
+        setAcceptanceCriteria(id, List.of(description));
+        persist();
+        return id;
+    }
+
 }

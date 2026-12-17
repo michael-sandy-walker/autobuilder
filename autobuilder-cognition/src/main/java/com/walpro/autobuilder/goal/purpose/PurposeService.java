@@ -92,6 +92,14 @@ public class PurposeService implements CheckpointableState {
         this.loadFromGraph = loadFromGraph;
     }
 
+    /** T4-MD step 8: the goal tree whose root the specification is read for; absent where only the ledger is read. */
+    private com.walpro.autobuilder.goal.GoalTree tree;
+
+    @Autowired(required = false)
+    public void setTree(com.walpro.autobuilder.goal.GoalTree tree) {
+        this.tree = tree;
+    }
+
     /** A purpose kept in the project's files only -- for a goal planner built outside a Spring context. */
     public static PurposeService fileOnly(FileService fileService) {
         PurposeService s = new PurposeService(fileService, null, null, false);
@@ -173,10 +181,43 @@ public class PurposeService implements CheckpointableState {
     }
 
     /**
+     * T4-MD step 8: what the project is for -- the inputs so far as one specification, read for the root of the goal
+     * tree it is wired to (see {@link #specification(com.walpro.autobuilder.run.goal.GoalView)}); without a tree, the
+     * ledger's alone ({@link #ledgerSpecification}).
+     */
+    public String specification() {
+        return tree == null ? ledgerSpecification() : specification(tree.getRootGoal());
+    }
+
+    /** T4-EC slice 3: what the project must do, across every input, once the boot rule has run for the root. */
+    public PurposeService requirements() {
+        specification();
+        return this;
+    }
+
+    /**
+     * T4-EC slice 5: every line that states a rule of this project: the obligations and the criteria banked on its goals.
+     * A rule an input changes must go from both: field120 was decided for a 200-character title, and closure went on
+     * demanding the 120 its own completed goals had banked. T4-EG: a kept import's goals are the project's goals, so
+     * their rules count too; only a PENDING import's are not yet the project's.
+     */
+    public List<String> statedRules() {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>(requirements().obligationsOrClauses());
+        var ledger = ledger();
+        if (tree != null) {
+            for (com.walpro.autobuilder.run.goal.GoalView g : tree.getAllGoals()) {
+                if (g.getPlanning().inputId() != null && ledger.pending(g.getPlanning().inputId())) continue;
+                g.getAcceptanceCriteria().forEach(c -> out.add(String.valueOf(c)));
+            }
+        }
+        return new java.util.ArrayList<>(out);
+    }
+
+    /**
      * The project's specification -- {@value #SPEC_FILE} as written, or the seed while the project is nothing more; null
      * while it has none. A project kept before the file existed gets it written on first read.
      */
-    public String specification() {
+    public String ledgerSpecification() {
         try {
             if (fileService.exists(SPEC_FILE)) return fileService.readString(SPEC_FILE);
         } catch (Exception e) {
@@ -195,7 +236,7 @@ public class PurposeService implements CheckpointableState {
     public String specification(com.walpro.autobuilder.run.goal.GoalView root) {
         if (root == null) return null;
         if (ledger().isEmpty()) ensureFor(root.getDescription());
-        return specification();
+        return ledgerSpecification();
     }
 
     /** {@value #SPEC_FILE} as the ledger now says the project is: removed while it is only the seed. */

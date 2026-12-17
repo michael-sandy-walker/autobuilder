@@ -7,7 +7,6 @@ import com.walpro.autobuilder.build.ObservedBehaviour;
 import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.build.SymbolGroundingService;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.client.PromptTokenBudget;
 import com.walpro.autobuilder.protocol.evolution.EvolutionProtocolContract;
 import com.walpro.autobuilder.protocol.evolution.ServedPrefixPromptBlock;
@@ -47,7 +46,9 @@ public class EvolutionBriefing {
     @Autowired(required = false)
     private ObjectProvider<TestRunGate> testRunGate;
     @Autowired(required = false)
-    private ObjectProvider<GoalPlannerService> goalPlannerService;
+    private ObjectProvider<com.walpro.autobuilder.goal.GoalTree> goalTree;
+    @Autowired(required = false)
+    private ObjectProvider<com.walpro.autobuilder.goal.purpose.PurposeService> purposeService;
     @Autowired(required = false)
     private ObjectProvider<com.walpro.autobuilder.build.DeclaredSuite> declaredTestSuite;
 
@@ -156,9 +157,10 @@ public class EvolutionBriefing {
 
     private CycleContextData withTestRunNow(CycleContextData ctx) {
         var gate = testRunGate == null ? null : testRunGate.getIfAvailable();
-        var goals = goalPlannerService == null ? null : goalPlannerService.getIfAvailable();
-        if (gate == null || goals == null) return ctx;
-        String spec = goals.specification();
+        var goals = goalTree == null ? null : goalTree.getIfAvailable();
+        var purpose = purposeService == null ? null : purposeService.getIfAvailable();
+        if (gate == null || goals == null || purpose == null) return ctx;
+        String spec = purpose.specification();
         boolean required = spec != null && com.walpro.autobuilder.run.build.TestRequirement.statedIn(spec);
         boolean[] ran = {false};
         CycleContextData out = TestWorkItemNow.restate(ctx,

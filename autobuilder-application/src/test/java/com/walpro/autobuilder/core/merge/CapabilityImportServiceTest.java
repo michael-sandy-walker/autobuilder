@@ -134,7 +134,7 @@ class CapabilityImportServiceTest {
         CriteriaVerificationService verifier = mock(CriteriaVerificationService.class);
         when(verifier.verifyWithTestRun(anyString(), any(), any())).thenReturn(Map.of());
         ObjectProvider<SeedObligationsGenerator> none = mock(ObjectProvider.class);
-        inputs = new ProjectInputService(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), files, new AdoptionManifest(files), gate, verifier, none, mock(InputComparison.class));
+        inputs = new ProjectInputService(goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), files, new AdoptionManifest(files), gate, verifier, none, mock(InputComparison.class));
         publisher = com.walpro.autobuilder.adapter.JournaledPublisherFixture.unopened(files);
         org.springframework.test.util.ReflectionTestUtils.setField(inputs, "kernelPublisher", publisher);
         // Discovery answers ANSWER; the cut answers for whichever capability is taken as code.
@@ -238,7 +238,7 @@ class CapabilityImportServiceTest {
 
         assertThatThrownBy(() -> service.request(s.id())).hasMessageContaining("cannot be met")
                 .hasMessageContaining("LimitException");
-        assertThat(goals.purpose().ledger().entries()).hasSize(1);
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).ledger().entries()).hasSize(1);
     }
 
     @Test
@@ -255,7 +255,7 @@ class CapabilityImportServiceTest {
         assertThat(base.resolve("output/src/main/java/org/lend/LoanService.java")).doesNotExist();
         assertThat(base.resolve("output/src/main/java/org/lend/LimitException.java")).as("adapted: none of its code").doesNotExist();
         assertThat(r.placed()).containsExactly("src/main/java/org/lend/Loan.java", "src/main/java/org/lend/LoanRepository.java");
-        assertThat(goals.purpose().ledger().entries().get(1).content()).startsWith("Capabilities taken from lending, as chosen:");
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).ledger().entries().get(1).content()).startsWith("Capabilities taken from lending, as chosen:");
 
         JsonNode record = service.record(r.inputId());
         assertThat(record.path("capabilities").get(0).path("placed")).hasSize(2);
@@ -307,7 +307,7 @@ class CapabilityImportServiceTest {
     void aCapabilityImportIsNotAskedWhichTypesMustBeUsed() throws IOException {
         InputComparison comparison = mock(InputComparison.class);
         when(comparison.typesToUse(anyString(), anyString(), any())).thenReturn(List.of("LoanRepository"));
-        ProjectInputService asking = new ProjectInputService(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), files, new AdoptionManifest(files), mock(TestRunGate.class),
+        ProjectInputService asking = new ProjectInputService(goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), files, new AdoptionManifest(files), mock(TestRunGate.class),
                 mock(CriteriaVerificationService.class), noGenerator(), comparison);
         org.springframework.test.util.ReflectionTestUtils.setField(asking, "kernelPublisher", publisher);
         CapabilityImportService.Selection s = discovered();
@@ -357,7 +357,7 @@ class CapabilityImportServiceTest {
 
     @Test
     void theReferenceIsOfferedOnlyUnderTheImportsGoal_andAnsweredFromTheKeptSource() throws IOException {
-        ReferenceConsultation consultation = new ReferenceConsultation(goals, files, service, investigator);
+        ReferenceConsultation consultation = new ReferenceConsultation(goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), files, service, investigator);
         CapabilityImportService.Selection s = discovered();
         service.choose(s.id(), List.of(new Choice("c3", Mode.ADAPT, "Refusals become typed.", true)));
         ProjectInputService.Report r = inputs.bring(service.request(s.id()));
@@ -386,7 +386,7 @@ class CapabilityImportServiceTest {
 
     @Test
     void whatTheReferenceAnsweredIsKept_andShownToLaterWorkOutsideTheImportsGoal() throws IOException {
-        ReferenceConsultation consultation = new ReferenceConsultation(goals, files, service, investigator);
+        ReferenceConsultation consultation = new ReferenceConsultation(goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), files, service, investigator);
         CapabilityImportService.Selection s = discovered();
         service.choose(s.id(), List.of(new Choice("c3", Mode.ADAPT, "Refusals become typed.", true)));
         ProjectInputService.Report r = inputs.bring(service.request(s.id()));
@@ -430,6 +430,6 @@ class CapabilityImportServiceTest {
         assertThat(service.cancel(s.id()).state()).isEqualTo("cancelled");
         assertThat(service.open()).isEmpty();
         assertThatThrownBy(() -> service.request(s.id())).hasMessageContaining("cancelled already");
-        assertThat(goals.purpose().ledger().entries()).hasSize(1);
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(goals).ledger().entries()).hasSize(1);
     }
 }

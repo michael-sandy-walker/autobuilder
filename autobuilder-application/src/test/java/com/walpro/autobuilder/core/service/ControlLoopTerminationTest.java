@@ -209,7 +209,7 @@ class ControlLoopTerminationTest {
         var root = new com.walpro.autobuilder.run.goal.GoalEntity("goal-root", "Root goal", "system",
                 com.walpro.autobuilder.run.goal.GoalType.GOAL, null);
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        when(goalPlannerService.specification()).thenReturn("Root goal");
+        when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn("Root goal");
         when(goalPlannerService.getAllGoals()).thenReturn(java.util.List.of(root));
         CycleContextData prepared = CycleContextData.builder().cycleName("cycle-1").build();
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(prepared));

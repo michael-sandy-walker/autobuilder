@@ -75,7 +75,7 @@ public class GoalPlannerServiceClosureTest {
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.getAllGoals()).hasSize(2);
-        assertThat(service.unanswerableAtClosure()).hasValueSatisfying(reason ->
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(service).unanswerableAtClosure()).hasValueSatisfying(reason ->
                 assertThat(reason).contains("protects all Maven test sources", "Gadget.describe"));
         verifyNoInteractions(verifier);
     }
@@ -1721,9 +1721,9 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.build.TestRunGate passing = mock(com.walpro.autobuilder.build.TestRunGate.class);
         lenient().when(passing.isLive()).thenReturn(true);
         GoalPlannerService service = derivedClosureService(seed, passing, mock(DerivedTests.class));
-        service.requirements();
+        com.walpro.autobuilder.testsupport.Purpose.of(service).requirements();
         String knot = "lib/src/main/java/org/knot/Knot.java";
-        String dir = "meta/inputs/" + service.addInput("Use knots.", "operator").id();
+        String dir = "meta/inputs/" + com.walpro.autobuilder.testsupport.Commands.of(service).addInput("Use knots.", "operator").id();
         lenient().when(fileService.exists(dir + "/uses.txt")).thenReturn(true);
         lenient().when(fileService.readFile(dir + "/uses.txt")).thenReturn(knot + "\n");
         lenient().when(fileService.readFile(dir + "/placed.txt")).thenReturn(knot + "\n");
@@ -1740,7 +1740,7 @@ public class GoalPlannerServiceClosureTest {
         Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
-        assertThat(service.unanswerableAtClosure()).as("the run can do this work: nothing halts").isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(service).unanswerableAtClosure()).as("the run can do this work: nothing halts").isEmpty();
         GoalEntity item = service.allGoalEntities().stream().filter(g -> g.getDescription().contains("Use what the input brought")).findFirst().orElseThrow();
         assertThat(item.getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(item).get("acceptanceCriteria")).asList().singleElement().asString().contains("Knot");
@@ -1749,7 +1749,7 @@ public class GoalPlannerServiceClosureTest {
         item.getMetadata().put("criteriaPassStatus", Map.of("1", true));
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(item, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.LET_GO, true);
         Progression.of(service).autoCompleteRootIfSatisfied();
-        assertThat(service.unanswerableAtClosure()).as("no work can be added: the run halts saying why")
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(service).unanswerableAtClosure()).as("no work can be added: the run halts saying why")
                 .hasValueSatisfying(r -> assertThat(r).contains("Knot"));
     }
 
@@ -1809,7 +1809,7 @@ public class GoalPlannerServiceClosureTest {
         when(passing.isLive()).thenReturn(true);
 
         GoalPlannerService service = derivedClosureService(seed, passing, derived);
-        service.addInput(input, "operator");
+        com.walpro.autobuilder.testsupport.Commands.of(service).addInput(input, "operator");
         Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -1842,7 +1842,7 @@ public class GoalPlannerServiceClosureTest {
         GoalPlannerService working = derivedClosureService(seed, failing, derived);
         Progression.of(working).autoCompleteRootIfSatisfied();
         assertThat(working.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
-        assertThat(working.unanswerableAtClosure()).isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(working).unanswerableAtClosure()).isEmpty();
 
         // Every other gate lets it close: only the unanswered line is left, so closure is refused. T1-GG: the code can
         // still change, so the first refusal raises work naming the line, and the run goes on.
@@ -1851,33 +1851,33 @@ public class GoalPlannerServiceClosureTest {
         GoalPlannerService done = derivedClosureService(seed, passing, derived);
         Progression.of(done).autoCompleteRootIfSatisfied();
         assertThat(done.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
-        assertThat(done.unanswerableAtClosure()).as("the work has not had its go: nothing halts").isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(done).unanswerableAtClosure()).as("the work has not had its go: nothing halts").isEmpty();
         GoalEntity item = derivedWorkItem(done).orElseThrow();
         assertThat(item.getDescription()).contains("record component active").doesNotContain(other);
         org.mockito.Mockito.verify(derived).acceptOnProjectCode();
 
         // Still queued: refused again, no second item, no halt.
         Progression.of(done).autoCompleteRootIfSatisfied();
-        assertThat(done.unanswerableAtClosure()).isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(done).unanswerableAtClosure()).isEmpty();
         assertThat(subgoalsStartingWith(done, ClosureEvaluator.DERIVED_WORK_ITEM)).hasSize(1);
 
         // The work had its go and the line is still open: the run halts.
         item.setStatus(GoalStatus.COMPLETED);
         Progression.of(done).autoCompleteRootIfSatisfied();
         assertThat(done.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
-        assertThat(done.unanswerableAtClosure()).hasValueSatisfying(r -> assertThat(r).contains("record component active"));
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(done).unanswerableAtClosure()).hasValueSatisfying(r -> assertThat(r).contains("record component active"));
         assertThat(item.getStatus()).as("not reopened: its go is over").isEqualTo(GoalStatus.COMPLETED);
 
         // The query itself (T4-MD step 3b-6: the closure evaluator's).
         var evaluator = new ClosureEvaluator(new ClosureEvaluator.Checks(null, null, null, passing, null,
                 new ClosureEvaluator.Criteria(null, null, null, null, null, derived, null)));
-        java.util.Optional<List<String>> open = evaluator.derivedRequirementsNoTestAnswers(done::requirements);
+        java.util.Optional<List<String>> open = evaluator.derivedRequirementsNoTestAnswers(() -> com.walpro.autobuilder.testsupport.Purpose.of(done).requirements());
         assertThat(open).contains(List.of(marked));
         when(derived.acceptedRequirements()).thenReturn(java.util.Set.of(marked, other));
-        open = evaluator.derivedRequirementsNoTestAnswers(done::requirements);
+        open = evaluator.derivedRequirementsNoTestAnswers(() -> com.walpro.autobuilder.testsupport.Purpose.of(done).requirements());
         assertThat(open).as("every marked line answered by a kept test").isEmpty();
         when(passing.isLive()).thenReturn(false);
-        open = evaluator.derivedRequirementsNoTestAnswers(done::requirements);
+        open = evaluator.derivedRequirementsNoTestAnswers(() -> com.walpro.autobuilder.testsupport.Purpose.of(done).requirements());
         assertThat(open).as("the test gate off answers nothing: the lines go to a reading as before").isEmpty();
     }
 
@@ -1907,7 +1907,7 @@ public class GoalPlannerServiceClosureTest {
         GoalPlannerService service = derivedClosureService(seed, passing, derived);
         Progression.of(service).autoCompleteRootIfSatisfied();
 
-        assertThat(service.unanswerableAtClosure()).isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(service).unanswerableAtClosure()).isEmpty();
         assertThat(derivedWorkItem(service)).as("nothing refused: no work raised").isEmpty();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }

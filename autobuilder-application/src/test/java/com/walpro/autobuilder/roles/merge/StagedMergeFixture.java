@@ -42,7 +42,7 @@ final class StagedMergeFixture {
         var fragmentation = new PackageFragmentationCheck(files);
         var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
         var agent = new MergeAgent(files, journal.collector(files), processor,
-                new CycleMergeTracker(), registrar, goals, build,
+                new CycleMergeTracker(), registrar, goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), build,
                 new BlockerSubgoalInjector(goals, com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback, probe, errors,
                 fragmentation, classifier);
         journal.wire(agent);

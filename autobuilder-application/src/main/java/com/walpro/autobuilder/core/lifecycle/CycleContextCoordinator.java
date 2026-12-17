@@ -31,6 +31,7 @@ public class CycleContextCoordinator {
 
     private final FileService fileService;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final DefaultProjectStructureSummarizer projectStructureSummarizer;
     private final ContextLineageTracker lineageTracker;
@@ -301,7 +302,7 @@ public class CycleContextCoordinator {
     private void reportCriteriaExecutability() {
         var counts = com.walpro.autobuilder.core.lifecycle.CriteriaExecutabilityReadout
                 .over(goalPlannerService.getAllGoals(), exercisableCriterionQuery,
-                        goalPlannerService.specification());
+                        purposeService.specification());
         if (counts.isEmpty() || counts.equals(lastExecutability)) return;
         lastExecutability = counts;
         log.info("T2-EX: criteria executability — {} authored, {} address the surface, {} executable ({}%);"
@@ -378,7 +379,7 @@ public class CycleContextCoordinator {
     private List<String> rulesTheSpecificationDoesNotCarry() {
         try {
             if (!goalPlannerService.seedIsEarned()) return List.of();
-            return goalPlannerService.requirements().rules();
+            return purposeService.requirements().rules();
         } catch (RuntimeException e) {
             log.debug("T4-EK: the project's rules could not be read -- {}", e.getMessage());
             return List.of();
@@ -386,8 +387,8 @@ public class CycleContextCoordinator {
     }
 
     private com.walpro.autobuilder.run.analysis.SeedCoverageReadout analyzeWithWrittenObligations() {
-        return seedCoverageAnalyzer.analyze(goalPlannerService.specification(), goalPlannerService.getAllGoals(),
-                goalPlannerService.requirements().obligationsOrClauses());
+        return seedCoverageAnalyzer.analyze(purposeService.specification(), goalPlannerService.getAllGoals(),
+                purposeService.requirements().obligationsOrClauses());
     }
 
 }

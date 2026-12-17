@@ -49,6 +49,7 @@ public class RunEndReportService {
 
     private final FileService fileService;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final ObjectMapper objectMapper;
 
     /** Dominant-defect tally — optional so pure-unit tests can run without the tracker. */
@@ -151,7 +152,7 @@ public class RunEndReportService {
             // criterion is classified, and a second count here would drift from the T2-EX line.
             var criteriaCounts = com.walpro.autobuilder.core.lifecycle.CriteriaExecutabilityReadout
                     .over(goalPlannerService.getAllGoals(), exercisableCriterionQuery,
-                            goalPlannerService.specification());
+                            purposeService.specification());
             RunEndReport endReport = new RunEndReport(
                     SCHEMA_VERSION,
                     terminalReason,

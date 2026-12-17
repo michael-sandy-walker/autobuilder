@@ -27,13 +27,15 @@ import java.util.List;
 public class StatedInputService {
 
     private final GoalPlannerService goals;
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final ReverseEngineeringService service;
     private final ReverseEngineeringConfirmation confirmation;
     private final Path base;
 
-    public StatedInputService(GoalPlannerService goals, ReverseEngineeringService service,
+    public StatedInputService(GoalPlannerService goals, com.walpro.autobuilder.goal.GoalCommands goalCommands, ReverseEngineeringService service,
                               ReverseEngineeringConfirmation confirmation, @Value("${file.base-path}") String fileBasePath) {
         this.goals = goals;
+        this.goalCommands = goalCommands;
         this.service = service;
         this.confirmation = confirmation;
         this.base = Path.of(fileBasePath);
@@ -73,7 +75,7 @@ public class StatedInputService {
         List<String> statements = statements(text);
         if (statements.isEmpty()) throw new IllegalArgumentException("the input states nothing: write what the project should do, one statement a line");
         Path tree = base.resolve("output").toAbsolutePath().normalize();
-        var input = goals.addInput(text, by == null || by.isBlank() ? "operator" : by);
+        var input = goalCommands.addInput(text, by == null || by.isBlank() ? "operator" : by);
         Path work = Path.of(System.getProperty("java.io.tmpdir"), "autobuilder-reverse-engineering",
                 base.toAbsolutePath().normalize().getFileName().toString());
         // Claim ids name stored checks and claim-test classes for the project's whole life; a number from the clock

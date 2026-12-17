@@ -94,6 +94,7 @@ public class MergeAgent implements ExecutionAgent {
     private final CycleMergeTracker cycleMergeTracker;
     private final MergeActionRegistrar mergeActionRegistrar;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final BuildTool buildExecutor;
     private final BlockerSubgoalInjector blockerSubgoalInjector;
 
@@ -698,7 +699,7 @@ public class MergeAgent implements ExecutionAgent {
         if (false) return false;
         String spec = context != null ? context.currentGoalDescription() : null;
         if (spec == null || spec.isBlank()) {
-            spec = goalPlannerService.specification();
+            spec = purposeService.specification();
         }
         return UnrequestedTestSourcePolicy.isUnrequested(path, spec);
         }

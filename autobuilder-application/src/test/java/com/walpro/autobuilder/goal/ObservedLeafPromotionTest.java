@@ -427,7 +427,7 @@ class ObservedLeafPromotionTest {
         assertThat(service.specDerivedRequirements()).isNotEmpty();
         int fromSpecAndGoals = service.specBoundBehaviouralCriteria().size();
 
-        service.purpose().recordSeed(SEED,
+        com.walpro.autobuilder.testsupport.Purpose.of(service).recordSeed(SEED,
                 com.walpro.autobuilder.run.goal.InputEntry.BY_REVERSE_ENGINEERING);
 
         assertThat(service.seedIsEarned()).isTrue();

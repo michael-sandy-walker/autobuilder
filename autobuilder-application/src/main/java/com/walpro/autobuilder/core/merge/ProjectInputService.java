@@ -112,6 +112,8 @@ public class ProjectInputService {
     }
 
     private final GoalPlannerService goals;
+    private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression progression;
     private final FileService files;
     private final AdoptionManifest manifest;
@@ -123,10 +125,12 @@ public class ProjectInputService {
     @org.springframework.beans.factory.annotation.Autowired
     private com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
 
-    public ProjectInputService(GoalPlannerService goals, com.walpro.autobuilder.goal.GoalProgression progression, FileService files, AdoptionManifest manifest, TestRunGate testRunGate,
+    public ProjectInputService(GoalPlannerService goals, com.walpro.autobuilder.goal.purpose.PurposeService purposeService, com.walpro.autobuilder.goal.GoalCommands goalCommands, com.walpro.autobuilder.goal.GoalProgression progression, FileService files, AdoptionManifest manifest, TestRunGate testRunGate,
                                CriteriaVerificationService verifier, ObjectProvider<SeedObligationsGenerator> generator,
                                InputComparison comparison) {
         this.goals = goals;
+        this.purposeService = purposeService;
+        this.goalCommands = goalCommands;
         this.progression = progression;
         this.files = files;
         this.manifest = manifest;
@@ -157,11 +161,11 @@ public class ProjectInputService {
         // T4-ED: the same tree a second time adds nothing but its conflicts again (field: one project brought in three
         // times, 59 open conflicts, most of them repeats). A changed version of it is a new input.
         if (landing.treeDigest() != null) {
-            goals.purpose().ledger().active().stream()
+            purposeService.ledger().active().stream()
                     .filter(e -> InputEntry.KIND_PROJECT.equals(e.kind()) && landing.treeDigest().equals(e.sourceDigest()))
                     .findFirst().ifPresent(e -> {
                         throw new IllegalArgumentException(r.label() + " was already brought in, unchanged, at " + e.addedAt()
-                                + (goals.purpose().ledger().pending(e.id()) ? "; cancel that import first to bring it in again" : ""));
+                                + (purposeService.ledger().pending(e.id()) ? "; cancel that import first to bring it in again" : ""));
                     });
         }
 
@@ -180,9 +184,9 @@ public class ProjectInputService {
             }
         }
 
-        InputEntry input = goals.purpose().addProjectInput(r.intent(), r.addedBy(), r.runId(), landing.sourceLineage(),
+        InputEntry input = purposeService.addProjectInput(r.intent(), r.addedBy(), r.runId(), landing.sourceLineage(),
                 landing.treeDigest());
-        goals.purpose().recordPendingImport(input.id(), r.label(), r.addedBy());
+        purposeService.recordPendingImport(input.id(), r.label(), r.addedBy());
         String dir = "meta/inputs/" + input.id();
         files.ensureFolderExists(dir);
         files.writeFile(dir + "/placed.txt", String.join("\n", landing.placed()) + "\n");
@@ -214,21 +218,21 @@ public class ProjectInputService {
         step(r.label(), 5, 0, landing.criteria().size());
         List<Verdict> verdicts = answer(landing, r.intent());
         // A carried claim that failed here is unfinished work, unless it cannot be true of this project at all.
-        String specification = goals.specification();
+        String specification = purposeService.specification();
         long failed = verdicts.stream().filter(v -> Boolean.FALSE.equals(v.met())).count();
         int checked = 0;
         for (Verdict v : verdicts) {
             if (Boolean.FALSE.equals(v.met())) step(r.label(), 6, checked++, (int) failed);
             if (Boolean.FALSE.equals(v.met()) && comparison.contradicts(specification, r.intent(), v.criterion())) {
-                goals.purpose().raiseConflict(input.id(), v.criterion(), specification.strip().lines().findFirst().orElse(""),
+                purposeService.raiseConflict(input.id(), v.criterion(), specification.strip().lines().findFirst().orElse(""),
                         v.criterion(), v.criterion(), null);
             }
         }
         step(r.label(), 7, 0, 0);
         // What stays out of the work: the project's own, and this import's held claims -- it is pending, so the
         // project's list does not count its events yet.
-        java.util.Set<String> out = new java.util.HashSet<>(goals.purpose().linesOut());
-        goals.purpose().ledger().events().stream().filter(e -> e.inputId().equals(input.id()) && e.keepsLineOut())
+        java.util.Set<String> out = new java.util.HashSet<>(purposeService.linesOut());
+        purposeService.ledger().events().stream().filter(e -> e.inputId().equals(input.id()) && e.keepsLineOut())
                 .forEach(e -> out.add(e.heldLine().strip()));
         if (landing.tree() != null) stamp(landing.tree(), verdicts);
         List<String> unmet = verdicts.stream().filter(v -> Boolean.FALSE.equals(v.met())).map(Verdict::criterion)
@@ -245,9 +249,9 @@ public class ProjectInputService {
         String goalId = null;
 
         log.warn("T4-EC: {} brought in as {} -- {} file(s) placed, {} correction(s), {} conflict(s) held, {} criteria answered, {} unmet, {} obligation(s), to use: {}",
-                r.label(), input.id(), landing.placed().size(), corrections.size(), goals.purpose().openConflicts().size(),
+                r.label(), input.id(), landing.placed().size(), corrections.size(), purposeService.openConflicts().size(),
                 verdicts.size(), unmet.size(), obligations, uses);
-        List<InputEvent> conflicts = goals.purpose().openConflicts().stream().filter(e -> e.inputId().equals(input.id())).toList();
+        List<InputEvent> conflicts = purposeService.openConflicts().stream().filter(e -> e.inputId().equals(input.id())).toList();
         return new Report(input.id(), goalId, landing.placed(), corrections, conflicts, landing.notes(), verdicts.size(),
                 verdicts.stream().filter(v -> v.source().startsWith("structure")).count(),
                 verdicts.stream().filter(v -> v.source().equals("model")).count(),
@@ -275,7 +279,7 @@ public class ProjectInputService {
             Files.createDirectories(to.getParent());
             String own = module != null && path.startsWith(module) ? path.substring(module.length()) : path;
             Files.copy(source.resolve(own), to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            goals.purpose().raiseConflict(input.id(), path, "the receiving project's file", "the input's file", null, held);
+            purposeService.raiseConflict(input.id(), path, "the receiving project's file", "the input's file", null, held);
         }
     }
 
@@ -296,7 +300,7 @@ public class ProjectInputService {
             if (p.contains("src/main/java/") && p.endsWith(".java")) ours.put(p, t);
         });
         if (theirs.isEmpty() || ours.isEmpty()) return List.of();
-        String specification = goals.specification();
+        String specification = purposeService.specification();
         List<String> names = ours.keySet().stream().map(ProjectInputService::simpleName).sorted().toList();
         List<String> corrections = new ArrayList<>();
         java.util.Set<String> asked = new java.util.HashSet<>();
@@ -310,12 +314,12 @@ public class ProjectInputService {
             for (InputComparison.Difference d : comparison.differences(specification, ourCode, theirCode)) {
                 if (!asked.add(d.what().toLowerCase(java.util.Locale.ROOT))) continue;
                 if (comparison.settledByIntent(input.content(), d)) {
-                    goals.purpose().recordCorrection(input.id(), d.what(), d.receiving(), d.other(),
-                            comparison.stating(goals.statedRules(), d));
+                    purposeService.recordCorrection(input.id(), d.what(), d.receiving(), d.other(),
+                            comparison.stating(purposeService.statedRules(), d));
                     addRequirement(input, d.what() + ": " + d.other());
                     corrections.add(d.what());
                 } else {
-                    goals.purpose().raiseConflict(input.id(), d.what(), d.receiving(), d.other(), null, null);
+                    purposeService.raiseConflict(input.id(), d.what(), d.receiving(), d.other(), null, null);
                 }
             }
         }
@@ -346,7 +350,7 @@ public class ProjectInputService {
     }
 
     private void addRequirement(InputEntry input, String line) throws IOException {
-        String path = goals.purpose().obligationsPath(input);
+        String path = purposeService.obligationsPath(input);
         List<String> lines = new ArrayList<>();
         if (files.exists(path)) lines.addAll(SeedObligationsFile.read(files.readFile(path), input.content()).obligations());
         if (!lines.contains(line)) lines.add(line);
@@ -401,7 +405,7 @@ public class ProjectInputService {
         if (InputEvent.FOR_OWN.equals(decision) && (resolution == null || resolution.isBlank())) {
             throw new IllegalArgumentException("an own decision says what holds instead");
         }
-        InputEvent open = goals.purpose().event(id);
+        InputEvent open = purposeService.event(id);
         if (open == null || !open.open()) throw new IllegalArgumentException("no open conflict: " + id);
         boolean difference = open.heldLine() == null && open.heldPath() == null;
         if (InputEvent.FOR_OWN.equals(decision)) {
@@ -411,7 +415,7 @@ public class ProjectInputService {
         InputComparison.Difference d = new InputComparison.Difference(open.subject(), open.receiving(), open.other());
         // T1-GQ: a decision for the receiving project rejects the input's rule, so the input's lines for it leave too.
         List<String> replaces = !difference ? List.of()
-                : InputEvent.FOR_INPUT.equals(decision) ? comparison.stating(goals.statedRules(), d)
+                : InputEvent.FOR_INPUT.equals(decision) ? comparison.stating(purposeService.statedRules(), d)
                 : comparison.contradicting(InputComparison.BROUGHT, broughtLines(open.inputId()), open.subject(), open.receiving());
         if (InputEvent.FOR_INPUT.equals(decision) && open.heldPath() != null) {
             // the held copy takes the receiving file's place before the decision is recorded: a refused publication
@@ -420,11 +424,11 @@ public class ProjectInputService {
             if (Files.isRegularFile(to)) keepOriginal(open.inputId(), open.subject(), Files.readString(to));
             changeOutput(Map.of(open.subject(), Files.readString(files.getRootDir().resolve(open.heldPath()))), java.util.Set.of());
         }
-        InputEvent decided = goals.purpose().decide(open, decision, by, replaces, null, suggested);
+        InputEvent decided = purposeService.decide(open, decision, by, replaces, null, suggested);
         if (InputEvent.FOR_INPUT.equals(decision)) {
             if (difference) {
                 String line = open.subject() + ": " + open.other();
-                InputEntry input = goals.purpose().ledger().entries().stream().filter(e -> e.id().equals(open.inputId())).findFirst().orElseThrow();
+                InputEntry input = purposeService.ledger().entries().stream().filter(e -> e.id().equals(open.inputId())).findFirst().orElseThrow();
                 addRequirement(input, line);
                 decidedWork(open.inputId(), line);
             }
@@ -441,17 +445,17 @@ public class ProjectInputService {
             // receiving rule?" retired them even when the resolution kept it (data/gradient: "random flowers overlaid on
             // a radial rainbow gradient" took the four gradient lines out). T1-GQ: the input's lines likewise.
             java.util.Set<String> decided = decisionLines();
-            List<String> receiving = goals.statedRules().stream().map(String::strip).filter(l -> !decided.contains(l)).toList();
+            List<String> receiving = purposeService.statedRules().stream().map(String::strip).filter(l -> !decided.contains(l)).toList();
             replaces.addAll(comparison.contradicting(InputComparison.RECEIVING, receiving, open.subject(), resolution));
             comparison.contradicting(InputComparison.BROUGHT, broughtLines(open.inputId()), open.subject(), resolution).stream()
                     .filter(l -> !replaces.contains(l)).forEach(replaces::add);
         }
-        InputEvent decided = goals.purpose().decide(open, InputEvent.FOR_OWN, by, replaces, resolution, suggested, base);
+        InputEvent decided = purposeService.decide(open, InputEvent.FOR_OWN, by, replaces, resolution, suggested, base);
         String line = difference ? open.subject() + ": " + resolution
                 : open.heldPath() != null ? "Merge " + open.subject() + " with the copy brought in (kept at " + open.heldPath()
                         + "): " + resolution
                 : resolution;
-        InputEntry input = goals.purpose().ledger().entries().stream().filter(e -> e.id().equals(open.inputId())).findFirst().orElseThrow();
+        InputEntry input = purposeService.ledger().entries().stream().filter(e -> e.id().equals(open.inputId())).findFirst().orElseThrow();
         addRequirement(input, line);
         // T1-GX: a file merge's work item names its conflict, so where the merged file lands the decision -- its base --
         // is read from the record, not from the work item's words
@@ -478,7 +482,7 @@ public class ProjectInputService {
      * left to the code evidence of a later step. A warning, not a refusal: keep stays the operator's.
      */
     public List<DecisionPair> pairsOf(String inputId) {
-        var ledger = goals.purpose().ledger();
+        var ledger = purposeService.ledger();
         return pairsOf(ledger.events(), ledger::withdrawn, inputId);
     }
 
@@ -505,7 +509,7 @@ public class ProjectInputService {
      * screening asks every pair -- a check that could not narrow is slow, not blind.
      */
     public Contradictions contradictions(String inputId) {
-        return check(inputId, pairsOf(inputId), comparison, goals.specification(), pairVerdicts);
+        return check(inputId, pairsOf(inputId), comparison, purposeService.specification(), pairVerdicts);
     }
 
     /** {@link #contradictions} over given pairs: the one path, also for a replay of a recorded landing. */
@@ -577,18 +581,18 @@ public class ProjectInputService {
      * moved a file and is not reopened here.
      */
     public synchronized InputEvent reopen(String id, String by) throws IOException {
-        InputEvent decided = goals.purpose().event(id);
+        InputEvent decided = purposeService.event(id);
         if (decided == null || !InputEvent.CONFLICT.equals(decided.kind()) || decided.open()) {
             throw new IllegalArgumentException("no decided conflict: " + id);
         }
         if (decided.heldPath() != null) throw new IllegalArgumentException("a file's decision is not reopened: " + decided.subject());
-        if (!goals.purpose().ledger().pending(decided.inputId())) {
+        if (!purposeService.ledger().pending(decided.inputId())) {
             throw new IllegalArgumentException("only a decision of a pending import is reopened; a kept import's is changed by a new decision");
         }
         String line = decidedLine(decided);
         if (line != null) {
-            InputEntry input = goals.purpose().ledger().entries().stream().filter(e -> e.id().equals(decided.inputId())).findFirst().orElseThrow();
-            String path = goals.purpose().obligationsPath(input);
+            InputEntry input = purposeService.ledger().entries().stream().filter(e -> e.id().equals(decided.inputId())).findFirst().orElseThrow();
+            String path = purposeService.obligationsPath(input);
             if (files.exists(path)) {
                 List<String> lines = new ArrayList<>(SeedObligationsFile.read(files.readFile(path), input.content()).obligations());
                 if (lines.remove(line)) files.writeFile(path, SeedObligationsFile.render(input.content(), lines));
@@ -600,7 +604,7 @@ public class ProjectInputService {
                         .map(l -> l + "\n").collect(java.util.stream.Collectors.joining()));
             }
         }
-        InputEvent open = goals.purpose().reopen(decided, by);
+        InputEvent open = purposeService.reopen(decided, by);
         log.warn("T4-EY: decision on '{}' reopened by {}", decided.subject(), by);
         return open;
     }
@@ -619,10 +623,10 @@ public class ProjectInputService {
      * wrote, which are the operator's and are not retired by another decision.
      */
     private List<String> broughtLines(String inputId) throws IOException {
-        InputEntry input = goals.purpose().ledger().entries().stream().filter(e -> e.id().equals(inputId)).findFirst().orElseThrow();
+        InputEntry input = purposeService.ledger().entries().stream().filter(e -> e.id().equals(inputId)).findFirst().orElseThrow();
         java.util.Set<String> decided = decisionLines();
         java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
-        String path = goals.purpose().obligationsPath(input);
+        String path = purposeService.obligationsPath(input);
         if (files.exists(path)) out.addAll(SeedObligationsFile.read(files.readFile(path), input.content()).obligations());
         String landing = "meta/inputs/" + inputId + LANDING_FILE;
         if (files.exists(landing)) {
@@ -636,7 +640,7 @@ public class ProjectInputService {
     /** The lines decisions wrote (`subject: rule`), of every input: the operator's, never retired by another decision. */
     private java.util.Set<String> decisionLines() {
         java.util.Set<String> decided = new java.util.HashSet<>();
-        for (InputEvent e : goals.purpose().ledger().events()) {
+        for (InputEvent e : purposeService.ledger().events()) {
             if (!InputEvent.CONFLICT.equals(e.kind()) || e.open() || e.heldLine() != null) continue;
             decided.add((e.subject() + ": " + (InputEvent.FOR_OWN.equals(e.decision()) ? e.resolution() : e.other())).strip());
         }
@@ -656,14 +660,14 @@ public class ProjectInputService {
 
     /** T4-ED: every project brought in and not taken back out -- kept or still pending -- oldest first. */
     public List<Import> imports() {
-        List<InputEvent> open = goals.purpose().openConflicts();
+        List<InputEvent> open = purposeService.openConflicts();
         java.util.Map<String, InputEvent> pending = new java.util.HashMap<>();
-        goals.purpose().pendingImports().forEach(e -> pending.put(e.inputId(), e));
+        purposeService.pendingImports().forEach(e -> pending.put(e.inputId(), e));
         java.util.Map<String, String> labels = new java.util.HashMap<>();
-        goals.purpose().ledger().events().stream().filter(e -> InputEvent.IMPORT.equals(e.kind()))
+        purposeService.ledger().events().stream().filter(e -> InputEvent.IMPORT.equals(e.kind()))
                 .forEach(e -> labels.put(e.inputId(), e.subject()));
         List<Import> out = new ArrayList<>();
-        for (InputEntry input : goals.purpose().ledger().active()) {
+        for (InputEntry input : purposeService.ledger().active()) {
             if (!InputEntry.KIND_PROJECT.equals(input.kind())) continue;
             String placed = "meta/inputs/" + input.id() + "/placed.txt";
             int newFiles;
@@ -687,9 +691,9 @@ public class ProjectInputService {
      * stage is where they are settled, or the import is not continued (user, 2026-11-04).
      */
     public synchronized InputEvent keep(String inputId, String by) {
-        InputEvent pending = goals.purpose().pendingImports().stream().filter(e -> e.inputId().equals(inputId)).findFirst()
+        InputEvent pending = purposeService.pendingImports().stream().filter(e -> e.inputId().equals(inputId)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("no import waits for confirmation: " + inputId));
-        List<String> open = goals.purpose().openConflicts().stream().filter(e -> e.inputId().equals(inputId))
+        List<String> open = purposeService.openConflicts().stream().filter(e -> e.inputId().equals(inputId))
                 .map(InputEvent::subject).toList();
         if (!open.isEmpty()) {
             throw new IllegalArgumentException("decide its conflicts before keeping it (" + open.size() + " open: "
@@ -697,7 +701,7 @@ public class ProjectInputService {
         }
         landKept(inputId);
         log.warn("T4-ED: import {} ({}) kept by {}", inputId, pending.subject(), by);
-        return goals.purpose().keepImport(pending, by);
+        return purposeService.keepImport(pending, by);
     }
 
     /** What keep() lands: the criteria of the intent goal and the import's stamped goal tree. */
@@ -727,21 +731,21 @@ public class ProjectInputService {
      */
     private void landKept(String inputId) {
         String dir = "meta/inputs/" + inputId;
-        InputEntry input = goals.purpose().ledger().entries().stream().filter(e -> e.id().equals(inputId)).findFirst().orElseThrow();
+        InputEntry input = purposeService.ledger().entries().stream().filter(e -> e.id().equals(inputId)).findFirst().orElseThrow();
         try {
             JsonNode kept = files.exists(dir + LANDING_FILE) ? MAPPER.readTree(files.readFile(dir + LANDING_FILE)) : MAPPER.createObjectNode();
             List<String> criteria = new ArrayList<>();
             kept.path("criteria").forEach(c -> criteria.add(c.asText()));
-            String goalId = goals.landIntent(inputId, input.content(), criteria);
+            String goalId = goalCommands.landIntent(inputId, input.content(), criteria);
             JsonNode tree = kept.get("tree");
             String sourceRoot = tree == null ? null : tree.path("metadata").path("sourceGoalId").asText(null);
-            goals.purpose().linkInput(inputId, goalId, sourceRoot);
-            if (tree != null) new GoalUnifier(goals, progression, comparison, goals.specification(), inputId).unify(tree, goalId);
+            purposeService.linkInput(inputId, goalId, sourceRoot);
+            if (tree != null) new GoalUnifier(goals, purposeService, goalCommands, progression, comparison, purposeService.specification(), inputId).unify(tree, goalId);
             if (files.exists(dir + WORK_FILE)) {
                 for (String line : files.readFile(dir + WORK_FILE).lines().filter(l -> !l.isBlank()).toList()) {
                     int at = line.indexOf(WORK_CONFLICT);
-                    if (at < 0) goals.addDecidedWork(line, inputId);
-                    else goals.addDecidedWork(line.substring(0, at), inputId, line.substring(at + WORK_CONFLICT.length()));
+                    if (at < 0) goalCommands.addDecidedWork(line, inputId);
+                    else goalCommands.addDecidedWork(line.substring(0, at), inputId, line.substring(at + WORK_CONFLICT.length()));
                 }
             }
         } catch (IOException e) {
@@ -751,14 +755,14 @@ public class ProjectInputService {
 
     /** T4-ED: the ways an open conflict can be resolved, each with what it changes -- advice for the operator. */
     public List<InputComparison.Option> options(String id) {
-        InputEvent open = goals.purpose().event(id);
+        InputEvent open = purposeService.event(id);
         if (open == null || !open.open()) throw new IllegalArgumentException("no open conflict: " + id);
-        String intent = goals.purpose().ledger().entries().stream().filter(e -> e.id().equals(open.inputId()))
+        String intent = purposeService.ledger().entries().stream().filter(e -> e.id().equals(open.inputId()))
                 .map(InputEntry::content).findFirst().orElse("");
         String kind = open.heldPath() != null ? "a file both projects have"
                 : open.heldLine() != null ? "a requirement the brought project carried, which may not hold here"
                 : "a rule both projects have, with different results";
-        return comparison.options(goals.specification(), intent, kind, open.subject(), open.receiving(), open.other(),
+        return comparison.options(purposeService.specification(), intent, kind, open.subject(), open.receiving(), open.other(),
                 open.heldPath() != null);
     }
 
@@ -772,10 +776,10 @@ public class ProjectInputService {
      * import, the project is rewound.
      */
     public synchronized InputEvent cancel(String inputId, String by) throws IOException {
-        InputEntry input = goals.purpose().ledger().entries().stream().filter(e -> e.id().equals(inputId)).findFirst().orElse(null);
+        InputEntry input = purposeService.ledger().entries().stream().filter(e -> e.id().equals(inputId)).findFirst().orElse(null);
         if (input == null) throw new IllegalArgumentException("no such input: " + inputId);
-        if (goals.purpose().ledger().withdrawn(inputId)) throw new IllegalArgumentException("already cancelled: " + inputId);
-        if (!goals.purpose().ledger().pending(inputId)) {
+        if (purposeService.ledger().withdrawn(inputId)) throw new IllegalArgumentException("already cancelled: " + inputId);
+        if (!purposeService.ledger().pending(inputId)) {
             throw new IllegalArgumentException("a kept input is part of the project and cannot be taken out;"
                     + " to go back to before it, rewind the project");
         }
@@ -812,7 +816,7 @@ public class ProjectInputService {
         if (Files.isDirectory(reference)) org.springframework.util.FileSystemUtils.deleteRecursively(reference);
         files.writeFile(dir + ProtectedPaths.INPUT_FILE, "\n");
         manifest.removeFiles(placed);
-        InputEvent event = goals.purpose().recordWithdrawal(inputId, by, goals.withdrawGoals(inputId));
+        InputEvent event = purposeService.recordWithdrawal(inputId, by, goalCommands.withdrawGoals(inputId));
         log.warn("T4-EG: pending import {} cancelled by {} -- {} file(s) out, {} restored", inputId, by, placed.size(), restored);
         return event;
     }
@@ -823,7 +827,7 @@ public class ProjectInputService {
      * journal (a goal set after the start); opening it is idempotent, so it is opened here.
      */
     private void changeOutput(Map<String, String> writes, java.util.Set<String> deletions) throws IOException {
-        if (!kernelPublisher.hasJournal()) kernelPublisher.initialize(goals.getRootGoal(), goals.specification(), goals.getAllGoals());
+        if (!kernelPublisher.hasJournal()) kernelPublisher.initialize(goals.getRootGoal(), purposeService.specification(), goals.getAllGoals());
         if (!kernelPublisher.hasJournal()) throw new IllegalStateException("the project has no specified goal yet, so it has no journal to publish into");
         kernelPublisher.publishImport(files.getRootDir().resolve("output"), writes, deletions);
     }
@@ -846,7 +850,7 @@ public class ProjectInputService {
     /** The intent's lines, generated like a text input's, then what the input verified; the operator may edit them. */
     private int writeObligations(InputEntry input, List<String> verified, List<String> intentLines, List<String> written)
             throws IOException {
-        String path = goals.purpose().obligationsPath(input);
+        String path = purposeService.obligationsPath(input);
         List<String> lines = new ArrayList<>();
         if (written != null && !written.isEmpty()) {
             // T4-EI: written by the caller, who knows which of its lines can be checked and which only guide (field

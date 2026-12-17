@@ -53,7 +53,7 @@ class GoalUnifierTest {
         Commands.of(goals).addSubGoal("books", "Implement POST /books and GET /books", false);
         Commands.of(goals).setAcceptanceCriteria("books", List.of("POST /books returns 201", "GET /books lists all books"));
         Commands.of(goals).addSubGoal("members", "Implement the Member domain model", false);
-        intent = goals.landIntent("input-2", "Use the other project", List.of("the project uses its reader"));
+        intent = com.walpro.autobuilder.testsupport.Commands.of(goals).landIntent("input-2", "Use the other project", List.of("the project uses its reader"));
     }
 
     private JsonNode tree(String json) throws Exception {
@@ -68,7 +68,7 @@ class GoalUnifierTest {
     @Test
     void theImportsRootIsNotCopied_aGoalWithTheSameTextIsUnified_noNodeAdded() throws Exception {
         int before = goals.getAllGoals().size();
-        new GoalUnifier(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), comparison, "spec", "input-2").unify(tree("""
+        new GoalUnifier(goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), comparison, "spec", "input-2").unify(tree("""
                 {"id":"r","description":"A library API.","status":"COMPLETED","subGoals":[
                   {"id":"b","description":"Implement POST /books and  GET /books.","status":"COMPLETED","subGoals":[]}]}"""), intent);
 
@@ -79,7 +79,7 @@ class GoalUnifierTest {
 
     @Test
     void criteriaThatLargelyAgreeUnify_andTheMetOnesItLacksAreBanked() throws Exception {
-        new GoalUnifier(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), comparison, "spec", "input-2").unify(tree("""
+        new GoalUnifier(goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), comparison, "spec", "input-2").unify(tree("""
                 {"id":"r","description":"x","status":"COMPLETED","subGoals":[
                   {"id":"b","description":"Books endpoints","status":"COMPLETED",
                    "metadata":{"acceptanceCriteria":["POST /books returns 201","GET /books lists all books","GET /books/{id} returns 404 when absent"],
@@ -97,7 +97,7 @@ class GoalUnifierTest {
     void structureLeavesItOpen_theModelDecides_onlyAgainstTheClosestGoals() throws Exception {
         when(comparison.sameGoal(anyString(), contains("Member domain model"), anyString())).thenReturn(true);
 
-        new GoalUnifier(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), comparison, "spec", "input-2").unify(tree("""
+        new GoalUnifier(goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), comparison, "spec", "input-2").unify(tree("""
                 {"id":"r","description":"x","status":"COMPLETED","subGoals":[
                   {"id":"m","description":"Create the Member domain class","status":"COMPLETED","subGoals":[]}]}"""), intent);
 
@@ -108,7 +108,7 @@ class GoalUnifierTest {
 
     @Test
     void aGoalThatMatchesNothingIsAddedUnderItsParentsCounterpart_metWorkLandsCompleted_givenUpIsNotBrought() throws Exception {
-        new GoalUnifier(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), comparison, "spec", "input-2").unify(tree("""
+        new GoalUnifier(goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), comparison, "spec", "input-2").unify(tree("""
                 {"id":"r","description":"x","status":"COMPLETED","subGoals":[
                   {"id":"b","description":"Implement POST /books and GET /books","status":"COMPLETED","subGoals":[
                     {"id":"c","description":"Reject a title over 120 characters","status":"COMPLETED",
@@ -129,7 +129,7 @@ class GoalUnifierTest {
 
     @Test
     void anUnmatchedTopGoalGoesUnderTheIntentGoal_withFreshIds() throws Exception {
-        new GoalUnifier(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), comparison, "spec", "input-2").unify(tree("""
+        new GoalUnifier(goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), comparison, "spec", "input-2").unify(tree("""
                 {"id":"r","description":"x","status":"COMPLETED","subGoals":[
                   {"id":"src-1","description":"Read CSV rows","status":"ACTIVE","subGoals":[]}]}"""), intent);
 
@@ -142,7 +142,7 @@ class GoalUnifierTest {
 
     @Test
     void theImportRootsMetCriteriaAreBankedOnTheIntentGoal() throws Exception {
-        new GoalUnifier(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), comparison, "spec", "input-2").unify(tree("""
+        new GoalUnifier(goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), comparison, "spec", "input-2").unify(tree("""
                 {"id":"r","description":"x","status":"COMPLETED",
                  "metadata":{"acceptanceCriteria":["the reader reads lines","the reader skips blanks"],"criteriaPassStatus":{"1":true,"2":false}},
                  "subGoals":[]}"""), intent);

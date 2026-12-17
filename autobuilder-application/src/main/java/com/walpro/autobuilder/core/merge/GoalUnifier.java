@@ -40,15 +40,19 @@ final class GoalUnifier {
     private static final int MODEL_CANDIDATES = 3;
 
     private final GoalPlannerService goals;
+    private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final InputComparison comparison;
     private final String specification;
     private final String inputId;
     private int unified, added, skipped, asked;
 
-    GoalUnifier(GoalPlannerService goals, com.walpro.autobuilder.goal.GoalProgression goalProgression, InputComparison comparison,
+    GoalUnifier(GoalPlannerService goals, com.walpro.autobuilder.goal.purpose.PurposeService purposeService, com.walpro.autobuilder.goal.GoalCommands goalCommands, com.walpro.autobuilder.goal.GoalProgression goalProgression, InputComparison comparison,
                 String specification, String inputId) {
         this.goals = goals;
+        this.purposeService = purposeService;
+        this.goalCommands = goalCommands;
         this.goalProgression = goalProgression;
         this.comparison = comparison;
         this.specification = specification == null ? "" : specification;
@@ -64,7 +68,7 @@ final class GoalUnifier {
             Map<Integer, Boolean> pass = passOf(importRoot);
             List<String> met = new ArrayList<>();
             for (int i = 0; i < criteria.size(); i++) if (Boolean.TRUE.equals(pass.get(i + 1))) met.add(criteria.get(i));
-            goals.addMetCriteria(intentGoalId, met);
+            goalCommands.addMetCriteria(intentGoalId, met);
             for (JsonNode child : importRoot.path("subGoals")) visit(child, intentGoalId);
         }
         log.info("T4-EG: import {} unified into the project's tree -- {} goal(s) unified, {} added, {} not brought, {} pair(s) asked of the model",
@@ -88,8 +92,8 @@ final class GoalUnifier {
             for (int i = 0; i < criteria.size(); i++) {
                 if (Boolean.TRUE.equals(pass.get(i + 1))) met.add(criteria.get(i));
             }
-            goals.addMetCriteria(m.goal().getId(), met);
-            goals.purpose().linkBrought(inputId, m.goal().getId(), m.how());
+            goalCommands.addMetCriteria(m.goal().getId(), met);
+            purposeService.linkBrought(inputId, m.goal().getId(), m.how());
             unified++;
             counterpart = m.goal().getId();
         } else {
@@ -97,7 +101,7 @@ final class GoalUnifier {
                     && (criteria.isEmpty() || pass.values().stream().allMatch(Boolean::booleanValue) && pass.size() >= criteria.size());
             counterpart = goalProgression.addLandedGoal(parentCounterpart, description, criteria, pass, meets, inputId,
                     node.path("id").asText(null));
-            goals.purpose().linkBrought(inputId, counterpart, "added");
+            purposeService.linkBrought(inputId, counterpart, "added");
             added++;
         }
         for (JsonNode child : node.path("subGoals")) visit(child, counterpart);

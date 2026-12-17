@@ -69,7 +69,7 @@ final class RootClosure {
         StringBuilder sb = new StringBuilder();
         // T4-EC slice 5: what was decided about the inputs is judged too: a conflict decided for the receiving project
         // changes neither the tree nor a goal, and without this the root would never be asked again.
-        sb.append(planner.purpose().ledger().hashCode()).append('|');
+        sb.append(planner.commands.purpose().ledger().hashCode()).append('|');
         Map<String, String> output = planner.outputNow();
         if (output != null) {
             new TreeMap<>(output).forEach((path, content) ->
@@ -142,7 +142,7 @@ final class RootClosure {
 
     /** What the ledger reads of a subgoal through the planner (T4-MD step 5 gives these their owners). */
     private ClosureEvaluator.SubgoalReadings readings() {
-        String specification = planner.specification();
+        String specification = planner.commands.purpose().specification();
         boolean traceable = planner.commands.specTraceability != null && specification != null
                 && planner.commands.specTraceability.hasTraceabilitySignal(specification);
         return new ClosureEvaluator.SubgoalReadings(planner::getCriteriaPassStatus, CriteriaBinding::isAuthored,
@@ -240,7 +240,7 @@ final class RootClosure {
         if (repair == null) {
             // No work answers it: the check repaired the project's files itself, or nothing in the run can.
             planner.recordClosureRefusal(refusal.gate(), root.getId(), refusal.failure(), refusal.refutedCriteria());
-            if (refusal.recording() != ClosureVerdict.Recording.RECORDED) planner.unanswerableAtClosure = refusal.failure();
+            if (refusal.recording() != ClosureVerdict.Recording.RECORDED) planner.tree.unanswerableAtClosure = refusal.failure();
             return true;
         }
         java.util.function.Consumer<String> prepare = id -> {
@@ -264,7 +264,7 @@ final class RootClosure {
             planner.recordClosureRefusal(refusal.gate(), root.getId(), refusal.failure(), refusal.refutedCriteria());
             CoverageReviewResult raised = planner.workItems().injectCoverageGaps(root, List.of(repair.description()),
                     repair.gateObservation());
-            if (raised.injected().isEmpty()) planner.unanswerableAtClosure = refusal.failure();
+            if (raised.injected().isEmpty()) planner.tree.unanswerableAtClosure = refusal.failure();
             raised.injectedIds().forEach(prepare);
             return true;
         }
@@ -328,8 +328,8 @@ final class RootClosure {
 
     /** The attempt on {@code root}: what the evaluator reads through the planner, read when a check asks. */
     private ClosureEvaluator.Attempt attemptOn(GoalEntity root) {
-        return new ClosureEvaluator.Attempt(root.getId(), planner.specification(), cycleId(),
-                planner::specBoundBehaviouralCriteria, planner::outputNow, planner::requirements,
+        return new ClosureEvaluator.Attempt(root.getId(), planner.commands.purpose().specification(), cycleId(),
+                planner::specBoundBehaviouralCriteria, planner::outputNow, () -> planner.commands.purpose().requirements(),
                 () -> planner.fileService.getRootDir().resolve("output"), planner::inputTypesUnused,
                 description -> planner.workItems().findExactSubgoalTwin(description));
     }

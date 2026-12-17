@@ -17,20 +17,24 @@ import com.walpro.autobuilder.run.goal.SeedRequirements;
 @Component
 public class DeclaredTestSuite implements com.walpro.autobuilder.build.DeclaredSuite {
 
-    private final ObjectProvider<GoalPlannerService> goalPlanner;
+    private final ObjectProvider<GoalTree> goalTree;
+    private final ObjectProvider<com.walpro.autobuilder.goal.purpose.PurposeService> purpose;
 
-    public DeclaredTestSuite(ObjectProvider<GoalPlannerService> goalPlanner) {
-        this.goalPlanner = goalPlanner;
+    public DeclaredTestSuite(ObjectProvider<GoalTree> goalTree,
+                             ObjectProvider<com.walpro.autobuilder.goal.purpose.PurposeService> purpose) {
+        this.goalTree = goalTree;
+        this.purpose = purpose;
     }
 
     @Override
     public boolean isDeclared() {
-        GoalPlannerService planner = goalPlanner.getIfAvailable();
-        if (planner == null) return false;
-        GoalView root = planner.getRootGoal();
+        GoalTree tree = goalTree.getIfAvailable();
+        var inputs = purpose.getIfAvailable();
+        if (tree == null || inputs == null) return false;
+        GoalView root = tree.getRootGoal();
         if (root == null) return false;
         try {
-            return !planner.requirements().answeredByGate(SeedRequirements.GATE_TESTS).isEmpty();
+            return !inputs.requirements().answeredByGate(SeedRequirements.GATE_TESTS).isEmpty();
         } catch (Exception e) {
             return false;
         }

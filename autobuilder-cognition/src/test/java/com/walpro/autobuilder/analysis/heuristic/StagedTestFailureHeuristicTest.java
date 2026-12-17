@@ -52,16 +52,17 @@ class StagedTestFailureHeuristicTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        heuristic = new StagedTestFailureHeuristic(provider(gate),
-                provider(new com.walpro.autobuilder.goal.DeclaredTestSuite(provider(planner))), provider(planner), provider(probe));
         var purpose = com.walpro.autobuilder.goal.purpose.PurposeService.fileOnly(files);
         purpose.recordSeed(SEED, "test");
-        when(planner.requirements()).thenReturn(purpose);
+        var tree = mock(com.walpro.autobuilder.goal.GoalTree.class);
+        heuristic = new StagedTestFailureHeuristic(provider(gate),
+                provider(new com.walpro.autobuilder.goal.DeclaredTestSuite(provider(tree), provider(purpose))),
+                provider(planner), provider(probe));
         when(planner.writtenRequirementLines()).thenAnswer(i -> purpose.writtenLines());
         GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getDescription()).thenReturn(SEED);
         when(planner.getRootGoal()).thenReturn(root);
-        when(planner.specification()).thenReturn(SEED);
+        when(tree.getRootGoal()).thenReturn(root);
         when(gate.isLive()).thenReturn(true);
         when(outcome.score()).thenReturn(0.8);
         declare(List.of("Every widget entry point is covered by a test.", "gate: tests The whole suite passes."));

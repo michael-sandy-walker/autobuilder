@@ -46,7 +46,7 @@ class RunEndReportServiceTest {
         fileService = new FileService(tempDir.toString(), objectMapper);
         goalPlannerService = mock(GoalPlannerService.class);
         tracker = mock(RecurringDefectTracker.class);
-        service = new RunEndReportService(fileService, goalPlannerService, objectMapper);
+        service = new RunEndReportService(fileService, goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), objectMapper);
         service.setRecurringDefectTracker(tracker);
         lenient().when(tracker.dominantDefect()).thenReturn(Optional.empty());
         lenient().when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());

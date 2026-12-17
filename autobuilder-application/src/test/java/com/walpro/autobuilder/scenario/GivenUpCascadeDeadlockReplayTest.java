@@ -76,7 +76,7 @@ class GivenUpCascadeDeadlockReplayTest {
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
 
-        planner = new PlannerAgent(plannerHost, goalPlannerService, goalCommands, goalProgression,
+        planner = new PlannerAgent(plannerHost, goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), goalCommands, goalProgression,
                 new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, goalCommands, similarityService,
                         org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalKindClassifier.class)),
                 groundingService, abandonedGoalQueryService);

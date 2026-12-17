@@ -724,7 +724,7 @@ public class StuckLayer implements com.walpro.autobuilder.build.StuckReporter {
     }
 
     private String seed() {
-        String spec = purposeService == null ? null : purposeService.specification();
+        String spec = purposeService == null ? null : purposeService.ledgerSpecification();
         return spec == null ? "" : spec;
     }
 

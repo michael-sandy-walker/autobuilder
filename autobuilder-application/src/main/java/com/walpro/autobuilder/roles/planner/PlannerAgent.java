@@ -81,6 +81,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
 
     private final PlannerHost plannerHost;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final SubgoalAdoption subgoalAdoption;
@@ -375,7 +376,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
 
         GoalView root = goalPlannerService.getRootGoal();
         String goalId = root != null ? root.getId() : null;
-        String goalDescription = goalPlannerService.specification();
+        String goalDescription = purposeService.specification();
 
         String parentDescription = parent.getDescription();
 
@@ -658,7 +659,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         GoalView current = goalProgression.settleCurrentSubGoal();
 
         String rootId = root != null ? root.getId() : ctx.currentGoalId();
-        String rootDesc = root != null ? goalPlannerService.specification() : ctx.currentGoalDescription();
+        String rootDesc = root != null ? purposeService.specification() : ctx.currentGoalDescription();
 
         String subId = current != null ? current.getId() : ctx.currentSubGoalId();
         String subDesc = current != null ? current.getDescription() : ctx.currentSubGoalDescription();

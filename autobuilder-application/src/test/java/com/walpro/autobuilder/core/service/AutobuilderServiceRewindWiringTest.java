@@ -321,10 +321,10 @@ class AutobuilderServiceRewindWiringTest {
     void theLoopHoldsWhileAnImportIsPending() {
         var planner = mock(com.walpro.autobuilder.goal.GoalPlannerService.class);
         var purpose = mock(com.walpro.autobuilder.goal.purpose.PurposeService.class);
-        when(planner.purpose()).thenReturn(purpose);
         when(purpose.pendingImports()).thenReturn(List.of(new com.walpro.autobuilder.run.goal.InputEvent("e", "import",
                 "input-2", "reader", null, null, null, null, List.of(), "open", null, "operator", java.time.Instant.now())));
-        service = builder().with(com.walpro.autobuilder.goal.GoalPlannerService.class, planner).build();
+        service = builder().with(com.walpro.autobuilder.goal.GoalPlannerService.class, planner)
+                .with(com.walpro.autobuilder.goal.purpose.PurposeService.class, purpose).build();
         ReflectionTestUtils.setField(service, "context",
                 cycle("cycle-30", null).withCycleResultState(CycleResultState.GOAL_FULFILLED));
 

@@ -173,7 +173,7 @@ class MergeAgentRegistrationRepairMergePathTest {
         var probe = new CompileProbeService(fileService, rollback, buildExecutor, mock(CompileFixInjector.class),
                 fragmentation);
         MergeAgent agent = new MergeAgent(
-                fileService, collector, mergeProcessor, tracker, registrar, goalPlannerService,
+                fileService, collector, mergeProcessor, tracker, registrar, goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
                 buildExecutor, injector, rollback, probe, classifierAgent, fragmentation,
                 com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
         journal.wire(agent);

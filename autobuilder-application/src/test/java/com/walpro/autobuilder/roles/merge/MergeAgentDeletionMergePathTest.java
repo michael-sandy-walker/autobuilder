@@ -262,7 +262,7 @@ class MergeAgentDeletionMergePathTest {
             var fragmentation = new PackageFragmentationCheck(files);
             var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
             var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
-                    mock(MergeActionRegistrar.class), goals, build,
+                    mock(MergeActionRegistrar.class), goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), build,
                     new BlockerSubgoalInjector(goals, goalCommands, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                     probe, errors, fragmentation, classifier);
             journal.wire(agent);
@@ -298,7 +298,7 @@ class MergeAgentDeletionMergePathTest {
         var fragmentation = new PackageFragmentationCheck(files);
         var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
         var registrar = mock(MergeActionRegistrar.class);
-        var agent = new MergeAgent(files, collector, processor, tracker, registrar, goals, build,
+        var agent = new MergeAgent(files, collector, processor, tracker, registrar, goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), build,
                 new BlockerSubgoalInjector(goals, goalCommands, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
         journal.wire(agent);
@@ -445,7 +445,7 @@ class MergeAgentDeletionMergePathTest {
         var goals = mock(GoalPlannerService.class);
         var errors = mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
         var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
-                mock(MergeActionRegistrar.class), goals, build,
+                mock(MergeActionRegistrar.class), goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), build,
                 new BlockerSubgoalInjector(goals, goalCommands, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
         journal.wire(agent);

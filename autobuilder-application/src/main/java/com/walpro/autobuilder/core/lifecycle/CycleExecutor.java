@@ -47,6 +47,7 @@ public class CycleExecutor implements CheckpointableState {
 
     private final ExecutionEngine executionEngine;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
 
@@ -316,7 +317,7 @@ public class CycleExecutor implements CheckpointableState {
         }
 
         if (behaviouralSelfCheck != null) {
-            String spec = goalPlannerService.specification();
+            String spec = purposeService.specification();
             com.walpro.autobuilder.build.BehaviouralSelfCheck.SelfCheckResult selfCheck =
                     behaviouralSelfCheck.observeWithEvidence(
                             context, spec, goalPlannerService::requirementsWorthObserving);
@@ -749,7 +750,7 @@ public class CycleExecutor implements CheckpointableState {
         GoalView current = goalProgression.settleCurrentSubGoal();
 
         String rootId = root != null ? root.getId() : ctx.currentGoalId();
-        String rootDesc = root != null ? goalPlannerService.specification() : ctx.currentGoalDescription();
+        String rootDesc = root != null ? purposeService.specification() : ctx.currentGoalDescription();
 
         String subId = current != null ? current.getId() : null;
         String subDesc = current != null ? current.getDescription() : null;

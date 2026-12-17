@@ -44,13 +44,15 @@ public class ReferenceConsultation implements com.walpro.autobuilder.agent.evolu
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final GoalPlannerService goals;
+    private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final FileService files;
     private final CapabilityImportService imports;
     private final LogInvestigator investigator;
 
-    public ReferenceConsultation(GoalPlannerService goals, FileService files, CapabilityImportService imports,
+    public ReferenceConsultation(GoalPlannerService goals, com.walpro.autobuilder.goal.purpose.PurposeService purposeService, FileService files, CapabilityImportService imports,
                                  LogInvestigator investigator) {
         this.goals = goals;
+        this.purposeService = purposeService;
         this.files = files;
         this.imports = imports;
         this.investigator = investigator;
@@ -102,7 +104,7 @@ public class ReferenceConsultation implements com.walpro.autobuilder.agent.evolu
         Reference r = current();
         if (r != null) return r;
         try {
-            List<InputEntry> kept = goals.purpose().ledger().kept();
+            List<InputEntry> kept = purposeService.ledger().kept();
             return kept.isEmpty() ? null : referenceOf(kept.get(kept.size() - 1).id());
         } catch (RuntimeException | IOException e) {
             log.info("T4-ER: no kept reference could be found for the current work -- {}", e.getMessage());

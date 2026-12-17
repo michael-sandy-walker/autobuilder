@@ -213,7 +213,7 @@ public class GoalProgression {
                             if (!confirmedOnSecondReading) {
                                 log.warn("T6-T: refusing FULFILLED for criteria-gate work item [{}] -- the verifier that raised it"
                                         + " still does not confirm: {}", goalId, check.unconfirmed().get());
-                                planner.unbank(g, criteria, check.unconfirmedCriteria());
+                                commands.unbank(g, criteria, check.unconfirmedCriteria());
                                 return new GoalProgressApplicationResult(goalId, false, current.id(), current.id(), false);
                             }
                         }
@@ -865,7 +865,7 @@ public class GoalProgression {
                 : com.walpro.autobuilder.build.BootGate.BootObservation.abstained();
 
         GoalEntity root = planner.rootGoalEntity();
-        String specText = planner.specification();
+        String specText = commands.purpose().specification();
         Map<String, String> output = tree.cycleContext != null ? tree.cycleContext.previousOutput() : null;
 
         // Snapshotted before the loop: a promotion re-points currentSubGoalId and can mark
@@ -1554,5 +1554,10 @@ public class GoalProgression {
         log.info("T2-EJ: divided {} unmet criteria of {} into {} per-criterion subgoals {} (original SUBSUMED)",
                 distinct.size(), exhaustedGoalId, childIds.size(), childIds);
         return childIds;
+    }
+
+    /** T6-U: why the root cannot close in this run, when the only thing left is a line no kept test answers. */
+    public Optional<String> unanswerableAtClosure() {
+        return Optional.ofNullable(tree.unanswerableAtClosure);
     }
 }

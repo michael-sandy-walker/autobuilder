@@ -55,8 +55,8 @@ class PurposeCharacterisationTest {
         GoalPlannerService planner = planner(project(seedFile));
         Commands.of(planner).addInitialGoal("goal-1", raw.trim());
 
-        assertThat(planner.specification()).isEqualTo(planner.getRootGoal().getDescription());
-        assertThat(planner.purpose().ledger().seed().addedBy()).isEqualTo("seed-file");
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(planner).specification()).isEqualTo(planner.getRootGoal().getDescription());
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(planner).ledger().seed().addedBy()).isEqualTo("seed-file");
     }
 
     @ParameterizedTest
@@ -66,7 +66,7 @@ class PurposeCharacterisationTest {
         GoalPlannerService planner = planner(project(seedFile));
         Commands.of(planner).addInitialGoal("goal-1", raw, "operator");
 
-        assertThat(planner.specification()).isEqualTo(raw).isEqualTo(planner.getRootGoal().getDescription());
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(planner).specification()).isEqualTo(raw).isEqualTo(planner.getRootGoal().getDescription());
     }
 
     @ParameterizedTest
@@ -75,15 +75,15 @@ class PurposeCharacterisationTest {
         Path dir = project(seedFile);
         GoalPlannerService first = planner(dir);
         Commands.of(first).addInitialGoal("goal-1", Files.readString(seedFile).trim());
-        InputEntry seed = first.purpose().ledger().seed();
+        InputEntry seed = com.walpro.autobuilder.testsupport.Purpose.of(first).ledger().seed();
 
         GoalPlannerService restarted = planner(dir);
-        assertThat(restarted.purpose().ledger().seed()).isEqualTo(seed);
-        assertThat(restarted.specification()).isEqualTo(restarted.getRootGoal().getDescription());
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(restarted).ledger().seed()).isEqualTo(seed);
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(restarted).specification()).isEqualTo(restarted.getRootGoal().getDescription());
 
         Files.delete(dir.resolve(PurposeService.PATH));
         GoalPlannerService predatesLedger = planner(dir);
-        assertThat(predatesLedger.purpose().ledger().seed().addedBy()).isEqualTo("migrated");
-        assertThat(predatesLedger.specification()).isEqualTo(predatesLedger.getRootGoal().getDescription());
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(predatesLedger).ledger().seed().addedBy()).isEqualTo("migrated");
+        assertThat(com.walpro.autobuilder.testsupport.Purpose.of(predatesLedger).specification()).isEqualTo(predatesLedger.getRootGoal().getDescription());
     }
 }

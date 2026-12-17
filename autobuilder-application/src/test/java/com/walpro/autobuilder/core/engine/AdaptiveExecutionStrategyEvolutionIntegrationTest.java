@@ -126,7 +126,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 heuristics,
                 graphFacade,
                 evaluationActionRegistrar,
-                goalPlannerService,
+                goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
                 compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal()
         );
 
@@ -283,7 +283,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 heuristics,
                 graphFacade,
                 evaluationActionRegistrar,
-                goalPlannerService,
+                goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
                 compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal()
         );
 

@@ -958,7 +958,7 @@ class ProjectKernelTest {
         Progression.of(planner).applyGoalProgress("credits", GoalProgressState.FULFILLED, "credit observed");
         assertThat(kernelStatus("root")).isEqualTo(GoalStatus.FULFILLED);
 
-        var landed = planner.landIntent("input-1", "Export the ledger as CSV", List.of("Writes ledger.csv"));
+        var landed = com.walpro.autobuilder.testsupport.Commands.of(planner).landIntent("input-1", "Export the ledger as CSV", List.of("Writes ledger.csv"));
 
         assertThat(planner.getRootGoal().getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         assertThat(kernelStatus("root")).isEqualTo(GoalStatus.ACTIVE);
@@ -971,7 +971,7 @@ class ProjectKernelTest {
         assertThat(fulfillmentsOf(kernel, "root")).isEqualTo(2);
 
         // Decided work reopens it the same way.
-        var decided = planner.addDecidedWork("Reject a negative amount", "input-2");
+        var decided = com.walpro.autobuilder.testsupport.Commands.of(planner).addDecidedWork("Reject a negative amount", "input-2");
         assertThat(kernelStatus("root")).isEqualTo(GoalStatus.ACTIVE);
         assertThat(kernelStatus(decided)).isEqualTo(GoalStatus.ACTIVE);
         assertThat(dispositionsOf(kernel, "root")).containsExactly(

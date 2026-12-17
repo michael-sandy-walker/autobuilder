@@ -90,7 +90,7 @@ class EvaluationAgentRepeatRefusalTest {
         agent = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.<EvaluationHeuristic>of(), graphFacade,
-                evaluationActionRegistrar, goalPlannerService,
+                evaluationActionRegistrar, goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
                 compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal());
         agent.setRejectedProposalLedger(ledger);
 
@@ -248,7 +248,7 @@ class EvaluationAgentRepeatRefusalTest {
         EvaluationAgent noLedger = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.<EvaluationHeuristic>of(), graphFacade,
-                evaluationActionRegistrar, goalPlannerService,
+                evaluationActionRegistrar, goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
                 compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal());
         evaluatorRejects();
 

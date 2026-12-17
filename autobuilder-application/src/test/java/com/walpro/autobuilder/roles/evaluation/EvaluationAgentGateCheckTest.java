@@ -74,7 +74,7 @@ class EvaluationAgentGateCheckTest {
         agent = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.of(), graphFacade, evaluationActionRegistrar,
-                goalPlannerService, compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal());
+                goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal());
         agent.setPackageGate(packageGate);
         agent.setBootGate(bootGate);
         agent.setTestRunGate(testRunGate);
@@ -215,7 +215,7 @@ class EvaluationAgentGateCheckTest {
         var root = new com.walpro.autobuilder.run.goal.GoalEntity();
         root.setDescription("Evolve the app; expose GET /books");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
         // T4-CU: this re-run is the boot-gate invocation that actually fires in the field, so it
         // must hand over the behavioural requirements. Calling the two-arg form passed an empty
         // list and the criterion probes were skipped on every boot-gate run for nine runs —
@@ -254,7 +254,7 @@ class EvaluationAgentGateCheckTest {
         var root = new com.walpro.autobuilder.run.goal.GoalEntity();
         root.setDescription("plain spec");
         when(goalPlannerService.getRootGoal()).thenReturn(root);
-        { String spec = root.getDescription(); lenient().when(goalPlannerService.specification()).thenReturn(spec); }
+        { String spec = root.getDescription(); lenient().when(com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService).specification()).thenReturn(spec); }
         when(testRunGate.runOnCandidate(any(), eq("cycle-t4cc"), anyBoolean()))
                 .thenThrow(new IllegalStateException("gate exploded"));
         CycleContextData ctx = contextOnBlocker("goal-test", BuildResult.COMPILE_OK);

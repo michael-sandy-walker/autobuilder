@@ -119,6 +119,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         this.tree = tree;
         this.commands = commands;
         this.current = tree.current;
+        if (commands.purpose() != null) commands.purpose().setTree(tree);
     }
 
     /** T4-MD step 6: the goals, the root, the planning wave and the pointer; read-only to everyone outside. */
@@ -266,19 +267,18 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     // goals from previous sessions without relying on wall-clock timestamps.
 
     /** T4-EC slice 1: the project's inputs, as the goal commands hold them. */
-    public com.walpro.autobuilder.goal.purpose.PurposeService purpose() {
+    private com.walpro.autobuilder.goal.purpose.PurposeService purpose() {
         return commands.purpose();
     }
 
     /** What this project is for; see {@link com.walpro.autobuilder.goal.purpose.PurposeService#specification(GoalView)}. */
-    public String specification() {
-        return purpose().specification(rootGoalEntity());
+    private String specification() {
+        return purpose().specification();
     }
 
     /** T4-EC slice 3: what the project must do, across every input; the seed's authority is every input's. */
-    public com.walpro.autobuilder.goal.purpose.PurposeService requirements() {
-        specification();
-        return purpose();
+    private com.walpro.autobuilder.goal.purpose.PurposeService requirements() {
+        return purpose().requirements();
     }
 
     @Override
@@ -293,128 +293,13 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         return purpose().event(eventId);
     }
 
-    /**
-     * T4-EC slice 3: a further text input, its obligations generated like the seed's and editable like them. A
-     * project input brings the obligations it verified instead (slice 4).
-     */
-    public com.walpro.autobuilder.run.goal.InputEntry addInput(String content, String addedBy) {
-        specification();
-        var input = purpose().addInput(com.walpro.autobuilder.run.goal.InputEntry.KIND_TEXT, content, addedBy);
-        if (seedObligationsGenerator != null) seedObligationsGenerator.ensureFor(content, purpose().obligationsPath(input));
-        if (commands.derivedTests != null) commands.derivedTests.ensureFor(specification());
-        return input;
-    }
-
-    /**
-     * T4-EG: a kept import's intent lands in the goal tree as a goal under the root, carrying what closes it, and current
-     * unless work is under way; a finished root reopened. The import's own goal tree is NOT hung below it: its goals are
-     * unified with the project's ({@code GoalUnifier}), so there is one tree and one root.
-     *
-     * @return the id of the goal the intent landed as
-     */
-    public String landIntent(String inputId, String intent, List<String> criteria) {
-        // Whether work was under way, as it was before the root reopens. (Before T4-MD step 3 this read could itself
-        // close the just-reopened root on its old evidence; reads settle nothing now.)
-        GoalEntity current = currentSubGoalEntity();
-        GoalEntity root = rootGoalEntity();
-        if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
-            commands.recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New project input");
-            goalGraphService.save(root);
-            log.info("T4-EC: root goal reset to ACTIVE: an input arrived");
-        }
-        unanswerableAtClosure = null;
-        String id = "goal-" + java.util.UUID.randomUUID();
-        // Work under way finishes first: a half-made change is not landed over, and the planner reaches this goal next.
-        commands.addSubGoal(id, intent, current == null || current.getStatus() != GoalStatus.ACTIVE, tree.rootId, "planner", null);
-        commands.updatePlanning(id, planning -> planning.withInputId(inputId));
-        if (!criteria.isEmpty()) commands.setAcceptanceCriteria(id, criteria);
-        commands.persist();
-        return id;
-    }
 
 
-    /** T4-EG: {@code criteria} added to a goal a kept import's goal was unified with, each banked as met. */
-    public void addMetCriteria(String goalId, List<String> criteria) {
-        GoalEntity g = tree.goals.get(goalId);
-        if (g == null || criteria.isEmpty()) return;
-        List<String> all = new ArrayList<>(acceptanceCriteriaOf(g));
-        List<String> added = criteria.stream().filter(c -> !all.contains(c)).distinct().toList();
-        if (added.isEmpty()) return;
-        all.addAll(added);
-        Map<Integer, Boolean> bank = getCriteriaPassStatus(g);
-        commands.setAcceptanceCriteria(goalId, all);
-        // Banked by where each one actually stands: the write may drop a line it will not keep as a criterion.
-        commands.saveCriteriaPassStatus(goalId, CriteriaLedger.withMet(acceptanceCriteriaOf(g), added, bank));
-        commands.persist();
-    }
-
-    /**
-     * T4-EC slice 5: every line that states a rule of this project: the obligations and the criteria banked on its goals.
-     * A rule an input changes must go from both: field120 was decided for a 200-character title, and closure went on
-     * demanding the 120 its own completed goals had banked. T4-EG: a kept import's goals are the project's goals, so
-     * their rules count too; only a PENDING import's are not yet the project's.
-     */
-    public List<String> statedRules() {
-        Set<String> out = new LinkedHashSet<>(requirements().obligationsOrClauses());
-        var ledger = purpose().ledger();
-        for (GoalEntity g : tree.goals.values()) {
-            if (g.getPlanning().inputId() != null && ledger.pending(g.getPlanning().inputId())) continue;
-            g.getAcceptanceCriteria().forEach(c -> out.add(String.valueOf(c)));
-        }
-        return new ArrayList<>(out);
-    }
-
-    /**
-     * What the gate refused is not banked any more. Left true, the early exit took the item as finished every cycle and
-     * skipped the agents, the gate refused it every cycle, and nothing could change: 0.4 s cycles on one item until the
-     * convergence brake halted the run, with the work undone (field121; three runs of 2026-10-26 before it).
-     */
-    void unbank(GoalEntity g, List<String> criteria, List<String> refused) {
-        commands.saveCriteriaPassStatus(g.getId(), CriteriaLedger.withRefused(criteria, refused, getCriteriaPassStatus(g)));
-    }
-
-    /**
-     * A cancelled import's goals leave with it: subsumed, so closure's ledger accounts for them.
-     *
-     * @return the criteria they carried, which stop counting
-     */
-    public List<String> withdrawGoals(String inputId) {
-        List<String> carried = new ArrayList<>();
-        for (GoalEntity g : List.copyOf(tree.goals.values())) {
-            if (!inputId.equals(g.getPlanning().inputId())) continue;
-            carried.addAll(acceptanceCriteriaOf(g));
-            if (g.getStatus() == GoalStatus.ACTIVE || g.getStatus() == GoalStatus.COMPLETED) {
-                commands.recordGoalDisposition(g, GoalDisposition.SUBSUMED, List.of(), "its import was cancelled");
-                goalGraphService.save(g);
-            }
-        }
-        if (current.isStale(selection()) && tree.goals.get(current.id()) != null) current.point(null);
-        commands.persist();
-        return carried;
-    }
-
-    /** T4-EC slice 5: a decided rule as work: under the root, carrying the rule as its criterion; a finished root reopened. */
-    public String addDecidedWork(String description, String inputId) {
-        return addDecidedWork(description, inputId, null);
-    }
 
 
-    /** T1-GX: as above, the work item carrying the id of the conflict whose decision made it. */
-    public String addDecidedWork(String description, String inputId, String conflictId) {
-        GoalEntity root = rootGoalEntity();
-        if (root.getStatus() == GoalStatus.COMPLETED || root.getStatus() == GoalStatus.GIVEN_UP) {
-            commands.recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "New decided work");
-            goalGraphService.save(root);
-        }
-        unanswerableAtClosure = null;
-        String id = "goal-" + java.util.UUID.randomUUID();
-        commands.addSubGoal(id, description, current.id() == null, tree.rootId, "planner", null);
-        commands.updatePlanning(id, planning -> planning.withInputId(inputId));
-        if (conflictId != null && !conflictId.isBlank()) commands.setGoalMetadataString(id, GoalWorkingState.CONFLICT_ID, conflictId);
-        commands.setAcceptanceCriteria(id, List.of(description));
-        commands.persist();
-        return id;
-    }
+
+
+
 
     public void setCurrentCycleContext(CycleContextData ctx) {
         tree.cycleContext = ctx;
@@ -1261,13 +1146,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         }
     }
 
-    /** T6-U: set when closure was refused only for a line no kept test answers; the run halts on it. */
-    volatile String unanswerableAtClosure;
-
-    /** T6-U: why the root cannot close in this run, when the only thing left is a line no kept test answers. */
-    public Optional<String> unanswerableAtClosure() {
-        return Optional.ofNullable(unanswerableAtClosure);
-    }
 
     void refuseClosureUnrepairable(String gate, String detail) {
         log.warn("T4-DK: root closure REFUSED by {} — {}; the repair work item deduplicates against "

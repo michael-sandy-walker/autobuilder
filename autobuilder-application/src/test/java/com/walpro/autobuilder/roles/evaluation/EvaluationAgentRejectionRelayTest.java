@@ -85,7 +85,7 @@ class EvaluationAgentRejectionRelayTest {
         agent = new EvaluationAgent(
                 evaluationHost, scoringService, evaluationInterpreter, problemDetector,
                 heuristicNegotiator, List.of(), graphFacade, evaluationActionRegistrar,
-                goalPlannerService, compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal());
+                goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal());
     }
 
     private CycleContextData contextWithACandidate() {

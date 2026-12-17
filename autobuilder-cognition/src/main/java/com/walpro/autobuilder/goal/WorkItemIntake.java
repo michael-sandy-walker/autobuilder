@@ -47,7 +47,7 @@ final class WorkItemIntake {
         }
 
         List<String> missing = planner.coverageRetrospectiveService.findMissingFeatures(
-                planner.specification(), planner.getAllGoals());
+                planner.commands.purpose().specification(), planner.getAllGoals());
 
         if (missing.isEmpty()) {
             log.info("coverage-review: no gaps found — root goal appears fully covered");
@@ -148,10 +148,10 @@ final class WorkItemIntake {
      */
     boolean requireEntryPointNow(Map<String, String> outputFiles) {
         GoalEntity root = planner.rootGoalEntity();
-        if (root == null || planner.specification() == null) return false;
+        if (root == null || planner.commands.purpose().specification() == null) return false;
         if (outputFiles == null || outputFiles.isEmpty()) return false;
         if (planner.endpointSurfaceQuery == null
-                || !planner.endpointSurfaceQuery.specRequiresRunnableArtifact(planner.specification())) {
+                || !planner.endpointSurfaceQuery.specRequiresRunnableArtifact(planner.commands.purpose().specification())) {
             return false;
         }
         if (com.walpro.autobuilder.build.EntryPointScan

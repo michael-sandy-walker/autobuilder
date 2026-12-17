@@ -271,7 +271,7 @@ public class DerivedTests implements DerivedTestAuthority {
     private com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
 
     private String specification() {
-        String spec = purposeService == null ? null : purposeService.specification();
+        String spec = purposeService == null ? null : purposeService.ledgerSpecification();
         return spec == null ? "" : spec;
     }
 

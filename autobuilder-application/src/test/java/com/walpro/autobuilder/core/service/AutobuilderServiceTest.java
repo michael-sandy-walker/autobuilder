@@ -1027,7 +1027,7 @@ class AutobuilderServiceTest {
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
         when(cycleExecutor.runCycle(any())).thenAnswer(inv -> CycleContextData.builder().build());
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(goalPlannerService.unanswerableAtClosure()).thenReturn(Optional.of("no test could be kept for 1 requirement"));
+        when(goalProgression.unanswerableAtClosure()).thenReturn(Optional.of("no test could be kept for 1 requirement"));
 
         autobuilderService.runAutobuilderCycle();
 

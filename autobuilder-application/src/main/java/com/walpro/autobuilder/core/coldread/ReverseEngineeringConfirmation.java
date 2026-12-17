@@ -280,7 +280,7 @@ public class ReverseEngineeringConfirmation {
                 held.add(id);
                 criteria += c.claims().size();
             } else {
-                open.add(goals.landIntent(inputId, c.line(), List.of()));
+                open.add(goalCommands.landIntent(inputId, c.line(), List.of()));
             }
         }
         log.warn("T4-ES: input {} landed -- {} line(s) the project already does ({} criteria), {} open", inputId, held.size(),

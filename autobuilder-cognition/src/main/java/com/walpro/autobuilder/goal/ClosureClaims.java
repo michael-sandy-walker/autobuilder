@@ -184,7 +184,7 @@ final class ClosureClaims {
             // empty string — which left every criterion on a target with no network surface
             // unexercisable and the check silently abstaining at every closure. The planner still
             // forms no opinion about these words; it passes the ones it was given.
-            String specText = planner.specification();
+            String specText = planner.commands.purpose().specification();
             return planner.closureClaimVerifier.refute(goalId, criteria, specText);
         } catch (RuntimeException e) {
             log.warn("T4-CU: closure-claim check for {} failed ({}) — treating as unchecked, not as refuted",
@@ -217,7 +217,7 @@ final class ClosureClaims {
             return Optional.empty();
         }
         String claim = item.claim();
-        String specText = planner.specification();
+        String specText = planner.commands.purpose().specification();
         try {
             if (BlockerTypes.CLAIM_SERVES.equals(claim)) {
                 var recheck = planner.closureClaimVerifier.recheckObservedDefect(g.getId(), g.getDescription(), specText);

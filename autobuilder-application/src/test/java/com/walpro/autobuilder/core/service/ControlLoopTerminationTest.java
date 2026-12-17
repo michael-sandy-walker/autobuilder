@@ -185,10 +185,11 @@ class ControlLoopTerminationTest {
 
         assertThat(service.runRequestedCycle()).isTrue();
 
-        InOrder order = inOrder(publisher, goalPlannerService, contextCoordinator, cycleExecutor);
+        InOrder order = inOrder(publisher, com.walpro.autobuilder.testsupport.TreeSync.of(goalPlannerService), goalPlannerService,
+                contextCoordinator, cycleExecutor);
         order.verify(publisher).recover();
-        order.verify(goalPlannerService).importGoalsTheJournalLacks();
-        order.verify(goalPlannerService).recoverJournalGoals();
+        order.verify(com.walpro.autobuilder.testsupport.TreeSync.of(goalPlannerService)).importGoalsTheJournalLacks();
+        order.verify(com.walpro.autobuilder.testsupport.TreeSync.of(goalPlannerService)).recoverJournalGoals();
         order.verify(goalPlannerService).repairCurrentSubGoalIfStale();
         order.verify(contextCoordinator).prepareRuntimeContext(any());
         order.verify(cycleExecutor).runCycle(prepared);

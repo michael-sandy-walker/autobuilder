@@ -58,8 +58,8 @@ class ContinueStateTest {
             GoalPlannerService planner = mock(GoalPlannerService.class);
             when(planner.getAllGoals()).thenReturn(java.util.List.of());
             when(planner.getCurrentSubGoalId()).thenReturn("s1");
-            when(planner.restoreGoalStateAsOf(any(), any(), any(), any()))
-                    .thenReturn(new GoalPlannerService.RewindResult(0, 0, "s1"));
+            when(com.walpro.autobuilder.testsupport.TreeSync.of(planner).restoreGoalStateAsOf(any(), any(), any(), any()))
+                    .thenReturn(new com.walpro.autobuilder.goal.GoalTreeSync.RewindResult(0, 0, "s1"));
             var diff = new com.walpro.autobuilder.settings.DiffConfigProperties();
             diff.setExcludeFolders(java.util.List.of("target", "logs"));
             StateFingerprintService fingerprints = new StateFingerprintService(files, mapper, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner), manifest, diff);
@@ -70,7 +70,7 @@ class ContinueStateTest {
             ReflectionTestUtils.setField(checkpoints, "enabled", true);
             ReflectionTestUtils.setField(checkpoints, "retainCheckpoints", 40);
             checkpoints.setSnapshotService(new MutationSnapshotService(files, mapper));
-            rewind = new RewindService(files, mapper, checkpoints, manifest, log, planner, fingerprints, identity);
+            rewind = new RewindService(files, mapper, checkpoints, manifest, log, com.walpro.autobuilder.testsupport.TreeSync.of(planner), fingerprints, identity);
             org.springframework.test.util.ReflectionTestUtils.setField(rewind, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
         }
 

@@ -89,7 +89,7 @@ class CycleExecutorGoalLoopTest {
         // real service, but spy so we can keep attempt-ids deterministic
         goalPlannerService = PlannerJournals.spiedPlanner(fileService, goalGraphService, goalPlannerConfig);
         goalPlannerService.setCurrentCycleContext(CycleContextData.builder().build());
-        goalPlannerService.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(goalPlannerService).load();
 
         doReturn(new AttemptIds("attempt-1", "attempt-parent-0"))
                 .when(goalPlannerService).ensureAttemptIdsForCurrentScope();

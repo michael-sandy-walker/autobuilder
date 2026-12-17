@@ -4,7 +4,6 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalTransitionLog;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import lombok.RequiredArgsConstructor;
@@ -61,7 +60,7 @@ public class RewindService {
     private final CheckpointService checkpointService;
     private final StateManifest stateManifest;
     private final GoalTransitionLog goalTransitionLog;
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTreeSync goalTreeSync;
     private final StateFingerprintService stateFingerprintService;
     private final com.walpro.autobuilder.platform.RunIdentityService runIdentityService;
 
@@ -113,16 +112,16 @@ public class RewindService {
         }
 
         int undone = fold.transitionsUndone();
-        GoalPlannerService.RewindResult goals;
+        com.walpro.autobuilder.goal.GoalTreeSync.RewindResult goals;
         try {
             goals = journaled
-                    ? goalPlannerService.restoreGoalStateAt(record.journalRevision(), toCycleId,
+                    ? goalTreeSync.restoreGoalStateAt(record.journalRevision(), toCycleId,
                             fold.statuses(), fold.existingGoalIds(), record.currentSubGoalId(), record.rootGoalId())
-                    : goalPlannerService.restoreGoalStateAsOf(
+                    : goalTreeSync.restoreGoalStateAsOf(
                             fold.statuses(), fold.existingGoalIds(), record.currentSubGoalId(), record.rootGoalId());
         } catch (Exception e) {
             failures.add("goal state: " + e.getMessage());
-            goals = new GoalPlannerService.RewindResult(0, 0, record.currentSubGoalId());
+            goals = new com.walpro.autobuilder.goal.GoalTreeSync.RewindResult(0, 0, record.currentSubGoalId());
         }
 
         StateManifest.Restore holders =

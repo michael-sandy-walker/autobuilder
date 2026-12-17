@@ -89,7 +89,7 @@ class JournaledAutomaticRewindTest {
         ReflectionTestUtils.setField(checkpoints, "enabled", true);
         ReflectionTestUtils.setField(checkpoints, "retainCheckpoints", 40);
         checkpoints.setSnapshotService(new MutationSnapshotService(files, mapper));
-        RewindService rewind = new RewindService(files, mapper, checkpoints, manifest, log, planner, fingerprints, identity);
+        RewindService rewind = new RewindService(files, mapper, checkpoints, manifest, log, com.walpro.autobuilder.testsupport.TreeSync.of(planner), fingerprints, identity);
         ReflectionTestUtils.setField(rewind, "kernelPublisher", publisher);
         policy = new RewindPolicy(rewind);
     }

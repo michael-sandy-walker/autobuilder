@@ -48,7 +48,7 @@ class GoalUnifierTest {
     void setUp() throws Exception {
         goals = PlannerJournals.planner(new FileService(base.toString(), mapper), mock(GoalGraphService.class),
                 mock(GoalPlannerConfigProperties.class));
-        goals.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(goals).load();
         Commands.of(goals).addInitialGoal("root", "A library API.");
         Commands.of(goals).addSubGoal("books", "Implement POST /books and GET /books", false);
         Commands.of(goals).setAcceptanceCriteria("books", List.of("POST /books returns 201", "GET /books lists all books"));

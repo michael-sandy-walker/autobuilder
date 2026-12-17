@@ -28,7 +28,7 @@ class GoalCounterNamesTest {
     private GoalPlannerService planner() throws Exception {
         var planner = PlannerJournals.planner(new FileService(project.toString(), new ObjectMapper()),
                 mock(GoalGraphService.class), new GoalPlannerConfigProperties());
-        planner.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(planner).load();
         return planner;
     }
 

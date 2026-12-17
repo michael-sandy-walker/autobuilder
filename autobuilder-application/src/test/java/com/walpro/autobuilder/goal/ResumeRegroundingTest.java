@@ -59,14 +59,14 @@ class ResumeRegroundingTest {
         when(fileService.existsResolved(goalFile)).thenReturn(false);
 
         service = PlannerJournals.planner(fileService, goalGraphService, config);
-        service.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(service).load();
     }
 
     @Test
     void aResumedPlannerChoosesTheSameGoalsInTheSameOrderAfterACompletedSibling() throws IOException {
         var files = new FileService(tempDir.resolve("project").toString(), new com.fasterxml.jackson.databind.ObjectMapper());
         var live = PlannerJournals.planner(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
-        live.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(live).load();
         Commands.of(live).resetInitialGoal("root", "Keep a balanced ledger");
         for (var id : List.of("debits", "credits", "balance")) {
             Commands.of(live).addSubGoal(id, "Implement the " + id + " part of the ledger", id.equals("debits"), "root");
@@ -75,7 +75,7 @@ class ResumeRegroundingTest {
         assertThat(live.getCurrentSubGoalId()).isEqualTo("credits");
 
         var resumed = PlannerJournals.planner(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
-        resumed.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(resumed).load();
         assertThat(resumed.getCurrentSubGoalId()).isEqualTo("credits");
         for (var planner : List.of(live, resumed)) {
             Progression.of(planner).applyGoalProgress("credits", GoalProgressState.FULFILLED, "credits recorded");

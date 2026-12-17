@@ -59,7 +59,7 @@ class GoalPlannerServiceTreeChangeEventTest {
         events = mock(ApplicationEventPublisher.class);
         service = PlannerJournals.planner(fileService, goalGraphService, config);
         Commands.of(service).setApplicationEventPublisher(events);
-        service.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(service).load();
     }
 
     @Test

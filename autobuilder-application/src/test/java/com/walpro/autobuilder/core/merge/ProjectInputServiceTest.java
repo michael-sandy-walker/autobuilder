@@ -83,7 +83,7 @@ class ProjectInputServiceTest {
                 """);
 
         goals = PlannerJournals.planner(files, mock(GoalGraphService.class), mock(GoalPlannerConfigProperties.class));
-        goals.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(goals).load();
         Commands.of(goals).addInitialGoal("root", SEED);
         GoalEntities.root(goals).setStatus(GoalStatus.COMPLETED);
 

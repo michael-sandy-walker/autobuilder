@@ -76,7 +76,7 @@ class CycleExecutorSignalLifetimeWiringTest {
 
         GoalPlannerService goalPlannerService = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         goalPlannerService.setCurrentCycleContext(CycleContextData.builder().build());
-        goalPlannerService.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(goalPlannerService).load();
         Commands.of(goalPlannerService).resetInitialGoal("root", "Root");
         Commands.of(goalPlannerService).addSubGoal("g1", "Leaf", true, "root");
 

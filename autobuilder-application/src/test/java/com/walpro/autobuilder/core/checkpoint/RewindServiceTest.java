@@ -79,9 +79,9 @@ class RewindServiceTest {
         org.springframework.test.util.ReflectionTestUtils.setField(checkpoints, "kernelPublisher", journal);
         ReflectionTestUtils.setField(checkpoints, "enabled", true);
         ReflectionTestUtils.setField(checkpoints, "retainCheckpoints", 40);
-        when(planner.restoreGoalStateAsOf(any(), any(), any(), any()))
-                .thenReturn(new GoalPlannerService.RewindResult(2, 1, "s1"));
-        rewind = new RewindService(fileService, mapper, checkpoints, manifest, log, planner, fingerprints, identity);
+        when(com.walpro.autobuilder.testsupport.TreeSync.of(planner).restoreGoalStateAsOf(any(), any(), any(), any()))
+                .thenReturn(new com.walpro.autobuilder.goal.GoalTreeSync.RewindResult(2, 1, "s1"));
+        rewind = new RewindService(fileService, mapper, checkpoints, manifest, log, com.walpro.autobuilder.testsupport.TreeSync.of(planner), fingerprints, identity);
         org.springframework.test.util.ReflectionTestUtils.setField(rewind, "kernelPublisher", journal);
     }
 
@@ -186,7 +186,7 @@ class RewindServiceTest {
         ArgumentCaptor<Map<String, GoalStatus>> statuses = ArgumentCaptor.forClass(Map.class);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Set<String>> existing = ArgumentCaptor.forClass(Set.class);
-        verify(planner).restoreGoalStateAsOf(statuses.capture(), existing.capture(), anyString(),
+        verify(com.walpro.autobuilder.testsupport.TreeSync.of(planner)).restoreGoalStateAsOf(statuses.capture(), existing.capture(), anyString(),
                 any());
 
         assertThat(statuses.getValue()).containsEntry("g1", GoalStatus.ACTIVE);
@@ -236,7 +236,7 @@ class RewindServiceTest {
 
         assertThat(result.performed()).isFalse();
         assertThat(result.refusedBecause()).contains("archived copy");
-        verify(planner, never()).restoreGoalStateAsOf(any(), any(), any(), any());
+        verify(com.walpro.autobuilder.testsupport.TreeSync.of(planner), never()).restoreGoalStateAsOf(any(), any(), any(), any());
     }
 
     @Test
@@ -640,8 +640,8 @@ class RewindServiceTest {
                 com.walpro.autobuilder.run.goal.GoalType.SUBGOAL, null);
         late.setStatus(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED);
         when(planner.getAllGoals()).thenReturn(java.util.List.of(late));
-        when(planner.restoreGoalStateAt(org.mockito.ArgumentMatchers.anyLong(), any(), any(), any(), any(), any()))
-                .thenReturn(new GoalPlannerService.RewindResult(1, 1, "s1", Set.of("late")));
+        when(com.walpro.autobuilder.testsupport.TreeSync.of(planner).restoreGoalStateAt(org.mockito.ArgumentMatchers.anyLong(), any(), any(), any(), any(), any()))
+                .thenReturn(new com.walpro.autobuilder.goal.GoalTreeSync.RewindResult(1, 1, "s1", Set.of("late")));
         ArgumentCaptor<Path> staged = ArgumentCaptor.forClass(Path.class);
         org.mockito.Mockito.doAnswer(call -> {
             // The staged copy holds the point's source and nothing the archive keeps beside it.
@@ -660,9 +660,9 @@ class RewindServiceTest {
         Path output = fileService.resolveSecurePath("output");
         verify(journal).publishRestore(org.mockito.ArgumentMatchers.eq(output),
                 any(), org.mockito.ArgumentMatchers.eq(7L));
-        verify(planner).restoreGoalStateAt(org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.eq("cycle-1"),
+        verify(com.walpro.autobuilder.testsupport.TreeSync.of(planner)).restoreGoalStateAt(org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.eq("cycle-1"),
                 any(), any(), any(), any());
-        verify(planner, never()).restoreGoalStateAsOf(any(), any(), any(), any());
+        verify(com.walpro.autobuilder.testsupport.TreeSync.of(planner), never()).restoreGoalStateAsOf(any(), any(), any(), any());
         assertThat(staged.getValue()).as("staging is cleared").doesNotExist();
         assertThat(tmp.resolve(RewindService.RESTORE_MARK)).as("finished: no mark").doesNotExist();
         assertThat(rewind.interruptedRestore()).isEmpty();
@@ -684,7 +684,7 @@ class RewindServiceTest {
 
         assertThat(result.performed()).isFalse();
         assertThat(result.refusedBecause()).contains("requires recovery");
-        verify(planner, never()).restoreGoalStateAt(org.mockito.ArgumentMatchers.anyLong(), any(), any(), any(), any(), any());
+        verify(com.walpro.autobuilder.testsupport.TreeSync.of(planner), never()).restoreGoalStateAt(org.mockito.ArgumentMatchers.anyLong(), any(), any(), any(), any(), any());
         assertThat(tmp.resolve(RewindService.RESTORE_MARK)).doesNotExist();
     }
 

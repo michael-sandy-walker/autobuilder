@@ -364,7 +364,7 @@ class ProjectKernelTest {
         // Simulate a missing GoalStack and a new process with no legacy view.
         Files.delete(project.resolve("meta/GoalStack.json"));
         var replayed = planner(files, goalCommands(newKernel()));
-        replayed.recoverJournalGoals();
+        com.walpro.autobuilder.testsupport.TreeSync.of(replayed).recoverJournalGoals();
         assertThat(replayed.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED);
         assertThat(replayed.getGoalById(followUp).getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
         assertThat(replayed.getRootGoal().getResolution()).isEqualTo(planner.getRootGoal().getResolution());
@@ -396,7 +396,7 @@ class ProjectKernelTest {
 
         Files.delete(project.resolve("meta/GoalStack.json"));
         var replayed = planner(files, goalCommands(newKernel()));
-        replayed.recoverJournalGoals();
+        com.walpro.autobuilder.testsupport.TreeSync.of(replayed).recoverJournalGoals();
         for (var id : List.of("parser", "report")) {
             var live = planner.getGoalById(id);
             var recovered = replayed.getGoalById(id);
@@ -425,7 +425,7 @@ class ProjectKernelTest {
         Progression.of(planner).transitionGoal("export", com.walpro.autobuilder.run.goal.GoalStatus.GIVEN_UP, "no exporter");
         assertThat(kernel.committedRevision()).isGreaterThan(point);
 
-        planner.restoreGoalStateAt(point, "cycle-1", Map.of(), Set.of("root", "parser", "report"), "parser", "root");
+        com.walpro.autobuilder.testsupport.TreeSync.of(planner).restoreGoalStateAt(point, "cycle-1", Map.of(), Set.of("root", "parser", "report"), "parser", "root");
 
         var goals = kernel.view().state().goals();
         var sources = kernel.view().goalSources();
@@ -447,7 +447,7 @@ class ProjectKernelTest {
                 .filter(GoalDispositionRecorded.class::isInstance).count()).isGreaterThanOrEqualTo(4);
         Files.delete(project.resolve("meta/GoalStack.json"));
         var replayed = planner(files, goalCommands(newKernel()));
-        replayed.recoverJournalGoals();
+        com.walpro.autobuilder.testsupport.TreeSync.of(replayed).recoverJournalGoals();
         assertThat(replayed.getGoalById("parser").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
 
         // Run again -- as when an interrupted restore is finished -- it changes nothing more.
@@ -480,7 +480,7 @@ class ProjectKernelTest {
         var restarted = planner(files, goalCommands(newKernel()));
         assertThat(restarted.getGoalById("parser").getStatus()).as("the edited record, before recovery")
                 .isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
-        restarted.recoverJournalGoals();
+        com.walpro.autobuilder.testsupport.TreeSync.of(restarted).recoverJournalGoals();
 
         assertThat(restarted.getGoalById("parser").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         assertThat(kernelStatus("parser")).isEqualTo(GoalStatus.ACTIVE);
@@ -521,8 +521,8 @@ class ProjectKernelTest {
         var commands = goalCommands(newKernel());
         var restarted = planner(files, commands);
         assertThat(restarted.getGoalById("parser").getDescription()).isEqualTo("Parse ledger entries");
-        restarted.importGoalsTheJournalLacks();
-        restarted.recoverJournalGoals();
+        com.walpro.autobuilder.testsupport.TreeSync.of(restarted).importGoalsTheJournalLacks();
+        com.walpro.autobuilder.testsupport.TreeSync.of(restarted).recoverJournalGoals();
 
         var parser = restarted.getGoalById("parser");
         assertThat(parser.getDescription()).isEqualTo("Parse ledger entries and their dates");
@@ -559,8 +559,8 @@ class ProjectKernelTest {
         var restarted = planner(files, commands);
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(restarted.getGoalById("parser")))
                 .doesNotContainKey(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE);
-        restarted.importGoalsTheJournalLacks();
-        restarted.recoverJournalGoals();
+        com.walpro.autobuilder.testsupport.TreeSync.of(restarted).importGoalsTheJournalLacks();
+        com.walpro.autobuilder.testsupport.TreeSync.of(restarted).recoverJournalGoals();
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(restarted.getGoalById("parser")))
                 .extractingByKey(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGINATING_GATE).isEqualTo("boot-gate");
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(restarted.getGoalById("root")))
@@ -590,7 +590,7 @@ class ProjectKernelTest {
                 .isEqualTo(com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.NONE);
         var restarted = planner(files, commands);
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(GoalEntities.goal(restarted, "parser"), "inputId", "input-1");
-        restarted.importGoalsTheJournalLacks();
+        com.walpro.autobuilder.testsupport.TreeSync.of(restarted).importGoalsTheJournalLacks();
         assertThat(commands.committedGoal("parser", restarted.getAllGoals()).orElseThrow().planning().inputId())
                 .isEqualTo("input-1");
     }
@@ -614,10 +614,10 @@ class ProjectKernelTest {
         map.put(legacy.getId(), legacy);
 
         assertThat(commands.committedGoal("legacy-report", restarted.getAllGoals())).isEmpty();
-        restarted.importGoalsTheJournalLacks();
+        com.walpro.autobuilder.testsupport.TreeSync.of(restarted).importGoalsTheJournalLacks();
         assertThat(commands.committedGoal("legacy-report", restarted.getAllGoals())).isPresent();
         long events = Files.size(project.resolve("meta/kernel/project-events.json"));
-        restarted.importGoalsTheJournalLacks();
+        com.walpro.autobuilder.testsupport.TreeSync.of(restarted).importGoalsTheJournalLacks();
         assertThat(Files.size(project.resolve("meta/kernel/project-events.json"))).isEqualTo(events);
     }
 
@@ -637,7 +637,7 @@ class ProjectKernelTest {
 
         Commands.of(planner).setAcceptanceCriteria("child", List.of("Records a debit", "Records a credit"));
         Commands.of(planner).publishGoalDefinitions();
-        planner.recoverJournalGoals();
+        com.walpro.autobuilder.testsupport.TreeSync.of(planner).recoverJournalGoals();
 
         assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
         assertThat(newKernel().view().state().goals().values()).filteredOn(goal ->
@@ -713,7 +713,7 @@ class ProjectKernelTest {
         // The plan revises the goal; the cycle boundary publishes it and the journal reopens it.
         Commands.of(planner).setAcceptanceCriteria("child", List.of("Records a debit", "Records a credit"));
         Commands.of(planner).publishGoalDefinitions();
-        planner.recoverJournalGoals();
+        com.walpro.autobuilder.testsupport.TreeSync.of(planner).recoverJournalGoals();
         assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
 
         // The debit evidence from before the revision does not close it.
@@ -991,7 +991,7 @@ class ProjectKernelTest {
         // A new process: the resume of a kernel lineage in AutobuilderService.performStart.
         var resumed = planner(files, goalCommands(newKernel()));
         Commands.of(resumed).publishGoalDefinitions();
-        resumed.recoverJournalGoals();
+        com.walpro.autobuilder.testsupport.TreeSync.of(resumed).recoverJournalGoals();
         new com.walpro.autobuilder.goal.ResumeRegrounding(resumed).reground("Resumed kernel lineage");
 
         assertThat(resumed.getGoalById("debits").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
@@ -1055,7 +1055,7 @@ class ProjectKernelTest {
         when(verifier.verifySecondOpinion(anyString(), anyList(), anyMap()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
         planner.setCriteriaVerificationService(verifier);
-        planner.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(planner).load();
         return planner;
     }
 

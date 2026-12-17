@@ -64,7 +64,7 @@ class PlacementMoveInvalidatesCriteriaReplayTest {
         when(fileService.existsResolved(goalFile)).thenReturn(false);
         goals = PlannerJournals.planner(fileService, goalGraphService, config);
         goals.setCurrentCycleContext(CycleContextData.builder().build());
-        goals.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(goals).load();
     }
 
     /** The anomalous tree: Book apart from the peers that name it. */

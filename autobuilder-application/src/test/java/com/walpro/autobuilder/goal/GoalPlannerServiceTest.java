@@ -60,7 +60,7 @@ class GoalPlannerServiceTest {
 
         service = PlannerJournals.planner(fileService, goalGraphService, config);
         service.setCurrentCycleContext(CycleContextData.builder().build());
-        service.init(); // Manually initialize
+        com.walpro.autobuilder.testsupport.TreeSync.of(service).load(); // Manually initialize
     }
 
     /**
@@ -697,7 +697,7 @@ class GoalPlannerServiceTest {
         Commands.of(service).addSubGoal("b", "B under A", true, "a"); // 2 saves
         Commands.of(service).addSubGoal("c", "C under B", true, "b"); // 2 saves
 
-        service.migrateToGraph(); // 4 saves
+        com.walpro.autobuilder.testsupport.TreeSync.of(service).migrateToGraph(); // 4 saves
 
         verify(goalGraphService, atLeast(4)).save(any(GoalEntity.class));
         verify(goalGraphService, atLeast(1)).setParent(eq("a"), eq("root"));

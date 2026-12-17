@@ -69,7 +69,7 @@ class GoalPlannerServiceRewindTest {
         cut = log.append("s1", null, "ACTIVE", GoalTransition.Kind.CREATED, "cycle-1", null);
         log.append("s1", "ACTIVE", "COMPLETED", GoalTransition.Kind.CHANGED, "cycle-2", "done");
 
-        GoalPlannerService.RewindResult result = service.restoreGoalStateAsOf(
+        com.walpro.autobuilder.goal.GoalTreeSync.RewindResult result = com.walpro.autobuilder.testsupport.TreeSync.of(service).restoreGoalStateAsOf(
                 log.statusesAsOf(cut), log.goalsExistingAsOf(cut), "s1");
 
         assertThat(service.getGoalById("s1").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -88,7 +88,7 @@ class GoalPlannerServiceRewindTest {
         long cut = log.append("s1", null, "ACTIVE", GoalTransition.Kind.CREATED, "cycle-1", null);
         log.append("s2", null, "ACTIVE", GoalTransition.Kind.CREATED, "cycle-2", null);
 
-        GoalPlannerService.RewindResult result = service.restoreGoalStateAsOf(
+        com.walpro.autobuilder.goal.GoalTreeSync.RewindResult result = com.walpro.autobuilder.testsupport.TreeSync.of(service).restoreGoalStateAsOf(
                 log.statusesAsOf(cut), log.goalsExistingAsOf(cut), "s1");
 
         assertThat(service.getGoalById("s2")).isNull();
@@ -112,7 +112,7 @@ class GoalPlannerServiceRewindTest {
         org.mockito.Mockito.when(goalGraphService.findById("pruned"))
                 .thenReturn(java.util.Optional.of(fromGraph));
 
-        service.restoreGoalStateAsOf(log.statusesAsOf(cut), log.goalsExistingAsOf(cut), "s1");
+        com.walpro.autobuilder.testsupport.TreeSync.of(service).restoreGoalStateAsOf(log.statusesAsOf(cut), log.goalsExistingAsOf(cut), "s1");
 
         assertThat(service.getGoalById("pruned"))
                 .as("it existed at the cut point, so the restored tree must contain it")
@@ -129,7 +129,7 @@ class GoalPlannerServiceRewindTest {
         log.append("s1", "ACTIVE", "COMPLETED", GoalTransition.Kind.CHANGED, "cycle-2", "done");
         int before = log.readAll().size();
 
-        service.restoreGoalStateAsOf(log.statusesAsOf(cut), log.goalsExistingAsOf(cut), "s1");
+        com.walpro.autobuilder.testsupport.TreeSync.of(service).restoreGoalStateAsOf(log.statusesAsOf(cut), log.goalsExistingAsOf(cut), "s1");
 
         assertThat(log.readAll()).hasSizeGreaterThan(before);
         assertThat(log.readAll()).anyMatch(t -> t.kind() == GoalTransition.Kind.REWOUND
@@ -146,7 +146,7 @@ class GoalPlannerServiceRewindTest {
         long cut = log.append("root", null, "ACTIVE", GoalTransition.Kind.CREATED, "cycle-1", null);
         cut = log.append("s1", null, "ACTIVE", GoalTransition.Kind.CREATED, "cycle-1", null);
 
-        GoalPlannerService.RewindResult result = service.restoreGoalStateAsOf(
+        com.walpro.autobuilder.goal.GoalTreeSync.RewindResult result = com.walpro.autobuilder.testsupport.TreeSync.of(service).restoreGoalStateAsOf(
                 log.statusesAsOf(cut), log.goalsExistingAsOf(cut), "gone");
 
         assertThat(result.currentSubGoalId()).isEqualTo("s1");
@@ -182,7 +182,7 @@ class GoalPlannerServiceRewindTest {
         org.mockito.Mockito.when(goalGraphService.findById("foreign-leaf"))
                 .thenReturn(java.util.Optional.of(foreignLeaf));
 
-        service.restoreGoalStateAsOf(
+        com.walpro.autobuilder.testsupport.TreeSync.of(service).restoreGoalStateAsOf(
                 Map.of("foreign-root", GoalStatus.ACTIVE, "foreign-leaf", GoalStatus.ACTIVE),
                 java.util.Set.of("foreign-root", "foreign-leaf"),
                 "foreign-leaf",
@@ -202,7 +202,7 @@ class GoalPlannerServiceRewindTest {
         installTree(goal("live-root", null, GoalStatus.ACTIVE),
                 goal("live-sub", "live-root", GoalStatus.ACTIVE));
 
-        service.restoreGoalStateAsOf(Map.of(), java.util.Set.of("live-root", "live-sub"),
+        com.walpro.autobuilder.testsupport.TreeSync.of(service).restoreGoalStateAsOf(Map.of(), java.util.Set.of("live-root", "live-sub"),
                 "live-sub", "a-root-nobody-has");
 
         assertThat(service.getRootGoal().getId()).isEqualTo("live-root");

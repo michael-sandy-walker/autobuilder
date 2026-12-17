@@ -117,7 +117,7 @@ class ScriptedPlannerRunsARecordedCycleTest {
         GoalPlannerService planner = PlannerJournals.planner(files, mock(GoalGraphService.class),
                 mock(GoalPlannerConfigProperties.class));
         planner.setCurrentCycleContext(CycleContextData.builder().build());
-        planner.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(planner).load();
         Commands.of(planner).resetInitialGoal("root", SEED);
 
         SymbolGroundingService grounding = mock(SymbolGroundingService.class);

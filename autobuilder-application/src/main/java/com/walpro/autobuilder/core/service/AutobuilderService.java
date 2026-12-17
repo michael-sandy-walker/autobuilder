@@ -71,6 +71,7 @@ public class AutobuilderService implements CheckpointableState {
     private final GoalPlannerService goalPlannerService;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
+    private final com.walpro.autobuilder.goal.GoalTreeSync goalTreeSync;
 
     private final BehaviourLogger behaviourLogger;
 
@@ -1105,8 +1106,8 @@ public class AutobuilderService implements CheckpointableState {
      */
     private void recoverJournal() throws IOException {
         kernelPublisher.recover();
-        goalPlannerService.importGoalsTheJournalLacks();
-        goalPlannerService.recoverJournalGoals();
+        goalTreeSync.importGoalsTheJournalLacks();
+        goalTreeSync.recoverJournalGoals();
     }
 
     /**

@@ -125,7 +125,7 @@ class CapabilityImportServiceTest {
         write(source.resolve("meta/run-identity.json"), "{\"lineageId\": \"must-not-travel\"}");
 
         goals = PlannerJournals.planner(files, mock(GoalGraphService.class), mock(GoalPlannerConfigProperties.class));
-        goals.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(goals).load();
         Commands.of(goals).addInitialGoal("root", "Keep a ledger.");
         GoalEntities.root(goals).setStatus(GoalStatus.COMPLETED);
         TestRunGate gate = mock(TestRunGate.class);

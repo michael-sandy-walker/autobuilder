@@ -37,7 +37,7 @@ class PurposeCharacterisationTest {
     private static GoalPlannerService planner(Path dir) throws Exception {
         GoalPlannerService s = PlannerJournals.planner(new FileService(dir.toString(), new ObjectMapper()),
                 mock(GoalGraphService.class), mock(GoalPlannerConfigProperties.class));
-        s.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(s).load();
         return s;
     }
 

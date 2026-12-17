@@ -122,7 +122,7 @@ public class GoalCommands {
     GoalTreeObserver mergeSessionMirror;
 
     /**
-     * T4-DQ: true only while {@link #restoreGoalStateAsOf} is writing, so the chokepoint's own
+     * T4-DQ: true only while {@link GoalTreeSync#restoreGoalStateAsOf} is writing, so the chokepoint's own
      * diff does not double-append the same reversion the rewind already recorded as REWOUND.
      */
     boolean rewindInProgress;
@@ -875,7 +875,7 @@ public class GoalCommands {
 
     /**
      * Publishes the planner's goal definitions to the journal, so the kernel decides on the current plan.
-     * A changed definition of a fulfilled goal reopens it there; {@link #recoverJournalGoals()} brings that back.
+     * A changed definition of a fulfilled goal reopens it there; {@link GoalTreeSync#recoverJournalGoals()} brings that back.
      */
     public synchronized void publishGoalDefinitions() throws IOException {
         journal.define(tree.goals.values());

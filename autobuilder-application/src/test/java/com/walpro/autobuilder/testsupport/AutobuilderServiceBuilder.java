@@ -69,6 +69,11 @@ public final class AutobuilderServiceBuilder {
             given.put(com.walpro.autobuilder.goal.GoalCommands.class,
                     Commands.of((com.walpro.autobuilder.goal.GoalPlannerService) planner));
         }
+        // The tree sync over the planner: the planner's own when it is real, one mock per mocked planner.
+        if (planner != null && !given.containsKey(com.walpro.autobuilder.goal.GoalTreeSync.class)) {
+            given.put(com.walpro.autobuilder.goal.GoalTreeSync.class,
+                    TreeSync.of((com.walpro.autobuilder.goal.GoalPlannerService) planner));
+        }
         for (int i = 0; i < types.length; i++) {
             arguments[i] = given.containsKey(types[i]) ? given.get(types[i]) : standIn(types[i]);
             unused.remove(types[i]);

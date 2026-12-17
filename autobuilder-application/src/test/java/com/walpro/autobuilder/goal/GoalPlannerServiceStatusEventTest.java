@@ -67,7 +67,7 @@ class GoalPlannerServiceStatusEventTest {
         service = PlannerJournals.planner(fileService, goalGraphService, config);
         Commands.of(service).setBehaviourLogger(behaviourLogger);
         service.setCurrentCycleContext(CycleContextData.builder().cycleName("cycle-t5i").build());
-        service.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(service).load();
     }
 
     @Test

@@ -260,7 +260,7 @@ class KernelArtifactPublisherTest {
         assertThat(reopen().view().state().integrations().values()).extracting(Integration::status)
                 .containsExactly(IntegrationStatus.ABORTED);
         assertThat(reopen().view().state().reservations()).isEmpty();
-        org.mockito.Mockito.verify(goals).recoverJournalGoals();
+        org.mockito.Mockito.verify(com.walpro.autobuilder.testsupport.TreeSync.of(goals)).recoverJournalGoals();
     }
 
     @Test

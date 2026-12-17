@@ -35,7 +35,7 @@ class GoalTreeLoadTest {
     private GoalPlannerService planner(GoalGraphService graph) throws Exception {
         var planner = PlannerJournals.planner(new FileService(project.toString(), new ObjectMapper()), graph,
                 new GoalPlannerConfigProperties());
-        planner.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(planner).load();
         return planner;
     }
 

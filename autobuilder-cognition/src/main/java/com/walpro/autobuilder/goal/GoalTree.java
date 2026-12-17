@@ -16,7 +16,7 @@ import java.util.Map;
 /**
  * T4-MD step 6: the goal tree as the run holds it -- the goals, the root, the current planning wave and the pointer at
  * the current subgoal -- and the goal stack file ({@code meta/GoalStack.json}) behind it. Rebuilt from the journal and
- * the goal stack file's run-scoped part when the run starts (the planner's {@code init} and {@code recoverJournalGoals}).
+ * the goal stack file's run-scoped part when the run starts ({@link GoalTreeSync#load} and {@link GoalTreeSync#recoverJournalGoals}).
  *
  * <p>Read-only to everyone but the goal package: readers get {@link GoalView}s and depend on this class, not on the
  * planner, which changes goals through {@link GoalCommands}. The fields are the goal package's, so the planner and the

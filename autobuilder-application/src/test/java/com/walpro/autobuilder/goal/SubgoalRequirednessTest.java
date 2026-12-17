@@ -49,7 +49,7 @@ class SubgoalRequirednessTest {
         when(fileService.existsResolved(goalFile)).thenReturn(false);
         service = PlannerJournals.planner(fileService, graph, config);
         service.setCurrentCycleContext(CycleContextData.builder().build());
-        service.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(service).load();
         grounding = mock(CriteriaGroundingService.class);
         Commands.of(service).setCriteriaGroundingService(grounding);
         Commands.of(service).resetInitialGoal("root", "A library service. POST /books creates a book.");

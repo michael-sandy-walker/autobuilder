@@ -88,7 +88,7 @@ class RewindRoundTripPropertyTest {
         org.springframework.test.util.ReflectionTestUtils.setField(checkpoints, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
         ReflectionTestUtils.setField(checkpoints, "enabled", true);
         ReflectionTestUtils.setField(checkpoints, "retainCheckpoints", 40);
-        rewind = new RewindService(fileService, mapper, checkpoints, manifest, log, planner, fingerprints, identity);
+        rewind = new RewindService(fileService, mapper, checkpoints, manifest, log, com.walpro.autobuilder.testsupport.TreeSync.of(planner), fingerprints, identity);
         org.springframework.test.util.ReflectionTestUtils.setField(rewind, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
     }
 

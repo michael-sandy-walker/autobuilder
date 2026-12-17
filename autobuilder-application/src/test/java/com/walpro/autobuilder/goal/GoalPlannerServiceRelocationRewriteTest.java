@@ -58,7 +58,7 @@ class GoalPlannerServiceRelocationRewriteTest {
         when(fileService.existsResolved(goalFile)).thenReturn(false);
         service = PlannerJournals.planner(fileService, goalGraphService, config);
         service.setCurrentCycleContext(CycleContextData.builder().build());
-        service.init();
+        com.walpro.autobuilder.testsupport.TreeSync.of(service).load();
     }
 
     @SuppressWarnings("unchecked")

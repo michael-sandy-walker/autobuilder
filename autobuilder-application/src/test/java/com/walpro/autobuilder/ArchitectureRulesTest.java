@@ -155,6 +155,35 @@ class ArchitectureRulesTest {
                 .as("goal readers depend on the goal tree, not on the planner");
     }
 
+    /**
+     * T4-MD step 7: a planner proposes; it cannot change a goal. No planning capability depends on the planner service,
+     * the goal commands or the goal tree, or calls into a goal -- what it answers reaches the tree only through the host
+     * and the journal's admission.
+     */
+    @Test
+    void aPlannerOnlyProposes() {
+        assertThat(violations(List.of(plannerProposesOnlyRule()), production)).isEmpty();
+    }
+
+    @Test
+    void aPlannerThatClosesAGoalIsCaught() {
+        var fixture = new ClassFileImporter().importClasses(
+                com.walpro.autobuilder.controller.PlannerThatClosesAGoal.class);
+        assertThat(violations(List.of(plannerProposesOnlyRule()), fixture)).isNotEmpty()
+                .anySatisfy(v -> assertThat(v.toString()).contains("PlannerThatClosesAGoal").contains("GoalPlannerService"));
+    }
+
+    static ArchRule plannerProposesOnlyRule() {
+        return noClasses().that().implement(ROOT + ".capability.api.PlanningCapability")
+                .should().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.GoalPlannerService")
+                .orShould().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.GoalCommands")
+                .orShould().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.GoalTree")
+                .orShould().callCodeUnitWhere(com.tngtech.archunit.base.DescribedPredicate.describe(
+                        "a member of GoalEntity",
+                        call -> call.getTargetOwner().getName().equals(ROOT + ".run.goal.GoalEntity")))
+                .as("a planner only proposes");
+    }
+
     @Test
     void everyPackageHasALayer() {
         var placed = LAYERS.stream().flatMap(List::stream).toList();

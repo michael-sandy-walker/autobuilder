@@ -1,0 +1,25 @@
+PlanRationale: The Books resource is the most foundational domain entity (loans depend on it), so it is decomposed first in dependency order: model → repository → service → controller, with validation and error handling per the root goal contract.
+#SubGoalAppend
+- Implement the Book domain model with id, title, isbn fields
+Criteria:
+* Book persists with required fields
+* (subgoal is structural — no observable output criterion)
+- Implement the Book repository backed by an in-memory collection
+Criteria:
+* (subgoal is structural — no observable output criterion)
+- Implement the Book service with create (title required, max 120 chars; isbn required, must match \d{13}), list all, and get by id
+Criteria:
+* Create returns the created book
+* Create rejects missing title with a human-readable reason
+* Create rejects title longer than 120 chars with a human-readable reason
+* Create rejects missing or non-13-digit isbn with a human-readable reason
+* List all returns every stored book
+* Get by id returns the book or signals not-found
+- Implement the Books REST controller exposing POST /books, GET /books, GET /books/{id}
+Criteria:
+* POST /books returns HTTP 201 with the created book body
+* POST /books returns HTTP 400 with {"message":"<reason>"} when title is missing, >120 chars, or isbn is missing/not 13 digits
+* GET /books returns HTTP 200 with a JSON array of all books
+* GET /books/{id} returns HTTP 200 with the book body when present
+* GET /books/{id} returns HTTP 404 with {"message":"<reason>"} when the book is absent
+Message: Decomposed the Books resource (model, repository, service, controller) in dependency order before starting Members or Loans.

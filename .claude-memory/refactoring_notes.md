@@ -157,6 +157,9 @@ They are fixed.
   `testsupport.PlannerJournals.spiedPlanner` sets collaborators before spying. Any test stubbing the planner by spy has
   the same split. Suggested: when the helpers are next touched, pass them what they read instead of the planner
   itself, or drop the spies in `CycleExecutorGoalLoopTest`.
+  **2026-12-17 (T4-MD step 4):** met again -- `GoalSelection`'s first version read the planner's fields through lambdas and
+  the spied planner in `CycleExecutorGoalLoopTest` diverged; fixed the suggested way: each move is given the order the
+  planner reads now. `RootClosure` and the other helpers built with `this` still have the split.
 
 ## `ClosureEvaluator` -- `autobuilder-cognition/src/main/java/com/walpro/autobuilder/goal/ClosureEvaluator.java`
 

@@ -116,7 +116,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
             if (best != null && !best.isBlank()) {
                 boolean switched = false;
                 try {
-                    switched = goalPlannerService.activateSubGoal(best, "planner: scope repair");
+                    switched = goalCommands.activateSubGoal(best, "planner: scope repair");
                 } catch (Exception e) {
                     log.warn("Planner scope repair activation failed (bestMatch={}): {}", best, e.getMessage());
                 }
@@ -593,7 +593,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
             goalPlannerService.getRemainingGoals().stream().findFirst().ifPresentOrElse(
                     next -> {
                         try {
-                            goalPlannerService.setCurrentSubGoal(next.getId());
+                            goalCommands.setCurrentSubGoal(next.getId());
                             log.info("Advanced current subgoal to [{}] after removal.", next.getId());
                         } catch (Exception e) {
                             log.warn("Could not advance current subgoal after removal: {}", e.getMessage());
@@ -607,7 +607,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
 
     /**
      * T1-EI: process #SubGoalReactivate ids the LLM emitted. Reactivates each goal via the
-     * existing {@link GoalPlannerService#reactivateGoal(String)} path; unknown ids are logged
+     * existing {@link com.walpro.autobuilder.goal.GoalCommands#reactivateGoal(String)} path; unknown ids are logged
      * and ignored. Clears any pending reproposal count on the reactivated goal.
      */
     private CycleContextData applyExplicitReactivations(PlannerOutcome outcome, CycleContextData context) {

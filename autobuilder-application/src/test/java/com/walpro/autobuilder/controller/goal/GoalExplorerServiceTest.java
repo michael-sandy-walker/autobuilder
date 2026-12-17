@@ -340,7 +340,7 @@ class GoalExplorerServiceTest {
     void pinAsPriority_activatesAndEmitsReplanSignal() {
         GoalEntity g = goal("sub", "x", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
         when(planner.getGoalById("sub")).thenReturn(g);
-        when(planner.activateSubGoal("sub", "manual")).thenReturn(true);
+        when(goalCommands.activateSubGoal("sub", "manual")).thenReturn(true);
 
         AutobuilderService autobuilder = passThroughAutobuilder();
         service.setAutobuilderService(autobuilder);
@@ -349,7 +349,7 @@ class GoalExplorerServiceTest {
 
         assertThat(r.ok()).isTrue();
         assertThat(r.goalId()).isEqualTo("sub");
-        verify(planner).activateSubGoal("sub", "manual");
+        verify(goalCommands).activateSubGoal("sub", "manual");
         ArgumentCaptor<com.walpro.autobuilder.run.ChannelRequest> sigCap =
                 ArgumentCaptor.forClass(com.walpro.autobuilder.run.ChannelRequest.class);
         verify(autobuilder).injectRequest(sigCap.capture());
@@ -363,14 +363,14 @@ class GoalExplorerServiceTest {
         when(planner.getGoalById("root")).thenReturn(root);
         ActionResultDto r = service.pinAsPriority("root", null);
         assertThat(r.ok()).isFalse();
-        verify(planner, never()).activateSubGoal(anyString(), anyString());
+        verify(goalCommands, never()).activateSubGoal(anyString(), anyString());
     }
 
     @Test
     void pinAsPriority_failsWhenActivateReturnsFalse() {
         GoalEntity g = goal("sub", "x", GoalStatus.ACTIVE, GoalType.SUBGOAL, "root");
         when(planner.getGoalById("sub")).thenReturn(g);
-        when(planner.activateSubGoal(eq("sub"), anyString())).thenReturn(false);
+        when(goalCommands.activateSubGoal(eq("sub"), anyString())).thenReturn(false);
         ActionResultDto r = service.pinAsPriority("sub", null);
         assertThat(r.ok()).isFalse();
     }

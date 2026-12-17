@@ -5,6 +5,7 @@ import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.goal.ClaimRefutation;
 import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.walpro.autobuilder.run.goal.GoalKind;
 import com.walpro.autobuilder.run.goal.GoalProgressApplicationResult;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
@@ -17,8 +18,9 @@ import java.util.*;
 /**
  * T4-MD step 8: how a goal's progress moves the tree. Applying a cycle's verdict to its goal, promoting past a
  * finished subgoal, settling the pointer when nothing is current, and the root's closure that follows (verify before a
- * pause, fulfilled instead of pruned, a stuck parent given up). The judgment is {@link ClosureEvaluator}'s and the
- * pointer's moves {@link GoalSelection}'s; the status writes are still the planner's.
+ * pause, fulfilled instead of pruned, a stuck parent given up), and an exhausted goal restructured instead of given up
+ * (graduated, its residue re-scoped, or divided per criterion). The judgment is {@link ClosureEvaluator}'s, the
+ * pointer's moves {@link GoalSelection}'s and the writes {@link GoalCommands}'.
  */
 @Component
 @com.walpro.autobuilder.platform.StateHolder(value = com.walpro.autobuilder.platform.StateBucket.DERIVED_DO_NOT_RESTORE,
@@ -446,7 +448,7 @@ public class GoalProgression {
             } else {
                 plannerInjectedCount = planner.planningCallback.planInto(tree.cycleContext, parentId);
                 plannerWasCalled = true;
-                planner.markPlannedOnce(parentId);
+                commands.markPlannedOnce(parentId);
                 next = planner.selection().nextAfter(parentId);
             }
         }
@@ -1410,5 +1412,138 @@ public class GoalProgression {
         return planner.goalAdoptionService.findAdoptiveParent(child, candidates)
                 .map(GoalEntity::getId)
                 .orElse(null);
+    }
+
+    // ---- An exhausted goal restructured: its unmet criteria carried into new goals, the goal itself subsumed ----
+
+    /** Role stamped on residue subgoals created by {@link #rescopeResidueSubGoal}. */
+    public static final String VERIFICATION_RESIDUE_ROLE = "verification-residue";
+
+    /** Role stamped on per-criterion subgoals created by {@link #divideExhaustedSubGoal}. */
+    public static final String DIVIDED_CRITERION_ROLE = "divided-criterion";
+
+    /**
+     * T3-BK: Injects one micro-subgoal per unmet criterion as siblings of the graduating subgoal.
+     * Each micro-subgoal gets a single-criterion {@code acceptanceCriteria} block so evolution
+     * can focus exclusively on that one remaining requirement.
+     */
+    public Optional<GoalProgressApplicationResult> graduateSubgoal(String graduatingSubGoalId, List<Integer> unmetIndices,
+                                                                    List<String> allCriteria) {
+        if (unmetIndices == null || unmetIndices.isEmpty() || allCriteria == null) return Optional.empty();
+        GoalEntity graduating = tree.goals.get(graduatingSubGoalId);
+        if (graduating == null || graduating.getStatus() != GoalStatus.ACTIVE) return Optional.empty();
+        String parentId = graduating.getParentId() != null ? graduating.getParentId() : tree.rootId;
+
+        List<String> followUp = new ArrayList<>();
+        for (int idx : new LinkedHashSet<>(unmetIndices)) {
+            if (idx < 1 || idx > allCriteria.size()) continue;
+            String criterionText = allCriteria.get(idx - 1);
+            String microGoalId = "micro-" + java.util.UUID.randomUUID();
+            String description = "Satisfy remaining criterion: " + criterionText;
+            commands.addSubGoal(microGoalId, description, false, parentId, "graduation", null);
+            commands.setAcceptanceCriteria(microGoalId, List.of(criterionText), graduating);
+            followUp.add(microGoalId);
+        }
+        if (followUp.isEmpty()) return Optional.empty();
+        return Optional.of(commands.transitionToSubsumed(graduating, "Remaining criteria transferred to graduation follow-ups",
+                SubsumptionReason.COVERED, GoalDisposition.GRADUATED, followUp));
+    }
+
+    /**
+     * T4-BP consumer #4 (2026-06-12): residue re-scope on partial verification. The exhaustion
+     * rescue's verification pass produces an exact diagnosis — which criteria hold, which don't —
+     * and previously the loop only banked it: the subgoal still went GIVEN_UP and its unmet
+     * criteria blocked root closure via the T2-DR ledger (observed 14:45 run: root GIVEN_UP over
+     * one subgoal whose unmet residue was "return 404 when book/member missing" — a diagnosis the
+     * verifier had already made). Every other diagnosed failure class becomes a work item
+     * (compile error → BUILD_FIX, coverage gap → injectCoverageGaps, packaging failure → T4-AN-8);
+     * this gives the verification diagnosis the same path.
+     *
+     * <p>Creates one follow-up subgoal under the exhausted goal's parent carrying exactly the
+     * unmet criteria, and transitions the exhausted goal to SUBSUMED/COVERED naming it (banked
+     * criteria stay banked; SUBSUMED passes the closure ledger). Bounds: residue goals are never
+     * re-scoped themselves (one generation), and a residue description matching a GIVEN_UP goal
+     * is not re-proposed (T1-DE dedup). Empty result = caller proceeds with the normal give-up.
+     */
+    public Optional<String> rescopeResidueSubGoal(String exhaustedGoalId, List<String> unmetCriteria) {
+        if (exhaustedGoalId == null || unmetCriteria == null || unmetCriteria.isEmpty()) return Optional.empty();
+        GoalEntity g = tree.goals.get(exhaustedGoalId);
+        if (g == null) return Optional.empty();
+        if (VERIFICATION_RESIDUE_ROLE.equals(g.getRole())) {
+            log.info("rescopeResidueSubGoal: {} is already a residue goal — one generation only, proceeding with give-up", exhaustedGoalId);
+            return Optional.empty();
+        }
+        String residueDescription = GoalRescope.residueDescription(g.getDescription());
+        if (planner.goalSimilarityService != null
+                && planner.goalSimilarityService.countGivenUpMatches(residueDescription) >= GoalSimilarityService.GIVEN_UP_RETRY_LIMIT) {
+            log.info("rescopeResidueSubGoal: residue for {} already failed as GIVEN_UP — proceeding with give-up", exhaustedGoalId);
+            return Optional.empty();
+        }
+        String id = "goal-" + UUID.randomUUID();
+        String parentId = g.getParentId() != null ? g.getParentId() : tree.rootId;
+        commands.addSubGoal(id, residueDescription, true, parentId, VERIFICATION_RESIDUE_ROLE,
+                GoalKind.EXECUTABLE);
+        commands.setAcceptanceCriteria(id, unmetCriteria, g);
+        // Delegated, not merely subsumed: the journal links the original to the goal that now carries its criteria.
+        commands.transitionToSubsumed(g, "unmet verified criteria re-scoped into " + id, SubsumptionReason.COVERED,
+                GoalDisposition.DELEGATED, List.of(id));
+        log.info("T4-BP-4: re-scoped {} unmet criteria of {} into residue subgoal {} (original SUBSUMED)",
+                unmetCriteria.size(), exhaustedGoalId, id);
+        return Optional.of(id);
+    }
+
+    /**
+     * T2-EJ: divide an exhausted subgoal's unmet criteria into per-criterion subgoals. The
+     * 2026-06-27 reliability batch's one genuine failure was a REQUIRED subgoal ("Implement POST
+     * /loans endpoint") bundling five behaviour rules as one block — the model satisfied none of
+     * the five across four retries, so it went GIVEN_UP and doomed the root. Finer per-rule
+     * subgoals are independently attemptable and their progress is bankable; this extends the
+     * T4-BP-4 residue path (some-pass) to the 0-pass-but-divisible case.
+     *
+     * <p>Bounds: needs at least two DISTINCT unmet criteria (a single criterion has nothing to
+     * split), one division level only (divided/residue goals are never divided again), and a
+     * child description matching a GIVEN_UP goal is not re-proposed (T1-DE dedup). Children
+     * inherit the exhausted goal's REQUIRED/EXTRA origin explicitly — {@code addSubGoal}'s
+     * origin rule would stamp them EXTRA (injected role), and the slice-1a closure would then
+     * absorb their failures, letting the root complete with the divided behaviour still missing.
+     * Empty result = caller proceeds with the normal give-up.
+     */
+    public List<String> divideExhaustedSubGoal(String exhaustedGoalId, List<String> unmetCriteria) {
+        if (exhaustedGoalId == null || unmetCriteria == null) return List.of();
+        GoalEntity g = tree.goals.get(exhaustedGoalId);
+        if (g == null) return List.of();
+        if (DIVIDED_CRITERION_ROLE.equals(g.getRole()) || VERIFICATION_RESIDUE_ROLE.equals(g.getRole())) {
+            log.info("divideExhaustedSubGoal: {} has role {} — one division level only, proceeding with give-up",
+                    exhaustedGoalId, g.getRole());
+            return List.of();
+        }
+        List<String> distinct = GoalRescope.criteriaToDivide(unmetCriteria);
+        if (distinct.isEmpty()) return List.of();
+
+        String parentId = g.getParentId() != null ? g.getParentId() : tree.rootId;
+        List<String> childIds = new ArrayList<>();
+        for (String criterion : distinct) {
+            String description = GoalRescope.dividedDescription(g.getDescription(), criterion);
+            if (planner.goalSimilarityService != null
+                    && planner.goalSimilarityService.countGivenUpMatches(description) >= GoalSimilarityService.GIVEN_UP_RETRY_LIMIT) {
+                log.info("divideExhaustedSubGoal: criterion already failed as GIVEN_UP, not re-proposing: {}", criterion);
+                continue;
+            }
+            String id = "goal-" + UUID.randomUUID();
+            commands.addSubGoal(id, description, childIds.isEmpty(), parentId, DIVIDED_CRITERION_ROLE,
+                    GoalKind.EXECUTABLE);
+            commands.setAcceptanceCriteria(id, List.of(criterion), g);
+            childIds.add(id);
+        }
+        if (childIds.isEmpty()) {
+            log.info("divideExhaustedSubGoal: no criterion of {} survived the dedup guard — proceeding with give-up",
+                    exhaustedGoalId);
+            return List.of();
+        }
+        commands.transitionToSubsumed(g, "unmet criteria divided into per-criterion subgoals " + childIds,
+                SubsumptionReason.COVERED, GoalDisposition.DELEGATED, childIds);
+        log.info("T2-EJ: divided {} unmet criteria of {} into {} per-criterion subgoals {} (original SUBSUMED)",
+                distinct.size(), exhaustedGoalId, childIds.size(), childIds);
+        return childIds;
     }
 }

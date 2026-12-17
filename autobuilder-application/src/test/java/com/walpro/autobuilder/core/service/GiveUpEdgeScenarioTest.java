@@ -65,7 +65,7 @@ class GiveUpEdgeScenarioTest {
         assertThat(original.getStatus()).isEqualTo(GoalStatus.SUBSUMED);
 
         List<GoalView> children = h.goalPlannerService.getAllGoals().stream()
-                .filter(g -> GoalPlannerService.DIVIDED_CRITERION_ROLE.equals(g.getRole()))
+                .filter(g -> com.walpro.autobuilder.goal.GoalProgression.DIVIDED_CRITERION_ROLE.equals(g.getRole()))
                 .toList();
         assertThat(children).hasSize(3);
         // The T2-EJ correctness catch: children must inherit REQUIRED origin, otherwise slice-1a
@@ -92,7 +92,7 @@ class GiveUpEdgeScenarioTest {
         for (int i = 0; i < 3; i++) h.runCycle(); // the earned retries: one per unmet criterion
         h.runCycle(); // divides
         assertThat(h.goalPlannerService.getAllGoals().stream()
-                .filter(g -> GoalPlannerService.DIVIDED_CRITERION_ROLE.equals(g.getRole())).count())
+                .filter(g -> com.walpro.autobuilder.goal.GoalProgression.DIVIDED_CRITERION_ROLE.equals(g.getRole())).count())
                 .isEqualTo(3);
 
         // Children exhaust in turn: multi-criterion or not, a divided child must go GIVEN_UP,
@@ -102,11 +102,11 @@ class GiveUpEdgeScenarioTest {
             h.runCycle();
         }
         assertThat(h.goalPlannerService.getAllGoals().stream()
-                .filter(g -> GoalPlannerService.DIVIDED_CRITERION_ROLE.equals(g.getRole())).count())
+                .filter(g -> com.walpro.autobuilder.goal.GoalProgression.DIVIDED_CRITERION_ROLE.equals(g.getRole())).count())
                 .as("no second division level")
                 .isEqualTo(3);
         assertThat(h.goalPlannerService.getAllGoals().stream()
-                .filter(g -> GoalPlannerService.DIVIDED_CRITERION_ROLE.equals(g.getRole()))
+                .filter(g -> com.walpro.autobuilder.goal.GoalProgression.DIVIDED_CRITERION_ROLE.equals(g.getRole()))
                 .filter(g -> g.getStatus() == GoalStatus.GIVEN_UP)
                 .count()).isGreaterThan(0);
     }
@@ -196,7 +196,7 @@ class GiveUpEdgeScenarioTest {
 
         assertThat(h.goalPlannerService.getGoalById("S").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
         assertThat(h.goalPlannerService.getAllGoals().stream()
-                .filter(g -> GoalPlannerService.DIVIDED_CRITERION_ROLE.equals(g.getRole()))
+                .filter(g -> com.walpro.autobuilder.goal.GoalProgression.DIVIDED_CRITERION_ROLE.equals(g.getRole()))
                 .count()).isZero();
     }
 }

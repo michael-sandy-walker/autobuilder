@@ -465,7 +465,7 @@ public class GoalExplorerService {
             return ActionResultDto.fail("Only SUBGOAL nodes can be pinned (type=" + g.getType() + ")");
         }
 
-        boolean activated = goalPlannerService.activateSubGoal(goalId, reason != null ? reason : "pinned via UI");
+        boolean activated = goalCommands.activateSubGoal(goalId, reason != null ? reason : "pinned via UI");
         if (!activated) return ActionResultDto.fail("activateSubGoal returned false for " + goalId);
 
         if (autobuilderService != null) {
@@ -572,7 +572,7 @@ public class GoalExplorerService {
         boolean wasTerminal = !flipped.isEmpty();
 
         if (setAsCurrent && g.getType() == GoalType.SUBGOAL) {
-            boolean pinned = goalPlannerService.activateSubGoal(goalId, "reactivate via UI");
+            boolean pinned = goalCommands.activateSubGoal(goalId, "reactivate via UI");
             if (!pinned) {
                 log.warn("reactivate: activateSubGoal returned false for {} — reactivation applied but not pinned", goalId);
             }

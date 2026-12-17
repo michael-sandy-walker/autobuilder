@@ -509,14 +509,14 @@ class GoalPlannerServiceTest {
         Commands.of(service).addSubGoal("x", "Validate book and member before loan creation", true, "root");
         Commands.of(service).setAcceptanceCriteria("x", List.of("helpers exist", "404 when book or member missing"));
 
-        var residueId = service.rescopeResidueSubGoal("x", List.of("404 when book or member missing"));
+        var residueId = com.walpro.autobuilder.testsupport.Progression.of(service).rescopeResidueSubGoal("x", List.of("404 when book or member missing"));
 
         assertThat(residueId).isPresent();
         GoalEntity original = service.goalEntity("x");
         assertThat(original.getStatus()).isEqualTo(GoalStatus.SUBSUMED);
         GoalEntity residue = service.goalEntity(residueId.get());
         assertThat(residue.getStatus()).isEqualTo(GoalStatus.ACTIVE);
-        assertThat(residue.getRole()).isEqualTo(GoalPlannerService.VERIFICATION_RESIDUE_ROLE);
+        assertThat(residue.getRole()).isEqualTo(GoalProgression.VERIFICATION_RESIDUE_ROLE);
         assertThat(residue.getParentId()).isEqualTo("root");
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(residue).get("acceptanceCriteria"))
                 .isEqualTo(List.of("404 when book or member missing"));
@@ -529,10 +529,10 @@ class GoalPlannerServiceTest {
         Commands.of(service).addSubGoal("x", "Validate input shapes", true, "root");
         Commands.of(service).setAcceptanceCriteria("x", List.of("a", "b"));
 
-        var gen1 = service.rescopeResidueSubGoal("x", List.of("b"));
+        var gen1 = com.walpro.autobuilder.testsupport.Progression.of(service).rescopeResidueSubGoal("x", List.of("b"));
         assertThat(gen1).isPresent();
 
-        var gen2 = service.rescopeResidueSubGoal(gen1.get(), List.of("b"));
+        var gen2 = com.walpro.autobuilder.testsupport.Progression.of(service).rescopeResidueSubGoal(gen1.get(), List.of("b"));
         assertThat(gen2).isEmpty();
         assertThat(service.getGoalById(gen1.get()).getStatus()).isEqualTo(GoalStatus.ACTIVE);
     }
@@ -542,8 +542,8 @@ class GoalPlannerServiceTest {
         Commands.of(service).resetInitialGoal("root", "Main Goal");
         Commands.of(service).addSubGoal("x", "Some work", true, "root");
 
-        assertThat(service.rescopeResidueSubGoal("x", List.of())).isEmpty();
-        assertThat(service.rescopeResidueSubGoal("nope", List.of("c"))).isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(service).rescopeResidueSubGoal("x", List.of())).isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(service).rescopeResidueSubGoal("nope", List.of("c"))).isEmpty();
         assertThat(service.getGoalById("x").getStatus()).isEqualTo(GoalStatus.ACTIVE);
     }
 
@@ -558,14 +558,14 @@ class GoalPlannerServiceTest {
         Commands.of(service).setAcceptanceCriteria("x", List.of(
                 "404 when book or member missing", "409 when book already on loan", "422 when member has too many active loans"));
 
-        List<String> childIds = service.divideExhaustedSubGoal("x", List.of(
+        List<String> childIds = com.walpro.autobuilder.testsupport.Progression.of(service).divideExhaustedSubGoal("x", List.of(
                 "404 when book or member missing", "409 when book already on loan", "422 when member has too many active loans"));
 
         assertThat(childIds).hasSize(3);
         assertThat(service.getGoalById("x").getStatus()).isEqualTo(GoalStatus.SUBSUMED);
         GoalEntity first = service.goalEntity(childIds.get(0));
         assertThat(first.getStatus()).isEqualTo(GoalStatus.ACTIVE);
-        assertThat(first.getRole()).isEqualTo(GoalPlannerService.DIVIDED_CRITERION_ROLE);
+        assertThat(first.getRole()).isEqualTo(GoalProgression.DIVIDED_CRITERION_ROLE);
         assertThat(first.getParentId()).isEqualTo("root");
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(first).get("acceptanceCriteria"))
                 .isEqualTo(List.of("404 when book or member missing"));
@@ -582,16 +582,16 @@ class GoalPlannerServiceTest {
         Commands.of(service).addSubGoal("x", "Implement the loan endpoints", true, "root");
         Commands.of(service).setAcceptanceCriteria("x", List.of("a", "b"));
 
-        List<String> gen1 = service.divideExhaustedSubGoal("x", List.of("a", "b"));
+        List<String> gen1 = com.walpro.autobuilder.testsupport.Progression.of(service).divideExhaustedSubGoal("x", List.of("a", "b"));
         assertThat(gen1).hasSize(2);
-        assertThat(service.divideExhaustedSubGoal(gen1.get(0), List.of("a1", "a2"))).isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(service).divideExhaustedSubGoal(gen1.get(0), List.of("a1", "a2"))).isEmpty();
         assertThat(service.getGoalById(gen1.get(0)).getStatus()).isEqualTo(GoalStatus.ACTIVE);
 
         Commands.of(service).addSubGoal("y", "Validate input shapes", true, "root");
         Commands.of(service).setAcceptanceCriteria("y", List.of("c", "d"));
-        var residue = service.rescopeResidueSubGoal("y", List.of("c", "d"));
+        var residue = com.walpro.autobuilder.testsupport.Progression.of(service).rescopeResidueSubGoal("y", List.of("c", "d"));
         assertThat(residue).isPresent();
-        assertThat(service.divideExhaustedSubGoal(residue.get(), List.of("c", "d"))).isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(service).divideExhaustedSubGoal(residue.get(), List.of("c", "d"))).isEmpty();
     }
 
     @Test
@@ -599,11 +599,11 @@ class GoalPlannerServiceTest {
         Commands.of(service).resetInitialGoal("root", "Main Goal");
         Commands.of(service).addSubGoal("x", "Some work", true, "root");
 
-        assertThat(service.divideExhaustedSubGoal("x", List.of())).isEmpty();
-        assertThat(service.divideExhaustedSubGoal("x", List.of("only one"))).isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(service).divideExhaustedSubGoal("x", List.of())).isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(service).divideExhaustedSubGoal("x", List.of("only one"))).isEmpty();
         // Two entries that dedupe to one distinct criterion — nothing to split.
-        assertThat(service.divideExhaustedSubGoal("x", List.of("same", " same "))).isEmpty();
-        assertThat(service.divideExhaustedSubGoal("nope", List.of("a", "b"))).isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(service).divideExhaustedSubGoal("x", List.of("same", " same "))).isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(service).divideExhaustedSubGoal("nope", List.of("a", "b"))).isEmpty();
         assertThat(service.getGoalById("x").getStatus()).isEqualTo(GoalStatus.ACTIVE);
     }
 
@@ -618,7 +618,7 @@ class GoalPlannerServiceTest {
                 .thenReturn((long) GoalSimilarityService.GIVEN_UP_RETRY_LIMIT);
         org.springframework.test.util.ReflectionTestUtils.setField(service, "goalSimilarityService", similarity);
 
-        assertThat(service.divideExhaustedSubGoal("x", List.of("a", "b"))).isEmpty();
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(service).divideExhaustedSubGoal("x", List.of("a", "b"))).isEmpty();
         assertThat(service.getGoalById("x").getStatus()).isEqualTo(GoalStatus.ACTIVE);
     }
 
@@ -1096,7 +1096,7 @@ class GoalPlannerServiceTest {
         service.setPlanningCallback(cb);
 
         // Mark parent as already planned once
-        service.markPlannedOnce("goal-parent");
+        com.walpro.autobuilder.testsupport.Commands.of(service).markPlannedOnce("goal-parent");
 
         // Promote leaf
         boolean promoted = Progression.of(service).promoteCurrentSubGoal();
@@ -1253,7 +1253,7 @@ class GoalPlannerServiceTest {
 
         assertThat(service.getGoalById("goal-leaf-1").getStatus()).isEqualTo(GoalStatus.COMPLETED);
 
-        Throwable thrown = catchThrowable(() -> service.setCurrentSubGoal("goal-leaf-1"));
+        Throwable thrown = catchThrowable(() -> com.walpro.autobuilder.testsupport.Commands.of(service).setCurrentSubGoal("goal-leaf-1"));
 
         assertThat(thrown).isNotNull();
         assertThat(service.getGoalById("goal-leaf-1").getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -2027,7 +2027,7 @@ class GoalPlannerServiceTest {
         Commands.of(service).addSubGoal("child", "Child subgoal valid description", false, "parent");
 
         // Force currentSubGoalId off the child to verify the guard re-points it.
-        service.setCurrentSubGoal("parent");
+        com.walpro.autobuilder.testsupport.Commands.of(service).setCurrentSubGoal("parent");
 
         Progression.of(service).markGoalCompleted("parent");
 
@@ -2081,7 +2081,7 @@ class GoalPlannerServiceTest {
         Commands.of(service).addSubGoal("parent", "Parent subgoal valid description", false, "root");
         Commands.of(service).addSubGoal("child", "Child subgoal valid description", false, "parent");
         Commands.of(service).addSubGoal("other", "Other current subgoal valid description", false, "root");
-        service.setCurrentSubGoal("other"); // make 'parent' non-current
+        com.walpro.autobuilder.testsupport.Commands.of(service).setCurrentSubGoal("other"); // make 'parent' non-current
 
         Progression.of(service).applyGoalProgress("parent", GoalProgressState.FULFILLED);
 
@@ -2225,7 +2225,7 @@ class GoalPlannerServiceTest {
 
         // Force the pointer onto "a", then mark "a" GIVEN_UP without going through promotion
         // (mirrors the 22:39 cascade situation where the pointer survived the cascade).
-        service.setCurrentSubGoal("a");
+        com.walpro.autobuilder.testsupport.Commands.of(service).setCurrentSubGoal("a");
         Progression.of(service).markGoalGivenUp("a");
         // markGoalGivenUp's cascade fallback may have advanced the pointer; force it back so
         // we exercise the repair path explicitly.
@@ -2506,7 +2506,7 @@ class GoalPlannerServiceTest {
         Commands.of(service).addSubGoal("leaf-b", "Leaf B", false, "parent");
 
         // Force currentSubGoalId to the parent so the refusal needs to relocate it.
-        service.setCurrentSubGoal("parent");
+        com.walpro.autobuilder.testsupport.Commands.of(service).setCurrentSubGoal("parent");
 
         MarkCompletedResult result = Progression.of(service).markGoalCompleted("parent");
 
@@ -2533,7 +2533,7 @@ class GoalPlannerServiceTest {
         Commands.of(service).addSubGoal("parent", "Parent", true, "root");
         Commands.of(service).addSubGoal("leaf-a", "Leaf A", false, "parent");
         Commands.of(service).addSubGoal("leaf-b", "Leaf B", false, "parent");
-        service.setCurrentSubGoal("parent");
+        com.walpro.autobuilder.testsupport.Commands.of(service).setCurrentSubGoal("parent");
 
         boolean promoted = Progression.of(service).promoteCurrentSubGoal();
 

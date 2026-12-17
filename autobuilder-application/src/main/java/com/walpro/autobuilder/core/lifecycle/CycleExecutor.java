@@ -690,7 +690,7 @@ public class CycleExecutor implements CheckpointableState {
         if (decision.graduated()) {
             log.info("T3-BK: graduation triggered for subGoalId={}. Injecting {} micro-subgoal(s) for unmet criteria: {}",
                     subGoalId, decision.unmetCriteriaIndices().size(), decision.unmetCriteriaIndices());
-            applied = goalPlannerService.graduateSubgoal(subGoalId, decision.unmetCriteriaIndices(),
+            applied = goalProgression.graduateSubgoal(subGoalId, decision.unmetCriteriaIndices(),
                     ctx.currentSubGoalCriteria()).orElse(null);
         }
 

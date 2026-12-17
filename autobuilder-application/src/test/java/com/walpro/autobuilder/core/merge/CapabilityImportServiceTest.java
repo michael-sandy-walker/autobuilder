@@ -408,7 +408,7 @@ class CapabilityImportServiceTest {
 
         // The same question again replaces its answer; a second question is kept beside it, and a budget that
         // holds only one shows the newest and counts the other.
-        goals.setCurrentSubGoal(goals.getAllGoals().stream().filter(g -> g.getMetadata() != null
+        com.walpro.autobuilder.testsupport.Commands.of(goals).setCurrentSubGoal(goals.getAllGoals().stream().filter(g -> g.getMetadata() != null
                 && r.inputId().equals(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g).get("inputId"))).findFirst().orElseThrow().getId());
         consultation.answer(ReferenceConsultation.MARKER + " How is a refusal typed?", "cycle-2");
         assertThat(consultation.keptAnswers(r.inputId())).hasSize(1).first()

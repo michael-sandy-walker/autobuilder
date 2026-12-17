@@ -350,7 +350,7 @@ class ProjectKernelTest {
         Commands.of(planner).setAcceptanceCriteria("child", List.of("Records a debit", "Records a credit"));
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
 
-        assertThat(planner.graduateSubgoal("child", List.of(2), List.of("Records a debit", "Records a credit"))).isPresent();
+        assertThat(com.walpro.autobuilder.testsupport.Progression.of(planner).graduateSubgoal("child", List.of(2), List.of("Records a debit", "Records a credit"))).isPresent();
         var followUp = planner.getAllGoals().stream().filter(goal -> goal.getId().startsWith("micro-"))
                 .findFirst().orElseThrow().getId();
         assertThat(planner.getGoalById("child").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED);
@@ -850,7 +850,7 @@ class ProjectKernelTest {
         Commands.of(planner).setAcceptanceCriteria("loans", List.of("POST /loans answers 201", "an unknown book answers 404"));
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
 
-        var residue = planner.rescopeResidueSubGoal("loans", List.of("an unknown book answers 404")).orElseThrow();
+        var residue = com.walpro.autobuilder.testsupport.Progression.of(planner).rescopeResidueSubGoal("loans", List.of("an unknown book answers 404")).orElseThrow();
 
         assertThat(planner.getGoalById("loans").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED);
         var view = newKernel().view();

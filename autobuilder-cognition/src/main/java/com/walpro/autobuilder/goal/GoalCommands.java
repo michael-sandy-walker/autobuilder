@@ -1159,4 +1159,89 @@ public class GoalCommands {
     private static String asString(Object o) {
         return (o == null) ? null : String.valueOf(o);
     }
+
+    // ---- The current subgoal set by name, and the planned-once mark ----
+
+    /**
+     * Guard-friendly scope switch:
+     * - no exceptions
+     * - only switches to ACTIVE SUBGOAL
+     * - persists pointers to graph + JSON snapshot
+     */
+    public boolean activateSubGoal(String subGoalId, String reason) {
+        if (subGoalId == null || subGoalId.isBlank()) return false;
+
+        GoalEntity g = tree.goals.get(subGoalId);
+        if (g == null) {
+            log.warn("activateSubGoal: unknown goalId={} (reason={})", subGoalId, reason);
+            return false;
+        }
+
+        if (g.getType() != GoalType.SUBGOAL) {
+            log.warn("activateSubGoal: goalId={} is not SUBGOAL (type={}) (reason={})",
+                    subGoalId, g.getType(), reason);
+            return false;
+        }
+
+        if (g.getStatus() != GoalStatus.ACTIVE) {
+            log.warn("activateSubGoal: goalId={} is not ACTIVE (status={}) (reason={})",
+                    subGoalId, g.getStatus(), reason);
+            return false;
+        }
+
+        if (Objects.equals(current.id(), subGoalId)) {
+            log.debug("activateSubGoal: already active goalId={} (reason={})", subGoalId, reason);
+            return true;
+        }
+
+        current.point(subGoalId);
+
+        // ensure lineage context exists for this scope
+        ensureAttemptIdsFor(subGoalId);
+
+        // graph-primary pointer update
+        persistPointersToGraph();
+
+        // JSON snapshot (derived)
+        persist();
+
+        log.info("Activated subgoal: {} (reason={})", subGoalId, reason);
+        return true;
+    }
+
+    public void setCurrentSubGoal(String goalId) {
+        GoalEntity goal = tree.goals.get(goalId);
+        if (goal == null) {
+            throw new IllegalArgumentException("No such goal: " + goalId);
+        }
+
+        if (goal.getStatus() != GoalStatus.ACTIVE) {
+            throw new IllegalStateException("Cannot activate non-active goal: " + goalId + " (status=" + goal.getStatus() + ")");
+        }
+
+        if (goal.getType() != GoalType.SUBGOAL) {
+            throw new IllegalArgumentException("Current subgoal must be a SUBGOAL: " + goalId);
+        }
+
+        current.point(goalId);
+
+        // ensure attempt context for the newly active scope
+        ensureAttemptIdsFor(goalId);
+        persistPointersToGraph();
+
+        persist();
+    }
+
+    public void markPlannedOnce(String goalId) {
+        GoalEntity g = tree.goals.get(goalId);
+        if (g != null) {
+            g.getMetadata().put(GoalWorkingState.PLANNED_ONCE, true);
+            try {
+                goalGraphService.save(g);   // properties-only metadata update
+            } catch (HttpServerErrorException e) { // ignore server error exceptions for now TODO: think about a potential delay or something else
+                log.debug("Neo4j save failed temporarily for goal {} (ignoring for now): {}", goalId, e.getMessage());
+            }
+            persist();
+        }
+    }
 }

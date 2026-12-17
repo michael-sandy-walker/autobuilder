@@ -1318,7 +1318,7 @@ public class AutobuilderService implements CheckpointableState {
                         if (truePartial
                                 && consecutiveSubgoalExhaustionsWithoutMerge + 1 < maxConsecutiveSubgoalExhaustionsWithoutMerge) {
                             java.util.List<String> unmet = unmetCriteriaTexts(context, verified);
-                            var residueId = goalPlannerService.rescopeResidueSubGoal(subGoalId, unmet);
+                            var residueId = goalProgression.rescopeResidueSubGoal(subGoalId, unmet);
                             if (residueId.isPresent()) {
                                 consecutiveSubgoalExhaustionsWithoutMerge++;
                                 consecutiveStagnatingCyclesWithoutMerge = 0;
@@ -1377,7 +1377,7 @@ public class AutobuilderService implements CheckpointableState {
                     if (consecutiveSubgoalExhaustionsWithoutMerge + 1 < maxConsecutiveSubgoalExhaustionsWithoutMerge
                             && !goalPlannerService.isExtraOriginSubgoal(subGoalId)) {
                         java.util.List<String> unmet = unmetCriteriaTexts(context, verified);
-                        java.util.List<String> childIds = goalPlannerService.divideExhaustedSubGoal(subGoalId, unmet);
+                        java.util.List<String> childIds = goalProgression.divideExhaustedSubGoal(subGoalId, unmet);
                         if (!childIds.isEmpty()) {
                             consecutiveSubgoalExhaustionsWithoutMerge++;
                             consecutiveStagnatingCyclesWithoutMerge = 0;

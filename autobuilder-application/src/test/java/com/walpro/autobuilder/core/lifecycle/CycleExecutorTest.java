@@ -442,7 +442,7 @@ class CycleExecutorTest {
         cycleExecutor.runCycle(baseContext("cycle-1"));
 
         verify(subGoalFulfillmentHeuristic, never()).decide(any());
-        verify(goalPlannerService, never()).graduateSubgoal(anyString(), any(), any());
+        verify(goalProgression, never()).graduateSubgoal(anyString(), any(), any());
         verify(goalProgression, never()).applyGoalProgress(anyString(), eq(GoalProgressState.FULFILLED), any());
 
         cycleExecutor.runCycle(baseContext("cycle-2"));

@@ -72,7 +72,7 @@ class JournaledAutomaticRewindTest {
         Commands.of(planner).setGoalTransitionLog(log);
         Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
         Commands.of(planner).addSubGoal("parser", "Parse ledger entries", false, "root");
-        planner.setCurrentSubGoal("parser");
+        com.walpro.autobuilder.testsupport.Commands.of(planner).setCurrentSubGoal("parser");
         kernel = PlannerJournals.kernelFor(files);
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         publisher = new KernelArtifactPublisher(kernel, files, roles, new JournalContributors(kernel));

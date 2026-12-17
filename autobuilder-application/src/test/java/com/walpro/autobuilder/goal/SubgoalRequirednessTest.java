@@ -119,7 +119,7 @@ class SubgoalRequirednessTest {
         Commands.of(service).setAcceptanceCriteria("top", List.of("POST /books answers 201", "the controller methods are short"));
         clearInvocations(grounding);
 
-        var children = service.divideExhaustedSubGoal("top",
+        var children = com.walpro.autobuilder.testsupport.Progression.of(service).divideExhaustedSubGoal("top",
                 List.of("POST /books answers 201", "the controller methods are short"));
 
         assertThat(children).hasSize(2);
@@ -137,7 +137,7 @@ class SubgoalRequirednessTest {
         // A second reading after the work failed would now call it the loop's own.
         when(grounding.classifyGrounded(anyString(), anyList())).thenReturn(Map.of(1, false));
 
-        var residue = service.rescopeResidueSubGoal("top", List.of("POST /books answers 201"));
+        var residue = com.walpro.autobuilder.testsupport.Progression.of(service).rescopeResidueSubGoal("top", List.of("POST /books answers 201"));
 
         assertThat(residue).isPresent();
         assertThat(origin(residue.get())).isEqualTo(SubgoalOrigin.REQUIRED);

@@ -346,7 +346,7 @@ class AutobuilderServiceTest {
         // divide into per-criterion subgoals instead of giving up; exhaustion signal cleared.
         when(criteriaVerificationService.verifyAndRecord(any(), eq("sub-1")))
                 .thenReturn(java.util.Map.of(1, false, 2, false));
-        when(goalPlannerService.divideExhaustedSubGoal(eq("sub-1"), anyList()))
+        when(goalProgression.divideExhaustedSubGoal(eq("sub-1"), anyList()))
                 .thenReturn(java.util.List.of("d-1", "d-2"));
 
         CycleContextData exhaustedCtx = CycleContextData.builder()
@@ -369,7 +369,7 @@ class AutobuilderServiceTest {
         verify(goalProgression, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
         @SuppressWarnings("unchecked")
         var unmetCaptor = org.mockito.ArgumentCaptor.forClass((Class<java.util.List<String>>) (Class<?>) java.util.List.class);
-        verify(goalPlannerService).divideExhaustedSubGoal(eq("sub-1"), unmetCaptor.capture());
+        verify(goalProgression).divideExhaustedSubGoal(eq("sub-1"), unmetCaptor.capture());
         assertThat(unmetCaptor.getValue())
                 .containsExactlyInAnyOrder("404 when book missing", "422 when member over loan limit");
         var ctxCaptor = org.mockito.ArgumentCaptor.forClass(CycleContextData.class);
@@ -383,7 +383,7 @@ class AutobuilderServiceTest {
         // means the normal give-up proceeds.
         when(criteriaVerificationService.verifyAndRecord(any(), eq("sub-1")))
                 .thenReturn(java.util.Map.of(1, false));
-        when(goalPlannerService.divideExhaustedSubGoal(eq("sub-1"), anyList()))
+        when(goalProgression.divideExhaustedSubGoal(eq("sub-1"), anyList()))
                 .thenReturn(java.util.List.of());
 
         CycleContextData exhaustedCtx = CycleContextData.builder()
@@ -425,7 +425,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService, never()).divideExhaustedSubGoal(anyString(), anyList());
+        verify(goalProgression, never()).divideExhaustedSubGoal(anyString(), anyList());
         verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
     }
 

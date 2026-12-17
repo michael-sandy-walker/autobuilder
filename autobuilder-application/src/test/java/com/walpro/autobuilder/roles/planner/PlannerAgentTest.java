@@ -773,7 +773,7 @@ class PlannerAgentTest {
         when(bestMatch.getId()).thenReturn(bestMatchId);
         when(bestMatch.getDescription()).thenReturn("Best match description");
 
-        when(goalPlannerService.activateSubGoal(bestMatchId, "planner: scope repair")).thenReturn(true);
+        when(goalCommands.activateSubGoal(bestMatchId, "planner: scope repair")).thenReturn(true);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(bestMatch);
         when(goalPlannerService.getRootGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
@@ -791,7 +791,7 @@ class PlannerAgentTest {
 
         CycleContextData updated = agent.execute(ctx);
 
-        verify(goalPlannerService).activateSubGoal(bestMatchId, "planner: scope repair");
+        verify(goalCommands).activateSubGoal(bestMatchId, "planner: scope repair");
         assertThat(DerivedFacts.scopeOutOfScope(updated)).isFalse();
         assertThat(updated.bestMatchSubGoalId()).isNull();
         assertThat(updated.currentSubGoalId()).isEqualTo(bestMatchId);
@@ -803,7 +803,7 @@ class PlannerAgentTest {
         String currentSubId = "sub-current";
         String bestMatchId = "sub-best";
 
-        when(goalPlannerService.activateSubGoal(bestMatchId, "planner: scope repair")).thenReturn(false);
+        when(goalCommands.activateSubGoal(bestMatchId, "planner: scope repair")).thenReturn(false);
         when(goalPlannerService.getRootGoal()).thenReturn(null);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
@@ -822,7 +822,7 @@ class PlannerAgentTest {
 
         CycleContextData updated = agent.execute(ctx);
 
-        verify(goalPlannerService).activateSubGoal(bestMatchId, "planner: scope repair");
+        verify(goalCommands).activateSubGoal(bestMatchId, "planner: scope repair");
         assertThat(DerivedFacts.scopeOutOfScope(updated)).isFalse();
         assertThat(updated.bestMatchSubGoalId()).isNull();
         // id not changed because activation failed
@@ -850,7 +850,7 @@ class PlannerAgentTest {
 
         CycleContextData updated = agent.execute(ctx);
 
-        verify(goalPlannerService, never()).activateSubGoal(anyString(), anyString());
+        verify(goalCommands, never()).activateSubGoal(anyString(), anyString());
         assertThat(DerivedFacts.scopeOutOfScope(updated)).isFalse();
         assertThat(updated.bestMatchSubGoalId()).isNull();
     }
@@ -1002,7 +1002,7 @@ class PlannerAgentTest {
         agent.execute(ctx);
 
         verify(goalProgression).transitionGoal(eq("sub-current"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
-        verify(goalPlannerService).setCurrentSubGoal("sub-next");
+        verify(goalCommands).setCurrentSubGoal("sub-next");
     }
 
     @Test

@@ -193,6 +193,13 @@ They are fixed.
   (`PlannerAgent` both, `GoalExplorerService` the first); `setCurrentSubGoal` has eight test callers. Moved as they
   were. Suggested: keep one (the boolean form) and have the throwing caller check its result.
 
+## `PurposeService` -- `autobuilder-cognition/src/main/java/com/walpro/autobuilder/goal/purpose/PurposeService.java`
+
+- 2026-12-18 -- (T4-MD step 8 group 5) Two specification reads: `specification()` for the root of the wired `GoalTree`
+  (the planner's rule) and `ledgerSpecification()` (the ledger alone; `StuckLayer`, `DerivedTests`, and internally).
+  Unwired (no tree) the first falls back to the second. Suggested: once T4-MK settles the requirements view, check
+  whether the two callers of the ledger read could take the root's, and keep one.
+
 ## `ClosureEvaluator` -- `autobuilder-cognition/src/main/java/com/walpro/autobuilder/goal/ClosureEvaluator.java`
 
 - 2026-12-16 -- T4-DT (the running artifact refutes a seed obligation) raises its work item but has never recorded a

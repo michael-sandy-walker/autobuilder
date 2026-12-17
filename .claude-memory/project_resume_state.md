@@ -11,7 +11,16 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-17 (Opus 5.5, night) -- T4-MD STEP 8 GROUP 1 DONE; FIELD HELD ON RERUN -- START HERE
+## 2026-12-18 (Opus 5.5, after midnight) -- T4-MD STEP 8 GROUPS 2, 6, 4, 5 DONE; ALL SIX GROUPS DONE -- START HERE
+
+- **Branch `kernel-model`.** Code head `9e585891`. Suite 5,099 / 0 / 32. No run live; Neo4j up. Done autonomously at the user's word ("continue with group 6, 4 and 5 step-by-step ... Include runs between them ... After 2 re-runs ... document it and continue").
+- **Groups:** 2 `cc270e7b` (restructuring an exhausted goal -> `GoalProgression`; pointer writes -> `GoalCommands`), 6 `07fd2464` (planning support -> `GoalCommands`/`GoalProgression`), 4 `e077ff03` (`GoalTreeSync`: load, journal recovery, graph mirror, rewind), 5 `9e585891` (`PurposeService` reads the specification for `GoalTree`'s root; input writes -> `GoalCommands`). Planner 2,151 -> 1,285 lines. Each entry on the T4-MD ticket.
+- **Field:** 2 held (`2026-12-17_22-25-36`), 6 held (`22-56-22`), 4 did not fulfil twice for reasons outside the moved code (`23-13-42` the T1-IF pattern; `23-45-08` early-stop, target kept exiting at start), held on group 5's build (`2026-12-18_00-30-54`, GOAL_FULFILLED 8 cycles, 23/23).
+- **Next:** delete `GoalPlannerService` (what is left: tree getters, working-state helpers, `GoalReadings`, `ClosureClaims`/`WorkItemIntake` built with it, the collaborators `GoalProgression` reads through it), then T4-MD's acceptance list (design doc). Not started: not part of the chain asked for.
+- **Test helpers:** `testsupport.TreeSync.of(planner)`, `testsupport.Purpose.of(planner)` beside `Progression`/`Commands`.
+- **Trap met:** a refactoring note must start `- YYYY-MM-DD -- ` (`DocsAreTrueTest`); preflight builds the WORKING TREE, so a rerun of an older build needs a clean tree.
+
+## 2026-12-17 (Opus 5.5, night) -- T4-MD STEP 8 GROUP 1 DONE; FIELD HELD ON RERUN
 
 - **Branch `kernel-model`.** Code head `3640d6a8`. Suite 5,099 / 0 / 32. No run live; Neo4j up.
 - **Group 1 done** (`GoalCommands` the one writer; completing and giving up in `GoalProgression`; the cycle context on `GoalTree`; the specification rule in `PurposeService`; see the T4-MD ticket entry). Planner 2,151 lines.

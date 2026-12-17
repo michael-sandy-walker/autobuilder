@@ -9917,6 +9917,7 @@ And  - **⚠ THE RE-ENTRY CONDITION NAMES A PROXY THAT STOPPED TRACKING THE REQU
   - **Shape to work out (design first, M-J):** which roles meet material over the window and in what form; a step loop (ask which part to read next, read it, keep a short record) like `LogInvestigator`'s; what the final call carries instead of the whole; how the planner's goal granularity helps (a smaller goal needs less of the tree).
   - **Depends on:** T1-ID (the honest check first). Related: T5-BZ (every prompt as a list of components), T4-AP (prompt audit).
   - **DoD:** a run on a large adopted project (a `carry-*` case) makes no call over the window, and the roles that met large material answer from a stepwise reading; measured against the 2026-11-23..25 runs.
+  - **2026-12-17 (Opus 5.5): the user, with T2-FW's pointer to existing code ("optionally for a future ticket: let the agent be able to ask for that existing code in a next step"):** T2-FW's block names the files where each criterion's names occur; the agent should be able to ask for those files' code in a next step, instead of the prompt carrying them. That is this ticket's step loop (ask which part to read next, read it, keep a short record), applied to evolution and the files the pointer names.
 
 ### Kernel migration
 

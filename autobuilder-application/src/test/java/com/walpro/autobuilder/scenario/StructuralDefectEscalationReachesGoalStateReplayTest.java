@@ -102,7 +102,7 @@ class StructuralDefectEscalationReachesGoalStateReplayTest {
 
         ReflectionTestUtils.setField(goalPlanner, "goalMap", goalMap);
         ReflectionTestUtils.setField(goalPlanner, "rootGoalId", ROOT);
-        ReflectionTestUtils.setField(goalPlanner, "currentSubGoalId", SUBGOAL);
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(goalPlanner, SUBGOAL);
     }
 
     /** The finding the real heuristic makes of the real frozen candidate. */

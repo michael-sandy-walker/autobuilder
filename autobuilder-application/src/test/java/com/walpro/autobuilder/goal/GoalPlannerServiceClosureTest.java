@@ -111,7 +111,7 @@ public class GoalPlannerServiceClosureTest {
 
         ReflectionTestUtils.setField(service, "goalMap", goalMap);
         ReflectionTestUtils.setField(service, "rootGoalId", "G");
-        ReflectionTestUtils.setField(service, "currentSubGoalId", "A");
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(service, "A");
 
         boolean adopted = service.promoteCurrentSubGoal();
 
@@ -851,7 +851,7 @@ public class GoalPlannerServiceClosureTest {
         }
         ReflectionTestUtils.setField(service, "goalMap", goalMap);
         ReflectionTestUtils.setField(service, "rootGoalId", "G");
-        ReflectionTestUtils.setField(service, "currentSubGoalId", null);
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(service, null);
 
         // Selection (null current → recovery) must land on an ADMITTED (oldest-2) leaf, never a held one.
         var selected = service.settleCurrentSubGoal();
@@ -867,7 +867,7 @@ public class GoalPlannerServiceClosureTest {
 
         // Control: cap disabled → no holding (selection may be any active leaf).
         when(goalPlannerConfig.getAdmissionCap()).thenReturn(0);
-        ReflectionTestUtils.setField(service, "currentSubGoalId", null);
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(service, null);
         assertThat(service.settleCurrentSubGoal()).isNotNull();
     }
 
@@ -1528,7 +1528,7 @@ public class GoalPlannerServiceClosureTest {
         goalMap.put("C", item);
         ReflectionTestUtils.setField(service, "goalMap", goalMap);
         ReflectionTestUtils.setField(service, "rootGoalId", "G");
-        ReflectionTestUtils.setField(service, "currentSubGoalId", "C");
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(service, "C");
         ReflectionTestUtils.setField(service, "currentCycleContext", com.walpro.autobuilder.run.CycleContextData
                 .builder().previousOutput(Map.of("src/main/java/zeta/Nib.java", "class Nib {}")).build());
         service.setAcceptanceCriteria("C", java.util.List.of("Nib is one unit wide"));
@@ -1571,7 +1571,7 @@ public class GoalPlannerServiceClosureTest {
             goalMap.put("C", item);
             ReflectionTestUtils.setField(service, "goalMap", goalMap);
             ReflectionTestUtils.setField(service, "rootGoalId", "G");
-            ReflectionTestUtils.setField(service, "currentSubGoalId", "C");
+            com.walpro.autobuilder.testsupport.PlannerPointer.point(service, "C");
             ReflectionTestUtils.setField(service, "currentCycleContext", com.walpro.autobuilder.run.CycleContextData
                     .builder().previousOutput(Map.of("src/main/java/zeta/Nib.java", "class Nib {}")).build());
             service.setAcceptanceCriteria("C", java.util.List.of("Nib is one unit wide", "Nib is blue"));

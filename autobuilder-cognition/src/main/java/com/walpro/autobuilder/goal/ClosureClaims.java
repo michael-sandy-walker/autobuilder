@@ -257,7 +257,7 @@ final class ClosureClaims {
      */
     GoalProgressApplicationResult refuseClosure(String goalId, ClaimRefutation refutation) {
         recordRefutedClosure(goalId, refutation);
-        return new GoalProgressApplicationResult(goalId, false, planner.currentSubGoalId, planner.currentSubGoalId, false);
+        return new GoalProgressApplicationResult(goalId, false, planner.current.id(), planner.current.id(), false);
     }
 
     /**

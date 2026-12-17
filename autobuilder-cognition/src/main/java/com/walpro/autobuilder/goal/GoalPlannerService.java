@@ -116,6 +116,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         this.goalPlannerConfig = goalPlannerConfig;
         this.journalGoals = journalGoals;
         this.commands = new GoalCommands(journalGoals, () -> goalMap);
+        this.current = new GoalSelection();
     }
 
     /** T6-T: the objective met by the project's own tests, with the criteria still open no longer moving. */
@@ -240,7 +241,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     private final Map<String, GoalStatus> lastObservedStatus = new HashMap<>();
 
     private String rootGoalId;
-    String currentSubGoalId;
+    /** T4-MD step 4: the current-subgoal pointer and the order it moves in. */
+    final GoalSelection current;
 
     @Setter
     private PlanningCallback planningCallback = (ctx, parentId) -> {
@@ -478,10 +480,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 goalGraphService.save(g);
             }
         }
-        if (currentSubGoalId != null && goalMap.get(currentSubGoalId) != null
-                && goalMap.get(currentSubGoalId).getStatus() != GoalStatus.ACTIVE) {
-            currentSubGoalId = null;
-        }
+        if (current.isStale(selection()) && goalMap.get(current.id()) != null) current.point(null);
         persist();
         return carried;
     }
@@ -503,7 +502,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         }
         unanswerableAtClosure = null;
         String id = "goal-" + java.util.UUID.randomUUID();
-        addSubGoal(id, description, currentSubGoalId == null, rootGoalId, "planner", null);
+        addSubGoal(id, description, current.id() == null, rootGoalId, "planner", null);
         updatePlanning(id, planning -> planning.withInputId(inputId));
         if (conflictId != null && !conflictId.isBlank()) setGoalMetadataString(id, CONFLICT_ID, conflictId);
         setAcceptanceCriteria(id, List.of(description));
@@ -533,9 +532,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             flattenRecursive(root, null); // fills goalMap and sets parentIds
             this.rootGoalId = root.getId();
             String loaded = stored.get().currentSubGoalId();
-            if (loaded != null && goalMap.containsKey(loaded) && goalMap.get(loaded).getStatus() == GoalStatus.ACTIVE) {
-                this.currentSubGoalId = loaded;
-            }
+            if (selection().isActive(loaded)) current.point(loaded);
         } else {
             loadFromGraphWhenTheGoalStackIsGone();
         }
@@ -544,8 +541,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (rootGoalId != null) {
             ensureAttemptIdsFor(rootGoalId);
         }
-        if (currentSubGoalId != null) {
-            ensureAttemptIdsFor(currentSubGoalId);
+        if (current.id() != null) {
+            ensureAttemptIdsFor(current.id());
         }
 
         // T2-BW: advance planning run ID so this session's GIVEN_UP goals are tracked separately
@@ -1617,7 +1614,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     }
 
     public AttemptIds ensureAttemptIdsForCurrentScope() {
-        String scope = (currentSubGoalId != null && !currentSubGoalId.isBlank()) ? currentSubGoalId : rootGoalId;
+        String scope = (current.id() != null && !current.id().isBlank()) ? current.id() : rootGoalId;
         return ensureAttemptIdsFor(scope);
     }
 
@@ -1631,7 +1628,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * past the system pause, and starved the local model; since T4-MD step 3 no read settles anything.
      */
     public GoalView peekCurrentSubGoal() {
-        return currentSubGoalId != null ? goalMap.get(currentSubGoalId) : null;
+        return current.id() != null ? goalMap.get(current.id()) : null;
     }
 
     /**
@@ -1646,7 +1643,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (goalMap.size() == 1 && rootGoalId != null && goalMap.get(rootGoalId).getStatus() == GoalStatus.ACTIVE) {
             return null;
         }
-        return currentSubGoalId != null ? goalMap.get(currentSubGoalId) : null;
+        return current.id() != null ? goalMap.get(current.id()) : null;
     }
 
     /**
@@ -1660,7 +1657,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (goalMap.size() == 1 && rootGoalId != null && goalMap.get(rootGoalId).getStatus() == GoalStatus.ACTIVE) {
             return null;
         }
-        if (currentSubGoalId == null) {
+        if (current.id() == null) {
             GoalEntity root = rootGoalId != null ? goalMap.get(rootGoalId) : null;
             if (root != null && root.getStatus() == GoalStatus.COMPLETED) {
                 log.info("currentSubGoalId is null — root goal is COMPLETED, loop should halt.");
@@ -1674,54 +1671,53 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 // nesting). firstActiveLeaf skips GIVEN_UP nodes so it won't find them;
                 // getRemainingGoals() correctly returns fresh replacements via the isStaleOrphan
                 // filter. Advance the pointer before falling through to completion logic.
-                List<GoalEntity> remaining = remainingGoalEntities();
-                if (!remaining.isEmpty()) {
-                    // T2-EI: prefer an admitted (non-held) subgoal so recovery respects the cap;
-                    // fall back to the first remaining if all are held (shouldn't happen — cap≥1
-                    // guarantees an admitted leaf exists).
-                    Set<String> held = selection().heldByAdmission();
-                    String recovered = remaining.stream()
-                            .map(GoalEntity::getId)
-                            .filter(id -> !held.contains(id))
-                            .findFirst()
-                            .orElse(remaining.get(0).getId());
+                String recovered = current.recoverWhenNone(remainingGoalEntities(), selection());
+                if (recovered != null) {
                     log.info("T1-DB: recovered null currentSubGoalId — advancing to active subgoal [{}]", recovered);
-                    currentSubGoalId = recovered;
-                    ensureAttemptIdsFor(currentSubGoalId);
-                    return goalMap.get(currentSubGoalId);
+                    ensureAttemptIdsFor(recovered);
+                    return goalMap.get(recovered);
                 }
-                log.warn("currentSubGoalId is null — no active subgoals remain; replanning may be needed.");
-                // T1-CN: if all direct children are already terminal and REPLAN_REQUESTED was NOT
-                // set by a dedup-blocked planner injection this cycle, the signal is stale — the
-                // backlog is empty because all work finished, not because dedup blocked injection.
-                // Exception: source "planInto-deduped" means T1-BK just fired; respect that guard.
-                if (root != null && allDirectChildrenTerminal()) {
-                    com.walpro.autobuilder.run.ChannelRequest replanRequest = currentCycleContext != null
-                            ? currentCycleContext.peekRequest(BasicSignals.REPLAN_REQUESTED) : null;
-                    boolean dedupBlockedThisCycle = replanRequest != null
-                            && "planInto-deduped".equals(replanRequest.source());
-                    if (!dedupBlockedThisCycle) {
-                        log.warn("T1-CN: all direct children terminal and REPLAN_REQUESTED is not dedup-sourced — bypassing replanPending guard, delegating to autoCompleteRootIfSatisfied.");
-                        autoCompleteRootIfSatisfied();
-                        return null;
-                    }
-                    log.debug("T1-CN: all direct children terminal but REPLAN_REQUESTED source is planInto-deduped — respecting T1-BK guard.");
-                }
-                // T1-BK: do not auto-complete root if REPLAN_REQUESTED is pending — the null pointer
-                // is due to deduplication blocking injection, not genuine completion.
-                boolean replanPending = currentCycleContext != null
-                        && currentCycleContext.hasOpenRequest(BasicSignals.REPLAN_REQUESTED);
-                if (root != null && !replanPending) {
-                    // T1-CJ: delegate to autoCompleteRootIfSatisfied() so that a majority-GIVEN_UP
-                    // set of subgoals escalates to GIVEN_UP root + GOAL_EXHAUSTED rather than
-                    // unconditionally marking COMPLETED (which triggered GOAL_FULFILLED on scope thrash).
-                    log.warn("no active subgoals remain; delegating root completion decision to autoCompleteRootIfSatisfied.");
-                    autoCompleteRootIfSatisfied();
-                }
+                decideRootWhenNothingIsLeft(root);
             }
             return null;
         }
-        return goalMap.get(currentSubGoalId);
+        return goalMap.get(current.id());
+    }
+
+    /**
+     * With nothing current and no active work left, the root's closure is decided (T1-CN, T1-CJ) -- unless a re-plan is
+     * pending (T1-BK): the selection found nothing, closure decides what that means. Part of settling the pointer at
+     * the cycle boundary, never of reading it.
+     */
+    private void decideRootWhenNothingIsLeft(GoalEntity root) {
+        log.warn("currentSubGoalId is null — no active subgoals remain; replanning may be needed.");
+        // T1-CN: if all direct children are already terminal and REPLAN_REQUESTED was NOT
+        // set by a dedup-blocked planner injection this cycle, the signal is stale — the
+        // backlog is empty because all work finished, not because dedup blocked injection.
+        // Exception: source "planInto-deduped" means T1-BK just fired; respect that guard.
+        if (root != null && allDirectChildrenTerminal()) {
+            com.walpro.autobuilder.run.ChannelRequest replanRequest = currentCycleContext != null
+                    ? currentCycleContext.peekRequest(BasicSignals.REPLAN_REQUESTED) : null;
+            boolean dedupBlockedThisCycle = replanRequest != null
+                    && "planInto-deduped".equals(replanRequest.source());
+            if (!dedupBlockedThisCycle) {
+                log.warn("T1-CN: all direct children terminal and REPLAN_REQUESTED is not dedup-sourced — bypassing replanPending guard, delegating to autoCompleteRootIfSatisfied.");
+                autoCompleteRootIfSatisfied();
+                return;
+            }
+            log.debug("T1-CN: all direct children terminal but REPLAN_REQUESTED source is planInto-deduped — respecting T1-BK guard.");
+        }
+        // T1-BK: do not auto-complete root if REPLAN_REQUESTED is pending — the null pointer
+        // is due to deduplication blocking injection, not genuine completion.
+        boolean replanPending = currentCycleContext != null
+                && currentCycleContext.hasOpenRequest(BasicSignals.REPLAN_REQUESTED);
+        if (root != null && !replanPending) {
+            // T1-CJ: delegate to autoCompleteRootIfSatisfied() so that a majority-GIVEN_UP
+            // set of subgoals escalates to GIVEN_UP root + GOAL_EXHAUSTED rather than
+            // unconditionally marking COMPLETED (which triggered GOAL_FULFILLED on scope thrash).
+            log.warn("no active subgoals remain; delegating root completion decision to autoCompleteRootIfSatisfied.");
+            autoCompleteRootIfSatisfied();
+        }
     }
 
     /**
@@ -1736,24 +1732,12 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
      * zero-work cycles until other logic eventually rebinds the pointer.
      */
     public SubGoalRepair repairCurrentSubGoalIfStale() {
-        if (currentSubGoalId == null) return null;
-        GoalEntity current = goalMap.get(currentSubGoalId);
-        if (current != null && current.getStatus() == GoalStatus.ACTIVE) {
-            return null;
-        }
-        String oldId = currentSubGoalId;
-        String reason = (current == null) ? "missing"
-                : (current.getStatus() == GoalStatus.COMPLETED ? "completed"
-                : current.getStatus() == GoalStatus.GIVEN_UP ? "given_up"
-                : current.getStatus().name().toLowerCase());
-        String newId = (rootGoalId != null) ? selection().firstActiveLeaf(rootGoalId) : null;
-        currentSubGoalId = newId;
-        if (newId != null) {
-            ensureAttemptIdsFor(newId);
-        }
+        GoalSelection.Move move = current.repairIfStale(selection());
+        if (move == null) return null;
+        if (move.to() != null) ensureAttemptIdsFor(move.to());
         persist();
-        log.warn("T1-EL: current_subgoal_repaired oldId={} reason={} -> newId={}", oldId, reason, newId);
-        return new SubGoalRepair(oldId, newId, reason);
+        log.warn("T1-EL: current_subgoal_repaired oldId={} reason={} -> newId={}", move.from(), move.reason(), move.to());
+        return new SubGoalRepair(move.from(), move.to(), move.reason());
     }
 
     public record SubGoalRepair(String oldId, String newId, String reason) {}
@@ -1772,7 +1756,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             throw new IllegalArgumentException("Current subgoal must be a SUBGOAL: " + goalId);
         }
 
-        this.currentSubGoalId = goalId;
+        current.point(goalId);
 
         // ensure attempt context for the newly active scope
         ensureAttemptIdsFor(goalId);
@@ -1784,7 +1768,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     /** T4-BE: direct accessor for the active subgoal pointer (callers needing the id without
      * the full {@link GoalEntity}). Null when no subgoal is active. */
     public String getCurrentSubGoalId() {
-        return currentSubGoalId;
+        return current.id();
     }
 
     @Override
@@ -1831,14 +1815,12 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     }
 
     public boolean promoteCurrentSubGoal() {
-        String completedId = currentSubGoalId;
+        String completedId = current.id();
 
         if (completedId == null || !goalMap.containsKey(completedId)) {
             log.warn("Tried to promote a null or unknown currentSubGoalId.");
-            currentSubGoalId = selection().firstActiveLeaf(rootGoalId); // attempt recovery
-            if (currentSubGoalId != null) {
-                ensureAttemptIdsFor(currentSubGoalId);
-            }
+            String recovered = current.toFirstActiveLeaf(selection()); // attempt recovery
+            if (recovered != null) ensureAttemptIdsFor(recovered);
             persist();
             return false;
         }
@@ -1934,10 +1916,10 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         }
 
         // Set current or null if truly done
-        currentSubGoalId = next;
+        current.point(next);
 
-        if (currentSubGoalId != null) {
-            ensureAttemptIdsFor(currentSubGoalId);
+        if (next != null) {
+            ensureAttemptIdsFor(next);
         }
 
         // T1-EE Fix #2: a stale EVOLUTION_NOOP must not outlive the subgoal it was emitted for.
@@ -1967,7 +1949,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         if (behaviourLogger != null) {
             behaviourLogger.subgoalPromoted(
                     currentCycleContext != null ? currentCycleContext.cycleName() : null,
-                    completedId, currentSubGoalId);
+                    completedId, current.id());
         }
 
         persistPointersToGraph();
@@ -2150,7 +2132,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         ensureAttemptIdsFor(id);
 
         if (setAsCurrent) {
-            currentSubGoalId = id;
+            current.point(id);
             persistPointersToGraph();
         }
 
@@ -2761,12 +2743,12 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             return false;
         }
 
-        if (Objects.equals(currentSubGoalId, subGoalId)) {
+        if (Objects.equals(current.id(), subGoalId)) {
             log.debug("activateSubGoal: already active goalId={} (reason={})", subGoalId, reason);
             return true;
         }
 
-        this.currentSubGoalId = subGoalId;
+        current.point(subGoalId);
 
         // ensure lineage context exists for this scope
         ensureAttemptIdsFor(subGoalId);
@@ -2784,7 +2766,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     void persist() {
         emitStatusTransitions();
         try {
-            goalStackFile().write(goalMap.values(), rootGoalId, currentSubGoalId);
+            goalStackFile().write(goalMap.values(), rootGoalId, current.id());
         } catch (IOException e) {
             log.error("Failed to persist goal stack", e);
         }
@@ -2878,7 +2860,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                                                         SubsumptionReason subsumptionReason) {
         if (goalId == null || targetStatus == null) {
             log.warn("transitionGoal: null goalId or targetStatus (goalId={}, targetStatus={})", goalId, targetStatus);
-            return new GoalProgressApplicationResult(goalId, false, currentSubGoalId, currentSubGoalId, false);
+            return new GoalProgressApplicationResult(goalId, false, current.id(), current.id(), false);
         }
         if (targetStatus == GoalStatus.ACTIVE) {
             throw new IllegalArgumentException(
@@ -2887,7 +2869,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         GoalEntity g = goalMap.get(goalId);
         if (g == null) {
             log.warn("transitionGoal: unknown goalId={}", goalId);
-            return new GoalProgressApplicationResult(goalId, false, currentSubGoalId, currentSubGoalId, false);
+            return new GoalProgressApplicationResult(goalId, false, current.id(), current.id(), false);
         }
 
         return switch (targetStatus) {
@@ -2978,7 +2960,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                                                                 SubsumptionReason subsumptionReason,
                                                                 GoalDisposition kind, List<String> followUp) {
         String goalId = g.getId();
-        String beforeCurrentSubGoalId = currentSubGoalId;
+        String beforeCurrentSubGoalId = current.id();
         GoalStatus rootBefore = (rootGoalId != null && goalMap.get(rootGoalId) != null)
                 ? goalMap.get(rootGoalId).getStatus()
                 : null;
@@ -2993,11 +2975,9 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         log.info("transitionGoal: goalId={} -> SUBSUMED (reason={}, resolution='{}')",
                 goalId, subsumptionReason, resolution);
 
-        if (goalId.equals(currentSubGoalId)) {
-            String next = selection().nextAfter(goalId);
-            if (next == null) next = selection().firstActiveLeaf(rootGoalId);
-            currentSubGoalId = next;
-            if (currentSubGoalId != null) ensureAttemptIdsFor(currentSubGoalId);
+        if (goalId.equals(current.id())) {
+            String next = current.moveOnFrom(goalId, selection());
+            if (next != null) ensureAttemptIdsFor(next);
             persistPointersToGraph();
         }
 
@@ -3005,9 +2985,9 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 ? goalMap.get(rootGoalId).getStatus()
                 : null;
         boolean rootAutoCompleted = (rootBefore == GoalStatus.ACTIVE && rootAfter == GoalStatus.COMPLETED);
-        boolean advanced = kind == GoalDisposition.GRADUATED && !Objects.equals(beforeCurrentSubGoalId, currentSubGoalId);
+        boolean advanced = kind == GoalDisposition.GRADUATED && !Objects.equals(beforeCurrentSubGoalId, current.id());
         return new GoalProgressApplicationResult(goalId, advanced,
-                beforeCurrentSubGoalId, currentSubGoalId, rootAutoCompleted);
+                beforeCurrentSubGoalId, current.id(), rootAutoCompleted);
     }
 
     /**
@@ -3049,9 +3029,9 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 behaviourLogger.guardViolated(cycleId, "T1-DD",
                         "refused COMPLETED on goalId=" + id + " with " + activeChildren + " active descendants; repointing to " + activeLeaf);
             }
-            if (activeLeaf != null && !activeLeaf.equals(currentSubGoalId)) {
-                currentSubGoalId = activeLeaf;
-                ensureAttemptIdsFor(currentSubGoalId);
+            if (activeLeaf != null && !activeLeaf.equals(current.id())) {
+                current.point(activeLeaf);
+                ensureAttemptIdsFor(activeLeaf);
                 persistPointersToGraph();
             }
             return new MarkCompletedResult.RefusedActiveDescendants(id, activeLeaf, activeChildren);
@@ -3247,10 +3227,10 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             String parent = goalMap.get(id).getParentId();
             if (parent != null) goalGraphService.setParent(id, parent);
         }
-        if (currentSubGoalId == null ? restoredActiveWork : (goalMap.get(currentSubGoalId) == null
-                || goalMap.get(currentSubGoalId).getStatus() != GoalStatus.ACTIVE)) {
-            currentSubGoalId = getRootGoal().getStatus() == GoalStatus.ACTIVE ? selection().firstActiveLeaf(rootGoalId) : null;
-            if (currentSubGoalId != null) ensureAttemptIdsFor(currentSubGoalId);
+        if (current.id() == null ? restoredActiveWork : !selection().isActive(current.id())) {
+            String to = getRootGoal().getStatus() == GoalStatus.ACTIVE ? current.toFirstActiveLeaf(selection()) : null;
+            if (to == null) current.point(null);
+            if (to != null) ensureAttemptIdsFor(to);
             persistPointersToGraph();
             changed = true;
         }
@@ -3469,15 +3449,9 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             markGoalGivenUp(parentId, exhaustionRationale); // cascades to remaining ACTIVE children
 
             // advance currentSubGoalId past the dead branch (mirrors applyGoalProgress GIVEN_UP path)
-            String next = selection().nextAfter(parentId);
-            if (next == null) {
-                next = selection().firstActiveLeaf(rootGoalId);
-            }
-            currentSubGoalId = next;
-            if (currentSubGoalId != null) {
-                ensureAttemptIdsFor(currentSubGoalId);
-            }
-            log.info("Per-parent exhaustion: advanced currentSubGoalId from {} to {}", parentId, currentSubGoalId);
+            String next = current.moveOnFrom(parentId, selection());
+            if (next != null) ensureAttemptIdsFor(next);
+            log.info("Per-parent exhaustion: advanced currentSubGoalId from {} to {}", parentId, next);
             persistPointersToGraph();
             return true;
         }
@@ -3699,11 +3673,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                         restoredRootGoalId, this.rootGoalId);
             }
 
-            this.currentSubGoalId = restoredSubGoalId != null
-                    && goalMap.containsKey(restoredSubGoalId)
-                    && goalMap.get(restoredSubGoalId).getStatus() == GoalStatus.ACTIVE
-                    ? restoredSubGoalId
-                    : selection().firstActiveLeaf(rootGoalId);
+            if (selection().isActive(restoredSubGoalId)) current.point(restoredSubGoalId);
+            else current.toFirstActiveLeaf(selection());
         } finally {
             rewindInProgress = false;
         }
@@ -3713,8 +3684,8 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         persistPointersToGraph();
         persist();
         log.info("T4-DQ: goal state rewound — {} statuses restored, {} goals rewound out, currentSubGoalId={}",
-                restored, removed, currentSubGoalId);
-        return new RewindResult(restored, removed, currentSubGoalId, new java.util.HashSet<>(toRemoveIds));
+                restored, removed, current.id());
+        return new RewindResult(restored, removed, current.id(), new java.util.HashSet<>(toRemoveIds));
     }
 
     /**
@@ -3733,13 +3704,13 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
         recoverJournalGoals();
         // The pointer is resolved again once the statuses are the journal's: the point's own subgoal, when it is open.
         GoalEntity wanted = restoredSubGoalId == null ? null : goalMap.get(restoredSubGoalId);
-        if (wanted != null && wanted.getStatus() == GoalStatus.ACTIVE && !restoredSubGoalId.equals(currentSubGoalId)) {
-            currentSubGoalId = restoredSubGoalId;
+        if (wanted != null && wanted.getStatus() == GoalStatus.ACTIVE && !restoredSubGoalId.equals(current.id())) {
+            current.point(restoredSubGoalId);
             persistPointersToGraph();
             persist();
         }
         log.info("T4-KO: {} goal(s) restored in the journal to their status at revision {}", journalChanged, journalRevision);
-        return new RewindResult(planner.statusesRestored(), planner.goalsRewoundOut(), currentSubGoalId,
+        return new RewindResult(planner.statusesRestored(), planner.goalsRewoundOut(), current.id(),
                 planner.rewoundOutIds());
     }
 
@@ -3789,17 +3760,16 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 String storedCurrent = stateOpt.get().currentSubGoalId();
 
                 if (storedCurrent == null) {
-                    this.currentSubGoalId = null;
-                } else if (goalMap.containsKey(storedCurrent)
-                        && goalMap.get(storedCurrent).getStatus() == GoalStatus.ACTIVE) {
-                    this.currentSubGoalId = storedCurrent;
+                    current.point(null);
+                } else if (selection().isActive(storedCurrent)) {
+                    current.point(storedCurrent);
                 } else {
                     // Pointer invalid → fallback
-                    this.currentSubGoalId = selection().firstActiveLeaf(rootGoalId);
+                    current.toFirstActiveLeaf(selection());
                 }
             } else {
                 // No SystemState at all → legacy fallback
-                this.currentSubGoalId = selection().firstActiveLeaf(rootGoalId);
+                current.toFirstActiveLeaf(selection());
             }
 
             // Persist authoritative pointers back (normalizes state)
@@ -4119,7 +4089,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
 
     /** How the next goal is chosen, over the tree as it is now. */
     private NextGoalSelection selection() {
-        return new NextGoalSelection(goalMap, rootGoalId, currentSubGoalId,
+        return new NextGoalSelection(goalMap, rootGoalId, current.id(),
                 goalPlannerConfig != null ? goalPlannerConfig.getAdmissionCap() : 0, currentPlanningRunId);
     }
 
@@ -4217,16 +4187,16 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     public GoalProgressApplicationResult applyGoalProgress(String goalId, GoalProgressState progress) {
         if (goalId == null || progress == null) {
             log.warn("applyGoalProgress called with null goalId or progress. goalId={}, progress={}", goalId, progress);
-            return new GoalProgressApplicationResult(goalId, false, currentSubGoalId, currentSubGoalId, false);
+            return new GoalProgressApplicationResult(goalId, false, current.id(), current.id(), false);
         }
 
         GoalEntity g = goalMap.get(goalId);
         if (g == null) {
             log.warn("applyGoalProgress: unknown goalId={}, skipping.", goalId);
-            return new GoalProgressApplicationResult(goalId, false, currentSubGoalId, currentSubGoalId, false);
+            return new GoalProgressApplicationResult(goalId, false, current.id(), current.id(), false);
         }
 
-        final String beforeCurrentSubGoalId = currentSubGoalId;
+        final String beforeCurrentSubGoalId = current.id();
         final GoalStatus rootBefore = (rootGoalId != null && goalMap.get(rootGoalId) != null)
                 ? goalMap.get(rootGoalId).getStatus()
                 : null;
@@ -4259,7 +4229,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                     if (contradicted > 0) {
                         log.warn("T2-EL: refusing FULFILLED for goalId={} — {} criteria name endpoint(s) with no request mapping in the output",
                                 goalId, contradicted);
-                        return new GoalProgressApplicationResult(goalId, false, currentSubGoalId, currentSubGoalId, false);
+                        return new GoalProgressApplicationResult(goalId, false, current.id(), current.id(), false);
                     }
                     var demanded = endpointSurfaceQuery.endpointFromWorkItem(g.getDescription());
                     if (demanded.isPresent()) {
@@ -4268,7 +4238,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                         if (built.isPresent() && !built.get()) {
                             log.warn("T2-EI D2: refusing FULFILLED for endpoint work item [{}] — {} still has no request mapping in the output",
                                     goalId, demanded.get());
-                            return new GoalProgressApplicationResult(goalId, false, currentSubGoalId, currentSubGoalId, false);
+                            return new GoalProgressApplicationResult(goalId, false, current.id(), current.id(), false);
                         }
                     }
                 }
@@ -4325,7 +4295,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                                 log.warn("T6-T: refusing FULFILLED for criteria-gate work item [{}] -- the verifier that raised it"
                                         + " still does not confirm: {}", goalId, check.unconfirmed().get());
                                 unbank(g, criteria, check.unconfirmedCriteria());
-                                return new GoalProgressApplicationResult(goalId, false, currentSubGoalId, currentSubGoalId, false);
+                                return new GoalProgressApplicationResult(goalId, false, current.id(), current.id(), false);
                             }
                         }
                     }
@@ -4334,7 +4304,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
                 // means "criteria are met", so the ledger must reflect that. Centralising the
                 // bank here covers every FULFILLED entry point (transitionGoal, the T2-CC
                 // #NoDiff close, the T3-BL early-exit, etc.) so no caller can drift apart.
-                if (goalId.equals(currentSubGoalId)) {
+                if (goalId.equals(current.id())) {
                     log.info("applyGoalProgress: FULFILLED for currentSubGoalId={} -> promoting branch.", goalId);
 
                     // promoteCurrentSubGoal() already marks current as completed and advances currentSubGoalId
@@ -4365,16 +4335,10 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             case GIVEN_UP -> {
                 log.info("applyGoalProgress: GIVEN_UP for goalId={} -> marking given up.", goalId);
                 markGoalGivenUp(goalId, goalId.equals(pendingGiveUpGoalId) ? pendingGiveUpResolution : g.getResolution());
-                if (goalId.equals(currentSubGoalId)) {
-                    String next = selection().nextAfter(goalId);
-                    if (next == null) {
-                        next = selection().firstActiveLeaf(rootGoalId);
-                    }
-                    currentSubGoalId = next;
-                    if (currentSubGoalId != null) {
-                        ensureAttemptIdsFor(currentSubGoalId);
-                    }
-                    log.info("applyGoalProgress: GIVEN_UP advanced currentSubGoalId from {} to {}", goalId, currentSubGoalId);
+                if (goalId.equals(current.id())) {
+                    String next = current.moveOnFrom(goalId, selection());
+                    if (next != null) ensureAttemptIdsFor(next);
+                    log.info("applyGoalProgress: GIVEN_UP advanced currentSubGoalId from {} to {}", goalId, next);
                     persistPointersToGraph();
                 }
             }
@@ -4385,7 +4349,7 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
             }
         }
 
-        final String afterCurrentSubGoalId = currentSubGoalId;
+        final String afterCurrentSubGoalId = current.id();
         final GoalStatus rootAfter = (rootGoalId != null && goalMap.get(rootGoalId) != null)
                 ? goalMap.get(rootGoalId).getStatus()
                 : null;
@@ -4419,6 +4383,6 @@ public class GoalPlannerService implements com.walpro.autobuilder.analysis.GoalR
     private void persistPointersToGraph() {
         if (rootGoalId == null || rootGoalId.isBlank()) return;
         // currentSubGoalId may be null when exhausted; that's still valuable state.
-        goalGraphService.setState(rootGoalId, currentSubGoalId);
+        goalGraphService.setState(rootGoalId, current.id());
     }
 }

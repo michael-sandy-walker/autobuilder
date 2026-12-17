@@ -181,7 +181,7 @@ class RewindRoundTripPropertyTest {
         goalMap.put("s1", s1);
         ReflectionTestUtils.setField(planner, "goalMap", goalMap);
         ReflectionTestUtils.setField(planner, "rootGoalId", "root");
-        ReflectionTestUtils.setField(planner, "currentSubGoalId", "s1");
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(planner, "s1");
         persist();
     }
 

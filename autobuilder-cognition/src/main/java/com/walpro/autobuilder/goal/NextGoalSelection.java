@@ -41,6 +41,22 @@ public final class NextGoalSelection {
         this.planningRunId = planningRunId;
     }
 
+    /** The goal of that id in the tree read, or null. */
+    public GoalEntity goal(String goalId) {
+        return goalId == null ? null : goals.get(goalId);
+    }
+
+    /** Whether {@code goalId} names an ACTIVE goal of the tree read. */
+    public boolean isActive(String goalId) {
+        GoalEntity g = goal(goalId);
+        return g != null && g.getStatus() == GoalStatus.ACTIVE;
+    }
+
+    /** The first active leaf under the root, as {@link #firstActiveLeaf(String)}; null without a root. */
+    public String firstActiveLeaf() {
+        return firstActiveLeaf(rootId);
+    }
+
     /** The subgoals of a goal, in creation order. */
     public List<GoalEntity> children(String parentId) {
         return goals.values().stream()

@@ -34,7 +34,7 @@ class ReadingTheCurrentSubgoalTest {
     @Test
     void withNothingLeftAReadLeavesTheRootAloneAndSettlingDecidesIt() {
         GoalEntities.goal(planner, "entries").setStatus(GoalStatus.COMPLETED);
-        ReflectionTestUtils.setField(planner, "currentSubGoalId", null);
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(planner, null);
 
         assertThat(planner.getCurrentSubGoal()).isNull();
         assertThat(planner.getRootGoal().getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -47,7 +47,7 @@ class ReadingTheCurrentSubgoalTest {
 
     @Test
     void withWorkLeftAReadLeavesThePointerAndSettlingMakesTheWorkCurrent() {
-        ReflectionTestUtils.setField(planner, "currentSubGoalId", null);
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(planner, null);
 
         assertThat(planner.getCurrentSubGoal()).isNull();
         assertThat(planner.peekCurrentSubGoal()).isNull();

@@ -53,8 +53,7 @@ public final class GoalStackFixtureLoader {
         ReflectionTestUtils.setField(planner, "goalMap", goalMap);
         ReflectionTestUtils.setField(planner, "rootGoalId", tree.get("id").asText());
         JsonNode currentSub = stack.get("currentSubGoalId");
-        ReflectionTestUtils.setField(planner, "currentSubGoalId",
-                currentSub != null && !currentSub.isNull() ? currentSub.asText() : null);
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(planner, currentSub != null && !currentSub.isNull() ? currentSub.asText() : null);
         return goalMap;
     }
 

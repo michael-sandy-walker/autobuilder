@@ -74,7 +74,7 @@ class GoalPlannerServiceClosureClaimTest {
         goalMap.put("A", leaf);
         ReflectionTestUtils.setField(service, "goalMap", goalMap);
         ReflectionTestUtils.setField(service, "rootGoalId", "G");
-        ReflectionTestUtils.setField(service, "currentSubGoalId", "A");
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(service, "A");
     }
 
     /** Answers whatever it is told to, so the test controls the one fact under examination. */

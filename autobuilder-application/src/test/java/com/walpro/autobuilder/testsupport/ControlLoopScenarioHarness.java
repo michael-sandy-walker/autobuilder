@@ -147,7 +147,7 @@ public final class ControlLoopScenarioHarness {
         goalMap.put(sub.getId(), sub);
         ReflectionTestUtils.setField(goalPlannerService, "goalMap", goalMap);
         ReflectionTestUtils.setField(goalPlannerService, "rootGoalId", "G");
-        ReflectionTestUtils.setField(goalPlannerService, "currentSubGoalId", "S");
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(goalPlannerService, "S");
         return sub;
     }
 

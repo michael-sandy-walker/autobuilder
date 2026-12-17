@@ -966,7 +966,7 @@ class GoalPlannerServiceTest {
         seedCriteriaPassed("g1");
         service.markGoalCompleted("g1");
         // All children terminal, pointer cleared — exactly run 4's end state.
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "currentSubGoalId", null);
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(service, null);
 
         assertThat(service.peekCurrentSubGoal()).isNull();
         assertThat(service.getRootGoal().getStatus()).isNotEqualTo(GoalStatus.COMPLETED);
@@ -2227,13 +2227,7 @@ class GoalPlannerServiceTest {
         // we exercise the repair path explicitly.
         // Reach in via reflection to set the field — package-private would be cleaner but the
         // test asserts the invariant that the public repair API rescues the loop.
-        try {
-            var field = GoalPlannerService.class.getDeclaredField("currentSubGoalId");
-            field.setAccessible(true);
-            field.set(service, "a");
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(service, "a");
 
         GoalPlannerService.SubGoalRepair repair = service.repairCurrentSubGoalIfStale();
 
@@ -2250,13 +2244,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("a", "Step A", true, "root");
 
         // Force pointer to a non-existent id.
-        try {
-            var field = GoalPlannerService.class.getDeclaredField("currentSubGoalId");
-            field.setAccessible(true);
-            field.set(service, "ghost-id");
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(service, "ghost-id");
 
         GoalPlannerService.SubGoalRepair repair = service.repairCurrentSubGoalIfStale();
 

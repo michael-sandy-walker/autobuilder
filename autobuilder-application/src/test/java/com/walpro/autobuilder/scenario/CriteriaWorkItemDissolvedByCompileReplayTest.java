@@ -115,7 +115,7 @@ class CriteriaWorkItemDissolvedByCompileReplayTest {
 
         ReflectionTestUtils.setField(goalPlanner, "goalMap", goalMap);
         ReflectionTestUtils.setField(goalPlanner, "rootGoalId", ROOT);
-        ReflectionTestUtils.setField(goalPlanner, "currentSubGoalId", CRITERIA_ITEM);
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(goalPlanner, CRITERIA_ITEM);
     }
 
     @Test
@@ -153,7 +153,7 @@ class CriteriaWorkItemDissolvedByCompileReplayTest {
         Map<String, GoalEntity> goalMap =
                 (Map<String, GoalEntity>) ReflectionTestUtils.getField(goalPlanner, "goalMap");
         goalMap.put(compileFix.getId(), compileFix);
-        ReflectionTestUtils.setField(goalPlanner, "currentSubGoalId", compileFix.getId());
+        com.walpro.autobuilder.testsupport.PlannerPointer.point(goalPlanner, compileFix.getId());
 
         injector.clearActiveBuildFixSubgoals();
 

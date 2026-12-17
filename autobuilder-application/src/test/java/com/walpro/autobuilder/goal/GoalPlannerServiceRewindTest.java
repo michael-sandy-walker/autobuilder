@@ -186,7 +186,7 @@ class GoalPlannerServiceRewindTest {
                 "foreign-leaf",
                 "foreign-root");
 
-        assertThat(ReflectionTestUtils.getField(service, "rootGoalId")).isEqualTo("foreign-root");
+        assertThat(service.getRootGoal().getId()).isEqualTo("foreign-root");
         assertThat(service.getGoalById("live-root"))
                 .as("the live root did not exist at the cut and is rewound out")
                 .isNull();
@@ -203,14 +203,14 @@ class GoalPlannerServiceRewindTest {
         service.restoreGoalStateAsOf(Map.of(), java.util.Set.of("live-root", "live-sub"),
                 "live-sub", "a-root-nobody-has");
 
-        assertThat(ReflectionTestUtils.getField(service, "rootGoalId")).isEqualTo("live-root");
+        assertThat(service.getRootGoal().getId()).isEqualTo("live-root");
     }
 
     private void installTree(GoalEntity root, GoalEntity... subgoals) {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         for (GoalEntity sg : subgoals) goalMap.put(sg.getId(), sg);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", root.getId());
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, root.getId());
     }
 }

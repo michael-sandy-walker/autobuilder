@@ -128,6 +128,33 @@ class ArchitectureRulesTest {
                 .contains("GoalChangedOutsideThePlanner").contains("setStatus");
     }
 
+    /**
+     * T4-MD step 6: the classes that only read goals depend on the goal tree, never on the planner that changes goals.
+     * Those that also read the specification or the project's purpose through the planner (the requirements view,
+     * T4-MK's) are not yet among them.
+     */
+    @Test
+    void goalReadersDependOnTheTreeNotOnTheWriter() {
+        assertThat(violations(List.of(goalReaderRule()), production)).isEmpty();
+    }
+
+    static final String[] GOAL_READERS = {
+            ROOT + ".roles.evolution.EvolutionAgent",
+            ROOT + ".core.build.BuildBlockGate",
+            ROOT + ".core.checkpoint.CheckpointService",
+            ROOT + ".core.checkpoint.StateFingerprintService",
+            ROOT + ".controller.goal.GoalStateEventPublisher",
+            ROOT + ".core.engine.ExecutionEligibilityExplainer"};
+
+    static ArchRule goalReaderRule() {
+        return noClasses().that().haveFullyQualifiedName(GOAL_READERS[0])
+                .or().haveFullyQualifiedName(GOAL_READERS[1]).or().haveFullyQualifiedName(GOAL_READERS[2])
+                .or().haveFullyQualifiedName(GOAL_READERS[3]).or().haveFullyQualifiedName(GOAL_READERS[4])
+                .or().haveFullyQualifiedName(GOAL_READERS[5])
+                .should().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.GoalPlannerService")
+                .as("goal readers depend on the goal tree, not on the planner");
+    }
+
     @Test
     void everyPackageHasALayer() {
         var placed = LAYERS.stream().flatMap(List::stream).toList();

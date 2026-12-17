@@ -50,8 +50,8 @@ public final class GoalStackFixtureLoader {
         walk(tree, null, goalMap);
 
         GoalPlannerService planner = harness.goalPlannerService;
-        ReflectionTestUtils.setField(planner, "goalMap", goalMap);
-        ReflectionTestUtils.setField(planner, "rootGoalId", tree.get("id").asText());
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(planner, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(planner, tree.get("id").asText());
         JsonNode currentSub = stack.get("currentSubGoalId");
         com.walpro.autobuilder.testsupport.PlannerPointer.point(planner, currentSub != null && !currentSub.isNull() ? currentSub.asText() : null);
         return goalMap;

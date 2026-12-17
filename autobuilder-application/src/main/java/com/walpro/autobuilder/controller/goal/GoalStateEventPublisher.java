@@ -6,7 +6,6 @@ import com.walpro.autobuilder.platform.StateHolder;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.SignalReadout;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -49,7 +48,7 @@ public class GoalStateEventPublisher {
 
     private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
 
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
 
     /**
      * Registers a new SSE subscriber. The returned emitter has an effectively-infinite timeout
@@ -176,15 +175,15 @@ public class GoalStateEventPublisher {
         if (context != null && context.currentSubGoalId() != null) return context.currentSubGoalId();
         // T1-FD: peek, never getCurrentSubGoal — snapshot building must not run recovery
         // or T1-CN closure (with LLM calls) on SSE/observer threads.
-        GoalView cur = goalPlannerService.peekCurrentSubGoal();
+        GoalView cur = goalTree.peekCurrentSubGoal();
         return cur != null ? cur.getId() : null;
     }
 
     private List<GoalStateSnapshotDto> buildFlatGoalList() {
-        GoalView current = goalPlannerService.peekCurrentSubGoal();
+        GoalView current = goalTree.peekCurrentSubGoal();
         String currentId = current != null ? current.getId() : null;
 
-        List<GoalView> all = goalPlannerService.getAllGoals();
+        List<GoalView> all = goalTree.getAllGoals();
         List<GoalStateSnapshotDto> out = new ArrayList<>(all.size());
         for (GoalView g : all) {
             out.add(toSnapshot(g, currentId));
@@ -194,7 +193,7 @@ public class GoalStateEventPublisher {
 
     private GoalStateSnapshotDto toSnapshot(GoalView g, String currentId) {
         List<String> criteria = GoalExplorerService.asStringList(g.getAcceptanceCriteria());
-        Map<Integer, Boolean> passStatus = goalPlannerService.getCriteriaPassStatus(g);
+        Map<Integer, Boolean> passStatus = com.walpro.autobuilder.goal.CriteriaLedger.results(g);
         int met = 0;
         for (int i = 1; i <= criteria.size(); i++) {
             if (Boolean.TRUE.equals(passStatus.get(i))) met++;
@@ -208,7 +207,7 @@ public class GoalStateEventPublisher {
                 g.getStatus() != null ? g.getStatus().name() : null,
                 g.getRole(),
                 g.getMergeCount(),
-                goalPlannerService.getGoalMetadataInt(g, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES),
+                com.walpro.autobuilder.goal.GoalWorkingState.count(g, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES),
                 planningRunId,
                 criteria.size(),
                 met,

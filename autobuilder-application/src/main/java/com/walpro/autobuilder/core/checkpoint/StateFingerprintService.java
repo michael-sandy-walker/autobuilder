@@ -3,7 +3,6 @@ package com.walpro.autobuilder.core.checkpoint;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -44,7 +43,7 @@ public class StateFingerprintService {
 
     private final FileService fileService;
     private final ObjectMapper objectMapper;
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final StateManifest stateManifest;
     private final com.walpro.autobuilder.settings.DiffConfigProperties diffConfig;
 
@@ -86,7 +85,7 @@ public class StateFingerprintService {
 
     private StateFingerprint of(StateManifest.Capture capture, com.walpro.autobuilder.run.CycleContextData context,
                                 java.util.Set<String> leaveOut) {
-        List<GoalView> goals = goalPlannerService.getAllGoals().stream()
+        List<GoalView> goals = goalTree.getAllGoals().stream()
                 .filter(g -> !leaveOut.contains(g.getId())).toList();
         Map<String, String> canonicalIds = canonicalGoalIds(goals);
         return new StateFingerprint(treeDigest("output"), pointerKey(goals), goalDigests(goals),
@@ -125,9 +124,9 @@ public class StateFingerprintService {
      * context's is a copy taken earlier in the cycle.
      */
     private String pointerKey(List<? extends GoalView> goals) {
-        String current = goalPlannerService.getCurrentSubGoalId();
+        String current = goalTree.getCurrentSubGoalId();
         if (current == null) return "-";
-        GoalView g = goalPlannerService.getGoalById(current);
+        GoalView g = goalTree.getGoalById(current);
         return g == null ? "-" : goalKey(g, index(goals));
     }
 

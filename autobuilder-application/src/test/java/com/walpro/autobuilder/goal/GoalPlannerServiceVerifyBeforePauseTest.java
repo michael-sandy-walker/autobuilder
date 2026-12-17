@@ -65,8 +65,8 @@ class GoalPlannerServiceVerifyBeforePauseTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         for (GoalEntity sg : subgoals) goalMap.put(sg.getId(), sg);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", root.getId());
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, root.getId());
         CycleContextData ctx = CycleContextData.builder()
                 .cycleName("cycle-1")
                 .previousOutput(Map.of("Foo.java", "class Foo {}"))
@@ -191,9 +191,8 @@ class GoalPlannerServiceVerifyBeforePauseTest {
     void completedRoot_returnsCompletedWithoutWork() {
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.COMPLETED);
-        ReflectionTestUtils.setField(service, "goalMap",
-                new LinkedHashMap<>(Map.of("G", root)));
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, new LinkedHashMap<>(Map.of("G", root)));
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         var result = service.verifyAndPromoteBeforePause(ctx());
 

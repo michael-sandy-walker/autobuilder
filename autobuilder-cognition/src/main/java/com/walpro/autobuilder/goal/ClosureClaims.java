@@ -71,7 +71,7 @@ final class ClosureClaims {
         // run was stopped; half the goal tree was duplicates.
         // T2-ET widened this from the criteria gate to every gate: a boot-gate item refused on the
         // criteria it quotes is in the same position — its done-when IS those criteria.
-        GoalEntity refused = planner.goalMap.get(goalId);
+        GoalEntity refused = planner.tree.goals.get(goalId);
         if (refused != null && BlockerTypes.isFromGate(refused)) {
             log.info("T4-CU: {} is itself a gate-raised repair item — not injecting a twin;"
                     + " the existing item stays the work", goalId);
@@ -126,7 +126,7 @@ final class ClosureClaims {
                     planner.closureClaimVerifier == null ? "NOT wired — closures are unchecked" : "wired");
         }
         if (planner.closureClaimVerifier == null) return Optional.empty();
-        GoalEntity g = planner.goalMap.get(goalId);
+        GoalEntity g = planner.tree.goals.get(goalId);
         if (g == null || g.getMetadata() == null) return Optional.empty();
         // T2-ET: a work item the boot gate raised is a claim about an OBSERVATION, and it
         // usually declares no criteria — so the check below abstained and a model score was the
@@ -274,7 +274,7 @@ final class ClosureClaims {
 
     /** T1-GV: an intent-check work item stays open while the intent check still finds something missing. */
     private Optional<ClaimRefutation> refuteIntentCheckItem(String goalId) {
-        GoalEntity g = planner.goalMap.get(goalId);
+        GoalEntity g = planner.tree.goals.get(goalId);
         if (!com.walpro.autobuilder.goal.IntentCheck.isWorkItem(g)) {
             return Optional.empty();
         }

@@ -66,7 +66,7 @@ public class CheckpointService {
     private final GoalTransitionLog goalTransitionLog;
     private final RunIdentityService runIdentityService;
     private final StateFingerprintService stateFingerprintService;
-    private final com.walpro.autobuilder.goal.GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final CheckpointArchive checkpointArchive;
 
     /**
@@ -244,7 +244,7 @@ public class CheckpointService {
                     // here while the fingerprint digests the planner's made every rewind restore a
                     // pointer that had never been fingerprinted — reported, correctly, as a goal
                     // divergence on the first two field rewinds.
-                    goalPlannerService.getCurrentSubGoalId(),
+                    goalTree.getCurrentSubGoalId(),
                     goalTransitionLog.currentSeq(),
                     snapshotPath,
                     context.mutationPath() == null ? null : context.mutationPath() + "/meta.json",

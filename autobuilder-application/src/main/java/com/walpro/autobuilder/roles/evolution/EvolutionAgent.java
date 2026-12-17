@@ -18,7 +18,6 @@ import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.core.service.FingerprintService;
 import com.walpro.autobuilder.core.service.MutationApplier;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.graph.evolution.EvolutionAttemptNode;
 import com.walpro.autobuilder.graph.evolution.EvolutionGraphService;
@@ -71,7 +70,7 @@ public class EvolutionAgent implements ExecutionAgent {
     private final ProjectDiffService projectDiffService;
     private final EvolutionGraphService evolutionGraphService;
     private final EvaluationGraphFacade evaluationGraphFacade;
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final com.walpro.autobuilder.client.PromptTokenBudget promptTokenBudget;
     /** T4-ME, T4-MN: a candidate is the project journal's proposal, made through the provider path. */
     private final JournalCandidateCapabilities candidateCapabilities;
@@ -408,7 +407,7 @@ public class EvolutionAgent implements ExecutionAgent {
 
     private boolean isActiveBuildFixSubgoal(String subGoalId) {
         if (subGoalId == null) return false;
-        GoalView g = goalPlannerService.getGoalById(subGoalId);
+        GoalView g = goalTree.getGoalById(subGoalId);
         if (g == null || g.getStatus() != GoalStatus.ACTIVE) return false;
         return BlockerTypes.isBuildFix(g);
     }

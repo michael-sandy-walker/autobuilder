@@ -39,7 +39,7 @@ class BuildBlockGateTest {
 
     @BeforeEach
     void setUp() {
-        gate = new BuildBlockGate(goalPlannerService, blockerSubgoalInjector);
+        gate = new BuildBlockGate(com.walpro.autobuilder.testsupport.PlannerTree.readsOf(goalPlannerService), blockerSubgoalInjector);
     }
 
     @Test

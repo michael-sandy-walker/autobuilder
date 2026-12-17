@@ -113,8 +113,8 @@ class CriteriaWorkItemDissolvedByCompileReplayTest {
         goalMap.put(parser.getId(), parser);
         goalMap.put(criteriaItem.getId(), criteriaItem);
 
-        ReflectionTestUtils.setField(goalPlanner, "goalMap", goalMap);
-        ReflectionTestUtils.setField(goalPlanner, "rootGoalId", ROOT);
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(goalPlanner, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(goalPlanner, ROOT);
         com.walpro.autobuilder.testsupport.PlannerPointer.point(goalPlanner, CRITERIA_ITEM);
     }
 
@@ -151,7 +151,7 @@ class CriteriaWorkItemDissolvedByCompileReplayTest {
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(compileFix, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.BLOCKER_TYPE, BlockerTypes.BUILD_FIX);
         @SuppressWarnings("unchecked")
         Map<String, GoalEntity> goalMap =
-                (Map<String, GoalEntity>) ReflectionTestUtils.getField(goalPlanner, "goalMap");
+                com.walpro.autobuilder.testsupport.PlannerTree.goals(goalPlanner);
         goalMap.put(compileFix.getId(), compileFix);
         com.walpro.autobuilder.testsupport.PlannerPointer.point(goalPlanner, compileFix.getId());
 

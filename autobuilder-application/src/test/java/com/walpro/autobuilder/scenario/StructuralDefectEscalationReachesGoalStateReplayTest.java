@@ -100,8 +100,8 @@ class StructuralDefectEscalationReachesGoalStateReplayTest {
         goalMap.put(root.getId(), root);
         goalMap.put(subgoal.getId(), subgoal);
 
-        ReflectionTestUtils.setField(goalPlanner, "goalMap", goalMap);
-        ReflectionTestUtils.setField(goalPlanner, "rootGoalId", ROOT);
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(goalPlanner, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(goalPlanner, ROOT);
         com.walpro.autobuilder.testsupport.PlannerPointer.point(goalPlanner, SUBGOAL);
     }
 

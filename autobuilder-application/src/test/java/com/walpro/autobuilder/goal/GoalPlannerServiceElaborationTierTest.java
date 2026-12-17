@@ -56,7 +56,7 @@ class GoalPlannerServiceElaborationTierTest {
         ReflectionTestUtils.setField(service, "closureClaimVerifier", verifier);
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(g.getId(), g);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         return service;
     }
 

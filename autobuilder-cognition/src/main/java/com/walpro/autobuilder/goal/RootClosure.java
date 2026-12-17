@@ -151,7 +151,7 @@ final class RootClosure {
     /** Reopens blockers that can still be worked, each once; the convergence brake counts each first reopen. */
     private boolean reopens(ClosureVerdict.Reopen reopen) {
         for (var reopening : reopen.reopenings()) {
-            GoalEntity sg = planner.goalMap.get(reopening.goalId());
+            GoalEntity sg = planner.tree.goals.get(reopening.goalId());
             planner.recordGoalDisposition(sg, GoalDisposition.REOPENED, List.of(), reopening.reason());
             if (reopen.suiteMoved()) {
                 sg.getMetadata().put(GoalWorkingState.SUITE_MOVED_REOPENS, 1);
@@ -208,7 +208,7 @@ final class RootClosure {
             return true;
         }
         for (String id : injected.injectedIds()) {
-            GoalEntity workItem = planner.goalMap.get(id);
+            GoalEntity workItem = planner.tree.goals.get(id);
             if (workItem == null) continue;
             List<String> criteria = gaps.criteriaFor().apply(workItem.getDescription());
             if (!criteria.isEmpty()) planner.setAcceptanceCriteria(id, criteria);

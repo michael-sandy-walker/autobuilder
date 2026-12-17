@@ -51,7 +51,7 @@ class EvolutionAgentFingerprintTest {
                 projectDiffService,
                 evolutionGraphService,
                 evaluationGraphFacade,
-                goalPlannerService,
+                com.walpro.autobuilder.testsupport.PlannerTree.readsOf(goalPlannerService),
                 new com.walpro.autobuilder.client.PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath()
         );
     }

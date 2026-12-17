@@ -284,7 +284,7 @@ class JournalCandidateCapabilitiesTest {
         var agent = new EvolutionAgent(script.briefing, builtIn, script.registrar, script.graph,
                 new MutationApplier(files, mock(MutationSnapshotService.class)), mock(FingerprintService.class),
                 mock(ProjectDiffService.class), mock(EvolutionGraphService.class), mock(EvaluationGraphFacade.class),
-                mock(GoalPlannerService.class), new PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath());
+                mock(com.walpro.autobuilder.goal.GoalTree.class), new PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath());
         ReflectionTestUtils.setField(agent, "candidateCapabilities", runtime);
 
         var byInstalled = agent.execute(cycle("cycle-installed")).kernelCandidateObservationId();
@@ -349,7 +349,7 @@ class JournalCandidateCapabilitiesTest {
         var agent = new EvolutionAgent(script.briefing, builtIn, script.registrar, script.graph,
                 new MutationApplier(files, mock(MutationSnapshotService.class)), mock(FingerprintService.class),
                 mock(ProjectDiffService.class), mock(EvolutionGraphService.class), mock(EvaluationGraphFacade.class),
-                mock(GoalPlannerService.class), new PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath());
+                mock(com.walpro.autobuilder.goal.GoalTree.class), new PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath());
         ReflectionTestUtils.setField(agent, "candidateCapabilities", runtime);
 
         var result = agent.execute(cycle("cycle-contradiction"));
@@ -629,7 +629,7 @@ class JournalCandidateCapabilitiesTest {
         var agent = new EvolutionAgent(script.briefing, builtIn, script.registrar, script.graph,
                 new MutationApplier(files, mock(MutationSnapshotService.class)), mock(FingerprintService.class),
                 mock(ProjectDiffService.class), mock(EvolutionGraphService.class), mock(EvaluationGraphFacade.class),
-                mock(GoalPlannerService.class), new PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath());
+                mock(com.walpro.autobuilder.goal.GoalTree.class), new PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath());
         ReflectionTestUtils.setField(agent, "candidateCapabilities", runtime);
 
         assertThat(runtime.installedByTheApplication()).containsExactly(anywhere);
@@ -733,7 +733,7 @@ class JournalCandidateCapabilitiesTest {
         var script = new EvolutionScript().answers(new EvolutionOutcome(List.of(), List.of(), "legacy fallback", ""));
         var agent = new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph, new MutationApplier(files, mock(MutationSnapshotService.class)),
                 mock(FingerprintService.class), mock(ProjectDiffService.class), mock(EvolutionGraphService.class),
-                mock(EvaluationGraphFacade.class), mock(GoalPlannerService.class), new PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath());
+                mock(EvaluationGraphFacade.class), mock(com.walpro.autobuilder.goal.GoalTree.class), new PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath());
         ReflectionTestUtils.setField(agent, "candidateCapabilities", runtime);
         var eligibility = mock(ExecutionEligibilityExplainer.class);
         when(eligibility.canExecute(eq("evolution"), any())).thenReturn(true);

@@ -606,7 +606,7 @@ class ProjectKernelTest {
         var legacy = new GoalEntity("legacy-report", "Report the balance", "planner", GoalType.SUBGOAL, "root");
         GoalEntities.root(restarted).getSubGoals().add(legacy);
         @SuppressWarnings("unchecked")
-        var map = (java.util.Map<String, GoalEntity>) ReflectionTestUtils.getField(restarted, "goalMap");
+        var map = com.walpro.autobuilder.testsupport.PlannerTree.goals(restarted);
         map.put(legacy.getId(), legacy);
 
         assertThat(commands.committedGoal("legacy-report", restarted.getAllGoals())).isEmpty();

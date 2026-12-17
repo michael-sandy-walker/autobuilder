@@ -58,12 +58,12 @@ class BranchExplorerTest {
         when(planner.getAllGoals()).thenReturn(java.util.List.of());
         StateManifest manifest = new StateManifest(new DefaultListableBeanFactory());
         StateFingerprintService fingerprints =
-                new StateFingerprintService(fileService, mapper, planner, manifest, diffConfig());
+                new StateFingerprintService(fileService, mapper, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner), manifest, diffConfig());
         RunIdentityService identity = mock(RunIdentityService.class);
         when(identity.runId()).thenReturn("run-1");
         when(identity.lineageId()).thenReturn("lineage-1");
         checkpoints = new CheckpointService(fileService, mapper, manifest,
-                new GoalTransitionLog(fileService, mapper), identity, fingerprints, planner, archiveFor(fileService));
+                new GoalTransitionLog(fileService, mapper), identity, fingerprints, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner), archiveFor(fileService));
         org.springframework.test.util.ReflectionTestUtils.setField(checkpoints, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
         ReflectionTestUtils.setField(checkpoints, "enabled", true);
         ReflectionTestUtils.setField(checkpoints, "retainCheckpoints", 40);

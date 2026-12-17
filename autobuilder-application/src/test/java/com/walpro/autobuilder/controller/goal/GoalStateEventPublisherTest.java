@@ -43,7 +43,7 @@ class GoalStateEventPublisherTest {
                 .thenAnswer(inv -> new HashMap<Integer, Boolean>());
         when(planner.getGoalMetadataInt(any(GoalEntity.class), any(String.class))).thenReturn(0);
 
-        publisher = new GoalStateEventPublisher(planner);
+        publisher = new GoalStateEventPublisher(com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner));
     }
 
     @Test
@@ -94,7 +94,7 @@ class GoalStateEventPublisherTest {
     @Test
     void publishCycleEnd_removesDeadSubscribers() {
         // Use a spied emitter and make send() throw so it gets pruned.
-        GoalStateEventPublisher p = new GoalStateEventPublisher(planner);
+        GoalStateEventPublisher p = new GoalStateEventPublisher(com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner));
         SseEmitter emitter = p.register();
         assertThat(p.subscriberCount()).isEqualTo(1);
 

@@ -72,8 +72,8 @@ class GoalPlannerServiceClosureClaimTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put("G", root);
         goalMap.put("A", leaf);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
         com.walpro.autobuilder.testsupport.PlannerPointer.point(service, "A");
     }
 

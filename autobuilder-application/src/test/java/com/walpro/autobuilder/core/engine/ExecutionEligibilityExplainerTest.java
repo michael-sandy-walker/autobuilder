@@ -38,7 +38,7 @@ class ExecutionEligibilityExplainerTest {
     void setup() {
         explainer = new ExecutionEligibilityExplainer(
                 fileVariantCollector,
-                goalPlannerService,
+                com.walpro.autobuilder.testsupport.PlannerTree.readsOf(goalPlannerService),
                 kindClassifier
         );
     }
@@ -160,8 +160,8 @@ class ExecutionEligibilityExplainerTest {
         when(ctx.lastEvolutionFingerprint()).thenReturn("fp1");
         when(ctx.lastEvaluatedEvolutionFingerprint()).thenReturn("fp1");
         when(ctx.currentSubGoalId()).thenReturn("sg1");
-        when(goalPlannerService.hasAcceptanceCriteria("sg1")).thenReturn(true);
-        when(goalPlannerService.allCriteriaDefinedAndBanked("sg1")).thenReturn(true);
+        // T4-MD step 6: the explainer reads the goal itself -- its criteria and their bank.
+        when(goalPlannerService.getGoalById("sg1")).thenReturn(subgoalWithOneCriterion(true));
         when(ctx.evolutionRanThisCycle()).thenReturn(true);
 
         assertThat(explainer.explainBlockers("evaluation", ctx))
@@ -177,8 +177,8 @@ class ExecutionEligibilityExplainerTest {
         when(ctx.lastEvolutionFingerprint()).thenReturn("fp1");
         when(ctx.lastEvaluatedEvolutionFingerprint()).thenReturn("fp1");
         when(ctx.currentSubGoalId()).thenReturn("sg1");
-        when(goalPlannerService.hasAcceptanceCriteria("sg1")).thenReturn(true);
-        when(goalPlannerService.allCriteriaDefinedAndBanked("sg1")).thenReturn(false);
+        // T4-MD step 6: the explainer reads the goal itself -- its criteria and their bank.
+        when(goalPlannerService.getGoalById("sg1")).thenReturn(subgoalWithOneCriterion(false));
         when(ctx.evaluatorRepeatRetries()).thenReturn(1);
         when(ctx.evolutionRanThisCycle()).thenReturn(true);
 
@@ -198,8 +198,8 @@ class ExecutionEligibilityExplainerTest {
         when(ctx.lastEvolutionFingerprint()).thenReturn("fp1");
         when(ctx.lastEvaluatedEvolutionFingerprint()).thenReturn("fp1");
         when(ctx.currentSubGoalId()).thenReturn("sg1");
-        when(goalPlannerService.hasAcceptanceCriteria("sg1")).thenReturn(true);
-        when(goalPlannerService.allCriteriaDefinedAndBanked("sg1")).thenReturn(false);
+        // T4-MD step 6: the explainer reads the goal itself -- its criteria and their bank.
+        when(goalPlannerService.getGoalById("sg1")).thenReturn(subgoalWithOneCriterion(false));
         when(ctx.evaluatorRepeatRetries())
                 .thenReturn(ExecutionEligibilityExplainer.EVALUATOR_REPEAT_RETRY_CAP);
         when(ctx.evolutionRanThisCycle()).thenReturn(true);
@@ -541,5 +541,14 @@ class ExecutionEligibilityExplainerTest {
 
         assertThat(explainer.explainBlockers("evolution", ctx))
                 .containsExactly("merge already occurred in this cycle — post-merge evolution blocked");
+    }
+
+    /** A subgoal declaring one criterion, banked as met or not. */
+    private static com.walpro.autobuilder.run.goal.GoalEntity subgoalWithOneCriterion(boolean banked) {
+        var g = new com.walpro.autobuilder.run.goal.GoalEntity("sg1", "a subgoal", "planner",
+                com.walpro.autobuilder.run.goal.GoalType.SUBGOAL, "root");
+        g.setAcceptanceCriteria(java.util.List.of("the criterion"));
+        com.walpro.autobuilder.goal.CriteriaLedger.record(g, java.util.Map.of(1, banked));
+        return g;
     }
 }

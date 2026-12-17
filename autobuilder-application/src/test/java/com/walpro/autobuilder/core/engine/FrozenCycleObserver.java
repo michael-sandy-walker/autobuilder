@@ -418,7 +418,7 @@ public final class FrozenCycleObserver {
         lenient().when(classifier.classify(anyString())).thenReturn(world.classifiedKind());
 
         ExecutionEligibilityExplainer explainer =
-                new ExecutionEligibilityExplainer(variants, goals, classifier);
+                new ExecutionEligibilityExplainer(variants, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(goals), classifier);
 
         BuildBlockGate gate = mock(BuildBlockGate.class, withSettings().lenient());
         lenient().when(gate.isActive(any())).thenReturn(world.buildBlockActive());

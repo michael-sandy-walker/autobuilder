@@ -62,10 +62,10 @@ class ContinueStateTest {
                     .thenReturn(new GoalPlannerService.RewindResult(0, 0, "s1"));
             var diff = new com.walpro.autobuilder.settings.DiffConfigProperties();
             diff.setExcludeFolders(java.util.List.of("target", "logs"));
-            StateFingerprintService fingerprints = new StateFingerprintService(files, mapper, planner, manifest, diff);
+            StateFingerprintService fingerprints = new StateFingerprintService(files, mapper, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner), manifest, diff);
             CheckpointArchive archive = new CheckpointArchive(files, diff);
             ReflectionTestUtils.setField(archive, "retain", 500);
-            checkpoints = new CheckpointService(files, mapper, manifest, log, identity, fingerprints, planner, archive);
+            checkpoints = new CheckpointService(files, mapper, manifest, log, identity, fingerprints, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner), archive);
             org.springframework.test.util.ReflectionTestUtils.setField(checkpoints, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
             ReflectionTestUtils.setField(checkpoints, "enabled", true);
             ReflectionTestUtils.setField(checkpoints, "retainCheckpoints", 40);

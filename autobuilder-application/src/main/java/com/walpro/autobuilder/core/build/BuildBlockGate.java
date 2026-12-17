@@ -3,7 +3,6 @@ package com.walpro.autobuilder.core.build;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.run.merge.RolledBackReport;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.CycleContextData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,7 +34,7 @@ import com.walpro.autobuilder.build.RecurringDefectTracker;
 @RequiredArgsConstructor
 public class BuildBlockGate {
 
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final BlockerSubgoalInjector blockerSubgoalInjector;
 
     /** T2-EF: run-level recurring-defect tracker + behaviour logger. Optional so the gate's
@@ -171,7 +170,7 @@ public class BuildBlockGate {
     private boolean isCurrentSubgoalBuildFix(CycleContextData ctx) {
         String subGoalId = ctx != null ? ctx.currentSubGoalId() : null;
         if (subGoalId == null || subGoalId.isBlank()) return false;
-        GoalView current = goalPlannerService.getCurrentSubGoal();
+        GoalView current = goalTree.getCurrentSubGoal();
         return BlockerTypes.isBuildFix(current);
     }
 }

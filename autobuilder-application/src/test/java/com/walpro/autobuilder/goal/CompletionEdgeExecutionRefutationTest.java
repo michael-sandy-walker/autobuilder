@@ -97,8 +97,8 @@ class CompletionEdgeExecutionRefutationTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
         return service;
     }
 

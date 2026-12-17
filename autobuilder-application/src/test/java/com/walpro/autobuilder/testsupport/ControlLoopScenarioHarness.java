@@ -145,8 +145,8 @@ public final class ControlLoopScenarioHarness {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(sub.getId(), sub);
-        ReflectionTestUtils.setField(goalPlannerService, "goalMap", goalMap);
-        ReflectionTestUtils.setField(goalPlannerService, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(goalPlannerService, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(goalPlannerService, "G");
         com.walpro.autobuilder.testsupport.PlannerPointer.point(goalPlannerService, "S");
         return sub;
     }

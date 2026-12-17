@@ -78,11 +78,11 @@ class RewindRoundTripPropertyTest {
     /** Rebuilds the manifest-dependent services over a chosen set of holders. */
     private void wire(CheckpointableState... holders) {
         StateManifest manifest = new StateManifest(factoryOf(holders));
-        fingerprints = new StateFingerprintService(fileService, mapper, planner, manifest, diffConfig());
+        fingerprints = new StateFingerprintService(fileService, mapper, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner), manifest, diffConfig());
         RunIdentityService identity = mock(RunIdentityService.class);
         when(identity.runId()).thenReturn("run-1");
         when(identity.lineageId()).thenReturn("lineage-1");
-        checkpoints = new CheckpointService(fileService, mapper, manifest, log, identity, fingerprints, planner, archiveFor(fileService));
+        checkpoints = new CheckpointService(fileService, mapper, manifest, log, identity, fingerprints, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner), archiveFor(fileService));
         org.springframework.test.util.ReflectionTestUtils.setField(checkpoints, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
         ReflectionTestUtils.setField(checkpoints, "enabled", true);
         ReflectionTestUtils.setField(checkpoints, "retainCheckpoints", 40);
@@ -179,8 +179,8 @@ class RewindRoundTripPropertyTest {
         s1.setStatus(GoalStatus.ACTIVE);
         goalMap.put("root", root);
         goalMap.put("s1", s1);
-        ReflectionTestUtils.setField(planner, "goalMap", goalMap);
-        ReflectionTestUtils.setField(planner, "rootGoalId", "root");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(planner, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(planner, "root");
         com.walpro.autobuilder.testsupport.PlannerPointer.point(planner, "s1");
         persist();
     }
@@ -197,7 +197,7 @@ class RewindRoundTripPropertyTest {
 
     @SuppressWarnings("unchecked")
     private Map<String, GoalEntity> goalMap() {
-        return (Map<String, GoalEntity>) ReflectionTestUtils.getField(planner, "goalMap");
+        return com.walpro.autobuilder.testsupport.PlannerTree.goals(planner);
     }
 
     private void persist() {

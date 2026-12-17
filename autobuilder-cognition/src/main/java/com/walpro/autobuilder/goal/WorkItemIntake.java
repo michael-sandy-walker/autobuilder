@@ -372,7 +372,7 @@ final class WorkItemIntake {
     private GoalEntity findGivenUpGateTwin(String description) {
         GoalEntity best = null;
         float bestScore = 0f;
-        for (GoalEntity g : planner.goalMap.values()) {
+        for (GoalEntity g : planner.tree.goals.values()) {
             if (g.getType() != GoalType.SUBGOAL || g.getStatus() != GoalStatus.GIVEN_UP
                     || !GoalPlannerService.raisedByClosureGate(g)) continue;
             float score = planner.goalSimilarityService.similarity(description, g.getDescription());
@@ -413,7 +413,7 @@ final class WorkItemIntake {
         String needle = description.trim().replaceAll("\\s+", " ");
         if (needle.isEmpty()) return null;
         GoalEntity best = null;
-        for (GoalEntity g : planner.goalMap.values()) {
+        for (GoalEntity g : planner.tree.goals.values()) {
             if (g.getType() != GoalType.SUBGOAL || g.getDescription() == null) continue;
             if (!needle.equals(g.getDescription().trim().replaceAll("\\s+", " "))) continue;
             if (g.getStatus() == GoalStatus.ACTIVE) return g;

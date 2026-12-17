@@ -67,8 +67,8 @@ class GoalPlannerServiceOriginatingObservationTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put("G", root);
         goalMap.put("A", leaf);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
         com.walpro.autobuilder.testsupport.PlannerPointer.point(service, "A");
     }
 
@@ -128,7 +128,7 @@ class GoalPlannerServiceOriginatingObservationTest {
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(criteriaAsked).containsExactly(List.of(QUOTED));
         @SuppressWarnings("unchecked")
-        Map<String, GoalEntity> goals = (Map<String, GoalEntity>) ReflectionTestUtils.getField(service, "goalMap");
+        Map<String, GoalEntity> goals = com.walpro.autobuilder.testsupport.PlannerTree.goals(service);
         assertThat(goals).as("the refused item stays the work - no twin repair item").containsOnlyKeys("G", "A");
     }
 
@@ -199,7 +199,7 @@ class GoalPlannerServiceOriginatingObservationTest {
 
         assertThat(injected).isTrue();
         @SuppressWarnings("unchecked")
-        Map<String, GoalEntity> goals = (Map<String, GoalEntity>) ReflectionTestUtils.getField(service, "goalMap");
+        Map<String, GoalEntity> goals = com.walpro.autobuilder.testsupport.PlannerTree.goals(service);
         assertThat(goals.values())
                 .filteredOn(g -> g.getDescription().contains("declares no entry point"))
                 .singleElement()

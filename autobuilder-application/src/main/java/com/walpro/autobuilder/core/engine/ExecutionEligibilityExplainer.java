@@ -9,7 +9,6 @@ import com.walpro.autobuilder.run.DeliberationMode;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalKindClassifier;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -32,7 +31,7 @@ public class ExecutionEligibilityExplainer {
 
     private final FileVariantCollector fileVariantCollector;
 
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final GoalKindClassifier kindClassifier;
 
     /** T1-DT: optional — only present when {@code autobuilder.build.enabled=true}. */
@@ -73,7 +72,7 @@ public class ExecutionEligibilityExplainer {
                 }
 
                 boolean hasSubGoal = ctx.currentSubGoalId() != null && !ctx.currentSubGoalId().isBlank();
-                GoalView currentSubGoalEntity = goalPlannerService.getCurrentSubGoal();
+                GoalView currentSubGoalEntity = goalTree.getCurrentSubGoal();
                 boolean hasCurrentSubGoalEntity = false;
                 if (hasSubGoal && currentSubGoalEntity != null) {
                     hasCurrentSubGoalEntity = currentSubGoalEntity.getId().equals(ctx.currentSubGoalId());
@@ -121,14 +120,14 @@ public class ExecutionEligibilityExplainer {
                     //   - criteria unbanked and retries >= cap → block; EvaluationAgent has emitted
                     //     REPLAN_REQUESTED so the planner can re-decompose.
                     String sgId = ctx.currentSubGoalId();
-                    boolean hasCriteriaDefined = sgId != null && goalPlannerService.hasAcceptanceCriteria(sgId);
+                    boolean hasCriteriaDefined = sgId != null && hasCriteria(goalTree.getGoalById(sgId));
 
                     if (!hasCriteriaDefined) {
                         if (!stagnationPresent) {
                             blockers.add("already evaluated current evolution fingerprint");
                         }
                     } else {
-                        boolean allCriteriaBanked = goalPlannerService.allCriteriaDefinedAndBanked(sgId);
+                        boolean allCriteriaBanked = com.walpro.autobuilder.goal.CriteriaLedger.allBanked(goalTree.getGoalById(sgId));
                         boolean retriesExhausted = ctx.evaluatorRepeatRetries() >= EVALUATOR_REPEAT_RETRY_CAP;
 
                         if (allCriteriaBanked) {
@@ -259,12 +258,17 @@ public class ExecutionEligibilityExplainer {
         // only when "we are sitting on the root"
         if (!goalId.equals(subGoalId)) return false;
 
-        GoalView root = goalPlannerService.getRootGoal();
+        GoalView root = goalTree.getRootGoal();
         if (root == null) return false;
 
         Object plannedOnce = root.getMetadata() != null ? root.getMetadata().get(com.walpro.autobuilder.goal.GoalWorkingState.PLANNED_ONCE) : null;
         if (Boolean.TRUE.equals(plannedOnce)) return false;
 
         return true;
+    }
+
+    /** Whether the goal declares acceptance criteria (read off the goal, T4-MD step 6). */
+    private static boolean hasCriteria(com.walpro.autobuilder.run.goal.GoalView goal) {
+        return goal != null && !goal.getAcceptanceCriteria().isEmpty();
     }
 }

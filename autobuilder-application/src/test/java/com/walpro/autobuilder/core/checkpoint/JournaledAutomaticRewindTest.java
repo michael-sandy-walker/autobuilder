@@ -77,10 +77,10 @@ class JournaledAutomaticRewindTest {
         StateManifest manifest = new StateManifest(new DefaultListableBeanFactory());
         DiffConfigProperties diff = new DiffConfigProperties();
         diff.setExcludeFolders(List.of("target", "logs"));
-        StateFingerprintService fingerprints = new StateFingerprintService(files, mapper, planner, manifest, diff);
+        StateFingerprintService fingerprints = new StateFingerprintService(files, mapper, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner), manifest, diff);
         CheckpointArchive archive = new CheckpointArchive(files, diff);
         ReflectionTestUtils.setField(archive, "retain", 500);
-        checkpoints = new CheckpointService(files, mapper, manifest, log, identity, fingerprints, planner, archive);
+        checkpoints = new CheckpointService(files, mapper, manifest, log, identity, fingerprints, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner), archive);
         ReflectionTestUtils.setField(checkpoints, "kernelPublisher", publisher);
         ReflectionTestUtils.setField(checkpoints, "enabled", true);
         ReflectionTestUtils.setField(checkpoints, "retainCheckpoints", 40);

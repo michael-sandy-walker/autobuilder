@@ -109,8 +109,8 @@ public class GoalPlannerServiceClosureTest {
         goalMap.put(leafB.getId(), leafB);
         goalMap.put(leafX.getId(), leafX);
 
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
         com.walpro.autobuilder.testsupport.PlannerPointer.point(service, "A");
 
         boolean adopted = service.promoteCurrentSubGoal();
@@ -159,8 +159,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -192,8 +192,8 @@ public class GoalPlannerServiceClosureTest {
             goalMap.put(root.getId(), root);
             goalMap.put(done.getId(), done);
             goalMap.put(givenUp.getId(), givenUp);
-            ReflectionTestUtils.setField(service, "goalMap", goalMap);
-            ReflectionTestUtils.setField(service, "rootGoalId", "G");
+            com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+            com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
             service.autoCompleteRootIfSatisfied();
 
@@ -221,8 +221,8 @@ public class GoalPlannerServiceClosureTest {
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
         goalMap.put(abandoned.getId(), abandoned);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
@@ -241,7 +241,7 @@ public class GoalPlannerServiceClosureTest {
 
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(g.getId(), g);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
 
         // Only the spec-bound unmet criterion counts toward retry budget.
         assertThat(service.countUnmetCriteria("X")).isEqualTo(1);
@@ -264,8 +264,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(bf.getId(), bf);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.setAcceptanceCriteria("B", java.util.List.of(
                 "LoanService.java compiles without incompatible types errors",
@@ -298,8 +298,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(closedUnmet.getId(), closedUnmet);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -340,8 +340,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(item.getId(), item);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         when(suite.ofTree()).thenReturn(new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 6));
         service.markGoalGivenUp("S");
@@ -381,8 +381,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(item.getId(), item);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         when(suite.ofTree()).thenReturn(new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 6));
         service.markGoalGivenUp("S");
@@ -418,8 +418,8 @@ public class GoalPlannerServiceClosureTest {
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
         goalMap.put(extraLeaf.getId(), extraLeaf);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
         // EXTRA failure absorbed → root completes on the surviving required work.
@@ -447,8 +447,8 @@ public class GoalPlannerServiceClosureTest {
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
         goalMap.put(requiredLeaf.getId(), requiredLeaf);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
@@ -490,8 +490,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -544,8 +544,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -575,8 +575,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(busy.getId(), busy);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         assertThat(service.requireEntryPointNow(Map.of("src/main/java/a/BookService.java",
                 "package a;\npublic class BookService { }\n"))).isTrue();
@@ -610,8 +610,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(busy.getId(), busy);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         assertThat(service.requireEntryPointNow(Map.of("src/main/java/a/App.java",
                 "package a;\n@SpringBootApplication\npublic class App {\n"
@@ -637,8 +637,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(busy.getId(), busy);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         assertThat(service.requireEntryPointNow(Map.of("src/main/java/a/Util.java",
                 "package a;\npublic class Util { }\n"))).isFalse();
@@ -661,8 +661,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(busy.getId(), busy);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         Map<String, String> noEntryPoint = Map.of("src/main/java/a/S.java", "package a;\npublic class S { }\n");
 
@@ -714,8 +714,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -755,8 +755,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -783,8 +783,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
         // T4-MD D2: decided where the goal is defined (nested, so the old position rule said extra), not at closure.
         service.addSubGoal("L", "Implement POST /loans", false, "D", "planner", null);
         assertThat(GoalPlannerService.isExtraOrigin(service.goalEntity("L"))).isFalse();
@@ -808,8 +808,8 @@ public class GoalPlannerServiceClosureTest {
         root.setStatus(GoalStatus.ACTIVE);
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         // Top-level planner subgoal → REQUIRED
         service.addSubGoal("top", "Implement the Book resource", false, "G", "planner", null);
@@ -849,8 +849,8 @@ public class GoalPlannerServiceClosureTest {
             leaf.setCreated(t0.plusSeconds(i)); // L1 oldest … L4 newest
             goalMap.put(leaf.getId(), leaf);
         }
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
         com.walpro.autobuilder.testsupport.PlannerPointer.point(service, null);
 
         // Selection (null current → recovery) must land on an ADMITTED (oldest-2) leaf, never a held one.
@@ -896,8 +896,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -962,8 +962,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -1014,8 +1014,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -1050,8 +1050,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -1098,8 +1098,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -1137,8 +1137,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -1181,8 +1181,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -1231,8 +1231,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         ObjectiveMetClosure objective = new ObjectiveMetClosure(new com.walpro.autobuilder.run.Recurrence(0));
         ReflectionTestUtils.setField(service, "objectiveMetClosure", objective);
@@ -1280,8 +1280,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -1329,8 +1329,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(structural.getId(), structural);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -1370,8 +1370,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(endpointGoal.getId(), endpointGoal);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -1409,8 +1409,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -1449,8 +1449,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(buildFix.getId(), buildFix);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -1493,8 +1493,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(item.getId(), item);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.setAcceptanceCriteria("C", java.util.List.of(
                 "GET /books/{id} returns HTTP 404 with {\"message\":\"<reason>\"} when the book is absent"));
@@ -1526,8 +1526,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put("G", root);
         goalMap.put("C", item);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
         com.walpro.autobuilder.testsupport.PlannerPointer.point(service, "C");
         ReflectionTestUtils.setField(service, "currentCycleContext", com.walpro.autobuilder.run.CycleContextData
                 .builder().previousOutput(Map.of("src/main/java/zeta/Nib.java", "class Nib {}")).build());
@@ -1569,8 +1569,8 @@ public class GoalPlannerServiceClosureTest {
             Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
             goalMap.put("G", root);
             goalMap.put("C", item);
-            ReflectionTestUtils.setField(service, "goalMap", goalMap);
-            ReflectionTestUtils.setField(service, "rootGoalId", "G");
+            com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+            com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
             com.walpro.autobuilder.testsupport.PlannerPointer.point(service, "C");
             ReflectionTestUtils.setField(service, "currentCycleContext", com.walpro.autobuilder.run.CycleContextData
                     .builder().previousOutput(Map.of("src/main/java/zeta/Nib.java", "class Nib {}")).build());
@@ -1624,8 +1624,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put("G", root);
         goalMap.put("C", letGo);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         CoverageReviewResult result = service.workItems().injectCoverageGaps(root, java.util.List.of(gap));
 
@@ -1661,8 +1661,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         service.autoCompleteRootIfSatisfied();
 
@@ -1695,8 +1695,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
         ObjectiveMetClosure objective = new ObjectiveMetClosure(new com.walpro.autobuilder.run.Recurrence(0));
         objective.stalledOnUnchangedTree(java.util.List.of("Every widget route is covered by a test"));
         ReflectionTestUtils.setField(service, "objectiveMetClosure", objective);
@@ -1914,7 +1914,7 @@ public class GoalPlannerServiceClosureTest {
 
     @SuppressWarnings("unchecked")
     private static List<GoalEntity> subgoalsStartingWith(GoalPlannerService service, String prefix) {
-        Map<String, GoalEntity> goals = (Map<String, GoalEntity>) ReflectionTestUtils.getField(service, "goalMap");
+        Map<String, GoalEntity> goals = com.walpro.autobuilder.testsupport.PlannerTree.goals(service);
         return goals.values().stream().filter(g -> g.getDescription() != null && g.getDescription().startsWith(prefix)).toList();
     }
 
@@ -1930,8 +1930,8 @@ public class GoalPlannerServiceClosureTest {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(root.getId(), root);
         goalMap.put(done.getId(), done);
-        ReflectionTestUtils.setField(service, "goalMap", goalMap);
-        ReflectionTestUtils.setField(service, "rootGoalId", "G");
+        com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
+        com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
         return service;
     }
 

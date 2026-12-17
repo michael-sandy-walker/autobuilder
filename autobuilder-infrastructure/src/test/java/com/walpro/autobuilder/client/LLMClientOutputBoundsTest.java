@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -182,5 +183,34 @@ class LLMClientOutputBoundsTest {
         client.ask(msg);
 
         assertThat(sent).extracting(ChatRequest::getMaxTokens).containsExactly(1000, 1200);
+    }
+
+    /** T1-ID: a prompt of roughly {@code tokens} tokens at the budget's ~4 characters per token. */
+    private static List<Message> promptOf(int tokens) {
+        return List.of(new Message("system", "rules"), new Message("user", "x".repeat(tokens * 4)));
+    }
+
+    @Test
+    void aPromptOverTheWindowIsNotSent() {
+        assertThatThrownBy(() -> client.ask(promptOf(33_000)))
+                .isInstanceOf(PromptOverWindowException.class).hasMessageContaining("not sent");
+        verifyNoInteractions(rest);
+        verify(breaker, never()).recordNetworkFailure();
+    }
+
+    @Test
+    void anAnswerToAPromptTheServerCutIsThrownAway() {
+        // The estimate said ~31,000 (under the window); the server reports the half it kept.
+        answers(answer("stop", "#NoDiff", 10, 16_386));
+
+        assertThatThrownBy(() -> client.ask(promptOf(31_000)))
+                .isInstanceOf(PromptOverWindowException.class).hasMessageContaining("thrown away");
+    }
+
+    @Test
+    void aLargePromptUnderTheWindowIsAnswered() {
+        answers(answer("stop", "done", 10, 30_500));
+
+        assertThat(client.ask(promptOf(30_000)).getBody().getFirstContent()).isEqualTo("done");
     }
 }

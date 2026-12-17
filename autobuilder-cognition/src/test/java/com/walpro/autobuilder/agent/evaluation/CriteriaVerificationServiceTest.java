@@ -422,4 +422,37 @@ class CriteriaVerificationServiceTest {
         assertThat(promptSent()).contains("SOURCE", "OWN").doesNotContain("FROZEN")
                 .contains("1 test file(s) written from the requirements' wording before the change are in the tree");
     }
+
+    /**
+     * T1-ID: 283 files' headings went uncounted and put a verification prompt 5,000 tokens over the window, which the
+     * model server cut to its last half. Every heading counts now, and what has no room is counted in one line.
+     */
+    @Test
+    void filesStayWithinTheirBudgetHeadingsIncluded() {
+        List<Map.Entry<String, String>> files = new java.util.ArrayList<>();
+        for (int i = 0; i < 300; i++) {
+            files.add(Map.entry("src/main/java/com/example/some/deep/package/File" + i + ".java", "class File" + i + " {}"));
+        }
+        StringBuilder sb = new StringBuilder();
+        List<String> cropped = new java.util.ArrayList<>();
+
+        CriteriaVerificationService.appendFiles(sb, files, 10_000, cropped);
+
+        assertThat(sb.length()).as("headings and notes within the budget").isLessThanOrEqualTo(10_000 + 100);
+        assertThat(sb.toString()).contains("further file(s) not shown: no room left in this prompt");
+        long shown = sb.toString().lines().filter(l -> l.startsWith("=== ")).count();
+        assertThat(cropped).as("every file not shown whole is reported").hasSize((int) (300 - shown));
+    }
+
+    @Test
+    void aFileThatDoesNotFitWholeIsCroppedWithItsNote() {
+        StringBuilder sb = new StringBuilder();
+        List<String> cropped = new java.util.ArrayList<>();
+
+        CriteriaVerificationService.appendFiles(sb, List.of(Map.entry("A.java", "x".repeat(5_000))), 1_000, cropped);
+
+        assertThat(sb.length()).isLessThanOrEqualTo(1_000 + 10);
+        assertThat(sb.toString()).contains("characters truncated");
+        assertThat(cropped).containsExactly("A.java");
+    }
 }

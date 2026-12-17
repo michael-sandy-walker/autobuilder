@@ -206,8 +206,12 @@ public class LLMClient implements ModelPort {
             }
         }
 
+        int estimate = promptEstimate(conversation);
+        refuseOverWindow(estimate);
         if (!outputBoundsEnabled || outputBounds == null) {
-            return exchange(request, promptDigest, readTimeoutMs).response();
+            var answered = exchange(request, promptDigest, readTimeoutMs).response();
+            refuseIfCut(answered.getBody(), estimate);
+            return answered;
         }
         String role = LlmCallContext.currentRole();
         int variant = -1;
@@ -226,6 +230,7 @@ public class LLMClient implements ModelPort {
             request.setMaxTokens(capTokens);
             Exchanged done = exchange(request, promptDigest, outputBounds.timeoutFor(capTokens, readTimeoutMs));
             ChatResponse body = done.response().getBody();
+            refuseIfCut(body, estimate);
             String finish = body == null || body.getChoices() == null || body.getChoices().isEmpty() ? null
                     : body.getChoices().get(0).getFinishReason();
             String content = body == null ? null : body.getFirstContent();
@@ -437,6 +442,49 @@ public class LLMClient implements ModelPort {
      * exchange output bounds may make (the first, the cap growths, the runaway and context rescues), each at the read
      * timeout of a cap as large as the context window, with every network attempt escalated and the waits between them.
      */
+    /** T1-ID: tokens of the messages as sent, at the budget's ~4 characters per token, plus a few per message. */
+    static int promptEstimate(List<Message> conversation) {
+        int tokens = 0;
+        for (Message message : conversation) tokens += PromptTokenBudget.estimateTokens(message.getContent()) + 4;
+        return tokens;
+    }
+
+    /**
+     * T1-ID: a prompt the window cannot hold is not sent. The model server would keep only its last half, and the model
+     * would answer without the start -- the goal, the specification (215 such calls in the archive, 2026-11-23..25).
+     */
+    private void refuseOverWindow(int estimate) {
+        if (contextWindowTokens <= 0 || estimate < contextWindowTokens) return;
+        String role = LlmCallContext.currentRole();
+        log.warn("T1-ID: prompt of ~{} tokens is over the {}-token context window (role {}) -- not sent", estimate,
+                contextWindowTokens, role);
+        if (behaviourLogger != null) {
+            behaviourLogger.llmPromptOverWindow(LlmCallContext.currentCycleId(), role, estimate, null,
+                    contextWindowTokens, "refused");
+        }
+        throw new PromptOverWindowException("Prompt of ~" + estimate + " tokens is over the " + contextWindowTokens
+                + "-token context window (role " + role + ") -- not sent", estimate, contextWindowTokens);
+    }
+
+    /**
+     * T1-ID: an answer to a prompt the server cut is thrown away: it reports far fewer prompt tokens than were sent
+     * (the estimate was low, and the prompt went over the window after all).
+     */
+    private void refuseIfCut(ChatResponse body, int estimate) {
+        Integer reported = body == null || body.getUsage() == null ? null : body.getUsage().getPromptTokens();
+        if (contextWindowTokens <= 0 || reported == null || estimate * 10 < contextWindowTokens * 9
+                || reported * 10 >= estimate * 6) return;
+        String role = LlmCallContext.currentRole();
+        log.warn("T1-ID: the server read ~{} of ~{} prompt tokens (role {}, window {}) -- it cut the prompt; answer"
+                + " thrown away", reported, estimate, role, contextWindowTokens);
+        if (behaviourLogger != null) {
+            behaviourLogger.llmPromptOverWindow(LlmCallContext.currentCycleId(), role, estimate, reported,
+                    contextWindowTokens, "answer-discarded");
+        }
+        throw new PromptOverWindowException("The server cut a prompt of ~" + estimate + " tokens to " + reported
+                + " (role " + role + ") -- answer thrown away", estimate, contextWindowTokens);
+    }
+
     public java.time.Duration longestAsk() {
         int exchanges = 1;
         int baseMs = readTimeoutMs;

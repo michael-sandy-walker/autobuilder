@@ -702,6 +702,23 @@ public sealed interface BehaviourEvent {
     }
 
     /**
+     * T1-ID: a model call over the context window, not answered: refused before sending ({@code refused}), or its answer
+     * thrown away because the server reported a prompt far smaller than the one sent (it cut it). The model server keeps
+     * only the last half of a prompt over its window, so the start -- the goal, the specification -- would be lost.
+     */
+    record LlmPromptOverWindow(
+            Instant timestamp,
+            String cycleId,
+            String role,
+            int estimatedTokens,
+            Integer reportedTokens,
+            int contextWindow,
+            String outcome
+    ) implements BehaviourEvent {
+        public String event() { return "llm_prompt_over_window"; }
+    }
+
+    /**
      * T4-DY slice B: the operator's hand-off. No authority in the loop answered this stuck observation,
      * or the answer names a requirement only the operator may bind: what it is, how often, what was asked.
      */

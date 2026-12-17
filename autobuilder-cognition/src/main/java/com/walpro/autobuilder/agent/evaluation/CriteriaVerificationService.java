@@ -425,20 +425,9 @@ public class CriteriaVerificationService {
         }
         sb.append("\nSHOWN WHOLE (the files these requirements are about):\n");
         List<String> cropped = new ArrayList<>();
-        int remaining = budget;
-        for (String f : whole) {
-            String content = files.getOrDefault(f, "");
-            sb.append("=== ").append(f).append(" ===\n");
-            if (content.length() <= remaining) {
-                sb.append(content).append("\n");
-                remaining -= content.length();
-            } else {
-                sb.append(content, 0, Math.max(0, remaining)).append("\n... (")
-                        .append(content.length() - Math.max(0, remaining)).append(" characters truncated)\n");
-                cropped.add(f);
-                remaining = 0;
-            }
-        }
+        List<Map.Entry<String, String>> shown = new ArrayList<>();
+        for (String f : whole) shown.add(Map.entry(f, files.getOrDefault(f, "")));
+        appendFiles(sb, shown, budget, cropped);
         sb.append(outline);
         sb.append("""
 
@@ -450,17 +439,70 @@ public class CriteriaVerificationService {
         return new Evidence(sb.toString(), List.copyOf(cropped), 0);
     }
 
+    /** The note a file cropped to the room left ends with, at most this long. */
+    private static final int CROP_NOTE_CHARS = 48;
+
+    /**
+     * Appends {@code files} within {@code budget} characters, each file's heading counted (T1-ID: 283 files' headings
+     * uncounted put a prompt 5,000 tokens over the window, which the model server then cut to its last half). A file
+     * that does not fit whole is cropped to the room left -- a partial view is still worth something to a criterion
+     * about another part of it -- and once not even a heading fits, the rest are counted in one line. Every file not
+     * shown whole is added to {@code cropped}, so a verdict on them is never taken for one on complete evidence.
+     */
+    static void appendFiles(StringBuilder sb, List<Map.Entry<String, String>> files, int budget, List<String> cropped) {
+        int remaining = budget;
+        for (int i = 0; i < files.size(); i++) {
+            String path = files.get(i).getKey();
+            String content = files.get(i).getValue();
+            String heading = "=== " + path + " ===\n";
+            if (remaining < heading.length() + CROP_NOTE_CHARS) {
+                for (int j = i; j < files.size(); j++) cropped.add(files.get(j).getKey());
+                sb.append("... (").append(files.size() - i).append(" further file(s) not shown: no room left in this"
+                        + " prompt)\n");
+                return;
+            }
+            sb.append(heading);
+            remaining -= heading.length();
+            if (content.length() + 1 <= remaining) {
+                sb.append(content).append("\n");
+                remaining -= content.length() + 1;
+            } else {
+                int keep = Math.max(0, remaining - CROP_NOTE_CHARS);
+                sb.append(content, 0, keep).append("\n... (").append(content.length() - keep)
+                        .append(" characters truncated)\n");
+                cropped.add(path);
+                remaining = 0;
+            }
+        }
+    }
+
     /** The locating pass: from the outlines alone, which files each unhomed criterion is about. */
     private void locate(String subject, List<String> features, List<Integer> unhomed, Map<String, String> files,
                         Map<Integer, java.util.LinkedHashSet<String>> home) {
         StringBuilder sb = new StringBuilder("GOAL:\n").append(subject != null ? subject : "(none)").append("\n\nREQUIREMENTS:\n");
         for (int k = 0; k < unhomed.size(); k++) sb.append(k + 1).append(". ").append(features.get(unhomed.get(k) - 1)).append("\n");
-        sb.append("\nPROJECT FILES (declarations only):\n");
+        // T1-ID: the list is bounded like the batch prompt's outline -- declarations, else paths only, else as many
+        // paths as fit and a count of the rest -- so a large tree never sends this pass over the window.
+        StringBuilder listing = new StringBuilder("\nPROJECT FILES (declarations only):\n");
         for (Map.Entry<String, String> e : files.entrySet()) {
             List<String> decls = com.walpro.autobuilder.structure.DefaultProjectStructureSummarizer.summarizeContent(e.getValue());
-            sb.append("  ").append(e.getKey()).append(decls.isEmpty() ? "" : " -- " + String.join("; ",
+            listing.append("  ").append(e.getKey()).append(decls.isEmpty() ? "" : " -- " + String.join("; ",
                     decls.subList(0, Math.min(12, decls.size()))).replaceAll("\\s+", " ")).append("\n");
         }
+        int room = fileBudget(sb.length() + 600);
+        if (listing.length() > room) {
+            listing = new StringBuilder("\nPROJECT FILES (paths only -- the project is larger than this prompt can outline):\n");
+            int listed = 0;
+            for (String path : files.keySet()) {
+                if (listing.length() + path.length() + 3 > room - 80) break;
+                listing.append("  ").append(path).append("\n");
+                listed++;
+            }
+            if (listed < files.size()) {
+                listing.append("  ... (").append(files.size() - listed).append(" further files not listed: no room)\n");
+            }
+        }
+        sb.append(listing);
         sb.append("""
 
                 For EACH requirement, answer with exactly one line naming the files (paths exactly as listed, at most 4)
@@ -1007,32 +1049,18 @@ public class CriteriaVerificationService {
             sb.append("\n").append(structuralNotes.strip()).append("\n");
         }
         sb.append("\nCURRENT PROJECT FILES:\n");
-        int files = 0;
         int omitted = 0;
-        int remaining = fileBudget(sb.length() + 400);
         List<String> cropped = new ArrayList<>();
+        List<Map.Entry<String, String>> shown = new ArrayList<>();
         for (Map.Entry<String, String> e : output.entrySet()) {
-            if (files++ >= MAX_FILES) {
+            if (shown.size() >= MAX_FILES) {
                 omitted = output.size() - MAX_FILES;
-                sb.append("... (").append(omitted).append(" more files omitted)\n");
                 break;
             }
-            String content = e.getValue() != null ? e.getValue() : "";
-            sb.append("=== ").append(e.getKey()).append(" ===\n");
-            if (content.length() <= remaining) {
-                sb.append(content).append("\n");
-                remaining -= content.length();
-            } else {
-                // Spend what is left rather than dropping the file outright: a partial view is
-                // still worth something to a criterion about another part of it. What it must NOT
-                // do is pass silently, which is what `cropped` exists to prevent.
-                sb.append(content, 0, Math.max(0, remaining))
-                        .append("\n... (").append(content.length() - Math.max(0, remaining))
-                        .append(" characters truncated)\n");
-                cropped.add(e.getKey());
-                remaining = 0;
-            }
+            shown.add(Map.entry(e.getKey(), e.getValue() != null ? e.getValue() : ""));
         }
+        appendFiles(sb, shown, fileBudget(sb.length() + 400), cropped);
+        if (omitted > 0) sb.append("... (").append(omitted).append(" more files omitted)\n");
         sb.append("""
 
                 For EACH requirement, answer with exactly one line:

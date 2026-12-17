@@ -514,6 +514,12 @@ public class BehaviourLogger {
                 nextCap, retry));
     }
 
+    public void llmPromptOverWindow(String cycleId, String role, int estimatedTokens, Integer reportedTokens,
+                                    int contextWindow, String outcome) {
+        emit(new BehaviourEvent.LlmPromptOverWindow(Instant.now(), cycleId, role, estimatedTokens, reportedTokens,
+                contextWindow, outcome));
+    }
+
     public void stuckPriorConsulted(String cycleId, String source, String signature, int priorRuns,
                                     int priorEndedRuns, Integer priorEndingRung, int startRung) {
         emit(new BehaviourEvent.StuckPriorConsulted(Instant.now(), cycleId, source, signature, priorRuns,

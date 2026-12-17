@@ -171,7 +171,8 @@ They are fixed.
 
 - 2026-12-17 -- Built in T4-MD step 8 by moving code, so it still reads about ten planner fields directly
   (`planner.closureClaims`, `goalAdoptionService`, `suiteMeasure`, `criteriaVerificationService`,
-  `endpointSurfaceQuery`, `objectiveMetClosure`, `exercisableCriterionQuery`, `planningCallback`, `goalGraphService`)
+  `endpointSurfaceQuery`, `objectiveMetClosure`, `exercisableCriterionQuery`, `planningCallback`, `goalGraphService`;
+  group 2 added `goalSimilarityService`, which `WorkItemIntake` also reads through the planner)
   and widened them from private to package. The design's last step wants each collaborator constructor-required in
   its owner. Suggested: when the planner is deleted, inject them here and drop the planner reference.
 - 2026-12-17 -- The member order is the planner's old one, regrouped by hand (entry points first, helpers after), and
@@ -186,6 +187,11 @@ They are fixed.
   calls what.
 - 2026-12-17 -- `markGoalStatus(String, Function<GoalEntity, Void>)` writes any change to a goal and saves it, bypassing
   the journal; find its callers and replace each with a named write, or remove it.
+- 2026-12-17 (T4-MD step 8 group 2) -- `activateSubGoal(id, reason)` and `setCurrentSubGoal(id)` are one write (point
+  at an active subgoal, attempt ids, graph pointer, save) with two failure styles: false and a warning, or an
+  exception; the first also skips the save when the goal is already current. One production caller each
+  (`PlannerAgent` both, `GoalExplorerService` the first); `setCurrentSubGoal` has eight test callers. Moved as they
+  were. Suggested: keep one (the boolean form) and have the throwing caller check its result.
 
 ## `ClosureEvaluator` -- `autobuilder-cognition/src/main/java/com/walpro/autobuilder/goal/ClosureEvaluator.java`
 

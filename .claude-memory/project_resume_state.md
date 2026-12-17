@@ -11,7 +11,14 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-17 (Opus 5.5, morning) -- T2-FV CLOSED AS MEASURED (BOTH HALVES DROPPED); T1-ID, T2-FW, T4-MV FILED -- START HERE
+## 2026-12-17 (Opus 5.5, midday) -- T1-ID, T2-FW, T1-IE BUILT; ONE LARGE-PROJECT RUN FOR ALL THREE -- START HERE
+
+- **Branch `kernel-model`.** Code head `f1e9ee96`. Suite 5,082 (one test-only fix, class re-run). Neo4j up.
+- **Built today:** T1-ID (`130eaded`: no prompt over the window is sent; the verifier counts each file's heading), T2-FW (`2d0541a3`: status block -> a pointer to where a criterion's names occur, no verdict, no #NoDiff), T1-IE (`f1e9ee96`: items for failures in protected files name the allowed fix; every refused 'already implemented' reaches the stuck layer -> operator).
+- **Run live:** `2026-12-17_10-11-09` (60 min) on `data/carry-t1-gw-rerun-12-17` v2 -- a fresh cut of the 2026-11-23 T1-GW case with the protected `DiagnosticScanServiceIT.java` restored (the failure T1-IE is about; `carry_case.py` now leaves it out). Check: no `truncating input prompt` in the model server's journal since the start, no refusal streak, the item wording, the stuck layer's hand-off.
+- **Then:** close T1-ID / T2-FW / T1-IE on that run if they hold; then T4-MD step 4.
+
+## 2026-12-17 (Opus 5.5, morning) -- T2-FV CLOSED AS MEASURED (BOTH HALVES DROPPED); T1-ID, T2-FW, T4-MV FILED
 
 - **Branch `kernel-model`.** Code head `035414b9` (D2); working tree clean. Suite 5,071 / 0 / 32. No run live; Neo4j up.
 - **T2-FV:** both halves built, measured, dropped (replays: the refusal text changed no repeat for the better; the planner's re-planning case occurs 3 times in 300 runs, already skipped). Patches and replay tools in `~/.autobuilder/dropped/`.

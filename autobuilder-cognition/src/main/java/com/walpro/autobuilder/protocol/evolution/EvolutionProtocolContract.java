@@ -980,67 +980,81 @@ public class EvolutionProtocolContract {
         return t.toString();
     }
 
-    /**
-     * T2-CC: surface-scans the current output files against acceptance criteria key terms.
-     * Returns a CURRENT IMPLEMENTATION STATUS block only when all criteria have at least one
-     * key term found in the output, together with a #NoDiff permission directive.
-     * Returns null when criteria are absent, output is empty, or not all criteria are matched.
-     */
+    /** Files listed per criterion in {@link #currentImplementationStatusBlock}; the rest are counted. */
+    static final int NAME_FILES_SHOWN = 4;
+
+    /** The where-names-occur block for this context, every file counted as changed since adoption. */
     static String currentImplementationStatusBlock(CycleContextData input) {
         return currentImplementationStatusBlock(input, path -> false);
     }
 
     /**
-     * T4-FL: words in a file of an adopted tree that nothing has changed since adoption are not counted: they were there
-     * before the work was asked for. T4-FG attempt 2026-11-23_20-21-54 adopted a copy of Autobuilder's own code; every
-     * criterion of "guard addSubGoal against a completed parent" had its words somewhere in 287 files, the block told
-     * the model to answer 'already implemented', and the loop promoted the work item 24 times with nothing changed.
+     * T2-FW: where the names each criterion uses occur in the current files -- a pointer to existing code, stated as
+     * what it is: a word search, no check of what the code does. It replaced T2-CC's surface scan, which called every
+     * criterion "present" when one of its names occurred anywhere and told the model to answer #NoDiff -- also under a
+     * goal whose own text said its check had failed (2026-11-23: packaging failed; criteria that "stayed unmet").
+     * Whether a criterion is met comes from the saved results (CRITERIA PROGRESS), never from here.
+     *
+     * <p>Absent on a goal raised because a check failed (a build-fix or gate work item): there the failure is the
+     * evidence. A file of an adopted tree nothing has changed since adoption is marked: its code was there before the
+     * work was asked for (T4-FL). Null when no criterion's names occur anywhere.
      */
     static String currentImplementationStatusBlock(CycleContextData input,
             java.util.function.Predicate<String> unchangedSinceAdoption) {
         List<String> criteria = input.currentSubGoalCriteria();
-        if (criteria == null || criteria.isEmpty()) return null;
+        if (criteria == null || criteria.isEmpty() || raisedByAFailedCheck(input)) return null;
+        Map<String, String> files = input.previousOutput();
+        if (files == null || files.isEmpty()) return null;
 
-        Map<String, String> prevOutput = input.previousOutput();
-        if (prevOutput == null || prevOutput.isEmpty()) return null;
-
-        String allOutput = prevOutput.entrySet().stream()
-                .filter(e -> !unchangedSinceAdoption.test(e.getKey()))
-                .map(Map.Entry::getValue)
-                .collect(java.util.stream.Collectors.joining("\n"));
-        if (allOutput.isBlank()) return null;
-
-        List<String> statusLines = new ArrayList<>();
-        boolean allApparentlySatisfied = true;
-
+        StringBuilder lines = new StringBuilder();
+        boolean anyFound = false;
         for (String criterion : criteria) {
-            List<String> keyTerms = extractSurfaceScanTerms(criterion);
-            if (keyTerms.isEmpty()) {
-                statusLines.add("• " + criterion + "  → (unable to surface-check)");
-                allApparentlySatisfied = false;
+            List<String> names = extractSurfaceScanTerms(criterion).stream().distinct().toList();
+            Map<String, Integer> hits = new java.util.LinkedHashMap<>();
+            List<String> found = new ArrayList<>();
+            for (String name : names) {
+                boolean occurs = false;
+                for (Map.Entry<String, String> f : files.entrySet()) {
+                    if (f.getValue() != null && f.getValue().contains(name)) {
+                        hits.merge(f.getKey(), 1, Integer::sum);
+                        occurs = true;
+                    }
+                }
+                if (occurs) found.add(name);
+            }
+            lines.append("• ").append(criterion).append("\n");
+            if (found.isEmpty()) {
+                lines.append("    none of its names occurs in the files\n");
                 continue;
             }
-            boolean found = keyTerms.stream().anyMatch(allOutput::contains);
-            if (found) {
-                statusLines.add("• " + criterion + "  → appears present in output");
-            } else {
-                statusLines.add("• " + criterion + "  → not detected in current output");
-                allApparentlySatisfied = false;
+            anyFound = true;
+            List<String> ranked = hits.entrySet().stream()
+                    .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+                    .map(Map.Entry::getKey).toList();
+            lines.append("    ").append(found.stream().limit(4).map(n -> "`" + n + "`")
+                    .collect(java.util.stream.Collectors.joining(", "))).append(" in: ");
+            List<String> shown = new ArrayList<>();
+            for (String path : ranked.subList(0, Math.min(NAME_FILES_SHOWN, ranked.size()))) {
+                shown.add(unchangedSinceAdoption.test(path) ? path + " (adopted, unchanged)" : path);
             }
+            lines.append(String.join(", ", shown));
+            if (ranked.size() > NAME_FILES_SHOWN) lines.append(", and ").append(ranked.size() - NAME_FILES_SHOWN).append(" more");
+            lines.append("\n");
         }
+        if (!anyFound) return null;
+        return "--- WHERE THIS WORK'S NAMES ALREADY OCCUR ---\n"
+                + "A search of the current files for the names each criterion uses. It shows where existing code is;"
+                + " it does not check what that code does.\n"
+                + lines.toString().stripTrailing();
+    }
 
-        if (!allApparentlySatisfied) return null;
-
-        StringBuilder sb = new StringBuilder("--- CURRENT IMPLEMENTATION STATUS ---\n");
-        sb.append("Surface scan of current output files against acceptance criteria:\n");
-        for (String line : statusLines) {
-            sb.append(line).append("\n");
-        }
-        sb.append("\nAll criteria appear to be present in the current output. ");
-        sb.append("Verify the implementation satisfies each criterion in full. ");
-        sb.append("If confirmed, respond with `#NoDiff` on its own line followed by a one-sentence explanation. ");
-        sb.append("Only use `#NoDiff` if you are certain the current code is complete; otherwise provide your code changes as normal.");
-        return sb.toString();
+    /** A goal raised because a check failed -- a build-fix or gate work item: the failure is its evidence. */
+    private static boolean raisedByAFailedCheck(CycleContextData input) {
+        String id = input.currentSubGoalId();
+        if (id == null || input.remainingGoals() == null) return false;
+        return input.remainingGoals().stream().filter(g -> id.equals(g.getId())).anyMatch(g ->
+                com.walpro.autobuilder.run.build.BlockerTypes.isBuildFix(g)
+                        || com.walpro.autobuilder.run.build.BlockerTypes.isFromGate(g));
     }
 
     // T3-BO/T3-BQ (2026-07-16): the evolution-side planContextBlock was deleted — see the audit

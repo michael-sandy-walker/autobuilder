@@ -69,12 +69,44 @@ class AdoptedTreePromptTest {
     }
 
     @Test
-    @DisplayName("words in an adopted file nothing has changed are not taken for the work being present")
-    void unchangedAdoptedFilesAreNotEvidence() {
+    @DisplayName("an adopted file nothing has changed is shown as where existing code is, marked, never as the work done")
+    void unchangedAdoptedFilesAreMarkedNotTakenForTheWork() {
         CycleContextData c = scanned();
-        assertThat(EvolutionProtocolContract.currentImplementationStatusBlock(c)).contains("#NoDiff");
-        assertThat(EvolutionProtocolContract.currentImplementationStatusBlock(c,
-                p -> p.equals("src/main/java/a/GoalPlannerService.java"))).isNull();
-        assertThat(EvolutionProtocolContract.currentImplementationStatusBlock(c, p -> false)).contains("#NoDiff");
+        String block = EvolutionProtocolContract.currentImplementationStatusBlock(c,
+                p -> p.equals("src/main/java/a/GoalPlannerService.java"));
+        assertThat(block).contains("src/main/java/a/GoalPlannerService.java (adopted, unchanged)")
+                .contains("`addSubGoal`").doesNotContain("#NoDiff").doesNotContain("present");
+    }
+
+    /** T2-FW: a pointer, never a verdict -- no "present", no #NoDiff, and it says what it is. */
+    @Test
+    void itPointsToWhereNamesOccurAndSaysItChecksNothing() {
+        String block = EvolutionProtocolContract.currentImplementationStatusBlock(scanned());
+
+        assertThat(block).startsWith("--- WHERE THIS WORK'S NAMES ALREADY OCCUR ---")
+                .contains("it does not check what that code does")
+                .contains("in: src/main/java/a/GoalPlannerService.java")
+                .doesNotContain("#NoDiff").doesNotContain("appear");
+    }
+
+    /** T2-FW: on a goal raised because a check failed, the failure is the evidence -- no block. */
+    @Test
+    void absentOnAGoalRaisedByAFailedCheck() {
+        com.walpro.autobuilder.run.goal.GoalEntity item = new com.walpro.autobuilder.run.goal.GoalEntity(
+                "s", "[BUILD_FIX] Make the application packageable", "planner",
+                com.walpro.autobuilder.run.goal.GoalType.SUBGOAL, "root");
+        item.setPlanning(com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.NONE.withWorkItem(
+                com.walpro.autobuilder.kernel.domain.goal.GoalPlanning.WorkItem.EMPTY
+                        .withBlockerType(com.walpro.autobuilder.run.build.BlockerTypes.BUILD_FIX)));
+        CycleContextData c = scanned().withRemainingGoals(List.of(item));
+
+        assertThat(EvolutionProtocolContract.currentImplementationStatusBlock(c)).isNull();
+    }
+
+    @Test
+    void absentWhenNoNameOccurs() {
+        CycleContextData c = scanned().withCurrentSubGoalCriteria(List.of("RefundLedger keeps every refund"));
+
+        assertThat(EvolutionProtocolContract.currentImplementationStatusBlock(c)).isNull();
     }
 }

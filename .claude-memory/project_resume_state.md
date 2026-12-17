@@ -11,7 +11,15 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-17 (Opus 5.5, evening 2) -- T4-MD STEP 8 GROUP 3 DONE AND FIELD-HELD -- START HERE
+## 2026-12-17 (Opus 5.5, night) -- T4-MD STEP 8 GROUP 1 DONE; FIELD HELD ON RERUN -- START HERE
+
+- **Branch `kernel-model`.** Code head `3640d6a8`. Suite 5,099 / 0 / 32. No run live; Neo4j up.
+- **Group 1 done** (`GoalCommands` the one writer; completing and giving up in `GoalProgression`; the cycle context on `GoalTree`; the specification rule in `PurposeService`; see the T4-MD ticket entry). Planner 2,151 lines.
+- **Field:** `2026-12-17_21-01-25` deadline 23/23 (a `-parameters` gate item never closed; noted on T2-FS); rerun `2026-12-17_21-50-50` GOAL_FULFILLED, 11 cycles / 9.6 min.
+- **Next:** group 2 (what is left of progress: divide/residue/graduate, reactivation), then 6 (planning support), 4 (load, recovery, rewind), 5 (requirements and inputs, with ~120 `planner.specification()`/`purpose()` readers), then delete the planner and check T4-MD's acceptance list.
+- **Test helpers:** `testsupport.Progression.of(planner)`, `testsupport.Commands.of(planner)` (mocked planner -> one mocked `GoalCommands`), `Commands.spied(planner)` to stub one write.
+
+## 2026-12-17 (Opus 5.5, evening 2) -- T4-MD STEP 8 GROUP 3 DONE AND FIELD-HELD
 
 - **Branch `kernel-model`.** Code head `c1824663`. Suite 5,099 / 0 / 32. No run live; Neo4j up.
 - **Group 3 done** (`GoalProgression`, with progress and promotion; see the T4-MD ticket entry of this date). Field run `2026-12-17_17-51-02`: GOAL_FULFILLED, 7 cycles / 6.6 min, 23/23.

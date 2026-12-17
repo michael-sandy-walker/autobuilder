@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
@@ -86,7 +88,7 @@ class GoalPlannerServiceClosureClaimTest {
     void aRefutedClaimLeavesTheGoalActiveInsteadOfClosingIt() {
         withVerifier(Optional.of(ClaimRefutation.unattributed(CONTRADICTION)));
 
-        service.transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
+        Progression.of(service).transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
     }
@@ -97,7 +99,7 @@ class GoalPlannerServiceClosureClaimTest {
         // and the decomposition that retired the parent all read it.
         withVerifier(Optional.of(ClaimRefutation.unattributed(CONTRADICTION)));
 
-        service.transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
+        Progression.of(service).transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
 
         assertThat(service.getCriteriaPassStatus(service.getGoalById("A"))).doesNotContainValue(Boolean.TRUE);
     }
@@ -118,7 +120,7 @@ class GoalPlannerServiceClosureClaimTest {
                 .isTrue();
         withVerifier(Optional.of(ClaimRefutation.unattributed(CONTRADICTION)));
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         assertThat(service.getGoalById("A").getStatus())
                 .as("the loop still stays on the work — the refusal is not a promotion")
@@ -138,7 +140,7 @@ class GoalPlannerServiceClosureClaimTest {
         service.saveCriteriaPassStatus("A", Map.of(1, true));
         withVerifier(Optional.empty());
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.COMPLETED);
         assertThat(service.allCriteriaDefinedAndBanked("A")).isTrue();
@@ -148,7 +150,7 @@ class GoalPlannerServiceClosureClaimTest {
     void theContradictionIsRecordedAsAClosureRefusalSoTheReasonSurvives() {
         withVerifier(Optional.of(ClaimRefutation.unattributed(CONTRADICTION)));
 
-        service.transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
+        Progression.of(service).transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
 
         refusalRecorded();
     }
@@ -162,7 +164,7 @@ class GoalPlannerServiceClosureClaimTest {
     void anUnrefutedClaimClosesExactlyAsBefore() {
         withVerifier(Optional.empty());
 
-        service.transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
+        Progression.of(service).transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.COMPLETED);
         assertThat(service.getCriteriaPassStatus(service.getGoalById("A"))).containsValue(Boolean.TRUE);
@@ -172,7 +174,7 @@ class GoalPlannerServiceClosureClaimTest {
     void withoutAVerifierClosureBehavesExactlyAsBefore() {
         // The verifier is optional so a target nothing understands, and every existing test, keep
         // the behaviour they had.
-        service.transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
+        Progression.of(service).transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -185,7 +187,7 @@ class GoalPlannerServiceClosureClaimTest {
             throw new IllegalStateException("boot timed out");
         });
 
-        service.transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
+        Progression.of(service).transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -197,7 +199,7 @@ class GoalPlannerServiceClosureClaimTest {
             throw new AssertionError("nothing to check, so nothing should have been asked");
         });
 
-        service.transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
+        Progression.of(service).transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -210,7 +212,7 @@ class GoalPlannerServiceClosureClaimTest {
         // for this and missed the one everybody does.
         withVerifier(Optional.of(ClaimRefutation.unattributed(CONTRADICTION)));
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         // The recorded refusal is the discriminator: only this ticket's code records it. The status
         // assertion rides along because a refused promotion must leave the goal where it was.
@@ -224,7 +226,7 @@ class GoalPlannerServiceClosureClaimTest {
         // measured chain ended: the parent gave up because its child claimed success.
         withVerifier(Optional.of(ClaimRefutation.unattributed(CONTRADICTION)));
 
-        boolean adopted = service.promoteCurrentSubGoal();
+        boolean adopted = Progression.of(service).promoteCurrentSubGoal();
 
         assertThat(adopted).isFalse();     // nothing was adopted; the loop stays on this work item
         assertThat(service.getCurrentSubGoal()).isNotNull();
@@ -241,7 +243,7 @@ class GoalPlannerServiceClosureClaimTest {
         // recorded by this ticket's code, so its presence and absence discriminate cleanly.
         withVerifier(Optional.empty());
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         org.mockito.Mockito.verify(behaviour, org.mockito.Mockito.never()).closureRefused(any(), any(), any(), any(), any());
     }
@@ -251,11 +253,11 @@ class GoalPlannerServiceClosureClaimTest {
         // Refusal is not a terminal verdict on the work item: it stands only while the
         // contradiction reproduces. This is what keeps a refused goal from being stuck forever.
         withVerifier(Optional.of(ClaimRefutation.unattributed(CONTRADICTION)));
-        service.transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
+        Progression.of(service).transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
 
         withVerifier(Optional.empty());
-        service.transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
+        Progression.of(service).transitionGoal("A", GoalStatus.COMPLETED, "evaluator says done");
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }

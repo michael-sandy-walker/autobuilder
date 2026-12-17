@@ -44,7 +44,7 @@ class PreservedRunRegressionScenarioTest {
         assertThat(goals.get(RUN18_BLOCKER).getStatus()).isEqualTo(GoalStatus.COMPLETED);
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(goals.get(RUN18_BLOCKER), com.walpro.autobuilder.run.goal.LegacyGoalDefinition.ORIGIN, "required");
 
-        harness.goalPlannerService.autoCompleteRootIfSatisfied();
+        com.walpro.autobuilder.testsupport.Progression.of(harness.goalPlannerService).autoCompleteRootIfSatisfied();
 
         assertThat(goals.get(RUN18_ROOT).getStatus())
                 .as("root must not be given up on a closed-but-unmet contradiction")
@@ -65,7 +65,7 @@ class PreservedRunRegressionScenarioTest {
         Map<String, GoalEntity> goals = GoalStackFixtureLoader.load(harness, "endgame-closed-but-unmet-run18");
         GoalStackFixtureLoader.reactivateRoot(goals, RUN18_ROOT);
 
-        harness.goalPlannerService.autoCompleteRootIfSatisfied();
+        com.walpro.autobuilder.testsupport.Progression.of(harness.goalPlannerService).autoCompleteRootIfSatisfied();
 
         assertThat(goals.get(RUN18_ROOT).getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -137,7 +137,7 @@ class PreservedRunRegressionScenarioTest {
                 .as("T2-EM recognizes the leaf, so scope-mismatch cannot disarm its actuator")
                 .isTrue();
 
-        var refused = harness.goalPlannerService.applyGoalProgress(
+        var refused = com.walpro.autobuilder.testsupport.Progression.of(harness.goalPlannerService).applyGoalProgress(
                 RUN20_REPAIR_LEAF, com.walpro.autobuilder.model.GoalProgressState.FULFILLED);
 
         assertThat(refused.promoted()).isFalse();
@@ -154,7 +154,7 @@ class PreservedRunRegressionScenarioTest {
                                 "@GetMapping public String list() { return \"[]\"; }",
                                 "@GetMapping public String list() { return \"[]\"; }\n    @PostMapping public String lend() { return \"created\"; }")))
                         .build());
-        harness.goalPlannerService.applyGoalProgress(
+        com.walpro.autobuilder.testsupport.Progression.of(harness.goalPlannerService).applyGoalProgress(
                 RUN20_REPAIR_LEAF, com.walpro.autobuilder.model.GoalProgressState.FULFILLED);
         assertThat(harness.goalPlannerService.getGoalById(RUN20_REPAIR_LEAF).getStatus())
                 .isEqualTo(GoalStatus.COMPLETED);

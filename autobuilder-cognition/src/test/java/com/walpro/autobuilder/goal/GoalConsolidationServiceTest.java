@@ -38,12 +38,13 @@ class GoalConsolidationServiceTest {
     @Mock private GoalPlannerService goalPlannerService;
     @Mock private GoalAdoptionService goalAdoptionService;
     @Mock private GoalSimilarityService goalSimilarityService;
+    @Mock private GoalProgression goalProgression;
 
     private GoalConsolidationService service;
 
     @BeforeEach
     void setUp() {
-        service = new GoalConsolidationService(goalPlannerService, goalAdoptionService, goalSimilarityService);
+        service = new GoalConsolidationService(goalPlannerService, goalAdoptionService, goalSimilarityService, goalProgression);
         service.setStagnationStreakTrigger(3);
         service.setActiveLeafThreshold(10);
         service.setMaxReviewerCalls(5);
@@ -123,7 +124,7 @@ class GoalConsolidationServiceTest {
         service.maybeConsolidate(mergedCtx(CycleResultState.CONTINUE));
 
         verify(goalAdoptionService, never()).findEquivalent(any(), anyList(), any());
-        verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
+        verify(goalProgression, never()).transitionGoal(anyString(), any(), anyString(), any());
     }
 
     @Test
@@ -215,7 +216,7 @@ class GoalConsolidationServiceTest {
         service.maybeConsolidate(ctx(CycleResultState.STAGNATING));
 
         // the kept goal has more merges → the other goal of the pair is subsumed
-        verify(goalPlannerService).transitionGoal(eq("lose"), eq(GoalStatus.SUBSUMED),
+        verify(goalProgression).transitionGoal(eq("lose"), eq(GoalStatus.SUBSUMED),
                 anyString(), eq(SubsumptionReason.COVERED));
         // criteria carry: only the non-duplicate criterion is appended
         verify(goalPlannerService).setAcceptanceCriteria(eq("keep"), eq(List.of(
@@ -245,7 +246,7 @@ class GoalConsolidationServiceTest {
         primeStreak();
         service.maybeConsolidate(ctx(CycleResultState.STAGNATING));
 
-        verify(goalPlannerService).transitionGoal(eq("oth"), eq(GoalStatus.SUBSUMED),
+        verify(goalProgression).transitionGoal(eq("oth"), eq(GoalStatus.SUBSUMED),
                 anyString(), eq(SubsumptionReason.COVERED));
     }
 
@@ -264,7 +265,7 @@ class GoalConsolidationServiceTest {
         service.maybeConsolidate(ctx(CycleResultState.STAGNATING));
 
         verify(goalAdoptionService, never()).findEquivalent(any(), anyList(), any());
-        verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
+        verify(goalProgression, never()).transitionGoal(anyString(), any(), anyString(), any());
     }
 
     @Test
@@ -296,7 +297,7 @@ class GoalConsolidationServiceTest {
         primeStreak();
         service.maybeConsolidate(ctx(CycleResultState.STAGNATING));
 
-        verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
+        verify(goalProgression, never()).transitionGoal(anyString(), any(), anyString(), any());
     }
 
     @Test
@@ -341,16 +342,16 @@ class GoalConsolidationServiceTest {
         primeStreak();
         service.maybeConsolidate(ctx(CycleResultState.STAGNATING));
 
-        verify(goalPlannerService).transitionGoal(eq("b"), eq(GoalStatus.SUBSUMED), anyString(),
+        verify(goalProgression).transitionGoal(eq("b"), eq(GoalStatus.SUBSUMED), anyString(),
                 eq(SubsumptionReason.COVERED));
-        verify(goalPlannerService, never()).transitionGoal(eq("a"), any(), anyString(), any());
-        verify(goalPlannerService, never()).transitionGoal(eq("c"), any(), anyString(), any());
+        verify(goalProgression, never()).transitionGoal(eq("a"), any(), anyString(), any());
+        verify(goalProgression, never()).transitionGoal(eq("c"), any(), anyString(), any());
 
         // Next pass (fresh trigger): a and b stay frozen; c may still match OTHER goals, but
         // its only above-floor candidate was a — so no review reaches the LLM for a's pair.
         primeStreak();
         service.maybeConsolidate(ctx(CycleResultState.STAGNATING));
-        verify(goalPlannerService, never()).transitionGoal(eq("a"), any(), anyString(), any());
+        verify(goalProgression, never()).transitionGoal(eq("a"), any(), anyString(), any());
     }
 
     // ── folding GIVEN_UP blockers covered by equivalent work ──
@@ -386,7 +387,7 @@ class GoalConsolidationServiceTest {
         primeStreak();
         service.maybeConsolidate(ctx(CycleResultState.STAGNATING));
 
-        verify(goalPlannerService).transitionGoal(eq("gu"), eq(GoalStatus.SUBSUMED),
+        verify(goalProgression).transitionGoal(eq("gu"), eq(GoalStatus.SUBSUMED),
                 anyString(), eq(SubsumptionReason.COVERED));
         // The criterion must land on the COMPLETED goal: that is the evidence
         // reopenClosedButUnmetBlockers reads to reopen a completion its own bank contradicts.

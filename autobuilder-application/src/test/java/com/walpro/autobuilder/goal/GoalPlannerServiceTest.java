@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.walpro.autobuilder.analysis.coverage.CoverageRetrospectiveService;
@@ -307,7 +309,7 @@ class GoalPlannerServiceTest {
                 .previousOutput(java.util.Map.of("LoanController.java", emptyController)).build());
 
         GoalProgressApplicationResult refused =
-                service.applyGoalProgress("wi", GoalProgressState.FULFILLED);
+                Progression.of(service).applyGoalProgress("wi", GoalProgressState.FULFILLED);
         assertThat(refused.promoted()).isFalse();
         assertThat(service.getGoalById("wi").getStatus()).isEqualTo(GoalStatus.ACTIVE);
 
@@ -317,7 +319,7 @@ class GoalPlannerServiceTest {
         service.setCurrentCycleContext(CycleContextData.builder()
                 .previousOutput(java.util.Map.of("LoanController.java", withLend)).build());
 
-        service.applyGoalProgress("wi", GoalProgressState.FULFILLED);
+        Progression.of(service).applyGoalProgress("wi", GoalProgressState.FULFILLED);
         assertThat(service.getGoalById("wi").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
@@ -331,7 +333,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("wi", workItem, false, "root");
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
-        service.applyGoalProgress("wi", GoalProgressState.FULFILLED);
+        Progression.of(service).applyGoalProgress("wi", GoalProgressState.FULFILLED);
 
         assertThat(service.getGoalById("wi").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -362,7 +364,7 @@ class GoalPlannerServiceTest {
         service.setCurrentCycleContext(CycleContextData.builder()
                 .previousOutput(java.util.Map.of("LoanController.java", controllerWithoutCreate)).build());
 
-        GoalProgressApplicationResult refused = service.applyGoalProgress("s", GoalProgressState.FULFILLED);
+        GoalProgressApplicationResult refused = Progression.of(service).applyGoalProgress("s", GoalProgressState.FULFILLED);
 
         assertThat(refused.promoted()).isFalse();
         assertThat(service.getGoalById("s").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -380,7 +382,7 @@ class GoalPlannerServiceTest {
         service.setCurrentCycleContext(CycleContextData.builder()
                 .previousOutput(java.util.Map.of("LoanController.java", controllerWithCreate)).build());
 
-        service.applyGoalProgress("s", GoalProgressState.FULFILLED);
+        Progression.of(service).applyGoalProgress("s", GoalProgressState.FULFILLED);
         assertThat(service.getGoalById("s").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
@@ -404,7 +406,7 @@ class GoalPlannerServiceTest {
                         }
                         """)).build());
 
-        service.applyGoalProgress("s", GoalProgressState.FULFILLED);
+        Progression.of(service).applyGoalProgress("s", GoalProgressState.FULFILLED);
 
         assertThat(service.getGoalById("s").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -421,7 +423,7 @@ class GoalPlannerServiceTest {
         service.saveCriteriaPassStatus("s", java.util.Map.of(1, true));
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
-        service.applyGoalProgress("s", GoalProgressState.FULFILLED);
+        Progression.of(service).applyGoalProgress("s", GoalProgressState.FULFILLED);
 
         assertThat(service.getGoalById("s").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -630,13 +632,13 @@ class GoalPlannerServiceTest {
         assertEquals("c", service.getCurrentSubGoal().getId());
 
         // Promote repeatedly
-        service.promoteCurrentSubGoal(); // c -> completed
+        Progression.of(service).promoteCurrentSubGoal(); // c -> completed
         assertEquals("b", service.getCurrentSubGoal().getId());
 
-        service.promoteCurrentSubGoal(); // b -> completed
+        Progression.of(service).promoteCurrentSubGoal(); // b -> completed
         assertEquals("a", service.getCurrentSubGoal().getId());
 
-        service.promoteCurrentSubGoal(); // a -> completed
+        Progression.of(service).promoteCurrentSubGoal(); // a -> completed
         assertNull(service.getCurrentSubGoal());
 
         assertEquals(GoalStatus.COMPLETED, service.getRootGoal().getStatus());
@@ -656,14 +658,14 @@ class GoalPlannerServiceTest {
         seedCriteriaPassed("g1");
         assertEquals("g1", service.getCurrentSubGoal().getId());
 
-        boolean success = service.promoteCurrentSubGoal();
+        boolean success = Progression.of(service).promoteCurrentSubGoal();
 
         assertTrue(success);
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
         verify(mockCallback, never()).planInto(any(CycleContextData.class), anyString());
 
         // A second promote on a now-completed root is a no-op; the planner still must not fire.
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
         verify(mockCallback, never()).planInto(any(CycleContextData.class), anyString());
     }
 
@@ -678,11 +680,11 @@ class GoalPlannerServiceTest {
 
         // Should promote back up through B.2 → B.1 → B → then continue to A
         assertEquals("b2", service.getCurrentSubGoal().getId());
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
         assertEquals("b1", service.getCurrentSubGoal().getId());
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
         assertEquals("b", service.getCurrentSubGoal().getId());
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
         assertEquals("a", service.getCurrentSubGoal().getId());
     }
 
@@ -739,12 +741,12 @@ class GoalPlannerServiceTest {
         seedCriteriaPassed("g1");
         assertEquals("g1", service.getCurrentSubGoal().getId());
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
         assertNull(service.getCurrentSubGoal());
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
 
-        service.promoteCurrentSubGoal();
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         verify(mockCallback, never()).planInto(any(CycleContextData.class), anyString());
     }
@@ -763,12 +765,12 @@ class GoalPlannerServiceTest {
         service.resetInitialGoal("root", "Root");
         service.addSubGoal("g1", "Only leaf", true, "root");
         seedCriteriaPassed("g1");
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         assertNull(service.getCurrentSubGoal());
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         verify(mockCallback, never()).planInto(any(CycleContextData.class), anyString());
     }
@@ -789,7 +791,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("g1", "Only leaf", true, "root");
         seedCriteriaPassed("g1");
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         assertNull(service.getCurrentSubGoal());
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -808,7 +810,7 @@ class GoalPlannerServiceTest {
         service.resetInitialGoal("root", "Root");
         service.addSubGoal("g1", "Only leaf", true, "root");
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         assertNull(service.getCurrentSubGoal());
     }
@@ -830,7 +832,7 @@ class GoalPlannerServiceTest {
         CycleContextData ctx = CycleContextData.builder().evaluationFeedback("test").build();
         service.setCurrentCycleContext(ctx);
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
         assertThat(service.getCurrentCycleContext().hasOpenRequest(BasicSignals.REPLAN_REQUESTED)).isFalse();
@@ -858,7 +860,7 @@ class GoalPlannerServiceTest {
         CycleContextData ctx = CycleContextData.builder().evaluationFeedback("test").build();
         service.setCurrentCycleContext(ctx);
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
         assertThat(service.getCurrentCycleContext()).isNotNull();
@@ -880,13 +882,13 @@ class GoalPlannerServiceTest {
         service.markGoalCompleted("g2");
         service.markGoalCompleted("g3");
         service.markGoalCompleted("g4");
-        service.transitionGoal("g5", GoalStatus.SUBSUMED, "covered by its siblings");
+        Progression.of(service).transitionGoal("g5", GoalStatus.SUBSUMED, "covered by its siblings");
         assertThat(service.getGoalById("g5").getStatus()).isEqualTo(GoalStatus.SUBSUMED);
 
         CycleContextData ctx = CycleContextData.builder().evaluationFeedback("test").build();
         service.setCurrentCycleContext(ctx);
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
         assertThat(DerivedFacts.goalExhausted(service.getCurrentCycleContext())).isFalse();
@@ -901,12 +903,12 @@ class GoalPlannerServiceTest {
         seedCriteriaPassed("g1");
         service.markGoalCompleted("g1");
 
-        service.beginPlanning();
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).beginPlanning();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.ACTIVE);
 
-        service.endPlanning();
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).endPlanning();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
@@ -991,7 +993,7 @@ class GoalPlannerServiceTest {
         seedCriteriaPassed("g1");
         service.markGoalCompleted("g1");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
         verify(coverage, never()).reviewMissingFeatures(anyString(), anyList());
@@ -1095,7 +1097,7 @@ class GoalPlannerServiceTest {
         service.markPlannedOnce("goal-parent");
 
         // Promote leaf
-        boolean promoted = service.promoteCurrentSubGoal();
+        boolean promoted = Progression.of(service).promoteCurrentSubGoal();
 
         assertThat(promoted).isTrue();
 
@@ -1118,7 +1120,7 @@ class GoalPlannerServiceTest {
         assertThat(before).isEqualTo("goal-leaf-1");
 
         // Act
-        GoalProgressApplicationResult r = service.applyGoalProgress("goal-leaf-1", GoalProgressState.FULFILLED);
+        GoalProgressApplicationResult r = Progression.of(service).applyGoalProgress("goal-leaf-1", GoalProgressState.FULFILLED);
 
         // Assert: leaf1 completed
         assertThat(service.getGoalById("goal-leaf-1").getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -1152,7 +1154,7 @@ class GoalPlannerServiceTest {
         assertThat(beforeCurrent).isEqualTo("goal-leaf-1");
 
         // Act: fulfill the non-current goal
-        GoalProgressApplicationResult r = service.applyGoalProgress("goal-leaf-2", GoalProgressState.FULFILLED);
+        GoalProgressApplicationResult r = Progression.of(service).applyGoalProgress("goal-leaf-2", GoalProgressState.FULFILLED);
 
         // Assert: non-current goal is completed
         assertThat(service.getGoalById("goal-leaf-2").getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -1180,7 +1182,7 @@ class GoalPlannerServiceTest {
         assertThat(beforeCurrent).isEqualTo("goal-leaf-1");
 
         // Act: null progress
-        GoalProgressApplicationResult r1 = service.applyGoalProgress("goal-leaf-1", null);
+        GoalProgressApplicationResult r1 = Progression.of(service).applyGoalProgress("goal-leaf-1", null);
 
         // Assert: pointer unchanged, no promotion
         assertThat(service.getCurrentSubGoal().getId()).isEqualTo("goal-leaf-1");
@@ -1190,7 +1192,7 @@ class GoalPlannerServiceTest {
         assertThat(r1.rootAutoCompleted()).isFalse();
 
         // Act: null goalId
-        GoalProgressApplicationResult r2 = service.applyGoalProgress(null, GoalProgressState.FULFILLED);
+        GoalProgressApplicationResult r2 = Progression.of(service).applyGoalProgress(null, GoalProgressState.FULFILLED);
 
         // Assert: pointer unchanged, no promotion
         assertThat(service.getCurrentSubGoal().getId()).isEqualTo("goal-leaf-1");
@@ -1209,7 +1211,7 @@ class GoalPlannerServiceTest {
 
         assertThat(service.getCurrentSubGoal().getId()).isEqualTo("goal-leaf-1");
 
-        GoalProgressApplicationResult r = service.applyGoalProgress("goal-leaf-1", GoalProgressState.GIVEN_UP);
+        GoalProgressApplicationResult r = Progression.of(service).applyGoalProgress("goal-leaf-1", GoalProgressState.GIVEN_UP);
 
         // given-up goal is marked GIVEN_UP
         assertThat(service.getGoalById("goal-leaf-1").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
@@ -1233,7 +1235,7 @@ class GoalPlannerServiceTest {
 
         assertThat(service.getCurrentSubGoal().getId()).isEqualTo("goal-leaf-1");
 
-        service.applyGoalProgress("goal-leaf-2", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("goal-leaf-2", GoalProgressState.GIVEN_UP);
 
         assertThat(service.getGoalById("goal-leaf-2").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
         // current pointer must not change
@@ -1265,9 +1267,9 @@ class GoalPlannerServiceTest {
         service.addSubGoal("c1", "Child 1", true, "parent");
         service.addSubGoal("c2", "Child 2", false, "parent");
 
-        service.applyGoalProgress("c1", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("c1", GoalProgressState.GIVEN_UP);
 
-        boolean result = service.exhaustParentIfStuck("c1", 3);
+        boolean result = Progression.of(service).exhaustParentIfStuck("c1", 3);
 
         assertThat(result).isFalse();
         assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -1282,11 +1284,11 @@ class GoalPlannerServiceTest {
         service.addSubGoal("c2", "Child 2", false, "parent");
         service.addSubGoal("c3", "Child 3", false, "parent");
 
-        service.applyGoalProgress("c1", GoalProgressState.GIVEN_UP);
-        service.applyGoalProgress("c2", GoalProgressState.GIVEN_UP);
-        service.applyGoalProgress("c3", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("c1", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("c2", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("c3", GoalProgressState.GIVEN_UP);
 
-        boolean result = service.exhaustParentIfStuck("c3", 3);
+        boolean result = Progression.of(service).exhaustParentIfStuck("c3", 3);
 
         assertThat(result).isTrue();
         assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
@@ -1302,10 +1304,10 @@ class GoalPlannerServiceTest {
             service.addSubGoal("c" + i, "Child " + i, i == 1, "parent");
         }
         for (int i = 1; i <= 5; i++) {
-            service.applyGoalProgress("c" + i, GoalProgressState.GIVEN_UP);
+            Progression.of(service).applyGoalProgress("c" + i, GoalProgressState.GIVEN_UP);
         }
 
-        boolean result = service.exhaustParentIfStuck("c5", 3);
+        boolean result = Progression.of(service).exhaustParentIfStuck("c5", 3);
 
         assertThat(result).isFalse();
         assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -1321,10 +1323,10 @@ class GoalPlannerServiceTest {
             service.addSubGoal("c" + i, "Child " + i, i == 1, "parent");
         }
         for (int i = 1; i <= 6; i++) {
-            service.applyGoalProgress("c" + i, GoalProgressState.GIVEN_UP);
+            Progression.of(service).applyGoalProgress("c" + i, GoalProgressState.GIVEN_UP);
         }
 
-        boolean result = service.exhaustParentIfStuck("c6", 3);
+        boolean result = Progression.of(service).exhaustParentIfStuck("c6", 3);
 
         assertThat(result).isTrue();
         assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
@@ -1339,11 +1341,11 @@ class GoalPlannerServiceTest {
         service.addSubGoal("c2", "Child 2", false, "parent");
         service.addSubGoal("c3", "Child 3", false, "parent");
 
-        service.applyGoalProgress("c1", GoalProgressState.FULFILLED);
-        service.applyGoalProgress("c2", GoalProgressState.GIVEN_UP);
-        service.applyGoalProgress("c3", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("c1", GoalProgressState.FULFILLED);
+        Progression.of(service).applyGoalProgress("c2", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("c3", GoalProgressState.GIVEN_UP);
 
-        boolean result = service.exhaustParentIfStuck("c3", 2);
+        boolean result = Progression.of(service).exhaustParentIfStuck("c3", 2);
 
         assertThat(result).isFalse();
         assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -1356,11 +1358,11 @@ class GoalPlannerServiceTest {
         service.addSubGoal("c2", "Child 2", false, "root");
         service.addSubGoal("c3", "Child 3", false, "root");
 
-        service.applyGoalProgress("c1", GoalProgressState.GIVEN_UP);
-        service.applyGoalProgress("c2", GoalProgressState.GIVEN_UP);
-        service.applyGoalProgress("c3", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("c1", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("c2", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("c3", GoalProgressState.GIVEN_UP);
 
-        boolean result = service.exhaustParentIfStuck("c3", 3);
+        boolean result = Progression.of(service).exhaustParentIfStuck("c3", 3);
 
         assertThat(result).isFalse();
         assertThat(service.getGoalById("root").getStatus()).isNotEqualTo(GoalStatus.GIVEN_UP);
@@ -1376,11 +1378,11 @@ class GoalPlannerServiceTest {
         service.addSubGoal("c3", "Child 3", false, "parent");
         service.addSubGoal("c4", "Child 4", false, "parent");
 
-        service.applyGoalProgress("c1", GoalProgressState.GIVEN_UP);
-        service.applyGoalProgress("c2", GoalProgressState.GIVEN_UP);
-        service.applyGoalProgress("c3", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("c1", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("c2", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("c3", GoalProgressState.GIVEN_UP);
 
-        boolean result = service.exhaustParentIfStuck("c3", 3);
+        boolean result = Progression.of(service).exhaustParentIfStuck("c3", 3);
 
         assertThat(result).isTrue();
         assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
@@ -1502,7 +1504,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("replacement-1", "Replacement A", false, "given-up-parent");
         // currentSubGoalId is null (never set — simulates mid-cycle injection after pointer went null)
 
-        var result = service.settleCurrentSubGoal();
+        var result = Progression.of(service).settleCurrentSubGoal();
 
         assertThat(result).isNotNull();
         assertThat(result.getId()).isEqualTo("replacement-1");
@@ -1569,7 +1571,7 @@ class GoalPlannerServiceTest {
         // currentSubGoalId is null (both subgoals are terminal)
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
-        var result = service.settleCurrentSubGoal();
+        var result = Progression.of(service).settleCurrentSubGoal();
 
         assertThat(result).isNull();
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
@@ -1589,7 +1591,7 @@ class GoalPlannerServiceTest {
 
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
-        var result = service.settleCurrentSubGoal();
+        var result = Progression.of(service).settleCurrentSubGoal();
 
         assertThat(result).isNull();
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -1657,7 +1659,7 @@ class GoalPlannerServiceTest {
         CycleContextData ctx = CycleContextData.builder().evaluationFeedback("test").build();
         service.setCurrentCycleContext(ctx);
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
         assertThat(DerivedFacts.goalExhausted(service.getCurrentCycleContext())).isTrue();
@@ -1715,14 +1717,14 @@ class GoalPlannerServiceTest {
         for (int i = 1; i <= 7; i++) {
             service.addSubGoal("sw" + i, "Second wave subgoal " + i, false, "root");
             seedCriteriaPassed("sw" + i);
-            service.transitionGoal("sw" + i, GoalStatus.SUBSUMED, "covered by the first wave");
+            Progression.of(service).transitionGoal("sw" + i, GoalStatus.SUBSUMED, "covered by the first wave");
             assertThat(service.getGoalById("sw" + i).getStatus()).isEqualTo(GoalStatus.SUBSUMED);
         }
 
         CycleContextData ctx = CycleContextData.builder().evaluationFeedback("test").build();
         service.setCurrentCycleContext(ctx);
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
         assertThat(DerivedFacts.goalExhausted(service.getCurrentCycleContext())).isFalse();
@@ -1749,7 +1751,7 @@ class GoalPlannerServiceTest {
         seedCriteriaPassed("fw8");
         assertEquals("fw8", service.getCurrentSubGoal().getId());
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
         verify(mockCallback, never()).planInto(any(CycleContextData.class), anyString());
@@ -1775,7 +1777,7 @@ class GoalPlannerServiceTest {
         CycleContextData ctx = CycleContextData.builder().evaluationFeedback("test").build();
         service.setCurrentCycleContext(ctx);
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
         assertThat(DerivedFacts.goalExhausted(service.getCurrentCycleContext())).isTrue();
@@ -1802,7 +1804,7 @@ class GoalPlannerServiceTest {
                 .issueRequest(com.walpro.autobuilder.run.ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "test-stale-replan", com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.2)));
         service.setCurrentCycleContext(ctxWithReplan);
 
-        var result = service.settleCurrentSubGoal();
+        var result = Progression.of(service).settleCurrentSubGoal();
 
         assertThat(result).isNull();
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -1833,7 +1835,7 @@ class GoalPlannerServiceTest {
         // Regression guard: low ratio with no retrospective wired → GIVEN_UP as before.
         buildLowRatioTree();
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
         assertThat(DerivedFacts.goalExhausted(service.getCurrentCycleContext())).isTrue();
@@ -1868,7 +1870,7 @@ class GoalPlannerServiceTest {
 
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         // Must defer — r1 is still ACTIVE under a GIVEN_UP first-wave child
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -1887,15 +1889,15 @@ class GoalPlannerServiceTest {
         seedCriteriaPassed("g1", "g2", "g3");
         service.markGoalCompleted("g1");
         service.markGoalCompleted("g2");
-        service.transitionGoal("g3", GoalStatus.SUBSUMED, "covered by its siblings");
+        Progression.of(service).transitionGoal("g3", GoalStatus.SUBSUMED, "covered by its siblings");
         // Replacement under g3 — also subsumed
         service.addSubGoal("r1", "Replacement for child three", false, "g3");
         seedCriteriaPassed("r1");
-        service.transitionGoal("r1", GoalStatus.SUBSUMED, "covered by its siblings");
+        Progression.of(service).transitionGoal("r1", GoalStatus.SUBSUMED, "covered by its siblings");
 
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         // No active descendants → auto-complete fires. 2/3 = 0.67 > 0.5 → COMPLETED
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -2043,7 +2045,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("c1", "First child valid description", false, "parent");
         service.addSubGoal("c2", "Second child valid description", false, "parent");
         service.markGoalCompleted("c1");
-        service.transitionGoal("c2", GoalStatus.SUBSUMED, "covered by its sibling");
+        Progression.of(service).transitionGoal("c2", GoalStatus.SUBSUMED, "covered by its sibling");
 
         service.markGoalCompleted("parent");
 
@@ -2061,10 +2063,10 @@ class GoalPlannerServiceTest {
         seedCriteriaPassed("g1", "g2", "g3");
         service.markGoalCompleted("g1");
         service.markGoalCompleted("g2");
-        service.transitionGoal("g3", GoalStatus.SUBSUMED, "covered by its siblings");
+        Progression.of(service).transitionGoal("g3", GoalStatus.SUBSUMED, "covered by its siblings");
         service.setCurrentCycleContext(CycleContextData.builder().build());
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -2079,7 +2081,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("other", "Other current subgoal valid description", false, "root");
         service.setCurrentSubGoal("other"); // make 'parent' non-current
 
-        service.applyGoalProgress("parent", GoalProgressState.FULFILLED);
+        Progression.of(service).applyGoalProgress("parent", GoalProgressState.FULFILLED);
 
         assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.getGoalById("child").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -2133,12 +2135,12 @@ class GoalPlannerServiceTest {
         service.addSubGoal("r2", "Regular child two valid description", false, "parent");
         service.addSubGoal("r3", "Regular child three valid description", false, "parent");
         service.addSubGoal("a1", "Analysis child valid description", false, "parent", "analysis", null);
-        service.applyGoalProgress("r1", GoalProgressState.GIVEN_UP);
-        service.applyGoalProgress("r2", GoalProgressState.GIVEN_UP);
-        service.applyGoalProgress("r3", GoalProgressState.GIVEN_UP);
-        service.applyGoalProgress("a1", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("r1", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("r2", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("r3", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("a1", GoalProgressState.GIVEN_UP);
 
-        boolean result = service.exhaustParentIfStuck("a1", 3);
+        boolean result = Progression.of(service).exhaustParentIfStuck("a1", 3);
 
         assertThat(result).isTrue();
         assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
@@ -2153,11 +2155,11 @@ class GoalPlannerServiceTest {
         service.addSubGoal("r2", "Regular child two valid description", false, "parent");
         service.addSubGoal("a1", "Analysis child valid description", false, "parent", "analysis", null);
         service.addSubGoal("a2", "Analysis child two valid description", false, "parent", "analysis", null);
-        service.applyGoalProgress("a1", GoalProgressState.GIVEN_UP);
-        service.applyGoalProgress("a2", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("a1", GoalProgressState.GIVEN_UP);
+        Progression.of(service).applyGoalProgress("a2", GoalProgressState.GIVEN_UP);
         // r1 and r2 still ACTIVE
 
-        boolean result = service.exhaustParentIfStuck("a2", 3);
+        boolean result = Progression.of(service).exhaustParentIfStuck("a2", 3);
 
         assertThat(result).isFalse();
         assertThat(service.getGoalById("parent").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -2271,7 +2273,7 @@ class GoalPlannerServiceTest {
         service.markGoalCompleted("g2"); // criteria-less, COMPLETED → passes closure
 
         service.setCurrentCycleContext(CycleContextData.builder().build());
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
@@ -2286,7 +2288,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("h2", "Abandoned criteria-less subgoal", false, "root2");
         service.markGoalGivenUp("h2", "abandoned");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
     }
 
@@ -2304,7 +2306,7 @@ class GoalPlannerServiceTest {
         seedCriteriaPassed("r1");
 
         service.setCurrentCycleContext(CycleContextData.builder().build());
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         // r1 is still ACTIVE → closure must defer
         assertThat(service.getRootGoal().getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -2367,7 +2369,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("mid", "Intermediate parent", false, "gp");
         service.addSubGoal("leaf", "Merge-bearing leaf", false, "mid");
         service.incrementGoalMergeCount("leaf");
-        service.transitionGoal("gp", GoalStatus.GIVEN_UP, null); // cascade gives up mid; leaf protected and adopted
+        Progression.of(service).transitionGoal("gp", GoalStatus.GIVEN_UP, null); // cascade gives up mid; leaf protected and adopted
 
         GoalEntity leaf = service.goalEntity("leaf");
         assertThat(leaf.getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -2384,7 +2386,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("sub", "Sub", true, "root");
         service.setAcceptanceCriteria("sub", List.of("c1", "c2", "c3"));
 
-        service.transitionGoal("sub", GoalStatus.COMPLETED, "rationale");
+        Progression.of(service).transitionGoal("sub", GoalStatus.COMPLETED, "rationale");
 
         GoalEntity sub = service.goalEntity("sub");
         assertThat(sub.getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -2400,7 +2402,7 @@ class GoalPlannerServiceTest {
         // Pre-set partial criteria status to verify FAILED does NOT clobber it.
         service.saveCriteriaPassStatus("sub", java.util.Map.of(1, true, 2, false));
 
-        service.transitionGoal("sub", GoalStatus.GIVEN_UP, "exhausted");
+        Progression.of(service).transitionGoal("sub", GoalStatus.GIVEN_UP, "exhausted");
 
         GoalEntity sub = service.goalEntity("sub");
         assertThat(sub.getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
@@ -2415,7 +2417,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("child", "Child of sub", false, "sub");
         service.setAcceptanceCriteria("sub", List.of("c1"));
 
-        service.transitionGoal("sub", GoalStatus.SUBSUMED, "replaced");
+        Progression.of(service).transitionGoal("sub", GoalStatus.SUBSUMED, "replaced");
 
         GoalEntity sub = service.goalEntity("sub");
         assertThat(sub.getStatus()).isEqualTo(GoalStatus.SUBSUMED);
@@ -2431,7 +2433,7 @@ class GoalPlannerServiceTest {
         service.resetInitialGoal("root", "Goal");
         service.addSubGoal("sub", "Sub", true, "root");
 
-        service.transitionGoal("sub", GoalStatus.SUBSUMED, "build cleared");
+        Progression.of(service).transitionGoal("sub", GoalStatus.SUBSUMED, "build cleared");
 
         GoalEntity sub = service.goalEntity("sub");
         assertThat(sub.getStatus()).isEqualTo(GoalStatus.SUBSUMED);
@@ -2444,9 +2446,9 @@ class GoalPlannerServiceTest {
         service.addSubGoal("replaced", "Sub replaced by replanning", true, "root");
         service.addSubGoal("covered", "Sub passively covered", true, "root");
 
-        service.transitionGoal("replaced", GoalStatus.SUBSUMED, "superseded by replanning",
+        Progression.of(service).transitionGoal("replaced", GoalStatus.SUBSUMED, "superseded by replanning",
                 SubsumptionReason.REPLACED);
-        service.transitionGoal("covered", GoalStatus.SUBSUMED, "build cleared",
+        Progression.of(service).transitionGoal("covered", GoalStatus.SUBSUMED, "build cleared",
                 SubsumptionReason.COVERED);
 
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.goalEntity("replaced")))
@@ -2460,7 +2462,7 @@ class GoalPlannerServiceTest {
         service.resetInitialGoal("root", "Goal");
         service.addSubGoal("sub", "Sub", true, "root");
 
-        service.transitionGoal("sub", GoalStatus.SUBSUMED, "no structured reason");
+        Progression.of(service).transitionGoal("sub", GoalStatus.SUBSUMED, "no structured reason");
 
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(service.getGoalById("sub")))
                 .doesNotContainKey(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.SUBSUMPTION_REASON);
@@ -2531,7 +2533,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("leaf-b", "Leaf B", false, "parent");
         service.setCurrentSubGoal("parent");
 
-        boolean promoted = service.promoteCurrentSubGoal();
+        boolean promoted = Progression.of(service).promoteCurrentSubGoal();
 
         // We DID move (T1-DD re-pointed), so the promote call returns true.
         assertThat(promoted).isTrue();
@@ -2581,7 +2583,7 @@ class GoalPlannerServiceTest {
         service.addSubGoal("post-loans", "POST /loans creates a loan", true, "root");
         service.setAcceptanceCriteria("post-loans", List.of("c1", "c2", "c3", "c4"));
 
-        service.transitionGoal("post-loans", GoalStatus.COMPLETED,
+        Progression.of(service).transitionGoal("post-loans", GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
 
         GoalEntity g = service.goalEntity("post-loans");

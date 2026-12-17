@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
@@ -159,7 +161,7 @@ class ClaimRefutationAttributionTest {
         service.setClosureClaimVerifier((goalId, criteria, specText) ->
                 Optional.of(new ClaimRefutation("the running application answered 201", List.of(REFUTED))));
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         // T4-CU's field DoD in unit form: the refutation becomes work that names what to repair.
         List<GoalEntity> injected = service.allGoalEntities().stream()
@@ -186,7 +188,7 @@ class ClaimRefutationAttributionTest {
         service.setClosureClaimVerifier((goalId, criteria, specText) ->
                 Optional.of(new ClaimRefutation("the running application answered 201", List.of(REFUTED))));
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         ArgumentCaptor<List<String>> criteria = ArgumentCaptor.forClass(List.class);
         verify(logger).closureRefused(any(), eq("T4-CU"), eq("A"),
@@ -204,7 +206,7 @@ class ClaimRefutationAttributionTest {
         service.setClosureClaimVerifier((goalId, criteria, specText) ->
                 Optional.of(new ClaimRefutation("answered 201", List.of(REFUTED))));
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
     }
@@ -221,7 +223,7 @@ class ClaimRefutationAttributionTest {
                         "exited 1 but never said \"no such file: /tmp/boot-gate-fixture"
                                 + System.nanoTime() + "\"", List.of(REFUTED))));
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         GoalEntity item = service.allGoalEntities().stream()
                 .filter(g -> g.getDescription() != null && g.getDescription().startsWith("[BUILD_FIX]"))
@@ -247,12 +249,12 @@ class ClaimRefutationAttributionTest {
                         "answered 201 at /tmp/boot-gate-fixture" + System.nanoTime(),
                         List.of(REFUTED))));
 
-        service.promoteCurrentSubGoal();      // refuses S, injects the repair item
+        Progression.of(service).promoteCurrentSubGoal();      // refuses S, injects the repair item
         long afterFirst = service.getAllGoals().stream()
                 .filter(g -> g.getDescription() != null && g.getDescription().startsWith("[BUILD_FIX]"))
                 .count();
-        service.promoteCurrentSubGoal();      // now the repair item itself is refused
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();      // now the repair item itself is refused
+        Progression.of(service).promoteCurrentSubGoal();
 
         assertThat(afterFirst).isEqualTo(1);
         assertThat(service.getAllGoals().stream()
@@ -269,7 +271,7 @@ class ClaimRefutationAttributionTest {
         service.setClosureClaimVerifier((goalId, criteria, specText) ->
                 Optional.of(ClaimRefutation.unattributed("the application exits at startup (exit 1)")));
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         assertThat(service.getAllGoals().stream()
                 .filter(g -> g.getDescription() != null && g.getDescription().startsWith("[BUILD_FIX]")))

@@ -49,6 +49,7 @@ class PlannerAgentGoalReactivationTest {
 
     @Mock private PlannerHost plannerHost;
     @Mock private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
     @Mock private GoalSimilarityService similarityService;
     @Mock private SymbolGroundingService groundingService;
     @Mock private AbandonedGoalQueryService abandonedGoalQueryService;
@@ -61,7 +62,7 @@ class PlannerAgentGoalReactivationTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
-        agent = new PlannerAgent(plannerHost, goalPlannerService,
+        agent = new PlannerAgent(plannerHost, goalPlannerService, goalProgression,
                 new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService,
                         org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalKindClassifier.class)),
                 groundingService, abandonedGoalQueryService);

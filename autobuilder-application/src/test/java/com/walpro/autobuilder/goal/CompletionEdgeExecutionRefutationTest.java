@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -112,7 +114,7 @@ class CompletionEdgeExecutionRefutationTest {
                         + "where the specification states \"b,c\"", criteria));
 
         GoalPlannerService service = serviceWith(verifier, refuting);
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus())
                 .as("an executed contradiction must not complete the root")
@@ -131,7 +133,7 @@ class CompletionEdgeExecutionRefutationTest {
                         criteria));
 
         GoalPlannerService service = serviceWith(verifier, refuting);
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         GoalEntity item = service.allGoalEntities().stream()
                 .filter(g -> g.getStatus() == GoalStatus.ACTIVE && g.getDescription() != null
@@ -162,7 +164,7 @@ class CompletionEdgeExecutionRefutationTest {
         ClosureClaimVerifier abstaining = (goalId, criteria, specText) -> Optional.empty();
 
         GoalPlannerService service = serviceWith(verifier, abstaining);
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         verify(verifier).verifyCompletion(any(), any(), any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -184,7 +186,7 @@ class CompletionEdgeExecutionRefutationTest {
 
         GoalPlannerService service = serviceWith(verifier, abstaining);
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(service.goalEntity("D"), "acceptanceCriteria", null);
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         verify(verifier).verifyCompletion(any(), any(), any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -203,15 +205,15 @@ class CompletionEdgeExecutionRefutationTest {
         ClosureClaimVerifier abstaining = (goalId, criteria, specText) -> Optional.empty();
 
         GoalPlannerService service = serviceWith(verifier, abstaining);
-        service.autoCompleteRootIfSatisfied();
-        service.autoCompleteRootIfSatisfied();
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         verify(verifier, org.mockito.Mockito.times(1)).verifyCompletion(any(), any(), any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
 
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(service.goalEntity("D"), "acceptanceCriteria", List.of("The reader class exists", "It reads"));
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         verify(verifier, org.mockito.Mockito.times(2)).verifyCompletion(any(), any(), any());
     }

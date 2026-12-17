@@ -2,7 +2,7 @@ package com.walpro.autobuilder.analysis.pattern;
 
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalProgression;
 import com.walpro.autobuilder.run.goal.GoalProgressApplicationResult;
 import com.walpro.autobuilder.graph.agent.AgentGraphService;
 import com.walpro.autobuilder.graph.scope.ScopeActionSnapshot;
@@ -28,7 +28,7 @@ class ScopeThrashSignalAnalyzerTest {
     private AgentGraphService agentGraphService;
 
     @Mock
-    private GoalPlannerService goalPlannerService;
+    private GoalProgression goalProgression;
 
     private ScopeThrashSignalAnalyzer analyzer;
 
@@ -59,7 +59,7 @@ class ScopeThrashSignalAnalyzerTest {
 
         assertThat(out.hasOpenRequest(BasicSignals.SUBGOAL_EXHAUSTED)).isTrue();
         assertThat(out.currentSubGoalId()).isEqualTo("sub-1");
-        verify(goalPlannerService, never()).applyGoalProgress(anyString(), any(), anyString());
+        verify(goalProgression, never()).applyGoalProgress(anyString(), any(), anyString());
     }
 
     @Test
@@ -73,7 +73,7 @@ class ScopeThrashSignalAnalyzerTest {
 
         assertThat(shortStreak.hasOpenRequest(BasicSignals.SUBGOAL_EXHAUSTED)).isFalse();
         assertThat(brokenStreak.hasOpenRequest(BasicSignals.SUBGOAL_EXHAUSTED)).isFalse();
-        verify(goalPlannerService, never()).applyGoalProgress(anyString(), any(), anyString());
+        verify(goalProgression, never()).applyGoalProgress(anyString(), any(), anyString());
     }
 
     @Test

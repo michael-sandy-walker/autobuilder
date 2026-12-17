@@ -27,7 +27,7 @@ class RootConvergenceTrackerGrindingTest {
 
     @BeforeEach
     void setUp() {
-        tracker = new RootConvergenceTracker(mock(GoalPlannerService.class));
+        tracker = new RootConvergenceTracker(mock(GoalPlannerService.class), com.walpro.autobuilder.testsupport.Progression.of(mock(GoalPlannerService.class)));
         ReflectionTestUtils.setField(tracker, "cycleLimit", 20);
         ReflectionTestUtils.setField(tracker, "midRunWindowFactor", 1.5);
     }

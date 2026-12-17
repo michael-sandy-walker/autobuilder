@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
@@ -81,7 +83,7 @@ class GoalPlannerServiceStatusEventTest {
         service.addSubGoal("sub-1", "Implement the Book resource", true, "root");
         service.setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
 
-        service.transitionGoal("sub-1", GoalStatus.COMPLETED, "verified against code");
+        Progression.of(service).transitionGoal("sub-1", GoalStatus.COMPLETED, "verified against code");
 
         verify(behaviourLogger, times(1)).goalStatusChanged(
                 eq("cycle-t5i"), eq("sub-1"), eq("ACTIVE"), eq("COMPLETED"), any());
@@ -100,7 +102,7 @@ class GoalPlannerServiceStatusEventTest {
         service.setAcceptanceCriteria("sub-1", List.of("done"));
         service.saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true));
 
-        service.transitionGoal("sub-1", GoalStatus.GIVEN_UP, "retry budget exhausted");
+        Progression.of(service).transitionGoal("sub-1", GoalStatus.GIVEN_UP, "retry budget exhausted");
 
         verify(behaviourLogger, times(1)).goalStatusChanged(
                 eq("cycle-t5i"), eq("sub-1"), eq("ACTIVE"), eq("GIVEN_UP"), any());
@@ -115,7 +117,7 @@ class GoalPlannerServiceStatusEventTest {
         service.addSubGoal("sub-2", "Implement the Member resource", false, "root");
         service.setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         verify(behaviourLogger, times(1)).subgoalPromoted(eq("cycle-t5i"), eq("sub-1"), eq("sub-2"));
     }
@@ -129,7 +131,7 @@ class GoalPlannerServiceStatusEventTest {
         service.setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
         service.saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true));
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         verify(behaviourLogger, times(1)).subgoalPromoted(eq("cycle-t5i"), eq("sub-1"), isNull());
     }
@@ -144,7 +146,7 @@ class GoalPlannerServiceStatusEventTest {
         service.addSubGoal("sub-2", "Implement the Member resource", false, "root");
         service.setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
 
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
         service.reactivateGoal("sub-1");
 
         verify(behaviourLogger, times(1)).goalStatusChanged(

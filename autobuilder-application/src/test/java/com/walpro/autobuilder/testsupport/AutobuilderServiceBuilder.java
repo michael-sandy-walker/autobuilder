@@ -9,7 +9,8 @@ import java.util.Map;
 
 /**
  * Builds an {@link AutobuilderService} from the collaborators a test names; every other one is an inert Mockito mock
- * (every collaborator is required, as in the application) -- the tuning store a real one with nothing set. The service's constructor takes each collaborator once and
+ * (every collaborator is required, as in the application) -- the tuning store a real one with nothing set, and the goal
+ * progression the one over the test's planner when that planner is real. The service's constructor takes each collaborator once and
  * each of a different type, so a collaborator is matched to its parameter by type -- a test never counts positions.
  *
  * <pre>{@code
@@ -55,6 +56,14 @@ public final class AutobuilderServiceBuilder {
         Class<?>[] types = constructor.getParameterTypes();
         Object[] arguments = new Object[types.length];
         Map<Class<?>, Object> unused = new HashMap<>(given);
+        // A real (or spied) planner gets the goal progression over it, as in the application; a mocked one a mock.
+        Object planner = given.get(com.walpro.autobuilder.goal.GoalPlannerService.class);
+        var details = planner == null ? null : org.mockito.Mockito.mockingDetails(planner);
+        if (planner != null && !given.containsKey(com.walpro.autobuilder.goal.GoalProgression.class)
+                && (!details.isMock() || details.isSpy())) {
+            given.put(com.walpro.autobuilder.goal.GoalProgression.class,
+                    Progression.of((com.walpro.autobuilder.goal.GoalPlannerService) planner));
+        }
         for (int i = 0; i < types.length; i++) {
             arguments[i] = given.containsKey(types[i]) ? given.get(types[i]) : standIn(types[i]);
             unused.remove(types[i]);

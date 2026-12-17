@@ -74,6 +74,7 @@ public class GoalConsolidationService implements CheckpointableState {
     private final GoalPlannerService goalPlannerService;
     private final GoalAdoptionService goalAdoptionService;
     private final GoalSimilarityService goalSimilarityService;
+    private final GoalProgression goalProgression;
 
     @Setter
     @Autowired(required = false)
@@ -341,7 +342,7 @@ public class GoalConsolidationService implements CheckpointableState {
                       String kind) {
         int criteriaCarried = carryCriteria(subsumedGoal, keptGoal);
         carryMergeCount(subsumedGoal, keptGoal);
-        goalPlannerService.transitionGoal(
+        goalProgression.transitionGoal(
                 subsumedGoal.getId(),
                 GoalStatus.SUBSUMED,
                 "consolidated: same work as " + keptGoal.getId() + " (reviewer confidence " + confidence + ")",

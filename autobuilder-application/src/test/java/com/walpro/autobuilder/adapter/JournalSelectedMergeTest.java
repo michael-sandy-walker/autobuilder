@@ -229,7 +229,7 @@ class JournalSelectedMergeTest {
         when(errors.classify(anyString())).thenAnswer(call -> BuildErrorClassifier.classify(call.getArgument(0)));
         var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
                 mock(MergeActionRegistrar.class), goals, build,
-                new BlockerSubgoalInjector(goals, errors, files, classifier), rollback,
+                new BlockerSubgoalInjector(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
         ReflectionTestUtils.setField(agent, "kernelMergeObserver", merges);
         ReflectionTestUtils.setField(agent, "kernelPublisher", new KernelArtifactPublisher(kernel, files, classifier, contributors));

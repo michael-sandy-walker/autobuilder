@@ -259,7 +259,7 @@ class MergeAgentDeletionMergePathTest {
             var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
             var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
                     mock(MergeActionRegistrar.class), goals, build,
-                    new BlockerSubgoalInjector(goals, errors, files, classifier), rollback,
+                    new BlockerSubgoalInjector(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                     probe, errors, fragmentation, classifier);
             journal.wire(agent);
 
@@ -295,7 +295,7 @@ class MergeAgentDeletionMergePathTest {
         var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
         var registrar = mock(MergeActionRegistrar.class);
         var agent = new MergeAgent(files, collector, processor, tracker, registrar, goals, build,
-                new BlockerSubgoalInjector(goals, errors, files, classifier), rollback,
+                new BlockerSubgoalInjector(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
         journal.wire(agent);
 
@@ -442,7 +442,7 @@ class MergeAgentDeletionMergePathTest {
         var errors = mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
         var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
                 mock(MergeActionRegistrar.class), goals, build,
-                new BlockerSubgoalInjector(goals, errors, files, classifier), rollback,
+                new BlockerSubgoalInjector(goals, com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
         journal.wire(agent);
         var context = CycleContextData.builder().cycleName("cycle-publish").outputPath("output").currentSubGoalId("goal-1").build();

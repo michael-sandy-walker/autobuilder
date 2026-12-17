@@ -161,7 +161,7 @@ class MergeAgentRegistrationRepairMergePathTest {
         });
 
         BlockerSubgoalInjector injector = new BlockerSubgoalInjector(
-                goalPlannerService, classifierAgent, fileService,
+                goalPlannerService, com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), classifierAgent, fileService,
                 com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
 
         var rollback = new MergeRollbackService();

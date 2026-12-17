@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.scenario;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -82,7 +84,7 @@ class CriteriaWorkItemDissolvedByCompileReplayTest {
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
 
         goalPlanner = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
-        injector = new BlockerSubgoalInjector(goalPlanner, buildErrorClassifierAgent, fileService,
+        injector = new BlockerSubgoalInjector(goalPlanner, com.walpro.autobuilder.testsupport.Progression.of(goalPlanner), buildErrorClassifierAgent, fileService,
                 TestBuildToolRegistry.classifier());
 
         GoalEntity root = new GoalEntity(ROOT,
@@ -131,7 +133,7 @@ class CriteriaWorkItemDissolvedByCompileReplayTest {
     void theRootStaysOpenWhileTheCriteriaWorkItemIsOutstanding() {
         injector.clearActiveBuildFixSubgoals();
 
-        goalPlanner.autoCompleteRootIfSatisfied();
+        Progression.of(goalPlanner).autoCompleteRootIfSatisfied();
 
         assertThat(goalPlanner.getGoalById(ROOT).getStatus())
                 .as("closing here is the 17/19 false completion the run produced")

@@ -29,6 +29,7 @@ class BlockerSubgoalInjectorTest {
 
     @Mock
     private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
 
     @Mock(strictness = Mock.Strictness.LENIENT)
     private BuildErrorClassifierAgent buildErrorClassifierAgent;
@@ -49,7 +50,7 @@ class BlockerSubgoalInjectorTest {
         // (which describe creation scenarios) keep firing the injection path. Tests exercising the
         // phantom-diagnostic skip branch override exists/readString explicitly.
         when(fileService.exists(anyString())).thenReturn(false);
-        injector = new BlockerSubgoalInjector(goalPlannerService, buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
+        injector = new BlockerSubgoalInjector(goalPlannerService, goalProgression, buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
     }
 
     // ── injectBuildFixSubgoalIfAbsent ──
@@ -325,7 +326,7 @@ class BlockerSubgoalInjectorTest {
         // Build cleared → BUILD_FIX purpose is met without this goal shipping its own work,
         // so the status flips to SUBSUMED via transitionGoal (with the COVERED reason) rather
         // than GIVEN_UP, which T2-DR's closure rule treats as a legitimate pass-through.
-        verify(goalPlannerService).transitionGoal(eq("goal-123"),
+        verify(goalProgression).transitionGoal(eq("goal-123"),
                 eq(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED), anyString(),
                 eq(com.walpro.autobuilder.goal.SubsumptionReason.COVERED));
     }
@@ -339,7 +340,7 @@ class BlockerSubgoalInjectorTest {
 
         injector.clearActiveBuildFixSubgoals();
 
-        verify(goalPlannerService).transitionGoal(eq("goal-remaining"),
+        verify(goalProgression).transitionGoal(eq("goal-remaining"),
                 eq(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED), anyString(),
                 eq(com.walpro.autobuilder.goal.SubsumptionReason.COVERED));
     }
@@ -361,7 +362,7 @@ class BlockerSubgoalInjectorTest {
 
         injector.clearActiveBuildFixSubgoals();
 
-        verify(goalPlannerService, never()).transitionGoal(anyString(),
+        verify(goalProgression, never()).transitionGoal(anyString(),
                 eq(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED), anyString(), any());
     }
 
@@ -377,7 +378,7 @@ class BlockerSubgoalInjectorTest {
 
         injector.clearActiveBuildFixSubgoals();
 
-        verify(goalPlannerService, never()).transitionGoal(anyString(),
+        verify(goalProgression, never()).transitionGoal(anyString(),
                 eq(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED), anyString(), any());
     }
 
@@ -388,7 +389,7 @@ class BlockerSubgoalInjectorTest {
 
         injector.clearActiveBuildFixSubgoals();
 
-        verify(goalPlannerService, never()).transitionGoal(anyString(),
+        verify(goalProgression, never()).transitionGoal(anyString(),
                 eq(com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED), anyString(), any());
     }
 
@@ -575,7 +576,7 @@ class BlockerSubgoalInjectorTest {
         injected.setStatus(GoalStatus.ACTIVE);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(injected);
         injector.clearActiveBuildFixSubgoals();
-        verify(goalPlannerService, never()).transitionGoal(any(), eq(GoalStatus.SUBSUMED), any(), any());
+        verify(goalProgression, never()).transitionGoal(any(), eq(GoalStatus.SUBSUMED), any(), any());
     }
 
     /**
@@ -628,7 +629,7 @@ class BlockerSubgoalInjectorTest {
     }
 
     private void expectSubsumed(String id) {
-        verify(goalPlannerService).transitionGoal(eq(id), eq(GoalStatus.SUBSUMED), anyString(),
+        verify(goalProgression).transitionGoal(eq(id), eq(GoalStatus.SUBSUMED), anyString(),
                 eq(com.walpro.autobuilder.goal.SubsumptionReason.COVERED));
     }
 
@@ -659,7 +660,7 @@ class BlockerSubgoalInjectorTest {
         injector.clearBootBuildFixSubgoals(
                 com.walpro.autobuilder.build.BootGate.BootObservation.abstained());
 
-        verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
+        verify(goalProgression, never()).transitionGoal(anyString(), any(), anyString(), any());
     }
 
     @Test
@@ -673,7 +674,7 @@ class BlockerSubgoalInjectorTest {
                         java.util.Optional.of(new com.walpro.autobuilder.run.goal.ClaimRefutation(
                                 "the application exits at startup (exit 1)", List.of()))));
 
-        verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
+        verify(goalProgression, never()).transitionGoal(anyString(), any(), anyString(), any());
     }
 
     /**
@@ -707,7 +708,7 @@ class BlockerSubgoalInjectorTest {
                         java.util.Optional.of(com.walpro.autobuilder.run.goal.ClaimRefutation.unattributed(
                                 "the application runs, but spec-named endpoint(s) fail at runtime: GET /books -> 500"))));
 
-        verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
+        verify(goalProgression, never()).transitionGoal(anyString(), any(), anyString(), any());
     }
 
     @Test
@@ -738,7 +739,7 @@ class BlockerSubgoalInjectorTest {
 
         injector.clearBootBuildFixSubgoals(cleanRun("GET /books returns HTTP 200"));
 
-        verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
+        verify(goalProgression, never()).transitionGoal(anyString(), any(), anyString(), any());
     }
 
     @Test
@@ -763,7 +764,7 @@ class BlockerSubgoalInjectorTest {
         injector.clearEntryPointBuildFixSubgoals(Map.of(
                 "src/main/java/com/example/Book.java", "package com.example; public class Book {}"));
 
-        verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
+        verify(goalProgression, never()).transitionGoal(anyString(), any(), anyString(), any());
     }
 
     /**
@@ -782,7 +783,7 @@ class BlockerSubgoalInjectorTest {
 
         injector.clearBootBuildFixSubgoals(cleanRun());
 
-        verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
+        verify(goalProgression, never()).transitionGoal(anyString(), any(), anyString(), any());
     }
 
     @Test
@@ -794,7 +795,7 @@ class BlockerSubgoalInjectorTest {
 
         injector.clearBootBuildFixSubgoals(cleanRun());
 
-        verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
+        verify(goalProgression, never()).transitionGoal(anyString(), any(), anyString(), any());
     }
 
     private static GoalEntity activeBuildFixGoal() {
@@ -914,7 +915,7 @@ class BlockerSubgoalInjectorTest {
         injected.setStatus(GoalStatus.ACTIVE);
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(injected);
         injector.clearActiveBuildFixSubgoals();
-        verify(goalPlannerService, never()).transitionGoal(any(), eq(GoalStatus.SUBSUMED), any(), any());
+        verify(goalProgression, never()).transitionGoal(any(), eq(GoalStatus.SUBSUMED), any(), any());
     }
 
     @Test
@@ -1001,7 +1002,7 @@ class BlockerSubgoalInjectorTest {
 
         assertThat(injector.clearArchiveEntryPointSubgoals(() -> false)).isZero();
 
-        verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
+        verify(goalProgression, never()).transitionGoal(anyString(), any(), anyString(), any());
     }
 
     /** The evidence reads the source tree; a cycle with no such item must not pay for it. */
@@ -1016,7 +1017,7 @@ class BlockerSubgoalInjectorTest {
 
         assertThat(retired).isZero();
         assertThat(asked.get()).isZero();
-        verify(goalPlannerService, never()).transitionGoal(anyString(), any(), anyString(), any());
+        verify(goalProgression, never()).transitionGoal(anyString(), any(), anyString(), any());
     }
 
     /** The planner stores a new work item's stamps and work item; here they land on the goal the test reads back. */

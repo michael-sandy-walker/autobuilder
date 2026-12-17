@@ -41,22 +41,24 @@ public class ReverseEngineeringConfirmation {
     static final String TEST_PREFIX = "Earned";
 
     private final GoalPlannerService goals;
+    private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final CriterionExercises exercises;
     private final LibraryStyleAdapter library;
     private final com.walpro.autobuilder.build.ClaimTests claimTests;
     private final Path base;
 
-    public ReverseEngineeringConfirmation(GoalPlannerService goals, CriterionExercises exercises, LibraryStyleAdapter library,
+    public ReverseEngineeringConfirmation(GoalPlannerService goals, com.walpro.autobuilder.goal.GoalProgression goalProgression, CriterionExercises exercises, LibraryStyleAdapter library,
                                           @Value("${file.base-path}") String fileBasePath) {
-        this(goals, exercises, library, new com.walpro.autobuilder.build.ClaimTests(fileBasePath), fileBasePath);
+        this(goals, goalProgression, exercises, library, new com.walpro.autobuilder.build.ClaimTests(fileBasePath), fileBasePath);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
-    public ReverseEngineeringConfirmation(GoalPlannerService goals, CriterionExercises exercises, LibraryStyleAdapter library,
+    public ReverseEngineeringConfirmation(GoalPlannerService goals, com.walpro.autobuilder.goal.GoalProgression goalProgression, CriterionExercises exercises, LibraryStyleAdapter library,
                                           com.walpro.autobuilder.build.ClaimTests claimTests,
                                           @Value("${file.base-path}") String fileBasePath) {
         this.claimTests = claimTests;
         this.goals = goals;
+        this.goalProgression = goalProgression;
         this.exercises = exercises;
         this.library = library;
         this.base = Path.of(fileBasePath);
@@ -166,7 +168,7 @@ public class ReverseEngineeringConfirmation {
             String description = f.name() + " -- " + (featureLines.isEmpty() ? String.join(", ", f.entryPoints())
                     : String.join("; ", featureLines));
             String id = "goal-" + UUID.randomUUID();
-            goals.addEarnedGoal(id, description, root, claims.stream().map(textOf::get).toList(),
+            goalProgression.addEarnedGoal(id, description, root, claims.stream().map(textOf::get).toList(),
                     "reverse-engineered: " + claims.size() + " criteria held on the tree as it was imported and stopped "
                             + "holding with " + f.name() + "'s ways in taken out");
             earned.add(id);
@@ -179,7 +181,7 @@ public class ReverseEngineeringConfirmation {
             List<Claim> shown = shownByLine.remove(l.text());
             if (shown != null) {
                 // The operator's line, already true of the code: earned like a feature, not planned as work.
-                goals.addEarnedGoal(id, l.text(), root, shown.stream().map(textOf::get).toList(),
+                goalProgression.addEarnedGoal(id, l.text(), root, shown.stream().map(textOf::get).toList(),
                         "stated by the operator and found to hold already: " + shown.size() + " criteria held on the tree "
                                 + "as it was imported and stopped holding with their way in taken out");
                 earned.add(id);
@@ -267,7 +269,7 @@ public class ReverseEngineeringConfirmation {
         for (ReverseEngineeringService.StatedLine c : checked) {
             if (c.holds()) {
                 String id = "goal-" + UUID.randomUUID();
-                goals.addEarnedGoal(id, c.line(), root.getId(), c.claims().stream().map(textOf::get).toList(),
+                goalProgression.addEarnedGoal(id, c.line(), root.getId(), c.claims().stream().map(textOf::get).toList(),
                         "stated later and found to hold already: " + c.claims().size() + " criteria held on the project's "
                                 + "code as it was and stopped holding with their way in taken out");
                 goals.updatePlanning(id, planning -> planning.withInputId(inputId));

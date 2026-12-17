@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -94,7 +96,7 @@ class CompletionEdgeFaultInjectionTest {
                         List.of(c.criterion())));
 
         GoalPlannerService service = serviceWith(verifier, hollow, GoalStatus.SUBSUMED, List.of(c.criterion()));
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         // Mechanism: completion refused, the unconfirmed criterion injected as a work item.
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -151,7 +153,7 @@ class CompletionEdgeFaultInjectionTest {
                 .thenReturn((long) GoalSimilarityService.GIVEN_UP_RETRY_LIMIT);
         ReflectionTestUtils.setField(service, "goalSimilarityService", similarity);
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus())
                 .as("a requirement that is unmet AND unrepairable must not be reported as fulfilled")
@@ -171,7 +173,7 @@ class CompletionEdgeFaultInjectionTest {
                 .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
 
         GoalPlannerService service = serviceWith(verifier, real, GoalStatus.SUBSUMED, List.of(c.criterion()));
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
         verify(verifier).verifyCompletion(eq("root"), any(), eq(real));

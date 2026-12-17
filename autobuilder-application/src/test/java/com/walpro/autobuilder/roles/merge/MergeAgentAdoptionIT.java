@@ -57,7 +57,7 @@ class MergeAgentAdoptionIT {
                 mock(BuildExecutor.class);
         com.walpro.autobuilder.build.BuildErrorClassifierAgent classifierAgent =
                 mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
-        BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, classifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
+        BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), classifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
         when(buildExecutor.isEnabled()).thenReturn(true);
         when(buildExecutor.executeIn(anyString(), anyString(), isNull()))
                 .thenAnswer(call -> new com.walpro.autobuilder.run.build.BuildOutcome(

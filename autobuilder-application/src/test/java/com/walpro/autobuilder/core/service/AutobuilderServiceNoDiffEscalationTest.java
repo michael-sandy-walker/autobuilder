@@ -33,6 +33,7 @@ class AutobuilderServiceNoDiffEscalationTest {
 
     private AutobuilderService service;
     private BlockerSubgoalInjector injector;
+    private com.walpro.autobuilder.goal.GoalProgression progression;
 
     private static final List<String> CRITERIA = List.of(
             "the first stated behaviour is observable",
@@ -41,6 +42,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @BeforeEach
     void setUp() {
         injector = mock(BlockerSubgoalInjector.class);
+        progression = mock(com.walpro.autobuilder.goal.GoalProgression.class);
         when(injector.injectNoDiffDisagreementRedirection(any(), anyInt(), any()))
                 .thenReturn(BlockerSubgoalInjector.StructuralDefectEscalation.injected("goal-new"));
         service = AutobuilderServiceBuilder.service().with(BlockerSubgoalInjector.class, injector).build();
@@ -178,6 +180,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     private AutobuilderServiceBuilder withPlanner(GoalPlannerService planner) {
         return AutobuilderServiceBuilder.service()
                 .with(GoalPlannerService.class, planner)
+                .with(com.walpro.autobuilder.goal.GoalProgression.class, progression)
                 .with(BlockerSubgoalInjector.class, injector);
     }
 
@@ -206,7 +209,7 @@ class AutobuilderServiceNoDiffEscalationTest {
         verify(injector).injectNoDiffDisagreementRedirection(
                 eq(List.of("the second stated behaviour is observable")), eq(3), any());
         // The refusal must not promote: that is the contradiction being preserved, not resolved.
-        verify(planner, never()).transitionGoal(any(), any(), anyString());
+        verify(progression, never()).transitionGoal(any(), any(), anyString());
         assertThat(after.noDiffRefusalStreak()).isZero();
     }
 
@@ -243,7 +246,7 @@ class AutobuilderServiceNoDiffEscalationTest {
 
         CycleContextData after = s.promoteOnNoDiffOrRefuse(agreed);
 
-        verify(planner).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), anyString());
+        verify(progression).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), anyString());
         verify(injector, never()).injectNoDiffDisagreementRedirection(any(), anyInt(), any());
         assertThat(after.noDiffRefusalStreak()).as("a promotion clears the disagreement").isZero();
     }
@@ -296,7 +299,7 @@ class AutobuilderServiceNoDiffEscalationTest {
         GoalPlannerService planner = mock(GoalPlannerService.class);
         CycleContextData after = abstaining(planner, UNCHANGED).promoteOnNoDiffOrRefuse(noDiffNothingBanked(0));
 
-        verify(planner, never()).transitionGoal(any(), any(), anyString());
+        verify(progression, never()).transitionGoal(any(), any(), anyString());
         assertThat(after.noDiffRefusalStreak()).isEqualTo(1);
     }
 
@@ -314,7 +317,7 @@ class AutobuilderServiceNoDiffEscalationTest {
         GoalPlannerService planner = mock(GoalPlannerService.class);
         abstaining(planner, java.util.Optional.empty()).promoteOnNoDiffOrRefuse(noDiffNothingBanked(0));
 
-        verify(planner).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), anyString());
+        verify(progression).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), anyString());
     }
 
     @Test
@@ -324,7 +327,7 @@ class AutobuilderServiceNoDiffEscalationTest {
         abstaining(planner, java.util.Optional.of(new com.walpro.autobuilder.structure.AdoptionManifest.Changes(
                 List.of("src/main/java/a/A.java"), List.of(), List.of()))).promoteOnNoDiffOrRefuse(noDiffNothingBanked(0));
 
-        verify(planner).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), anyString());
+        verify(progression).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), anyString());
     }
 
     // ---- T1-IE: every refused "already implemented" reaches the stuck layer ----

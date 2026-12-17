@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
@@ -32,8 +34,8 @@ class GoalPlannerServiceTerminalParentGuardTest {
     void addSubGoal_reopensCompletedParent() {
         service.addInitialGoal("root", "Root goal");
         service.addSubGoal("child1", "First child", false, "root");
-        service.transitionGoal("child1", GoalStatus.COMPLETED, "done");
-        service.transitionGoal("root", GoalStatus.COMPLETED, "done");
+        Progression.of(service).transitionGoal("child1", GoalStatus.COMPLETED, "done");
+        Progression.of(service).transitionGoal("root", GoalStatus.COMPLETED, "done");
 
         service.addSubGoal("child2", "Second child", false, "root");
 
@@ -55,7 +57,7 @@ class GoalPlannerServiceTerminalParentGuardTest {
     void addSubGoal_givenUpParentStillWorks() {
         service.addInitialGoal("root", "Root goal");
         service.addSubGoal("child1", "First child", false, "root");
-        service.transitionGoal("child1", GoalStatus.GIVEN_UP, "stuck");
+        Progression.of(service).transitionGoal("child1", GoalStatus.GIVEN_UP, "stuck");
 
         service.addSubGoal("child2", "Replacement", false, "child1");
 

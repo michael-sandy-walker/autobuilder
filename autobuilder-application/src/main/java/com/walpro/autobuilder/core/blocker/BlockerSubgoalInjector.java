@@ -38,6 +38,7 @@ public class BlockerSubgoalInjector {
 
 
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final BuildErrorClassifierAgent buildErrorClassifierAgent;
     private final FileService fileService;
     private final FileRoleClassifier fileRoleClassifier;
@@ -641,7 +642,7 @@ public class BlockerSubgoalInjector {
             }
             if (!retire.test(g)) continue;
             log.info("T4-DW: {} — marking {} work item [{}] SUBSUMED", reason, gate, g.getId());
-            goalPlannerService.transitionGoal(g.getId(), GoalStatus.SUBSUMED,
+            goalProgression.transitionGoal(g.getId(), GoalStatus.SUBSUMED,
                     "The " + gate + " observed the claim this item makes — no longer needed",
                     com.walpro.autobuilder.goal.SubsumptionReason.COVERED);
             retired++;
@@ -653,14 +654,14 @@ public class BlockerSubgoalInjector {
         GoalView current = goalPlannerService.getCurrentSubGoal();
         if (isActiveBuildFix(current) && retire.test(current)) {
             log.info("T1-DR: {} — marking current BUILD_FIX subgoal [{}] SUBSUMED", reason, current.getId());
-            goalPlannerService.transitionGoal(current.getId(), GoalStatus.SUBSUMED,
+            goalProgression.transitionGoal(current.getId(), GoalStatus.SUBSUMED,
                     "Build fixed — BUILD_FIX subgoal no longer needed",
                     com.walpro.autobuilder.goal.SubsumptionReason.COVERED);
         }
         for (GoalView g : goalPlannerService.getRemainingGoals()) {
             if (isActiveBuildFix(g) && retire.test(g)) {
                 log.info("T1-DR: {} — marking remaining BUILD_FIX subgoal [{}] SUBSUMED", reason, g.getId());
-                goalPlannerService.transitionGoal(g.getId(), GoalStatus.SUBSUMED,
+                goalProgression.transitionGoal(g.getId(), GoalStatus.SUBSUMED,
                         "Build fixed — BUILD_FIX subgoal no longer needed",
                         com.walpro.autobuilder.goal.SubsumptionReason.COVERED);
             }

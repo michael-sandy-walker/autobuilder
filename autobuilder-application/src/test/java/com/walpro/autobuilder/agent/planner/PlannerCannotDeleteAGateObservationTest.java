@@ -51,6 +51,7 @@ class PlannerCannotDeleteAGateObservationTest {
 
     @Mock private PlannerHost plannerHost;
     @Mock private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
     @Mock private GoalSimilarityService similarityService;
     @Mock private SymbolGroundingService groundingService;
     @Mock private AbandonedGoalQueryService abandonedGoalQueryService;
@@ -63,7 +64,7 @@ class PlannerCannotDeleteAGateObservationTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
-        agent = new PlannerAgent(plannerHost, goalPlannerService,
+        agent = new PlannerAgent(plannerHost, goalPlannerService, goalProgression,
                 new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService,
                         org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalKindClassifier.class)),
                 groundingService, abandonedGoalQueryService);
@@ -78,7 +79,7 @@ class PlannerCannotDeleteAGateObservationTest {
 
         planProposing(observed, "Implement the complete BookController with all three Book endpoints");
 
-        verify(goalPlannerService, never()).transitionGoal(eq("g-boot"), eq(GoalStatus.SUBSUMED),
+        verify(goalProgression, never()).transitionGoal(eq("g-boot"), eq(GoalStatus.SUBSUMED),
                 anyString(), any(SubsumptionReason.class));
     }
 
@@ -94,7 +95,7 @@ class PlannerCannotDeleteAGateObservationTest {
 
         planProposing(imported, "Implement Ledger class in package org.cashbook.ledger");
 
-        verify(goalPlannerService, never()).transitionGoal(eq("g-input"), eq(GoalStatus.SUBSUMED),
+        verify(goalProgression, never()).transitionGoal(eq("g-input"), eq(GoalStatus.SUBSUMED),
                 anyString(), any(SubsumptionReason.class));
     }
 
@@ -105,7 +106,7 @@ class PlannerCannotDeleteAGateObservationTest {
 
         planProposing(planned, "Implement the complete BookController with all three Book endpoints");
 
-        verify(goalPlannerService).transitionGoal(eq("g-planned"), eq(GoalStatus.SUBSUMED),
+        verify(goalProgression).transitionGoal(eq("g-planned"), eq(GoalStatus.SUBSUMED),
                 anyString(), any(SubsumptionReason.class));
     }
 

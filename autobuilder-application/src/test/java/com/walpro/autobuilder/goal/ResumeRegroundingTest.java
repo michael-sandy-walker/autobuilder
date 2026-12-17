@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
@@ -67,14 +69,14 @@ class ResumeRegroundingTest {
         for (var id : List.of("debits", "credits", "balance")) {
             live.addSubGoal(id, "Implement the " + id + " part of the ledger", id.equals("debits"), "root");
         }
-        live.applyGoalProgress("debits", GoalProgressState.FULFILLED, "debits recorded");
+        Progression.of(live).applyGoalProgress("debits", GoalProgressState.FULFILLED, "debits recorded");
         assertThat(live.getCurrentSubGoalId()).isEqualTo("credits");
 
         var resumed = PlannerJournals.planner(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties());
         resumed.init();
         assertThat(resumed.getCurrentSubGoalId()).isEqualTo("credits");
         for (var planner : List.of(live, resumed)) {
-            planner.applyGoalProgress("credits", GoalProgressState.FULFILLED, "credits recorded");
+            Progression.of(planner).applyGoalProgress("credits", GoalProgressState.FULFILLED, "credits recorded");
         }
         assertThat(resumed.getCurrentSubGoalId()).isEqualTo(live.getCurrentSubGoalId()).isEqualTo("balance");
     }
@@ -88,7 +90,7 @@ class ResumeRegroundingTest {
         service.setAcceptanceCriteria("sub-done", List.of("members endpoint answers 200"));
         service.saveCriteriaPassStatus("sub-active", Map.of(1, true));
         service.saveCriteriaPassStatus("sub-done", Map.of(1, true));
-        service.transitionGoal("sub-done", GoalStatus.COMPLETED, "verified");
+        Progression.of(service).transitionGoal("sub-done", GoalStatus.COMPLETED, "verified");
 
         int touched = new ResumeRegrounding(service).reground("resume re-ground");
 

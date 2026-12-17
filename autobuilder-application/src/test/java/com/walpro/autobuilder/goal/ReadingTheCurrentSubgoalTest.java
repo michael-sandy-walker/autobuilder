@@ -12,6 +12,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -22,6 +23,7 @@ import static org.mockito.Mockito.verify;
 class ReadingTheCurrentSubgoalTest {
 
     private GoalPlannerService planner;
+    private GoalProgression progression;
 
     @BeforeEach
     void setUp() {
@@ -29,6 +31,7 @@ class ReadingTheCurrentSubgoalTest {
                 mock(GoalPlannerConfigProperties.class));
         planner.resetInitialGoal("root", "Keep a balanced ledger");
         planner.addSubGoal("entries", "Record ledger entries", true);
+        progression = spy(new GoalProgression(planner));
     }
 
     @Test
@@ -38,11 +41,11 @@ class ReadingTheCurrentSubgoalTest {
 
         assertThat(planner.getCurrentSubGoal()).isNull();
         assertThat(planner.getRootGoal().getStatus()).isEqualTo(GoalStatus.ACTIVE);
-        verify(planner, never()).autoCompleteRootIfSatisfied();
+        verify(progression, never()).autoCompleteRootIfSatisfied();
 
-        planner.settleCurrentSubGoal();
+        progression.settleCurrentSubGoal();
 
-        verify(planner).autoCompleteRootIfSatisfied();
+        verify(progression).autoCompleteRootIfSatisfied();
     }
 
     @Test
@@ -52,7 +55,7 @@ class ReadingTheCurrentSubgoalTest {
         assertThat(planner.getCurrentSubGoal()).isNull();
         assertThat(planner.peekCurrentSubGoal()).isNull();
 
-        assertThat(planner.settleCurrentSubGoal().getId()).isEqualTo("entries");
+        assertThat(progression.settleCurrentSubGoal().getId()).isEqualTo("entries");
         assertThat(planner.getCurrentSubGoal().getId()).isEqualTo("entries");
     }
 }

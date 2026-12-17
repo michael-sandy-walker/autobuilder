@@ -7,7 +7,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.walpro.autobuilder.goal.GoalPlannerService.VerifyBeforePauseResult;
+import com.walpro.autobuilder.goal.GoalProgression.VerifyBeforePauseResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,12 +20,13 @@ import com.walpro.autobuilder.run.DerivedFacts;
 class RootConvergenceTrackerTest {
 
     @Mock private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
 
     private RootConvergenceTracker tracker;
 
     @BeforeEach
     void setUp() {
-        tracker = new RootConvergenceTracker(goalPlannerService);
+        tracker = new RootConvergenceTracker(goalPlannerService, goalProgression);
         tracker.setCycleLimit(3);
     }
 
@@ -50,7 +51,7 @@ class RootConvergenceTrackerTest {
         // 0 matches the tracker's initial baseline, so every cycle is a stall cycle.
         when(goalPlannerService.countCompletedSubgoalsWithMerges()).thenReturn(0);
         // T2-EH: verify-before-pause finds nothing to promote → the halt still fires.
-        when(goalPlannerService.verifyAndPromoteBeforePause(any()))
+        when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new VerifyBeforePauseResult(false, 0));
 
         // Baseline resync consumes nothing — count never moves, so the counter climbs.
@@ -74,7 +75,7 @@ class RootConvergenceTrackerTest {
         // Before T2-FH this same sequence halted, which is the run 2026-08-30_19-42-35 shape:
         // 14 of 20 cycles into a drought, still merging, and twenty cycles later a full score.
         when(goalPlannerService.countCompletedSubgoalsWithMerges()).thenReturn(1);
-        when(goalPlannerService.verifyAndPromoteBeforePause(any()))
+        when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new VerifyBeforePauseResult(false, 0));
         tracker.track(ctx(false)); // resync baseline happens via first-change semantics below
 
@@ -93,7 +94,7 @@ class RootConvergenceTrackerTest {
         // window at all, which is run 2026-08-30_18-44-37 — 21 consecutive cycles proposing and
         // being rejected. That run deserved its halt and still gets it.
         when(goalPlannerService.countCompletedSubgoalsWithMerges()).thenReturn(1);
-        when(goalPlannerService.verifyAndPromoteBeforePause(any()))
+        when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new VerifyBeforePauseResult(false, 0));
         tracker.track(ctx(false));
 
@@ -112,7 +113,7 @@ class RootConvergenceTrackerTest {
         // half would spend the run's remaining minutes on a drought it cannot finish. A budget
         // already exhausted cannot fund another window, so the halt stands.
         when(goalPlannerService.countCompletedSubgoalsWithMerges()).thenReturn(1);
-        when(goalPlannerService.verifyAndPromoteBeforePause(any()))
+        when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new VerifyBeforePauseResult(false, 0));
         tracker.setBudgetMinutes(1);
         // Four cycles at one minute each: the budget is gone before the window that would follow.
@@ -132,7 +133,7 @@ class RootConvergenceTrackerTest {
     void verifyCompletesRootAtLimit_doesNotHalt() {
         // T2-EH: at the stall limit, verify-before-pause completes the root → no halt, counter resets.
         when(goalPlannerService.countCompletedSubgoalsWithMerges()).thenReturn(2);
-        when(goalPlannerService.verifyAndPromoteBeforePause(any()))
+        when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new VerifyBeforePauseResult(true, 1));
         tracker.track(ctx(false)); // baseline 0 -> 2, reset
 
@@ -152,7 +153,7 @@ class RootConvergenceTrackerTest {
         // Frozen at 1 through the limit cycle (so the stall reaches the limit); only the
         // post-verify resync call sees the promoted count (3).
         when(goalPlannerService.countCompletedSubgoalsWithMerges()).thenReturn(1, 1, 1, 1, 3);
-        when(goalPlannerService.verifyAndPromoteBeforePause(any()))
+        when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new VerifyBeforePauseResult(false, 2));
         tracker.track(ctx(false)); // baseline 0 -> 1, reset
 
@@ -172,7 +173,7 @@ class RootConvergenceTrackerTest {
         // Before the guard, any promoted>0 reset the counter and the loop spun ~63 min; a flat
         // promotion must NOT count as progress, so the halt fires.
         when(goalPlannerService.countCompletedSubgoalsWithMerges()).thenReturn(20);
-        when(goalPlannerService.verifyAndPromoteBeforePause(any()))
+        when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new VerifyBeforePauseResult(false, 1));
         tracker.track(ctx(false)); // baseline 0 -> 20, reset
 
@@ -235,7 +236,7 @@ class RootConvergenceTrackerTest {
         when(goalPlannerService.countCompletedSubgoalsWithMerges()).thenReturn(29);
         // 0 on every pre-limit check; 1 on the post-verify re-check inside the limit branch.
         when(goalPlannerService.countClosureEdgeInjections()).thenReturn(0, 0, 0, 0, 1);
-        when(goalPlannerService.verifyAndPromoteBeforePause(any()))
+        when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new VerifyBeforePauseResult(false, 0));
         tracker.track(ctx(false)); // baseline resync
 
@@ -245,7 +246,7 @@ class RootConvergenceTrackerTest {
         }
 
         assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(result)).isFalse();
-        verify(goalPlannerService).verifyAndPromoteBeforePause(any());
+        verify(goalProgression).verifyAndPromoteBeforePause(any());
     }
 
     @Test
@@ -254,7 +255,7 @@ class RootConvergenceTrackerTest {
         // otherwise the unconsumed injection delta would false-reset a genuine stall later.
         when(goalPlannerService.countCompletedSubgoalsWithMerges()).thenReturn(1);
         when(goalPlannerService.countClosureEdgeInjections()).thenReturn(1);
-        when(goalPlannerService.verifyAndPromoteBeforePause(any()))
+        when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new VerifyBeforePauseResult(false, 0));
 
         tracker.track(ctx(false)); // progress 0->1 AND injection 0->1 in one cycle — both resync
@@ -274,7 +275,7 @@ class RootConvergenceTrackerTest {
     @Test
     void notPackageableAtTheLimit_takesTheRepairWorkAndDoesNotHalt() {
         when(goalPlannerService.countCompletedSubgoalsWithMerges()).thenReturn(0);
-        when(goalPlannerService.verifyAndPromoteBeforePause(any()))
+        when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new VerifyBeforePauseResult(false, 0));
 
         var packagingCheck = org.mockito.Mockito.mock(
@@ -295,7 +296,7 @@ class RootConvergenceTrackerTest {
     @Test
     void packageableAtTheLimit_haltsExactlyAsBefore() {
         when(goalPlannerService.countCompletedSubgoalsWithMerges()).thenReturn(0);
-        when(goalPlannerService.verifyAndPromoteBeforePause(any()))
+        when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new VerifyBeforePauseResult(false, 0));
 
         var packagingCheck = org.mockito.Mockito.mock(
@@ -315,7 +316,7 @@ class RootConvergenceTrackerTest {
     /** T4-EC slice 7: the streak counted cycles without progress toward the purpose as it was. */
     @org.junit.jupiter.api.Test
     void anArrivingInputEndsTheStreak() {
-        RootConvergenceTracker tracker = new RootConvergenceTracker(org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalPlannerService.class));
+        RootConvergenceTracker tracker = new RootConvergenceTracker(org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalPlannerService.class), com.walpro.autobuilder.testsupport.Progression.of(org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalPlannerService.class)));
         org.springframework.test.util.ReflectionTestUtils.setField(tracker, "cyclesSinceProgress", 15);
 
         tracker.inputArrived();

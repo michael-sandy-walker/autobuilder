@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -99,7 +101,7 @@ class GoalPlannerServiceVerifyBeforePauseTest {
         when(criteriaVerificationService.verifyCompletion(any(), any(), any()))
                 .thenReturn(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
 
-        var result = service.verifyAndPromoteBeforePause(ctx());
+        var result = Progression.of(service).verifyAndPromoteBeforePause(ctx());
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.COMPLETED);
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -119,7 +121,7 @@ class GoalPlannerServiceVerifyBeforePauseTest {
         when(criteriaVerificationService.verifyAndRecord(any(), eq("A"), any(), any()))
                 .thenReturn(Map.of(1, false));
 
-        var result = service.verifyAndPromoteBeforePause(ctx());
+        var result = Progression.of(service).verifyAndPromoteBeforePause(ctx());
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -139,7 +141,7 @@ class GoalPlannerServiceVerifyBeforePauseTest {
         when(criteriaVerificationService.verifyAndRecord(any(), eq("A"), any(), any()))
                 .thenReturn(Map.of());
 
-        var result = service.verifyAndPromoteBeforePause(ctx());
+        var result = Progression.of(service).verifyAndPromoteBeforePause(ctx());
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(result.madeProgress()).isFalse();
@@ -157,7 +159,7 @@ class GoalPlannerServiceVerifyBeforePauseTest {
         when(criteriaVerificationService.verifyAndRecord(any(), eq("A"), any(), any()))
                 .thenReturn(Map.of(1, true));
 
-        var result = service.verifyAndPromoteBeforePause(ctx());
+        var result = Progression.of(service).verifyAndPromoteBeforePause(ctx());
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(result.madeProgress()).isFalse();
@@ -179,7 +181,7 @@ class GoalPlannerServiceVerifyBeforePauseTest {
         when(criteriaVerificationService.verifyCompletion(any(), any(), any()))
                 .thenReturn(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
 
-        var result = service.verifyAndPromoteBeforePause(ctx());
+        var result = Progression.of(service).verifyAndPromoteBeforePause(ctx());
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.COMPLETED);
         assertThat(result.promoted()).isEqualTo(1);
@@ -194,7 +196,7 @@ class GoalPlannerServiceVerifyBeforePauseTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, new LinkedHashMap<>(Map.of("G", root)));
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        var result = service.verifyAndPromoteBeforePause(ctx());
+        var result = Progression.of(service).verifyAndPromoteBeforePause(ctx());
 
         assertThat(result.rootCompleted()).isTrue();
         verifyNoInteractions(criteriaVerificationService);
@@ -216,10 +218,10 @@ class GoalPlannerServiceVerifyBeforePauseTest {
         when(criteriaVerificationService.verifyAndRecord(any(), eq("A"), any(), any())).thenReturn(Map.of(1, true));
         when(criteriaVerificationService.verifyAndRecord(any(), eq("B"), any(), any())).thenReturn(Map.of(1, false));
 
-        assertThat(service.fulfilledInsteadOfPruned("A", ctx())).isTrue();
+        assertThat(Progression.of(service).fulfilledInsteadOfPruned("A", ctx())).isTrue();
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.COMPLETED);
 
-        assertThat(service.fulfilledInsteadOfPruned("B", ctx())).as("not done: the planner may prune it").isFalse();
+        assertThat(Progression.of(service).fulfilledInsteadOfPruned("B", ctx())).as("not done: the planner may prune it").isFalse();
         assertThat(service.getGoalById("B").getStatus()).isEqualTo(GoalStatus.ACTIVE);
     }
 
@@ -231,8 +233,8 @@ class GoalPlannerServiceVerifyBeforePauseTest {
         installTree(root, leaf);
         when(criteriaVerificationService.verifyAndRecord(any(), eq("A"), any(), any())).thenReturn(Map.of());
 
-        assertThat(service.fulfilledInsteadOfPruned("A", ctx())).isFalse();
-        assertThat(service.fulfilledInsteadOfPruned("absent", ctx())).isFalse();
+        assertThat(Progression.of(service).fulfilledInsteadOfPruned("A", ctx())).isFalse();
+        assertThat(Progression.of(service).fulfilledInsteadOfPruned("absent", ctx())).isFalse();
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
     }
 }

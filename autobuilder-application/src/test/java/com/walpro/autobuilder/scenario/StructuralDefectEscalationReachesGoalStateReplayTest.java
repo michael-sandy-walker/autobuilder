@@ -83,7 +83,7 @@ class StructuralDefectEscalationReachesGoalStateReplayTest {
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
 
         goalPlanner = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
-        injector = new BlockerSubgoalInjector(goalPlanner, buildErrorClassifierAgent, fileService,
+        injector = new BlockerSubgoalInjector(goalPlanner, com.walpro.autobuilder.testsupport.Progression.of(goalPlanner), buildErrorClassifierAgent, fileService,
                 TestBuildToolRegistry.classifier());
 
         GoalEntity root = new GoalEntity(ROOT,

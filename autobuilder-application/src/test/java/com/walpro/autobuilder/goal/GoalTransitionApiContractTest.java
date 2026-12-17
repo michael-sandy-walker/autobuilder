@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
 import com.walpro.autobuilder.testsupport.SourceRoots;
 import org.junit.jupiter.api.Test;
 
@@ -16,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Every external (non-{@link GoalPlannerService}) site that retires a goal must route through
- * {@link GoalPlannerService#transitionGoal(String, GoalStatus, String)} — the deprecated
+ * {@link GoalProgression#transitionGoal(String, GoalStatus, String)} — the deprecated
  * {@code markGoalCompleted} / {@code markGoalGivenUp} adapters are package-private and raw
  * {@code setStatus(GoalStatus.COMPLETED|GIVEN_UP|SUBSUMED)} on {@link GoalEntity} is
  * forbidden in production code outside the goal package. This is what keeps the status flip
@@ -53,7 +55,7 @@ class GoalTransitionApiContractTest {
 
         assertThat(offenders)
                 .as("Every external terminal-status transition must call "
-                        + "GoalPlannerService.transitionGoal(...) so banking stays paired with the status flip.")
+                        + "Progression.of(GoalPlannerService).transitionGoal(...) so banking stays paired with the status flip.")
                 .isEmpty();
     }
 

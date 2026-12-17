@@ -125,7 +125,7 @@ class ScriptedPlannerRunsARecordedCycleTest {
         lenient().when(abandoned.findRelatedAbandonedGoals(anyString())).thenReturn(List.of());
         PlannerHost host = new PlannerHost(mock(PlannerGraphFacade.class), mock(PlannerActionRegistrar.class), capability,
                 grounding, mock(SystemCapabilityManifest.class));
-        PlannerAgent agent = new PlannerAgent(host, planner,
+        PlannerAgent agent = new PlannerAgent(host, planner, com.walpro.autobuilder.testsupport.Progression.of(planner),
                 new SubgoalAdoption(planner, mock(GoalSimilarityService.class), mock(GoalKindClassifier.class)),
                 grounding, abandoned);
 

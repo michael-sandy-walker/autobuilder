@@ -51,6 +51,7 @@ public class GoalExplorerService {
     private static final int SYNERGY_LIMIT = 50;
 
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final GoalSimilarityService goalSimilarityService;
 
     /** Optional — falls back to empty history when no Neo4j is wired (e.g. pure unit tests). */
@@ -543,7 +544,7 @@ public class GoalExplorerService {
         String reason = (resolution != null && !resolution.isBlank())
                 ? resolution.trim()
                 : "user-initiated force GIVEN_UP";
-        goalPlannerService.applyGoalProgress(goalId, GoalProgressState.GIVEN_UP, reason);
+        goalProgression.applyGoalProgress(goalId, GoalProgressState.GIVEN_UP, reason);
         log.info("T4-AM: forceGivenUp goalId={} reason={}", goalId, reason);
         broadcastTreeChanged();
         return ActionResultDto.ok("Goal marked GIVEN_UP.", goalId);

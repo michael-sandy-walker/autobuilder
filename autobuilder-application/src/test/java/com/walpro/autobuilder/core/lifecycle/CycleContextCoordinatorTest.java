@@ -38,6 +38,7 @@ class CycleContextCoordinatorTest {
 
     @Mock private FileService fileService;
     @Mock private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
     @Mock private DefaultProjectStructureSummarizer projectStructureSummarizer;
     @Mock private ContextLineageTracker lineageTracker;
     @Mock private CycleStartSignalSeeder cycleStartSignalSeeder;
@@ -47,7 +48,7 @@ class CycleContextCoordinatorTest {
     @Test
     void prepareRuntimeContext_carriesRecentEvolutionFingerprintsFromPrevious() throws IOException {
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, goalPlannerService, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, goalPlannerService, goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -87,7 +88,7 @@ class CycleContextCoordinatorTest {
         // New subgoal entity has no persisted signals → subgoal-scoped signals from the previous
         // context must be absent; structural signals must pass through unchanged.
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, goalPlannerService, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, goalPlannerService, goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -138,7 +139,7 @@ class CycleContextCoordinatorTest {
     void prepareRuntimeContext_restoresSubgoalScopedSignalsFromEntity() throws IOException {
         // Entity has STAGNATION persisted → it is restored regardless of what the carried context had.
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, goalPlannerService, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, goalPlannerService, goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -183,7 +184,7 @@ class CycleContextCoordinatorTest {
         // subgoal, or isAcceptedNotMergedAttempt will find the old ACCEPTED+unmerged attempt in
         // Neo4j and permanently block evolution on the incoming subgoal.
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, goalPlannerService, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, goalPlannerService, goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -219,7 +220,7 @@ class CycleContextCoordinatorTest {
     void prepareRuntimeContext_preservesLastAttemptIdWhenSubgoalUnchanged() throws IOException {
         // T1-BS: lastAttemptId must be preserved when the subgoal has NOT changed.
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, goalPlannerService, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, goalPlannerService, goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -257,7 +258,7 @@ class CycleContextCoordinatorTest {
         // currentSubGoalId to the next subgoal, so subgoalChanged() returns false (same ID) — but
         // the lastAttemptId still belongs to the completed subgoal and must be cleared.
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, goalPlannerService, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, goalPlannerService, goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -299,7 +300,7 @@ class CycleContextCoordinatorTest {
         // autoComplete promotes the root to COMPLETED, GOAL_EXHAUSTED should be emitted (so the
         // loop halts) and ROLE_PLANNER must NOT be raised.
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, goalPlannerService, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, goalPlannerService, goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -320,12 +321,12 @@ class CycleContextCoordinatorTest {
         doAnswer(inv -> {
             root.setStatus(GoalStatus.COMPLETED);
             return null;
-        }).when(goalPlannerService).autoCompleteRootIfSatisfied();
+        }).when(goalProgression).autoCompleteRootIfSatisfied();
 
         Optional<CycleContextData> outOpt = sut.prepareRuntimeContext(null);
 
         assertThat(outOpt).isPresent();
-        verify(goalPlannerService).autoCompleteRootIfSatisfied();
+        verify(goalProgression).autoCompleteRootIfSatisfied();
         assertThat(DerivedFacts.goalExhausted(outOpt.get())).isTrue();
         assertThat(outOpt.get().hasWindow("planner")).isFalse();
     }
@@ -337,7 +338,7 @@ class CycleContextCoordinatorTest {
         // the T1-AD/B re-plan attempt. This preserves the legacy recovery path for genuine
         // exhaustion gaps where the planner does need to inject more work.
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, goalPlannerService, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, goalPlannerService, goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));
@@ -360,7 +361,7 @@ class CycleContextCoordinatorTest {
         Optional<CycleContextData> outOpt = sut.prepareRuntimeContext(null);
 
         assertThat(outOpt).isPresent();
-        verify(goalPlannerService).autoCompleteRootIfSatisfied();
+        verify(goalProgression).autoCompleteRootIfSatisfied();
         assertThat(outOpt.get().hasWindowAtLeast("planner", 0.10)).isTrue();
         assertThat(DerivedFacts.goalExhausted(outOpt.get())).isFalse();
     }
@@ -368,7 +369,7 @@ class CycleContextCoordinatorTest {
     @Test
     void prepareRuntimeContext_initializesRecentEvolutionFingerprintsToEmptyListWhenNoPrevious() throws IOException {
         CycleContextCoordinator sut = new CycleContextCoordinator(
-                fileService, goalPlannerService, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
+                fileService, goalPlannerService, goalProgression, projectStructureSummarizer, lineageTracker, cycleStartSignalSeeder, evaluationGraphFacade, abandonedGoalQueryService
         );
 
         when(fileService.resolveSecurePath("output")).thenReturn(Path.of("output"));

@@ -261,7 +261,7 @@ public final class CriterionParseReport {
             for (String c : leaf.criteria()) {
                 boolean ok = readable.computeIfAbsent(leaf.target() + "\n" + c,
                         k -> GoalPlannerService.endpointWhoseExistenceIsDemanded(c, SURFACE).isPresent()
-                                || GoalPlannerService.sourceFileWhoseExistenceIsDemanded(c).isPresent()
+                                || com.walpro.autobuilder.goal.GoalProgression.sourceFileWhoseExistenceIsDemanded(c).isPresent()
                                 || query.claimOf(c, leaf.spec()).isPresent());
                 if (!ok) {
                     unreadable++;

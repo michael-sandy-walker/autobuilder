@@ -69,6 +69,7 @@ public class AutobuilderService implements CheckpointableState {
     private final CyclePersistenceService cyclePersistenceService;
     private final CycleLoggingService cycleLoggingService;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
 
     private final BehaviourLogger behaviourLogger;
 
@@ -1092,7 +1093,7 @@ public class AutobuilderService implements CheckpointableState {
         var repair = goalPlannerService.repairCurrentSubGoalIfStale();
         // T4-MD step 3: with no current subgoal, the pointer is settled here -- active work left becomes current, or
         // the root's closure is decided -- so the context read that follows only reads.
-        goalPlannerService.settleCurrentSubGoal();
+        goalProgression.settleCurrentSubGoal();
         return repair;
     }
 
@@ -1265,7 +1266,7 @@ public class AutobuilderService implements CheckpointableState {
                         consecutiveStagnatingCyclesWithoutMerge = 0;
                         lastEvaluatedScore = Double.NaN;
                         context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
-                        goalPlannerService.applyGoalProgress(subGoalId, GoalProgressState.FULFILLED,
+                        goalProgression.applyGoalProgress(subGoalId, GoalProgressState.FULFILLED,
                                 "exhausted but all criteria cumulatively satisfied");
                         context = context
                                 .consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED)
@@ -1289,7 +1290,7 @@ public class AutobuilderService implements CheckpointableState {
                         consecutiveStagnatingCyclesWithoutMerge = 0;
                         lastEvaluatedScore = Double.NaN;
                         context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
-                        goalPlannerService.applyGoalProgress(subGoalId, GoalProgressState.FULFILLED,
+                        goalProgression.applyGoalProgress(subGoalId, GoalProgressState.FULFILLED,
                                 "exhausted but output verification confirmed all acceptance criteria");
                         context = context
                                 .consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED)
@@ -1400,12 +1401,12 @@ public class AutobuilderService implements CheckpointableState {
                     log.warn("Subgoal exhausted (subGoalId={}, consecutiveWithoutMerge={}/{}). Marking GIVEN_UP and recovering.",
                             subGoalId, consecutiveSubgoalExhaustionsWithoutMerge, maxConsecutiveSubgoalExhaustionsWithoutMerge);
 
-                    goalPlannerService.applyGoalProgress(subGoalId, GoalProgressState.GIVEN_UP,
+                    goalProgression.applyGoalProgress(subGoalId, GoalProgressState.GIVEN_UP,
                             "exhausted after " + consecutiveSubgoalExhaustionsWithoutMerge + " cycles without merge");
 
                     // T2-AL: if a strict majority of siblings are GIVEN_UP with no completions,
                     // give up on the parent branch entirely rather than replanning more siblings.
-                    goalPlannerService.exhaustParentIfStuck(subGoalId, minExhaustedChildrenFloor);
+                    goalProgression.exhaustParentIfStuck(subGoalId, minExhaustedChildrenFloor);
 
                     if (consecutiveSubgoalExhaustionsWithoutMerge >= maxConsecutiveSubgoalExhaustionsWithoutMerge) {
                         log.error("Exhaustion runaway detected: {} consecutive subgoal exhaustions without a merge. Escalating to root exhaustion — manual input required.",
@@ -1476,7 +1477,7 @@ public class AutobuilderService implements CheckpointableState {
                         // verification would confirm as complete. Conservative by construction:
                         // the rescue promotes only on an all-criteria-pass result and abstains on
                         // empty/failed verification, so an honest stall still pauses.
-                        var verify = goalPlannerService.verifyAndPromoteBeforePause(context);
+                        var verify = goalProgression.verifyAndPromoteBeforePause(context);
                         if (verify.madeProgress()) {
                             log.info("T2-EO: verify-before-pause broke the stagnation runaway (rootCompleted={}, promoted={}) — not halting.",
                                     verify.rootCompleted(), verify.promoted());
@@ -1606,7 +1607,7 @@ public class AutobuilderService implements CheckpointableState {
                 // T2-EH: verify-before-pause — same discipline as the T4-I brake. The planner-empty
                 // spiral also abandons a possibly-near-complete artifact unverified; re-verify the
                 // active subgoals against the current code and try root completion before halting.
-                var verify = goalPlannerService.verifyAndPromoteBeforePause(context);
+                var verify = goalProgression.verifyAndPromoteBeforePause(context);
                 if (verify.madeProgress()) {
                     log.info("T2-EH: verify-before-pause broke the planner-empty stall (rootCompleted={}, promoted={}) — not halting.",
                             verify.rootCompleted(), verify.promoted());
@@ -2016,7 +2017,7 @@ public class AutobuilderService implements CheckpointableState {
                 // Route through transitionGoal so banking the acceptance criteria is
                 // paired with the status flip; calling applyGoalProgress(FULFILLED)
                 // directly skips the bank and leaves criteriaPassStatus empty.
-                goalPlannerService.transitionGoal(noOpSubGoalId,
+                goalProgression.transitionGoal(noOpSubGoalId,
                         com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
                         "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
                 context = context

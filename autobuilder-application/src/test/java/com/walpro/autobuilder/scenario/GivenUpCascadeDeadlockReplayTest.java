@@ -57,6 +57,7 @@ class GivenUpCascadeDeadlockReplayTest {
 
     @Mock private PlannerHost plannerHost;
     @Mock private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
     @Mock private GoalSimilarityService similarityService;
     @Mock private SymbolGroundingService groundingService;
     @Mock private AbandonedGoalQueryService abandonedGoalQueryService;
@@ -67,14 +68,14 @@ class GivenUpCascadeDeadlockReplayTest {
     @BeforeEach
     void setUp() {
         // T4-MD step 3: the cycle settles the pointer where it used to read it; settling answers the stubbed read.
-        org.mockito.Mockito.lenient().when(goalPlannerService.settleCurrentSubGoal())
+        org.mockito.Mockito.lenient().when(goalProgression.settleCurrentSubGoal())
                 .thenAnswer(call -> goalPlannerService.getCurrentSubGoal());
         lenient().when(groundingService.groundSymbolReferences(anyString(), anySet()))
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
 
-        planner = new PlannerAgent(plannerHost, goalPlannerService,
+        planner = new PlannerAgent(plannerHost, goalPlannerService, goalProgression,
                 new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService,
                         org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalKindClassifier.class)),
                 groundingService, abandonedGoalQueryService);

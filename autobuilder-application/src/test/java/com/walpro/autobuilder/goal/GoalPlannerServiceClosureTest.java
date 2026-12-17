@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,7 +69,7 @@ public class GoalPlannerServiceClosureTest {
                         }
                         """)).build());
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.getAllGoals()).hasSize(2);
@@ -113,7 +115,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
         com.walpro.autobuilder.testsupport.PlannerPointer.point(service, "A");
 
-        boolean adopted = service.promoteCurrentSubGoal();
+        boolean adopted = Progression.of(service).promoteCurrentSubGoal();
 
         assertThat(adopted).isTrue();
 
@@ -132,7 +134,7 @@ public class GoalPlannerServiceClosureTest {
         verify(goalGraphService, never()).markCompleted("P");
 
         // If we promote once more, P completes and we advance to X
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         assertThat(service.getGoalById("P").getStatus()).isEqualTo(GoalStatus.COMPLETED);
         assertThat(service.getCurrentSubGoal().getId()).isEqualTo("X");
@@ -162,7 +164,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
@@ -195,7 +197,7 @@ public class GoalPlannerServiceClosureTest {
             com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
             com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-            service.autoCompleteRootIfSatisfied();
+            Progression.of(service).autoCompleteRootIfSatisfied();
 
             assertThat(service.getGoalById("G").getStatus()).as(authoredOnly ? "authored-only unmet" : "all banked")
                     .isEqualTo(GoalStatus.GIVEN_UP);
@@ -224,7 +226,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
     }
 
@@ -301,7 +303,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         // Root NOT given up; the blocker is reopened. T4-MN: the journal's reopen clears the bank (reopened work earns
         // its closure again, GoalEntityMapping.applyCommittedStatus); the run-9 oscillation is held by the reopen count.
@@ -312,7 +314,7 @@ public class GoalPlannerServiceClosureTest {
         // Second contradiction on the same goal: closed again, then a late ✗ banked -- honest give-up.
         service.markGoalCompleted("C");
         closedUnmet.getMetadata().put("criteriaPassStatus", Map.of("1", false, "2", true));
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
         assertThat(service.getGoalById("C").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -349,7 +351,7 @@ public class GoalPlannerServiceClosureTest {
 
         // A sibling's merge takes the suite from 6 failing to 4.
         when(suite.ofTree()).thenReturn(new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 4));
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.getGoalById("S").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -359,7 +361,7 @@ public class GoalPlannerServiceClosureTest {
         // Given up again, and the suite moves again: once only -- the root gives up honestly.
         service.markGoalGivenUp("S");
         when(suite.ofTree()).thenReturn(new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 2));
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
     }
 
@@ -386,7 +388,7 @@ public class GoalPlannerServiceClosureTest {
 
         when(suite.ofTree()).thenReturn(new com.walpro.autobuilder.run.build.TreeTestMeasure(true, 6));
         service.markGoalGivenUp("S");
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
         assertThat(item.getMetadata()).doesNotContainKey("suiteMovedReopens");
@@ -421,7 +423,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         // EXTRA failure absorbed → root completes on the surviving required work.
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -450,7 +452,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
     }
 
@@ -493,7 +495,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         // Root NOT completed; the missing endpoint became a REQUIRED work item.
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -547,7 +549,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -717,7 +719,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         GoalEntity injected = service.allGoalEntities().stream()
@@ -758,7 +760,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -791,7 +793,7 @@ public class GoalPlannerServiceClosureTest {
         service.markGoalGivenUp("L");
         done.setStatus(GoalStatus.COMPLETED); // its own work done; the nested goal failed
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.GIVEN_UP);
     }
 
@@ -854,7 +856,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerPointer.point(service, null);
 
         // Selection (null current → recovery) must land on an ADMITTED (oldest-2) leaf, never a held one.
-        var selected = service.settleCurrentSubGoal();
+        var selected = Progression.of(service).settleCurrentSubGoal();
         assertThat(selected).isNotNull();
         assertThat(selected.getId()).isIn("L1", "L2");
 
@@ -862,13 +864,13 @@ public class GoalPlannerServiceClosureTest {
         // closure must still see all 4 active (held leaves block premature completion).
         assertThat(service.getRemainingGoals()).hasSize(4);
         root.setStatus(GoalStatus.ACTIVE);
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE); // held leaves block
 
         // Control: cap disabled → no holding (selection may be any active leaf).
         when(goalPlannerConfig.getAdmissionCap()).thenReturn(0);
         com.walpro.autobuilder.testsupport.PlannerPointer.point(service, null);
-        assertThat(service.settleCurrentSubGoal()).isNotNull();
+        assertThat(Progression.of(service).settleCurrentSubGoal()).isNotNull();
     }
 
     @Test
@@ -899,7 +901,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.getAllGoals())
@@ -929,8 +931,8 @@ public class GoalPlannerServiceClosureTest {
         service.getAllGoals().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
                 .map(GoalView::getId).toList()
-                .forEach(id -> service.transitionGoal(id, GoalStatus.SUBSUMED, "resolved"));
-        service.autoCompleteRootIfSatisfied();
+                .forEach(id -> Progression.of(service).transitionGoal(id, GoalStatus.SUBSUMED, "resolved"));
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
@@ -965,7 +967,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.getAllGoals())
@@ -978,8 +980,8 @@ public class GoalPlannerServiceClosureTest {
         service.getAllGoals().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
                 .map(GoalView::getId).toList()
-                .forEach(id -> service.transitionGoal(id, GoalStatus.SUBSUMED, "resolved"));
-        service.autoCompleteRootIfSatisfied();
+                .forEach(id -> Progression.of(service).transitionGoal(id, GoalStatus.SUBSUMED, "resolved"));
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
@@ -1017,7 +1019,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         verify(packageGate).repairTestDependency("completion-edge");
         verify(packageGate, times(2)).observePackageable(any());
@@ -1053,7 +1055,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         verify(packageGate, times(1)).observePackageable(any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -1069,8 +1071,8 @@ public class GoalPlannerServiceClosureTest {
         service.getAllGoals().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
                 .map(GoalView::getId).toList()
-                .forEach(id -> service.transitionGoal(id, GoalStatus.SUBSUMED, "resolved"));
-        service.autoCompleteRootIfSatisfied();
+                .forEach(id -> Progression.of(service).transitionGoal(id, GoalStatus.SUBSUMED, "resolved"));
+        Progression.of(service).autoCompleteRootIfSatisfied();
         verify(packageGate, never()).repairTestDependency(any());
     }
 
@@ -1101,7 +1103,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         // Root "root" names no tests → testsRequired=false → the work item offers removal of
@@ -1140,7 +1142,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.getAllGoals())
@@ -1184,7 +1186,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.getAllGoals())
@@ -1197,8 +1199,8 @@ public class GoalPlannerServiceClosureTest {
         service.getAllGoals().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
                 .map(GoalView::getId).toList()
-                .forEach(id -> service.transitionGoal(id, GoalStatus.SUBSUMED, "resolved"));
-        service.autoCompleteRootIfSatisfied();
+                .forEach(id -> Progression.of(service).transitionGoal(id, GoalStatus.SUBSUMED, "resolved"));
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
@@ -1236,14 +1238,14 @@ public class GoalPlannerServiceClosureTest {
 
         ObjectiveMetClosure objective = new ObjectiveMetClosure(new com.walpro.autobuilder.run.Recurrence(0));
         ReflectionTestUtils.setField(service, "objectiveMetClosure", objective);
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).as("no test run of the tree: defer").isEqualTo(GoalStatus.ACTIVE);
 
         com.walpro.autobuilder.build.TestRunGate gate = mock(com.walpro.autobuilder.build.TestRunGate.class);
         when(gate.treeTests()).thenReturn(com.walpro.autobuilder.build.TestRunGate.TreeTests.RAN);
         when(gate.treeFailing()).thenReturn(java.util.Optional.of(java.util.Set.of()));
         objective.setTestRunGate(gate);
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
         assertThat(service.getGoalById("G").getResolution()).contains("cannot be judged in this tree", "tally_tool.py");
     }
@@ -1283,7 +1285,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         @SuppressWarnings("unchecked")
         org.mockito.ArgumentCaptor<Map<String, String>> shown = org.mockito.ArgumentCaptor.forClass(Map.class);
@@ -1332,7 +1334,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         verify(verifier, never()).verifyCompletion(any(), any(), any());
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
@@ -1373,7 +1375,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         org.mockito.ArgumentCaptor<java.util.List<String>> criteriaArg =
                 org.mockito.ArgumentCaptor.forClass(java.util.List.class);
@@ -1412,7 +1414,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         GoalEntity workItem = service.allGoalEntities().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL)
@@ -1452,7 +1454,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         // No criteria reached the verifier (empty passing set skips the call) and the root closed.
         verify(verifier, never()).verifyCompletion(any(), any(), any());
@@ -1543,7 +1545,7 @@ public class GoalPlannerServiceClosureTest {
         service.saveCriteriaPassStatus("C", new java.util.HashMap<>(Map.of(1, true)));
         assertThat(service.allCriteriaDefinedAndBanked("C")).isTrue();
 
-        service.applyGoalProgress("C", com.walpro.autobuilder.model.GoalProgressState.FULFILLED, "score-based closure");
+        Progression.of(service).applyGoalProgress("C", com.walpro.autobuilder.model.GoalProgressState.FULFILLED, "score-based closure");
 
         assertThat(service.getGoalById("C").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         // field121: left banked, the early exit retried this every cycle, skipping the agents, until the brake halted the run.
@@ -1591,11 +1593,11 @@ public class GoalPlannerServiceClosureTest {
             objective.setTestRunGate(gate);
             ReflectionTestUtils.setField(service, "objectiveMetClosure", objective);
 
-            service.applyGoalProgress("C", com.walpro.autobuilder.model.GoalProgressState.FULFILLED, "score-based closure");
+            Progression.of(service).applyGoalProgress("C", com.walpro.autobuilder.model.GoalProgressState.FULFILLED, "score-based closure");
             assertThat(service.getGoalById("C").getStatus()).as("first refusal").isEqualTo(GoalStatus.ACTIVE);
             verify(verifier, never()).verifySecondOpinion(anyString(), anyList(), anyMap());
 
-            service.applyGoalProgress("C", com.walpro.autobuilder.model.GoalProgressState.FULFILLED, "score-based closure");
+            Progression.of(service).applyGoalProgress("C", com.walpro.autobuilder.model.GoalProgressState.FULFILLED, "score-based closure");
             // T4-MN: a stalled item is not fulfilled -- it stays open, marked, with its stall recorded; a confirming
             // second reading fulfils it, and the journal's close then asks the verifier once more itself.
             assertThat(service.getGoalById("C").getStatus()).as("second refusal, same tree")
@@ -1664,7 +1666,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         @SuppressWarnings("unchecked")
         org.mockito.ArgumentCaptor<java.util.List<String>> asked = org.mockito.ArgumentCaptor.forClass(java.util.List.class);
@@ -1701,7 +1703,7 @@ public class GoalPlannerServiceClosureTest {
         objective.stalledOnUnchangedTree(java.util.List.of("Every widget route is covered by a test"));
         ReflectionTestUtils.setField(service, "objectiveMetClosure", objective);
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
         assertThat(service.getGoalById("G").getResolution()).contains("closure ledger clear", "let go earlier",
@@ -1733,7 +1735,7 @@ public class GoalPlannerServiceClosureTest {
     void autoCompleteRoot_whatAnIntentSaysToUseUnusedRefusesClosureAndBecomesWork() throws IOException {
         GoalPlannerService service = inputSaysToUseKnot("package org.warp;\nimport org.knot.Knot;\nclass Coil { }\n");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(service.unanswerableAtClosure()).as("the run can do this work: nothing halts").isEmpty();
@@ -1744,7 +1746,7 @@ public class GoalPlannerServiceClosureTest {
         item.setStatus(GoalStatus.COMPLETED);
         item.getMetadata().put("criteriaPassStatus", Map.of("1", true));
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(item, com.walpro.autobuilder.run.goal.LegacyGoalDefinition.LET_GO, true);
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.unanswerableAtClosure()).as("no work can be added: the run halts saying why")
                 .hasValueSatisfying(r -> assertThat(r).contains("Knot"));
     }
@@ -1756,7 +1758,7 @@ public class GoalPlannerServiceClosureTest {
     @Test
     void theIntentChecksWorkItem_isCompletedOnlyWhenTheIntentCheckPasses() throws IOException {
         GoalPlannerService service = inputSaysToUseKnot("package org.warp;\nimport org.knot.Knot;\nclass Coil { }\n");
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
         GoalEntity item = service.allGoalEntities().stream()
                 .filter(g -> g.getDescription().contains("Use what the input brought")).findFirst().orElseThrow();
         assertThat(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(item).get(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.INTENT_CHECK)).isEqualTo("true");
@@ -1777,7 +1779,7 @@ public class GoalPlannerServiceClosureTest {
     void autoCompleteRoot_whatAnIntentSaysToUseUsedDoesNotStandInTheWay() throws IOException {
         GoalPlannerService service = inputSaysToUseKnot("package org.warp;\nimport org.knot.Knot;\nclass Coil { Knot k; }\n");
 
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -1806,7 +1808,7 @@ public class GoalPlannerServiceClosureTest {
 
         GoalPlannerService service = derivedClosureService(seed, passing, derived);
         service.addInput(input, "operator");
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(derivedWorkItem(service)).as("the refusal is work first").hasValueSatisfying(g ->
@@ -1836,7 +1838,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.build.TestRunGate failing = mock(com.walpro.autobuilder.build.TestRunGate.class);
         when(failing.runOnTree(any(), anyBoolean())).thenReturn(java.util.Optional.of("test suite failing (Tests run: 3, Failures: 1)"));
         GoalPlannerService working = derivedClosureService(seed, failing, derived);
-        working.autoCompleteRootIfSatisfied();
+        Progression.of(working).autoCompleteRootIfSatisfied();
         assertThat(working.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(working.unanswerableAtClosure()).isEmpty();
 
@@ -1845,7 +1847,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.build.TestRunGate passing = mock(com.walpro.autobuilder.build.TestRunGate.class);
         when(passing.isLive()).thenReturn(true);
         GoalPlannerService done = derivedClosureService(seed, passing, derived);
-        done.autoCompleteRootIfSatisfied();
+        Progression.of(done).autoCompleteRootIfSatisfied();
         assertThat(done.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(done.unanswerableAtClosure()).as("the work has not had its go: nothing halts").isEmpty();
         GoalEntity item = derivedWorkItem(done).orElseThrow();
@@ -1853,13 +1855,13 @@ public class GoalPlannerServiceClosureTest {
         org.mockito.Mockito.verify(derived).acceptOnProjectCode();
 
         // Still queued: refused again, no second item, no halt.
-        done.autoCompleteRootIfSatisfied();
+        Progression.of(done).autoCompleteRootIfSatisfied();
         assertThat(done.unanswerableAtClosure()).isEmpty();
         assertThat(subgoalsStartingWith(done, ClosureEvaluator.DERIVED_WORK_ITEM)).hasSize(1);
 
         // The work had its go and the line is still open: the run halts.
         item.setStatus(GoalStatus.COMPLETED);
-        done.autoCompleteRootIfSatisfied();
+        Progression.of(done).autoCompleteRootIfSatisfied();
         assertThat(done.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(done.unanswerableAtClosure()).hasValueSatisfying(r -> assertThat(r).contains("record component active"));
         assertThat(item.getStatus()).as("not reopened: its go is over").isEqualTo(GoalStatus.COMPLETED);
@@ -1901,7 +1903,7 @@ public class GoalPlannerServiceClosureTest {
         when(passing.isLive()).thenReturn(true);
 
         GoalPlannerService service = derivedClosureService(seed, passing, derived);
-        service.autoCompleteRootIfSatisfied();
+        Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.unanswerableAtClosure()).isEmpty();
         assertThat(derivedWorkItem(service)).as("nothing refused: no work raised").isEmpty();

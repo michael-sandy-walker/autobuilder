@@ -38,6 +38,7 @@ class PlannerAgentTest {
 
     @Mock private PlannerHost plannerHost;
     @Mock private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
     @Mock private GoalSimilarityService similarityService;
     @Mock private SymbolGroundingService groundingService;
     @Mock private AbandonedGoalQueryService abandonedGoalQueryService;
@@ -47,7 +48,7 @@ class PlannerAgentTest {
     @BeforeEach
     void setUp() {
         // T4-MD step 3: the cycle settles the pointer where it used to read it; settling answers the stubbed read.
-        org.mockito.Mockito.lenient().when(goalPlannerService.settleCurrentSubGoal())
+        org.mockito.Mockito.lenient().when(goalProgression.settleCurrentSubGoal())
                 .thenAnswer(call -> goalPlannerService.getCurrentSubGoal());
         // T2-DC: default grounding behaviour — no rewrite, no symbols flagged. Tests that
         // exercise the T2-DC behaviour stub these explicitly. lenient() so unused-stub strict
@@ -56,7 +57,7 @@ class PlannerAgentTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         lenient().when(abandonedGoalQueryService.findRelatedAbandonedGoals(anyString()))
                 .thenReturn(List.of());
-        agent = new PlannerAgent(plannerHost, goalPlannerService,
+        agent = new PlannerAgent(plannerHost, goalPlannerService, goalProgression,
                 new com.walpro.autobuilder.goal.SubgoalAdoption(goalPlannerService, similarityService,
                         org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalKindClassifier.class)), groundingService, abandonedGoalQueryService);
     }
@@ -172,7 +173,7 @@ class PlannerAgentTest {
         // planner pruned it as "superseded by replanning". Asked first, the planner service fulfils it.
         GoalEntity done = goalWith(GoalStatus.ACTIVE, "Extend Quill.answer() to dry the ink");
         lenient().when(done.getId()).thenReturn("g-done");
-        when(goalPlannerService.fulfilledInsteadOfPruned(eq("g-done"), any())).thenReturn(true);
+        when(goalProgression.fulfilledInsteadOfPruned(eq("g-done"), any())).thenReturn(true);
         CycleContextData ctx = CycleContextData.builder()
                 .currentGoalId("root-1").currentGoalDescription("root desc").build();
         PlannerOutcome outcome = mock(PlannerOutcome.class);
@@ -194,8 +195,8 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).fulfilledInsteadOfPruned(eq("g-done"), any());
-        verify(goalPlannerService, never()).transitionGoal(eq("g-done"), any(), any(), any());
+        verify(goalProgression).fulfilledInsteadOfPruned(eq("g-done"), any());
+        verify(goalProgression, never()).transitionGoal(eq("g-done"), any(), any(), any());
     }
 
     @Test
@@ -285,9 +286,9 @@ class PlannerAgentTest {
 
         // Replan atomicity: the prune-then-inject region must be bracketed so
         // autoCompleteRootIfSatisfied defers while the active set is transiently empty.
-        var order = inOrder(goalPlannerService);
-        order.verify(goalPlannerService).beginPlanning();
-        order.verify(goalPlannerService).endPlanning();
+        var order = inOrder(goalProgression);
+        order.verify(goalProgression).beginPlanning();
+        order.verify(goalProgression).endPlanning();
     }
 
     @Test
@@ -878,7 +879,7 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).transitionGoal(eq("sub-obsolete"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
+        verify(goalProgression).transitionGoal(eq("sub-obsolete"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
     }
 
     @Test
@@ -903,7 +904,7 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).transitionGoal(eq("goal-abc-123"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
+        verify(goalProgression).transitionGoal(eq("goal-abc-123"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
     }
 
     @Test
@@ -928,7 +929,7 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService, never()).transitionGoal(anyString(), eq(GoalStatus.SUBSUMED), any(), any());
+        verify(goalProgression, never()).transitionGoal(anyString(), eq(GoalStatus.SUBSUMED), any(), any());
     }
 
     @Test
@@ -999,7 +1000,7 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).transitionGoal(eq("sub-current"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
+        verify(goalProgression).transitionGoal(eq("sub-current"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
         verify(goalPlannerService).setCurrentSubGoal("sub-next");
     }
 
@@ -1368,7 +1369,7 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService, never()).transitionGoal(eq("sub-target"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
+        verify(goalProgression, never()).transitionGoal(eq("sub-target"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
     }
 
     @Test
@@ -1404,7 +1405,7 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).transitionGoal(eq("sub-target"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
+        verify(goalProgression).transitionGoal(eq("sub-target"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
     }
 
     @Test
@@ -1434,7 +1435,7 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).transitionGoal(eq("sub-target"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
+        verify(goalProgression).transitionGoal(eq("sub-target"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
     }
 
     @Test
@@ -1465,7 +1466,7 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).transitionGoal(eq("sub-target"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
+        verify(goalProgression).transitionGoal(eq("sub-target"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
     }
 
     @Test
@@ -1496,7 +1497,7 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).transitionGoal(eq("sub-target"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
+        verify(goalProgression).transitionGoal(eq("sub-target"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
     }
 
     @Test
@@ -1528,7 +1529,7 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).transitionGoal(eq("sub-target"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
+        verify(goalProgression).transitionGoal(eq("sub-target"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
     }
 
     @Test
@@ -1574,7 +1575,7 @@ class PlannerAgentTest {
 
         agent.execute(ctx);
 
-        verify(goalPlannerService).transitionGoal(eq("sub-stuck"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
+        verify(goalProgression).transitionGoal(eq("sub-stuck"), eq(GoalStatus.SUBSUMED), anyString(), eq(SubsumptionReason.REPLACED));
         // The new goal must be injected at root level (parent=null) — same scope as the removed one.
         verify(goalPlannerService).addSubGoal(anyString(), eq("Add Maven POM file"), eq(true), atRoot(), eq("planner"), isNull());
     }

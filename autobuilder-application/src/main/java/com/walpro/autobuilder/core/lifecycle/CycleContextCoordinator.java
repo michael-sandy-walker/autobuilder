@@ -31,6 +31,7 @@ public class CycleContextCoordinator {
 
     private final FileService fileService;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final DefaultProjectStructureSummarizer projectStructureSummarizer;
     private final ContextLineageTracker lineageTracker;
     private final CycleStartSignalSeeder cycleStartSignalSeeder;
@@ -238,7 +239,7 @@ public class CycleContextCoordinator {
                 // re-runs whenever currentSubGoalId goes null at the boundary between the last
                 // first-wave promotion and the next cycle, even when the first-wave completion
                 // ratio is already above threshold — wasting LLM calls on duplicate proposals.
-                goalPlannerService.autoCompleteRootIfSatisfied();
+                goalProgression.autoCompleteRootIfSatisfied();
                 GoalView refreshed = goalPlannerService.getRootGoal();
                 if (refreshed != null && refreshed.getStatus() == GoalStatus.COMPLETED) {
                     log.info("T1-DH: pre-plan auto-complete marked root COMPLETED — emitting GOAL_EXHAUSTED to halt instead of re-planning.");

@@ -81,6 +81,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
 
     private final PlannerHost plannerHost;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final SubgoalAdoption subgoalAdoption;
     private final SymbolGroundingService groundingService;
     private final AbandonedGoalQueryService abandonedGoalQueryService;
@@ -165,14 +166,14 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         // Replan atomicity: suppress root auto-completion while the prune-then-inject
         // sequence is in flight — a transiently empty active set mid-replan must not
         // complete the root (observed 2026-06-08 23:53:26).
-        goalPlannerService.beginPlanning();
+        goalProgression.beginPlanning();
         try {
             // remove goals the planner wants to prune before injecting new ones
             // T1-BV: capture subgoal ID before removals so we can detect a mid-cycle subgoal switch
             String subGoalIdBeforeRemovals = context.currentSubGoalId();
             List<String> prunedThisResponse = processRemovals(outcome, context);
             int prunedCount = prunedThisResponse.size();
-            GoalView afterRemoval = goalPlannerService.settleCurrentSubGoal();
+            GoalView afterRemoval = goalProgression.settleCurrentSubGoal();
             String subGoalIdAfterRemovals = afterRemoval != null ? afterRemoval.getId() : null;
             if (!Objects.equals(subGoalIdBeforeRemovals, subGoalIdAfterRemovals)) {
                 log.info("Planner: active subgoal changed [{}] → [{}] after removal — clearing stale SUBGOAL_EXHAUSTED + STAGNATION",
@@ -303,7 +304,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
 
             return context.withPlannerOutcome(outcome).withLastPlannerOutcome(outcome);
         } finally {
-            goalPlannerService.endPlanning();
+            goalProgression.endPlanning();
         }
     }
 
@@ -549,7 +550,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                                 // T4-DY: a subgoal whose work is done is fulfilled, not superseded:
                                 // replanning away finished work hid it ("0 done") and made a merging
                                 // run look stuck to the flat-root signal.
-                                if (goalPlannerService.fulfilledInsteadOfPruned(g.getId(), context)) {
+                                if (goalProgression.fulfilledInsteadOfPruned(g.getId(), context)) {
                                     log.info("Planner asked to prune subgoal [{}], but its criteria hold -- fulfilled instead", g.getId());
                                     return;
                                 }
@@ -568,7 +569,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                                 // the obligation, so the retired goal becomes SUBSUMED (not
                                 // GIVEN_UP), which T2-DR's closure rule treats as a
                                 // legitimate pass-through rather than a blocker.
-                                goalPlannerService.transitionGoal(g.getId(),
+                                goalProgression.transitionGoal(g.getId(),
                                         com.walpro.autobuilder.run.goal.GoalStatus.SUBSUMED,
                                         "superseded by replanning",
                                         com.walpro.autobuilder.goal.SubsumptionReason.REPLACED);
@@ -653,7 +654,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         if (ctx == null) return null;
 
         GoalView root = goalPlannerService.getRootGoal();
-        GoalView current = goalPlannerService.settleCurrentSubGoal();
+        GoalView current = goalProgression.settleCurrentSubGoal();
 
         String rootId = root != null ? root.getId() : ctx.currentGoalId();
         String rootDesc = root != null ? goalPlannerService.specification() : ctx.currentGoalDescription();

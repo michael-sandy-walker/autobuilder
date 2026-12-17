@@ -47,6 +47,7 @@ public class CycleExecutor implements CheckpointableState {
 
     private final ExecutionEngine executionEngine;
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
 
     /** T4-CY: mid-run behavioural observation — optional so unit tests need no stub. */
     @lombok.Setter
@@ -196,8 +197,8 @@ public class CycleExecutor implements CheckpointableState {
                 goalPlannerService.hasNoActiveDescendants(earlyExitSubGoalId))) {
             log.info("T3-BL: all criteria banked for subGoalId={}. Applying FULFILLED early exit.", earlyExitSubGoalId);
             GoalProgressApplicationResult earlyResult =
-                    goalPlannerService.applyGoalProgress(earlyExitSubGoalId, GoalProgressState.FULFILLED, "all acceptance criteria banked");
-            GoalView nextGoalEntity = goalPlannerService.settleCurrentSubGoal();
+                    goalProgression.applyGoalProgress(earlyExitSubGoalId, GoalProgressState.FULFILLED, "all acceptance criteria banked");
+            GoalView nextGoalEntity = goalProgression.settleCurrentSubGoal();
             context = context
                     .withSubgoalPromoted(earlyResult != null && earlyResult.promoted())
                     .withCurrentSubGoalId(earlyResult != null ? earlyResult.newSubGoalId() : earlyExitSubGoalId)
@@ -340,7 +341,7 @@ public class CycleExecutor implements CheckpointableState {
             // it sits here for the reason the retirement does: this is the only per-cycle caller
             // that runs the gate against the tree ON DISK, and a staged candidate's answer must
             // never promote a leaf about the merged tree.
-            goalPlannerService.promoteSatisfiedLeaves(selfCheck.observation());
+            goalProgression.promoteSatisfiedLeaves(selfCheck.observation());
         }
 
         // T5-R: attribute interpretation's LLM call to the "interpretation" role.
@@ -627,10 +628,10 @@ public class CycleExecutor implements CheckpointableState {
         String targetGoalId = (ctx.currentSubGoalId() != null) ? ctx.currentSubGoalId() : ctx.currentGoalId();
         if (targetGoalId == null) return ctx;
 
-        GoalProgressApplicationResult applied = goalPlannerService.applyGoalProgress(targetGoalId, progress);
+        GoalProgressApplicationResult applied = goalProgression.applyGoalProgress(targetGoalId, progress);
 
         // For non-fulfilled progress, promotion is not expected, but we still keep context consistent.
-        GoalView nextGoalEntity = goalPlannerService.settleCurrentSubGoal();
+        GoalView nextGoalEntity = goalProgression.settleCurrentSubGoal();
 
         return ctx
                 .withLastGoalProgressApplication(applied)
@@ -696,12 +697,12 @@ public class CycleExecutor implements CheckpointableState {
             log.info("Requesting subgoal fulfillment (confidence={}, rationale={}, subGoalId={})",
                     decision.confidence(), decision.rationale(), subGoalId);
             String fulfillmentResolution = GoalProgress.fulfillmentResolution(decision.confidence(), decision.rationale());
-            applied = goalPlannerService.applyGoalProgress(subGoalId, GoalProgressState.FULFILLED, fulfillmentResolution);
+            applied = goalProgression.applyGoalProgress(subGoalId, GoalProgressState.FULFILLED, fulfillmentResolution);
         }
 
         boolean promoted = applied != null && applied.promoted();
 
-        GoalView nextGoalEntity = goalPlannerService.settleCurrentSubGoal();
+        GoalView nextGoalEntity = goalProgression.settleCurrentSubGoal();
 
         return ctx
                 .withSubgoalPromoted(promoted)
@@ -744,7 +745,7 @@ public class CycleExecutor implements CheckpointableState {
 
     private CycleContextData syncContextFromGoals(CycleContextData ctx) {
         GoalView root = goalPlannerService.getRootGoal();
-        GoalView current = goalPlannerService.settleCurrentSubGoal();
+        GoalView current = goalProgression.settleCurrentSubGoal();
 
         String rootId = root != null ? root.getId() : ctx.currentGoalId();
         String rootDesc = root != null ? goalPlannerService.specification() : ctx.currentGoalDescription();

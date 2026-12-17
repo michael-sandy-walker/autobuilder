@@ -43,6 +43,7 @@ public class RootConvergenceTracker implements CheckpointableState {
     public static final String HALT_SOURCE = "root-convergence-stall";
 
     private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
 
     /** T2-EQ: optional — absent means packaging is not verified before the halt (prior behaviour). */
     @Setter
@@ -242,8 +243,8 @@ public class RootConvergenceTracker implements CheckpointableState {
             // that pass, then attempt root completion. If that completes the root or promotes any
             // subgoal (real progress the stall had been hiding), resync and continue rather than
             // halt — the fixed limit stops being a hard guillotine and becomes a verify checkpoint.
-            GoalPlannerService.VerifyBeforePauseResult verify =
-                    goalPlannerService.verifyAndPromoteBeforePause(context);
+            com.walpro.autobuilder.goal.GoalProgression.VerifyBeforePauseResult verify =
+                    goalProgression.verifyAndPromoteBeforePause(context);
             if (verify.madeProgress()) {
                 int progressAfter = goalPlannerService.countCompletedSubgoalsWithMerges();
                 // A promotion only breaks the stall if it moved the one measure the planner cannot

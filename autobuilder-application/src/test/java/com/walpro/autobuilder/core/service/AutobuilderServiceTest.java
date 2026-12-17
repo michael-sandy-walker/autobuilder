@@ -72,6 +72,7 @@ class AutobuilderServiceTest {
 
     @Mock
     private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
 
     @Mock
     private LlmCircuitBreaker llmCircuitBreaker;
@@ -224,7 +225,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
+        verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
         verify(cycleExecutor).runCycle(prepared);
 
         var ctxCaptor = org.mockito.ArgumentCaptor.forClass(CycleContextData.class);
@@ -255,7 +256,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         // First exhaustion within budget → retry: no give-up, stagnation history reset, signal cleared.
-        verify(goalPlannerService, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
+        verify(goalProgression, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
         verify(goalPlannerService).resetGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
         var ctxCaptor = org.mockito.ArgumentCaptor.forClass(CycleContextData.class);
         verify(contextCoordinator).prepareRuntimeContext(ctxCaptor.capture());
@@ -285,7 +286,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
+        verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
     }
 
     @Test
@@ -310,7 +311,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
+        verify(goalProgression, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
         verify(goalPlannerService).resetGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
     }
 
@@ -332,7 +333,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
+        verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
         verify(goalPlannerService, never()).resetGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
     }
 
@@ -362,7 +363,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
+        verify(goalProgression, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
         @SuppressWarnings("unchecked")
         var unmetCaptor = org.mockito.ArgumentCaptor.forClass((Class<java.util.List<String>>) (Class<?>) java.util.List.class);
         verify(goalPlannerService).divideExhaustedSubGoal(eq("sub-1"), unmetCaptor.capture());
@@ -399,7 +400,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
+        verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
     }
 
     @Test
@@ -422,7 +423,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(goalPlannerService, never()).divideExhaustedSubGoal(anyString(), anyList());
-        verify(goalPlannerService).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
+        verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
     }
 
     @Test
@@ -447,10 +448,10 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService).applyGoalProgress("sub-1", GoalProgressState.FULFILLED,
+        verify(goalProgression).applyGoalProgress("sub-1", GoalProgressState.FULFILLED,
                 "exhausted but all criteria cumulatively satisfied");
-        verify(goalPlannerService, never()).applyGoalProgress(any(), eq(GoalProgressState.GIVEN_UP));
-        verify(goalPlannerService, never()).exhaustParentIfStuck(any(), anyInt());
+        verify(goalProgression, never()).applyGoalProgress(any(), eq(GoalProgressState.GIVEN_UP));
+        verify(goalProgression, never()).exhaustParentIfStuck(any(), anyInt());
         verify(cycleExecutor).runCycle(prepared);
 
         var ctxCaptor = org.mockito.ArgumentCaptor.forClass(CycleContextData.class);
@@ -482,10 +483,10 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(goalPlannerService).saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true, 2, true, 3, true));
-        verify(goalPlannerService).applyGoalProgress("sub-1", GoalProgressState.FULFILLED,
+        verify(goalProgression).applyGoalProgress("sub-1", GoalProgressState.FULFILLED,
                 "exhausted but output verification confirmed all acceptance criteria");
-        verify(goalPlannerService, never()).applyGoalProgress(any(), eq(GoalProgressState.GIVEN_UP));
-        verify(goalPlannerService, never()).exhaustParentIfStuck(any(), anyInt());
+        verify(goalProgression, never()).applyGoalProgress(any(), eq(GoalProgressState.GIVEN_UP));
+        verify(goalProgression, never()).exhaustParentIfStuck(any(), anyInt());
     }
 
     @Test
@@ -507,7 +508,7 @@ class AutobuilderServiceTest {
 
         // The proven criterion is banked so later checks see real coverage; the give-up proceeds.
         verify(goalPlannerService).saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true, 2, false));
-        verify(goalPlannerService).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), any());
+        verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), any());
     }
 
     @Test
@@ -542,7 +543,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(cycleExecutor, never()).runCycle(any());
-        verify(goalPlannerService, never()).applyGoalProgress(any(), any());
+        verify(goalProgression, never()).applyGoalProgress(any(), any());
 
         // SYSTEM_PAUSED must be set on the stored context
         CycleContextData stored = getStoredContext();
@@ -657,7 +658,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         // Must NOT call applyGoalProgress with GIVEN_UP
-        verify(goalPlannerService, never()).applyGoalProgress(any(), eq(GoalProgressState.GIVEN_UP));
+        verify(goalProgression, never()).applyGoalProgress(any(), eq(GoalProgressState.GIVEN_UP));
         // Must increment the suppression counter
         verify(goalPlannerService).incrementGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
         // Cycle must still run (not halted)
@@ -692,7 +693,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         // Suppression cap exceeded — subgoal must be given up
-        verify(goalPlannerService).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
+        verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
         // Counter must NOT be incremented further
         verify(goalPlannerService, never()).incrementGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
         // Cycle still runs
@@ -748,7 +749,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         // Must NOT try to give up a null subgoal
-        verify(goalPlannerService, never()).applyGoalProgress(any(), any());
+        verify(goalProgression, never()).applyGoalProgress(any(), any());
         // Must NOT proceed to run another cycle
         verify(cycleExecutor, never()).runCycle(any());
         // System must be paused
@@ -776,10 +777,10 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         // T4-BC: #NoDiff close now routes through transitionGoal(FULFILLED) so criteria bank.
-        verify(goalPlannerService).transitionGoal("sub-1",
+        verify(goalProgression).transitionGoal("sub-1",
                 com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
-        verify(goalPlannerService, never()).applyGoalProgress(any(), eq(GoalProgressState.GIVEN_UP));
+        verify(goalProgression, never()).applyGoalProgress(any(), eq(GoalProgressState.GIVEN_UP));
         // EVOLUTION_NOOP signal must be consumed and REPETITION_DETECTED must not be set
         CycleContextData stored = getStoredContext();
         assertThat(stored.hasOpenRequest(BasicSignals.EVOLUTION_NOOP)).isFalse();
@@ -801,7 +802,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
+        verify(goalProgression, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
     }
 
     @Test
@@ -821,7 +822,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
+        verify(goalProgression, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
         CycleContextData stored = getStoredContext();
         assertThat(stored.hasOpenRequest(BasicSignals.DIVERGENCE_REQUEST)).isTrue();
         assertThat(stored.hasOpenRequest(BasicSignals.EVOLUTION_NOOP)).isFalse();
@@ -843,7 +844,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
+        verify(goalProgression, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
         CycleContextData stored = getStoredContext();
         assertThat(stored.hasOpenRequest(BasicSignals.DIVERGENCE_REQUEST)).isTrue();
     }
@@ -866,7 +867,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService).transitionGoal("ok-sub",
+        verify(goalProgression).transitionGoal("ok-sub",
                 com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
     }
@@ -888,7 +889,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService).transitionGoal("deferred-sub",
+        verify(goalProgression).transitionGoal("deferred-sub",
                 com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
     }
@@ -914,7 +915,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
+        verify(goalProgression, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
         verify(goalPlannerService).saveCriteriaPassStatus("fresh-unmet-sub", Map.of(1, true, 2, false));
         CycleContextData stored = getStoredContext();
         assertThat(stored.hasOpenRequest(BasicSignals.DIVERGENCE_REQUEST)).isTrue();
@@ -940,7 +941,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(goalPlannerService).saveCriteriaPassStatus("fresh-met-sub", Map.of(1, true, 2, true));
-        verify(goalPlannerService).transitionGoal("fresh-met-sub",
+        verify(goalProgression).transitionGoal("fresh-met-sub",
                 com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
     }
@@ -966,7 +967,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         // sg-B must NOT be promoted — the #NoDiff observation was for sg-A
-        verify(goalPlannerService, never()).transitionGoal(eq("sg-B"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
+        verify(goalProgression, never()).transitionGoal(eq("sg-B"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
         // EVOLUTION_NOOP signal must still be consumed (removed from context)
         CycleContextData stored = getStoredContext();
         assertThat(stored.hasOpenRequest(BasicSignals.EVOLUTION_NOOP)).isFalse();
@@ -989,7 +990,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService).transitionGoal("sg-A",
+        verify(goalProgression).transitionGoal("sg-A",
                 com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
     }
@@ -1011,7 +1012,7 @@ class AutobuilderServiceTest {
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService).transitionGoal("sg-legacy",
+        verify(goalProgression).transitionGoal("sg-legacy",
                 com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
                 "evolution #NoDiff — output already satisfies all criteria (T2-CC)");
     }
@@ -1218,15 +1219,15 @@ class AutobuilderServiceTest {
         CycleContextData stagnatingCtx = contextWithResultAndGoals(CycleResultState.STAGNATING, "root-1", "sub-1");
         setStoredContext(stagnatingCtx);
         setIntField("consecutiveStagnatingCyclesWithoutMerge", 9);
-        when(goalPlannerService.verifyAndPromoteBeforePause(any()))
-                .thenReturn(new GoalPlannerService.VerifyBeforePauseResult(false, 2));
+        when(goalProgression.verifyAndPromoteBeforePause(any()))
+                .thenReturn(new com.walpro.autobuilder.goal.GoalProgression.VerifyBeforePauseResult(false, 2));
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
         when(cycleExecutor.runCycle(any())).thenReturn(emptyContext());
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
         autobuilderService.runAutobuilderCycle();
 
-        verify(goalPlannerService).verifyAndPromoteBeforePause(any());
+        verify(goalProgression).verifyAndPromoteBeforePause(any());
         verify(cycleExecutor).runCycle(any()); // the loop kept going instead of pausing
         assertThat(getIntField("consecutiveStagnatingCyclesWithoutMerge")).isZero();
     }
@@ -1238,8 +1239,8 @@ class AutobuilderServiceTest {
         CycleContextData stagnatingCtx = contextWithResultAndGoals(CycleResultState.STAGNATING, "root-1", "sub-1");
         setStoredContext(stagnatingCtx);
         setIntField("consecutiveStagnatingCyclesWithoutMerge", 9);
-        when(goalPlannerService.verifyAndPromoteBeforePause(any()))
-                .thenReturn(new GoalPlannerService.VerifyBeforePauseResult(false, 0));
+        when(goalProgression.verifyAndPromoteBeforePause(any()))
+                .thenReturn(new com.walpro.autobuilder.goal.GoalProgression.VerifyBeforePauseResult(false, 0));
 
         autobuilderService.runAutobuilderCycle();
 

@@ -82,7 +82,7 @@ class CycleExecutorSignalLifetimeWiringTest {
 
         cycleExecutor = new CycleExecutor(
                 adaptiveExecutionEngine,
-                goalPlannerService,
+                goalPlannerService, com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService),
                 subGoalFulfillmentHeuristic,
                 interpretationService,
                 cycleScoreRecorder,

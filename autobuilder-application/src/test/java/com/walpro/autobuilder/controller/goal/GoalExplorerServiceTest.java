@@ -34,6 +34,7 @@ import static org.mockito.Mockito.when;
 class GoalExplorerServiceTest {
 
     private GoalPlannerService planner;
+    private com.walpro.autobuilder.goal.GoalProgression progression;
     private GoalSimilarityService similarity;
     private OrchestrationSnapshotService snapshot;
     private GoalExplorerService service;
@@ -41,9 +42,10 @@ class GoalExplorerServiceTest {
     @BeforeEach
     void setUp() {
         planner = mock(GoalPlannerService.class);
+        progression = mock(com.walpro.autobuilder.goal.GoalProgression.class);
         similarity = mock(GoalSimilarityService.class);
         snapshot = mock(OrchestrationSnapshotService.class);
-        service = new GoalExplorerService(planner, similarity);
+        service = new GoalExplorerService(planner, progression, similarity);
         service.setSnapshotService(snapshot);
     }
 
@@ -437,7 +439,7 @@ class GoalExplorerServiceTest {
         ActionResultDto r = service.forceGivenUp("sub", "no longer needed");
 
         assertThat(r.ok()).isTrue();
-        verify(planner).applyGoalProgress("sub", GoalProgressState.GIVEN_UP, "no longer needed");
+        verify(progression).applyGoalProgress("sub", GoalProgressState.GIVEN_UP, "no longer needed");
     }
 
     @Test
@@ -448,7 +450,7 @@ class GoalExplorerServiceTest {
         service.forceGivenUp("sub", null);
 
         ArgumentCaptor<String> reasonCap = ArgumentCaptor.forClass(String.class);
-        verify(planner).applyGoalProgress(eq("sub"), eq(GoalProgressState.GIVEN_UP), reasonCap.capture());
+        verify(progression).applyGoalProgress(eq("sub"), eq(GoalProgressState.GIVEN_UP), reasonCap.capture());
         assertThat(reasonCap.getValue()).contains("user-initiated");
     }
 
@@ -458,7 +460,7 @@ class GoalExplorerServiceTest {
         when(planner.getGoalById("sub")).thenReturn(g);
         ActionResultDto r = service.forceGivenUp("sub", null);
         assertThat(r.ok()).isFalse();
-        verify(planner, never()).applyGoalProgress(anyString(), any(), anyString());
+        verify(progression, never()).applyGoalProgress(anyString(), any(), anyString());
     }
 
     @Test

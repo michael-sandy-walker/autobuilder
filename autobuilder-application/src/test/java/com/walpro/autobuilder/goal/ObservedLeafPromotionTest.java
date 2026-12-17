@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -121,7 +123,7 @@ class ObservedLeafPromotionTest {
                 "Make the application boot",
                 List.of("The application starts successfully without exiting with code 1."))));
 
-        int promoted = service.promoteSatisfiedLeaves(observing(List.of("launch \u2192 runs")));
+        int promoted = Progression.of(service).promoteSatisfiedLeaves(observing(List.of("launch \u2192 runs")));
 
         assertThat(promoted).isEqualTo(1);
         assertThat(service.getRemainingGoals()).isEmpty();
@@ -135,7 +137,7 @@ class ObservedLeafPromotionTest {
                 "Make the application boot",
                 List.of("The application starts successfully without exiting with code 1."))));
 
-        assertThat(service.promoteSatisfiedLeaves(observing(List.of("GET /books \u2192 200")))).isZero();
+        assertThat(Progression.of(service).promoteSatisfiedLeaves(observing(List.of("GET /books \u2192 200")))).isZero();
         assertThat(service.getRemainingGoals()).hasSize(1);
     }
 
@@ -152,7 +154,7 @@ class ObservedLeafPromotionTest {
         BehaviourLogger behaviourLogger = mock(BehaviourLogger.class);
         service.setBehaviourLogger(behaviourLogger);
 
-        service.promoteSatisfiedLeaves(observing(claimsOf(service, RESIDUAL_LEAVES)));
+        Progression.of(service).promoteSatisfiedLeaves(observing(claimsOf(service, RESIDUAL_LEAVES)));
 
         verify(behaviourLogger).observedLeafPromotion(
                 eq("observed-leaf-promotion"), eq(3), eq(3), eq(0), eq(0), any());
@@ -166,7 +168,7 @@ class ObservedLeafPromotionTest {
 
         // An abstained observation judged nothing, so every leaf carrying a behavioural criterion
         // is declined -- the shape the watch reads as OPPORTUNITY-NO-FIRE.
-        service.promoteSatisfiedLeaves(BootGate.BootObservation.abstained());
+        Progression.of(service).promoteSatisfiedLeaves(BootGate.BootObservation.abstained());
 
         ArgumentCaptor<List<String>> reasons = ArgumentCaptor.forClass(List.class);
         verify(behaviourLogger).observedLeafPromotion(
@@ -183,7 +185,7 @@ class ObservedLeafPromotionTest {
         BehaviourLogger behaviourLogger = mock(BehaviourLogger.class);
         service.setBehaviourLogger(behaviourLogger);
 
-        service.promoteSatisfiedLeaves(observing(List.of("GET /members/{} \u2192 200")));
+        Progression.of(service).promoteSatisfiedLeaves(observing(List.of("GET /members/{} \u2192 200")));
 
         verify(behaviourLogger).observedLeafPromotion(
                 anyString(), eq(0), eq(0), eq(0), eq(0), any());
@@ -195,7 +197,7 @@ class ObservedLeafPromotionTest {
     void theResidualLeavesOfADeadlineRunArePromotedWhenTheArtifactWasObservedToSatisfyThem() throws IOException {
         GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
 
-        int promoted = service.promoteSatisfiedLeaves(observing(claimsOf(service, RESIDUAL_LEAVES)));
+        int promoted = Progression.of(service).promoteSatisfiedLeaves(observing(claimsOf(service, RESIDUAL_LEAVES)));
 
         assertThat(promoted).isEqualTo(3);
         assertThat(service.getRemainingGoals()).isEmpty();
@@ -209,7 +211,7 @@ class ObservedLeafPromotionTest {
         // precondition the probe could not build. Everything else about that leaf was observed.
         claims.remove("POST /loans → 422");
 
-        int promoted = service.promoteSatisfiedLeaves(observing(claims));
+        int promoted = Progression.of(service).promoteSatisfiedLeaves(observing(claims));
 
         assertThat(promoted).isEqualTo(2);
         assertThat(service.getRemainingGoals())
@@ -221,7 +223,7 @@ class ObservedLeafPromotionTest {
     void anObservationThatEstablishedNothingPromotesNothing() throws IOException {
         GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
 
-        assertThat(service.promoteSatisfiedLeaves(BootGate.BootObservation.abstained())).isZero();
+        assertThat(Progression.of(service).promoteSatisfiedLeaves(BootGate.BootObservation.abstained())).isZero();
         assertThat(service.getRemainingGoals()).hasSize(3);
     }
 
@@ -230,7 +232,7 @@ class ObservedLeafPromotionTest {
         GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT,
                 new LinkedHashMap<>(Map.of("Implement GET /members/{id} endpoint in MemberController", List.of())));
 
-        assertThat(service.promoteSatisfiedLeaves(observing(List.of("GET /members/{} → 200")))).isZero();
+        assertThat(Progression.of(service).promoteSatisfiedLeaves(observing(List.of("GET /members/{} → 200")))).isZero();
         assertThat(service.getRemainingGoals()).hasSize(1);
     }
 
@@ -245,7 +247,7 @@ class ObservedLeafPromotionTest {
 
         // The criterion was observed passing — against some other tree, or an earlier one. The
         // description's own demand is absent from this output, so the structure outranks it.
-        assertThat(service.promoteSatisfiedLeaves(observing(List.of("POST /loans → 201")))).isZero();
+        assertThat(Progression.of(service).promoteSatisfiedLeaves(observing(List.of("POST /loans → 201")))).isZero();
         assertThat(service.getRemainingGoals()).hasSize(1);
     }
 
@@ -270,7 +272,7 @@ class ObservedLeafPromotionTest {
 
         // No observation at all: a structural criterion needs none, and being gated on one is the
         // defect this test pins.
-        int promoted = service.promoteSatisfiedLeaves(BootGate.BootObservation.abstained());
+        int promoted = Progression.of(service).promoteSatisfiedLeaves(BootGate.BootObservation.abstained());
 
         assertThat(promoted).isEqualTo(1);
         assertThat(service.getRemainingGoals()).isEmpty();
@@ -285,7 +287,7 @@ class ObservedLeafPromotionTest {
                 "Provide the GET /loans endpoint named in the goal specification " + COVERAGE_TAIL,
                 List.of("A request mapping for GET /loans exists in the application sources"))));
 
-        assertThat(service.promoteSatisfiedLeaves(BootGate.BootObservation.abstained())).isZero();
+        assertThat(Progression.of(service).promoteSatisfiedLeaves(BootGate.BootObservation.abstained())).isZero();
         assertThat(service.getRemainingGoals()).hasSize(1);
     }
 
@@ -299,7 +301,7 @@ class ObservedLeafPromotionTest {
                 "Provide the GET /loans endpoint named in the goal specification " + COVERAGE_TAIL,
                 List.of("GET /loans should probably exist somewhere in the sources"))));
 
-        assertThat(service.promoteSatisfiedLeaves(BootGate.BootObservation.abstained())).isZero();
+        assertThat(Progression.of(service).promoteSatisfiedLeaves(BootGate.BootObservation.abstained())).isZero();
         assertThat(service.getRemainingGoals()).hasSize(1);
     }
 
@@ -318,7 +320,7 @@ class ObservedLeafPromotionTest {
                         "POST /loans returns HTTP 201 with the created loan body on success")));
         GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, leaf);
 
-        assertThat(service.promoteSatisfiedLeaves(observing(claimsOf(service, leaf)))).isEqualTo(1);
+        assertThat(Progression.of(service).promoteSatisfiedLeaves(observing(claimsOf(service, leaf)))).isEqualTo(1);
     }
 
     /** The false-completion boundary: an empty stub satisfies existence and nothing else. */
@@ -329,7 +331,7 @@ class ObservedLeafPromotionTest {
                         "Create MemberController.java",
                         "A class `LoanController` exists at `src/main/java/com/example/library/api/LoanController.java`."))));
 
-        assertThat(service.promoteSatisfiedLeaves(observing(List.of("launch \u2192 runs")))).isZero();
+        assertThat(Progression.of(service).promoteSatisfiedLeaves(observing(List.of("launch \u2192 runs")))).isZero();
         assertThat(service.getRemainingGoals()).hasSize(1);
     }
 
@@ -341,23 +343,23 @@ class ObservedLeafPromotionTest {
                         "POST /loans returns HTTP 201 with the created loan body on success")));
         GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, leaf);
 
-        assertThat(service.promoteSatisfiedLeaves(observing(claimsOf(service, leaf)))).isZero();
+        assertThat(Progression.of(service).promoteSatisfiedLeaves(observing(claimsOf(service, leaf)))).isZero();
     }
 
     @Test
     void fileDemandShapes_areWholeSentenceOnly_andResolveToAPathFragment() {
-        assertThat(GoalPlannerService.sourceFileWhoseExistenceIsDemanded("Create BookController.java"))
+        assertThat(GoalProgression.sourceFileWhoseExistenceIsDemanded("Create BookController.java"))
                 .contains("BookController.java");
-        assertThat(GoalPlannerService.sourceFileWhoseExistenceIsDemanded(
+        assertThat(GoalProgression.sourceFileWhoseExistenceIsDemanded(
                 "Book.java exists at src/main/java/x/Book.java")).contains("src/main/java/x/Book.java");
-        assertThat(GoalPlannerService.sourceFileWhoseExistenceIsDemanded(
+        assertThat(GoalProgression.sourceFileWhoseExistenceIsDemanded(
                 "A Java class `Member` exists in `src/main/java/x/Member.java`.")).contains("src/main/java/x/Member.java");
-        assertThat(GoalPlannerService.sourceFileWhoseExistenceIsDemanded(
+        assertThat(GoalProgression.sourceFileWhoseExistenceIsDemanded(
                 "A BookService class exists under src/main/java/x/")).contains("src/main/java/x/BookService.");
-        assertThat(GoalPlannerService.sourceFileWhoseExistenceIsDemanded(
+        assertThat(GoalProgression.sourceFileWhoseExistenceIsDemanded(
                 "A Loan class exists in `src/main/java/x/Loan.java` with fields for id and bookId"))
                 .as("a sentence that also states CONTENT is not a demand for existence").isEmpty();
-        assertThat(GoalPlannerService.sourceFileWhoseExistenceIsDemanded(
+        assertThat(GoalProgression.sourceFileWhoseExistenceIsDemanded(
                 "A `BookDTO` class exists in the `com.example.library.domain.dto` package.")).isEmpty();
     }
 
@@ -384,7 +386,7 @@ class ObservedLeafPromotionTest {
                 "Running `java -jar app.jar unknown` exits with code 3")));
         assertThat(claims).isNotEmpty(); // the claim is readable without any endpoint in sight
 
-        assertThat(service.promoteSatisfiedLeaves(observing(claims))).isEqualTo(1);
+        assertThat(Progression.of(service).promoteSatisfiedLeaves(observing(claims))).isEqualTo(1);
         assertThat(service.getRemainingGoals()).isEmpty();
     }
 

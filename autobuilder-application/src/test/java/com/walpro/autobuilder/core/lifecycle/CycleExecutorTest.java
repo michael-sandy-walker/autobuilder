@@ -46,6 +46,7 @@ class CycleExecutorTest {
 
     @Mock private ExecutionEngine adaptiveExecutionEngine;
     @Mock private GoalPlannerService goalPlannerService;
+    @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
     @Mock private SubGoalFulfillmentHeuristic subGoalFulfillmentHeuristic;
     @Mock private InterpretationService interpretationService;
     @Mock private CycleScoreRecorder cycleScoreRecorder;
@@ -65,7 +66,7 @@ class CycleExecutorTest {
     @BeforeEach
     void setUpMutationSnapshotService() throws Exception {
         // T4-MD step 3: the cycle settles the pointer where it used to read it; settling answers the stubbed read.
-        org.mockito.Mockito.lenient().when(goalPlannerService.settleCurrentSubGoal())
+        org.mockito.Mockito.lenient().when(goalProgression.settleCurrentSubGoal())
                 .thenAnswer(call -> goalPlannerService.getCurrentSubGoal());
         org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
     }
@@ -344,14 +345,14 @@ class CycleExecutorTest {
         });
 
         var applied = mock(com.walpro.autobuilder.run.goal.GoalProgressApplicationResult.class);
-        when(goalPlannerService.applyGoalProgress("sub-1", GoalProgressState.PROGRESSING)).thenReturn(applied);
+        when(goalProgression.applyGoalProgress("sub-1", GoalProgressState.PROGRESSING)).thenReturn(applied);
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
-        verify(goalPlannerService).applyGoalProgress("sub-1", GoalProgressState.PROGRESSING);
+        verify(goalProgression).applyGoalProgress("sub-1", GoalProgressState.PROGRESSING);
         assertThat(out.lastGoalProgressApplication()).isSameAs(applied);
     }
 
@@ -368,14 +369,14 @@ class CycleExecutorTest {
         });
 
         var applied = mock(com.walpro.autobuilder.run.goal.GoalProgressApplicationResult.class);
-        when(goalPlannerService.applyGoalProgress("sub-1", GoalProgressState.STAGNATING)).thenReturn(applied);
+        when(goalProgression.applyGoalProgress("sub-1", GoalProgressState.STAGNATING)).thenReturn(applied);
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
-        verify(goalPlannerService).applyGoalProgress("sub-1", GoalProgressState.STAGNATING);
+        verify(goalProgression).applyGoalProgress("sub-1", GoalProgressState.STAGNATING);
         assertThat(out.lastGoalProgressApplication()).isSameAs(applied);
     }
 
@@ -391,7 +392,7 @@ class CycleExecutorTest {
 
         cycleExecutor.runCycle(baseContext("cycle-1"));
 
-        verify(goalPlannerService, never()).applyGoalProgress(anyString(), eq(GoalProgressState.FULFILLED), any());
+        verify(goalProgression, never()).applyGoalProgress(anyString(), eq(GoalProgressState.FULFILLED), any());
     }
 
     @Test
@@ -435,17 +436,17 @@ class CycleExecutorTest {
         when(subGoalFulfillmentHeuristic.decide(any()))
                 .thenReturn(SubGoalFulfillmentHeuristic.FulfillmentDecision.yes(0.9, "ok"));
         GoalProgressApplicationResult applied = mock(GoalProgressApplicationResult.class);
-        when(goalPlannerService.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(applied);
+        when(goalProgression.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(applied);
 
         cycleExecutor.runCycle(baseContext("cycle-1"));
 
         verify(subGoalFulfillmentHeuristic, never()).decide(any());
         verify(goalPlannerService, never()).graduateSubgoal(anyString(), any(), any());
-        verify(goalPlannerService, never()).applyGoalProgress(anyString(), eq(GoalProgressState.FULFILLED), any());
+        verify(goalProgression, never()).applyGoalProgress(anyString(), eq(GoalProgressState.FULFILLED), any());
 
         cycleExecutor.runCycle(baseContext("cycle-2"));
 
-        verify(goalPlannerService, times(1)).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any());
+        verify(goalProgression, times(1)).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any());
     }
 
     @Test
@@ -462,7 +463,7 @@ class CycleExecutorTest {
         GoalProgressApplicationResult applied = mock(GoalProgressApplicationResult.class);
         when(applied.promoted()).thenReturn(true);
         when(applied.newSubGoalId()).thenReturn("sub-2");
-        when(goalPlannerService.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(applied);
+        when(goalProgression.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(applied);
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(org.mockito.Mockito.spy(new GoalEntity())));
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of(org.mockito.Mockito.spy(new GoalEntity())));
@@ -551,7 +552,7 @@ class CycleExecutorTest {
         when(fulfilled.previousSubGoalId()).thenReturn("sub-1");
         when(fulfilled.newSubGoalId()).thenReturn(null);
         when(fulfilled.rootAutoCompleted()).thenReturn(false);
-        when(goalPlannerService.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any()))
+        when(goalProgression.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any()))
                 .thenReturn(fulfilled);
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
@@ -577,7 +578,7 @@ class CycleExecutorTest {
 
         when(applied.promoted()).thenReturn(true);
         when(applied.newSubGoalId()).thenReturn("sub-2");
-        when(goalPlannerService.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(applied);
+        when(goalProgression.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(applied);
 
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of(org.mockito.Mockito.spy(new GoalEntity())));
@@ -619,7 +620,7 @@ class CycleExecutorTest {
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
         // Contract: out-of-scope blocks progress commit.
-        verify(goalPlannerService, never()).applyGoalProgress(anyString(), any());
+        verify(goalProgression, never()).applyGoalProgress(anyString(), any());
 
         // Also: out-of-scope blocks completion + merge.
         verify(subGoalFulfillmentHeuristic, never()).decide(any());
@@ -664,7 +665,7 @@ class CycleExecutorTest {
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
         // Invariant: block progress application
-        verify(goalPlannerService, never()).applyGoalProgress(anyString(), any());
+        verify(goalProgression, never()).applyGoalProgress(anyString(), any());
 
         // Invariant: block downstream stage execution
         verify(subGoalFulfillmentHeuristic, never()).decide(any());
@@ -735,7 +736,7 @@ class CycleExecutorTest {
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
         verify(subGoalFulfillmentHeuristic, never()).decide(any());
-        verify(goalPlannerService, never()).applyGoalProgress(anyString(), eq(GoalProgressState.FULFILLED), any());
+        verify(goalProgression, never()).applyGoalProgress(anyString(), eq(GoalProgressState.FULFILLED), any());
         assertThat(out.subgoalPromoted()).isFalse();
         assertThat(out.cycleResultState()).isNotEqualTo(CycleResultState.GOAL_FULFILLED);
     }
@@ -767,13 +768,13 @@ class CycleExecutorTest {
         GoalProgressApplicationResult result = mock(GoalProgressApplicationResult.class);
         when(result.promoted()).thenReturn(true);
         when(result.newSubGoalId()).thenReturn("sub-2");
-        when(goalPlannerService.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(result);
+        when(goalProgression.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(result);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
-        verify(goalPlannerService).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any());
+        verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any());
         verifyNoInteractions(adaptiveExecutionEngine);
         assertThat(out.subgoalPromoted()).isTrue();
         assertThat(out.currentSubGoalId()).isEqualTo("sub-2");
@@ -811,7 +812,7 @@ class CycleExecutorTest {
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
         verify(adaptiveExecutionEngine).runCycle(any());
-        verify(goalPlannerService, never())
+        verify(goalProgression, never())
                 .applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any());
     }
 
@@ -978,7 +979,7 @@ class CycleExecutorTest {
             return ctx.withMutationState(MutationAcceptanceState.ACCEPTED)
                     .withGoalProgress(GoalProgressState.PROGRESSING);
         });
-        when(goalPlannerService.applyGoalProgress("sub-1", GoalProgressState.PROGRESSING))
+        when(goalProgression.applyGoalProgress("sub-1", GoalProgressState.PROGRESSING))
                 .thenReturn(mock(GoalProgressApplicationResult.class));
     }
 
@@ -990,7 +991,7 @@ class CycleExecutorTest {
                     .withGoalProgress(GoalProgressState.PROGRESSING)
                     .withMerged(true);
         });
-        when(goalPlannerService.applyGoalProgress("sub-1", GoalProgressState.PROGRESSING))
+        when(goalProgression.applyGoalProgress("sub-1", GoalProgressState.PROGRESSING))
                 .thenReturn(mock(GoalProgressApplicationResult.class));
     }
 
@@ -1003,7 +1004,7 @@ class CycleExecutorTest {
                     .issueRequest(ChannelRequest.of(signalType, 1.0, "test",
                             ChannelRequest.horizonFromDecay(1.0, 0.5)));
         });
-        when(goalPlannerService.applyGoalProgress("sub-1", GoalProgressState.PROGRESSING))
+        when(goalProgression.applyGoalProgress("sub-1", GoalProgressState.PROGRESSING))
                 .thenReturn(mock(GoalProgressApplicationResult.class));
     }
 
@@ -1029,7 +1030,7 @@ class CycleExecutorTest {
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
         // FULFILLED must be suppressed — applyGoalProgress should not be called with FULFILLED
-        verify(goalPlannerService, never()).applyGoalProgress(anyString(), eq(GoalProgressState.FULFILLED), any());
+        verify(goalProgression, never()).applyGoalProgress(anyString(), eq(GoalProgressState.FULFILLED), any());
         assertThat(out.subgoalPromoted()).isFalse();
         assertThat(out.cycleResultState()).isNotEqualTo(CycleResultState.GOAL_FULFILLED);
     }
@@ -1050,13 +1051,13 @@ class CycleExecutorTest {
         GoalProgressApplicationResult fulfilled = mock(GoalProgressApplicationResult.class);
         when(fulfilled.promoted()).thenReturn(true);
         when(fulfilled.newSubGoalId()).thenReturn("sub-2");
-        when(goalPlannerService.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(fulfilled);
+        when(goalProgression.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(fulfilled);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(org.mockito.Mockito.spy(new GoalEntity())));
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
-        verify(goalPlannerService).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any());
+        verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any());
         assertThat(out.subgoalPromoted()).isTrue();
     }
 
@@ -1079,13 +1080,13 @@ class CycleExecutorTest {
         GoalProgressApplicationResult fulfilled = mock(GoalProgressApplicationResult.class);
         when(fulfilled.promoted()).thenReturn(true);
         when(fulfilled.newSubGoalId()).thenReturn("sub-2");
-        when(goalPlannerService.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(fulfilled);
+        when(goalProgression.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(fulfilled);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(org.mockito.Mockito.spy(new GoalEntity())));
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
-        verify(goalPlannerService).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any());
+        verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any());
         assertThat(out.subgoalPromoted()).isTrue();
     }
 
@@ -1106,13 +1107,13 @@ class CycleExecutorTest {
         GoalProgressApplicationResult fulfilled = mock(GoalProgressApplicationResult.class);
         when(fulfilled.promoted()).thenReturn(true);
         when(fulfilled.newSubGoalId()).thenReturn("sub-2");
-        when(goalPlannerService.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(fulfilled);
+        when(goalProgression.applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any())).thenReturn(fulfilled);
         when(goalPlannerService.getRemainingGoals()).thenReturn(List.of(org.mockito.Mockito.spy(new GoalEntity())));
         when(goalPlannerService.getCompletedGoals()).thenReturn(List.of());
 
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
-        verify(goalPlannerService).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any());
+        verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any());
         assertThat(out.subgoalPromoted()).isTrue();
     }
 
@@ -1199,8 +1200,8 @@ class CycleExecutorTest {
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-rb"));
 
         // T1-DX: Closure must be skipped on the rolled-back path.
-        verify(goalPlannerService, never()).applyGoalProgress(anyString(), eq(GoalProgressState.FULFILLED), any());
-        verify(goalPlannerService, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.PROGRESSING));
+        verify(goalProgression, never()).applyGoalProgress(anyString(), eq(GoalProgressState.FULFILLED), any());
+        verify(goalProgression, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.PROGRESSING));
         assertThat(out.subgoalPromoted()).isFalse();
         // deriveCycleResult must surface ROLLED_BACK rather than CONTINUE/GOAL_FULFILLED.
         assertThat(out.cycleResultState()).isEqualTo(CycleResultState.ROLLED_BACK);
@@ -1372,6 +1373,6 @@ class CycleExecutorTest {
 
         cycleExecutor.runCycle(baseContext("cycle-1"));
 
-        verify(goalPlannerService).promoteSatisfiedLeaves(observation);
+        verify(goalProgression).promoteSatisfiedLeaves(observation);
     }
 }

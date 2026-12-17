@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.goal;
 
+import com.walpro.autobuilder.testsupport.Progression;
+
 import com.walpro.autobuilder.testsupport.PlannerJournals;
 
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
@@ -100,7 +102,7 @@ class GoalPlannerServiceOriginatingObservationTest {
         stamp(BlockerTypes.CLAIM_SERVES);
         withVerifier(true);
 
-        service.transitionGoal("A", GoalStatus.COMPLETED, "fulfilled (score=0.80): score-based closure");
+        Progression.of(service).transitionGoal("A", GoalStatus.COMPLETED, "fulfilled (score=0.80): score-based closure");
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(observedAsked).as("asked about the item's own defect").containsExactly(DEFECT);
@@ -111,7 +113,7 @@ class GoalPlannerServiceOriginatingObservationTest {
         stamp(BlockerTypes.CLAIM_SERVES);
         withVerifier(false);
 
-        service.transitionGoal("A", GoalStatus.COMPLETED, "fulfilled (score=0.80): score-based closure");
+        Progression.of(service).transitionGoal("A", GoalStatus.COMPLETED, "fulfilled (score=0.80): score-based closure");
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -123,7 +125,7 @@ class GoalPlannerServiceOriginatingObservationTest {
         withVerifier(true);
 
         // The promotion path: the one that injects a repair item for an attributed refusal.
-        service.promoteCurrentSubGoal();
+        Progression.of(service).promoteCurrentSubGoal();
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(criteriaAsked).containsExactly(List.of(QUOTED));
@@ -136,7 +138,7 @@ class GoalPlannerServiceOriginatingObservationTest {
     void anItemNoGateRaisedIsNotAskedAboutAnObservation() {
         withVerifier(true);
 
-        service.transitionGoal("A", GoalStatus.COMPLETED, "fulfilled (score=0.80): score-based closure");
+        Progression.of(service).transitionGoal("A", GoalStatus.COMPLETED, "fulfilled (score=0.80): score-based closure");
 
         assertThat(observedAsked).isEmpty();
         assertThat(service.getGoalById("A").getStatus())
@@ -163,7 +165,7 @@ class GoalPlannerServiceOriginatingObservationTest {
         withVerifier(false);
         withPackageGate(false);
 
-        service.transitionGoal("A", GoalStatus.COMPLETED, "fulfilled (score=0.80): score-based closure");
+        Progression.of(service).transitionGoal("A", GoalStatus.COMPLETED, "fulfilled (score=0.80): score-based closure");
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(observedAsked).as("answered by the archive, not by a launch").isEmpty();
@@ -175,7 +177,7 @@ class GoalPlannerServiceOriginatingObservationTest {
         withVerifier(false);
         withPackageGate(true);
 
-        service.transitionGoal("A", GoalStatus.COMPLETED, "fulfilled (score=0.80): score-based closure");
+        Progression.of(service).transitionGoal("A", GoalStatus.COMPLETED, "fulfilled (score=0.80): score-based closure");
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
@@ -186,7 +188,7 @@ class GoalPlannerServiceOriginatingObservationTest {
         stamp(BlockerTypes.CLAIM_ARCHIVE_ENTRY_POINT);
         withVerifier(false);
 
-        service.transitionGoal("A", GoalStatus.COMPLETED, "fulfilled (score=0.80): score-based closure");
+        Progression.of(service).transitionGoal("A", GoalStatus.COMPLETED, "fulfilled (score=0.80): score-based closure");
 
         assertThat(service.getGoalById("A").getStatus()).isEqualTo(GoalStatus.ACTIVE);
     }

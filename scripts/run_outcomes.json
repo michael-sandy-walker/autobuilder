@@ -20899,7 +20899,40 @@
    "terminal": "GOAL_FULFILLED",
    "total_cycles": "22",
    "toycase": "firestarter v3"
+  },
+  "2026-12-17_10-24-54": {
+   "build": "4b55756e",
+   "clauses_closed_vs_control": "0",
+   "cost_readout": "build=228241ms/27 package-gate=25266ms/3 boot-gate=2358ms/2",
+   "criteria_authored": "73",
+   "criteria_elaboration": "28",
+   "criteria_executable_count": "0",
+   "criteria_executable_pct": "0",
+   "criteria_ungroundable_input": "0",
+   "drift_tail_cycles": "7",
+   "median_cycle_seconds": "189",
+   "merges": "1",
+   "peaked_at_cycle": "cycle-1797500469335 (8/15)",
+   "preserved_source": "loop-preserved",
+   "recorded": "2026-12-17",
+   "repeat_proposals": "1",
+   "repeats_refused": "1",
+   "run_duration_min": "50.9",
+   "score_delta": "+0",
+   "smoke": "SMOKE: 2/3",
+   "smoke_failed_checks": "3",
+   "smoke_pass": 2,
+   "smoke_preserved": "SMOKE: 2/3",
+   "smoke_strict": "2/3 discounted=none",
+   "smoke_total": 3,
+   "start_cleared_tree": "no",
+   "start_mode": "ADOPT_PROJECT",
+   "start_tree": "FOREIGN",
+   "target": "carry-t1-gw-rerun-12-17",
+   "terminal": "deadline",
+   "total_cycles": "15",
+   "toycase": "carry-t1-gw-rerun-12-17 v2"
   }
  },
- "updated": "2026-12-16"
+ "updated": "2026-12-17"
 }

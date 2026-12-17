@@ -11,7 +11,14 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-17 (Opus 5.5, midday) -- T1-ID, T2-FW, T1-IE BUILT; ONE LARGE-PROJECT RUN FOR ALL THREE -- START HERE
+## 2026-12-17 (Opus 5.5, afternoon) -- T1-ID, T2-FW, T1-IE CLOSED ON ONE LARGE-PROJECT RUN -- START HERE
+
+- **Branch `kernel-model`.** Code head `f1e9ee96`. Suite 5,082. No run live; Neo4j up.
+- **Closed:** T1-ID, T2-FW, T1-IE on run `2026-12-17_10-24-54` (reproduced 2026-11-23 T1-GW cut, `data/carry-t1-gw-rerun-12-17` v2): 0 cut prompts (then 23), 0 refused 'already implemented' (then 20), the missing class created and merged, artifact builds, SMOKE 2/3 (then artifact-build-failed).
+- **Launch note:** a carry case needs `scripts/prepare_module_change.sh <case> data/<case>/output` before preflight (carry_ticket.sh step 2b); without it ADOPT_PROJECT refuses to start.
+- **Next:** T4-MD step 4 (`GoalSelection`). Open, filed: T4-MV (divide large contexts).
+
+## 2026-12-17 (Opus 5.5, midday) -- T1-ID, T2-FW, T1-IE BUILT; ONE LARGE-PROJECT RUN FOR ALL THREE
 
 - **Branch `kernel-model`.** Code head `f1e9ee96`. Suite 5,082 (one test-only fix, class re-run). Neo4j up.
 - **Built today:** T1-ID (`130eaded`: no prompt over the window is sent; the verifier counts each file's heading), T2-FW (`2d0541a3`: status block -> a pointer to where a criterion's names occur, no verdict, no #NoDiff), T1-IE (`f1e9ee96`: items for failures in protected files name the allowed fix; every refused 'already implemented' reaches the stuck layer -> operator).

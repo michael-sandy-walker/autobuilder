@@ -17,8 +17,8 @@
 ---
 
 ## Tier 1 — Correctness (195)
-- [ ] `T1-IE` -- the loop hands evolution again and again work no allowed change can fix (a build failure in a protected file)
-- [ ] `T1-ID` -- a prompt over the context window is cut by the model server to its last half, silently
+- [x] `T1-IE` -- the loop hands evolution again and again work no allowed change can fix (a build failure in a protected file)
+- [x] `T1-ID` -- a prompt over the context window is cut by the model server to its last half, silently
 - [x] `T1-IC` -- the evolution prompt's CRITERIA PROGRESS block reads the criteria results one position off (criterion 1 always unmet)
 - [ ] `T1-IB` -- The T1-BH guard (correct per its recorded decision) blocks GOAL_FULFILLED 30 times because nothing transitions the root to COMPLETED after the last subgoal is terminal, so the run stalls in a root-convergence-stall loop; filed 2026-12-15 by Autobuilder, not yet reviewed
 - [ ] `T1-IA` -- the boot gate probes a spec-named endpoint without the query parameters the spec states; a correct artifact is refused over a request the spec never makes
@@ -219,7 +219,7 @@
 - [x] `T1-GB` — A `#Delete` directive is parsed and then dropped at every later stage (diff, heuristics' view, probe tree, merge); a mutation that removes one of two parallel stores is rejected for the store it removed. Fixed 2026-09-14, one invariant in four homes; found by the T2-ES rewind
 
 ## Tier 2 — Steering quality (143)
-- [ ] `T2-FW` -- the evolution status block calls a criterion present when one of its names occurs anywhere, and invites #NoDiff
+- [x] `T2-FW` -- the evolution status block calls a criterion present when one of its names occurs anywhere, and invites #NoDiff
 - [n] `T2-FV` -- what closure finds out about a subgoal reaches the models without its how and why
 - [ ] `T2-FU` -- the planner and evolution prompts do not say how far each knowledge block can be trusted
 - [ ] `T2-FT` -- The loop's own T4-CV/T4-CZ entry-point gate and T4-CY behavioural self-check inject runnability subgoals (a `static void main` entry point, then a bootable jar with a main manifest) as mandatory work items for a spec that only names HTTP endpoints, so the run burns its deadline on packaging/startup work while all 23 functional smoke tests pass.; filed 2026-12-09 by Autobuilder, not yet reviewed

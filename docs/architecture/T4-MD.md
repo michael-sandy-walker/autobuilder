@@ -87,3 +87,4 @@ Each step removes the path it replaces in the same commit.
 - 2026-12-17: step 5 at `646fa652` (`CriteriaLedger`, `GoalWorkingState`; today's form, T4-MK's evidence model not built).
 - 2026-12-17: step 6 at `eef7c121` (`GoalTree`; six readers on it, enforced; four wait for T4-MK's requirements view).
 - 2026-12-17: step 7 at `795e2ab6` (scripted planner runs a recorded cycle; `aPlannerOnlyProposes`). Step 8 planned as six groups (ticket entry of this date), order 3, 1, 2, 6, 4, 5.
+- 2026-12-17: step 8 group 3 at `c1824663` (`GoalProgression`: closure entry points with progress and promotion, which call each other; field run held). Order from here 1, 2, 6, 4, 5.

@@ -11,7 +11,14 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-17 (Opus 5.5, end of day) -- T4-MD STEPS 3-7 DONE; STEP 8 PLANNED FOR A FRESH SESSION -- START HERE
+## 2026-12-17 (Opus 5.5, evening 2) -- T4-MD STEP 8 GROUP 3 DONE AND FIELD-HELD -- START HERE
+
+- **Branch `kernel-model`.** Code head `c1824663`. Suite 5,099 / 0 / 32. No run live; Neo4j up.
+- **Group 3 done** (`GoalProgression`, with progress and promotion; see the T4-MD ticket entry of this date). Field run `2026-12-17_17-51-02`: GOAL_FULFILLED, 7 cycles / 6.6 min, 23/23.
+- **The order was revised, with the user:** the planned 3, 1, 2, 6, 4, 5 grouped by the design's table without checking calls. Group 3 took promotion and the progress path along; group 1 (status and definition writes) also needs `persist()`, which every write ends in. Next: group 1, then 2 (what is left), 6, 4, 5.
+- **Traps met:** `mvn compile` reported SUCCESS on stale classes after the move -- clear `autobuilder-*/target/{classes,test-classes}` first; `AutobuilderServiceBuilder` mocks any collaborator not given (now gives a real planner its progression).
+
+## 2026-12-17 (Opus 5.5, end of day) -- T4-MD STEPS 3-7 DONE; STEP 8 PLANNED FOR A FRESH SESSION
 
 - **Branch `kernel-model`.** Code head `795e2ab6`. Suite 5,099 / 0 / 32. No run live; Neo4j up. Working tree clean (except the untracked `data/autobuilder/`).
 - **Done today on T4-MD:** steps 3 (closure judges in `ClosureEvaluator`), D2 (requiredness from the specification; derived goals copy criteria stamps), 4 (`GoalSelection`), 5 (`CriteriaLedger`, `GoalWorkingState`), 6 (`GoalTree`, six readers on it), 7 (scripted planner runs a recorded cycle; a planner only proposes). Field runs held on steps 3, D2, 4, 6; step 5's two runs halted on causes outside the step (T1-IB pattern; T1-IF filed).

@@ -17,6 +17,7 @@
 ---
 
 ## Tier 1 — Correctness (195)
+- [ ] `T1-IF` -- a subgoal's closure is refused on a runtime defect that touches none of its own criteria; the stuck layer then pauses
 - [x] `T1-IE` -- the loop hands evolution again and again work no allowed change can fix (a build failure in a protected file)
 - [x] `T1-ID` -- a prompt over the context window is cut by the model server to its last half, silently
 - [x] `T1-IC` -- the evolution prompt's CRITERIA PROGRESS block reads the criteria results one position off (criterion 1 always unmet)

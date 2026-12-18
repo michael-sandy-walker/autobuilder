@@ -11,7 +11,15 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-18 (Opus 5.5, after midnight) -- T4-MD STEP 8 GROUPS 2, 6, 4, 5 DONE; ALL SIX GROUPS DONE -- START HERE
+## 2026-12-18 (Opus 5.5, morning) -- GoalPlannerService DELETED; T4-MD ACCEPTANCE CHECKED, TWO DESIGN ITEMS OPEN -- START HERE
+
+- **Branch `kernel-model`.** Code head `8bab73b7`. Suite 5,099 / 0 / 32. No run live; Neo4j up.
+- **Done:** the planner is gone; its members are in `GoalTree`, `GoalCommands`, `GoalProgression`, and the new `RequirementsView` and `ClosureRefusals`; `WorkItemIntake`, `ClosureClaims` are beans. Field run `2026-12-18_09-39-22` GOAL_FULFILLED 13 cycles, 23/23. Ticket entry on T4-MD.
+- **Open on T4-MD (the user decides whether they block closing):** collaborators are setter-injected and optional, not constructor-required; `setCurrentCycleContext` still exists (on `GoalTree`).
+- **Tests:** `goal.GoalFixture` (test sources) stands in for the planner; `testsupport.Tree/Commands/Progression/TreeSync/Purpose`, mocked fixtures answer through `testsupport.Owners`.
+- **Trap met:** the model's warm-up timed out on a cold load after the night (`model-unreachable`); a relaunch a minute later worked.
+
+## 2026-12-18 (Opus 5.5, after midnight) -- T4-MD STEP 8 GROUPS 2, 6, 4, 5 DONE; ALL SIX GROUPS DONE
 
 - **Branch `kernel-model`.** Code head `9e585891`. Suite 5,099 / 0 / 32. No run live; Neo4j up. Done autonomously at the user's word ("continue with group 6, 4 and 5 step-by-step ... Include runs between them ... After 2 re-runs ... document it and continue").
 - **Groups:** 2 `cc270e7b` (restructuring an exhausted goal -> `GoalProgression`; pointer writes -> `GoalCommands`), 6 `07fd2464` (planning support -> `GoalCommands`/`GoalProgression`), 4 `e077ff03` (`GoalTreeSync`: load, journal recovery, graph mirror, rewind), 5 `9e585891` (`PurposeService` reads the specification for `GoalTree`'s root; input writes -> `GoalCommands`). Planner 2,151 -> 1,285 lines. Each entry on the T4-MD ticket.

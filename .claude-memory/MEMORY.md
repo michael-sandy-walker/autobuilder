@@ -13,12 +13,12 @@ Restamp a line the day you re-check it against its file.
 - Build `mvn clean install`, test `mvn test -Dtest=C#m`; targets `data/<name>/`, runs pick by `PREFLIGHT_TARGET=x`; goal stack `meta/GoalStack.json`; profiles `test`, `dev-local`, `dev-auto`, `fast`
 - **`.claude-memory/` IS the loading memory** — checkout/branch/cherry-pick touching it mutates live memory; commit first. Tiers T1 correctness .. T6 harness
 ## Roadmap
-- `roadmap-overview.md` — thin per-ticket index by tier. (reviewed 2026-12-14)
-- `roadmap.md` — backlog and ticket bodies (source of truth). (reviewed 2026-12-14)
+- `roadmap-overview.md` — thin per-ticket index by tier. (reviewed 2026-12-18)
+- `roadmap.md` — backlog and ticket bodies (source of truth). (reviewed 2026-12-18)
 - `tier_definitions.md` — tier meanings. (reviewed 2026-09-08)
 ## Meta / Process (YOU+ME work, not the product)
 - `meta_process.md` — how YOU+ME divide/sequence/staff work; "Model" = which Claude runs a session; M-H: reviews of Autobuilder's decisions, recommendations, nudges (every session watches: SessionStart hook + `scripts/nudges.py --wait`); a verdict on a draft judges the checker (2026-11-26). (reviewed 2026-11-26)
-- `refactoring_notes.md` -- review findings per class, not a queue; BEFORE changing a class, read its entry and fold in what fits the ticket. (reviewed 2026-12-13)
+- `refactoring_notes.md` -- review findings per class, not a queue; BEFORE changing a class, read its entry and fold in what fits the ticket. (reviewed 2026-12-18)
 ## Project insights
 Direction and orientation:
 - `project_architecture_review_authoritative.md`: the user, 2026-12-15: ChatGPT's kernel-model review is authoritative; T4-M reopened, T4-MR..MU filed, start at T4-MR; Maven-modules decision overturned. (reviewed 2026-12-15)
@@ -27,7 +27,7 @@ Direction and orientation:
 - `project_codex_coordination.md`: Codex is no longer used (user, 2026-12-06); Claude implements T4-M slices itself. (reviewed 2026-12-06)
 - `feedback_kernel_prototypes_are_targets.md`: unused kernel prototype types are T4-M migration targets; keep them, move callers onto them, delete the legacy side; a path with no user yet (installed providers) has a planned one -- never argue it away (2026-12-07). (reviewed 2026-12-07)
 - `project_session_agenda.md`: 2026-08-23 REORDER section is live; S1-S6 reasoning only; never a queue. (reviewed 2026-09-08)
-- `project_resume_state.md`: latest session/run state; only the NEWEST block has the entry marker. Read before quoting run numbers. (reviewed 2026-12-17)
+- `project_resume_state.md`: latest session/run state; only the NEWEST block has the entry marker. Read before quoting run numbers. (reviewed 2026-12-18)
 - `project_wave2_structure.md`: wave 2 layers; widen what the loop SEES only after scoping what it CONSULTS. (reviewed 2026-07-26)
 - `project_introspection_as_north_star.md`: goal = a loop with a self-model it consults before acting; "substrate or patch?". (reviewed 2026-09-08)
 - `project_living_project_vision.md`: a project keeps taking inputs (seed = first); OFFSPRING code+graph become knowledge. Before input/merge/import work. (reviewed 2026-10-30)
@@ -73,7 +73,7 @@ False completions and diagnosis lenses:
 - `project_local_first_constraint.md`: local execution is HARD; no hosted-model upgrade; one model fits the GPU -- no per-role model switching, per-request options (reasoning) reload nothing (2026-12-14). (reviewed 2026-12-14)
 - `project_meta_concrete_target_hint_idea.md`: historical; only if reviving a non-LLM concrete-target hint. (reviewed 2026-07-09)
 Operations:
-- `project_run_lifecycle_runbook.md`: start/stop/monitor runs, watcher traps, `early_stop.sh`, `bundle.py`, versioned toy cases; another agent may run in parallel; preflight posts an adopted seed itself (T6-W). (reviewed 2026-11-27)
+- `project_run_lifecycle_runbook.md`: start/stop/monitor runs, watcher traps, `early_stop.sh`, `bundle.py`, versioned toy cases; another agent may run in parallel; preflight posts an adopted seed itself (T6-W); preflight builds the WORKING TREE (2026-12-18). (reviewed 2026-12-18)
 - `project_log_and_backup_conventions.md` (+ superseded `project_tests_rotate_live_logs.md`): current run = unsuffixed `logs/behaviour.ndjson`, concatenated pretty JSON; tests use a scratch `FILE_BASE_PATH`. (reviewed 2026-09-08)
 - `reference_observatory.md`: `observatory/` submodule = local dashboard (roadmap, tickets, git, test reports, live events), port 8090; its writes (reviews carried out at once, findings, nudges); run `check_page.js` after any live.js change. (reviewed 2026-11-25)
 ## Feedback

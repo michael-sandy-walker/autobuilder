@@ -19,7 +19,7 @@ One writer of goal state, one read model, and separate owners for the decisions 
 | Requirements view | What the seed and specification require | `specification`, `writtenRequirementLines`, `statedRules`, `specDerivedRequirements`, `PurposeService` (T4-MK owns the model) |
 | `GoalWorkingState` | Per-goal run-scoped counters (merge counts, reproposals, undefined symbols, stagnation) -- checkpointed, not journaled | `saveGoalMetadata`, `get/set/incrementGoalMetadata*` |
 
-`GoalPlannerService` disappears; no facade is kept in its place. `setCurrentCycleContext` goes: each part receives
+`GoalPlannerService` disappears; no facade is kept in its place. `setCurrentCycleContext` goes (split to T4-MW, 2026-12-18): each part receives
 what it reads as arguments, not the cycle context.
 
 ## Migration steps
@@ -36,7 +36,8 @@ Each step removes the path it replaces in the same commit.
 5. `CriteriaLedger` and `GoalWorkingState`.
 6. `GoalTree` as the projection; `GoalStackFile` and the graph mirror behind it.
 7. Planning capability: a second, scripted `PlanningCapability` implementation runs a recorded cycle.
-8. Delete `GoalPlannerService`; the 26 optional collaborators are gone or constructor-required in their new owner.
+8. Delete `GoalPlannerService`; the 26 optional collaborators are gone or in their new owner -- constructor-required
+   where always present, setter-injected and optional where absent by design (amended 2026-12-18).
 
 ## Dependencies
 
@@ -89,3 +90,6 @@ Each step removes the path it replaces in the same commit.
 - 2026-12-17: step 7 at `795e2ab6` (scripted planner runs a recorded cycle; `aPlannerOnlyProposes`). Step 8 planned as six groups (ticket entry of this date), order 3, 1, 2, 6, 4, 5.
 - 2026-12-17: step 8 group 3 at `c1824663` (`GoalProgression`: closure entry points with progress and promotion, which call each other; field run held). Order from here 1, 2, 6, 4, 5.
 - 2026-12-17: step 8 group 1 at `3640d6a8` (`GoalCommands` the one writer; completing and giving up in `GoalProgression`; specification rule in `PurposeService`). Field: one deadline run (a `-parameters` gate item never closed), rerun held. Next 2, 6, 4, 5.
+- 2026-12-17: step 8 group 1 at `3640d6a8` (`GoalCommands` the one writer; specification to `PurposeService`); group 2 at `cc270e7b`; group 6 at `07fd2464`.
+- 2026-12-18: step 8 group 4 at `e077ff03` (`GoalTreeSync`), group 5 at `9e585891` (requirements and inputs); `GoalPlannerService` deleted at `8bab73b7` (`RequirementsView`, `ClosureRefusals`; tests on `GoalFixture`).
+- 2026-12-18: acceptance checked; the user agreed ("Ok, agreed"): step 8's collaborator wording amended (optional ones stay setter-injected), `setCurrentCycleContext` split to T4-MW. T4-MD closed.

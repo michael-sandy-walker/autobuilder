@@ -11,11 +11,11 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-18 (Opus 5.5, morning) -- GoalPlannerService DELETED; T4-MD ACCEPTANCE CHECKED, TWO DESIGN ITEMS OPEN -- START HERE
+## 2026-12-18 (Opus 5.5, morning) -- GoalPlannerService DELETED; T4-MD CLOSED; T4-MW FILED -- START HERE
 
 - **Branch `kernel-model`.** Code head `8bab73b7`. Suite 5,099 / 0 / 32. No run live; Neo4j up.
 - **Done:** the planner is gone; its members are in `GoalTree`, `GoalCommands`, `GoalProgression`, and the new `RequirementsView` and `ClosureRefusals`; `WorkItemIntake`, `ClosureClaims` are beans. Field run `2026-12-18_09-39-22` GOAL_FULFILLED 13 cycles, 23/23. Ticket entry on T4-MD.
-- **Open on T4-MD (the user decides whether they block closing):** collaborators are setter-injected and optional, not constructor-required; `setCurrentCycleContext` still exists (on `GoalTree`).
+- **T4-MD closed** at the user's word ("Ok, agreed"): optional collaborators stay setter-injected (design amended); removing `setCurrentCycleContext` filed as T4-MW.
 - **Tests:** `goal.GoalFixture` (test sources) stands in for the planner; `testsupport.Tree/Commands/Progression/TreeSync/Purpose`, mocked fixtures answer through `testsupport.Owners`.
 - **Trap met:** the model's warm-up timed out on a cold load after the night (`model-unreachable`); a relaunch a minute later worked.
 

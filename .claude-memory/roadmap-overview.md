@@ -599,7 +599,8 @@
 - [x] `T4-MA` -- Establish the modular refactoring baseline
 - [x] `T4-MB` -- Separate the kernel and version its boundary contracts
 - [ ] `T4-MC` -- Give run, cycle and attempt coordination explicit owners (reopened 2026-12-15 from the architecture review)
-- [ ] `T4-MD` -- Separate goal operations, planning and closure (reopened 2026-12-15 from the architecture review)
+- [x] `T4-MD` -- Separate goal operations, planning and closure (reopened 2026-12-15 from the architecture review; closed 2026-12-18)
+- [ ] `T4-MW` -- The goal package's parts receive the cycle as an argument, not from the goal tree
 - [ ] `T4-ME` -- Give agents and coordinators narrow capability contracts (reopened 2026-12-15 from the architecture review)
 - [ ] `T4-MF` -- Extract adaptive selection as the default strategy (reopened 2026-12-15 from the architecture review)
 - [x] `T4-MI` -- Separate verification, execution tools and technology adapters

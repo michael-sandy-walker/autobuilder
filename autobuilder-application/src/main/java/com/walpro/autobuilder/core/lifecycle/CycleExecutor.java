@@ -13,7 +13,6 @@ import com.walpro.autobuilder.core.engine.ExecutionEngine;
 import com.walpro.autobuilder.core.interpretation.InterpretationService;
 import com.walpro.autobuilder.goal.AttemptIds;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalProgressApplicationResult;
 import com.walpro.autobuilder.goal.GoalProgress;
 import com.walpro.autobuilder.run.goal.GoalStatus;
@@ -46,7 +45,9 @@ import com.walpro.autobuilder.run.SignalReadout;
 public class CycleExecutor implements CheckpointableState {
 
     private final ExecutionEngine executionEngine;
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
+    private final com.walpro.autobuilder.goal.WorkItemIntake workItemIntake;
+    private final com.walpro.autobuilder.goal.RequirementsView requirementsView;
     private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
@@ -163,7 +164,7 @@ public class CycleExecutor implements CheckpointableState {
     private com.walpro.autobuilder.core.service.merge.FileVariantCollector journalVariants;
 
     public CycleContextData runCycle(CycleContextData context) {
-        goalPlannerService.setCurrentCycleContext(context);
+        goalTree.setCurrentCycleContext(context);
 
         context = syncContextFromGoals(context);
 
@@ -194,9 +195,9 @@ public class CycleExecutor implements CheckpointableState {
         // leaves get worked. Mirrors the T1-DD invariant at the early-exit producer site.
         String earlyExitSubGoalId = context.currentSubGoalId();
         if (earlyExitSubGoalId != null && GoalProgress.closesFromBank(
-                goalPlannerService.allCriteriaDefinedAndBanked(earlyExitSubGoalId),
-                goalPlannerService.getGoalMetadataInt(earlyExitSubGoalId, com.walpro.autobuilder.goal.GoalWorkingState.MERGES),
-                goalPlannerService.hasNoActiveDescendants(earlyExitSubGoalId))) {
+                goalTree.allCriteriaDefinedAndBanked(earlyExitSubGoalId),
+                goalTree.getGoalMetadataInt(earlyExitSubGoalId, com.walpro.autobuilder.goal.GoalWorkingState.MERGES),
+                goalTree.hasNoActiveDescendants(earlyExitSubGoalId))) {
             log.info("T3-BL: all criteria banked for subGoalId={}. Applying FULFILLED early exit.", earlyExitSubGoalId);
             GoalProgressApplicationResult earlyResult =
                     goalProgression.applyGoalProgress(earlyExitSubGoalId, GoalProgressState.FULFILLED, "all acceptance criteria banked");
@@ -204,8 +205,8 @@ public class CycleExecutor implements CheckpointableState {
             context = context
                     .withSubgoalPromoted(earlyResult != null && earlyResult.promoted())
                     .withCurrentSubGoalId(earlyResult != null ? earlyResult.newSubGoalId() : earlyExitSubGoalId)
-                    .withRemainingGoals(goalPlannerService.getRemainingGoals())
-                    .withCompletedGoals(goalPlannerService.getCompletedGoals())
+                    .withRemainingGoals(goalTree.getRemainingGoals())
+                    .withCompletedGoals(goalTree.getCompletedGoals())
                     .withLastGoalProgressApplication(earlyResult)
                     .withCurrentSubGoalDescription(nextGoalEntity != null ? nextGoalEntity.getDescription() : null);
             CycleResultState earlyState = deriveCycleResult(context);
@@ -213,7 +214,7 @@ public class CycleExecutor implements CheckpointableState {
             context = tickSignalsTracked(context);
             if (context.currentSubGoalId() != null) {
                 // T4-BZ-3 (I6): the scoped kinds persist on the channel carrier.
-                goalPlannerService.saveSubgoalRequests(context.currentSubGoalId(),
+                goalCommands.saveSubgoalRequests(context.currentSubGoalId(),
                         context.requests().ofKinds(BasicSignals.SUBGOAL_SCOPED_SIGNALS));
             }
             emitCycleEnd(context, "criteria_banked_early_exit");
@@ -249,7 +250,7 @@ public class CycleExecutor implements CheckpointableState {
         // T1-HR: what the goal service renders into a replan from here on is this cycle's state after the agents, not
         // its start -- run 2026-12-08_00-23-10 replanned from a start-of-cycle problem list that still held a blocker
         // the evaluation had already retired.
-        goalPlannerService.setCurrentCycleContext(context);
+        goalTree.setCurrentCycleContext(context);
         context = applyEvaluationProgressIfPresent(context);
         context = applyCompletion(context);
 
@@ -270,8 +271,8 @@ public class CycleExecutor implements CheckpointableState {
         // T1-HM: both directions read the tree as merged, not the cycle's starting view: in the cycle that merged the
         // entry point, the starting view had none, the requirement was raised again and reopened the subgoal just
         // closed for it (run 2026-12-07_22-42-00).
-        java.util.Map<String, String> treeNow = goalPlannerService.outputNow();
-        goalPlannerService.requireEntryPointNow(treeNow);
+        java.util.Map<String, String> treeNow = requirementsView.outputNow();
+        workItemIntake.requireEntryPointNow(treeNow);
         // T4-DW: the same scan in the retiring direction, on the same cycle and the same
         // inputs. An entry-point requirement that the sources now satisfy is not work; it is
         // an ACTIVE leaf, and one of those is enough to make autoCompleteRootIfSatisfied
@@ -320,8 +321,8 @@ public class CycleExecutor implements CheckpointableState {
             String spec = purposeService.specification();
             com.walpro.autobuilder.build.BehaviouralSelfCheck.SelfCheckResult selfCheck =
                     behaviouralSelfCheck.observeWithEvidence(
-                            context, spec, goalPlannerService::requirementsWorthObserving);
-            selfCheck.finding().ifPresent(defect -> goalPlannerService.injectObservedBehaviouralDefect(
+                            context, spec, requirementsView::requirementsWorthObserving);
+            selfCheck.finding().ifPresent(defect -> workItemIntake.injectObservedBehaviouralDefect(
                     defect,
                     selfCheck.observation().refutation()
                             .map(com.walpro.autobuilder.run.goal.ClaimRefutation::refutedCriteria)
@@ -358,14 +359,14 @@ public class CycleExecutor implements CheckpointableState {
         // and restarts restore the correct per-subgoal history rather than global carried state.
         if (context.currentSubGoalId() != null) {
             // T4-BZ-3 (I6): the scoped kinds persist on the channel carrier.
-            goalPlannerService.saveSubgoalRequests(context.currentSubGoalId(),
+            goalCommands.saveSubgoalRequests(context.currentSubGoalId(),
                     context.requests().ofKinds(BasicSignals.SUBGOAL_SCOPED_SIGNALS));
         }
 
         // T1-DD: end-of-cycle invariant check — surfaces COMPLETED nodes with ACTIVE direct
         // children. Should be 0 once the markGoalCompleted guard is in place; non-zero means
         // a code path bypassed the guard and the tree is structurally inconsistent.
-        goalPlannerService.assertGoalTreeIntegrity();
+        goalProgression.assertGoalTreeIntegrity();
 
         // T1-ET Part B: livelock invariant. Should never fire once the primary + secondary
         // fixes (promoteCurrentSubGoal early-return + T3-BL hasNoActiveDescendants guard) are
@@ -538,7 +539,7 @@ public class CycleExecutor implements CheckpointableState {
             goalCommands.saveCriteriaPassStatus(subGoalId, ctx.cumulativeCriteriaStatus());
         }
         if (ctx.criteriaConsecutiveFailCount() != null) {
-            goalPlannerService.saveCriteriaFailStreak(subGoalId, ctx.criteriaConsecutiveFailCount());
+            goalCommands.saveCriteriaFailStreak(subGoalId, ctx.criteriaConsecutiveFailCount());
         }
     }
 
@@ -559,7 +560,7 @@ public class CycleExecutor implements CheckpointableState {
             // T1-DJ: a GOAL_EXHAUSTED signal present with a COMPLETED root means the goal was
             // fulfilled (e.g. by autoCompleteRootIfSatisfied) before the signal was consumed.
             // Return GOAL_FULFILLED so the correct terminal narrative is emitted.
-            GoalView exhaustedRoot = goalPlannerService.getRootGoal();
+            GoalView exhaustedRoot = goalTree.getRootGoal();
             if (exhaustedRoot != null && exhaustedRoot.getStatus() == GoalStatus.COMPLETED) {
                 log.info("T1-DJ: GOAL_EXHAUSTED signal present but root is COMPLETED — returning GOAL_FULFILLED.");
                 return CycleResultState.GOAL_FULFILLED;
@@ -586,7 +587,7 @@ public class CycleExecutor implements CheckpointableState {
                         && goalProgressApplicationResult.previousSubGoalId() != null
                         && ctx.currentSubGoalId() == null;
         if (leafCompletedNow && ctx.remainingGoals().isEmpty()) {
-            GoalView root = goalPlannerService.getRootGoal();
+            GoalView root = goalTree.getRootGoal();
             if (root != null && root.getStatus() == GoalStatus.COMPLETED) {
                 return CycleResultState.GOAL_FULFILLED;
             }
@@ -637,8 +638,8 @@ public class CycleExecutor implements CheckpointableState {
 
         return ctx
                 .withLastGoalProgressApplication(applied)
-                .withRemainingGoals(goalPlannerService.getRemainingGoals())
-                .withCompletedGoals(goalPlannerService.getCompletedGoals())
+                .withRemainingGoals(goalTree.getRemainingGoals())
+                .withCompletedGoals(goalTree.getCompletedGoals())
                 .withCurrentSubGoalDescription(nextGoalEntity != null ? nextGoalEntity.getDescription() : null);
     }
 
@@ -681,7 +682,7 @@ public class CycleExecutor implements CheckpointableState {
         // so no merge step is needed) or when the subgoal has a prior successful merge (mergeCount>0)
         // so we only block the very first merge-less FULFILLED on a freshly-started subgoal.
         if (GoalProgress.awaitsMerge(ctx.mutationState() == MutationAcceptanceState.ACCEPTED && !ctx.merged(),
-                ctx.hasOpenRequest(BasicSignals.EVOLUTION_NOOP), goalPlannerService.getGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.MERGES))) {
+                ctx.hasOpenRequest(BasicSignals.EVOLUTION_NOOP), goalTree.getGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.MERGES))) {
             log.warn("T1-CU: suppressing FULFILLED — accepted mutation not merged and mergeCount=0. subGoalId={}", subGoalId);
             return ctx;
         }
@@ -709,8 +710,8 @@ public class CycleExecutor implements CheckpointableState {
         return ctx
                 .withSubgoalPromoted(promoted)
                 .withCurrentSubGoalId(applied != null ? applied.newSubGoalId() : ctx.currentSubGoalId())
-                .withRemainingGoals(goalPlannerService.getRemainingGoals())
-                .withCompletedGoals(goalPlannerService.getCompletedGoals())
+                .withRemainingGoals(goalTree.getRemainingGoals())
+                .withCompletedGoals(goalTree.getCompletedGoals())
                 .withLastGoalProgressApplication(applied)
                 .withCurrentSubGoalDescription(nextGoalEntity != null ? nextGoalEntity.getDescription() : null);
     }
@@ -746,7 +747,7 @@ public class CycleExecutor implements CheckpointableState {
     }
 
     private CycleContextData syncContextFromGoals(CycleContextData ctx) {
-        GoalView root = goalPlannerService.getRootGoal();
+        GoalView root = goalTree.getRootGoal();
         GoalView current = goalProgression.settleCurrentSubGoal();
 
         String rootId = root != null ? root.getId() : ctx.currentGoalId();
@@ -755,7 +756,7 @@ public class CycleExecutor implements CheckpointableState {
         String subId = current != null ? current.getId() : null;
         String subDesc = current != null ? current.getDescription() : null;
 
-        AttemptIds ids = goalPlannerService.ensureAttemptIdsForCurrentScope();
+        AttemptIds ids = goalCommands.ensureAttemptIdsForCurrentScope();
 
         // Bug T3-B2: EvolutionAgent.ensureAttemptId() sets lastAttemptId = cycleName (e.g. "cycle-<ts>"),
         // which is the ID under which the EvolutionAttempt node is stored in Neo4j. Always overwriting

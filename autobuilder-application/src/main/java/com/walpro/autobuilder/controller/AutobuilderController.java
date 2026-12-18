@@ -31,7 +31,6 @@ public class AutobuilderController {
     private final com.walpro.autobuilder.core.coldread.ColdReadVerification coldReadVerification;
     private final com.walpro.autobuilder.core.init.TargetCatalog targetCatalog;
     private final com.walpro.autobuilder.core.init.StartModeService startModeService;
-    private final com.walpro.autobuilder.goal.GoalPlannerService goalPlannerService;
     private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final com.walpro.autobuilder.core.propose.ProposeStep proposeStep;
     private final com.walpro.autobuilder.core.merge.ProjectInputService projectInputService;

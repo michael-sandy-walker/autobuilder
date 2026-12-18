@@ -6,7 +6,7 @@ import com.walpro.autobuilder.build.BuildErrorClassifierAgent;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.run.build.BuildResult;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -28,7 +28,7 @@ import static org.mockito.Mockito.*;
 class BlockerSubgoalInjectorTest {
 
     @Mock
-    private GoalPlannerService goalPlannerService;
+    private GoalFixture goalPlannerService;
     @Mock private com.walpro.autobuilder.goal.GoalCommands goalCommands;
     @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
 
@@ -51,7 +51,7 @@ class BlockerSubgoalInjectorTest {
         // (which describe creation scenarios) keep firing the injection path. Tests exercising the
         // phantom-diagnostic skip branch override exists/readString explicitly.
         when(fileService.exists(anyString())).thenReturn(false);
-        injector = new BlockerSubgoalInjector(goalPlannerService, goalCommands, goalProgression, buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
+        injector = new BlockerSubgoalInjector(com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), goalCommands, goalProgression, buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
     }
 
     // ── injectBuildFixSubgoalIfAbsent ──

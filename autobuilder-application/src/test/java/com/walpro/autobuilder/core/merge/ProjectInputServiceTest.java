@@ -15,7 +15,7 @@ import com.walpro.autobuilder.build.ProtectedPaths;
 import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.goal.SeedObligationsGenerator;
 import com.walpro.autobuilder.run.goal.InputEntry;
@@ -54,7 +54,7 @@ class ProjectInputServiceTest {
     Path brought;
 
     private FileService files;
-    private GoalPlannerService goals;
+    private GoalFixture goals;
     private AdoptionManifest manifest;
     private ProjectInputService service;
     private final CriteriaVerificationService verifier = mock(CriteriaVerificationService.class);
@@ -94,7 +94,7 @@ class ProjectInputServiceTest {
         when(verifier.structuralAnswer(anyString(), any(), any())).thenReturn(null);
         when(verifier.verifyWithTestRun(anyString(), any(), any())).thenReturn(Map.of(1, true, 2, false));
         ObjectProvider<SeedObligationsGenerator> none = mock(ObjectProvider.class);
-        service = new ProjectInputService(goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), files, manifest, gate, verifier, none, comparison);
+        service = new ProjectInputService(com.walpro.autobuilder.testsupport.Tree.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), files, manifest, gate, verifier, none, comparison);
         org.springframework.test.util.ReflectionTestUtils.setField(service, "kernelPublisher",
                 com.walpro.autobuilder.adapter.JournaledPublisherFixture.unopened(files));
     }

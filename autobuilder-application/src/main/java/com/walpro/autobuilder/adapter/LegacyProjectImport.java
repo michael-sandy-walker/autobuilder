@@ -5,7 +5,6 @@ import com.walpro.autobuilder.build.FileRoleClassifier;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalEntityMapping;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactRevision;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;

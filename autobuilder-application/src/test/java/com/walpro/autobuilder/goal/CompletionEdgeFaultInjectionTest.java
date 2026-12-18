@@ -35,7 +35,7 @@ import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
 /**
  * T5-AF layer 1 (gate plumbing — deterministic, CI-safe): drives the REAL completion edge
- * ({@code GoalPlannerService.autoCompleteRootIfSatisfied}) over a known {@code output/} artifact
+ * ({@code GoalFixture.autoCompleteRootIfSatisfied}) over a known {@code output/} artifact
  * staged by {@link OutputFixtureBuilder}, with a <em>canned</em> verifier result standing in for
  * the (nondeterministic) LLM. Asserts the T4-BP-3 mechanism on demand instead of waiting for a bad
  * run: a hollow artifact + a ✗ result must block COMPLETED and inject the unconfirmed criteria as
@@ -50,7 +50,7 @@ class CompletionEdgeFaultInjectionTest {
     @Mock private GoalGraphService goalGraphService;
     @Mock private GoalPlannerConfigProperties goalPlannerConfig;
 
-    private GoalPlannerService serviceWith(CriteriaVerificationService verifier, Map<String, String> output,
+    private GoalFixture serviceWith(CriteriaVerificationService verifier, Map<String, String> output,
                                            GoalStatus subgoalStatus, List<String> criteria) throws IOException {
         // lenient: the T4-DK case never completes the root, so the GoalStack write never happens —
         // strict stubbing would report that absence as an unused stub rather than the point.
@@ -59,7 +59,7 @@ class CompletionEdgeFaultInjectionTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         service.setCriteriaVerificationService(verifier);
         PlannerJournals.confirmsOnTheSecondLook(verifier);
         // The completion edge reads the artifact from the live cycle context — feed the fixture map
@@ -95,7 +95,7 @@ class CompletionEdgeFaultInjectionTest {
                         "1 acceptance criterion(s) not confirmed in the current code: " + c.criterion(),
                         List.of(c.criterion())));
 
-        GoalPlannerService service = serviceWith(verifier, hollow, GoalStatus.SUBSUMED, List.of(c.criterion()));
+        GoalFixture service = serviceWith(verifier, hollow, GoalStatus.SUBSUMED, List.of(c.criterion()));
         Progression.of(service).autoCompleteRootIfSatisfied();
 
         // Mechanism: completion refused, the unconfirmed criterion injected as a work item.
@@ -144,14 +144,14 @@ class CompletionEdgeFaultInjectionTest {
                         "1 acceptance criterion(s) not confirmed in the current code: " + c.criterion(),
                         List.of(c.criterion())));
 
-        GoalPlannerService service = serviceWith(verifier, hollow, GoalStatus.SUBSUMED, List.of(c.criterion()));
+        GoalFixture service = serviceWith(verifier, hollow, GoalStatus.SUBSUMED, List.of(c.criterion()));
 
         // The real drop path: every candidate repair paraphrases something already given up, so
         // T1-DE filters it and the injection comes back empty.
         GoalSimilarityService similarity = mock(GoalSimilarityService.class);
         when(similarity.countGivenUpMatches(anyString()))
                 .thenReturn((long) GoalSimilarityService.GIVEN_UP_RETRY_LIMIT);
-        ReflectionTestUtils.setField(service, "goalSimilarityService", similarity);
+        service.setGoalSimilarityService(similarity);
 
         Progression.of(service).autoCompleteRootIfSatisfied();
 
@@ -172,7 +172,7 @@ class CompletionEdgeFaultInjectionTest {
         when(verifier.verifyCompletion(any(), any(), any()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());
 
-        GoalPlannerService service = serviceWith(verifier, real, GoalStatus.SUBSUMED, List.of(c.criterion()));
+        GoalFixture service = serviceWith(verifier, real, GoalStatus.SUBSUMED, List.of(c.criterion()));
         Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);

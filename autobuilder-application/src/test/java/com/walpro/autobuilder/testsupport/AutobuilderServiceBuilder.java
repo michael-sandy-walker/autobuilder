@@ -40,7 +40,8 @@ public final class AutobuilderServiceBuilder {
     public AutobuilderServiceBuilder withFieldsOf(Object test) {
         java.util.Set<Class<?>> parameters = java.util.Set.of(constructor().getParameterTypes());
         for (java.lang.reflect.Field field : test.getClass().getDeclaredFields()) {
-            if (!parameters.contains(field.getType())) continue;
+            if (!parameters.contains(field.getType())
+                    && field.getType() != com.walpro.autobuilder.goal.GoalFixture.class) continue;
             field.setAccessible(true);
             try {
                 given.put(field.getType(), field.get(test));
@@ -56,28 +57,18 @@ public final class AutobuilderServiceBuilder {
         Class<?>[] types = constructor.getParameterTypes();
         Object[] arguments = new Object[types.length];
         Map<Class<?>, Object> unused = new HashMap<>(given);
-        // A real (or spied) planner gets the goal progression over it, as in the application; a mocked one a mock.
-        Object planner = given.get(com.walpro.autobuilder.goal.GoalPlannerService.class);
-        var details = planner == null ? null : org.mockito.Mockito.mockingDetails(planner);
-        if (planner != null && !given.containsKey(com.walpro.autobuilder.goal.GoalProgression.class)
-                && (!details.isMock() || details.isSpy())) {
-            given.put(com.walpro.autobuilder.goal.GoalProgression.class,
-                    Progression.of((com.walpro.autobuilder.goal.GoalPlannerService) planner));
-        }
-        if (planner != null && !given.containsKey(com.walpro.autobuilder.goal.GoalCommands.class)
-                && (!details.isMock() || details.isSpy())) {
-            given.put(com.walpro.autobuilder.goal.GoalCommands.class,
-                    Commands.of((com.walpro.autobuilder.goal.GoalPlannerService) planner));
-        }
-        // The tree sync over the planner: the planner's own when it is real, one mock per mocked planner.
-        if (planner != null && !given.containsKey(com.walpro.autobuilder.goal.GoalTreeSync.class)) {
-            given.put(com.walpro.autobuilder.goal.GoalTreeSync.class,
-                    TreeSync.of((com.walpro.autobuilder.goal.GoalPlannerService) planner));
-        }
-        // The inputs the planner reads: its commands' own when it is real, one mock per mocked planner.
-        if (planner != null && !given.containsKey(com.walpro.autobuilder.goal.purpose.PurposeService.class)) {
-            given.put(com.walpro.autobuilder.goal.purpose.PurposeService.class,
-                    Purpose.of((com.walpro.autobuilder.goal.GoalPlannerService) planner));
+        // The goal package's owners over the fixture: its own when it is real, ones answering as it was stubbed when
+        // it is a mock (see Owners); each only where the test gave none of that type.
+        Object planner = given.remove(com.walpro.autobuilder.goal.GoalFixture.class);
+        unused.remove(com.walpro.autobuilder.goal.GoalFixture.class);
+        if (planner != null) {
+            var goals = (com.walpro.autobuilder.goal.GoalFixture) planner;
+            given.putIfAbsent(com.walpro.autobuilder.goal.GoalTree.class, Tree.of(goals));
+            given.putIfAbsent(com.walpro.autobuilder.goal.GoalCommands.class, Commands.of(goals));
+            given.putIfAbsent(com.walpro.autobuilder.goal.GoalProgression.class, Progression.of(goals));
+            given.putIfAbsent(com.walpro.autobuilder.goal.GoalTreeSync.class, TreeSync.of(goals));
+            given.putIfAbsent(com.walpro.autobuilder.goal.WorkItemIntake.class, Tree.workItems(goals));
+            given.putIfAbsent(com.walpro.autobuilder.goal.purpose.PurposeService.class, Purpose.of(goals));
         }
         for (int i = 0; i < types.length; i++) {
             arguments[i] = given.containsKey(types[i]) ? given.get(types[i]) : standIn(types[i]);

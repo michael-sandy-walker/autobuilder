@@ -1,7 +1,6 @@
 package com.walpro.autobuilder.core.checkpoint;
 
 import com.walpro.autobuilder.run.build.TreeTestMeasure;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
@@ -51,7 +50,7 @@ public class BranchExplorer {
     private final BranchLedger branchLedger;
     private final CheckpointService checkpointService;
     private final RewindService rewindService;
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
 
     @Setter
     @Autowired(required = false)
@@ -270,7 +269,7 @@ public class BranchExplorer {
         }
         int rootProgress = 0;
         try {
-            rootProgress = goalPlannerService.countCompletedSubgoalsWithMerges();
+            rootProgress = goalTree.countCompletedSubgoalsWithMerges();
         } catch (Exception e) {
             log.debug("T4-DQ: root-progress measure unavailable while sealing {}: {}",
                     branch.id(), e.getMessage());

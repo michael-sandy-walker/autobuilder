@@ -284,7 +284,7 @@ class ProjectLauncherTest {
                 .with(com.walpro.autobuilder.core.lifecycle.CycleExecutor.class, mock(com.walpro.autobuilder.core.lifecycle.CycleExecutor.class))
                 .with(com.walpro.autobuilder.core.persistence.CyclePersistenceService.class, mock(com.walpro.autobuilder.core.persistence.CyclePersistenceService.class))
                 .with(com.walpro.autobuilder.core.service.CycleLoggingService.class, mock(com.walpro.autobuilder.core.service.CycleLoggingService.class))
-                .with(com.walpro.autobuilder.goal.GoalPlannerService.class, mock(com.walpro.autobuilder.goal.GoalPlannerService.class))
+                .with(com.walpro.autobuilder.goal.GoalFixture.class, mock(com.walpro.autobuilder.goal.GoalFixture.class))
                 .with(com.walpro.autobuilder.client.LlmCircuitBreaker.class, mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class))
                 .with(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class, mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class))
                 .with(com.walpro.autobuilder.goal.GoalConsolidationService.class, mock(com.walpro.autobuilder.goal.GoalConsolidationService.class))

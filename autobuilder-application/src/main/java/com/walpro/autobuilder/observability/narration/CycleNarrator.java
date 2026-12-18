@@ -4,7 +4,6 @@ import com.walpro.autobuilder.client.NarratorChannel;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -53,7 +52,7 @@ public class CycleNarrator {
 
     private final NarratorChannel channel;
     private final BehaviourLogger behaviourLogger;
-    private final ObjectProvider<GoalPlannerService> goals;
+    private final ObjectProvider<com.walpro.autobuilder.goal.GoalTree> goals;
 
     /** The open cycle's record; only the emitting thread touches it. */
     private final Map<String, CycleRecord> open = new HashMap<>();
@@ -66,7 +65,7 @@ public class CycleNarrator {
                 return t;
             }, new ThreadPoolExecutor.DiscardOldestPolicy());
 
-    public CycleNarrator(NarratorChannel channel, BehaviourLogger behaviourLogger, ObjectProvider<GoalPlannerService> goals) {
+    public CycleNarrator(NarratorChannel channel, BehaviourLogger behaviourLogger, ObjectProvider<com.walpro.autobuilder.goal.GoalTree> goals) {
         this.channel = channel;
         this.behaviourLogger = behaviourLogger;
         this.goals = goals;
@@ -129,7 +128,7 @@ public class CycleNarrator {
         try {
             Object p = envelope.get("payload");
             Object goalId = p instanceof Map<?, ?> m ? m.get("goalId") : null;
-            GoalPlannerService service = goals.getIfAvailable();
+            com.walpro.autobuilder.goal.GoalTree service = goals.getIfAvailable();
             if (goalId == null || service == null) return null;
             return service.getGoalById(String.valueOf(goalId));
         } catch (RuntimeException e) {

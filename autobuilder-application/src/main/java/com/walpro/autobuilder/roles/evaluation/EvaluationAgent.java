@@ -34,7 +34,6 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.graph.evaluation.EvaluationActionRegistrar;
 import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
@@ -88,7 +87,8 @@ public class EvaluationAgent implements ExecutionAgent {
 
     private final EvaluationGraphFacade graphFacade;
     private final EvaluationActionRegistrar evaluationActionRegistrar;
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
+    private final com.walpro.autobuilder.goal.RequirementsView requirementsView;
     private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
 
     /** T1-EC: compile the tentative merge before the LLM call; rollback on LLM rejection. */
@@ -281,8 +281,8 @@ public class EvaluationAgent implements ExecutionAgent {
         // intervene if the evaluator is genuinely unable to make progress.
         boolean criteriaIncomplete = fingerprintUnchanged
                 && context.currentSubGoalId() != null
-                && goalPlannerService.hasAcceptanceCriteria(context.currentSubGoalId())
-                && !goalPlannerService.allCriteriaDefinedAndBanked(context.currentSubGoalId());
+                && goalTree.hasAcceptanceCriteria(context.currentSubGoalId())
+                && !goalTree.allCriteriaDefinedAndBanked(context.currentSubGoalId());
 
         if (criteriaIncomplete) {
             int retries = context.evaluatorRepeatRetries() + 1;
@@ -291,7 +291,7 @@ public class EvaluationAgent implements ExecutionAgent {
                 // T1-DN: BUILD_FIX carve-out — replanning injects new subgoals that also can't be
                 // evaluated positively while the build is red, causing goal explosion. Fall through
                 // to stagnation-only instead.
-                GoalView currentGoal = goalPlannerService.getGoalById(context.currentSubGoalId());
+                GoalView currentGoal = goalTree.getGoalById(context.currentSubGoalId());
                 boolean isBuildFix = currentGoal != null
                         && currentGoal.getStatus() == GoalStatus.ACTIVE
                         && BlockerTypes.isBuildFix(currentGoal);
@@ -874,7 +874,7 @@ public class EvaluationAgent implements ExecutionAgent {
         if (subGoalId == null) {
             return unchanged;
         }
-        String gate = BlockerTypes.originatingGate(goalPlannerService.getGoalById(subGoalId));
+        String gate = BlockerTypes.originatingGate(goalTree.getGoalById(subGoalId));
         if (gate == null) {
             return unchanged;
         }
@@ -1005,7 +1005,7 @@ public class EvaluationAgent implements ExecutionAgent {
                 }
                 case BlockerTypes.GATE_BOOT -> {
                     if (bootGate == null) return null;
-                    GoalView root = goalPlannerService.getRootGoal();
+                    GoalView root = goalTree.getRootGoal();
                     // T4-CU: hand over the behavioural requirements here too. This re-run is the
                     // boot-gate invocation that actually FIRES in the field — the closure path
                     // reaches it rarely, and in run 2026-07-28_10-46-51 all THREE boot-gate runs
@@ -1018,7 +1018,7 @@ public class EvaluationAgent implements ExecutionAgent {
                     var inputs = originGateInputs(workspace, matched);
                     var packaging = packageGate.observePackageableIn(workspace.directory(), cycleId);
                     if (packaging.blocker().isPresent()) return GateRun.unverified(packaging.blocker());
-                    var criteria = goalPlannerService.specBoundBehaviouralCriteria();
+                    var criteria = requirementsView.specBoundBehaviouralCriteria();
                     var launch = bootGate.observeBootsAndServesIn(workspace.directory(), cycleId,
                             root != null ? purposeService.specification() : "", criteria);
                     var failure = launch.refutation().map(refutation -> refutation.description());
@@ -1034,7 +1034,7 @@ public class EvaluationAgent implements ExecutionAgent {
                 }
                 case BlockerTypes.GATE_TEST -> {
                     if (testRunGate == null) return null;
-                    GoalView root = goalPlannerService.getRootGoal();
+                    GoalView root = goalTree.getRootGoal();
                     boolean testsRequired = root != null
                             && com.walpro.autobuilder.run.build.TestRequirement.statedIn(purposeService.specification());
                     var inputs = originGateInputs(workspace, matched);
@@ -1090,8 +1090,8 @@ public class EvaluationAgent implements ExecutionAgent {
                 && !DerivedFacts.evolutionFingerprintChanged(ctx);
         return fingerprintUnchanged
                 && ctx.currentSubGoalId() != null
-                && goalPlannerService.hasAcceptanceCriteria(ctx.currentSubGoalId())
-                && !goalPlannerService.allCriteriaDefinedAndBanked(ctx.currentSubGoalId());
+                && goalTree.hasAcceptanceCriteria(ctx.currentSubGoalId())
+                && !goalTree.allCriteriaDefinedAndBanked(ctx.currentSubGoalId());
     }
 
     /**
@@ -1107,7 +1107,7 @@ public class EvaluationAgent implements ExecutionAgent {
         Object raw = currentGoal != null && currentGoal.getMetadata() != null
                 ? currentGoal.getAcceptanceCriteria() : null;
         if (raw instanceof java.util.List<?> criteria && !criteria.isEmpty()) {
-            java.util.Map<Integer, Boolean> passStatus = goalPlannerService.getCriteriaPassStatus(currentGoal);
+            java.util.Map<Integer, Boolean> passStatus = goalTree.getCriteriaPassStatus(currentGoal);
             for (int i = 1; i <= criteria.size(); i++) {
                 Boolean passing = passStatus != null ? passStatus.get(i) : null;
                 if (Boolean.TRUE.equals(passing)) banked++; else unbanked++;

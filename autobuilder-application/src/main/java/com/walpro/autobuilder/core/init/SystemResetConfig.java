@@ -1,7 +1,6 @@
 package com.walpro.autobuilder.core.init;
 
 import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.platform.FileService;
 
 import lombok.RequiredArgsConstructor;
@@ -22,7 +21,6 @@ public class SystemResetConfig {
 
     private final AutobuilderConfigProperties config;
     private final FileService fileService;
-    private final GoalPlannerService goalPlannerService;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService criteriaVerificationService;
     private final RunIdentityService runIdentityService;

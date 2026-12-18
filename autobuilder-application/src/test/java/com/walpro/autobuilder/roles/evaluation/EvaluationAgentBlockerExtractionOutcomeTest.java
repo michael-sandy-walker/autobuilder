@@ -12,7 +12,7 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.build.MergeRollbackService;
 import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.evaluation.EvaluationActionRegistrar;
 import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
@@ -55,7 +55,7 @@ class EvaluationAgentBlockerExtractionOutcomeTest {
     @Mock private HeuristicNegotiator heuristicNegotiator;
     @Mock private EvaluationGraphFacade graphFacade;
     @Mock private EvaluationActionRegistrar evaluationActionRegistrar;
-    @Mock private GoalPlannerService goalPlannerService;
+    @Mock private GoalFixture goalPlannerService;
     @Mock private MutationSnapshotService mutationSnapshotService;
     @Mock private CompileProbeService compileProbeService;
     @org.junit.jupiter.api.io.TempDir java.nio.file.Path probeRoot;
@@ -75,7 +75,7 @@ class EvaluationAgentBlockerExtractionOutcomeTest {
                 List.<EvaluationHeuristic>of(),
                 graphFacade,
                 evaluationActionRegistrar,
-                goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
+                com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
                 compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal()
         );
         agent.setBehaviourLogger(behaviourLogger);

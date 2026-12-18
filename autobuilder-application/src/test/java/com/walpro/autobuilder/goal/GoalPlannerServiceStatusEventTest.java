@@ -40,7 +40,7 @@ import com.walpro.autobuilder.run.goal.GoalStatus;
  */
 class GoalPlannerServiceStatusEventTest {
 
-    private GoalPlannerService service;
+    private GoalFixture service;
     private BehaviourLogger behaviourLogger;
 
     @TempDir

@@ -8,7 +8,6 @@ import com.walpro.autobuilder.run.goal.InputEntry;
 import com.walpro.autobuilder.client.PromptTokenBudget;
 import com.walpro.autobuilder.investigate.LogInvestigator;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.platform.FileService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -43,15 +42,15 @@ public class ReferenceConsultation implements com.walpro.autobuilder.agent.evolu
     static final String ANSWERS_FILE = "/reference-answers.json";
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private final GoalPlannerService goals;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final FileService files;
     private final CapabilityImportService imports;
     private final LogInvestigator investigator;
 
-    public ReferenceConsultation(GoalPlannerService goals, com.walpro.autobuilder.goal.purpose.PurposeService purposeService, FileService files, CapabilityImportService imports,
+    public ReferenceConsultation(com.walpro.autobuilder.goal.GoalTree goalTree, com.walpro.autobuilder.goal.purpose.PurposeService purposeService, FileService files, CapabilityImportService imports,
                                  LogInvestigator investigator) {
-        this.goals = goals;
+        this.goalTree = goalTree;
         this.purposeService = purposeService;
         this.files = files;
         this.imports = imports;
@@ -65,7 +64,7 @@ public class ReferenceConsultation implements com.walpro.autobuilder.agent.evolu
     /** The reference the current subgoal works under, or null: it must descend from a capability import's goal. */
     public Reference current() {
         try {
-            GoalView g = goals.getCurrentSubGoal();
+            GoalView g = goalTree.getCurrentSubGoal();
             Set<String> seen = new HashSet<>();
             while (g != null && seen.add(g.getId())) {
                 Object input = g.getPlanning().inputId();
@@ -73,7 +72,7 @@ public class ReferenceConsultation implements com.walpro.autobuilder.agent.evolu
                     Reference r = referenceOf(String.valueOf(input));
                     if (r != null) return r;
                 }
-                g = g.getParentId() == null ? null : goals.getGoalById(g.getParentId());
+                g = g.getParentId() == null ? null : goalTree.getGoalById(g.getParentId());
             }
         } catch (RuntimeException | IOException e) {
             log.info("T4-EI: no reference could be found for the current work -- {}", e.getMessage());

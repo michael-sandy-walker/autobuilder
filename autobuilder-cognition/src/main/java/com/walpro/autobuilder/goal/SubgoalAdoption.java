@@ -41,7 +41,7 @@ public class SubgoalAdoption {
     /** T1-EI: reactivations after which a given-up goal stays given up -- counted over the goal's life, never reset. */
     private static final int MAX_REACTIVATIONS = 2;
 
-    private final GoalPlannerService goals;
+    private final GoalTree goals;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final GoalSimilarityService similarity;
     private final GoalKindClassifier kindClassifier;
@@ -214,7 +214,7 @@ public class SubgoalAdoption {
         boolean flipped = !goalCommands.reactivateGoal(match.getId()).isEmpty();
         goalCommands.clearReproposals(match.getId());
         if (flipped) {
-            goals.incrementGoalMetadataInt(match.getId(), GoalWorkingState.REACTIVATIONS);
+            goalCommands.incrementGoalMetadataInt(match.getId(), GoalWorkingState.REACTIVATIONS);
             reactivated.add(match.getId());
         }
         return match.getId();

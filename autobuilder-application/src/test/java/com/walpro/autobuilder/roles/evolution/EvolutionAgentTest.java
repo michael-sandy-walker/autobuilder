@@ -17,7 +17,7 @@ import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.core.service.FingerprintService;
 import com.walpro.autobuilder.core.service.MutationApplier;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.graph.evolution.EvolutionGraphService;
 import com.walpro.autobuilder.model.GoalProgressState;
@@ -59,7 +59,7 @@ class EvolutionAgentTest {
     private ProjectDiffService projectDiffService;
     @Mock private EvolutionGraphService evolutionGraphService;
     @Mock private EvaluationGraphFacade evaluationGraphFacade;
-    @Mock private GoalPlannerService goalPlannerService;
+    @Mock private GoalFixture goalPlannerService;
 
     @Mock
     private ProjectDiffResult diffResult;
@@ -71,7 +71,7 @@ class EvolutionAgentTest {
                 projectDiffService,
                 evolutionGraphService,
                 evaluationGraphFacade,
-                com.walpro.autobuilder.testsupport.PlannerTree.readsOf(goalPlannerService),
+                com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService),
                 new com.walpro.autobuilder.client.PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath()
         );
     }

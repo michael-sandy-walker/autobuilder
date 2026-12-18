@@ -5,7 +5,7 @@ import com.walpro.autobuilder.build.RecurringDefectTracker;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,16 +37,16 @@ class RunEndReportServiceTest {
     private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
 
     private FileService fileService;
-    private GoalPlannerService goalPlannerService;
+    private GoalFixture goalPlannerService;
     private RecurringDefectTracker tracker;
     private RunEndReportService service;
 
     @BeforeEach
     void setUp() {
         fileService = new FileService(tempDir.toString(), objectMapper);
-        goalPlannerService = mock(GoalPlannerService.class);
+        goalPlannerService = mock(GoalFixture.class);
         tracker = mock(RecurringDefectTracker.class);
-        service = new RunEndReportService(fileService, goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), objectMapper);
+        service = new RunEndReportService(fileService, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), objectMapper);
         service.setRecurringDefectTracker(tracker);
         lenient().when(tracker.dominantDefect()).thenReturn(Optional.empty());
         lenient().when(goalPlannerService.getRemainingGoals()).thenReturn(List.of());

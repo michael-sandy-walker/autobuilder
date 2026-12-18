@@ -24,7 +24,7 @@ import static org.mockito.Mockito.verify;
  */
 class ReadingTheCurrentSubgoalTest {
 
-    private GoalPlannerService planner;
+    private GoalFixture planner;
     private GoalProgression progression;
 
     @BeforeEach
@@ -33,7 +33,7 @@ class ReadingTheCurrentSubgoalTest {
                 mock(GoalPlannerConfigProperties.class));
         Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
         Commands.of(planner).addSubGoal("entries", "Record ledger entries", true);
-        progression = spy(new GoalProgression(planner));
+        progression = spy(planner.progression);
     }
 
     @Test

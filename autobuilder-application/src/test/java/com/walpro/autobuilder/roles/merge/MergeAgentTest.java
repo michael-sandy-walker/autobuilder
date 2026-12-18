@@ -13,7 +13,7 @@ import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.core.service.merge.MergeProcessor;
 import com.walpro.autobuilder.run.merge.MergeResult;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.merge.MergeActionRegistrar;
 import com.walpro.autobuilder.model.MergeTrace;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,7 +57,7 @@ class MergeAgentTest {
     protected MergeActionRegistrar mergeActionRegistrar;
 
     @Mock
-    protected GoalPlannerService goalPlannerService;
+    protected GoalFixture goalPlannerService;
 
     @Mock
     protected com.walpro.autobuilder.build.BuildExecutor buildExecutor;
@@ -90,14 +90,14 @@ class MergeAgentTest {
         // when(...).thenReturn(Optional.of(...)) override.
         org.mockito.Mockito.lenient().when(packageFragmentationCheck.check(anyMap(), anyString(), org.mockito.ArgumentMatchers.anyCollection()))
                 .thenReturn(java.util.Optional.empty());
-        BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
+        BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
         agent = new MergeAgent(
                 fileService,
                 fileVariantCollector,
                 mergeProcessor,
                 cycleMergeTracker,
                 mergeActionRegistrar,
-                goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
+                com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
                 buildExecutor,
                 blockerSubgoalInjector,
                 new MergeRollbackService(),
@@ -201,7 +201,7 @@ class MergeAgentTest {
                 .build()
                 .grantWindow(com.walpro.autobuilder.run.ParticipationWindow.of("merge", 0.5, 0.1, "test"));
 
-        BlockerSubgoalInjector inj = new BlockerSubgoalInjector(goalPlannerService, com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
+        BlockerSubgoalInjector inj = new BlockerSubgoalInjector(com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), buildErrorClassifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
         MergeRollbackService rollbackSvc = new MergeRollbackService();
         MergeAgent spyCoordinator = spy(new MergeAgent(
                 fileService,
@@ -209,7 +209,7 @@ class MergeAgentTest {
                 mergeProcessor,
                 cycleMergeTracker,
                 mergeActionRegistrar,
-                goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
+                com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
                 buildExecutor,
                 inj,
                 rollbackSvc,
@@ -237,7 +237,7 @@ class MergeAgentTest {
                 mergeProcessor,
                 cycleMergeTracker,
                 mergeActionRegistrar,
-                goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
+                com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
                 buildExecutor,
                 inj,
                 rollbackSvc,

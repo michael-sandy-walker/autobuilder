@@ -1,6 +1,5 @@
 package com.walpro.autobuilder.core.lifecycle;
 
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.GoalSimilarityService;
 import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.platform.FileService;
@@ -18,7 +17,7 @@ import java.time.Instant;
 @RequiredArgsConstructor
 public class SeedCoordinator {
     private final FileService fileService;
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final GoalSimilarityService similarityService;
 
@@ -47,7 +46,7 @@ public class SeedCoordinator {
             }
 
             String goalId = "goal-" + java.util.UUID.randomUUID();
-            GoalView existingRoot = goalPlannerService.getRootGoal();
+            GoalView existingRoot = goalTree.getRootGoal();
 
             if (existingRoot == null) {
                 goalCommands.addInitialGoal(goalId, seedPrompt);
@@ -58,7 +57,7 @@ public class SeedCoordinator {
             }
 
             fileService.writeFileResolved(bootstrapFlag, Instant.now().toString());
-//            goalPlannerService.getAllGoals().forEach(g -> similarityService.register(g.getDescription()));
+//            goalTree.getAllGoals().forEach(g -> similarityService.register(g.getDescription()));
 
         } catch (Exception e) {
             log.error("Seeding failed", e);

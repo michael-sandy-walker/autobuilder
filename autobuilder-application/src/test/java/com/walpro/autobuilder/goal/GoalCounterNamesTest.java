@@ -25,7 +25,7 @@ class GoalCounterNamesTest {
     @TempDir
     Path project;
 
-    private GoalPlannerService planner() throws Exception {
+    private GoalFixture planner() throws Exception {
         var planner = PlannerJournals.planner(new FileService(project.toString(), new ObjectMapper()),
                 mock(GoalGraphService.class), new GoalPlannerConfigProperties());
         com.walpro.autobuilder.testsupport.TreeSync.of(planner).load();

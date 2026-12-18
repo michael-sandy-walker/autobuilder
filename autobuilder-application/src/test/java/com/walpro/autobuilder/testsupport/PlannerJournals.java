@@ -8,7 +8,7 @@ import com.walpro.autobuilder.build.BuildToolProbeProperties;
 import com.walpro.autobuilder.build.FileRoleClassifier;
 import com.walpro.autobuilder.goal.GoalLifecycleCommands;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 import com.walpro.autobuilder.persistence.ProjectKernelStorage;
@@ -40,31 +40,31 @@ import static org.mockito.Mockito.when;
 public final class PlannerJournals {
     private PlannerJournals() {}
 
-    public static GoalPlannerService planner(FileService files, GoalGraphService graph,
+    public static GoalFixture planner(FileService files, GoalGraphService graph,
                                              GoalPlannerConfigProperties config) {
-        var holder = new GoalPlannerService[1];
-        var planner = new GoalPlannerService(files, graph, config, commands(files, () -> holder[0]));
+        var holder = new GoalFixture[1];
+        var planner = new GoalFixture(files, graph, config, commands(files, () -> holder[0]));
         holder[0] = planner;
         planner.setCriteriaVerificationService(allClear());
         return planner;
     }
 
     /** As {@link #planner}, over the journal {@code wrap} makes of the test journal (a journal that refuses, say). */
-    public static GoalPlannerService planner(FileService files, GoalGraphService graph, GoalPlannerConfigProperties config,
+    public static GoalFixture planner(FileService files, GoalGraphService graph, GoalPlannerConfigProperties config,
                                              java.util.function.UnaryOperator<ProjectJournal> wrap) {
-        var holder = new GoalPlannerService[1];
+        var holder = new GoalFixture[1];
         var journal = wrap.apply(new OpeningJournal(kernelFor(files), () -> holder[0]));
-        var planner = new GoalPlannerService(files, graph, config, new GoalLifecycleCommands(journal));
+        var planner = new GoalFixture(files, graph, config, new GoalLifecycleCommands(journal));
         holder[0] = planner;
         planner.setCriteriaVerificationService(allClear());
         return planner;
     }
 
     /** As {@link #planner}, wrapped in a Mockito spy; the journal reads the root goal from the spy. */
-    public static GoalPlannerService spiedPlanner(FileService files, GoalGraphService graph,
+    public static GoalFixture spiedPlanner(FileService files, GoalGraphService graph,
                                                   GoalPlannerConfigProperties config) {
-        var holder = new GoalPlannerService[1];
-        var real = new GoalPlannerService(files, graph, config, commands(files, () -> holder[0]));
+        var holder = new GoalFixture[1];
+        var real = new GoalFixture(files, graph, config, commands(files, () -> holder[0]));
         // Set before spying: the planner's own helpers keep the real instance, and the spy copies its fields.
         real.setCriteriaVerificationService(allClear());
         var planner = Mockito.spy(real);
@@ -73,7 +73,7 @@ public final class PlannerJournals {
     }
 
     /** The goal commands over a journal for {@code files}' project, opened for {@code planner}'s root on first use. */
-    public static GoalLifecycleCommands commands(FileService files, Supplier<GoalPlannerService> planner) {
+    public static GoalLifecycleCommands commands(FileService files, Supplier<GoalFixture> planner) {
         return new GoalLifecycleCommands(new OpeningJournal(kernelFor(files), planner));
     }
 
@@ -123,9 +123,9 @@ public final class PlannerJournals {
     private static final class OpeningJournal implements ProjectJournal {
         private final ProjectKernel kernel;
         private final KernelProjectJournal journal;
-        private final Supplier<GoalPlannerService> planner;
+        private final Supplier<GoalFixture> planner;
 
-        OpeningJournal(ProjectKernel kernel, Supplier<GoalPlannerService> planner) {
+        OpeningJournal(ProjectKernel kernel, Supplier<GoalFixture> planner) {
             this.kernel = kernel;
             this.journal = new KernelProjectJournal(kernel);
             this.planner = planner;

@@ -2,7 +2,6 @@ package com.walpro.autobuilder.tools;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.structure.CommandSurfaceQuery;
 import com.walpro.autobuilder.build.ExercisableCriterionQuery;
 
@@ -260,7 +259,7 @@ public final class CriterionParseReport {
             String firstBlocker = null;
             for (String c : leaf.criteria()) {
                 boolean ok = readable.computeIfAbsent(leaf.target() + "\n" + c,
-                        k -> GoalPlannerService.endpointWhoseExistenceIsDemanded(c, SURFACE).isPresent()
+                        k -> com.walpro.autobuilder.goal.RequirementsView.endpointWhoseExistenceIsDemanded(c, SURFACE).isPresent()
                                 || com.walpro.autobuilder.goal.GoalProgression.sourceFileWhoseExistenceIsDemanded(c).isPresent()
                                 || query.claimOf(c, leaf.spec()).isPresent());
                 if (!ok) {

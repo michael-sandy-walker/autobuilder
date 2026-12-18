@@ -21,7 +21,7 @@ import java.util.function.Supplier;
  */
 public final class ClosureEvaluator {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same lines. */
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalPlannerService.class);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME);
 
     /**
      * One closure attempt: the root, the specification it is judged against, the cycle it runs in, and the
@@ -108,8 +108,8 @@ public final class ClosureEvaluator {
             return List.of(com.walpro.autobuilder.build.EntryPointScan.ENTRY_POINT_CRITERION);
         }
         return endpoints.endpointFromWorkItem(wording)
-                .map(endpoint -> List.of(GoalPlannerService.MAPPING_EXISTS_PREFIX + endpoint
-                        + GoalPlannerService.MAPPING_EXISTS_SUFFIX))
+                .map(endpoint -> List.of(RequirementsView.MAPPING_EXISTS_PREFIX + endpoint
+                        + RequirementsView.MAPPING_EXISTS_SUFFIX))
                 .orElse(List.of());
     }
 
@@ -271,7 +271,7 @@ public final class ClosureEvaluator {
                         + " automated tests, removing test sources that cannot be made to"
                         + " pass is also an acceptable resolution)";
         return failure.map(observed -> new ClosureVerdict.Refusal("T4-AN-2", observed, new ClosureVerdict.Repair(
-                GoalPlannerService.TEST_SUITE_WORK_ITEM + observed + resolutionHint, true,
+                WorkItemIntake.TEST_SUITE_WORK_ITEM + observed + resolutionHint, true,
                 List.of("The project's own automated test suite passes"), BlockerTypes.GATE_TEST, null), List.of()));
     }
 

@@ -10,7 +10,6 @@ import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.run.build.TestRunReport;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.SeedObligationsFile;
 import com.walpro.autobuilder.goal.SeedObligationsGenerator;
 import com.walpro.autobuilder.run.goal.SeedRequirements;
@@ -111,7 +110,7 @@ public class ProjectInputService {
                 was != null && was.step() == step + 1 ? was.since() : Instant.now(), STEPS);
     }
 
-    private final GoalPlannerService goals;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression progression;
@@ -125,10 +124,10 @@ public class ProjectInputService {
     @org.springframework.beans.factory.annotation.Autowired
     private com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
 
-    public ProjectInputService(GoalPlannerService goals, com.walpro.autobuilder.goal.purpose.PurposeService purposeService, com.walpro.autobuilder.goal.GoalCommands goalCommands, com.walpro.autobuilder.goal.GoalProgression progression, FileService files, AdoptionManifest manifest, TestRunGate testRunGate,
+    public ProjectInputService(com.walpro.autobuilder.goal.GoalTree goalTree, com.walpro.autobuilder.goal.purpose.PurposeService purposeService, com.walpro.autobuilder.goal.GoalCommands goalCommands, com.walpro.autobuilder.goal.GoalProgression progression, FileService files, AdoptionManifest manifest, TestRunGate testRunGate,
                                CriteriaVerificationService verifier, ObjectProvider<SeedObligationsGenerator> generator,
                                InputComparison comparison) {
-        this.goals = goals;
+        this.goalTree = goalTree;
         this.purposeService = purposeService;
         this.goalCommands = goalCommands;
         this.progression = progression;
@@ -142,7 +141,7 @@ public class ProjectInputService {
 
     public synchronized Report bring(Request r) throws IOException {
         if (r.intent() == null || r.intent().isBlank()) throw new IllegalArgumentException("an input needs an intent");
-        if (goals.getRootGoal() == null) throw new IllegalStateException("there is no project to bring this into yet");
+        if (goalTree.getRootGoal() == null) throw new IllegalStateException("there is no project to bring this into yet");
         try {
             return land(r);
         } finally {
@@ -740,7 +739,7 @@ public class ProjectInputService {
             JsonNode tree = kept.get("tree");
             String sourceRoot = tree == null ? null : tree.path("metadata").path("sourceGoalId").asText(null);
             purposeService.linkInput(inputId, goalId, sourceRoot);
-            if (tree != null) new GoalUnifier(goals, purposeService, goalCommands, progression, comparison, purposeService.specification(), inputId).unify(tree, goalId);
+            if (tree != null) new GoalUnifier(goalTree, purposeService, goalCommands, progression, comparison, purposeService.specification(), inputId).unify(tree, goalId);
             if (files.exists(dir + WORK_FILE)) {
                 for (String line : files.readFile(dir + WORK_FILE).lines().filter(l -> !l.isBlank()).toList()) {
                     int at = line.indexOf(WORK_CONFLICT);
@@ -827,7 +826,7 @@ public class ProjectInputService {
      * journal (a goal set after the start); opening it is idempotent, so it is opened here.
      */
     private void changeOutput(Map<String, String> writes, java.util.Set<String> deletions) throws IOException {
-        if (!kernelPublisher.hasJournal()) kernelPublisher.initialize(goals.getRootGoal(), purposeService.specification(), goals.getAllGoals());
+        if (!kernelPublisher.hasJournal()) kernelPublisher.initialize(goalTree.getRootGoal(), purposeService.specification(), goalTree.getAllGoals());
         if (!kernelPublisher.hasJournal()) throw new IllegalStateException("the project has no specified goal yet, so it has no journal to publish into");
         kernelPublisher.publishImport(files.getRootDir().resolve("output"), writes, deletions);
     }

@@ -3,7 +3,7 @@ package com.walpro.autobuilder.core.build;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,7 +31,7 @@ import com.walpro.autobuilder.build.BuildErrorClassifier;
 @ExtendWith(MockitoExtension.class)
 class BuildBlockGateTest {
 
-    @Mock GoalPlannerService goalPlannerService;
+    @Mock GoalFixture goalPlannerService;
     @Mock BlockerSubgoalInjector blockerSubgoalInjector;
     @Mock RecurringDefectTracker recurringDefectTracker;
 
@@ -39,7 +39,7 @@ class BuildBlockGateTest {
 
     @BeforeEach
     void setUp() {
-        gate = new BuildBlockGate(com.walpro.autobuilder.testsupport.PlannerTree.readsOf(goalPlannerService), blockerSubgoalInjector);
+        gate = new BuildBlockGate(com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), blockerSubgoalInjector);
     }
 
     @Test

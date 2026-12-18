@@ -14,7 +14,7 @@ import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.core.service.merge.MergeProcessor;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.merge.MergeActionRegistrar;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -32,7 +32,7 @@ final class StagedMergeFixture {
     private StagedMergeFixture() {}
 
     static MergeAgent agent(FileService files, MutationSnapshotService snapshots, MergeProcessor processor,
-                            BuildExecutor build, GoalPlannerService goals, MergeActionRegistrar registrar,
+                            BuildExecutor build, GoalFixture goals, MergeActionRegistrar registrar,
                             JournalCandidateFixture journal) {
         var classifier = TestBuildToolRegistry.classifier();
         var errors = mock(BuildErrorClassifierAgent.class);
@@ -42,8 +42,8 @@ final class StagedMergeFixture {
         var fragmentation = new PackageFragmentationCheck(files);
         var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
         var agent = new MergeAgent(files, journal.collector(files), processor,
-                new CycleMergeTracker(), registrar, goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), build,
-                new BlockerSubgoalInjector(goals, com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback, probe, errors,
+                new CycleMergeTracker(), registrar, com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), build,
+                new BlockerSubgoalInjector(com.walpro.autobuilder.testsupport.Tree.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback, probe, errors,
                 fragmentation, classifier);
         journal.wire(agent);
         return agent;

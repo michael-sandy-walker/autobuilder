@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
         note = "the goals a journal recovery changed, held only until it has written them to the graph")
 public class GoalTreeSync {
 
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalPlannerService.class);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME);
 
     private final GoalLifecycleCommands journalGoals;
     private final GoalTree tree;

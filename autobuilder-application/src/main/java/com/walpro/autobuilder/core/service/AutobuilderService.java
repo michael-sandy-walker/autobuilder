@@ -26,7 +26,6 @@ import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
 import com.walpro.autobuilder.goal.CoverageReviewResult;
 import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.ClosureEvaluator;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
@@ -68,7 +67,8 @@ public class AutobuilderService implements CheckpointableState {
     private int cyclesSincePreserve;
     private final CyclePersistenceService cyclePersistenceService;
     private final CycleLoggingService cycleLoggingService;
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
+    private final com.walpro.autobuilder.goal.WorkItemIntake workItemIntake;
     private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
@@ -697,7 +697,7 @@ public class AutobuilderService implements CheckpointableState {
         if (startedAs == StartMode.ADOPT_PROJECT) protectedPaths.recordAdoptionBaseline();
         // T4-DK: and the digest of every adopted file, so "was anything changed?" is a fact, not a reading.
         if (startedAs == StartMode.ADOPT_PROJECT) adoptionManifest.recordIfAbsent();
-        if (startedAs == StartMode.ADOPT_PROJECT && goalPlannerService.getRootGoal() == null) {
+        if (startedAs == StartMode.ADOPT_PROJECT && goalTree.getRootGoal() == null) {
             awaitingGoal = true;
             log.warn("T4-CQ: adopted {} and it has no goal yet, so the loop is waiting rather than "
                     + "cycling. Read it with GET /autobuilder/cold-read and set one with "
@@ -768,7 +768,7 @@ public class AutobuilderService implements CheckpointableState {
     public String setRootGoal(String goalText) {
         lockForCommand();
         try {
-            var existing = goalPlannerService.getRootGoal();
+            var existing = goalTree.getRootGoal();
             if (existing != null) {
                 throw new IllegalStateException("This run already has a root goal (" + existing.getId()
                         + "). Replacing what a run is pursuing is a different run, not an edit.");
@@ -932,7 +932,7 @@ public class AutobuilderService implements CheckpointableState {
         if (mode == StartMode.CONTINUE_LINEAGE) {
             if (kernelPublisher.hasJournal()) {
                 recoverJournal();
-                new com.walpro.autobuilder.goal.ResumeRegrounding(goalPlannerService).reground("Resumed kernel lineage");
+                new com.walpro.autobuilder.goal.ResumeRegrounding(goalTree, goalCommands).reground("Resumed kernel lineage");
             } else {
                 continueProject();
             }
@@ -960,8 +960,8 @@ public class AutobuilderService implements CheckpointableState {
         if (!kernelPublisher.hasJournal()) {
             buildSystemBootstrap.seedBuildSystemIfNecessary();
         }
-        kernelPublisher.initialize(goalPlannerService.getRootGoal(), purposeService.specification(),
-                goalPlannerService.getAllGoals());
+        kernelPublisher.initialize(goalTree.getRootGoal(), purposeService.specification(),
+                goalTree.getAllGoals());
     }
 
     /**
@@ -1086,14 +1086,14 @@ public class AutobuilderService implements CheckpointableState {
      * cascades and lost promotions can cause mid-run, so it is checked every cycle; last, a missing pointer is settled
      * ({@code settleCurrentSubGoal}).
      */
-    private GoalPlannerService.SubGoalRepair enterCycleBoundary() {
+    private com.walpro.autobuilder.goal.GoalCommands.SubGoalRepair enterCycleBoundary() {
         openProjectJournal();
         try {
             if (kernelPublisher.hasJournal()) recoverJournal();
         } catch (IOException e) {
             throw new java.io.UncheckedIOException("The project must recover its journal projections before cycling", e);
         }
-        var repair = goalPlannerService.repairCurrentSubGoalIfStale();
+        var repair = goalCommands.repairCurrentSubGoalIfStale();
         // T4-MD step 3: with no current subgoal, the pointer is settled here -- active work left becomes current, or
         // the root's closure is decided -- so the context read that follows only reads.
         goalProgression.settleCurrentSubGoal();
@@ -1116,11 +1116,11 @@ public class AutobuilderService implements CheckpointableState {
      * set after the start.
      */
     private void openProjectJournal() {
-        GoalView root = goalPlannerService.getRootGoal();
+        GoalView root = goalTree.getRootGoal();
         String specification = purposeService.specification();
         if (root == null || specification == null || specification.isBlank()) return;
         try {
-            projectKernel.open(root.getId(), specification, goalPlannerService.getAllGoals());
+            projectKernel.open(root.getId(), specification, goalTree.getAllGoals());
         } catch (IOException | RuntimeException e) {
             throw new IllegalStateException("Cannot initialize the publication journal", e);
         }
@@ -1235,11 +1235,11 @@ public class AutobuilderService implements CheckpointableState {
                     // T1-BY: cap postponement at MAX_POSTPONED_GIVE_UPS to prevent a plateau-merging
                     // subgoal from becoming immortal. After the cap is hit, let the give-up proceed.
                     if (context.merged()) {
-                        int suppressedCount = goalPlannerService.getGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
+                        int suppressedCount = goalTree.getGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
                         if (suppressedCount < MAX_POSTPONED_GIVE_UPS) {
                             log.info("SUBGOAL_EXHAUSTED but merge occurred — postponing the give-up (count={}/{}) for subGoalId={}.",
                                     suppressedCount + 1, MAX_POSTPONED_GIVE_UPS, subGoalId);
-                            goalPlannerService.incrementGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
+                            goalCommands.incrementGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
                             context = context.consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED);
                             break;
                         }
@@ -1261,9 +1261,9 @@ public class AutobuilderService implements CheckpointableState {
                     // T1-CF, T4-BP step 3: an exhausted subgoal may be done -- evolution simply ran out
                     // of new diffs to generate, or the work landed under a sibling. The closure
                     // evaluator judges; this applies.
-                    GoalView exhaustedGoal = goalPlannerService.getGoalById(subGoalId);
+                    GoalView exhaustedGoal = goalTree.getGoalById(subGoalId);
                     var exhausted = ClosureEvaluator.verifyingWith(criteriaVerificationService).exhausted(exhaustedGoal,
-                            exhaustedGoal == null ? Map.of() : goalPlannerService.getCriteriaPassStatus(exhaustedGoal), context);
+                            exhaustedGoal == null ? Map.of() : goalTree.getCriteriaPassStatus(exhaustedGoal), context);
                     if (exhausted instanceof ClosureEvaluator.Exhausted.Met) {
                         log.info("SUBGOAL_EXHAUSTED but all criteria met — promoting to FULFILLED instead of GIVEN_UP (subGoalId={}).", subGoalId);
                         consecutiveStagnatingCyclesWithoutMerge = 0;
@@ -1346,11 +1346,11 @@ public class AutobuilderService implements CheckpointableState {
                     // unmet criterion (floor 1) — relative to the item's remaining declared scope,
                     // not a constant. EXTRA-origin subgoals skip this (absorbed at closure anyway).
                     if (subGoalId != null
-                            && !goalPlannerService.isExtraOriginSubgoal(subGoalId)) {
-                        int budget = goalPlannerService.countUnmetCriteria(subGoalId);
+                            && !goalTree.isExtraOriginSubgoal(subGoalId)) {
+                        int budget = goalTree.countUnmetCriteria(subGoalId);
                         int used = subgoalRetryCount.merge(subGoalId, 1, Integer::sum);
                         if (used <= budget) {
-                            goalPlannerService.resetGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
+                            goalCommands.resetGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
                             consecutiveStagnatingCyclesWithoutMerge = 0;
                             lastEvaluatedScore = Double.NaN;
                             context = context.withPlateauCycles(0)
@@ -1377,7 +1377,7 @@ public class AutobuilderService implements CheckpointableState {
                     // the T4-BP-4 residue path — at the cap the give-up wins. EXTRA-origin
                     // subgoals are not divided (absorbed at closure anyway).
                     if (consecutiveSubgoalExhaustionsWithoutMerge + 1 < maxConsecutiveSubgoalExhaustionsWithoutMerge
-                            && !goalPlannerService.isExtraOriginSubgoal(subGoalId)) {
+                            && !goalTree.isExtraOriginSubgoal(subGoalId)) {
                         java.util.List<String> unmet = unmetCriteriaTexts(context, verified);
                         java.util.List<String> childIds = goalProgression.divideExhaustedSubGoal(subGoalId, unmet);
                         if (!childIds.isEmpty()) {
@@ -1440,7 +1440,7 @@ public class AutobuilderService implements CheckpointableState {
                     // T1-DJ: defensive regression check — deriveCycleResult should have returned
                     // GOAL_FULFILLED for a COMPLETED root; reaching here with COMPLETED status
                     // means the guard was bypassed.
-                    GoalView rootGoal = goalPlannerService.getRootGoal();
+                    GoalView rootGoal = goalTree.getRootGoal();
                     if (rootGoal != null && rootGoal.getStatus() == GoalStatus.COMPLETED) {
                         log.warn("T1-DJ: GOAL_EXHAUSTED handler reached with COMPLETED root (goalId={}) — " +
                                 "deriveCycleResult should have returned GOAL_FULFILLED. Possible regression.", rootGoalId);
@@ -1454,7 +1454,7 @@ public class AutobuilderService implements CheckpointableState {
                 case STAGNATING -> {
                     // T2-AA: track cumulative stagnation per subgoal for pre-emptive exhaustion.
                     if (context.currentSubGoalId() != null) {
-                        goalPlannerService.incrementGoalMetadataInt(context.currentSubGoalId(), com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
+                        goalCommands.incrementGoalMetadataInt(context.currentSubGoalId(), com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
                     }
                     // T1-AH: stagnation circuit breaker — count stagnating cycles without a merge.
                     // T1-BU: do not count null-subgoal stagnation cycles — with no active subgoal
@@ -1543,7 +1543,7 @@ public class AutobuilderService implements CheckpointableState {
             return;
         }
 
-        GoalPlannerService.SubGoalRepair repair = enterCycleBoundary();
+        com.walpro.autobuilder.goal.GoalCommands.SubGoalRepair repair = enterCycleBoundary();
         Optional<CycleContextData> initialContext = contextCoordinator.prepareRuntimeContext(context);
         if (repair != null) {
             behaviourLogger.currentSubgoalRepaired(initialContext.map(CycleContextData::cycleName).orElse(null),
@@ -2366,7 +2366,7 @@ public class AutobuilderService implements CheckpointableState {
     public CoverageReviewResult triggerCoverageReview() {
         lockForCommand();
         try {
-            CoverageReviewResult result = goalPlannerService.triggerManualCoverageReview();
+            CoverageReviewResult result = workItemIntake.triggerManualCoverageReview();
             if (!result.injected().isEmpty() && context != null) {
                 context = context
                         .withPausedReason(null)

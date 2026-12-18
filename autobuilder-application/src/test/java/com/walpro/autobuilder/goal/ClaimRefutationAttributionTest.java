@@ -62,7 +62,7 @@ class ClaimRefutationAttributionTest {
     private static final String HELD = "GET /books returns HTTP 200 with the book list";
     private static final String REFUTED = "POST /books with a title over 120 characters returns HTTP 400";
 
-    private GoalPlannerService service;
+    private GoalFixture service;
     private GoalEntity leaf;
 
     @BeforeEach

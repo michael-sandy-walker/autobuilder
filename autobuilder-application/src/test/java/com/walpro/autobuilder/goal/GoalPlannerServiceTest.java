@@ -34,7 +34,7 @@ import com.walpro.autobuilder.run.goal.GoalProgressApplicationResult;
 import com.walpro.autobuilder.protocol.RequirementPhrasingNormalizer;
 class GoalPlannerServiceTest {
 
-    private GoalPlannerService service;
+    private GoalFixture service;
     private GoalGraphService goalGraphService;
     private GoalPlannerConfigProperties config;
 
@@ -198,7 +198,7 @@ class GoalPlannerServiceTest {
         GoalSimilarityService similarity = mock(GoalSimilarityService.class);
         when(similarity.countGivenUpMatches(anyString())).thenReturn(1L);
         when(similarity.similarity(anyString(), anyString())).thenReturn(0.95f);
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "goalSimilarityService", similarity);
+        service.setGoalSimilarityService(similarity);
         return similarity;
     }
 
@@ -616,7 +616,7 @@ class GoalPlannerServiceTest {
         GoalSimilarityService similarity = mock(GoalSimilarityService.class);
         when(similarity.countGivenUpMatches(anyString()))
                 .thenReturn((long) GoalSimilarityService.GIVEN_UP_RETRY_LIMIT);
-        org.springframework.test.util.ReflectionTestUtils.setField(service, "goalSimilarityService", similarity);
+        service.setGoalSimilarityService(similarity);
 
         assertThat(com.walpro.autobuilder.testsupport.Progression.of(service).divideExhaustedSubGoal("x", List.of("a", "b"))).isEmpty();
         assertThat(service.getGoalById("x").getStatus()).isEqualTo(GoalStatus.ACTIVE);
@@ -2201,7 +2201,7 @@ class GoalPlannerServiceTest {
         Commands.of(service).resetInitialGoal("root", "Main");
         Commands.of(service).addSubGoal("a", "Step A", true, "root");
 
-        GoalPlannerService.SubGoalRepair repair = service.repairCurrentSubGoalIfStale();
+        com.walpro.autobuilder.goal.GoalCommands.SubGoalRepair repair = service.repairCurrentSubGoalIfStale();
 
         assertThat(repair).isNull();
         assertThat(service.getCurrentSubGoal().getId()).isEqualTo("a");
@@ -2212,7 +2212,7 @@ class GoalPlannerServiceTest {
         Commands.of(service).resetInitialGoal("root", "Main");
         // No subgoals — currentSubGoalId is null.
 
-        GoalPlannerService.SubGoalRepair repair = service.repairCurrentSubGoalIfStale();
+        com.walpro.autobuilder.goal.GoalCommands.SubGoalRepair repair = service.repairCurrentSubGoalIfStale();
 
         assertThat(repair).isNull();
     }
@@ -2233,7 +2233,7 @@ class GoalPlannerServiceTest {
         // test asserts the invariant that the public repair API rescues the loop.
         com.walpro.autobuilder.testsupport.PlannerPointer.point(service, "a");
 
-        GoalPlannerService.SubGoalRepair repair = service.repairCurrentSubGoalIfStale();
+        com.walpro.autobuilder.goal.GoalCommands.SubGoalRepair repair = service.repairCurrentSubGoalIfStale();
 
         assertThat(repair).isNotNull();
         assertThat(repair.oldId()).isEqualTo("a");
@@ -2250,7 +2250,7 @@ class GoalPlannerServiceTest {
         // Force pointer to a non-existent id.
         com.walpro.autobuilder.testsupport.PlannerPointer.point(service, "ghost-id");
 
-        GoalPlannerService.SubGoalRepair repair = service.repairCurrentSubGoalIfStale();
+        com.walpro.autobuilder.goal.GoalCommands.SubGoalRepair repair = service.repairCurrentSubGoalIfStale();
 
         assertThat(repair).isNotNull();
         assertThat(repair.oldId()).isEqualTo("ghost-id");

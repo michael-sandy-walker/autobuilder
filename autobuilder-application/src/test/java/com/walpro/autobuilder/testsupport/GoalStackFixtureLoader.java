@@ -3,7 +3,7 @@ package com.walpro.autobuilder.testsupport;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * Loads a persisted {@code GoalStack.json} snapshot (the derived goal-tree file real runs write
- * under {@code meta/}) into a harness {@link GoalPlannerService}, so scenarios can start the
+ * under {@code meta/}) into a harness {@link GoalFixture}, so scenarios can start the
  * control loop from a REAL run's goal state instead of hand-built two-node trees.
  *
  * <p>Committed fixtures under {@code src/test/resources/goalstack-fixtures/} are trimmed
@@ -49,7 +49,7 @@ public final class GoalStackFixtureLoader {
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         walk(tree, null, goalMap);
 
-        GoalPlannerService planner = harness.goalPlannerService;
+        GoalFixture planner = harness.goalPlannerService;
         com.walpro.autobuilder.testsupport.PlannerTree.goals(planner, goalMap);
         com.walpro.autobuilder.testsupport.PlannerTree.root(planner, tree.get("id").asText());
         JsonNode currentSub = stack.get("currentSubGoalId");

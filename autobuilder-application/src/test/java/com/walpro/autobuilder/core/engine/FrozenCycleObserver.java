@@ -14,7 +14,7 @@ import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalKindClassifier;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.platform.behaviour.BehaviourEvent;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 
@@ -397,7 +397,7 @@ public final class FrozenCycleObserver {
 
     /** Package-visible: SignalTrajectoryReplay drives the same explainer over the same stubs. */
     static ExecutionEligibilityExplainer realExplainer(StubbedServices world) {
-        GoalPlannerService goals = mock(GoalPlannerService.class, withSettings().lenient());
+        GoalFixture goals = mock(GoalFixture.class, withSettings().lenient());
         lenient().when(goals.getCurrentSubGoal()).thenReturn(world.currentSubGoal());
         lenient().when(goals.getGoalById(anyString())).thenReturn(world.currentSubGoal());
         lenient().when(goals.getRootGoal()).thenReturn(world.rootGoal());
@@ -418,7 +418,7 @@ public final class FrozenCycleObserver {
         lenient().when(classifier.classify(anyString())).thenReturn(world.classifiedKind());
 
         ExecutionEligibilityExplainer explainer =
-                new ExecutionEligibilityExplainer(variants, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(goals), classifier);
+                new ExecutionEligibilityExplainer(variants, com.walpro.autobuilder.testsupport.Tree.of(goals), classifier);
 
         BuildBlockGate gate = mock(BuildBlockGate.class, withSettings().lenient());
         lenient().when(gate.isActive(any())).thenReturn(world.buildBlockActive());

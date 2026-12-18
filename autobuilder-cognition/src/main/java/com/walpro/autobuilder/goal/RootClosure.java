@@ -14,18 +14,20 @@ import com.walpro.autobuilder.run.goal.SeedRequirements;
  * last attempt) and applies what {@link ClosureEvaluator} decides. The subgoals' closure checks form a ledger; required
  * blockers are recovered (reopened, or the root is given up); otherwise the gates run in order (coverage, packaging,
  * boot, the runnable-packaging repair, startup wiring, tests, criteria) and the first one that refuses ends the
- * attempt. Every goal it reads or writes goes through the planner.
+ * attempt. It reads the goal tree and writes through the goal commands.
  */
 final class RootClosure {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same lines. */
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalPlannerService.class);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME);
 
-    private final GoalPlannerService planner;
     private final GoalProgression progression;
+    private final GoalTree tree;
+    private final GoalCommands commands;
 
-    RootClosure(GoalPlannerService planner, GoalProgression progression) {
-        this.planner = planner;
+    RootClosure(GoalProgression progression) {
         this.progression = progression;
+        this.tree = progression.tree;
+        this.commands = progression.commands;
     }
 
 
@@ -59,7 +61,7 @@ final class RootClosure {
         } finally {
             // Recorded AFTER the attempt: an attempt that itself changes state (reopening a blocker, injecting a
             // repair) must not leave the pre-attempt state marked as judged.
-            GoalEntity after = planner.rootGoalEntity();
+            GoalEntity after = tree.rootGoalEntity();
             lastIncompleteInputs = after != null && after.getStatus() == GoalStatus.ACTIVE ? inputsFingerprint() : null;
         }
     }
@@ -69,14 +71,14 @@ final class RootClosure {
         StringBuilder sb = new StringBuilder();
         // T4-EC slice 5: what was decided about the inputs is judged too: a conflict decided for the receiving project
         // changes neither the tree nor a goal, and without this the root would never be asked again.
-        sb.append(planner.commands.purpose().ledger().hashCode()).append('|');
-        Map<String, String> output = planner.outputNow();
+        sb.append(commands.purpose().ledger().hashCode()).append('|');
+        Map<String, String> output = progression.requirements.outputNow();
         if (output != null) {
             new TreeMap<>(output).forEach((path, content) ->
                     sb.append(path).append('=').append(content == null ? 0 : content.hashCode()).append(';'));
         }
         sb.append('|');
-        planner.allGoalEntities().stream().sorted(Comparator.comparing(GoalEntity::getId)).forEach(g -> {
+        tree.allGoalEntities().stream().sorted(Comparator.comparing(GoalEntity::getId)).forEach(g -> {
             sb.append(g.getId()).append(':').append(g.getStatus());
             // All of it: origin, criteria, planning, banks, reopen counts -- any of them can change a verdict.
             sb.append(':').append(new TreeMap<>(com.walpro.autobuilder.run.goal.LegacyGoalDefinition.withDefinition(g)));
@@ -84,7 +86,7 @@ final class RootClosure {
         });
         // T6-T: whether the project's own tests meet the objective decides closure too (criteria refused persistently,
         // criteria outside the tree) -- and it can change with the tree unchanged, when the gate's run lands later.
-        sb.append("|objective=").append(planner.objectiveMetClosure != null && planner.objectiveMetClosure.objectiveMet());
+        sb.append("|objective=").append(progression.objectiveMetClosure != null && progression.objectiveMetClosure.objectiveMet());
         try {
             byte[] d = java.security.MessageDigest.getInstance("SHA-256")
                     .digest(sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -101,7 +103,7 @@ final class RootClosure {
         var ledger = evaluator.ledger(allSubgoals, readings);
         if (!ledger.blockers().isEmpty()) {
             decides(root, Optional.of(evaluator.recovery(allSubgoals, ledger, readings,
-                    () -> planner.reopenWhenSuiteMoved && planner.suiteMeasure != null ? planner.suiteMeasure.ofTree() : null)));
+                    () -> progression.reopenWhenSuiteMoved && progression.suiteMeasure != null ? progression.suiteMeasure.ofTree() : null)));
             return;
         }
         // The gates run in this order, and the first one that refuses ends the attempt.
@@ -113,18 +115,18 @@ final class RootClosure {
         completeRoot(root, ledger);
     }
 
-    /** Whether an active subgoal is done by evidence (the evaluator's judgment, read through the planner's bank). */
+    /** Whether an active subgoal is done by evidence (the evaluator's judgment, read from the criteria ledger). */
     Optional<ClosureEvaluator.DoneBy> doneByEvidence(GoalEntity sg, com.walpro.autobuilder.run.CycleContextData context) {
         return evaluator().doneByEvidence(sg, readings(), context);
     }
 
     /** The checks moved to the evaluator so far, over the planner's gates (T4-MD step 3). */
     private ClosureEvaluator evaluator() {
-        return new ClosureEvaluator(new ClosureEvaluator.Checks(planner.endpointSurfaceQuery, planner.packageGate,
-                planner.bootGate, planner.testRunGate, planner.brokenTestQuarantine,
-                new ClosureEvaluator.Criteria(planner.criteriaVerificationService, planner.closureClaimVerifier,
-                        planner.exercisableCriterionQuery, planner.valueObservationProbe, planner.protectedPaths,
-                        planner.commands.derivedTests, planner.objectiveMetClosure)));
+        return new ClosureEvaluator(new ClosureEvaluator.Checks(progression.endpointSurfaceQuery, progression.packageGate,
+                progression.bootGate, progression.testRunGate, progression.brokenTestQuarantine,
+                new ClosureEvaluator.Criteria(progression.criteriaVerificationService, progression.closureClaimVerifier,
+                        progression.exercisableCriterionQuery, progression.valueObservationProbe, progression.protectedPaths,
+                        commands.derivedTests, progression.objectiveMetClosure)));
     }
 
     /** Applies whatever the evaluator decided, if it decided anything. True when the attempt ends here. */
@@ -140,42 +142,42 @@ final class RootClosure {
         };
     }
 
-    /** What the ledger reads of a subgoal through the planner (T4-MD step 5 gives these their owners). */
+    /** What the ledger reads of a subgoal. */
     private ClosureEvaluator.SubgoalReadings readings() {
-        String specification = planner.commands.purpose().specification();
-        boolean traceable = planner.commands.specTraceability != null && specification != null
-                && planner.commands.specTraceability.hasTraceabilitySignal(specification);
-        return new ClosureEvaluator.SubgoalReadings(planner::getCriteriaPassStatus, CriteriaBinding::isAuthored,
-                planner::isExtraForClosure,
-                g -> !traceable || planner.commands.specTraceability.classify(specification, g) == SpecTraceability.Binding.REQUIRED);
+        String specification = commands.purpose().specification();
+        boolean traceable = commands.specTraceability != null && specification != null
+                && commands.specTraceability.hasTraceabilitySignal(specification);
+        return new ClosureEvaluator.SubgoalReadings(tree::getCriteriaPassStatus, CriteriaBinding::isAuthored,
+                GoalTree::isExtraOrigin,
+                g -> !traceable || commands.specTraceability.classify(specification, g) == SpecTraceability.Binding.REQUIRED);
     }
 
     /** Reopens blockers that can still be worked, each once; the convergence brake counts each first reopen. */
     private boolean reopens(ClosureVerdict.Reopen reopen) {
         for (var reopening : reopen.reopenings()) {
-            GoalEntity sg = planner.tree.goals.get(reopening.goalId());
-            planner.commands.recordGoalDisposition(sg, GoalDisposition.REOPENED, List.of(), reopening.reason());
+            GoalEntity sg = tree.goals.get(reopening.goalId());
+            commands.recordGoalDisposition(sg, GoalDisposition.REOPENED, List.of(), reopening.reason());
             if (reopen.suiteMoved()) {
                 sg.getMetadata().put(GoalWorkingState.SUITE_MOVED_REOPENS, 1);
                 sg.getMetadata().put(GoalWorkingState.STAGNATING_CYCLES, 0);
             } else {
                 sg.getMetadata().put(GoalWorkingState.CLOSURE_EDGE_REOPENS, 1);
             }
-            planner.workItems().countClosureEdgeReopen();
+            progression.workItems.countClosureEdgeReopen();
             log.warn("T2-DR: {}{}", reopening.detail(), reopen.suiteMoved() ? "" : " — reopened for rework");
             try {
-                planner.goalGraphService.save(sg);
+                progression.goalGraphService.save(sg);
             } catch (Exception e) {
                 log.debug("Neo4j reopen update failed for goal {} (ignoring): {}", sg.getId(), e.getMessage());
             }
         }
-        planner.commands.persist();
+        commands.persist();
         if (reopen.suiteMoved()) {
             log.warn("T2-DR: {} given-up blocker(s) reopened -- the operator's suite has improved since they were "
                     + "given up -- instead of giving up the root", reopen.reopenings().size());
         } else {
-            if (planner.tree.cycleContext != null) {
-                planner.tree.cycleContext = planner.tree.cycleContext.issueRequest(
+            if (tree.cycleContext != null) {
+                tree.cycleContext = tree.cycleContext.issueRequest(
                         com.walpro.autobuilder.run.ChannelRequest.of(
                                 BasicSignals.REPLAN_REQUESTED, 1.0, "closed-but-unmet-reopen",
                                 com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.2)));
@@ -190,8 +192,8 @@ final class RootClosure {
     private boolean givesUp(GoalEntity root, ClosureVerdict.GiveUp giveUp) {
         progression.markGoalGivenUp(root.getId(), "root goal exhausted: " + giveUp.reason());
         log.warn("T2-DR: root '{}' marked GIVEN_UP — {}; blockers={}", root.getId(), giveUp.reason(), giveUp.blockers());
-        if (planner.tree.cycleContext != null) {
-            planner.tree.cycleContext = planner.tree.cycleContext.withGoalExhaustedReason("root-given-up");
+        if (tree.cycleContext != null) {
+            tree.cycleContext = tree.cycleContext.withGoalExhaustedReason("root-given-up");
         }
         return true;
     }
@@ -204,32 +206,32 @@ final class RootClosure {
     private boolean refusesCoverage(GoalEntity root, Optional<ClosureVerdict.CoverageGaps> verdict) {
         if (verdict.isEmpty()) return false;
         var gaps = verdict.get();
-        CoverageReviewResult injected = planner.workItems().injectCoverageGaps(root, gaps.workItems());
+        CoverageReviewResult injected = progression.workItems.injectCoverageGaps(root, gaps.workItems());
         if (injected.injected().isEmpty()) {
-            planner.refuseClosureUnrepairable("T2-EI D2", gaps.workItems().size() + " missing endpoint(s)");
+            progression.refusals.refuseClosureUnrepairable("T2-EI D2", gaps.workItems().size() + " missing endpoint(s)");
             return true;
         }
         for (String id : injected.injectedIds()) {
-            GoalEntity workItem = planner.tree.goals.get(id);
+            GoalEntity workItem = tree.goals.get(id);
             if (workItem == null) continue;
             List<String> criteria = gaps.criteriaFor().apply(workItem.getDescription());
-            if (!criteria.isEmpty()) planner.commands.setAcceptanceCriteria(id, criteria);
+            if (!criteria.isEmpty()) commands.setAcceptanceCriteria(id, criteria);
         }
         if (gaps.entryPointMissing()) {
             log.warn("T4-CV: root closure blocked — the specification names endpoints but no"
                     + " application source declares an entry point; injected as a work item");
-            planner.recordClosureRefusal("T4-CV", root.getId(),
+            progression.refusals.recordClosureRefusal("T4-CV", root.getId(),
                     "the specification names endpoints but no application source declares an entry point", List.of());
         }
         log.warn("T2-EI D2: root closure blocked — {} coverage gap(s) injected as work items: {}",
                 injected.injected().size(), injected.injected());
-        planner.recordClosureRefusal("T2-EI", root.getId(),
+        progression.refusals.recordClosureRefusal("T2-EI", root.getId(),
                 injected.injected().size() + " endpoint coverage gap(s)", List.of());
         return true;
     }
 
     private String cycleId() {
-        return planner.tree.cycleContext != null ? planner.tree.cycleContext.cycleName() : "completion-edge";
+        return tree.cycleContext != null ? tree.cycleContext.cycleName() : "completion-edge";
     }
 
     /** Applies an evaluator's refusal, if there is one: its repair becomes a work item. True when it refused. */
@@ -239,8 +241,8 @@ final class RootClosure {
         var repair = refusal.repair();
         if (repair == null) {
             // No work answers it: the check repaired the project's files itself, or nothing in the run can.
-            planner.recordClosureRefusal(refusal.gate(), root.getId(), refusal.failure(), refusal.refutedCriteria());
-            if (refusal.recording() != ClosureVerdict.Recording.RECORDED) planner.tree.unanswerableAtClosure = refusal.failure();
+            progression.refusals.recordClosureRefusal(refusal.gate(), root.getId(), refusal.failure(), refusal.refutedCriteria());
+            if (refusal.recording() != ClosureVerdict.Recording.RECORDED) tree.unanswerableAtClosure = refusal.failure();
             return true;
         }
         java.util.function.Consumer<String> prepare = id -> {
@@ -248,23 +250,23 @@ final class RootClosure {
             // and asked before the stamp it read "gate-owned build health" and stamped the specification's own words
             // AUTHORED (run 2026-09-09_23-39-58).
             if (repair.originatingGate() != null || repair.claim() != null || repair.intentCheck()) {
-                planner.commands.updateWorkItem(id, item -> item
+                commands.updateWorkItem(id, item -> item
                         .withOriginatingGate(repair.originatingGate() != null ? repair.originatingGate() : item.originatingGate())
                         .withClaim(repair.claim() != null ? repair.claim() : item.claim())
                         .withIntentCheck(repair.intentCheck() || item.intentCheck()));
             }
-            if (!repair.criteria().isEmpty()) planner.commands.setAcceptanceCriteria(id, repair.criteria());
+            if (!repair.criteria().isEmpty()) commands.setAcceptanceCriteria(id, repair.criteria());
         };
         if (refusal.recording() == ClosureVerdict.Recording.NOT_RECORDED) {
-            planner.workItems().injectCoverageGaps(root, List.of(repair.description()), repair.gateObservation())
+            progression.workItems.injectCoverageGaps(root, List.of(repair.description()), repair.gateObservation())
                     .injectedIds().forEach(prepare);
             return true;
         }
         if (refusal.recording() == ClosureVerdict.Recording.UNANSWERABLE_UNLESS_RAISED) {
-            planner.recordClosureRefusal(refusal.gate(), root.getId(), refusal.failure(), refusal.refutedCriteria());
-            CoverageReviewResult raised = planner.workItems().injectCoverageGaps(root, List.of(repair.description()),
+            progression.refusals.recordClosureRefusal(refusal.gate(), root.getId(), refusal.failure(), refusal.refutedCriteria());
+            CoverageReviewResult raised = progression.workItems.injectCoverageGaps(root, List.of(repair.description()),
                     repair.gateObservation());
-            if (raised.injected().isEmpty()) planner.tree.unanswerableAtClosure = refusal.failure();
+            if (raised.injected().isEmpty()) tree.unanswerableAtClosure = refusal.failure();
             raised.injectedIds().forEach(prepare);
             return true;
         }
@@ -302,14 +304,14 @@ final class RootClosure {
      */
     private boolean refuseWithRepair(GoalEntity root, String gate, String failure, String workItem, boolean gateObservation,
                                      java.util.function.Consumer<String> prepare, List<String> refutedCriteria) {
-        CoverageReviewResult injected = planner.workItems().injectCoverageGaps(root, List.of(workItem), gateObservation);
+        CoverageReviewResult injected = progression.workItems.injectCoverageGaps(root, List.of(workItem), gateObservation);
         if (injected.injected().isEmpty()) {
-            planner.refuseClosureUnrepairable(gate, failure);
+            progression.refusals.refuseClosureUnrepairable(gate, failure);
             return true;
         }
         injected.injectedIds().forEach(prepare);
         log.warn("{}: root closure blocked — {}; work item injected", gate, failure);
-        planner.recordClosureRefusal(gate, root.getId(), failure, refutedCriteria);
+        progression.refusals.recordClosureRefusal(gate, root.getId(), failure, refutedCriteria);
         return true;
     }
 
@@ -319,19 +321,19 @@ final class RootClosure {
                 + (ledger.subsumed() > 0 ? " (" + ledger.subsumed() + " subsumed)" : "");
         // T6-T: criteria let go earlier are banked as met once their work item is fulfilled, so the ledger
         // reads clear; the reason still names them (rung1 run 2026-10-19_19-40-28 said "ledger clear").
-        if (planner.objectiveMetClosure != null && !planner.objectiveMetClosure.stalledCriteria().isEmpty()) {
+        if (progression.objectiveMetClosure != null && !progression.objectiveMetClosure.stalledCriteria().isEmpty()) {
             rationale += "; let go earlier with the objective met by the project's own tests, open: "
-                    + String.join("; ", planner.objectiveMetClosure.stalledCriteria());
+                    + String.join("; ", progression.objectiveMetClosure.stalledCriteria());
         }
         completes(root, new ClosureVerdict.Completion(rationale));
     }
 
-    /** The attempt on {@code root}: what the evaluator reads through the planner, read when a check asks. */
+    /** The attempt on {@code root}: what the evaluator reads, read when a check asks. */
     private ClosureEvaluator.Attempt attemptOn(GoalEntity root) {
-        return new ClosureEvaluator.Attempt(root.getId(), planner.commands.purpose().specification(), cycleId(),
-                planner::specBoundBehaviouralCriteria, planner::outputNow, () -> planner.commands.purpose().requirements(),
-                () -> planner.fileService.getRootDir().resolve("output"), planner::inputTypesUnused,
-                description -> planner.workItems().findExactSubgoalTwin(description));
+        return new ClosureEvaluator.Attempt(root.getId(), commands.purpose().specification(), cycleId(),
+                progression.requirements::specBoundBehaviouralCriteria, progression.requirements::outputNow, () -> commands.purpose().requirements(),
+                () -> progression.fileService.getRootDir().resolve("output"), progression.requirements::inputTypesUnused,
+                description -> progression.workItems.findExactSubgoalTwin(description));
     }
 
     /**

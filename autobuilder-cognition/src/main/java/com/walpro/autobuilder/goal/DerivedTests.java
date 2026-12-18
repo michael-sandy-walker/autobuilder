@@ -82,7 +82,7 @@ import com.walpro.autobuilder.run.goal.SeedRequirements;
  * <p><b>Which lines.</b> Only an obligation the operator marked {@code gate: derived-test} -- which gate answers
  * which line is the operator's declaration ({@link SeedRequirements#GATE_MARKER}), never inferred from wording.
  * The writing runs in the background when the root is set; closure waits while it does
- * ({@link GoalPlannerService}), and a green suite is not the objective until every marked line is the gate's
+ * ({@link GoalProgression}), and a green suite is not the objective until every marked line is the gate's
  * ({@link ObjectiveMetClosure}).
  */
 @Slf4j

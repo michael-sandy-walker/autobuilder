@@ -18,7 +18,7 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.core.lifecycle.CycleExecutor;
 import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.model.GoalProgressState;
@@ -73,7 +73,7 @@ class AutobuilderServiceTest {
 
 
     @Mock
-    private GoalPlannerService goalPlannerService;
+    private GoalFixture goalPlannerService;
     @Mock private com.walpro.autobuilder.goal.GoalCommands goalCommands;
     @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
 
@@ -260,7 +260,7 @@ class AutobuilderServiceTest {
 
         // First exhaustion within budget → retry: no give-up, stagnation history reset, signal cleared.
         verify(goalProgression, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
-        verify(goalPlannerService).resetGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
+        verify(goalCommands).resetGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
         var ctxCaptor = org.mockito.ArgumentCaptor.forClass(CycleContextData.class);
         verify(contextCoordinator).prepareRuntimeContext(ctxCaptor.capture());
         assertThat(ctxCaptor.getValue().hasOpenRequest(BasicSignals.SUBGOAL_EXHAUSTED)).isFalse();
@@ -315,7 +315,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(goalProgression, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
-        verify(goalPlannerService).resetGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
+        verify(goalCommands).resetGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
     }
 
     @Test
@@ -337,7 +337,7 @@ class AutobuilderServiceTest {
         autobuilderService.runAutobuilderCycle();
 
         verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
-        verify(goalPlannerService, never()).resetGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
+        verify(goalCommands, never()).resetGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
     }
 
     @Test
@@ -663,7 +663,7 @@ class AutobuilderServiceTest {
         // Must NOT call applyGoalProgress with GIVEN_UP
         verify(goalProgression, never()).applyGoalProgress(any(), eq(GoalProgressState.GIVEN_UP));
         // Must increment the suppression counter
-        verify(goalPlannerService).incrementGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
+        verify(goalCommands).incrementGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
         // Cycle must still run (not halted)
         verify(cycleExecutor).runCycle(prepared);
         // SUBGOAL_EXHAUSTED signal should be cleared from the context passed to prepare
@@ -698,7 +698,7 @@ class AutobuilderServiceTest {
         // Suppression cap exceeded — subgoal must be given up
         verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
         // Counter must NOT be incremented further
-        verify(goalPlannerService, never()).incrementGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
+        verify(goalCommands, never()).incrementGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
         // Cycle still runs
         verify(cycleExecutor).runCycle(prepared);
     }
@@ -728,7 +728,7 @@ class AutobuilderServiceTest {
         verify(cycleExecutor).runCycle(prepared);
 
         // no stagnation metadata increment for null subgoal
-        verify(goalPlannerService, never()).incrementGoalMetadataInt(any(), any());
+        verify(goalCommands, never()).incrementGoalMetadataInt(any(), any());
 
         // no REPLAN_REQUESTED or DIVERGENCE_REQUEST injected (null-subgoal break fires first)
         var ctxCaptor = org.mockito.ArgumentCaptor.forClass(CycleContextData.class);

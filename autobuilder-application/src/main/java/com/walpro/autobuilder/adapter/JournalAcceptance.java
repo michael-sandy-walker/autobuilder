@@ -1,7 +1,6 @@
 package com.walpro.autobuilder.adapter;
 
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.kernel.KernelSubmissionService;
 import com.walpro.autobuilder.kernel.authority.AccessRequirement;
@@ -75,7 +74,7 @@ public final class JournalAcceptance {
     private final Function<String, GoalView> liveGoals;
 
     @Autowired
-    JournalAcceptance(ProjectKernel project, ObjectProvider<GoalPlannerService> goals) {
+    JournalAcceptance(ProjectKernel project, ObjectProvider<com.walpro.autobuilder.goal.GoalTree> goals) {
         this(project, id -> goals.getObject().getGoalById(id));
     }
 

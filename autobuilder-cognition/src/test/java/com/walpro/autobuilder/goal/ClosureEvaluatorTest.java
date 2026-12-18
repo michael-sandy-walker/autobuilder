@@ -111,7 +111,7 @@ class ClosureEvaluatorTest {
         var asked = evaluator.tests(on(TESTS_ASKED)).orElseThrow();
 
         assertThat(unasked.gate()).isEqualTo("T4-AN-2");
-        assertThat(unasked.repair().description()).startsWith(GoalPlannerService.TEST_SUITE_WORK_ITEM)
+        assertThat(unasked.repair().description()).startsWith(WorkItemIntake.TEST_SUITE_WORK_ITEM)
                 .contains("removing test sources that cannot be made to pass is also an acceptable resolution");
         assertThat(asked.repair().description()).doesNotContain("removing test sources");
         assertThat(asked.repair().originatingGate()).isEqualTo(BlockerTypes.GATE_TEST);

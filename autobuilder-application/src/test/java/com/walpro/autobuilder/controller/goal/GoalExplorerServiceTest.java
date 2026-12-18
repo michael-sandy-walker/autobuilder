@@ -6,7 +6,7 @@ import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.core.service.AutobuilderService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.goal.GoalSimilarityService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
@@ -39,7 +39,7 @@ class GoalExplorerServiceTest {
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands =
             org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalCommands.class);
 
-    private GoalPlannerService planner;
+    private GoalFixture planner;
     private com.walpro.autobuilder.goal.GoalProgression progression;
     private GoalSimilarityService similarity;
     private OrchestrationSnapshotService snapshot;
@@ -47,11 +47,11 @@ class GoalExplorerServiceTest {
 
     @BeforeEach
     void setUp() {
-        planner = mock(GoalPlannerService.class);
+        planner = mock(GoalFixture.class);
         progression = mock(com.walpro.autobuilder.goal.GoalProgression.class);
         similarity = mock(GoalSimilarityService.class);
         snapshot = mock(OrchestrationSnapshotService.class);
-        service = new GoalExplorerService(planner, goalCommands, progression, similarity);
+        service = new GoalExplorerService(com.walpro.autobuilder.testsupport.Tree.of(planner), goalCommands, progression, similarity);
         service.setSnapshotService(snapshot);
     }
 
@@ -309,7 +309,7 @@ class GoalExplorerServiceTest {
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<Integer, Integer>> streakCap = ArgumentCaptor.forClass(Map.class);
-        verify(planner).saveCriteriaFailStreak(eq("sub"), streakCap.capture());
+        verify(goalCommands).saveCriteriaFailStreak(eq("sub"), streakCap.capture());
         assertThat(streakCap.getValue()).doesNotContainKey(1).containsEntry(2, 2);
     }
 

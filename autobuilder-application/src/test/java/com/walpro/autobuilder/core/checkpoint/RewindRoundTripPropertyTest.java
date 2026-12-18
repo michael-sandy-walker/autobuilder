@@ -11,7 +11,7 @@ import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.goal.GoalTransitionLog;
 import com.walpro.autobuilder.run.goal.GoalType;
@@ -56,7 +56,7 @@ class RewindRoundTripPropertyTest {
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
 
     private FileService fileService;
-    private GoalPlannerService planner;
+    private GoalFixture planner;
     private GoalTransitionLog log;
     private CheckpointService checkpoints;
     private RewindService rewind;
@@ -80,11 +80,11 @@ class RewindRoundTripPropertyTest {
     /** Rebuilds the manifest-dependent services over a chosen set of holders. */
     private void wire(CheckpointableState... holders) {
         StateManifest manifest = new StateManifest(factoryOf(holders));
-        fingerprints = new StateFingerprintService(fileService, mapper, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner), manifest, diffConfig());
+        fingerprints = new StateFingerprintService(fileService, mapper, com.walpro.autobuilder.testsupport.Tree.of(planner), manifest, diffConfig());
         RunIdentityService identity = mock(RunIdentityService.class);
         when(identity.runId()).thenReturn("run-1");
         when(identity.lineageId()).thenReturn("lineage-1");
-        checkpoints = new CheckpointService(fileService, mapper, manifest, log, identity, fingerprints, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner), archiveFor(fileService));
+        checkpoints = new CheckpointService(fileService, mapper, manifest, log, identity, fingerprints, com.walpro.autobuilder.testsupport.Tree.of(planner), archiveFor(fileService));
         org.springframework.test.util.ReflectionTestUtils.setField(checkpoints, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
         ReflectionTestUtils.setField(checkpoints, "enabled", true);
         ReflectionTestUtils.setField(checkpoints, "retainCheckpoints", 40);

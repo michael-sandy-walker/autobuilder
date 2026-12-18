@@ -3,7 +3,6 @@ package com.walpro.autobuilder.core.lifecycle;
 import com.walpro.autobuilder.run.ParticipationWindow;
 import com.walpro.autobuilder.structure.DefaultProjectStructureSummarizer;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.AbandonedGoalCluster;
 import com.walpro.autobuilder.goal.AbandonedGoalQueryService;
@@ -30,7 +29,8 @@ import com.walpro.autobuilder.run.ChannelRequest;
 public class CycleContextCoordinator {
 
     private final FileService fileService;
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
+    private final com.walpro.autobuilder.goal.RequirementsView requirementsView;
     private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final DefaultProjectStructureSummarizer projectStructureSummarizer;
@@ -55,24 +55,24 @@ public class CycleContextCoordinator {
             // T4-MC: reads only. The stale-pointer repair (T1-EL) runs before this, at the cycle
             // boundary in AutobuilderService.
 
-            GoalView goal = goalPlannerService.getRootGoal();
-            GoalView subgoal = goalPlannerService.getCurrentSubGoal();
+            GoalView goal = goalTree.getRootGoal();
+            GoalView subgoal = goalTree.getCurrentSubGoal();
 
             int depth = computeGoalDepth(subgoal == null ? null : subgoal.getId());
             int cumulativeStagnating = subgoal != null
-                    ? goalPlannerService.getGoalMetadataInt(subgoal, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES)
+                    ? goalTree.getGoalMetadataInt(subgoal, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES)
                     : 0;
 
             // T1-BG/T3-BI: load cumulative criteria pass status from the subgoal entity.
             // Always read from the entity so subgoal changes automatically yield a fresh map,
             // and restarts recover previously banked criterion passes.
             Map<Integer, Boolean> criteriaPassStatus = subgoal != null
-                    ? goalPlannerService.getCriteriaPassStatus(subgoal)
+                    ? goalTree.getCriteriaPassStatus(subgoal)
                     : null;
 
             // T3-BK: load per-criterion consecutive-fail streak counts from the subgoal entity.
             Map<Integer, Integer> criteriaFailStreak = subgoal != null
-                    ? goalPlannerService.getCriteriaFailStreak(subgoal)
+                    ? goalTree.getCriteriaFailStreak(subgoal)
                     : null;
 
             @SuppressWarnings("unchecked")
@@ -85,7 +85,7 @@ public class CycleContextCoordinator {
             String currentSubGoalParentId = subgoal != null ? subgoal.getParentId() : null;
             String planRationale = null;
             if (currentSubGoalParentId != null) {
-                GoalView parentGoal = goalPlannerService.getGoalById(currentSubGoalParentId);
+                GoalView parentGoal = goalTree.getGoalById(currentSubGoalParentId);
                 if (parentGoal != null) {
                     planRationale = parentGoal.getPlanning().rationale();
                 }
@@ -144,9 +144,9 @@ public class CycleContextCoordinator {
                 .currentGoalId(goal != null ? goal.getId() : null)
                 .currentSubGoalDescription(subgoal != null ? subgoal.getDescription() : null)
                 .currentSubGoalId(subgoal != null ? subgoal.getId() : null)
-                .remainingGoals(goalPlannerService.getRemainingGoals())
-                .completedGoals(goalPlannerService.getCompletedGoals())
-                .abandonedGoals(goalPlannerService.getAbandonedGoals())
+                .remainingGoals(goalTree.getRemainingGoals())
+                .completedGoals(goalTree.getCompletedGoals())
+                .abandonedGoals(goalTree.getAbandonedGoals())
                 .rejectionFeedback(null)
                 .answerRefused(null)
                 .recommendation(null)
@@ -212,7 +212,7 @@ public class CycleContextCoordinator {
             // are not in SUBGOAL_SCOPED_SIGNALS and pass through unchanged.
             base = base.withRequests(base.requests().withoutKinds(BasicSignals.SUBGOAL_SCOPED_SIGNALS));
             java.util.List<ChannelRequest> entityRequests = subgoal != null
-                    ? goalPlannerService.getSubgoalRequests(subgoal)
+                    ? goalTree.getSubgoalRequests(subgoal)
                     : java.util.List.of();
             for (ChannelRequest r : entityRequests) {
                 base = base.withRequests(base.requests().issue(r));
@@ -241,7 +241,7 @@ public class CycleContextCoordinator {
                 // first-wave promotion and the next cycle, even when the first-wave completion
                 // ratio is already above threshold — wasting LLM calls on duplicate proposals.
                 goalProgression.autoCompleteRootIfSatisfied();
-                GoalView refreshed = goalPlannerService.getRootGoal();
+                GoalView refreshed = goalTree.getRootGoal();
                 if (refreshed != null && refreshed.getStatus() == GoalStatus.COMPLETED) {
                     log.info("T1-DH: pre-plan auto-complete marked root COMPLETED — emitting GOAL_EXHAUSTED to halt instead of re-planning.");
                     base = base.withGoalExhaustedReason("T1-DH: pre-plan auto-complete");
@@ -275,7 +275,7 @@ public class CycleContextCoordinator {
     private int computeGoalDepth(String goalId) {
         int depth = 0;
         while (goalId != null) {
-            GoalView g = goalPlannerService.getGoalById(goalId);
+            GoalView g = goalTree.getGoalById(goalId);
             if (g == null) break;
             goalId = g.getParentId();
             depth++;
@@ -301,7 +301,7 @@ public class CycleContextCoordinator {
      */
     private void reportCriteriaExecutability() {
         var counts = com.walpro.autobuilder.core.lifecycle.CriteriaExecutabilityReadout
-                .over(goalPlannerService.getAllGoals(), exercisableCriterionQuery,
+                .over(goalTree.getAllGoals(), exercisableCriterionQuery,
                         purposeService.specification());
         if (counts.isEmpty() || counts.equals(lastExecutability)) return;
         lastExecutability = counts;
@@ -378,7 +378,7 @@ public class CycleContextCoordinator {
      */
     private List<String> rulesTheSpecificationDoesNotCarry() {
         try {
-            if (!goalPlannerService.seedIsEarned()) return List.of();
+            if (!requirementsView.seedIsEarned()) return List.of();
             return purposeService.requirements().rules();
         } catch (RuntimeException e) {
             log.debug("T4-EK: the project's rules could not be read -- {}", e.getMessage());
@@ -387,7 +387,7 @@ public class CycleContextCoordinator {
     }
 
     private com.walpro.autobuilder.run.analysis.SeedCoverageReadout analyzeWithWrittenObligations() {
-        return seedCoverageAnalyzer.analyze(purposeService.specification(), goalPlannerService.getAllGoals(),
+        return seedCoverageAnalyzer.analyze(purposeService.specification(), goalTree.getAllGoals(),
                 purposeService.requirements().obligationsOrClauses());
     }
 

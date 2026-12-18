@@ -17,7 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 
 import com.walpro.autobuilder.core.build.StructuralTreeRepair;
 /**
@@ -73,7 +73,7 @@ class PeerPlacementRelocationTest {
     @Test
     void stagingARelocationDefersGoalReferenceUpdates(@TempDir Path project) throws Exception {
         var files = new FileService(project.toString(), new ObjectMapper());
-        var goals = mock(GoalPlannerService.class);
+        var goals = mock(GoalFixture.class);
         var repair = new StructuralTreeRepair(files, goalCommands);
         repair.setWiringFactsAnalyzer(analyzer);
         var sources = anomalous("com.example.domain", "com.example.domain");

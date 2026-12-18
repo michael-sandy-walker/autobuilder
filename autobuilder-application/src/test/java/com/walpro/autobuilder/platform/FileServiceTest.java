@@ -19,7 +19,7 @@ import com.walpro.autobuilder.model.FileInfo;
  * T4-CL: {@link FileService} is a filesystem utility with no graph dependency — it is
  * constructed directly here rather than through {@code @SpringBootTest}. Booting the full
  * context (as this test did before) started every bean including the graph layer and
- * {@code GoalPlannerService}'s migrate-on-init, which under the test profile targets the
+ * {@code GoalFixture}'s migrate-on-init, which under the test profile targets the
  * production Neo4j; a file-operations test has no business reaching a database. Direct
  * construction also isolates the writes in a {@link TempDir} instead of the committed
  * {@code test-root/}.

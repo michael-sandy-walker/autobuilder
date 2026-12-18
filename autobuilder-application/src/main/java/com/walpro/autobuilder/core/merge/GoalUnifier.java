@@ -2,7 +2,6 @@ package com.walpro.autobuilder.core.merge;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import lombok.extern.slf4j.Slf4j;
 
@@ -39,7 +38,7 @@ final class GoalUnifier {
     private static final double WORDS_CANDIDATE = 0.3;
     private static final int MODEL_CANDIDATES = 3;
 
-    private final GoalPlannerService goals;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
@@ -48,9 +47,9 @@ final class GoalUnifier {
     private final String inputId;
     private int unified, added, skipped, asked;
 
-    GoalUnifier(GoalPlannerService goals, com.walpro.autobuilder.goal.purpose.PurposeService purposeService, com.walpro.autobuilder.goal.GoalCommands goalCommands, com.walpro.autobuilder.goal.GoalProgression goalProgression, InputComparison comparison,
+    GoalUnifier(com.walpro.autobuilder.goal.GoalTree goalTree, com.walpro.autobuilder.goal.purpose.PurposeService purposeService, com.walpro.autobuilder.goal.GoalCommands goalCommands, com.walpro.autobuilder.goal.GoalProgression goalProgression, InputComparison comparison,
                 String specification, String inputId) {
-        this.goals = goals;
+        this.goalTree = goalTree;
         this.purposeService = purposeService;
         this.goalCommands = goalCommands;
         this.goalProgression = goalProgression;
@@ -112,7 +111,7 @@ final class GoalUnifier {
 
     /** The project's goal this one is, or null: text, then criteria, then the model on the closest few. */
     private Match match(String description, List<String> criteria) {
-        List<GoalView> ours = goals.getAllGoals().stream()
+        List<GoalView> ours = goalTree.getAllGoals().stream()
                 .filter(g -> g.getParentId() != null)
                 .filter(g -> g.getStatus() != GoalStatus.SUBSUMED && g.getStatus() != GoalStatus.GIVEN_UP)
                 .filter(g -> !inputId.equals(g.getPlanning().inputId()))

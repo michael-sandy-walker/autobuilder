@@ -30,7 +30,7 @@ import static org.mockito.Mockito.mock;
 class RefusedGoalChangeTest {
 
     private RefusingJournal journal;
-    private GoalPlannerService planner;
+    private GoalFixture planner;
 
     @BeforeEach
     void setUp() throws IOException {

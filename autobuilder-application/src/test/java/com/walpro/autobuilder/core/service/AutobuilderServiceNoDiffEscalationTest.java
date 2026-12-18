@@ -3,7 +3,7 @@ package com.walpro.autobuilder.core.service;
 import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -173,13 +173,13 @@ class AutobuilderServiceNoDiffEscalationTest {
     // hundred lines into the scheduled tick, and the condition it guards has occurred zero times
     // in 967 recorded cycles — so the field cannot cover it either. These drive the branch.
 
-    private AutobuilderService serviceWithPlanner(GoalPlannerService planner) {
+    private AutobuilderService serviceWithPlanner(GoalFixture planner) {
         return withPlanner(planner).build();
     }
 
-    private AutobuilderServiceBuilder withPlanner(GoalPlannerService planner) {
+    private AutobuilderServiceBuilder withPlanner(GoalFixture planner) {
         return AutobuilderServiceBuilder.service()
-                .with(GoalPlannerService.class, planner)
+                .with(GoalFixture.class, planner)
                 .with(com.walpro.autobuilder.goal.GoalProgression.class, progression)
                 .with(BlockerSubgoalInjector.class, injector);
     }
@@ -201,7 +201,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("a refused #NoDiff promotion reaches the escalation, and a third one raises the item")
     void theRefusalBranchReachesTheEscalation() {
-        GoalPlannerService planner = mock(GoalPlannerService.class);
+        GoalFixture planner = mock(GoalFixture.class);
         AutobuilderService s = serviceWithPlanner(planner);
 
         CycleContextData after = s.promoteOnNoDiffOrRefuse(noDiffWithUnmetCriterion(2));
@@ -216,7 +216,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("the first refusal counts without escalating, so the branch is not a one-shot")
     void theRefusalBranchCountsBeforeItEscalates() {
-        AutobuilderService s = serviceWithPlanner(mock(GoalPlannerService.class));
+        AutobuilderService s = serviceWithPlanner(mock(GoalFixture.class));
 
         CycleContextData after = s.promoteOnNoDiffOrRefuse(noDiffWithUnmetCriterion(0));
 
@@ -232,7 +232,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("when the criteria agree, the subgoal is promoted and nothing is counted")
     void anAgreedNoDiffPromotesAndCountsNothing() {
-        GoalPlannerService planner = mock(GoalPlannerService.class);
+        GoalFixture planner = mock(GoalFixture.class);
         AutobuilderService s = serviceWithPlanner(planner);
         CycleContextData agreed = CycleContextData.builder()
                 .cycleName("cycle-1").currentSubGoalId("sub-1")
@@ -254,7 +254,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("no #NoDiff signal, no decision: the branch is not entered at all")
     void withoutTheSignalNothingHappens() {
-        AutobuilderService s = serviceWithPlanner(mock(GoalPlannerService.class));
+        AutobuilderService s = serviceWithPlanner(mock(GoalFixture.class));
         CycleContextData plain = CycleContextData.builder()
                 .cycleName("cycle-1").currentSubGoalId("sub-1").noDiffRefusalStreak(2).build();
 
@@ -267,7 +267,7 @@ class AutobuilderServiceNoDiffEscalationTest {
 
     // ---- T4-FL: an 'already implemented' nothing could check, on adopted code nothing has changed ----
 
-    private AutobuilderService abstaining(GoalPlannerService planner, java.util.Optional<
+    private AutobuilderService abstaining(GoalFixture planner, java.util.Optional<
             com.walpro.autobuilder.structure.AdoptionManifest.Changes> changes) {
         var verifier = mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
         when(verifier.verifyAndRecord(any(), anyString())).thenReturn(Map.of());
@@ -296,7 +296,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("T4-FL: adopted and unchanged, verification abstains -- the promotion is refused and counted")
     void anUncheckableNoDiffOnUnchangedAdoptedCodeIsRefused() {
-        GoalPlannerService planner = mock(GoalPlannerService.class);
+        GoalFixture planner = mock(GoalFixture.class);
         CycleContextData after = abstaining(planner, UNCHANGED).promoteOnNoDiffOrRefuse(noDiffNothingBanked(0));
 
         verify(progression, never()).transitionGoal(any(), any(), anyString());
@@ -306,7 +306,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("T4-FL: the third such refusal escalates, naming every criterion, since none was shown met")
     void theThirdUncheckableRefusalEscalatesWithEveryCriterion() {
-        abstaining(mock(GoalPlannerService.class), UNCHANGED).promoteOnNoDiffOrRefuse(noDiffNothingBanked(2));
+        abstaining(mock(GoalFixture.class), UNCHANGED).promoteOnNoDiffOrRefuse(noDiffNothingBanked(2));
 
         verify(injector).injectNoDiffDisagreementRedirection(eq(CRITERIA), eq(3), any());
     }
@@ -314,7 +314,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("T4-FL: a project the loop writes itself keeps the promotion when verification abstains")
     void aProjectTheLoopWroteKeepsThePromotion() {
-        GoalPlannerService planner = mock(GoalPlannerService.class);
+        GoalFixture planner = mock(GoalFixture.class);
         abstaining(planner, java.util.Optional.empty()).promoteOnNoDiffOrRefuse(noDiffNothingBanked(0));
 
         verify(progression).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), anyString());
@@ -323,7 +323,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("T4-FL: an adopted tree the loop has changed keeps the promotion when verification abstains")
     void aChangedAdoptedTreeKeepsThePromotion() {
-        GoalPlannerService planner = mock(GoalPlannerService.class);
+        GoalFixture planner = mock(GoalFixture.class);
         abstaining(planner, java.util.Optional.of(new com.walpro.autobuilder.structure.AdoptionManifest.Changes(
                 List.of("src/main/java/a/A.java"), List.of(), List.of()))).promoteOnNoDiffOrRefuse(noDiffNothingBanked(0));
 
@@ -336,7 +336,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @DisplayName("T1-IE: a refusal after the cycle is reported to the stuck layer")
     void aRefusalAfterTheCycleIsReported() {
         var stuck = mock(com.walpro.autobuilder.core.stuck.StuckLayer.class);
-        AutobuilderService s = withPlanner(mock(GoalPlannerService.class))
+        AutobuilderService s = withPlanner(mock(GoalFixture.class))
                 .with(com.walpro.autobuilder.core.stuck.StuckLayer.class, stuck).build();
 
         s.promoteOnNoDiffOrRefuse(noDiffWithUnmetCriterion(0));
@@ -349,7 +349,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @DisplayName("T1-IE: evolution's own refusal during the cycle is reported too")
     void evolutionsOwnRefusalIsReported() {
         var stuck = mock(com.walpro.autobuilder.core.stuck.StuckLayer.class);
-        AutobuilderService s = withPlanner(mock(GoalPlannerService.class))
+        AutobuilderService s = withPlanner(mock(GoalFixture.class))
                 .with(com.walpro.autobuilder.core.stuck.StuckLayer.class, stuck).build();
         CycleContextData refused = CycleContextData.builder().cycleName("cycle-1").currentSubGoalId("sub-1")
                 .currentSubGoalDescription("[BUILD_FIX] Make the application packageable")

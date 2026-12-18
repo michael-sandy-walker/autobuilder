@@ -80,7 +80,7 @@ class Neo4jGoalGraphServiceIT {
         goalGraph.save(root);
         goalGraph.save(child);
         // save() is a properties-only upsert (documented: does NOT touch relationships);
-        // the parent edge is an explicit topology operation, as in GoalPlannerService.
+        // the parent edge is an explicit topology operation, as in GoalFixture.
         goalGraph.setParent("child", "root");
 
         Optional<GoalEntity> loadedChild = goalGraph.findById("child");

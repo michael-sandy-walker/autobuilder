@@ -11,7 +11,7 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.merge.MergeRollbackPoint;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.analysis.GoalReadings;
 import com.walpro.autobuilder.run.goal.SeedObligationsFile;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +44,7 @@ class StagedTestFailureHeuristicTest {
     private static final String STAGED = "src/test/java/shop/widget/WidgetParserTest.java";
 
     private final TestRunGate gate = mock(TestRunGate.class);
-    private final GoalPlannerService planner = mock(GoalPlannerService.class);
+    private final GoalReadings planner = mock(GoalReadings.class);
     private final FileService files = mock(FileService.class);
     private final EvaluationOutcome outcome = mock(EvaluationOutcome.class);
     private final ValueObservationProbe probe = mock(ValueObservationProbe.class);
@@ -61,7 +61,6 @@ class StagedTestFailureHeuristicTest {
         when(planner.writtenRequirementLines()).thenAnswer(i -> purpose.writtenLines());
         GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getDescription()).thenReturn(SEED);
-        when(planner.getRootGoal()).thenReturn(root);
         when(tree.getRootGoal()).thenReturn(root);
         when(gate.isLive()).thenReturn(true);
         when(outcome.score()).thenReturn(0.8);

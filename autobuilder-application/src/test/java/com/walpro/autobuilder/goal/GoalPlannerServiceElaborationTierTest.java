@@ -51,9 +51,9 @@ class GoalPlannerServiceElaborationTierTest {
     @Mock private GoalPlannerConfigProperties goalPlannerConfig;
     @Mock private ClosureClaimVerifier verifier;
 
-    private GoalPlannerService serviceWith(GoalEntity g) {
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
-        ReflectionTestUtils.setField(service, "closureClaimVerifier", verifier);
+    private GoalFixture serviceWith(GoalEntity g) {
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        service.setClosureClaimVerifier(verifier);
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
         goalMap.put(g.getId(), g);
         com.walpro.autobuilder.testsupport.PlannerTree.goals(service, goalMap);

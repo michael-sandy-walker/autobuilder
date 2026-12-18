@@ -10,15 +10,15 @@ public final class GoalEntities {
 
     private GoalEntities() {}
 
-    public static GoalEntity goal(GoalPlannerService planner, String id) {
+    public static GoalEntity goal(GoalFixture planner, String id) {
         return planner.goalEntity(id);
     }
 
-    public static GoalEntity root(GoalPlannerService planner) {
+    public static GoalEntity root(GoalFixture planner) {
         return planner.rootGoalEntity();
     }
 
-    public static GoalEntity current(GoalPlannerService planner) {
+    public static GoalEntity current(GoalFixture planner) {
         return planner.currentSubGoalEntity();
     }
 }

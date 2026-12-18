@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.lifecycle;
 
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,7 +27,7 @@ class RootConvergenceTrackerGrindingTest {
 
     @BeforeEach
     void setUp() {
-        tracker = new RootConvergenceTracker(mock(GoalPlannerService.class), com.walpro.autobuilder.testsupport.Progression.of(mock(GoalPlannerService.class)));
+        tracker = new RootConvergenceTracker(com.walpro.autobuilder.testsupport.Tree.of(mock(GoalFixture.class)), com.walpro.autobuilder.testsupport.Tree.workItems(mock(GoalFixture.class)), com.walpro.autobuilder.testsupport.Progression.of(mock(GoalFixture.class)));
         ReflectionTestUtils.setField(tracker, "cycleLimit", 20);
         ReflectionTestUtils.setField(tracker, "midRunWindowFactor", 1.5);
     }

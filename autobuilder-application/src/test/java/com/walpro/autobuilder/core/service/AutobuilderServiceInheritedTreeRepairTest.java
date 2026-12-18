@@ -13,7 +13,7 @@ import com.walpro.autobuilder.core.build.StagedLineageRepair;
 import com.walpro.autobuilder.core.build.StructuralTreeRepair;
 import com.walpro.autobuilder.build.MergeRollbackService;
 import com.walpro.autobuilder.core.init.StartMode;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

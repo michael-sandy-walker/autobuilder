@@ -9,7 +9,7 @@ public final class BlockerTypes {
     public static final String BUILD_FIX = "BUILD_FIX";
 
     /** Description prefix the planner prompt mandates for build-fix subgoals; creation-time
-     *  stamping in {@code GoalPlannerService.addSubGoal} maps it to the metadata tag above. */
+     *  stamping in {@code GoalCommands.addSubGoal} maps it to the metadata tag above. */
     public static final String BUILD_FIX_DESCRIPTION_PREFIX = "[BUILD_FIX]";
 
     /** Description prefix of divergence instructions ({@code BlockerSubgoalInjector} T2-DD/T2-EF). */

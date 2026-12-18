@@ -37,7 +37,7 @@ import com.walpro.autobuilder.run.goal.GoalEntity;
  */
 class GoalPlannerServiceTreeChangeEventTest {
 
-    private GoalPlannerService service;
+    private GoalFixture service;
     private ApplicationEventPublisher events;
 
     @TempDir

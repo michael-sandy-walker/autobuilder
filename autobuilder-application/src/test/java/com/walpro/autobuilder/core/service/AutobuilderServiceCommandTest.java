@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.service;
 
 import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -38,15 +38,15 @@ class AutobuilderServiceCommandTest {
 
     private AutobuilderService service;
     private ReentrantLock lock;
-    private GoalPlannerService goals;
+    private GoalFixture goals;
     private FileService files;
 
     @BeforeEach
     void setUp() {
-        goals = mock(GoalPlannerService.class);
+        goals = mock(GoalFixture.class);
         files = mock(FileService.class);
         service = AutobuilderServiceBuilder.service()
-                .with(GoalPlannerService.class, goals)
+                .with(GoalFixture.class, goals)
                 .with(com.walpro.autobuilder.goal.GoalCommands.class, goalCommands)
                 .with(FileService.class, files)
                 .build();

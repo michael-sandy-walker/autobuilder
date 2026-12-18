@@ -14,13 +14,30 @@ import com.walpro.autobuilder.run.goal.ClaimRefutation;
  * Whether what a goal is closing on holds: the intent check for its own work items, the observation a gate item was
  * raised for, then the criteria the specification states (authored ones are reported, not asserted). A refused closure
  * is recorded on the goal, and an attributed refusal becomes a repair item through {@link WorkItemIntake}. Every goal
- * it reads or writes goes through the planner.
+ * it reads is the goal tree's and every write the goal commands'.
  */
-final class ClosureClaims {
+@org.springframework.stereotype.Component
+@com.walpro.autobuilder.platform.StateHolder(value = com.walpro.autobuilder.platform.StateBucket.DERIVED_DO_NOT_RESTORE,
+        note = "a closure the observation saw served cleanly, held until the closure that consumes it")
+public class ClosureClaims {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same lines. */
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalPlannerService.class);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME);
 
-    private final GoalPlannerService planner;
+    private final GoalTree tree;
+    private final GoalCommands commands;
+    private final WorkItemIntake workItems;
+    private final ClosureRefusals refusals;
+    private final RequirementsView requirements;
+
+    /** T4-CU: the closure-claim verifier; absent where no implementation understands the target. */
+    @lombok.Setter
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.walpro.autobuilder.build.ClosureClaimVerifier closureClaimVerifier;
+
+    /** T4-AN-8: the runnable-artifact gate; optional. */
+    @lombok.Setter
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.walpro.autobuilder.build.PackageGate packageGate;
 
     /**
      * T1-HN: items whose closure re-check just saw the application serve cleanly. The observation is the evidence the
@@ -36,8 +53,13 @@ final class ClosureClaims {
         return java.util.Optional.ofNullable(servedCleanly.remove(goalId));
     }
 
-    ClosureClaims(GoalPlannerService planner) {
-        this.planner = planner;
+    public ClosureClaims(GoalTree tree, GoalCommands commands, WorkItemIntake workItems, ClosureRefusals refusals,
+                         RequirementsView requirements) {
+        this.tree = tree;
+        this.commands = commands;
+        this.workItems = workItems;
+        this.refusals = refusals;
+        this.requirements = requirements;
     }
 
     /**
@@ -61,7 +83,7 @@ final class ClosureClaims {
      */
     void injectClaimRefutationRepair(String goalId, ClaimRefutation refutation) {
         if (goalId == null || refutation == null || !refutation.isAttributed()) return;
-        GoalEntity root = planner.rootGoalEntity();
+        GoalEntity root = tree.rootGoalEntity();
         if (root == null) return;
 
         // T4-CU 2026-09-20: a repair item that is ITSELF refused must not clone itself. Its
@@ -71,7 +93,7 @@ final class ClosureClaims {
         // run was stopped; half the goal tree was duplicates.
         // T2-ET widened this from the criteria gate to every gate: a boot-gate item refused on the
         // criteria it quotes is in the same position — its done-when IS those criteria.
-        GoalEntity refused = planner.tree.goals.get(goalId);
+        GoalEntity refused = tree.goals.get(goalId);
         if (refused != null && BlockerTypes.isFromGate(refused)) {
             log.info("T4-CU: {} is itself a gate-raised repair item — not injecting a twin;"
                     + " the existing item stays the work", goalId);
@@ -85,7 +107,7 @@ final class ClosureClaims {
         // criteria are the planner's own words and stable across probe runs, which is what makes
         // dedup work — and they are already this item's done-when, so there is one source rather
         // than two. The volatile detail stays in the log, where it belongs.
-        CoverageReviewResult injected = planner.workItems().injectCoverageGaps(root, List.of(
+        CoverageReviewResult injected = workItems.injectCoverageGaps(root, List.of(
                 "[BUILD_FIX] The running artifact contradicts acceptance criteria this work item"
                         + " closed on — repair the code so they hold: "
                         + String.join("; ", refutation.refutedCriteria())), true);
@@ -94,8 +116,8 @@ final class ClosureClaims {
             return;
         }
         for (String id : injected.injectedIds()) {
-            planner.commands.updateWorkItem(id, item -> item.withOriginatingGate(BlockerTypes.GATE_CRITERIA));
-            planner.commands.setAcceptanceCriteria(id, refutation.refutedCriteria());
+            commands.updateWorkItem(id, item -> item.withOriginatingGate(BlockerTypes.GATE_CRITERIA));
+            commands.setAcceptanceCriteria(id, refutation.refutedCriteria());
         }
         log.warn("T4-CU: {} closure refused and a repair item injected for {} refuted criterion(s)",
                 goalId, refutation.refutedCriteria().size());
@@ -123,10 +145,10 @@ final class ClosureClaims {
         if (!closureVerifierPresenceReported) {
             closureVerifierPresenceReported = true;
             log.info("T4-CU: closure-claim verification is {}",
-                    planner.closureClaimVerifier == null ? "NOT wired — closures are unchecked" : "wired");
+                    closureClaimVerifier == null ? "NOT wired — closures are unchecked" : "wired");
         }
-        if (planner.closureClaimVerifier == null) return Optional.empty();
-        GoalEntity g = planner.tree.goals.get(goalId);
+        if (closureClaimVerifier == null) return Optional.empty();
+        GoalEntity g = tree.goals.get(goalId);
         if (g == null || g.getMetadata() == null) return Optional.empty();
         // T2-ET: a work item the boot gate raised is a claim about an OBSERVATION, and it
         // usually declares no criteria — so the check below abstained and a model score was the
@@ -163,7 +185,7 @@ final class ClosureClaims {
         List<String> criteria = new ArrayList<>();
         List<String> elaboration = new ArrayList<>();
         for (int i = 0; i < all.size(); i++) {
-            (planner.isAuthoredCriterion(g, i + 1) ? elaboration : criteria).add(all.get(i));
+            (CriteriaBinding.isAuthored(g, i + 1) ? elaboration : criteria).add(all.get(i));
         }
         if (!elaboration.isEmpty()) {
             // Reported, so the elaboration rate can be watched. Deliberately NOT scored: rewarding
@@ -184,8 +206,8 @@ final class ClosureClaims {
             // empty string — which left every criterion on a target with no network surface
             // unexercisable and the check silently abstaining at every closure. The planner still
             // forms no opinion about these words; it passes the ones it was given.
-            String specText = planner.commands.purpose().specification();
-            return planner.closureClaimVerifier.refute(goalId, criteria, specText);
+            String specText = commands.purpose().specification();
+            return closureClaimVerifier.refute(goalId, criteria, specText);
         } catch (RuntimeException e) {
             log.warn("T4-CU: closure-claim check for {} failed ({}) — treating as unchecked, not as refuted",
                     goalId, e.toString());
@@ -217,23 +239,23 @@ final class ClosureClaims {
             return Optional.empty();
         }
         String claim = item.claim();
-        String specText = planner.commands.purpose().specification();
+        String specText = commands.purpose().specification();
         try {
             if (BlockerTypes.CLAIM_SERVES.equals(claim)) {
-                var recheck = planner.closureClaimVerifier.recheckObservedDefect(g.getId(), g.getDescription(), specText);
+                var recheck = closureClaimVerifier.recheckObservedDefect(g.getId(), g.getDescription(), specText);
                 if (recheck.servedCleanly()) servedCleanly.put(g.getId(), recheck.observedInputs());
                 return recheck.reproduced();
             }
             if (BlockerTypes.CLAIM_CRITERION.equals(claim)
                     && !item.claimedCriteria().isEmpty()) {
-                return planner.closureClaimVerifier.refute(g.getId(), item.claimedCriteria(), specText);
+                return closureClaimVerifier.refute(g.getId(), item.claimedCriteria(), specText);
             }
             // T4-DW: the archive's missing entry point is answered by the build config and the jar,
             // not by a launch. Closing on a score while that evidence is absent is the hole T2-ET
             // closed for the other claims; an absent answer (no gate, nothing readable) refuses too,
             // because an abstention is not a pass.
             if (BlockerTypes.CLAIM_ARCHIVE_ENTRY_POINT.equals(claim)
-                    && (planner.packageGate == null || !planner.packageGate.archiveEntryPointDeclared())) {
+                    && (packageGate == null || !packageGate.archiveEntryPointDeclared())) {
                 return Optional.of(ClaimRefutation.archiveEntryPoint(
                         "the packaged archive still declares no entry point, and the build config does not"
                         + " declare the one the sources name"));
@@ -257,7 +279,7 @@ final class ClosureClaims {
      */
     GoalProgressApplicationResult refuseClosure(String goalId, ClaimRefutation refutation) {
         recordRefutedClosure(goalId, refutation);
-        return new GoalProgressApplicationResult(goalId, false, planner.current.id(), planner.current.id(), false);
+        return new GoalProgressApplicationResult(goalId, false, tree.current.id(), tree.current.id(), false);
     }
 
     /**
@@ -268,17 +290,17 @@ final class ClosureClaims {
         String contradiction = refutation.description();
         log.warn("T4-CU: refusing to close {} — the running artifact contradicts its own acceptance"
                 + " criteria: {}", goalId, contradiction);
-        planner.recordClosureRefusal("T4-CU", goalId, contradiction,
+        refusals.recordClosureRefusal("T4-CU", goalId, contradiction,
                 refutation.refutedCriteria());
     }
 
     /** T1-GV: an intent-check work item stays open while the intent check still finds something missing. */
     private Optional<ClaimRefutation> refuteIntentCheckItem(String goalId) {
-        GoalEntity g = planner.tree.goals.get(goalId);
+        GoalEntity g = tree.goals.get(goalId);
         if (!com.walpro.autobuilder.goal.IntentCheck.isWorkItem(g)) {
             return Optional.empty();
         }
-        List<com.walpro.autobuilder.goal.IntentCheck.Missing> still = planner.inputTypesUnused();
+        List<com.walpro.autobuilder.goal.IntentCheck.Missing> still = requirements.inputTypesUnused();
         if (still.isEmpty()) {
             log.info("T1-GV: intent-check work item {} -- the intent check passes now", goalId);
             return Optional.empty();

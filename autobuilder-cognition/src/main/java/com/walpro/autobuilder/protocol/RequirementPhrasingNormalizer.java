@@ -32,7 +32,7 @@ public final class RequirementPhrasingNormalizer {
      * protocol sentinel, not a requirement: persisted as a criterion it can never be confirmed
      * against code and blocks root closure on every completion-verification call (run 4,
      * 2026-07-03 — first blocker in all 7 T4-BP-3 blocks). The single definition lives here;
-     * the prompt renders it and {@code GoalPlannerService.setAcceptanceCriteria} drops it.
+     * the prompt renders it and {@code GoalCommands.setAcceptanceCriteria} drops it.
      */
     public static final String STRUCTURAL_CRITERION_PLACEHOLDER =
             "(subgoal is structural — no observable output criterion)";

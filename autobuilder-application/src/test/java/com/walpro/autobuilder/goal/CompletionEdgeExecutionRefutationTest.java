@@ -73,14 +73,14 @@ class CompletionEdgeExecutionRefutationTest {
             "unknown command: <word>" to stderr.
             """;
 
-    private GoalPlannerService serviceWith(CriteriaVerificationService verifier,
+    private GoalFixture serviceWith(CriteriaVerificationService verifier,
                                            ClosureClaimVerifier closureVerifier) throws IOException {
         lenient().doNothing().when(fileService).writeFile(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         service.setCriteriaVerificationService(verifier);
         service.setClosureClaimVerifier(closureVerifier);
         service.setExercisableCriterionQuery(new ExercisableCriterionQuery(new CommandSurfaceQuery(), "java -jar {artifact}"));
@@ -113,7 +113,7 @@ class CompletionEdgeExecutionRefutationTest {
                         + "column <well_formed_file> <present-name>, but it printed \"b,c,de\" "
                         + "where the specification states \"b,c\"", criteria));
 
-        GoalPlannerService service = serviceWith(verifier, refuting);
+        GoalFixture service = serviceWith(verifier, refuting);
         Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(service.getGoalById("G").getStatus())
@@ -132,7 +132,7 @@ class CompletionEdgeExecutionRefutationTest {
                         "the running artifact printed \"b,c,de\" where the specification states \"b,c\"",
                         criteria));
 
-        GoalPlannerService service = serviceWith(verifier, refuting);
+        GoalFixture service = serviceWith(verifier, refuting);
         Progression.of(service).autoCompleteRootIfSatisfied();
 
         GoalEntity item = service.allGoalEntities().stream()
@@ -163,7 +163,7 @@ class CompletionEdgeExecutionRefutationTest {
                         List.of("The reader class exists")));
         ClosureClaimVerifier abstaining = (goalId, criteria, specText) -> Optional.empty();
 
-        GoalPlannerService service = serviceWith(verifier, abstaining);
+        GoalFixture service = serviceWith(verifier, abstaining);
         Progression.of(service).autoCompleteRootIfSatisfied();
 
         verify(verifier).verifyCompletion(any(), any(), any());
@@ -184,7 +184,7 @@ class CompletionEdgeExecutionRefutationTest {
                         List.of("count <file> prints the number of data rows")));
         ClosureClaimVerifier abstaining = (goalId, criteria, specText) -> Optional.empty();
 
-        GoalPlannerService service = serviceWith(verifier, abstaining);
+        GoalFixture service = serviceWith(verifier, abstaining);
         com.walpro.autobuilder.run.goal.LegacyGoalDefinition.put(service.goalEntity("D"), "acceptanceCriteria", null);
         Progression.of(service).autoCompleteRootIfSatisfied();
 
@@ -204,7 +204,7 @@ class CompletionEdgeExecutionRefutationTest {
                 .thenReturn(CriteriaVerificationService.CompletionVerification.abstained());
         ClosureClaimVerifier abstaining = (goalId, criteria, specText) -> Optional.empty();
 
-        GoalPlannerService service = serviceWith(verifier, abstaining);
+        GoalFixture service = serviceWith(verifier, abstaining);
         Progression.of(service).autoCompleteRootIfSatisfied();
         Progression.of(service).autoCompleteRootIfSatisfied();
         Progression.of(service).autoCompleteRootIfSatisfied();

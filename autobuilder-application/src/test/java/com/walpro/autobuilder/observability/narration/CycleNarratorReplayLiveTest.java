@@ -2,7 +2,7 @@ package com.walpro.autobuilder.observability.narration;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.client.NarratorChannel;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;

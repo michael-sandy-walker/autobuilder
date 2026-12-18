@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.lifecycle;
 
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,14 +19,14 @@ import com.walpro.autobuilder.run.DerivedFacts;
 @ExtendWith(MockitoExtension.class)
 class RootConvergenceTrackerTest {
 
-    @Mock private GoalPlannerService goalPlannerService;
+    @Mock private GoalFixture goalPlannerService;
     @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
 
     private RootConvergenceTracker tracker;
 
     @BeforeEach
     void setUp() {
-        tracker = new RootConvergenceTracker(goalPlannerService, goalProgression);
+        tracker = new RootConvergenceTracker(com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.workItems(goalPlannerService), goalProgression);
         tracker.setCycleLimit(3);
     }
 
@@ -316,7 +316,7 @@ class RootConvergenceTrackerTest {
     /** T4-EC slice 7: the streak counted cycles without progress toward the purpose as it was. */
     @org.junit.jupiter.api.Test
     void anArrivingInputEndsTheStreak() {
-        RootConvergenceTracker tracker = new RootConvergenceTracker(org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalPlannerService.class), com.walpro.autobuilder.testsupport.Progression.of(org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalPlannerService.class)));
+        RootConvergenceTracker tracker = new RootConvergenceTracker(com.walpro.autobuilder.testsupport.Tree.of(org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalFixture.class)), com.walpro.autobuilder.testsupport.Tree.workItems(org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalFixture.class)), com.walpro.autobuilder.testsupport.Progression.of(org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalFixture.class)));
         org.springframework.test.util.ReflectionTestUtils.setField(tracker, "cyclesSinceProgress", 15);
 
         tracker.inputArrived();

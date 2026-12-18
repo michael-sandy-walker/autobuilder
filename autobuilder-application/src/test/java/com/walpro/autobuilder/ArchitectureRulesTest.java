@@ -151,14 +151,14 @@ class ArchitectureRulesTest {
                 .or().haveFullyQualifiedName(GOAL_READERS[1]).or().haveFullyQualifiedName(GOAL_READERS[2])
                 .or().haveFullyQualifiedName(GOAL_READERS[3]).or().haveFullyQualifiedName(GOAL_READERS[4])
                 .or().haveFullyQualifiedName(GOAL_READERS[5])
-                .should().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.GoalPlannerService")
+                .should().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.WorkItemIntake")
                 .orShould().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.GoalProgression")
                 .orShould().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.GoalCommands")
-                .as("goal readers depend on the goal tree, not on the planner, the goal progression or the goal commands");
+                .as("goal readers depend on the goal tree, not on the work intake, the goal progression or the goal commands");
     }
 
     /**
-     * T4-MD step 7: a planner proposes; it cannot change a goal. No planning capability depends on the planner service,
+     * T4-MD step 7: a planner proposes; it cannot change a goal. No planning capability depends on the work intake,
      * the goal progression, the goal commands or the goal tree, or calls into a goal -- what it answers reaches the tree
      * only through the host and the journal's admission.
      */
@@ -177,7 +177,7 @@ class ArchitectureRulesTest {
 
     static ArchRule plannerProposesOnlyRule() {
         return noClasses().that().implement(ROOT + ".capability.api.PlanningCapability")
-                .should().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.GoalPlannerService")
+                .should().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.WorkItemIntake")
                 .orShould().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.GoalProgression")
                 .orShould().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.GoalCommands")
                 .orShould().dependOnClassesThat().haveFullyQualifiedName(ROOT + ".goal.GoalTree")

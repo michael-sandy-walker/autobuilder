@@ -38,7 +38,7 @@ import com.walpro.autobuilder.build.TestBuildToolRegistry;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
@@ -52,7 +52,7 @@ import com.walpro.autobuilder.model.MutationAcceptanceState;
  *
  * <p>Sibling of {@link ParallelStoreEscalationFromFrozenCandidateReplayTest}, which stops at the
  * finding. This one carries it through the real {@link BlockerSubgoalInjector} and the real
- * {@link GoalPlannerService} — only the graph and filesystem edges are mocked — so the assertions
+ * {@link GoalFixture} — only the graph and filesystem edges are mocked — so the assertions
  * are about goal state rather than about which methods were called. The unit test for the injector
  * mocks the planner, and a verified call is not a work item.
  *
@@ -73,7 +73,7 @@ class StructuralDefectEscalationReachesGoalStateReplayTest {
     @Mock private GoalPlannerConfigProperties goalPlannerConfig;
     @Mock private BuildErrorClassifierAgent buildErrorClassifierAgent;
 
-    private GoalPlannerService goalPlanner;
+    private GoalFixture goalPlanner;
     private BlockerSubgoalInjector injector;
 
     @BeforeEach
@@ -83,7 +83,7 @@ class StructuralDefectEscalationReachesGoalStateReplayTest {
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
 
         goalPlanner = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
-        injector = new BlockerSubgoalInjector(goalPlanner, com.walpro.autobuilder.testsupport.Commands.of(goalPlanner), com.walpro.autobuilder.testsupport.Progression.of(goalPlanner), buildErrorClassifierAgent, fileService,
+        injector = new BlockerSubgoalInjector(com.walpro.autobuilder.testsupport.Tree.of(goalPlanner), com.walpro.autobuilder.testsupport.Commands.of(goalPlanner), com.walpro.autobuilder.testsupport.Progression.of(goalPlanner), buildErrorClassifierAgent, fileService,
                 TestBuildToolRegistry.classifier());
 
         GoalEntity root = new GoalEntity(ROOT,

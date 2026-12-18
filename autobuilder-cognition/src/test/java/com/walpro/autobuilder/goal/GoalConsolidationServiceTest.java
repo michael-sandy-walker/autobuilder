@@ -35,7 +35,7 @@ import com.walpro.autobuilder.run.goal.GoalType;
 @ExtendWith(MockitoExtension.class)
 class GoalConsolidationServiceTest {
 
-    @Mock private GoalPlannerService goalPlannerService;
+    @Mock private GoalTree goalPlannerService;
     @Mock private com.walpro.autobuilder.goal.GoalCommands goalCommands;
     @Mock private GoalAdoptionService goalAdoptionService;
     @Mock private GoalSimilarityService goalSimilarityService;

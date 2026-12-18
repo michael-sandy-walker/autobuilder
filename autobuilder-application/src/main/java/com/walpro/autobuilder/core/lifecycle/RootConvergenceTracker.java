@@ -4,7 +4,6 @@ import com.walpro.autobuilder.platform.CheckpointableState;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +21,7 @@ import com.walpro.autobuilder.run.CycleContextData;
  * build flapping 43 OK / 145 ERROR, Loans never converged, no brake fired).
  *
  * <p>This tracker watches the one measure the planner cannot reset by renaming or re-decomposing
- * work: {@link GoalPlannerService#countCompletedSubgoalsWithMerges()} — completed subgoals that
+ * work: {@link com.walpro.autobuilder.goal.GoalTree#countCompletedSubgoalsWithMerges()} — completed subgoals that
  * carried at least one merge. A merge alone does <b>not</b> reset the stall counter; only that
  * count increasing does. When the count fails to increase for
  * {@code autobuilder.deadlock.root-convergence-cycle-limit} consecutive cycles, the loop halts
@@ -42,7 +41,8 @@ public class RootConvergenceTracker implements CheckpointableState {
     /** Public so the cycle owner can recognise this brake's halt and offer the T4-DQ rewind. */
     public static final String HALT_SOURCE = "root-convergence-stall";
 
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
+    private final com.walpro.autobuilder.goal.WorkItemIntake workItemIntake;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
 
     /** T2-EQ: optional — absent means packaging is not verified before the halt (prior behaviour). */
@@ -155,8 +155,8 @@ public class RootConvergenceTracker implements CheckpointableState {
     }
 
     public void resyncAfterRewind() {
-        lastProgressCount = goalPlannerService.countCompletedSubgoalsWithMerges();
-        lastInjectionCount = goalPlannerService.countClosureEdgeInjections();
+        lastProgressCount = goalTree.countCompletedSubgoalsWithMerges();
+        lastInjectionCount = workItemIntake.countClosureEdgeInjections();
         cyclesSinceProgress = 0;
         mergesPerCycle.clear();
     }
@@ -209,8 +209,8 @@ public class RootConvergenceTracker implements CheckpointableState {
     public CycleContextData track(CycleContextData context) {
         if (firstCycleAt == 0L) firstCycleAt = clock.getAsLong();
         mergesPerCycle.add(context.merged() ? 1 : 0);
-        int progressNow = goalPlannerService.countCompletedSubgoalsWithMerges();
-        int injectionsNow = goalPlannerService.countClosureEdgeInjections();
+        int progressNow = goalTree.countCompletedSubgoalsWithMerges();
+        int injectionsNow = workItemIntake.countClosureEdgeInjections();
 
         if (progressNow != lastProgressCount) {
             // Increase = real root progress. Decrease = tree reset/shrunk — resync, don't fire.
@@ -246,7 +246,7 @@ public class RootConvergenceTracker implements CheckpointableState {
             com.walpro.autobuilder.goal.GoalProgression.VerifyBeforePauseResult verify =
                     goalProgression.verifyAndPromoteBeforePause(context);
             if (verify.madeProgress()) {
-                int progressAfter = goalPlannerService.countCompletedSubgoalsWithMerges();
+                int progressAfter = goalTree.countCompletedSubgoalsWithMerges();
                 // A promotion only breaks the stall if it moved the one measure the planner cannot
                 // fake by re-promoting: the root completed, or a new completed-with-merge subgoal
                 // appeared. A bare re-promotion that leaves the count flat is the non-halt
@@ -259,7 +259,7 @@ public class RootConvergenceTracker implements CheckpointableState {
                     log.info("T2-EH: verify-before-pause broke the convergence stall (rootCompleted={}, promoted={}, completed-with-merge {} -> {}) — not halting.",
                             verify.rootCompleted(), verify.promoted(), progressNow, progressAfter);
                     lastProgressCount = progressAfter;
-                    lastInjectionCount = goalPlannerService.countClosureEdgeInjections();
+                    lastInjectionCount = workItemIntake.countClosureEdgeInjections();
                     cyclesSinceProgress = 0;
                     return context;
                 }
@@ -269,7 +269,7 @@ public class RootConvergenceTracker implements CheckpointableState {
             // Verify-before-pause runs the completion edge, whose gates may have injected fresh
             // work items just now — madeProgress() only sees promotions, so re-check the
             // injection counter before halting on work the loop was handed this very cycle.
-            injectionsNow = goalPlannerService.countClosureEdgeInjections();
+            injectionsNow = workItemIntake.countClosureEdgeInjections();
             if (injectionsNow != lastInjectionCount) {
                 log.info("T4-I: verify-before-pause promoted nothing, but the closure edge injected {} new work item(s) — not halting.",
                         injectionsNow - lastInjectionCount);
@@ -286,7 +286,7 @@ public class RootConvergenceTracker implements CheckpointableState {
             if (preHaltPackagingCheck != null
                     && preHaltPackagingCheck.rescueIfNotPackageable(context.cycleName())) {
                 log.info("T2-EQ: the artifact does not package — repair work item injected at the halt edge; not halting.");
-                lastInjectionCount = goalPlannerService.countClosureEdgeInjections();
+                lastInjectionCount = workItemIntake.countClosureEdgeInjections();
                 cyclesSinceProgress = 0;
                 return context;
             }

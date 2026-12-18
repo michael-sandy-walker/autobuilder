@@ -1,6 +1,5 @@
 package com.walpro.autobuilder.core.coldread;
 
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -15,7 +14,7 @@ import java.util.List;
  *
  * <p>A project keeps taking input; the seed is only the first. Until now a later input was always another project
  * (its code, goals and criteria joining); a requirement someone simply states had a ledger entry
- * ({@link GoalPlannerService#addInput}) and no way in, no goal, and a finished project stayed finished.
+ * ({@link com.walpro.autobuilder.goal.GoalCommands#addInput}) and no way in, no goal, and a finished project stayed finished.
  *
  * <p>The input lands at once -- it moves no file, so there is nothing to look over before keeping it: it becomes the
  * project's next ledger entry (its obligations written like any input's), and each of its lines is first put to the
@@ -26,15 +25,15 @@ import java.util.List;
 @Service
 public class StatedInputService {
 
-    private final GoalPlannerService goals;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final ReverseEngineeringService service;
     private final ReverseEngineeringConfirmation confirmation;
     private final Path base;
 
-    public StatedInputService(GoalPlannerService goals, com.walpro.autobuilder.goal.GoalCommands goalCommands, ReverseEngineeringService service,
+    public StatedInputService(com.walpro.autobuilder.goal.GoalTree goalTree, com.walpro.autobuilder.goal.GoalCommands goalCommands, ReverseEngineeringService service,
                               ReverseEngineeringConfirmation confirmation, @Value("${file.base-path}") String fileBasePath) {
-        this.goals = goals;
+        this.goalTree = goalTree;
         this.goalCommands = goalCommands;
         this.service = service;
         this.confirmation = confirmation;
@@ -69,7 +68,7 @@ public class StatedInputService {
     }
 
     public Report take(String text, String by) throws IOException {
-        if (goals.getRootGoal() == null) {
+        if (goalTree.getRootGoal() == null) {
             throw new IllegalStateException("this project has no goal yet: give it its first goal, then add to it");
         }
         List<String> statements = statements(text);

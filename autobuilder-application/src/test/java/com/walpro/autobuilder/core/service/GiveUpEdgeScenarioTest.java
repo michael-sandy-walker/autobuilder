@@ -6,7 +6,7 @@ import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.CycleResultState;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.testsupport.ControlLoopScenarioHarness;

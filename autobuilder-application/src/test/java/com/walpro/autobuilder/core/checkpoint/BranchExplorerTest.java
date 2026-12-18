@@ -6,7 +6,7 @@ import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.goal.GoalTransitionLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -49,27 +49,27 @@ class BranchExplorerTest {
     private BranchLedger ledger;
     private BranchExplorer explorer;
     private RewindService rewindService;
-    private GoalPlannerService planner;
+    private GoalFixture planner;
 
     @BeforeEach
     void setUp() {
         fileService = new FileService(tmp.toString(), mapper);
-        planner = mock(GoalPlannerService.class);
+        planner = mock(GoalFixture.class);
         when(planner.getAllGoals()).thenReturn(java.util.List.of());
         StateManifest manifest = new StateManifest(new DefaultListableBeanFactory());
         StateFingerprintService fingerprints =
-                new StateFingerprintService(fileService, mapper, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner), manifest, diffConfig());
+                new StateFingerprintService(fileService, mapper, com.walpro.autobuilder.testsupport.Tree.of(planner), manifest, diffConfig());
         RunIdentityService identity = mock(RunIdentityService.class);
         when(identity.runId()).thenReturn("run-1");
         when(identity.lineageId()).thenReturn("lineage-1");
         checkpoints = new CheckpointService(fileService, mapper, manifest,
-                new GoalTransitionLog(fileService, mapper), identity, fingerprints, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner), archiveFor(fileService));
+                new GoalTransitionLog(fileService, mapper), identity, fingerprints, com.walpro.autobuilder.testsupport.Tree.of(planner), archiveFor(fileService));
         org.springframework.test.util.ReflectionTestUtils.setField(checkpoints, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
         ReflectionTestUtils.setField(checkpoints, "enabled", true);
         ReflectionTestUtils.setField(checkpoints, "retainCheckpoints", 40);
         ledger = new BranchLedger(fileService, mapper);
         rewindService = mock(RewindService.class);
-        explorer = new BranchExplorer(ledger, checkpoints, rewindService, planner);
+        explorer = new BranchExplorer(ledger, checkpoints, rewindService, com.walpro.autobuilder.testsupport.Tree.of(planner));
     }
 
     @Test

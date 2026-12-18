@@ -17,7 +17,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Every external (non-{@link GoalPlannerService}) site that retires a goal must route through
+ * Every external (non-{@link GoalFixture}) site that retires a goal must route through
  * {@link GoalProgression#transitionGoal(String, GoalStatus, String)} — the deprecated
  * {@code markGoalCompleted} / {@code markGoalGivenUp} adapters are package-private and raw
  * {@code setStatus(GoalStatus.COMPLETED|GIVEN_UP|SUBSUMED)} on {@link GoalEntity} is

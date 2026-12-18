@@ -37,7 +37,7 @@ import com.walpro.autobuilder.run.goal.GoalStatus;
  */
 class ResumeRegroundingTest {
 
-    private GoalPlannerService service;
+    private GoalFixture service;
 
     @TempDir
     Path tempDir;
@@ -94,7 +94,7 @@ class ResumeRegroundingTest {
         Commands.of(service).saveCriteriaPassStatus("sub-done", Map.of(1, true));
         Progression.of(service).transitionGoal("sub-done", GoalStatus.COMPLETED, "verified");
 
-        int touched = new ResumeRegrounding(service).reground("resume re-ground");
+        int touched = new ResumeRegrounding(com.walpro.autobuilder.testsupport.Tree.of(service), com.walpro.autobuilder.testsupport.Commands.of(service)).reground("resume re-ground");
 
         assertThat(touched).isEqualTo(1);
         assertThat(service.getCriteriaPassStatus(service.getGoalById("sub-active"))).isEmpty();
@@ -115,7 +115,7 @@ class ResumeRegroundingTest {
                 3.0, "test", "sub-1", 2, null, Map.of())));
         service.saveCriteriaFailStreak("sub-1", Map.of(1, 4));
 
-        int touched = new ResumeRegrounding(service).reground("resume re-ground");
+        int touched = new ResumeRegrounding(com.walpro.autobuilder.testsupport.Tree.of(service), com.walpro.autobuilder.testsupport.Commands.of(service)).reground("resume re-ground");
 
         assertThat(touched).isEqualTo(1);
         assertThat(service.getSubgoalRequests(service.getGoalById("sub-1"))).isEmpty();
@@ -128,6 +128,6 @@ class ResumeRegroundingTest {
         Commands.of(service).addSubGoal("sub-1", "Implement the Book resource", true, "root");
         Commands.of(service).setAcceptanceCriteria("sub-1", List.of("endpoint answers 200"));
 
-        assertThat(new ResumeRegrounding(service).reground("resume re-ground")).isZero();
+        assertThat(new ResumeRegrounding(com.walpro.autobuilder.testsupport.Tree.of(service), com.walpro.autobuilder.testsupport.Commands.of(service)).reground("resume re-ground")).isZero();
     }
 }

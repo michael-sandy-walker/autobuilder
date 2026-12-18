@@ -20,7 +20,7 @@ import com.walpro.autobuilder.core.service.CycleLoggingService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalConsolidationService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
@@ -43,7 +43,7 @@ import static org.mockito.Mockito.when;
 /**
  * T5-AF cycle-scenario layer: drives the REAL control-loop handler ladder
  * ({@code AutobuilderService.runAutobuilderCycle} processing the previous cycle's result state)
- * against a REAL {@code GoalPlannerService} goal tree, with the two nondeterministic inputs
+ * against a REAL {@code GoalFixture} goal tree, with the two nondeterministic inputs
  * scripted — the cycle execution outcome (what result state the next cycle ends in) and the
  * criteria-verification answers (what the LLM verifier would say at the give-up edge).
  *
@@ -61,13 +61,13 @@ import static org.mockito.Mockito.when;
  */
 public final class ControlLoopScenarioHarness {
 
-    public final GoalPlannerService goalPlannerService;
+    public final GoalFixture goalPlannerService;
     public final CriteriaVerificationService verifier;
     public final AutobuilderService service;
 
     private final CycleExecutor cycleExecutor;
 
-    private ControlLoopScenarioHarness(GoalPlannerService goalPlannerService,
+    private ControlLoopScenarioHarness(GoalFixture goalPlannerService,
                                        CriteriaVerificationService verifier,
                                        AutobuilderService service,
                                        CycleExecutor cycleExecutor) {
@@ -90,7 +90,7 @@ public final class ControlLoopScenarioHarness {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService goalPlannerService =
+        GoalFixture goalPlannerService =
                 PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
 
         CycleExecutor cycleExecutor = mock(CycleExecutor.class);
@@ -117,7 +117,7 @@ public final class ControlLoopScenarioHarness {
                 .with(CycleExecutor.class, cycleExecutor)
                 .with(CyclePersistenceService.class, cyclePersistenceService)
                 .with(CycleLoggingService.class, mock(CycleLoggingService.class))
-                .with(GoalPlannerService.class, goalPlannerService)
+                .with(GoalFixture.class, goalPlannerService)
                 .with(LlmCircuitBreaker.class, mock(LlmCircuitBreaker.class))
                 .with(RootConvergenceTracker.class, rootConvergenceTracker)
                 .with(GoalConsolidationService.class, mock(GoalConsolidationService.class))

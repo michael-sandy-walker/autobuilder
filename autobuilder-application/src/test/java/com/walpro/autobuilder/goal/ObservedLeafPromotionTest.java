@@ -121,7 +121,7 @@ class ObservedLeafPromotionTest {
     void aLeafAssertingOnlyThatTheArtifactRunsIsPromotedWhenTheLaunchWasObserved() throws IOException {
         // The exact criterion run 2026-09-23_18-35-30 declined three times as unreadable, while
         // that run's boot gate ran twice and establishes precisely it.
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, new LinkedHashMap<>(Map.of(
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT, new LinkedHashMap<>(Map.of(
                 "Make the application boot",
                 List.of("The application starts successfully without exiting with code 1."))));
 
@@ -135,7 +135,7 @@ class ObservedLeafPromotionTest {
     void thatSameLeafKeepsItsPlaceWhenTheLaunchWasNotObserved() throws IOException {
         // The claim now PARSES, so the decline has to come from the evidence rather than from the
         // reader -- which is the difference this change is supposed to make.
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, new LinkedHashMap<>(Map.of(
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT, new LinkedHashMap<>(Map.of(
                 "Make the application boot",
                 List.of("The application starts successfully without exiting with code 1."))));
 
@@ -152,7 +152,7 @@ class ObservedLeafPromotionTest {
 
     @Test
     void aSweepThatPromotesReportsTheCandidatesItConsidered() throws IOException {
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
         BehaviourLogger behaviourLogger = mock(BehaviourLogger.class);
         Commands.of(service).setBehaviourLogger(behaviourLogger);
 
@@ -164,7 +164,7 @@ class ObservedLeafPromotionTest {
 
     @Test
     void aSweepThatDeclinesEveryLeafSaysSoAndNamesWhatItObjectedTo() throws IOException {
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
         BehaviourLogger behaviourLogger = mock(BehaviourLogger.class);
         Commands.of(service).setBehaviourLogger(behaviourLogger);
 
@@ -182,7 +182,7 @@ class ObservedLeafPromotionTest {
     void aSweepWithNoCandidateLeafIsDistinguishableFromOneThatDeclinedThemAll() throws IOException {
         // The leaf states no criteria, so the sweep has no question to ask about it. candidates=0
         // is what separates this from the test above; both promote nothing.
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT,
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT,
                 new LinkedHashMap<>(Map.of("Implement GET /members/{id} endpoint in MemberController", List.of())));
         BehaviourLogger behaviourLogger = mock(BehaviourLogger.class);
         Commands.of(service).setBehaviourLogger(behaviourLogger);
@@ -197,7 +197,7 @@ class ObservedLeafPromotionTest {
 
     @Test
     void theResidualLeavesOfADeadlineRunArePromotedWhenTheArtifactWasObservedToSatisfyThem() throws IOException {
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
 
         int promoted = Progression.of(service).promoteSatisfiedLeaves(observing(claimsOf(service, RESIDUAL_LEAVES)));
 
@@ -207,7 +207,7 @@ class ObservedLeafPromotionTest {
 
     @Test
     void aLeafKeepsItsPlaceWhenOneOfItsCriteriaWasNeverJudged() throws IOException {
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
         List<String> claims = new ArrayList<>(claimsOf(service, RESIDUAL_LEAVES));
         // The 422 the run's own sweep reported `unprobeable` — the member-loan cap needs a
         // precondition the probe could not build. Everything else about that leaf was observed.
@@ -223,7 +223,7 @@ class ObservedLeafPromotionTest {
 
     @Test
     void anObservationThatEstablishedNothingPromotesNothing() throws IOException {
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
 
         assertThat(Progression.of(service).promoteSatisfiedLeaves(BootGate.BootObservation.abstained())).isZero();
         assertThat(service.getRemainingGoals()).hasSize(3);
@@ -231,7 +231,7 @@ class ObservedLeafPromotionTest {
 
     @Test
     void aLeafDeclaringNoCriteriaIsNeverPromoted() throws IOException {
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT,
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT,
                 new LinkedHashMap<>(Map.of("Implement GET /members/{id} endpoint in MemberController", List.of())));
 
         assertThat(Progression.of(service).promoteSatisfiedLeaves(observing(List.of("GET /members/{} → 200")))).isZero();
@@ -243,7 +243,7 @@ class ObservedLeafPromotionTest {
         Map<String, String> withoutLoans = Map.of(
                 "src/main/java/com/example/library/api/MemberController.java",
                 SERVED_ARTIFACT.get("src/main/java/com/example/library/api/MemberController.java"));
-        GoalPlannerService service = serviceWith(SEED, withoutLoans, new LinkedHashMap<>(Map.of(
+        GoalFixture service = serviceWith(SEED, withoutLoans, new LinkedHashMap<>(Map.of(
                 "Implement POST /loans endpoint in LoanController",
                 List.of("POST /loans returns HTTP 201 with the created loan body on success"))));
 
@@ -268,7 +268,7 @@ class ObservedLeafPromotionTest {
      */
     @Test
     void aLeafDemandingOnlyThatAnEndpointExistIsPromotedWhenTheSourcesProvideIt() throws IOException {
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, new LinkedHashMap<>(Map.of(
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT, new LinkedHashMap<>(Map.of(
                 "Provide the GET /loans endpoint named in the goal specification " + COVERAGE_TAIL,
                 List.of("A request mapping for GET /loans exists in the application sources"))));
 
@@ -285,7 +285,7 @@ class ObservedLeafPromotionTest {
         Map<String, String> withoutLoans = Map.of(
                 "src/main/java/com/example/library/api/MemberController.java",
                 SERVED_ARTIFACT.get("src/main/java/com/example/library/api/MemberController.java"));
-        GoalPlannerService service = serviceWith(SEED, withoutLoans, new LinkedHashMap<>(Map.of(
+        GoalFixture service = serviceWith(SEED, withoutLoans, new LinkedHashMap<>(Map.of(
                 "Provide the GET /loans endpoint named in the goal specification " + COVERAGE_TAIL,
                 List.of("A request mapping for GET /loans exists in the application sources"))));
 
@@ -299,7 +299,7 @@ class ObservedLeafPromotionTest {
      */
     @Test
     void aCriterionThatMerelyResemblesTheTemplateIsNotDecidedByIt() throws IOException {
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, new LinkedHashMap<>(Map.of(
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT, new LinkedHashMap<>(Map.of(
                 "Provide the GET /loans endpoint named in the goal specification " + COVERAGE_TAIL,
                 List.of("GET /loans should probably exist somewhere in the sources"))));
 
@@ -320,7 +320,7 @@ class ObservedLeafPromotionTest {
                 "Create the loan controller", List.of(
                         "Create LoanController.java",
                         "POST /loans returns HTTP 201 with the created loan body on success")));
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, leaf);
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT, leaf);
 
         assertThat(Progression.of(service).promoteSatisfiedLeaves(observing(claimsOf(service, leaf)))).isEqualTo(1);
     }
@@ -328,7 +328,7 @@ class ObservedLeafPromotionTest {
     /** The false-completion boundary: an empty stub satisfies existence and nothing else. */
     @Test
     void fileDemandsAloneNeverPromoteALeaf_evenWhenEveryFileExists() throws IOException {
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, new LinkedHashMap<>(Map.of(
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT, new LinkedHashMap<>(Map.of(
                 "Create the member controller with its endpoints", List.of(
                         "Create MemberController.java",
                         "A class `LoanController` exists at `src/main/java/com/example/library/api/LoanController.java`."))));
@@ -343,7 +343,7 @@ class ObservedLeafPromotionTest {
                 "Create the book controller", List.of(
                         "Create BookController.java",
                         "POST /loans returns HTTP 201 with the created loan body on success")));
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, leaf);
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT, leaf);
 
         assertThat(Progression.of(service).promoteSatisfiedLeaves(observing(claimsOf(service, leaf)))).isZero();
     }
@@ -379,7 +379,7 @@ class ObservedLeafPromotionTest {
 
     @Test
     void aTargetWithNoServedSurfaceIsPromotedOnTheExitStatusesItsCriteriaState() throws IOException {
-        GoalPlannerService service = serviceWith(COMMAND_SEED,
+        GoalFixture service = serviceWith(COMMAND_SEED,
                 Map.of("src/main/java/com/example/Main.java", "class Main { }"),
                 new LinkedHashMap<>(Map.of("Implement the unknown-command path", List.of(
                         "Running `java -jar app.jar unknown` exits with code 3"))));
@@ -396,7 +396,7 @@ class ObservedLeafPromotionTest {
 
     @Test
     void theObservationAsksTheOpenWorkItemsQuestionsAndNotOnlyTheSpecificationsOwn() throws IOException {
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
         ExercisableCriterionQuery claimQuery =
                 new ExercisableCriterionQuery(new CommandSurfaceQuery(), "java -jar {artifact}");
 
@@ -423,7 +423,7 @@ class ObservedLeafPromotionTest {
     /** T4-EK: an earned seed is verified by its criteria, not read again for requirements. */
     @Test
     void anEarnedSeedIsNotReadAgainForRequirements() throws IOException {
-        GoalPlannerService service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
+        GoalFixture service = serviceWith(SEED, SERVED_ARTIFACT, RESIDUAL_LEAVES);
         assertThat(service.specDerivedRequirements()).isNotEmpty();
         int fromSpecAndGoals = service.specBoundBehaviouralCriteria().size();
 
@@ -449,21 +449,21 @@ class ObservedLeafPromotionTest {
     }
 
     /** The claims a probe would record for these criteria, derived the way the gate derives them. */
-    private static List<String> claimsOf(GoalPlannerService service, Map<String, List<String>> leaves) {
+    private static List<String> claimsOf(GoalFixture service, Map<String, List<String>> leaves) {
         ExercisableCriterionQuery q = new ExercisableCriterionQuery(new CommandSurfaceQuery(), "java -jar {artifact}");
         String spec = service.getRootGoal().getDescription();
         return leaves.values().stream().flatMap(List::stream)
                 .map(c -> q.claimOf(c, spec)).flatMap(Optional::stream).distinct().toList();
     }
 
-    private GoalPlannerService serviceWith(String seed, Map<String, String> output,
+    private GoalFixture serviceWith(String seed, Map<String, String> output,
                                            Map<String, List<String>> leaves) throws IOException {
         lenient().doNothing().when(fileService).writeFile(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         service.setExercisableCriterionQuery(
                 new ExercisableCriterionQuery(new CommandSurfaceQuery(), "java -jar {artifact}"));
         service.setEndpointSurfaceQuery(new EndpointSurfaceQuery());

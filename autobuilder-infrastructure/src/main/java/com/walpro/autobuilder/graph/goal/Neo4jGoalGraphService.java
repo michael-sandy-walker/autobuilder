@@ -165,7 +165,7 @@ public class Neo4jGoalGraphService implements GoalGraphService {
                 // (the planner's fallback when GoalStack is gone, abandoned-goal queries) that means "this run's tree".
                 // Before reset kept history the wipe made that true implicitly; now it must be
                 // said. Field-caught: a prior lineage's goals were loaded at boot and crashed
-                // GoalPlannerService.init(). The graph BROWSER reads history through
+                // GoalTreeSync.load(). The graph BROWSER reads history through
                 // OrchestrationGraphExplorerService, which is deliberately not scoped.
                 // T4-DQ: a goal a rewind put back out of existence stays in the graph as
                 // history but must not reload into the live tree on the next boot.

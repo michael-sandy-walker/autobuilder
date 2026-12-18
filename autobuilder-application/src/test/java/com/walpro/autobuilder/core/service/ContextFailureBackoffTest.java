@@ -50,7 +50,7 @@ class ContextFailureBackoffTest {
                 .with(com.walpro.autobuilder.adapter.ProjectKernel.class, mock(com.walpro.autobuilder.adapter.ProjectKernel.class))
                 .with(LlmCircuitBreaker.class, breaker)
                 // T4-MC: the cycle boundary asks the goal planner about a stale pointer before the context is prepared.
-                .with(com.walpro.autobuilder.goal.GoalPlannerService.class, mock(com.walpro.autobuilder.goal.GoalPlannerService.class))
+                .with(com.walpro.autobuilder.goal.GoalFixture.class, mock(com.walpro.autobuilder.goal.GoalFixture.class))
                 .build();
         ReflectionTestUtils.setField(service, "schedulerEnabled", true);
         now = new AtomicLong(1_000_000L);

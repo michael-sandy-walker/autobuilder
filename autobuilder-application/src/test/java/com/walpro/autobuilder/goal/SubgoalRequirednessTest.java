@@ -36,7 +36,7 @@ class SubgoalRequirednessTest {
 
     @TempDir Path tempDir;
 
-    private GoalPlannerService service;
+    private GoalFixture service;
     private CriteriaGroundingService grounding;
 
     @BeforeEach

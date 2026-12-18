@@ -100,7 +100,7 @@ model calls attributed to the role. The default, `AdaptiveExecutionStrategy`, is
 ### Fenced kernel execution
 
 `meta/kernel/project-events.json` owns the published artifact versions and goal lifecycle; every write into
-`output/` -- merges, repairs, imports -- goes through `KernelArtifactPublisher` (there is no other route). `GoalPlannerService` still decides which goals to work on.
+`output/` -- merges, repairs, imports -- goes through `KernelArtifactPublisher` (there is no other route). `GoalProgression` and `GoalSelection` still decide which goals to work on.
 Neo4j and GoalStack receive the committed goal status and are repaired from the journal on resume.
 
 The adaptive engine invokes the agents through `AgentCapability`. When the strategy selects evolution,
@@ -406,7 +406,7 @@ completion edge is still observed; its findings become work items and stuck obse
 
 ## 8. Goals and the specification
 
-`GoalPlannerService` owns the goal tree: one root (`GOAL`) and its `SUBGOAL`s, each `ACTIVE`, `COMPLETED`,
+`GoalTree` holds the goal tree, changed only through `GoalCommands`: one root (`GOAL`) and its `SUBGOAL`s, each `ACTIVE`, `COMPLETED`,
 `GIVEN_UP` or `SUBSUMED`, each subgoal with acceptance criteria. The tree is stored in the graph (`GoalGraphService`)
 and mirrored to `meta/GoalStack.json`; every status change is an appended transition, so the history is a fold.
 

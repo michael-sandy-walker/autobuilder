@@ -8,7 +8,6 @@ import com.walpro.autobuilder.core.coldread.ReverseEngineeringService.JudgedClai
 import com.walpro.autobuilder.core.coldread.entry.EntryKind;
 import com.walpro.autobuilder.core.coldread.entry.LibraryStyleAdapter;
 import com.walpro.autobuilder.core.merge.ProjectMerge;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -40,7 +39,7 @@ public class ReverseEngineeringConfirmation {
 
     static final String TEST_PREFIX = "Earned";
 
-    private final GoalPlannerService goals;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final CriterionExercises exercises;
@@ -48,19 +47,19 @@ public class ReverseEngineeringConfirmation {
     private final com.walpro.autobuilder.build.ClaimTests claimTests;
     private final Path base;
 
-    public ReverseEngineeringConfirmation(GoalPlannerService goals, com.walpro.autobuilder.goal.GoalCommands goalCommands,
+    public ReverseEngineeringConfirmation(com.walpro.autobuilder.goal.GoalTree goalTree, com.walpro.autobuilder.goal.GoalCommands goalCommands,
                                           com.walpro.autobuilder.goal.GoalProgression goalProgression, CriterionExercises exercises, LibraryStyleAdapter library,
                                           @Value("${file.base-path}") String fileBasePath) {
-        this(goals, goalCommands, goalProgression, exercises, library, new com.walpro.autobuilder.build.ClaimTests(fileBasePath), fileBasePath);
+        this(goalTree, goalCommands, goalProgression, exercises, library, new com.walpro.autobuilder.build.ClaimTests(fileBasePath), fileBasePath);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
-    public ReverseEngineeringConfirmation(GoalPlannerService goals, com.walpro.autobuilder.goal.GoalCommands goalCommands,
+    public ReverseEngineeringConfirmation(com.walpro.autobuilder.goal.GoalTree goalTree, com.walpro.autobuilder.goal.GoalCommands goalCommands,
                                           com.walpro.autobuilder.goal.GoalProgression goalProgression, CriterionExercises exercises, LibraryStyleAdapter library,
                                           com.walpro.autobuilder.build.ClaimTests claimTests,
                                           @Value("${file.base-path}") String fileBasePath) {
         this.claimTests = claimTests;
-        this.goals = goals;
+        this.goalTree = goalTree;
         this.goalCommands = goalCommands;
         this.goalProgression = goalProgression;
         this.exercises = exercises;
@@ -90,7 +89,7 @@ public class ReverseEngineeringConfirmation {
      *                a COMPLETED goal with the criteria that showed it, like a feature's; any other line is open work.
      */
     public Made confirm(Account account, String confirmed, List<ReverseEngineeringService.StatedLine> checked) throws IOException {
-        if (goals.getRootGoal() != null) {
+        if (goalTree.getRootGoal() != null) {
             throw new IllegalStateException("this run already has a root goal; a project's first purpose is set once");
         }
         Set<String> featureNames = new LinkedHashSet<>();
@@ -245,7 +244,7 @@ public class ReverseEngineeringConfirmation {
      * goal under the root, which is reopened for it. With no line open the project stays as finished as it was.
      */
     public Landed landStated(String inputId, List<ReverseEngineeringService.StatedLine> checked) throws IOException {
-        var root = goals.getRootGoal();
+        var root = goalTree.getRootGoal();
         if (root == null) throw new IllegalStateException("this project has no goal yet; a first goal is set, not added");
         List<CriterionExercises.Stored> stored = new ArrayList<>();
         Map<String, List<Claim>> tests = new LinkedHashMap<>();

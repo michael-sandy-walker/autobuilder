@@ -10,7 +10,7 @@ import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.core.service.FingerprintService;
 import com.walpro.autobuilder.core.service.MutationApplier;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
 import com.walpro.autobuilder.graph.evolution.EvolutionGraphService;
 import org.junit.jupiter.api.Test;
@@ -37,7 +37,7 @@ class EvolutionAgentFingerprintTest {
     @Mock private FingerprintService fingerprintService;
     @Mock private EvolutionGraphService evolutionGraphService;
     @Mock private EvaluationGraphFacade evaluationGraphFacade;
-    @Mock private GoalPlannerService goalPlannerService;
+    @Mock private GoalFixture goalPlannerService;
 
     @Mock(answer = Answers.RETURNS_DEEP_STUBS)
     private ProjectDiffService projectDiffService;
@@ -51,7 +51,7 @@ class EvolutionAgentFingerprintTest {
                 projectDiffService,
                 evolutionGraphService,
                 evaluationGraphFacade,
-                com.walpro.autobuilder.testsupport.PlannerTree.readsOf(goalPlannerService),
+                com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService),
                 new com.walpro.autobuilder.client.PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath()
         );
     }

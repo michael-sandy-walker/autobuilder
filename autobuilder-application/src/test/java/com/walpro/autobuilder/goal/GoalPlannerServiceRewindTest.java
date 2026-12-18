@@ -48,7 +48,7 @@ class GoalPlannerServiceRewindTest {
     @Mock private GoalGraphService goalGraphService;
     @Mock private GoalPlannerConfigProperties goalPlannerConfig;
 
-    private GoalPlannerService service;
+    private GoalFixture service;
     private GoalTransitionLog log;
 
     @BeforeEach

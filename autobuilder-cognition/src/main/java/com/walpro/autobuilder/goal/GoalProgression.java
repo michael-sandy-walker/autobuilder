@@ -28,12 +28,17 @@ import java.util.*;
                 + "the planning step, and the closure's last judged inputs are derived again")
 public class GoalProgression {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same lines. */
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalPlannerService.class);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME);
 
-    private final GoalPlannerService planner;
-    private final GoalTree tree;
+    final WorkItemIntake workItems;
+    final ClosureClaims closureClaims;
+    final ClosureRefusals refusals;
+    final RequirementsView requirements;
+    final com.walpro.autobuilder.graph.goal.GoalGraphService goalGraphService;
+    final com.walpro.autobuilder.platform.FileService fileService;
+    final GoalTree tree;
     private final GoalSelection current;
-    private final GoalCommands commands;
+    final GoalCommands commands;
 
     /** Whether the root goal can complete now; see {@link RootClosure}. */
     private final RootClosure rootClosure;
@@ -73,13 +78,60 @@ public class GoalProgression {
         return -1;
     };
 
-    public GoalProgression(GoalPlannerService planner) {
-        this.planner = planner;
-        this.tree = planner.tree;
-        this.current = planner.current;
-        this.commands = planner.commands;
-        this.rootClosure = new RootClosure(planner, this);
+    public GoalProgression(GoalTree tree, GoalCommands commands, WorkItemIntake workItems, ClosureClaims closureClaims,
+                           ClosureRefusals refusals, RequirementsView requirements,
+                           com.walpro.autobuilder.graph.goal.GoalGraphService goalGraphService,
+                           com.walpro.autobuilder.platform.FileService fileService) {
+        this.tree = tree;
+        this.current = tree.current;
+        this.commands = commands;
+        this.workItems = workItems;
+        this.closureClaims = closureClaims;
+        this.refusals = refusals;
+        this.requirements = requirements;
+        this.goalGraphService = goalGraphService;
+        this.fileService = fileService;
+        this.rootClosure = new RootClosure(this);
     }
+
+    // ---- what the closure and the completion edge consult; each optional, absent in narrow tests ----
+
+    @lombok.Setter @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.walpro.autobuilder.structure.EndpointSurfaceQuery endpointSurfaceQuery;
+    /** T6-T: the objective met by the project's own tests, with the criteria still open no longer moving. */
+    @lombok.Setter @org.springframework.beans.factory.annotation.Autowired(required = false)
+    ObjectiveMetClosure objectiveMetClosure;
+    /** T4-BP: code-aware feature verification. */
+    @lombok.Setter @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService criteriaVerificationService;
+    @lombok.Setter @org.springframework.beans.factory.annotation.Autowired(required = false)
+    GoalSimilarityService goalSimilarityService;
+    @lombok.Setter @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.walpro.autobuilder.build.ExercisableCriterionQuery exercisableCriterionQuery;
+    /** T6-T: the operator's suite on the merged tree, recorded at a give-up and read at the root give-up. */
+    @lombok.Setter @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.walpro.autobuilder.build.OperatorSuiteMeasure suiteMeasure;
+    /** T4-AJ: semantic equivalence reviewer for orphan adoption. */
+    @lombok.Setter @org.springframework.beans.factory.annotation.Autowired(required = false)
+    GoalAdoptionService goalAdoptionService;
+    @lombok.Setter @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.walpro.autobuilder.build.PackageGate packageGate;
+    @lombok.Setter @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.walpro.autobuilder.build.BootGate bootGate;
+    @lombok.Setter @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.walpro.autobuilder.build.TestRunGate testRunGate;
+    @lombok.Setter @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.walpro.autobuilder.build.BrokenTestQuarantine brokenTestQuarantine;
+    @lombok.Setter @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.walpro.autobuilder.build.ClosureClaimVerifier closureClaimVerifier;
+    @lombok.Setter @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.walpro.autobuilder.build.ValueObservationProbe valueObservationProbe;
+    @lombok.Setter @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.walpro.autobuilder.build.ProtectedPaths protectedPaths;
+    /** Off: a given-up blocker is never reopened because the suite moved past it (as before option B'). */
+    @lombok.Setter
+    @org.springframework.beans.factory.annotation.Value("${autobuilder.goal.reopen-when-suite-moved:true}")
+    boolean reopenWhenSuiteMoved = true;
 
     /** Convenience wrapper that also records a resolution rationale for GIVEN_UP or FULFILLED transitions. */
     public GoalProgressApplicationResult applyGoalProgress(String goalId, GoalProgressState progress, String rationale) {
@@ -135,7 +187,7 @@ public class GoalProgression {
                 // endpoint was absent (runs 7/9: the D2 gate then contradicted the completion at
                 // the next closure visit — 262-reopen oscillation). Same abstain rules as the
                 // closure-edge query: no output or ungroundable mappings = no opinion, proceed.
-                if (planner.endpointSurfaceQuery != null) {
+                if (endpointSurfaceQuery != null) {
                     // T2-EL: the criteria are subject to the same structural arbiter as the
                     // description — a criterion naming an endpoint the output provably does not
                     // serve cannot be banked MET, whichever route (criteria checker, blanket
@@ -150,10 +202,10 @@ public class GoalProgression {
                                 goalId, contradicted);
                         return new GoalProgressApplicationResult(goalId, false, current.id(), current.id(), false);
                     }
-                    var demanded = planner.endpointSurfaceQuery.endpointFromWorkItem(g.getDescription());
+                    var demanded = endpointSurfaceQuery.endpointFromWorkItem(g.getDescription());
                     if (demanded.isPresent()) {
-                        Map<String, String> output = planner.outputNow();
-                        var built = planner.endpointSurfaceQuery.isBuilt(demanded.get(), output);
+                        Map<String, String> output = requirements.outputNow();
+                        var built = endpointSurfaceQuery.isBuilt(demanded.get(), output);
                         if (built.isPresent() && !built.get()) {
                             log.warn("T2-EI D2: refusing FULFILLED for endpoint work item [{}] — {} still has no request mapping in the output",
                                     goalId, demanded.get());
@@ -167,23 +219,23 @@ public class GoalProgression {
                 // next closure refused the identical four criteria again -- a chain only the deadline ended. A
                 // contradiction keeps the item open; no answer lets it through (the closure checks again).
                 if (com.walpro.autobuilder.run.build.BlockerTypes.isFromCriteriaGate(g)
-                        && planner.criteriaVerificationService != null) {
-                    List<String> criteria = GoalPlannerService.acceptanceCriteriaOf(g);
-                    Map<String, String> output = planner.outputNow();
+                        && criteriaVerificationService != null) {
+                    List<String> criteria = GoalTree.acceptanceCriteriaOf(g);
+                    Map<String, String> output = requirements.outputNow();
                     if (!criteria.isEmpty() && output != null && !output.isEmpty()) {
-                        var check = planner.criteriaVerificationService.verifyCompletion(g.getDescription(), criteria, output);
+                        var check = criteriaVerificationService.verifyCompletion(g.getDescription(), criteria, output);
                         if (check.answered() && check.unconfirmed().isPresent()) {
                             // T6-T: unless the same criteria keep being refused and the project's own tests show the
                             // objective met -- then the item goes, and the root closes with them named open.
-                            boolean stalled = planner.objectiveMetClosure != null
-                                    && planner.objectiveMetClosure.refused(check.unconfirmedCriteria())
-                                    && planner.objectiveMetClosure.objectiveMet();
+                            boolean stalled = objectiveMetClosure != null
+                                    && objectiveMetClosure.refused(check.unconfirmedCriteria())
+                                    && objectiveMetClosure.objectiveMet();
                             // T6-T: refused again on a tree that has not changed -- no new evidence can come, so ask
                             // once more without the cache; a second reading that still does not confirm lets it go.
                             boolean confirmedOnSecondReading = false;
-                            if (!stalled && planner.objectiveMetClosure != null && planner.objectiveMetClosure.objectiveMet()
-                                    && planner.objectiveMetClosure.refusedOnUnchangedTree(check.unconfirmedCriteria(), treeDigest(output))) {
-                                var second = planner.criteriaVerificationService.verifySecondOpinion(
+                            if (!stalled && objectiveMetClosure != null && objectiveMetClosure.objectiveMet()
+                                    && objectiveMetClosure.refusedOnUnchangedTree(check.unconfirmedCriteria(), treeDigest(output))) {
+                                var second = criteriaVerificationService.verifySecondOpinion(
                                         g.getDescription(), check.unconfirmedCriteria(), output);
                                 if (second.answered() && second.unconfirmed().isEmpty() && second.outsideTree().isEmpty()) {
                                     confirmedOnSecondReading = true;
@@ -191,7 +243,7 @@ public class GoalProgression {
                                             + " again on an unchanged tree, then asked afresh: {}", goalId,
                                             String.join("; ", check.unconfirmedCriteria()));
                                 } else {
-                                    planner.objectiveMetClosure.stalledOnUnchangedTree(check.unconfirmedCriteria());
+                                    objectiveMetClosure.stalledOnUnchangedTree(check.unconfirmedCriteria());
                                     stalled = true;
                                 }
                             }
@@ -201,7 +253,7 @@ public class GoalProgression {
                                 // of 24, the root then refused all 24, allStalled did not hold, and the closure's coverage
                                 // review reopened the very item it had let go (it is the gap's exact twin); the loop ground
                                 // on it until stopped. The mark keeps the review from reopening it (injectCoverageGaps).
-                                planner.objectiveMetClosure.stalledOnUnchangedTree(GoalPlannerService.acceptanceCriteriaOf(g));
+                                objectiveMetClosure.stalledOnUnchangedTree(GoalTree.acceptanceCriteriaOf(g));
                                 commands.redefine(List.of(GoalCommands.Redefinition.of(g)
                                         .planning(planning -> planning.withLetGoWithObjectiveMet(true))));
                                 log.warn("T6-T: criteria-gate work item [{}] stalled -- the objective is met by the project's own"
@@ -255,7 +307,7 @@ public class GoalProgression {
                 log.info("applyGoalProgress: GIVEN_UP for goalId={} -> marking given up.", goalId);
                 markGoalGivenUp(goalId, goalId.equals(pendingGiveUpGoalId) ? pendingGiveUpResolution : g.getResolution());
                 if (goalId.equals(current.id())) {
-                    String next = current.moveOnFrom(goalId, planner.selection());
+                    String next = current.moveOnFrom(goalId, tree.order());
                     if (next != null) commands.ensureAttemptIdsFor(next);
                     log.info("applyGoalProgress: GIVEN_UP advanced currentSubGoalId from {} to {}", goalId, next);
                     commands.persistPointersToGraph();
@@ -286,7 +338,7 @@ public class GoalProgression {
         for (String id : idsToSave) {
             GoalEntity e = tree.goals.get(id);
             if (e != null) {
-                planner.goalGraphService.save(e);
+                goalGraphService.save(e);
             }
         }
 
@@ -302,8 +354,8 @@ public class GoalProgression {
     /**
      * Single banking-aware terminal transition. Encodes both the target {@link GoalStatus} and
      * its paired ledger write (criteria banking) so call sites no longer pick the two
-     * independently — replacing scattered direct use of {@link GoalPlannerService#markGoalCompleted} /
-     * {@link GoalPlannerService#markGoalGivenUp} / raw {@link GoalEntity#setStatus(GoalStatus)} from non-cascade
+     * independently — replacing scattered direct use of {@link #markGoalCompleted} /
+     * {@link #markGoalGivenUp} / raw {@link GoalEntity#setStatus(GoalStatus)} from non-cascade
      * sites.
      * <p>
      * Behaviour by target status:
@@ -353,9 +405,9 @@ public class GoalProgression {
                 // T4-CU: the refutation check lives in markGoalCompleted, which BOTH completion
                 // paths reach — this one and promoteCurrentSubGoal, which calls it directly.
                 // Placing it here alone left the primary path uncovered.
-                Optional<ClaimRefutation> refuted = planner.closureClaims.refuteClosureClaim(goalId);
+                Optional<ClaimRefutation> refuted = closureClaims.refuteClosureClaim(goalId);
                 if (refuted.isPresent()) {
-                    yield planner.closureClaims.refuseClosure(goalId, refuted.get());
+                    yield closureClaims.refuseClosure(goalId, refuted.get());
                 }
                 yield applyGoalProgress(goalId, GoalProgressState.FULFILLED, resolution);
             }
@@ -371,13 +423,13 @@ public class GoalProgression {
 
         if (completedId == null || !tree.goals.containsKey(completedId)) {
             log.warn("Tried to promote a null or unknown currentSubGoalId.");
-            String recovered = current.toFirstActiveLeaf(planner.selection()); // attempt recovery
+            String recovered = current.toFirstActiveLeaf(tree.order()); // attempt recovery
             if (recovered != null) commands.ensureAttemptIdsFor(recovered);
             commands.persist();
             return false;
         }
 
-        if (completedId.equals(tree.rootId) && planner.getSubGoals(tree.rootId).isEmpty()) {
+        if (completedId.equals(tree.rootId) && tree.getSubGoals(tree.rootId).isEmpty()) {
             log.info("Root goal has no subgoals; skipping promotion.");
             return false;
         }
@@ -426,7 +478,7 @@ public class GoalProgression {
                 // consuming prose for control flow. Re-verifying a criterion that did hold costs a
                 // re-check; trusting one inside a refuted claim is how false completions happen.
                 commands.clearCriteriaBankAfterRefutation(refuted.goalId(), refuted.refutation().refutedCriteria());
-                planner.closureClaims.injectClaimRefutationRepair(refuted.goalId(), refuted.refutation());
+                closureClaims.injectClaimRefutationRepair(refuted.goalId(), refuted.refutation());
                 return false;
             }
             case MarkCompletedResult.RefusedByKernel refused -> {
@@ -437,7 +489,7 @@ public class GoalProgression {
             case MarkCompletedResult.UnknownGoal unknown -> { /* nothing happened; fall through */ }
         }
 
-        NextGoalSelection.AfterFinished after = planner.selection().afterFinished(completedId);
+        NextGoalSelection.AfterFinished after = tree.order().afterFinished(completedId);
         String next = after.next();
 
         // Nothing follows and the branch was never re-planned: the planner fills the parent first.
@@ -458,13 +510,13 @@ public class GoalProgression {
                 plannerInjectedCount = planningCallback.planInto(tree.cycleContext, parentId);
                 plannerWasCalled = true;
                 commands.markPlannedOnce(parentId);
-                next = planner.selection().nextAfter(parentId);
+                next = tree.order().nextAfter(parentId);
             }
         }
 
         // If still null, try global search
         if (next == null) {
-            next = planner.selection().firstActiveLeaf(tree.rootId);
+            next = tree.order().firstActiveLeaf(tree.rootId);
         }
 
         // Set current or null if truly done
@@ -533,9 +585,9 @@ public class GoalProgression {
             } else {
                 // T1-DB: active replacement subgoals may exist under GIVEN_UP parents (T1-CP
                 // nesting). firstActiveLeaf skips GIVEN_UP nodes so it won't find them;
-                // planner.getRemainingGoals() correctly returns fresh replacements via the isStaleOrphan
+                // getRemainingGoals() correctly returns fresh replacements via the isStaleOrphan
                 // filter. Advance the pointer before falling through to completion logic.
-                String recovered = current.recoverWhenNone(planner.remainingGoalEntities(), planner.selection());
+                String recovered = current.recoverWhenNone(tree.remainingGoalEntities(), tree.order());
                 if (recovered != null) {
                     log.info("T1-DB: recovered null currentSubGoalId — advancing to active subgoal [{}]", recovered);
                     commands.ensureAttemptIdsFor(recovered);
@@ -586,7 +638,7 @@ public class GoalProgression {
 
     private boolean allDirectChildrenTerminal() {
         if (tree.rootId == null) return false;
-        List<GoalEntity> directChildren = planner.subGoalEntities(tree.rootId);
+        List<GoalEntity> directChildren = tree.subGoalEntities(tree.rootId);
         if (directChildren.isEmpty()) return false;
         return directChildren.stream().allMatch(g -> g.getStatus() != GoalStatus.ACTIVE);
     }
@@ -621,10 +673,10 @@ public class GoalProgression {
             return;
         }
 
-        GoalEntity root = planner.rootGoalEntity();
+        GoalEntity root = tree.rootGoalEntity();
         if (root == null || root.getStatus() != GoalStatus.ACTIVE) return;
         rootClosure.attemptIfDue(root, tree.goals.values().stream()
-                .filter(g -> g.getType() == GoalType.SUBGOAL && planner.isDescendantOf(g, root.getId()))
+                .filter(g -> g.getType() == GoalType.SUBGOAL && tree.isDescendantOf(g, root.getId()))
                 .toList());
     }
 
@@ -658,7 +710,7 @@ public class GoalProgression {
      * empty/failed verification, so a transient LLM hiccup never falsely completes a subgoal.
      */
     public VerifyBeforePauseResult verifyAndPromoteBeforePause(CycleContextData context) {
-        GoalEntity root = planner.rootGoalEntity();
+        GoalEntity root = tree.rootGoalEntity();
         if (root == null) return new VerifyBeforePauseResult(false, 0);
         if (root.getStatus() == GoalStatus.COMPLETED) return new VerifyBeforePauseResult(true, 0);
         if (root.getStatus() != GoalStatus.ACTIVE) return new VerifyBeforePauseResult(false, 0);
@@ -667,8 +719,8 @@ public class GoalProgression {
         List<GoalEntity> activeLeaves = tree.goals.values().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL
                         && g.getStatus() == GoalStatus.ACTIVE
-                        && planner.isDescendantOf(g, root.getId())
-                        && planner.hasNoActiveDescendants(g.getId()))
+                        && tree.isDescendantOf(g, root.getId())
+                        && tree.hasNoActiveDescendants(g.getId()))
                 .toList();
 
         int promoted = 0;
@@ -690,7 +742,7 @@ public class GoalProgression {
         // early-returns while any subgoal is still ACTIVE, so this completes the root only when the
         // residual active set is empty (genuinely done) AND the completion-edge gates pass.
         autoCompleteRootIfSatisfied();
-        GoalEntity after = planner.rootGoalEntity();
+        GoalEntity after = tree.rootGoalEntity();
         boolean completed = after != null && after.getStatus() == GoalStatus.COMPLETED;
         return new VerifyBeforePauseResult(completed, promoted);
     }
@@ -707,7 +759,7 @@ public class GoalProgression {
      */
     public boolean fulfilledInsteadOfPruned(String subGoalId, CycleContextData context) {
         GoalEntity sg = subGoalId == null ? null : tree.goals.get(subGoalId);
-        if (sg == null || sg.getStatus() != GoalStatus.ACTIVE || !planner.hasNoActiveDescendants(subGoalId)) return false;
+        if (sg == null || sg.getStatus() != GoalStatus.ACTIVE || !tree.hasNoActiveDescendants(subGoalId)) return false;
         var done = rootClosure.doneByEvidence(sg, context);
         if (done.isEmpty()) return false;
         applyGoalProgress(subGoalId, GoalProgressState.FULFILLED, done.get() == ClosureEvaluator.DoneBy.BANKED
@@ -738,7 +790,7 @@ public class GoalProgression {
         GoalEntity parent = tree.goals.get(parentId);
         if (parent == null || parent.getStatus() != GoalStatus.ACTIVE) return false;
 
-        List<GoalEntity> siblings = planner.subGoalEntities(parentId);
+        List<GoalEntity> siblings = tree.subGoalEntities(parentId);
 
         List<GoalEntity> regularSiblings = siblings;
 
@@ -754,7 +806,7 @@ public class GoalProgression {
             markGoalGivenUp(parentId, exhaustionRationale); // cascades to remaining ACTIVE children
 
             // advance currentSubGoalId past the dead branch (mirrors applyGoalProgress GIVEN_UP path)
-            String next = current.moveOnFrom(parentId, planner.selection());
+            String next = current.moveOnFrom(parentId, tree.order());
             if (next != null) commands.ensureAttemptIdsFor(next);
             log.info("Per-parent exhaustion: advanced currentSubGoalId from {} to {}", parentId, next);
             commands.persistPointersToGraph();
@@ -767,7 +819,7 @@ public class GoalProgression {
         boolean hasAnalysisChildren = regularSiblings.size() < siblings.size();
         boolean allChildrenTerminal = siblings.stream()
                 .allMatch(s -> s.getStatus() != GoalStatus.ACTIVE);
-        if (hasAnalysisChildren && allChildrenTerminal && ClosureEvaluator.criteriaMet(tree.goals.get(parentId), planner.getCriteriaPassStatus(tree.goals.get(parentId)))) {
+        if (hasAnalysisChildren && allChildrenTerminal && ClosureEvaluator.criteriaMet(tree.goals.get(parentId), tree.getCriteriaPassStatus(tree.goals.get(parentId)))) {
             log.warn("T1-CZ: all children terminal; analysis-spawned children exhausted but parent [{}] has cumulatively satisfied criteria — promoting to FULFILLED.",
                     parentId);
             applyGoalProgress(parentId, GoalProgressState.FULFILLED,
@@ -795,7 +847,7 @@ public class GoalProgression {
                 .planning(planning -> planning.withCriteriaBinding(binding).withEarnedBy("reverse-engineering"))));
         commands.persist();
         try {
-            planner.goalGraphService.save(g);
+            goalGraphService.save(g);
         } catch (org.springframework.web.client.HttpServerErrorException e) {
             log.debug("Neo4j update failed for earned goal {} (ignoring): {}", id, e.getMessage());
         }
@@ -806,7 +858,7 @@ public class GoalProgression {
      * T2-FL: promote every ACTIVE leaf whose criteria the artifact has already been OBSERVED to
      * satisfy — the direction the loop has never had.
      *
-     * <p><b>The asymmetry this closes.</b> {@link GoalPlannerService#isOpenStructuralRepairLeaf} answers "this leaf
+     * <p><b>The asymmetry this closes.</b> {@link RequirementsView#isOpenStructuralRepairLeaf} answers "this leaf
      * is NOT built" and {@link #reconcileCriteriaAgainstStructure} un-banks a criterion the
      * structure refutes. Both run toward refusal. Nothing asks the complement, so the loop can
      * prove a work item unfinished in microseconds and has no path that proves one finished, and
@@ -843,7 +895,7 @@ public class GoalProgression {
      * @return the number of leaves promoted (0 = nothing was provable, the common case)
      */
     public int promoteSatisfiedLeaves(com.walpro.autobuilder.build.BootGate.BootObservation observation) {
-        if (planner.exercisableCriterionQuery == null) {
+        if (exercisableCriterionQuery == null) {
             // Said out loud for the same reason the refusals are: an unwired sweep and a sweep
             // with nothing to consider both promoted nothing, and the whole point of the event is
             // that those must not read alike.
@@ -864,18 +916,18 @@ public class GoalProgression {
                 ? observation
                 : com.walpro.autobuilder.build.BootGate.BootObservation.abstained();
 
-        GoalEntity root = planner.rootGoalEntity();
+        GoalEntity root = tree.rootGoalEntity();
         String specText = commands.purpose().specification();
         Map<String, String> output = tree.cycleContext != null ? tree.cycleContext.previousOutput() : null;
 
         // Snapshotted before the loop: a promotion re-points currentSubGoalId and can mark
         // ancestors, so iterating the live map while promoting would be reading a tree that the
         // previous iteration changed underneath.
-        NextGoalSelection selection = planner.selection();
+        NextGoalSelection selection = tree.order();
         List<GoalEntity> leaves = tree.goals.values().stream()
                 .filter(g -> g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.ACTIVE)
                 .filter(g -> !selection.isStaleOrphan(g))
-                .filter(g -> planner.getSubGoals(g.getId()).stream()
+                .filter(g -> tree.getSubGoals(g.getId()).stream()
                         .noneMatch(c -> c.getStatus() == GoalStatus.ACTIVE))
                 .toList();
 
@@ -886,7 +938,7 @@ public class GoalProgression {
         List<String> reasons = new ArrayList<>();
         for (GoalEntity leaf : leaves) {
             if (leaf.getStatus() != GoalStatus.ACTIVE) continue; // a sibling's promotion may have moved it
-            List<String> criteria = GoalPlannerService.criteriaTextOf(leaf);
+            List<String> criteria = GoalTree.criteriaTextOf(leaf);
             if (criteria.isEmpty()) continue; // nothing stated is nothing observed
             // Counted here rather than at the filter above: a leaf stating no criteria is not one
             // this sweep declined, it is one the sweep has no question to ask about.
@@ -982,9 +1034,9 @@ public class GoalProgression {
 
             // A demand that an endpoint EXIST is decided by the sources, not by a probe.
             Optional<com.walpro.autobuilder.structure.Endpoint> demanded =
-                    planner.endpointWhoseExistenceIsDemanded(criterion);
+                    requirements.endpointWhoseExistenceIsDemanded(criterion);
             if (demanded.isPresent()) {
-                Optional<Boolean> built = planner.endpointSurfaceQuery.isBuilt(demanded.get(), output);
+                Optional<Boolean> built = endpointSurfaceQuery.isBuilt(demanded.get(), output);
                 if (built.isEmpty()) {
                     return Optional.of("the built surface could not be read, so \"" + criterion + "\" is undecided");
                 }
@@ -994,7 +1046,7 @@ public class GoalProgression {
                 continue;
             }
 
-            Optional<String> claim = planner.exercisableCriterionQuery.claimOf(criterion, specText);
+            Optional<String> claim = exercisableCriterionQuery.claimOf(criterion, specText);
             if (claim.isEmpty()) {
                 return Optional.of("no probe of any shape can read a claim out of \"" + criterion + "\"");
             }
@@ -1091,10 +1143,10 @@ public class GoalProgression {
      * surface at all — withholds the gate rather than closing it.
      */
     private boolean descriptionSurfaceIsBuilt(GoalEntity leaf, Map<String, String> output) {
-        if (planner.endpointSurfaceQuery == null) return true;
+        if (endpointSurfaceQuery == null) return true;
         if (output == null || output.isEmpty()) return true;
-        for (var endpoint : planner.endpointSurfaceQuery.declaredInSpec(leaf.getDescription())) {
-            Optional<Boolean> built = planner.endpointSurfaceQuery.isBuilt(endpoint, output);
+        for (var endpoint : endpointSurfaceQuery.declaredInSpec(leaf.getDescription())) {
+            Optional<Boolean> built = endpointSurfaceQuery.isBuilt(endpoint, output);
             if (built.isPresent() && !built.get()) {
                 log.info("T2-FL: goalId={} not promoted — its criteria were observed passing but {} has no request mapping in the output",
                         leaf.getId(), endpoint);
@@ -1132,23 +1184,23 @@ public class GoalProgression {
      * @return the number of contradicted criteria (0 = nothing structurally refutable)
      */
     public int reconcileCriteriaAgainstStructure(String goalId) {
-        if (planner.endpointSurfaceQuery == null) return 0;
+        if (endpointSurfaceQuery == null) return 0;
         GoalEntity goal = goalId != null ? tree.goals.get(goalId) : null;
         if (goal == null || goal.getMetadata() == null) return 0;
         Object raw = goal.getAcceptanceCriteria();
         if (!(raw instanceof List<?> criteria) || criteria.isEmpty()) return 0;
-        Map<String, String> output = planner.outputNow();
+        Map<String, String> output = requirements.outputNow();
         if (output == null || output.isEmpty()) return 0; // cannot see the artifact — no opinion
 
-        Map<Integer, Boolean> passStatus = planner.getCriteriaPassStatus(goal);
+        Map<Integer, Boolean> passStatus = tree.getCriteriaPassStatus(goal);
         int contradicted = 0;
         boolean bankCorrected = false;
         for (int i = 1; i <= criteria.size(); i++) {
             Object rawCriterion = criteria.get(i - 1);
             if (!(rawCriterion instanceof String text) || text.isBlank()) continue;
             if (NEGATED_CRITERION_TEXT.matcher(text).find()) continue;
-            for (var endpoint : planner.endpointSurfaceQuery.declaredInSpec(text)) {
-                Optional<Boolean> built = planner.endpointSurfaceQuery.isBuilt(endpoint, output);
+            for (var endpoint : endpointSurfaceQuery.declaredInSpec(text)) {
+                Optional<Boolean> built = endpointSurfaceQuery.isBuilt(endpoint, output);
                 if (built.isPresent() && !built.get()) {
                     contradicted++;
                     Boolean banked = passStatus.get(i);
@@ -1230,11 +1282,11 @@ public class GoalProgression {
         if (g == null) {
             return new MarkCompletedResult.UnknownGoal(id);
         }
-        long activeChildren = planner.getSubGoals(id).stream()
+        long activeChildren = tree.getSubGoals(id).stream()
                 .filter(c -> c.getStatus() == GoalStatus.ACTIVE)
                 .count();
         if (activeChildren > 0) {
-            String activeLeaf = planner.selection().firstActiveLeaf(id);
+            String activeLeaf = tree.order().firstActiveLeaf(id);
             log.warn("T1-DD: refusing to mark [{}] COMPLETED — {} active descendants. Re-pointing currentSubGoalId to next active leaf {}.",
                     id, activeChildren, activeLeaf);
             if (commands.behaviourLogger != null) {
@@ -1259,9 +1311,9 @@ public class GoalProgression {
         // The verifier only ever refutes — silence means "not checked" as often as "holds" — so
         // this can turn a false COMPLETED into an honest still-ACTIVE and can never block a
         // closure on absence of evidence.
-        Optional<ClaimRefutation> refuted = planner.closureClaims.refuteClosureClaim(id);
+        Optional<ClaimRefutation> refuted = closureClaims.refuteClosureClaim(id);
         if (refuted.isPresent()) {
-            planner.closureClaims.recordRefutedClosure(id, refuted.get());
+            closureClaims.recordRefutedClosure(id, refuted.get());
             return new MarkCompletedResult.RefusedClaimRefuted(id, refuted.get());
         }
 
@@ -1274,9 +1326,9 @@ public class GoalProgression {
         commands.applyCommittedStatus(g);
         commands.persist();
         if (resolution != null) {
-            planner.goalGraphService.markCompleted(id, resolution);
+            goalGraphService.markCompleted(id, resolution);
         } else {
-            planner.goalGraphService.markCompleted(id);
+            goalGraphService.markCompleted(id);
         }
         return new MarkCompletedResult.Completed(id);
     }
@@ -1286,7 +1338,7 @@ public class GoalProgression {
         // it was raised for, which a reading of the files cannot confirm. When its closure re-check has just seen the
         // application serve cleanly, that observation is the evidence (run 2026-12-07_22-58-07: a fixed 404 item
         // stayed open after a clean boot because the model could not confirm the defect's wording).
-        var servedOn = planner.closureClaims.consumeServedCleanly(goal.getId());
+        var servedOn = closureClaims.consumeServedCleanly(goal.getId());
         // T4-MG: the clean look is evidence only for the inputs it was made on; on any other it is like an abstained
         // look, and the ordinary check below decides.
         if (servedOn.isPresent() && commands.declaredCriteria(goal).isEmpty() && commands.publishedOn(servedOn.get())) {
@@ -1294,9 +1346,9 @@ public class GoalProgression {
                     "Observed: the application served every endpoint the specification names", servedOn.get(),
                     (criteria, files) -> true);
         }
-        if (planner.criteriaVerificationService == null) return Optional.of("Published-tree criteria verifier is unavailable");
+        if (criteriaVerificationService == null) return Optional.of("Published-tree criteria verifier is unavailable");
         return commands.close(goal, resolution, "Confirmed against published inputs", null, (criteria, files) -> {
-            var result = planner.criteriaVerificationService.verifySecondOpinion(goal.getDescription(), criteria, files);
+            var result = criteriaVerificationService.verifySecondOpinion(goal.getDescription(), criteria, files);
             return result.answered() && result.unconfirmed().isEmpty() && result.outsideTree().isEmpty();
         });
     }
@@ -1324,23 +1376,23 @@ public class GoalProgression {
         if (g != null) {
             // T6-T: what the operator's suite said of the tree this was given up on -- the root give-up
             // asks whether the tree has moved past it since.
-            if (g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.GIVEN_UP && planner.suiteMeasure != null) {
-                com.walpro.autobuilder.run.build.TreeTestMeasure atGiveUp = planner.suiteMeasure.ofTree();
+            if (g.getType() == GoalType.SUBGOAL && g.getStatus() == GoalStatus.GIVEN_UP && suiteMeasure != null) {
+                com.walpro.autobuilder.run.build.TreeTestMeasure atGiveUp = suiteMeasure.ofTree();
                 if (atGiveUp != null) {
                     g.getMetadata().put(GoalWorkingState.SUITE_AT_GIVE_UP_COMPILES, atGiveUp.testsCompile());
                     g.getMetadata().put(GoalWorkingState.SUITE_AT_GIVE_UP_FAILING, atGiveUp.failing());
                 }
             }
-            planner.goalGraphService.save(g); // properties-only update of status + resolution
+            goalGraphService.save(g); // properties-only update of status + resolution
             // T1-CA + T1-EJ: cascade GIVEN_UP to direct ACTIVE children, but skip merge-bearing
             // descendants — children with mergeCount > 0 and no postponed give-ups
             // carry real merged work and must not be silently wiped. They may still exhaust
             // naturally via the per-parent exhaustion path. Mirrors the isMergeBearingProtected
             // criterion at line ~374.
-            for (GoalEntity child : planner.subGoalEntities(id)) {
+            for (GoalEntity child : tree.subGoalEntities(id)) {
                 if (child.getStatus() != GoalStatus.ACTIVE) continue;
                 if (GoalRetirement.keepsMergedWork(child.getMergeCount(),
-                        planner.getGoalMetadataInt(child, GoalWorkingState.POSTPONED_GIVE_UPS))) {
+                        tree.getGoalMetadataInt(child, GoalWorkingState.POSTPONED_GIVE_UPS))) {
                     // T1-EK: reparent merge-bearing protected children so the loop can still reach them.
                     String adopted = adoptStrandedChild(child, id, resolution);
                     log.info("markGoalGivenUp cascade: goalId={} PROTECTED (mergeCount={}, parent={}) — adopted to ancestorId={}",
@@ -1391,8 +1443,8 @@ public class GoalProgression {
         commands.putWorkingState(child, meta);
 
         try {
-            planner.goalGraphService.save(child);
-            planner.goalGraphService.setParent(child.getId(), targetParentId);
+            goalGraphService.save(child);
+            goalGraphService.setParent(child.getId(), targetParentId);
         } catch (org.springframework.web.client.HttpServerErrorException e) {
             log.debug("Neo4j adoption save failed for {} (ignoring): {}", child.getId(), e.getMessage());
         }
@@ -1408,17 +1460,17 @@ public class GoalProgression {
      * confident match, or the candidate set is empty.
      */
     private String findSemanticAdoptiveParent(GoalEntity child, String givenUpParentId) {
-        if (planner.goalAdoptionService == null) return null;
+        if (goalAdoptionService == null) return null;
         List<GoalEntity> candidates = tree.goals.values().stream()
                 .filter(g -> g.getStatus() == GoalStatus.ACTIVE)
                 .filter(g -> g.getType() == GoalType.SUBGOAL)
                 .filter(g -> !g.getId().equals(child.getId()))
                 .filter(g -> !g.getId().equals(givenUpParentId))
-                .filter(g -> !planner.isDescendantOf(g, givenUpParentId))
-                .filter(g -> !planner.isDescendantOf(g, child.getId()))
+                .filter(g -> !tree.isDescendantOf(g, givenUpParentId))
+                .filter(g -> !tree.isDescendantOf(g, child.getId()))
                 .toList();
         if (candidates.isEmpty()) return null;
-        return planner.goalAdoptionService.findAdoptiveParent(child, candidates)
+        return goalAdoptionService.findAdoptiveParent(child, candidates)
                 .map(GoalEntity::getId)
                 .orElse(null);
     }
@@ -1483,8 +1535,8 @@ public class GoalProgression {
             return Optional.empty();
         }
         String residueDescription = GoalRescope.residueDescription(g.getDescription());
-        if (planner.goalSimilarityService != null
-                && planner.goalSimilarityService.countGivenUpMatches(residueDescription) >= GoalSimilarityService.GIVEN_UP_RETRY_LIMIT) {
+        if (goalSimilarityService != null
+                && goalSimilarityService.countGivenUpMatches(residueDescription) >= GoalSimilarityService.GIVEN_UP_RETRY_LIMIT) {
             log.info("rescopeResidueSubGoal: residue for {} already failed as GIVEN_UP — proceeding with give-up", exhaustedGoalId);
             return Optional.empty();
         }
@@ -1533,8 +1585,8 @@ public class GoalProgression {
         List<String> childIds = new ArrayList<>();
         for (String criterion : distinct) {
             String description = GoalRescope.dividedDescription(g.getDescription(), criterion);
-            if (planner.goalSimilarityService != null
-                    && planner.goalSimilarityService.countGivenUpMatches(description) >= GoalSimilarityService.GIVEN_UP_RETRY_LIMIT) {
+            if (goalSimilarityService != null
+                    && goalSimilarityService.countGivenUpMatches(description) >= GoalSimilarityService.GIVEN_UP_RETRY_LIMIT) {
                 log.info("divideExhaustedSubGoal: criterion already failed as GIVEN_UP, not re-proposing: {}", criterion);
                 continue;
             }
@@ -1559,5 +1611,27 @@ public class GoalProgression {
     /** T6-U: why the root cannot close in this run, when the only thing left is a line no kept test answers. */
     public Optional<String> unanswerableAtClosure() {
         return Optional.ofNullable(tree.unanswerableAtClosure);
+    }
+
+    /**
+     * T1-DD tertiary: warns for every COMPLETED goal that still has an ACTIVE child (the completion guard prevents new
+     * ones; this surfaces a path that bypasses it); how many there are -- 0 in a healthy tree.
+     */
+    public int assertGoalTreeIntegrity() {
+        int violations = 0;
+        for (GoalEntity g : tree.goals.values()) {
+            if (g.getStatus() != GoalStatus.COMPLETED) continue;
+            long activeChildren = tree.getSubGoals(g.getId()).stream().filter(c -> c.getStatus() == GoalStatus.ACTIVE).count();
+            if (activeChildren > 0) {
+                log.warn("T1-DD: tree integrity violation goalId={} status=COMPLETED activeChildren={}", g.getId(), activeChildren);
+                if (commands.behaviourLogger != null) {
+                    String cycleId = tree.cycleContext != null ? tree.cycleContext.cycleName() : "unknown";
+                    commands.behaviourLogger.guardViolated(cycleId, "T1-DD",
+                            "tree integrity violation: goalId=" + g.getId() + " COMPLETED with " + activeChildren + " ACTIVE children");
+                }
+                violations++;
+            }
+        }
+        return violations;
     }
 }

@@ -11,16 +11,42 @@ import com.walpro.autobuilder.run.goal.GoalType;
  * Turns a gap something observed into work: a closure gate's refusal, the coverage review, a behavioural defect seen
  * mid-run, a missing entry point, a refuted closure claim. Drops paraphrases of given-up work, reopens a given-up gate
  * item under the gate's current observation, reopens a completion the gap contradicts, creates the rest as first-wave
- * work, and counts what changed the tree for the stall brake. Every goal it reads or writes goes through the planner.
+ * work, and counts what changed the tree for the stall brake. It reads the goal tree and writes through the goal commands.
  */
-final class WorkItemIntake {
+@org.springframework.stereotype.Component
+@com.walpro.autobuilder.platform.StateHolder(value = com.walpro.autobuilder.platform.StateBucket.DERIVED_DO_NOT_RESTORE,
+        note = "the work items this session put through the closure edge, counted for the stall brake")
+public class WorkItemIntake {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same lines. */
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalPlannerService.class);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME);
 
-    private final GoalPlannerService planner;
+    /** The test gate's work item, followed by the gate's blocker as it was when the item was made. */
+    public static final String TEST_SUITE_WORK_ITEM = "[BUILD_FIX] Make the project's own test suite pass — ";
 
-    WorkItemIntake(GoalPlannerService planner) {
-        this.planner = planner;
+    private final GoalTree tree;
+    private final GoalCommands commands;
+    private final com.walpro.autobuilder.graph.goal.GoalGraphService goalGraphService;
+
+    /** T1-DE: similarity dedup for coverage-review; optional. */
+    @lombok.Setter
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    GoalSimilarityService goalSimilarityService;
+
+    /** Coverage retrospective; optional, absent in tests that do not need it. */
+    @lombok.Setter
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.walpro.autobuilder.analysis.coverage.CoverageRetrospectiveService coverageRetrospectiveService;
+
+    /** T2-EI (D2): the deterministic endpoint-surface query; optional. */
+    @lombok.Setter
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.walpro.autobuilder.structure.EndpointSurfaceQuery endpointSurfaceQuery;
+
+    public WorkItemIntake(GoalTree tree, GoalCommands commands,
+                          com.walpro.autobuilder.graph.goal.GoalGraphService goalGraphService) {
+        this.tree = tree;
+        this.commands = commands;
+        this.goalGraphService = goalGraphService;
     }
 
     /**
@@ -35,19 +61,19 @@ final class WorkItemIntake {
      *
      * @return result with injected features, dropped count, and budgetExceeded flag
      */
-    CoverageReviewResult triggerManualCoverageReview() {
-        GoalEntity root = planner.rootGoalEntity();
+    public CoverageReviewResult triggerManualCoverageReview() {
+        GoalEntity root = tree.rootGoalEntity();
         if (root == null) {
             log.warn("coverage-review: no root goal defined — nothing to review");
             return new CoverageReviewResult(List.of(), 0);
         }
-        if (planner.coverageRetrospectiveService == null) {
+        if (coverageRetrospectiveService == null) {
             log.warn("coverage-review: CoverageRetrospectiveService not wired — cannot run");
             return new CoverageReviewResult(List.of(), 0);
         }
 
-        List<String> missing = planner.coverageRetrospectiveService.findMissingFeatures(
-                planner.commands.purpose().specification(), planner.getAllGoals());
+        List<String> missing = coverageRetrospectiveService.findMissingFeatures(
+                commands.purpose().specification(), tree.getAllGoals());
 
         if (missing.isEmpty()) {
             log.info("coverage-review: no gaps found — root goal appears fully covered");
@@ -67,7 +93,7 @@ final class WorkItemIntake {
     int closureEdgeInjections = 0;
 
     /** See {@link #closureEdgeInjections}. */
-    int countClosureEdgeInjections() {
+    public int countClosureEdgeInjections() {
         return closureEdgeInjections;
     }
 
@@ -85,7 +111,7 @@ final class WorkItemIntake {
      * usual guard, which is why this defers to {@link #injectCoverageGaps} rather than writing a
      * goal directly.
      */
-    boolean injectObservedBehaviouralDefect(String description) {
+    public boolean injectObservedBehaviouralDefect(String description) {
         return injectObservedBehaviouralDefect(description, List.of());
     }
 
@@ -97,7 +123,7 @@ final class WorkItemIntake {
      * With nothing attributed the item is the whole-artifact claim the gate's summary describes,
      * and the serving observation answers it.
      */
-    boolean injectObservedBehaviouralDefect(String description, List<String> refutedCriteria) {
+    public boolean injectObservedBehaviouralDefect(String description, List<String> refutedCriteria) {
         return injectObservedBehaviouralDefect(description, refutedCriteria, null);
     }
 
@@ -107,20 +133,20 @@ final class WorkItemIntake {
      * {@code CLAIM_SERVES}; a named claim (the archive's missing entry point) is stamped as given
      * so the evidence that retires the item is the evidence about that claim.
      */
-    boolean injectObservedBehaviouralDefect(String description, List<String> refutedCriteria,
+    public boolean injectObservedBehaviouralDefect(String description, List<String> refutedCriteria,
                                                    String claim) {
-        GoalEntity root = planner.rootGoalEntity();
+        GoalEntity root = tree.rootGoalEntity();
         if (root == null || description == null || description.isBlank()) return false;
         CoverageReviewResult injected = injectCoverageGaps(root, List.of(description), true);
         if (injected.injected().isEmpty()) return false;
         boolean attributed = refutedCriteria != null && !refutedCriteria.isEmpty();
         for (String id : injected.injectedIds()) {
-            planner.commands.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT));
-            planner.commands.updateWorkItem(id, item -> item.withClaim(claim != null ? claim
+            commands.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT));
+            commands.updateWorkItem(id, item -> item.withClaim(claim != null ? claim
                     : attributed ? com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_CRITERION
                                : com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_SERVES));
             if (attributed) {
-                planner.commands.updateWorkItem(id, item -> item.withClaimedCriteria(refutedCriteria));
+                commands.updateWorkItem(id, item -> item.withClaimedCriteria(refutedCriteria));
             }
         }
         log.warn("T4-CY: observed behavioural defect injected as work: {}", description);
@@ -146,12 +172,12 @@ final class WorkItemIntake {
      * <p>Returns true when the requirement landed. Silent and false when the specification does not
      * call for a runnable artifact — a library goal is entitled to have no entry point.
      */
-    boolean requireEntryPointNow(Map<String, String> outputFiles) {
-        GoalEntity root = planner.rootGoalEntity();
-        if (root == null || planner.commands.purpose().specification() == null) return false;
+    public boolean requireEntryPointNow(Map<String, String> outputFiles) {
+        GoalEntity root = tree.rootGoalEntity();
+        if (root == null || commands.purpose().specification() == null) return false;
         if (outputFiles == null || outputFiles.isEmpty()) return false;
-        if (planner.endpointSurfaceQuery == null
-                || !planner.endpointSurfaceQuery.specRequiresRunnableArtifact(planner.commands.purpose().specification())) {
+        if (endpointSurfaceQuery == null
+                || !endpointSurfaceQuery.specRequiresRunnableArtifact(commands.purpose().specification())) {
             return false;
         }
         if (com.walpro.autobuilder.build.EntryPointScan
@@ -162,13 +188,13 @@ final class WorkItemIntake {
                 com.walpro.autobuilder.build.EntryPointScan.MISSING_ENTRY_POINT_WORK_ITEM), true);
         if (injected.injected().isEmpty()) return false;
         for (String id : injected.injectedIds()) {
-            planner.commands.setAcceptanceCriteria(id, List.of(
+            commands.setAcceptanceCriteria(id, List.of(
                     com.walpro.autobuilder.build.EntryPointScan.ENTRY_POINT_CRITERION));
-            planner.commands.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT));
+            commands.updateWorkItem(id, item -> item.withOriginatingGate(com.walpro.autobuilder.run.build.BlockerTypes.GATE_BOOT));
             // T4-DW: a claim about the SOURCES, so the scan that raised it is the evidence that
             // retires it — no launch required, which matters because this item lives in runs whose
             // tree does not compile.
-            planner.commands.updateWorkItem(id, item -> item.withClaim(com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_ENTRY_POINT));
+            commands.updateWorkItem(id, item -> item.withClaim(com.walpro.autobuilder.run.build.BlockerTypes.CLAIM_ENTRY_POINT));
         }
         log.warn("T4-CZ: the specification names endpoints and no source declares an entry point —"
                 + " requirement injected mid-run rather than waiting for a closure attempt");
@@ -202,7 +228,7 @@ final class WorkItemIntake {
         List<String> revivedIds = screened.revivedIds();
 
         if (toInject.isEmpty() && !revivedIds.isEmpty()) {
-            planner.commands.persist();
+            commands.persist();
             closureEdgeInjections += screened.revivedFirstTime();
             requestReplanForCoverage();
             return new CoverageReviewResult(List.copyOf(revivedIds), dropped, List.copyOf(revivedIds));
@@ -266,9 +292,9 @@ final class WorkItemIntake {
         reopenRootForCoverageWork(root);
 
         if (!toCreate.isEmpty()) {
-            liveIds.addAll(planner.commands.createFirstWaveWork(toCreate));
+            liveIds.addAll(commands.createFirstWaveWork(toCreate));
         } else if (reopened > 0) {
-            planner.commands.persist();
+            commands.persist();
         }
 
         requestReplanForCoverage();
@@ -294,7 +320,7 @@ final class WorkItemIntake {
      * given-up item it raised for the same defect.
      */
     private Screened screenGivenUp(List<String> missing, boolean gateObservation) {
-        if (planner.goalSimilarityService == null) return new Screened(missing, 0, List.of(), 0);
+        if (goalSimilarityService == null) return new Screened(missing, 0, List.of(), 0);
         List<String> filtered = new ArrayList<>();
         List<String> revivedIds = new ArrayList<>();
         int dropped = 0;
@@ -306,7 +332,7 @@ final class WorkItemIntake {
                 revivedIds.add(givenUpTwin.getId());
                 continue;
             }
-            long givenUpMatches = planner.goalSimilarityService.countGivenUpMatches(desc);
+            long givenUpMatches = goalSimilarityService.countGivenUpMatches(desc);
             if (givenUpMatches >= GoalSimilarityService.GIVEN_UP_RETRY_LIMIT) {
                 log.warn("T1-DE: dropping coverage-review proposal '{}' — already GIVEN_UP {} time(s) (limit={})",
                         desc, givenUpMatches, GoalSimilarityService.GIVEN_UP_RETRY_LIMIT);
@@ -342,7 +368,7 @@ final class WorkItemIntake {
 
     /** Reopens a completion the re-detected gap contradicts; returns its reopen count. */
     private int reopenContradictedCompletion(GoalEntity twin, String desc) {
-        planner.commands.recordGoalDisposition(twin, GoalDisposition.REOPENED, List.of(), desc);
+        commands.recordGoalDisposition(twin, GoalDisposition.REOPENED, List.of(), desc);
         // The banked pass-map is part of the contradicted completion — without clearing
         // it, T3-BL's "all criteria banked" early exit re-promotes the reopened goal the
         // next cycle with zero work, and the edge oscillates (run 9, 2026-07-04: 262
@@ -354,7 +380,7 @@ final class WorkItemIntake {
         log.warn("coverage-review: gap contradicts recorded completion — reopening [{}] (reopen #{}) instead of injecting a twin: {}",
                 twin.getId(), reopens, desc);
         try {
-            planner.goalGraphService.save(twin);
+            goalGraphService.save(twin);
         } catch (Exception e) {
             log.debug("Neo4j reopen update failed for goal {} (ignoring): {}", twin.getId(), e.getMessage());
         }
@@ -364,7 +390,7 @@ final class WorkItemIntake {
     /** Reactivates a terminal root so the loop can work the gaps. */
     private void reopenRootForCoverageWork(GoalEntity root) {
         if (root.getStatus() != GoalStatus.COMPLETED && root.getStatus() != GoalStatus.GIVEN_UP) return;
-        planner.commands.recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "Coverage review found remaining work");
+        commands.recordGoalDisposition(root, GoalDisposition.REOPENED, List.of(), "Coverage review found remaining work");
         log.info("coverage-review: root goal reset to ACTIVE to allow new subgoals to be worked on");
     }
 
@@ -372,10 +398,10 @@ final class WorkItemIntake {
     private GoalEntity findGivenUpGateTwin(String description) {
         GoalEntity best = null;
         float bestScore = 0f;
-        for (GoalEntity g : planner.tree.goals.values()) {
+        for (GoalEntity g : tree.goals.values()) {
             if (g.getType() != GoalType.SUBGOAL || g.getStatus() != GoalStatus.GIVEN_UP
-                    || !GoalPlannerService.raisedByClosureGate(g)) continue;
-            float score = planner.goalSimilarityService.similarity(description, g.getDescription());
+                    || !GoalTree.raisedByClosureGate(g)) continue;
+            float score = goalSimilarityService.similarity(description, g.getDescription());
             if (score >= GoalSimilarityService.GIVEN_UP_REVIVAL_SIMILARITY && score > bestScore) {
                 best = g;
                 bestScore = score;
@@ -386,8 +412,8 @@ final class WorkItemIntake {
 
     /** Reopens a given-up gate item under the gate's current observation; returns its reopen count. */
     private int reopenForGateObservation(GoalEntity g, String observation) {
-        planner.commands.recordGoalDisposition(g, GoalDisposition.REOPENED, List.of(), observation);
-        planner.commands.redefine(List.of(GoalCommands.Redefinition.of(g).wording(observation)));
+        commands.recordGoalDisposition(g, GoalDisposition.REOPENED, List.of(), observation);
+        commands.redefine(List.of(GoalCommands.Redefinition.of(g).wording(observation)));
         CriteriaLedger.forget(g);
         g.getMetadata().remove(GoalWorkingState.STAGNATING_CYCLES);
         Object prior = g.getMetadata().get(GoalWorkingState.CLOSURE_EDGE_REOPENS);
@@ -396,7 +422,7 @@ final class WorkItemIntake {
         log.warn("T4-CQ: the gate still observes the defect a given-up item was raised for — reopening [{}]"
                 + " (reopen #{}) under the current observation: {}", g.getId(), reopens, observation);
         try {
-            planner.goalGraphService.save(g);
+            goalGraphService.save(g);
         } catch (Exception e) {
             log.debug("Neo4j reopen update failed for goal {} (ignoring): {}", g.getId(), e.getMessage());
         }
@@ -413,7 +439,7 @@ final class WorkItemIntake {
         String needle = description.trim().replaceAll("\\s+", " ");
         if (needle.isEmpty()) return null;
         GoalEntity best = null;
-        for (GoalEntity g : planner.tree.goals.values()) {
+        for (GoalEntity g : tree.goals.values()) {
             if (g.getType() != GoalType.SUBGOAL || g.getDescription() == null) continue;
             if (!needle.equals(g.getDescription().trim().replaceAll("\\s+", " "))) continue;
             if (g.getStatus() == GoalStatus.ACTIVE) return g;
@@ -423,8 +449,8 @@ final class WorkItemIntake {
     }
 
     private void requestReplanForCoverage() {
-        if (planner.tree.cycleContext != null) {
-            planner.tree.cycleContext = planner.tree.cycleContext.issueRequest(
+        if (tree.cycleContext != null) {
+            tree.cycleContext = tree.cycleContext.issueRequest(
                     com.walpro.autobuilder.run.ChannelRequest.of(
                             com.walpro.autobuilder.run.BasicSignals.REPLAN_REQUESTED, 1.0, "coverage-retro",
                             com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(1.0, 0.2)));

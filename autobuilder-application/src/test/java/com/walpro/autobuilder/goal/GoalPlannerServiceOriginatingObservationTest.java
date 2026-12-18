@@ -50,7 +50,7 @@ class GoalPlannerServiceOriginatingObservationTest {
     private static final String DEFECT = "the widget exits at startup (exit 1) - no launcher declared";
     private static final String QUOTED = "RUN frob --count returns exit 3";
 
-    private GoalPlannerService service;
+    private GoalFixture service;
     private GoalEntity leaf;
     private final List<String> observedAsked = new ArrayList<>();
     private final List<List<String>> criteriaAsked = new ArrayList<>();
@@ -156,7 +156,7 @@ class GoalPlannerServiceOriginatingObservationTest {
         lenient().when(gate.observePackageable(org.mockito.ArgumentMatchers.any())).thenReturn(
                 new com.walpro.autobuilder.build.PackageGate.PackageObservation(
                         com.walpro.autobuilder.run.build.BuildResult.COMPILE_OK, java.util.Optional.empty(), false));
-        ReflectionTestUtils.setField(service, "packageGate", gate);
+        service.setPackageGate(gate);
     }
 
     @Test

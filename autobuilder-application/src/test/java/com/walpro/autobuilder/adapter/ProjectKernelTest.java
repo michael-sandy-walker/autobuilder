@@ -8,7 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
 import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import com.walpro.autobuilder.kernel.domain.goal.Goal;
 import com.walpro.autobuilder.kernel.domain.goal.GoalId;
@@ -371,7 +371,7 @@ class ProjectKernelTest {
         assertThat(project.resolve("meta/GoalStack.json")).exists();
 
         assertThat(Commands.of(replayed).reactivateGoal(followUp)).containsExactly(followUp, "root");
-        new com.walpro.autobuilder.goal.ResumeRegrounding(replayed).reground("resumed");
+        new com.walpro.autobuilder.goal.ResumeRegrounding(com.walpro.autobuilder.testsupport.Tree.of(replayed), com.walpro.autobuilder.testsupport.Commands.of(replayed)).reground("resumed");
         var transitions = kernel.journal().readAfter(0, 1000).stream().map(EventEnvelope::payload)
                 .filter(GoalDispositionRecorded.class::isInstance).map(GoalDispositionRecorded.class::cast).toList();
         assertThat(transitions).extracting(GoalDispositionRecorded::kind).containsExactly(
@@ -656,7 +656,7 @@ class ProjectKernelTest {
         var graph = mock(GoalGraphService.class);
         when(graph.findAllDescriptions(org.mockito.ArgumentMatchers.anyInt())).thenAnswer(call ->
                 planner.getAllGoals().stream().map(GoalView::getDescription).toList());
-        var adoption = new com.walpro.autobuilder.goal.SubgoalAdoption(planner, com.walpro.autobuilder.testsupport.Commands.of(planner),
+        var adoption = new com.walpro.autobuilder.goal.SubgoalAdoption(com.walpro.autobuilder.testsupport.Tree.of(planner), com.walpro.autobuilder.testsupport.Commands.of(planner),
                 new com.walpro.autobuilder.goal.GoalSimilarityService(graph), mock(com.walpro.autobuilder.goal.GoalKindClassifier.class));
         var criteria = Map.of(
                 "Record every debit entry in the ledger", List.of("A debit is stored"),
@@ -992,7 +992,7 @@ class ProjectKernelTest {
         var resumed = planner(files, goalCommands(newKernel()));
         Commands.of(resumed).publishGoalDefinitions();
         com.walpro.autobuilder.testsupport.TreeSync.of(resumed).recoverJournalGoals();
-        new com.walpro.autobuilder.goal.ResumeRegrounding(resumed).reground("Resumed kernel lineage");
+        new com.walpro.autobuilder.goal.ResumeRegrounding(com.walpro.autobuilder.testsupport.Tree.of(resumed), com.walpro.autobuilder.testsupport.Commands.of(resumed)).reground("Resumed kernel lineage");
 
         assertThat(resumed.getGoalById("debits").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED);
         assertThat(resumed.getGoalById("credits").getStatus()).isEqualTo(com.walpro.autobuilder.run.goal.GoalStatus.ACTIVE);
@@ -1008,7 +1008,7 @@ class ProjectKernelTest {
     }
 
     /** A root with two children, each with one criterion, the first current, and the journal opened on them. */
-    private GoalPlannerService ledgerWithTwoChildren(FileService files, ProjectKernel kernel) throws Exception {
+    private GoalFixture ledgerWithTwoChildren(FileService files, ProjectKernel kernel) throws Exception {
         var planner = planner(files, goalCommands(kernel));
         Commands.of(planner).resetInitialGoal("root", "Keep a balanced ledger");
         Commands.of(planner).addSubGoal("debits", "Record debits", true, "root");
@@ -1047,8 +1047,8 @@ class ProjectKernelTest {
         return new com.walpro.autobuilder.goal.GoalLifecycleCommands(new KernelProjectJournal(kernel));
     }
 
-    private GoalPlannerService planner(FileService files, com.walpro.autobuilder.goal.GoalLifecycleCommands definitions) throws Exception {
-        var planner = new GoalPlannerService(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties(), definitions);
+    private GoalFixture planner(FileService files, com.walpro.autobuilder.goal.GoalLifecycleCommands definitions) throws Exception {
+        var planner = new GoalFixture(files, mock(GoalGraphService.class), new GoalPlannerConfigProperties(), definitions);
         var verifier = mock(CriteriaVerificationService.class);
         when(verifier.verifyCompletion(anyString(), anyList(), anyMap()))
                 .thenReturn(CriteriaVerificationService.CompletionVerification.allClear());

@@ -15,7 +15,7 @@ import com.walpro.autobuilder.core.engine.AdaptiveExecutionStrategy;
 import com.walpro.autobuilder.core.interpretation.InterpretationService;
 import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,7 +74,7 @@ class CycleExecutorSignalLifetimeWiringTest {
         when(fileService.resolveSecurePath("meta/GoalStack.json")).thenReturn(goalFile);
         when(fileService.existsResolved(goalFile)).thenReturn(false);
 
-        GoalPlannerService goalPlannerService = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture goalPlannerService = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         goalPlannerService.setCurrentCycleContext(CycleContextData.builder().build());
         com.walpro.autobuilder.testsupport.TreeSync.of(goalPlannerService).load();
         Commands.of(goalPlannerService).resetInitialGoal("root", "Root");
@@ -84,7 +84,7 @@ class CycleExecutorSignalLifetimeWiringTest {
 
         cycleExecutor = new CycleExecutor(
                 adaptiveExecutionEngine,
-                goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService),
+                com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.workItems(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService),
                 subGoalFulfillmentHeuristic,
                 interpretationService,
                 cycleScoreRecorder,

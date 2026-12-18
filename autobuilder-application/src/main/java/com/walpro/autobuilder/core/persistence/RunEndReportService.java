@@ -5,7 +5,6 @@ import com.walpro.autobuilder.build.RecurringDefectTracker;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -48,7 +47,7 @@ public class RunEndReportService {
     static final String SCHEMA_VERSION = "2";
 
     private final FileService fileService;
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final ObjectMapper objectMapper;
 
@@ -111,10 +110,10 @@ public class RunEndReportService {
      */
     public void write(CycleContextData context, String terminalReason) {
         try {
-            GoalView root = goalPlannerService.getRootGoal();
-            List<GoalView> remaining = goalPlannerService.getRemainingGoals();
-            List<GoalView> completed = goalPlannerService.getCompletedGoals();
-            List<GoalView> abandoned = goalPlannerService.getAbandonedGoals();
+            GoalView root = goalTree.getRootGoal();
+            List<GoalView> remaining = goalTree.getRemainingGoals();
+            List<GoalView> completed = goalTree.getCompletedGoals();
+            List<GoalView> abandoned = goalTree.getAbandonedGoals();
 
             List<OpenItem> openWork = new ArrayList<>();
             for (GoalView g : remaining) {
@@ -151,7 +150,7 @@ public class RunEndReportService {
             // Reuses the readout rather than recounting: it is the one place that knows how a
             // criterion is classified, and a second count here would drift from the T2-EX line.
             var criteriaCounts = com.walpro.autobuilder.core.lifecycle.CriteriaExecutabilityReadout
-                    .over(goalPlannerService.getAllGoals(), exercisableCriterionQuery,
+                    .over(goalTree.getAllGoals(), exercisableCriterionQuery,
                             purposeService.specification());
             RunEndReport endReport = new RunEndReport(
                     SCHEMA_VERSION,
@@ -187,7 +186,7 @@ public class RunEndReportService {
 
     private OpenItem toItem(GoalView g) {
         List<String> criteria = criteriaOf(g);
-        Map<Integer, Boolean> passed = goalPlannerService.getCriteriaPassStatus(g);
+        Map<Integer, Boolean> passed = goalTree.getCriteriaPassStatus(g);
         List<String> unmet = new ArrayList<>();
         for (int i = 0; i < criteria.size(); i++) {
             if (!Boolean.TRUE.equals(passed.get(i + 1))) {

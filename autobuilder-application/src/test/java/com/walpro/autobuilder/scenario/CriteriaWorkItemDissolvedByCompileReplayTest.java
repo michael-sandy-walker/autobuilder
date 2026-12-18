@@ -28,7 +28,7 @@ import com.walpro.autobuilder.build.BuildErrorClassifierAgent;
 import com.walpro.autobuilder.build.TestBuildToolRegistry;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
@@ -74,7 +74,7 @@ class CriteriaWorkItemDissolvedByCompileReplayTest {
     @Mock private GoalPlannerConfigProperties goalPlannerConfig;
     @Mock private BuildErrorClassifierAgent buildErrorClassifierAgent;
 
-    private GoalPlannerService goalPlanner;
+    private GoalFixture goalPlanner;
     private BlockerSubgoalInjector injector;
 
     @BeforeEach
@@ -84,7 +84,7 @@ class CriteriaWorkItemDissolvedByCompileReplayTest {
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
 
         goalPlanner = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
-        injector = new BlockerSubgoalInjector(goalPlanner, com.walpro.autobuilder.testsupport.Commands.of(goalPlanner), com.walpro.autobuilder.testsupport.Progression.of(goalPlanner), buildErrorClassifierAgent, fileService,
+        injector = new BlockerSubgoalInjector(com.walpro.autobuilder.testsupport.Tree.of(goalPlanner), com.walpro.autobuilder.testsupport.Commands.of(goalPlanner), com.walpro.autobuilder.testsupport.Progression.of(goalPlanner), buildErrorClassifierAgent, fileService,
                 TestBuildToolRegistry.classifier());
 
         GoalEntity root = new GoalEntity(ROOT,

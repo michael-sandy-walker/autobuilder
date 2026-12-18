@@ -51,7 +51,7 @@ import java.util.stream.Collectors;
                 + "whether a rewind is writing; the goals themselves are the tree's")
 public class GoalCommands {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same lines. */
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalPlannerService.class);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME);
 
     private final GoalLifecycleCommands journal;
 
@@ -1379,14 +1379,14 @@ public class GoalCommands {
     public void addMetCriteria(String goalId, List<String> criteria) {
         GoalEntity g = tree.goals.get(goalId);
         if (g == null || criteria.isEmpty()) return;
-        List<String> all = new ArrayList<>(GoalPlannerService.acceptanceCriteriaOf(g));
+        List<String> all = new ArrayList<>(GoalTree.acceptanceCriteriaOf(g));
         List<String> added = criteria.stream().filter(c -> !all.contains(c)).distinct().toList();
         if (added.isEmpty()) return;
         all.addAll(added);
         Map<Integer, Boolean> bank = CriteriaLedger.results(g);
         setAcceptanceCriteria(goalId, all);
         // Banked by where each one actually stands: the write may drop a line it will not keep as a criterion.
-        saveCriteriaPassStatus(goalId, CriteriaLedger.withMet(GoalPlannerService.acceptanceCriteriaOf(g), added, bank));
+        saveCriteriaPassStatus(goalId, CriteriaLedger.withMet(GoalTree.acceptanceCriteriaOf(g), added, bank));
         persist();
     }
 
@@ -1408,7 +1408,7 @@ public class GoalCommands {
         List<String> carried = new ArrayList<>();
         for (GoalEntity g : List.copyOf(tree.goals.values())) {
             if (!inputId.equals(g.getPlanning().inputId())) continue;
-            carried.addAll(GoalPlannerService.acceptanceCriteriaOf(g));
+            carried.addAll(GoalTree.acceptanceCriteriaOf(g));
             if (g.getStatus() == GoalStatus.ACTIVE || g.getStatus() == GoalStatus.COMPLETED) {
                 recordGoalDisposition(g, GoalDisposition.SUBSUMED, List.of(), "its import was cancelled");
                 goalGraphService.save(g);
@@ -1442,4 +1442,131 @@ public class GoalCommands {
         return id;
     }
 
+    // ---- Working state and criteria evidence, written ----
+
+    /** Increments an integer counter in the goal's working state and saves it. */
+    public void incrementGoalMetadataInt(String goalId, String key) {
+        GoalEntity goal = goalId != null ? tree.goals.get(goalId) : null;
+        if (goal == null) return;
+        GoalWorkingState.increment(goal, key);
+        saveGoalMetadata(goal);
+    }
+
+    /** T2-EI slice 1b: resets an integer counter in the goal's working state to 0 (e.g. on a granted retry). */
+    public void resetGoalMetadataInt(String goalId, String key) {
+        GoalEntity goal = goalId != null ? tree.goals.get(goalId) : null;
+        if (goal == null) return;
+        GoalWorkingState.reset(goal, key);
+        saveGoalMetadata(goal);
+    }
+
+    /**
+     * T4-DW: stores the criteria a boot-gate work item was raised from, so the retirement can require those same
+     * criteria to be re-probed and pass rather than accepting the absence of a contradiction.
+     */
+    public void setGoalMetadataStrings(String goalId, String key, List<String> values) {
+        if (values == null || values.isEmpty()) return;
+        putGoalMetadata(goalId, Map.of(key, List.copyOf(values)));
+    }
+
+    /** Increments the merge count for a goal (the merge agent, after a successful merge). */
+    public void incrementGoalMergeCount(String goalId) {
+        incrementGoalMetadataInt(goalId, GoalWorkingState.MERGES);
+    }
+
+    /**
+     * Records the files merged for a goal, so the abandoned-goals backtrace can name them as potentially usable.
+     * Duplicates are ignored; only the file name is kept, for readability in prompts.
+     */
+    @SuppressWarnings("unchecked")
+    public void recordMergedFiles(String goalId, java.util.Collection<String> paths) {
+        if (goalId == null || paths == null || paths.isEmpty()) return;
+        GoalEntity g = tree.goals.get(goalId);
+        if (g == null) return;
+        List<String> stored = (List<String>) g.getMetadata().computeIfAbsent(GoalWorkingState.MERGED_FILES, k -> new ArrayList<>());
+        for (String p : paths) {
+            if (p == null) continue;
+            String name = p.contains("/") ? p.substring(p.lastIndexOf('/') + 1) : p;
+            if (!stored.contains(name)) stored.add(name);
+        }
+        saveGoalMetadata(g);
+    }
+
+    /** T3-BK: records the goal's fail streaks and saves the goal. */
+    public void saveCriteriaFailStreak(String goalId, Map<Integer, Integer> streak) {
+        GoalEntity goal = goalId != null ? tree.goals.get(goalId) : null;
+        if (goal == null) return;
+        CriteriaLedger.recordFailStreaks(goal, streak);
+        saveGoalMetadata(goal);
+    }
+
+    /**
+     * T4-BZ-3 (I6): persists the subgoal-scoped OPEN REQUESTS to the goal's working state (read back by
+     * {@link GoalWorkingState#subgoalRequests}). The caller pre-filters to scoped kinds; an empty list clears the slot
+     * so a consumed request does not resurrect on restore.
+     */
+    public void saveSubgoalRequests(String goalId, List<com.walpro.autobuilder.run.ChannelRequest> requests) {
+        GoalEntity goal = goalId != null ? tree.goals.get(goalId) : null;
+        if (goal == null) return;
+        if (requests == null || requests.isEmpty()) {
+            if (goal.getMetadata().remove(GoalWorkingState.SUBGOAL_REQUESTS) != null) saveGoalMetadata(goal);
+            return;
+        }
+        Map<String, Map<String, Object>> serializable = new LinkedHashMap<>();
+        for (com.walpro.autobuilder.run.ChannelRequest r : requests) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("urgency", r.urgency());
+            entry.put("age", r.age());
+            entry.put("source", r.source() != null ? r.source() : "");
+            if (r.validForCycles() != null) entry.put("validForCycles", r.validForCycles());
+            serializable.put(r.kind().name(), entry);
+        }
+        goal.getMetadata().put(GoalWorkingState.SUBGOAL_REQUESTS, serializable);
+        saveGoalMetadata(goal);
+    }
+
+    // ---- The pointer kept valid, and the tree pruned ----
+
+    /** The attempt ids of the current scope: the current subgoal, else the root. */
+    public AttemptIds ensureAttemptIdsForCurrentScope() {
+        String scope = (current.id() != null && !current.id().isBlank()) ? current.id() : tree.rootId;
+        return ensureAttemptIdsFor(scope);
+    }
+
+    /**
+     * T1-EL: when the current-subgoal pointer names a goal that is not ACTIVE (or not in the tree), moves it to the next
+     * ACTIVE leaf under the root and saves; what it did, or null when the pointer was healthy or there is no root.
+     */
+    public SubGoalRepair repairCurrentSubGoalIfStale() {
+        GoalSelection.Move move = current.repairIfStale(tree.order());
+        if (move == null) return null;
+        if (move.to() != null) ensureAttemptIdsFor(move.to());
+        persist();
+        log.warn("T1-EL: current_subgoal_repaired oldId={} reason={} -> newId={}", move.from(), move.reason(), move.to());
+        return new SubGoalRepair(move.from(), move.to(), move.reason());
+    }
+
+    public record SubGoalRepair(String oldId, String newId, String reason) {}
+
+    /** Drops every goal that is not ACTIVE and has no ACTIVE child, and saves. */
+    public void pruneCompletedBranches() {
+        log.info("Pruning completed branches...");
+        Set<String> toPrune = new HashSet<>();
+        for (GoalEntity g : tree.goals.values()) {
+            if (g.getStatus() != GoalStatus.ACTIVE
+                    && tree.subGoalEntities(g.getId()).stream().noneMatch(child -> child.getStatus() == GoalStatus.ACTIVE)) {
+                toPrune.add(g.getId());
+            }
+        }
+        for (String id : toPrune) {
+            GoalEntity g = tree.goals.get(id);
+            if (g != null && g.getParentId() != null) {
+                GoalEntity parent = tree.goals.get(g.getParentId());
+                if (parent != null) parent.getSubGoals().removeIf(sg -> sg.getId().equals(id));
+            }
+            tree.goals.remove(id);
+        }
+        log.info("Pruned {} completed branches.", toPrune.size());
+        persist();
+    }
 }

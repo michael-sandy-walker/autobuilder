@@ -14,7 +14,7 @@ import com.walpro.autobuilder.core.service.merge.CycleMergeTracker;
 import com.walpro.autobuilder.adapter.JournalCandidateFixture;
 import com.walpro.autobuilder.core.service.merge.MergeProcessor;
 import com.walpro.autobuilder.run.merge.MergeResult;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.merge.MergeActionRegistrar;
 import com.walpro.autobuilder.model.MergeTrace;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
@@ -56,12 +56,12 @@ class MergeAgentAdoptionIT {
         MergeProcessor mergeProcessor = mock(MergeProcessor.class);
         MergeActionRegistrar mergeActionRegistrar = mock(MergeActionRegistrar.class);
 
-        GoalPlannerService goalPlannerService = mock(GoalPlannerService.class);
+        GoalFixture goalPlannerService = mock(GoalFixture.class);
         BuildExecutor buildExecutor =
                 mock(BuildExecutor.class);
         com.walpro.autobuilder.build.BuildErrorClassifierAgent classifierAgent =
                 mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
-        BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(goalPlannerService, goalCommands, com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), classifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
+        BlockerSubgoalInjector blockerSubgoalInjector = new BlockerSubgoalInjector(com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), goalCommands, com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), classifierAgent, fileService, com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
         when(buildExecutor.isEnabled()).thenReturn(true);
         when(buildExecutor.executeIn(anyString(), anyString(), isNull()))
                 .thenAnswer(call -> new com.walpro.autobuilder.run.build.BuildOutcome(

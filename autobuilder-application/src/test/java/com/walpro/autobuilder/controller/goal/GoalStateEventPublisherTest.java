@@ -5,7 +5,7 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.CycleResultState;
 import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalType;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,12 +30,12 @@ import static org.mockito.Mockito.when;
  */
 class GoalStateEventPublisherTest {
 
-    private GoalPlannerService planner;
+    private GoalFixture planner;
     private GoalStateEventPublisher publisher;
 
     @BeforeEach
     void setUp() {
-        planner = mock(GoalPlannerService.class);
+        planner = mock(GoalFixture.class);
         // default: empty goals, no current subgoal
         when(planner.getAllGoals()).thenReturn(List.of());
         when(planner.getCurrentSubGoal()).thenReturn(null);
@@ -43,7 +43,7 @@ class GoalStateEventPublisherTest {
                 .thenAnswer(inv -> new HashMap<Integer, Boolean>());
         when(planner.getGoalMetadataInt(any(GoalEntity.class), any(String.class))).thenReturn(0);
 
-        publisher = new GoalStateEventPublisher(com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner));
+        publisher = new GoalStateEventPublisher(com.walpro.autobuilder.testsupport.Tree.of(planner));
     }
 
     @Test
@@ -94,7 +94,7 @@ class GoalStateEventPublisherTest {
     @Test
     void publishCycleEnd_removesDeadSubscribers() {
         // Use a spied emitter and make send() throw so it gets pruned.
-        GoalStateEventPublisher p = new GoalStateEventPublisher(com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner));
+        GoalStateEventPublisher p = new GoalStateEventPublisher(com.walpro.autobuilder.testsupport.Tree.of(planner));
         SseEmitter emitter = p.register();
         assertThat(p.subscriberCount()).isEqualTo(1);
 

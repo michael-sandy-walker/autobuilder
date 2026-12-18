@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.build;
 
 import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -44,7 +44,7 @@ import com.walpro.autobuilder.build.CompileProbeWorkspace;
 class StructuralTreeRepairSourceTest {
 
     @Mock private FileService fileService;
-    @Mock private GoalPlannerService goalPlannerService;
+    @Mock private GoalFixture goalPlannerService;
     @Mock private com.walpro.autobuilder.goal.GoalCommands goalCommands;
 
     private StructuralTreeRepair repair;

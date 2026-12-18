@@ -36,7 +36,7 @@ class TicketInvestigatorTest {
             - [ ] **T3-ZZ: an open one about BookService**
               - nothing more
             - [x] **T3-YY: unrelated**
-              - GoalPlannerService did something
+              - GoalFixture did something
             - [x] **T3-YA: unrelated too**
               - other words
             - [x] **T3-YB: unrelated three**

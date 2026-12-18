@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.testsupport;
 
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
@@ -12,7 +12,7 @@ public final class PlannerPointer {
     private PlannerPointer() {
     }
 
-    public static void point(GoalPlannerService planner, String goalId) {
+    public static void point(GoalFixture planner, String goalId) {
         ReflectionTestUtils.setField(ReflectionTestUtils.getField(planner, "current"), "currentId", goalId);
     }
 }

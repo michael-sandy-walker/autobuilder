@@ -13,7 +13,7 @@ import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.core.service.merge.MergeProcessor;
 import com.walpro.autobuilder.run.merge.MergeResult;
 import com.walpro.autobuilder.core.stuck.StuckLayer;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.merge.MergeActionRegistrar;
 import com.walpro.autobuilder.model.MergeTrace;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,7 +52,7 @@ class MergeAgentStagedPathTest {
 
     private FileService files;
     private MutationSnapshotService snapshots;
-    private GoalPlannerService goals;
+    private GoalFixture goals;
     private MergeProcessor processor;
     private JournalCandidateFixture journal;
 
@@ -62,7 +62,7 @@ class MergeAgentStagedPathTest {
         files = new FileService(tempDir.toString(), mapper);
         files.ensureDefaultFolders();
         snapshots = new MutationSnapshotService(files, mapper);
-        goals = mock(GoalPlannerService.class);
+        goals = mock(GoalFixture.class);
         processor = mock(MergeProcessor.class);
         when(processor.synthesize(anyString(), anyString(), anyList(), anyBoolean(), any())).thenAnswer(inv -> {
             FileVariant v = ((List<FileVariant>) inv.getArgument(2)).get(0);

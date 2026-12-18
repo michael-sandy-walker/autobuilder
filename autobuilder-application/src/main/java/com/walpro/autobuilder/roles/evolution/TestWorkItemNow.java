@@ -2,7 +2,6 @@ package com.walpro.autobuilder.roles.evolution;
 
 import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 
 import java.util.Optional;
 import java.util.function.Function;
@@ -38,7 +37,7 @@ final class TestWorkItemNow {
             return ctx; // a prompt is never withheld over a run that could not be made
         }
         if (now == null) return ctx;
-        String stated = GoalPlannerService.TEST_SUITE_WORK_ITEM + (now.isPresent()
+        String stated = com.walpro.autobuilder.goal.WorkItemIntake.TEST_SUITE_WORK_ITEM + (now.isPresent()
                 ? "the test run on the tree as it is now: " + now.get()
                 : "the test run on the tree as it is now passes -- nothing in the suite fails any more");
         return ctx.withCurrentSubGoalDescription(stated);

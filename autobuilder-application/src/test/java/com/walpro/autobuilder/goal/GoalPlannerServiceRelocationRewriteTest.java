@@ -40,7 +40,7 @@ class GoalPlannerServiceRelocationRewriteTest {
     private static final String OLD = "src/main/java/com/example/library/domain/Book.java";
     private static final String NEW = "src/main/java/com/example/library/domain/model/Book.java";
 
-    private GoalPlannerService service;
+    private GoalFixture service;
 
     @TempDir
     Path tempDir;

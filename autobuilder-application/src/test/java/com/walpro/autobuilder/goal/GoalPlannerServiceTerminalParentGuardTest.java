@@ -19,7 +19,7 @@ import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 class GoalPlannerServiceTerminalParentGuardTest {
 
-    private GoalPlannerService service;
+    private GoalFixture service;
     private FileService fileService;
     private GoalGraphService goalGraphService;
     private GoalPlannerConfigProperties config;

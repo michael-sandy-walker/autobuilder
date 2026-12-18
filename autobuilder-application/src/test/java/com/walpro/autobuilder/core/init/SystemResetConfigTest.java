@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService;
 import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,8 +34,7 @@ class SystemResetConfigTest {
         runIdentityService = new RunIdentityService(fileService, new ObjectMapper());
         resetConfig = new SystemResetConfig(
                 mock(AutobuilderConfigProperties.class),
-                fileService,
-                mock(GoalPlannerService.class), org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalCommands.class),
+                fileService, org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalCommands.class),
                 mock(CriteriaVerificationService.class),
                 runIdentityService,
                 new com.walpro.autobuilder.goal.GoalTransitionLog(fileService, new ObjectMapper().findAndRegisterModules()));

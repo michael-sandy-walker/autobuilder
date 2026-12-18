@@ -23,7 +23,7 @@ import com.walpro.autobuilder.run.goal.GoalType;
  */
 public final class ResumeRegrounding {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same line. */
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalPlannerService.class);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME);
 
     /**
      * The per-subgoal state a run keeps on the entity and the next run must not inherit. T4-MJ: run-scoped working
@@ -34,27 +34,29 @@ public final class ResumeRegrounding {
     private static final List<String> RUN_SCOPED_KEYS =
             List.of(CriteriaLedger.RESULTS, GoalWorkingState.SUBGOAL_REQUESTS, CriteriaLedger.FAIL_STREAKS);
 
-    private final GoalPlannerService planner;
+    private final GoalTree tree;
+    private final GoalCommands commands;
 
-    public ResumeRegrounding(GoalPlannerService planner) {
-        this.planner = planner;
+    public ResumeRegrounding(GoalTree tree, GoalCommands commands) {
+        this.tree = tree;
+        this.commands = commands;
     }
 
     /** @return the number of ACTIVE subgoals that had run-scoped state to drop */
     public int reground(String reason) {
         int touched = 0;
-        for (GoalEntity goal : planner.allGoalEntities()) {
+        for (GoalEntity goal : tree.allGoalEntities()) {
             if (goal.getType() != GoalType.SUBGOAL || goal.getStatus() != GoalStatus.ACTIVE) continue;
-            planner.commands.recordGoalDisposition(goal, GoalDisposition.REGROUNDED, List.of(), reason);
+            commands.recordGoalDisposition(goal, GoalDisposition.REGROUNDED, List.of(), reason);
             if (dropRunScopedState(goal)) {
-                planner.commands.saveGoalMetadata(goal);
+                commands.saveGoalMetadata(goal);
                 touched++;
             }
         }
         if (touched > 0) {
             log.info("T4-CD: re-grounded {} ACTIVE subgoal(s) (banks + run-scoped entity state dropped) — {}",
                     touched, reason);
-            planner.commands.persist();
+            commands.persist();
         }
         return touched;
     }

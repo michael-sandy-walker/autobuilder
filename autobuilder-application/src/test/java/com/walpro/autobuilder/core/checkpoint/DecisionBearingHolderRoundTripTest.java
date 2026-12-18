@@ -11,7 +11,7 @@ import com.walpro.autobuilder.run.build.InjectorFixRecord;
 import com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker;
 import com.walpro.autobuilder.core.mutation.RejectedProposalLedger;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -79,12 +79,12 @@ class DecisionBearingHolderRoundTripTest {
     @Test
     @DisplayName("the convergence brake keeps its stall count, and does not get its clock turned back")
     void rootConvergenceTrackerRoundTrip() {
-        RootConvergenceTracker before = new RootConvergenceTracker(mock(GoalPlannerService.class), com.walpro.autobuilder.testsupport.Progression.of(mock(GoalPlannerService.class)));
+        RootConvergenceTracker before = new RootConvergenceTracker(com.walpro.autobuilder.testsupport.Tree.of(mock(GoalFixture.class)), com.walpro.autobuilder.testsupport.Tree.workItems(mock(GoalFixture.class)), com.walpro.autobuilder.testsupport.Progression.of(mock(GoalFixture.class)));
         ReflectionTestUtils.setField(before, "cyclesSinceProgress", 7);
         ReflectionTestUtils.setField(before, "lastProgressCount", 3);
         ReflectionTestUtils.setField(before, "extensionsGranted", 1);
 
-        RootConvergenceTracker after = new RootConvergenceTracker(mock(GoalPlannerService.class), com.walpro.autobuilder.testsupport.Progression.of(mock(GoalPlannerService.class)));
+        RootConvergenceTracker after = new RootConvergenceTracker(com.walpro.autobuilder.testsupport.Tree.of(mock(GoalFixture.class)), com.walpro.autobuilder.testsupport.Tree.workItems(mock(GoalFixture.class)), com.walpro.autobuilder.testsupport.Progression.of(mock(GoalFixture.class)));
         ReflectionTestUtils.setField(after, "firstCycleAt", 12345L);
         after.restoreState(node(before), mapper);
 

@@ -229,7 +229,7 @@ class KernelArtifactPublisherTest {
         Files.writeString(live.resolve("z.txt"), "remove");
 
         var reopened = reopen();
-        var goals = org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalPlannerService.class);
+        var goals = org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalFixture.class);
         var contexts = org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.CycleContextCoordinator.class);
         var treeWhenRead = new java.util.ArrayList<Map<String, String>>();
         org.mockito.Mockito.when(contexts.prepareRuntimeContext(org.mockito.ArgumentMatchers.any())).thenAnswer(call -> {
@@ -246,7 +246,7 @@ class KernelArtifactPublisherTest {
                 .with(com.walpro.autobuilder.core.lifecycle.CycleExecutor.class, org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.CycleExecutor.class))
                 .with(com.walpro.autobuilder.core.persistence.CyclePersistenceService.class, org.mockito.Mockito.mock(com.walpro.autobuilder.core.persistence.CyclePersistenceService.class))
                 .with(com.walpro.autobuilder.core.service.CycleLoggingService.class, org.mockito.Mockito.mock(com.walpro.autobuilder.core.service.CycleLoggingService.class))
-                .with(com.walpro.autobuilder.goal.GoalPlannerService.class, goals)
+                .with(com.walpro.autobuilder.goal.GoalFixture.class, goals)
                 .with(com.walpro.autobuilder.client.LlmCircuitBreaker.class, org.mockito.Mockito.mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class))
                 .with(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class, org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class))
                 .with(com.walpro.autobuilder.goal.GoalConsolidationService.class, org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalConsolidationService.class))

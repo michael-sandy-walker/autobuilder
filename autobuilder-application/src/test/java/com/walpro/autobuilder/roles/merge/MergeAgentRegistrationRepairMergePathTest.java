@@ -21,7 +21,7 @@ import com.walpro.autobuilder.adapter.JournalCandidateFixture;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.core.service.merge.MergeProcessor;
 import com.walpro.autobuilder.run.merge.MergeResult;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.merge.MergeActionRegistrar;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactCreation;
 import com.walpro.autobuilder.kernel.domain.artifact.change.ArtifactModification;
@@ -131,7 +131,7 @@ class MergeAgentRegistrationRepairMergePathTest {
 
         MergeProcessor mergeProcessor = mock(MergeProcessor.class);
         MergeActionRegistrar registrar = mock(MergeActionRegistrar.class);
-        GoalPlannerService goalPlannerService = mock(GoalPlannerService.class);
+        GoalFixture goalPlannerService = mock(GoalFixture.class);
         com.walpro.autobuilder.build.BuildErrorClassifierAgent classifierAgent =
                 mock(com.walpro.autobuilder.build.BuildErrorClassifierAgent.class);
         when(classifierAgent.classify(anyString())).thenAnswer(call -> BuildErrorClassifier.classify(call.getArgument(0)));
@@ -165,7 +165,7 @@ class MergeAgentRegistrationRepairMergePathTest {
         });
 
         BlockerSubgoalInjector injector = new BlockerSubgoalInjector(
-                goalPlannerService, goalCommands, com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), classifierAgent, fileService,
+                com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), goalCommands, com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService), classifierAgent, fileService,
                 com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
 
         var rollback = new MergeRollbackService();
@@ -173,7 +173,7 @@ class MergeAgentRegistrationRepairMergePathTest {
         var probe = new CompileProbeService(fileService, rollback, buildExecutor, mock(CompileFixInjector.class),
                 fragmentation);
         MergeAgent agent = new MergeAgent(
-                fileService, collector, mergeProcessor, tracker, registrar, goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
+                fileService, collector, mergeProcessor, tracker, registrar, com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
                 buildExecutor, injector, rollback, probe, classifierAgent, fragmentation,
                 com.walpro.autobuilder.build.TestBuildToolRegistry.classifier());
         journal.wire(agent);

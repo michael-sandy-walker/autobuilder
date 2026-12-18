@@ -24,7 +24,7 @@ import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
 import com.walpro.autobuilder.core.service.FingerprintService;
 import com.walpro.autobuilder.core.service.MutationApplier;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.graph.evaluation.EvaluationActionRegistrar;
 import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
@@ -84,7 +84,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
     @Mock
     private EvaluationGraphFacade graphFacade;
     @Mock
-    private GoalPlannerService goalPlannerService;
+    private GoalFixture goalPlannerService;
     @Mock
     private EvaluationActionRegistrar evaluationActionRegistrar;
 
@@ -108,7 +108,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 projectDiffService,
                 evolutionGraphService,
                 graphFacade,
-                com.walpro.autobuilder.testsupport.PlannerTree.readsOf(goalPlannerService),
+                com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService),
                 new com.walpro.autobuilder.client.PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath()
         );
 
@@ -126,7 +126,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 heuristics,
                 graphFacade,
                 evaluationActionRegistrar,
-                goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
+                com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
                 compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal()
         );
 
@@ -231,7 +231,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 projectDiffService,
                 evolutionGraphService,
                 graphFacade,
-                com.walpro.autobuilder.testsupport.PlannerTree.readsOf(goalPlannerService),
+                com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService),
                 new com.walpro.autobuilder.client.PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath()
         ));
 
@@ -267,7 +267,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 projectDiffService,
                 evolutionGraphService,
                 graphFacade,
-                com.walpro.autobuilder.testsupport.PlannerTree.readsOf(goalPlannerService),
+                com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService),
                 new com.walpro.autobuilder.client.PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath()
         );
 
@@ -283,7 +283,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 heuristics,
                 graphFacade,
                 evaluationActionRegistrar,
-                goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
+                com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService),
                 compileProbeService, com.walpro.autobuilder.testsupport.JournalStandIns.followsTheProposal()
         );
 

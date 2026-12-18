@@ -11,7 +11,6 @@ import com.walpro.autobuilder.build.FileRoleClassifier;
 import com.walpro.autobuilder.build.BuildStderrLines;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,7 +36,7 @@ import com.walpro.autobuilder.run.build.BuildErrorKind;
 public class BlockerSubgoalInjector {
 
 
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
     private final BuildErrorClassifierAgent buildErrorClassifierAgent;
@@ -489,9 +488,9 @@ public class BlockerSubgoalInjector {
     }
 
     public boolean hasActiveBuildFixSubgoal() {
-        GoalView current = goalPlannerService.getCurrentSubGoal();
+        GoalView current = goalTree.getCurrentSubGoal();
         if (isActiveBuildFix(current)) return true;
-        for (GoalView g : goalPlannerService.getRemainingGoals()) {
+        for (GoalView g : goalTree.getRemainingGoals()) {
             if (isActiveBuildFix(g)) return true;
         }
         return false;
@@ -633,9 +632,9 @@ public class BlockerSubgoalInjector {
                                           java.util.function.Predicate<GoalView> retire) {
         int retired = 0;
         List<GoalView> candidates = new ArrayList<>();
-        GoalView current = goalPlannerService.getCurrentSubGoal();
+        GoalView current = goalTree.getCurrentSubGoal();
         if (current != null) candidates.add(current);
-        candidates.addAll(goalPlannerService.getRemainingGoals());
+        candidates.addAll(goalTree.getRemainingGoals());
         for (GoalView g : candidates) {
             if (g == null || g.getStatus() != GoalStatus.ACTIVE) continue;
             if (!gate.equals(BlockerTypes.originatingGate(g))) {
@@ -652,14 +651,14 @@ public class BlockerSubgoalInjector {
     }
 
     private void retireActiveBuildFixSubgoals(String reason, java.util.function.Predicate<GoalView> retire) {
-        GoalView current = goalPlannerService.getCurrentSubGoal();
+        GoalView current = goalTree.getCurrentSubGoal();
         if (isActiveBuildFix(current) && retire.test(current)) {
             log.info("T1-DR: {} — marking current BUILD_FIX subgoal [{}] SUBSUMED", reason, current.getId());
             goalProgression.transitionGoal(current.getId(), GoalStatus.SUBSUMED,
                     "Build fixed — BUILD_FIX subgoal no longer needed",
                     com.walpro.autobuilder.goal.SubsumptionReason.COVERED);
         }
-        for (GoalView g : goalPlannerService.getRemainingGoals()) {
+        for (GoalView g : goalTree.getRemainingGoals()) {
             if (isActiveBuildFix(g) && retire.test(g)) {
                 log.info("T1-DR: {} — marking remaining BUILD_FIX subgoal [{}] SUBSUMED", reason, g.getId());
                 goalProgression.transitionGoal(g.getId(), GoalStatus.SUBSUMED,

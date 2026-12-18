@@ -46,12 +46,12 @@ class GoalPlannerServiceVerifyBeforePauseTest {
     @Mock private GoalPlannerConfigProperties goalPlannerConfig;
     @Mock private CriteriaVerificationService criteriaVerificationService;
 
-    private GoalPlannerService service;
+    private GoalFixture service;
 
     @BeforeEach
     void setUp() {
         service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
-        ReflectionTestUtils.setField(service, "criteriaVerificationService", criteriaVerificationService);
+        service.setCriteriaVerificationService(criteriaVerificationService);
         PlannerJournals.confirmsOnTheSecondLook(criteriaVerificationService);
     }
 

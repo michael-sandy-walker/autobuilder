@@ -6,7 +6,7 @@ import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.GoalTransition;
 import com.walpro.autobuilder.goal.GoalTransitionLog;
@@ -50,7 +50,7 @@ class RewindServiceTest {
     private CheckpointService checkpoints;
     private RewindService rewind;
     private GoalTransitionLog log;
-    private GoalPlannerService planner;
+    private GoalFixture planner;
     private CheckpointServiceTest.CountingHolder holder;
     private RunIdentityService identity;
     /** The project journal; without stubbing it answers as a project that has none. */
@@ -68,14 +68,14 @@ class RewindServiceTest {
         identity = mock(RunIdentityService.class);
         when(identity.runId()).thenReturn("run-1");
         when(identity.lineageId()).thenReturn("lineage-1");
-        planner = mock(GoalPlannerService.class);
+        planner = mock(GoalFixture.class);
         when(planner.getAllGoals()).thenReturn(java.util.List.of());
         // The checkpoint records the PLANNER's pointer now, not the cycle context's — one fact,
         // one source (a mismatch between the two was the first field divergence).
         when(planner.getCurrentSubGoalId()).thenReturn("s1");
         StateFingerprintService fingerprints =
-                new StateFingerprintService(fileService, mapper, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner), manifest, diffConfig());
-        checkpoints = new CheckpointService(fileService, mapper, manifest, log, identity, fingerprints, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(planner), archiveFor(fileService));
+                new StateFingerprintService(fileService, mapper, com.walpro.autobuilder.testsupport.Tree.of(planner), manifest, diffConfig());
+        checkpoints = new CheckpointService(fileService, mapper, manifest, log, identity, fingerprints, com.walpro.autobuilder.testsupport.Tree.of(planner), archiveFor(fileService));
         org.springframework.test.util.ReflectionTestUtils.setField(checkpoints, "kernelPublisher", journal);
         ReflectionTestUtils.setField(checkpoints, "enabled", true);
         ReflectionTestUtils.setField(checkpoints, "retainCheckpoints", 40);

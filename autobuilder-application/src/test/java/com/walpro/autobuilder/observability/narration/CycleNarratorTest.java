@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.observability.narration;
 
 import com.walpro.autobuilder.client.NarratorChannel;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -16,7 +16,7 @@ import static org.mockito.Mockito.*;
 class CycleNarratorTest {
 
     @SuppressWarnings("unchecked")
-    private final ObjectProvider<GoalPlannerService> goals = mock(ObjectProvider.class);
+    private final ObjectProvider<com.walpro.autobuilder.goal.GoalTree> goals = mock(ObjectProvider.class);
     private final NarratorChannel channel = mock(NarratorChannel.class);
     private final BehaviourLogger logger = mock(BehaviourLogger.class);
 

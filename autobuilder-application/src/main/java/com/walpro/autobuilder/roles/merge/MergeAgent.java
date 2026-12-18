@@ -38,7 +38,6 @@ import com.walpro.autobuilder.core.service.merge.MergeProcessor;
 import com.walpro.autobuilder.run.merge.MergeResult;
 import com.walpro.autobuilder.core.stuck.StuckLayer;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.graph.merge.MergeActionRegistrar;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
@@ -93,7 +92,7 @@ public class MergeAgent implements ExecutionAgent {
     private ProtectedPaths protectedPaths;
     private final CycleMergeTracker cycleMergeTracker;
     private final MergeActionRegistrar mergeActionRegistrar;
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final BuildTool buildExecutor;
     private final BlockerSubgoalInjector blockerSubgoalInjector;
@@ -715,9 +714,9 @@ public class MergeAgent implements ExecutionAgent {
      */
     private void commitMergeState(CycleContextData context, List<String> mergedPaths, int mergedFileCount) {
         if (mergedFileCount > 0) {
-            goalPlannerService.incrementGoalMergeCount(context.currentSubGoalId());
+            goalCommands.incrementGoalMergeCount(context.currentSubGoalId());
         }
-        goalPlannerService.recordMergedFiles(context.currentSubGoalId(), mergedPaths);
+        goalCommands.recordMergedFiles(context.currentSubGoalId(), mergedPaths);
         // T6-T: the candidate's test run is the tree's now -- the baseline the next candidate is held to.
         if (testRunGate != null) testRunGate.candidateMerged();
         if (behaviourLogger != null) {

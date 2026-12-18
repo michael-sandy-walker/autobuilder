@@ -14,7 +14,6 @@ import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.goal.AttemptIds;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalPlannerService;
 import com.walpro.autobuilder.goal.SubgoalAdoption;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.run.goal.AbandonedGoalCluster;
@@ -80,7 +79,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
     }
 
     private final PlannerHost plannerHost;
-    private final GoalPlannerService goalPlannerService;
+    private final com.walpro.autobuilder.goal.GoalTree goalTree;
     private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
@@ -102,7 +101,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
     public CycleContextData execute(CycleContextData context) {
         // T1-HR: a replan this run triggers (planInto, through goal promotion) renders the planner service's view of the
         // cycle; give it the context the agents have produced so far, not the one the cycle began with.
-        goalPlannerService.setCurrentCycleContext(context);
+        goalTree.setCurrentCycleContext(context);
         log.info("Executing agent (role={})", role());
 
         // T2-CB: a successful merge means the loop is healthy — reset the empty-backlog churn counter.
@@ -123,7 +122,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                 }
 
                 if (switched) {
-                    GoalView g = goalPlannerService.getCurrentSubGoal();
+                    GoalView g = goalTree.getCurrentSubGoal();
                     context = context
                             .withCurrentSubGoalId(g != null ? g.getId() : best)
                             .withCurrentSubGoalDescription(g != null ? g.getDescription() : context.currentSubGoalDescription());
@@ -191,7 +190,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
             // inject new goals on top of already-stagnating ones (observed: remaining 5→8 before crash).
             // The correct replan flow is: bad goals get marked GIVEN_UP by the exhaustion handler,
             // which empties the backlog, and then the next planner cycle injects a fresh plan.
-            int remainingCount = goalPlannerService.getRemainingGoals().size();
+            int remainingCount = goalTree.getRemainingGoals().size();
             boolean backlogEmpty = remainingCount == 0;
             // Structured replan: same response included #SubGoalRemove that pruned ≥1 goal AND
             // #SubGoalAppend with new goals. This is an explicit replacement, not REPLAN_REQUESTED-
@@ -219,7 +218,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                 // fulfilled ("its criteria hold -- fulfilled instead") is not dead and is not being replaced: new
                 // work goes to its own level. Run 2026-12-08_00-23-10 nested the spec's Book endpoints under a
                 // fulfilled "investigate risky-deletion" subgoal, which T4-FK then re-opened to hold them.
-                GoalView closedCurrent = effectiveParentId == null ? null : goalPlannerService.getGoalById(effectiveParentId);
+                GoalView closedCurrent = effectiveParentId == null ? null : goalTree.getGoalById(effectiveParentId);
                 if (closedCurrent != null && closedCurrent.getStatus() == GoalStatus.COMPLETED) {
                     log.info("T1-HQ: current subgoal [{}] was fulfilled, not given up -- new subgoals go to its level, not under it",
                             effectiveParentId);
@@ -298,9 +297,9 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
 
             // if the backlog already exceeds the per-call cap, throttle the planner to
             // prevent REPLAN_REQUESTED (raised on every STAGNATING cycle) from piling on more work.
-            if (goalPlannerService.getRemainingGoals().size() > MAX_ACTIVE_SUBGOALS_BEFORE_THROTTLE) {
+            if (goalTree.getRemainingGoals().size() > MAX_ACTIVE_SUBGOALS_BEFORE_THROTTLE) {
                 log.warn("Planner: backlog cap reached ({} active subgoals) — raising PLANNING_THROTTLED",
-                        goalPlannerService.getRemainingGoals().size());
+                        goalTree.getRemainingGoals().size());
                 context = context.issueRequest(ChannelRequest.of(BasicSignals.PLANNING_THROTTLED, 0.9, "goal-backlog-cap", ChannelRequest.horizonFromDecay(0.9, 0.10)));
             }
 
@@ -341,7 +340,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
             // A placeholder is only safe where nothing resolves it. Point at the goal tree that
             // actually exists instead, and where there is none, say so and change nothing —
             // inventing a parent cannot help a run that has no goals to parent under.
-            GoalView realRoot = goalPlannerService.getRootGoal();
+            GoalView realRoot = goalTree.getRootGoal();
             if (realRoot != null && realRoot.getId() != null) {
                 log.warn("No current or remaining goals found — falling back to the real root goal [{}]",
                         realRoot.getId());
@@ -362,11 +361,11 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
     }
 
     /**
-     * Callback used by GoalPlannerService to plan under a given parent goal id.
+     * Callback used by GoalProgression to plan under a given parent goal id.
      * Returns the number of subgoals successfully injected (0 if all were blocked by deduplication).
      */
     public int planInto(CycleContextData ctx, String parentGoalId) {
-        GoalView parent = goalPlannerService.getGoalById(parentGoalId);
+        GoalView parent = goalTree.getGoalById(parentGoalId);
         if (parent == null) {
             log.warn("Cannot plan into null parent: {}", parentGoalId);
             return 0;
@@ -374,7 +373,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
 
         AttemptIds ids = goalCommands.ensureAttemptIdsFor(parent.getId());
 
-        GoalView root = goalPlannerService.getRootGoal();
+        GoalView root = goalTree.getRootGoal();
         String goalId = root != null ? root.getId() : null;
         String goalDescription = purposeService.specification();
 
@@ -390,8 +389,8 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                 .withCurrentSubGoalDescription(parentDescription)
                 .withLastAttemptId(ids.attemptId())
                 .withParentAttemptId(ids.parentAttemptId())
-                .withRemainingGoals(goalPlannerService.getRemainingGoals())
-                .withCompletedGoals(goalPlannerService.getCompletedGoals());
+                .withRemainingGoals(goalTree.getRemainingGoals())
+                .withCompletedGoals(goalTree.getCompletedGoals());
 
         PlannerOutcome rawOutcome = plannerHost.plan(planningContext);
         // T2-DC: ground citations once at the outcome level. Cannot emit MISSING_SYMBOL onto
@@ -507,7 +506,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
 
         int[] pruned = {0};
         for (String entry : outcome.goalsToRemove()) {
-            goalPlannerService.getRemainingGoals().stream()
+            goalTree.getRemainingGoals().stream()
                     .filter(g -> entry.equalsIgnoreCase(g.getId())
                             || (g.getDescription() != null && entry.equalsIgnoreCase(g.getDescription())))
                     .findFirst()
@@ -587,11 +586,11 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
 
         // If currentSubGoalId is now terminal (T4-BC: SUBSUMED via SUPERSEDED, or pre-existing
         // GIVEN_UP path), advance to the next active subgoal.
-        GoalView current = goalPlannerService.getCurrentSubGoal();
+        GoalView current = goalTree.getCurrentSubGoal();
         if (current != null
                 && (current.getStatus() == GoalStatus.GIVEN_UP
                         || current.getStatus() == GoalStatus.SUBSUMED)) {
-            goalPlannerService.getRemainingGoals().stream().findFirst().ifPresentOrElse(
+            goalTree.getRemainingGoals().stream().findFirst().ifPresentOrElse(
                     next -> {
                         try {
                             goalCommands.setCurrentSubGoal(next.getId());
@@ -625,7 +624,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
             log.info("T1-EI: #SubGoalReactivate flipped {} goal(s) back to ACTIVE (target={})",
                     flipped.size(), id);
             goalCommands.clearReproposals(id);
-            goalPlannerService.incrementGoalMetadataInt(id, com.walpro.autobuilder.goal.GoalWorkingState.REACTIVATIONS);
+            goalCommands.incrementGoalMetadataInt(id, com.walpro.autobuilder.goal.GoalWorkingState.REACTIVATIONS);
         }
         return context;
     }
@@ -655,7 +654,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
     private CycleContextData refreshGoalState(CycleContextData ctx) {
         if (ctx == null) return null;
 
-        GoalView root = goalPlannerService.getRootGoal();
+        GoalView root = goalTree.getRootGoal();
         GoalView current = goalProgression.settleCurrentSubGoal();
 
         String rootId = root != null ? root.getId() : ctx.currentGoalId();
@@ -680,7 +679,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         String parentId = current != null ? current.getParentId() : ctx.currentSubGoalParentId();
         String planRationale = null;
         if (parentId != null) {
-            GoalView parentGoal = goalPlannerService.getGoalById(parentId);
+            GoalView parentGoal = goalTree.getGoalById(parentId);
             if (parentGoal != null) {
                 planRationale = parentGoal.getPlanning().rationale();
             }
@@ -698,8 +697,8 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
                 .withCurrentGoalDescription(rootDesc)
                 .withCurrentSubGoalId(subId)
                 .withCurrentSubGoalDescription(subDesc)
-                .withRemainingGoals(goalPlannerService.getRemainingGoals())
-                .withCompletedGoals(goalPlannerService.getCompletedGoals())
+                .withRemainingGoals(goalTree.getRemainingGoals())
+                .withCompletedGoals(goalTree.getCompletedGoals())
                 .withCurrentSubGoalCriteria(subgoalCriteria.isEmpty() ? null : subgoalCriteria)
                 // T1-GU: the stamp travels with the criteria it indexes. Refreshed alone, the criteria of a
                 // newly current subgoal were read with the previous subgoal's AUTHORED indices (2026-11-17: a

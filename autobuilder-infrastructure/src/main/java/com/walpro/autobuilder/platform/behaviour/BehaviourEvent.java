@@ -489,7 +489,7 @@ public sealed interface BehaviourEvent {
     }
 
     /**
-     * T1-EL: emitted when {@code GoalPlannerService.repairCurrentSubGoalIfStale} advances the
+     * T1-EL: emitted when {@code GoalCommands.repairCurrentSubGoalIfStale} advances the
      * pointer because it referenced a non-ACTIVE goal (cascade aftermath, lost promotion, etc.).
      * {@code reason} is one of {@code missing|completed|given_up}; {@code newId} may be null when
      * no active leaf remains under the root.
@@ -926,7 +926,7 @@ public sealed interface BehaviourEvent {
 
     /**
      * T5-I: a goal's status changed since the last persist. Observed by diffing a shadow map at
-     * the {@code GoalPlannerService.persist()} durability chokepoint, so every mutation path
+     * the {@code GoalCommands.persist()} durability chokepoint, so every mutation path
      * (terminal transitions, cascades, T2-DR promotion, reactivation) is covered by ONE home.
      * {@code reason} is the goal's resolution text at observation time (absent when none set).
      */

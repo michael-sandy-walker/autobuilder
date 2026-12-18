@@ -62,4 +62,33 @@ public final class GoalWorkingState {
     public static void reset(GoalEntity goal, String key) {
         goal.getMetadata().put(key, 0);
     }
+
+    /**
+     * T4-BZ-3 (I6): the subgoal-scoped open requests stored under {@link #SUBGOAL_REQUESTS} (see
+     * {@link GoalCommands#saveSubgoalRequests}); empty if none. An entry that does not read is left out.
+     */
+    public static java.util.List<com.walpro.autobuilder.run.ChannelRequest> subgoalRequests(GoalView goal) {
+        if (goal == null || goal.getMetadata() == null) return java.util.List.of();
+        Object raw = goal.getMetadata().get(SUBGOAL_REQUESTS);
+        if (!(raw instanceof java.util.Map<?, ?> rawMap)) return java.util.List.of();
+        java.util.List<com.walpro.autobuilder.run.ChannelRequest> result = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<?, ?> entry : rawMap.entrySet()) {
+            try {
+                String typeName = String.valueOf(entry.getKey());
+                if (!(entry.getValue() instanceof java.util.Map<?, ?> m)) continue;
+                double urgency = ((Number) m.get("urgency")).doubleValue();
+                int age = ((Number) m.get("age")).intValue();
+                Object rawSource = m.get("source");
+                String source = rawSource != null ? String.valueOf(rawSource) : "restored";
+                Integer validity = m.get("validForCycles") instanceof Number n ? n.intValue() : null;
+                result.add(new com.walpro.autobuilder.run.ChannelRequest(
+                        com.walpro.autobuilder.run.SignalType.of(typeName), urgency, source, goal.getId(), age, validity,
+                        java.util.Map.of()));
+            } catch (Exception e) {
+                org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME)
+                        .warn("Failed to deserialize subgoal request entry '{}': {}", entry.getKey(), e.getMessage());
+            }
+        }
+        return result;
+    }
 }

@@ -11,7 +11,7 @@ import com.walpro.autobuilder.core.lifecycle.CycleExecutor;
 import com.walpro.autobuilder.run.CycleResultState;
 import com.walpro.autobuilder.core.lifecycle.SeedCoordinator;
 import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,7 +39,7 @@ class ControlLoopTerminationTest {
     @Mock private CycleExecutor cycleExecutor;
     @Mock private CyclePersistenceService cyclePersistenceService;
     @Mock private CycleLoggingService cycleLoggingService;
-    @Mock private GoalPlannerService goalPlannerService;
+    @Mock private GoalFixture goalPlannerService;
     @Mock private LlmCircuitBreaker llmCircuitBreaker;
     @Mock private com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker rootConvergenceTracker;
     @Mock private com.walpro.autobuilder.goal.GoalConsolidationService goalConsolidationService;
@@ -60,7 +60,7 @@ class ControlLoopTerminationTest {
                 .with(CycleExecutor.class, cycleExecutor)
                 .with(CyclePersistenceService.class, cyclePersistenceService)
                 .with(CycleLoggingService.class, cycleLoggingService)
-                .with(GoalPlannerService.class, goalPlannerService)
+                .with(GoalFixture.class, goalPlannerService)
                 .with(LlmCircuitBreaker.class, llmCircuitBreaker)
                 .with(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class, rootConvergenceTracker)
                 .with(com.walpro.autobuilder.goal.GoalConsolidationService.class, goalConsolidationService)
@@ -177,7 +177,7 @@ class ControlLoopTerminationTest {
                 .with(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class, behaviourLogger));
         when(publisher.hasJournal()).thenReturn(true);
         when(goalPlannerService.repairCurrentSubGoalIfStale())
-                .thenReturn(new GoalPlannerService.SubGoalRepair("done-goal", "next-goal", "completed"));
+                .thenReturn(new com.walpro.autobuilder.goal.GoalCommands.SubGoalRepair("done-goal", "next-goal", "completed"));
         CycleContextData prepared = CycleContextData.builder().cycleName("cycle-7").build();
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(prepared));
         when(cycleExecutor.runCycle(prepared)).thenReturn(prepared);

@@ -53,7 +53,7 @@ class GoalPlannerServiceClosureClaimTest {
     private static final String CONTRADICTION =
             "POST /books -> 400, but the running application answered 201 to POST /books {}";
 
-    private GoalPlannerService service;
+    private GoalFixture service;
     private final com.walpro.autobuilder.platform.behaviour.BehaviourLogger behaviour =
             org.mockito.Mockito.mock(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class);
 

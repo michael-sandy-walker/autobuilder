@@ -11,7 +11,7 @@ import com.walpro.autobuilder.core.interpretation.InterpretationService;
 import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.goal.AttemptIds;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalProgressApplicationResult;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.model.GoalProgressState;
@@ -45,7 +45,7 @@ import com.walpro.autobuilder.run.DerivedFacts;
 class CycleExecutorTest {
 
     @Mock private ExecutionEngine adaptiveExecutionEngine;
-    @Mock private GoalPlannerService goalPlannerService;
+    @Mock private GoalFixture goalPlannerService;
     @Mock private com.walpro.autobuilder.goal.GoalCommands goalCommands;
     @Mock private com.walpro.autobuilder.goal.GoalProgression goalProgression;
     @Mock private com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
@@ -71,6 +71,13 @@ class CycleExecutorTest {
         org.mockito.Mockito.lenient().when(goalProgression.settleCurrentSubGoal())
                 .thenAnswer(call -> goalPlannerService.getCurrentSubGoal());
         org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
+        // T4-MD step 8: the owners the executor reads, answering as the goal fixture mock is stubbed.
+        org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "goalTree",
+                com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService));
+        org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "workItemIntake",
+                com.walpro.autobuilder.testsupport.Tree.workItems(goalPlannerService));
+        org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "requirementsView",
+                com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService));
     }
 
     private CycleContextData baseContext(String cycleName) {
@@ -95,7 +102,7 @@ class CycleExecutorTest {
 
         { String spec = root.getDescription(); lenient().when(purposeService.specification()).thenReturn(spec); }
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(sub);
-        when(goalPlannerService.ensureAttemptIdsForCurrentScope())
+        when(goalCommands.ensureAttemptIdsForCurrentScope())
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent-0"));
     }
 
@@ -486,7 +493,7 @@ class CycleExecutorTest {
         GoalEntity sub = org.mockito.Mockito.spy(new GoalEntity());
         when(sub.getId()).thenReturn("sub-1");
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(sub);
-        when(goalPlannerService.ensureAttemptIdsForCurrentScope())
+        when(goalCommands.ensureAttemptIdsForCurrentScope())
                 .thenReturn(new AttemptIds("a1", "p1"));
 
         GoalEntity activeRoot = org.mockito.Mockito.spy(new GoalEntity());
@@ -530,7 +537,7 @@ class CycleExecutorTest {
         when(sub.getId()).thenReturn("sub-1");
         // First call: syncContextFromGoals; second: nextGoalEntity in applyCompletion (null = no successor)
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(sub, (GoalEntity) null);
-        when(goalPlannerService.ensureAttemptIdsForCurrentScope())
+        when(goalCommands.ensureAttemptIdsForCurrentScope())
                 .thenReturn(new AttemptIds("a1", "p1"));
 
         GoalEntity completedRoot = org.mockito.Mockito.spy(new GoalEntity());
@@ -759,7 +766,7 @@ class CycleExecutorTest {
         when(goalPlannerService.getRootGoal()).thenReturn(root);
         { String spec = root.getDescription(); lenient().when(purposeService.specification()).thenReturn(spec); }
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(sub1, sub2);
-        when(goalPlannerService.ensureAttemptIdsForCurrentScope())
+        when(goalCommands.ensureAttemptIdsForCurrentScope())
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent-0"));
 
         when(goalPlannerService.allCriteriaDefinedAndBanked("sub-1")).thenReturn(true);
@@ -891,7 +898,7 @@ class CycleExecutorTest {
         when(goalPlannerService.getRootGoal()).thenReturn(root);
         { String spec = root.getDescription(); lenient().when(purposeService.specification()).thenReturn(spec); }
         when(goalPlannerService.getCurrentSubGoal()).thenReturn(null);
-        when(goalPlannerService.ensureAttemptIdsForCurrentScope())
+        when(goalCommands.ensureAttemptIdsForCurrentScope())
                 .thenReturn(new AttemptIds("attempt-1", "attempt-parent-0"));
     }
 
@@ -1150,7 +1157,7 @@ class CycleExecutorTest {
 
         // T1-DY: not rolled back → criteria are persisted to GoalEntity metadata.
         verify(goalCommands).saveCriteriaPassStatus("sub-1", pass);
-        verify(goalPlannerService).saveCriteriaFailStreak("sub-1", fail);
+        verify(goalCommands).saveCriteriaFailStreak("sub-1", fail);
     }
 
     @Test
@@ -1173,7 +1180,7 @@ class CycleExecutorTest {
 
         // T1-DY: rolled back → no criteria persistence (would otherwise pollute T3-BL early-exit).
         verify(goalCommands, never()).saveCriteriaPassStatus(anyString(), any());
-        verify(goalPlannerService, never()).saveCriteriaFailStreak(anyString(), any());
+        verify(goalCommands, never()).saveCriteriaFailStreak(anyString(), any());
     }
 
     @Test

@@ -27,7 +27,7 @@ import com.walpro.autobuilder.settings.GoalPlannerConfigProperties;
 import com.walpro.autobuilder.build.PeerPlacementRelocation;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
 
 /**
@@ -46,7 +46,7 @@ class PlacementMoveInvalidatesCriteriaReplayTest {
 
     private static final String ROOT = "src/main/java/com/example/library/";
 
-    private GoalPlannerService goals;
+    private GoalFixture goals;
 
     @TempDir
     Path tempDir;

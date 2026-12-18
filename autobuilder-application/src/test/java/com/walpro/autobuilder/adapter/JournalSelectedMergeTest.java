@@ -22,7 +22,7 @@ import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.core.service.merge.MergeProcessor;
 import com.walpro.autobuilder.run.merge.MergeResult;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.graph.merge.MergeActionRegistrar;
 import com.walpro.autobuilder.kernel.decision.SubmissionResult;
@@ -224,12 +224,12 @@ class JournalSelectedMergeTest {
         var rollback = new MergeRollbackService();
         var fragmentation = new PackageFragmentationCheck(files);
         var probe = new CompileProbeService(files, rollback, build, mock(CompileFixInjector.class), fragmentation);
-        var goals = mock(GoalPlannerService.class);
+        var goals = mock(GoalFixture.class);
         var errors = mock(BuildErrorClassifierAgent.class);
         when(errors.classify(anyString())).thenAnswer(call -> BuildErrorClassifier.classify(call.getArgument(0)));
         var agent = new MergeAgent(files, collector, processor, new CycleMergeTracker(),
-                mock(MergeActionRegistrar.class), goals, com.walpro.autobuilder.testsupport.Purpose.of(goals), build,
-                new BlockerSubgoalInjector(goals, com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
+                mock(MergeActionRegistrar.class), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Purpose.of(goals), build,
+                new BlockerSubgoalInjector(com.walpro.autobuilder.testsupport.Tree.of(goals), com.walpro.autobuilder.testsupport.Commands.of(goals), com.walpro.autobuilder.testsupport.Progression.of(goals), errors, files, classifier), rollback,
                 probe, errors, fragmentation, classifier);
         ReflectionTestUtils.setField(agent, "kernelMergeObserver", merges);
         ReflectionTestUtils.setField(agent, "kernelPublisher", new KernelArtifactPublisher(kernel, files, classifier, contributors));
@@ -237,5 +237,5 @@ class JournalSelectedMergeTest {
     }
 
     private record Fixture(ProjectKernel kernel, FileVariantCollector collector, MergeAgent agent, MergeProcessor processor,
-                           GoalPlannerService goals, FileService files, MutationId mutation) {}
+                           GoalFixture goals, FileService files, MutationId mutation) {}
 }

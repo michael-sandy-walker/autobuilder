@@ -6,7 +6,7 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.service.FingerprintService;
 import com.walpro.autobuilder.core.service.MutationApplier;
 
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.evaluation.EvaluationGraphFacade;
 import com.walpro.autobuilder.graph.evolution.EvolutionGraphService;
 import org.junit.jupiter.api.Test;
@@ -30,10 +30,10 @@ class EvolutionAgentDiffPathTest {
     @Mock private ProjectDiffResult diffResult;
     @Mock private EvolutionGraphService evolutionGraphService;
     @Mock private EvaluationGraphFacade evaluationGraphFacade;
-    @Mock private GoalPlannerService goalPlannerService;
+    @Mock private GoalFixture goalPlannerService;
 
     private EvolutionAgent newAgent() {
-        return new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph, mutationApplier, fingerprintService, projectDiffService, evolutionGraphService, evaluationGraphFacade, com.walpro.autobuilder.testsupport.PlannerTree.readsOf(goalPlannerService), new com.walpro.autobuilder.client.PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath());
+        return new EvolutionAgent(script.briefing, script.builtIn, script.registrar, script.graph, mutationApplier, fingerprintService, projectDiffService, evolutionGraphService, evaluationGraphFacade, com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), new com.walpro.autobuilder.client.PromptTokenBudget(), com.walpro.autobuilder.testsupport.JournalStandIns.noProviderPath());
     }
 
     @Test

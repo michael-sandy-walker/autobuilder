@@ -86,7 +86,7 @@ public class GoalPlannerServiceClosureTest {
         doNothing().when(goalGraphService).setState(anyString(), any());
         doNothing().when(goalGraphService).markCompleted(anyString());
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
 
         // Build goal tree:
         // root(G) -> parent(P) -> leaves(A,B)
@@ -153,7 +153,7 @@ public class GoalPlannerServiceClosureTest {
         doNothing().when(fileService).writeFile(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
 
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
@@ -180,7 +180,7 @@ public class GoalPlannerServiceClosureTest {
         for (boolean authoredOnly : new boolean[] {false, true}) {
             lenient().doNothing().when(fileService).writeFile(anyString(), anyString());
             lenient().doNothing().when(goalGraphService).setState(anyString(), any());
-            GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+            GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
 
             GoalEntity root = new GoalEntity("G", "root spec", "system", GoalType.GOAL, null);
             root.setStatus(GoalStatus.ACTIVE);
@@ -212,7 +212,7 @@ public class GoalPlannerServiceClosureTest {
         doNothing().when(fileService).writeFile(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
 
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
@@ -234,7 +234,7 @@ public class GoalPlannerServiceClosureTest {
 
     @Test
     void countUnmetCriteria_authoredUnmet_earnNoRetryBudget() throws IOException {
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
 
         GoalEntity g = new GoalEntity("X", "mixed goal", "planner", GoalType.SUBGOAL, "G");
         g.setStatus(GoalStatus.ACTIVE);
@@ -257,7 +257,7 @@ public class GoalPlannerServiceClosureTest {
         // 19's root-blocker ("integer return values handled as strings where required") was
         // minted exactly here, from a transient compile diagnostic. No LLM involved.
         doNothing().when(fileService).writeFile(anyString(), anyString());
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
 
         GoalEntity root = new GoalEntity("G", "root spec", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
@@ -290,7 +290,7 @@ public class GoalPlannerServiceClosureTest {
         doNothing().when(fileService).writeFile(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
 
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
@@ -329,7 +329,7 @@ public class GoalPlannerServiceClosureTest {
         doNothing().when(fileService).writeFile(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         var suite = mock(com.walpro.autobuilder.build.OperatorSuiteMeasure.class);
         service.setSuiteMeasure(suite);
 
@@ -372,7 +372,7 @@ public class GoalPlannerServiceClosureTest {
         doNothing().when(fileService).writeFile(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         var suite = mock(com.walpro.autobuilder.build.OperatorSuiteMeasure.class);
         service.setSuiteMeasure(suite);
 
@@ -405,7 +405,7 @@ public class GoalPlannerServiceClosureTest {
         doNothing().when(fileService).writeFile(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
 
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
@@ -436,7 +436,7 @@ public class GoalPlannerServiceClosureTest {
         doNothing().when(fileService).writeFile(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
 
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
@@ -468,7 +468,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
         service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .cycleName("structure-query-test")
@@ -516,7 +516,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
         service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .cycleName("structure-query-test")
@@ -569,7 +569,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
 
         GoalEntity root = new GoalEntity("G", "Library service. POST /books creates a book.", "system", GoalType.GOAL, null);
@@ -604,7 +604,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
 
         GoalEntity root = new GoalEntity("G", "Library service. POST /books creates a book.", "system", GoalType.GOAL, null);
@@ -631,7 +631,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
 
         GoalEntity root = new GoalEntity("G", "A reusable date-formatting library. No HTTP surface.", "system", GoalType.GOAL, null);
@@ -655,7 +655,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
 
         GoalEntity root = new GoalEntity("G", "Library service. POST /books creates a book.", "system", GoalType.GOAL, null);
@@ -694,7 +694,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
         service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .cycleName("entry-point-test")
@@ -743,7 +743,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
         service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .cycleName("no-endpoints-test")
@@ -774,7 +774,7 @@ public class GoalPlannerServiceClosureTest {
         doNothing().when(fileService).writeFile(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         Commands.of(service).setSpecTraceability(new SpecTraceability(
                 new com.walpro.autobuilder.structure.EndpointSurfaceQuery()));
 
@@ -791,7 +791,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
         // T4-MD D2: decided where the goal is defined (nested, so the old position rule said extra), not at closure.
         Commands.of(service).addSubGoal("L", "Implement POST /loans", false, "D", "planner", null);
-        assertThat(GoalPlannerService.isExtraOrigin(service.goalEntity("L"))).isFalse();
+        assertThat(com.walpro.autobuilder.goal.GoalTree.isExtraOrigin(service.goalEntity("L"))).isFalse();
         Progression.of(service).markGoalGivenUp("L");
         done.setStatus(GoalStatus.COMPLETED); // its own work done; the nested goal failed
 
@@ -807,7 +807,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
         Map<String, GoalEntity> goalMap = new LinkedHashMap<>();
@@ -817,16 +817,16 @@ public class GoalPlannerServiceClosureTest {
 
         // Top-level planner subgoal → REQUIRED
         Commands.of(service).addSubGoal("top", "Implement the Book resource", false, "G", "planner", null);
-        assertThat(GoalPlannerService.isExtraOrigin(service.goalEntity("top"))).isFalse();
+        assertThat(com.walpro.autobuilder.goal.GoalTree.isExtraOrigin(service.goalEntity("top"))).isFalse();
 
         // Nested under a subgoal, no criteria yet → REQUIRED
         Commands.of(service).addSubGoal("nested", "Implement the loan resource", false, "top", "planner", null);
-        assertThat(GoalPlannerService.isExtraOrigin(service.goalEntity("nested"))).isFalse();
+        assertThat(com.walpro.autobuilder.goal.GoalTree.isExtraOrigin(service.goalEntity("nested"))).isFalse();
 
         // Test work the specification never asks for → EXTRA, also at the top level
         Commands.of(service).setSpecTraceability(new SpecTraceability(new com.walpro.autobuilder.structure.EndpointSurfaceQuery()));
         Commands.of(service).addSubGoal("tests", "Add a unit test for the controller", false, "G", "planner", null);
-        assertThat(GoalPlannerService.isExtraOrigin(service.goalEntity("tests"))).isTrue();
+        assertThat(com.walpro.autobuilder.goal.GoalTree.isExtraOrigin(service.goalEntity("tests"))).isTrue();
 
     }
 
@@ -840,7 +840,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
         when(goalPlannerConfig.getAdmissionCap()).thenReturn(2);
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         GoalEntity root = new GoalEntity("G", "root", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
 
@@ -885,7 +885,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.build.PackageGate packageGate =
                 mock(com.walpro.autobuilder.build.PackageGate.class);
         when(packageGate.observePackageable(any()))
@@ -948,7 +948,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.build.BootGate bootGate =
                 mock(com.walpro.autobuilder.build.BootGate.class);
         // T4-CU: closure calls the three-arg form, handing the gate the tree's SPEC-bound criteria
@@ -999,7 +999,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.build.PackageGate packageGate =
                 mock(com.walpro.autobuilder.build.PackageGate.class);
         when(packageGate.observePackageable(any()))
@@ -1037,7 +1037,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.build.PackageGate packageGate =
                 mock(com.walpro.autobuilder.build.PackageGate.class);
         when(packageGate.observePackageable(any()))
@@ -1087,7 +1087,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.build.TestRunGate testRunGate =
                 mock(com.walpro.autobuilder.build.TestRunGate.class);
         when(testRunGate.runOnTree(any(), anyBoolean()))
@@ -1126,7 +1126,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.build.TestRunGate testRunGate =
                 mock(com.walpro.autobuilder.build.TestRunGate.class);
         when(testRunGate.runOnTree(any(), anyBoolean()))
@@ -1165,7 +1165,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier =
                 mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
         when(verifier.verifyCompletion(any(), any(), any()))
@@ -1215,7 +1215,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier =
                 mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
         String outside = "the tally measured by tally_tool.py is 18% (asks for tally_tool.py, which this tree does not have)";
@@ -1239,7 +1239,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
 
         ObjectiveMetClosure objective = new ObjectiveMetClosure(new com.walpro.autobuilder.run.Recurrence(0));
-        ReflectionTestUtils.setField(service, "objectiveMetClosure", objective);
+        service.setObjectiveMetClosure(objective);
         Progression.of(service).autoCompleteRootIfSatisfied();
         assertThat(service.getGoalById("G").getStatus()).as("no test run of the tree: defer").isEqualTo(GoalStatus.ACTIVE);
 
@@ -1265,7 +1265,7 @@ public class GoalPlannerServiceClosureTest {
                 "src/main/java/org/warp/Coil.java", "package org.warp; public record Coil(int turns) {}",
                 "src/main/java/org/warp/Winder.java", "package org.warp; public class Winder { public int wind() { return 1; } }"));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier =
                 mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
         when(verifier.verifyCompletion(any(), any(), any())).thenReturn(
@@ -1306,7 +1306,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         Commands.of(service).setSpecTraceability(new SpecTraceability(
                 new com.walpro.autobuilder.structure.EndpointSurfaceQuery()));
         com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier =
@@ -1350,7 +1350,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         Commands.of(service).setSpecTraceability(new SpecTraceability(
                 new com.walpro.autobuilder.structure.EndpointSurfaceQuery()));
         com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier =
@@ -1397,7 +1397,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         service.setEndpointSurfaceQuery(new com.walpro.autobuilder.structure.EndpointSurfaceQuery());
         service.setCurrentCycleContext(com.walpro.autobuilder.run.CycleContextData.builder()
                 .cycleName("structure-query-test")
@@ -1437,7 +1437,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).save(any(GoalEntity.class));
 
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService verifier =
                 mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
         service.setCriteriaVerificationService(verifier);
@@ -1483,7 +1483,7 @@ public class GoalPlannerServiceClosureTest {
         // a test that drives the T4-BP-3 closure block end to end, which is why the residual is
         // named here rather than left for someone to assume this test covers it.
         doNothing().when(fileService).writeFile(anyString(), anyString());
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
 
         GoalEntity root = new GoalEntity("G", "root spec", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
@@ -1520,7 +1520,7 @@ public class GoalPlannerServiceClosureTest {
     @Test
     void aCriteriaGateItemIsNotFulfilledWhileItsVerifierStillDoesNotConfirmIt() throws IOException {
         lenient().doNothing().when(fileService).writeFile(anyString(), anyString());
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         GoalEntity root = new GoalEntity("G", "root spec", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
         GoalEntity item = new GoalEntity("C", "[BUILD_FIX] Implement the unconfirmed acceptance criteria", "planner",
@@ -1563,7 +1563,7 @@ public class GoalPlannerServiceClosureTest {
     void aCriteriaGateItemRefusedAgainOnAnUnchangedTree_getsASecondReading_thenStallsOrIsFulfilled() throws IOException {
         for (boolean secondConfirms : new boolean[] {false, true}) {
             lenient().doNothing().when(fileService).writeFile(anyString(), anyString());
-            GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+            GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
             GoalEntity root = new GoalEntity("G", "root spec", "system", GoalType.GOAL, null);
             root.setStatus(GoalStatus.ACTIVE);
             GoalEntity item = new GoalEntity("C", "[BUILD_FIX] Implement the unconfirmed acceptance criteria", "planner",
@@ -1593,7 +1593,7 @@ public class GoalPlannerServiceClosureTest {
             when(gate.treeTests()).thenReturn(com.walpro.autobuilder.build.TestRunGate.TreeTests.RAN);
             when(gate.treeFailing()).thenReturn(java.util.Optional.of(java.util.Set.of()));
             objective.setTestRunGate(gate);
-            ReflectionTestUtils.setField(service, "objectiveMetClosure", objective);
+            service.setObjectiveMetClosure(objective);
 
             Progression.of(service).applyGoalProgress("C", com.walpro.autobuilder.model.GoalProgressState.FULFILLED, "score-based closure");
             assertThat(service.getGoalById("C").getStatus()).as("first refusal").isEqualTo(GoalStatus.ACTIVE);
@@ -1618,7 +1618,7 @@ public class GoalPlannerServiceClosureTest {
     @Test
     void coverageReview_doesNotReopenAnItemLetGoWithTheObjectiveMet() throws IOException {
         lenient().doNothing().when(fileService).writeFile(anyString(), anyString());
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         GoalEntity root = new GoalEntity("G", "root spec", "system", GoalType.GOAL, null);
         root.setStatus(GoalStatus.ACTIVE);
         String gap = "[BUILD_FIX] Implement the unconfirmed acceptance criteria against the current code -- 1 criterion: Nib is blue";
@@ -1647,7 +1647,7 @@ public class GoalPlannerServiceClosureTest {
         when(fileService.readFile(SeedObligationsFile.PATH)).thenReturn(SeedObligationsFile.render(seed, java.util.List.of(
                 "WidgetQuery answers every route with its widget count",
                 "rule: Change only WidgetQuery under src/main/java")));
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         var verifier = mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
         when(verifier.verifyCompletion(any(), any(), any())).thenReturn(
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
@@ -1683,7 +1683,7 @@ public class GoalPlannerServiceClosureTest {
         lenient().doNothing().when(fileService).writeFile(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
         lenient().doNothing().when(goalGraphService).markCompleted(anyString());
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         var verifier = mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
         when(verifier.verifyCompletion(any(), any(), any())).thenReturn(
                 com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.CompletionVerification.allClear());
@@ -1703,7 +1703,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.testsupport.PlannerTree.root(service, "G");
         ObjectiveMetClosure objective = new ObjectiveMetClosure(new com.walpro.autobuilder.run.Recurrence(0));
         objective.stalledOnUnchangedTree(java.util.List.of("Every widget route is covered by a test"));
-        ReflectionTestUtils.setField(service, "objectiveMetClosure", objective);
+        service.setObjectiveMetClosure(objective);
 
         Progression.of(service).autoCompleteRootIfSatisfied();
 
@@ -1712,7 +1712,7 @@ public class GoalPlannerServiceClosureTest {
                 "Every widget route is covered by a test");
     }
 
-    private GoalPlannerService inputSaysToUseKnot(String coil) throws IOException {
+    private GoalFixture inputSaysToUseKnot(String coil) throws IOException {
         lenient().doNothing().when(fileService).writeFile(anyString(), anyString());
         lenient().doNothing().when(goalGraphService).setState(anyString(), any());
         lenient().doNothing().when(goalGraphService).setParent(anyString(), anyString());
@@ -1720,7 +1720,7 @@ public class GoalPlannerServiceClosureTest {
         String seed = "Answer the failure.\n\nOBJECTIVE: the failure is answered, and the whole suite passes.\n";
         com.walpro.autobuilder.build.TestRunGate passing = mock(com.walpro.autobuilder.build.TestRunGate.class);
         lenient().when(passing.isLive()).thenReturn(true);
-        GoalPlannerService service = derivedClosureService(seed, passing, mock(DerivedTests.class));
+        GoalFixture service = derivedClosureService(seed, passing, mock(DerivedTests.class));
         com.walpro.autobuilder.testsupport.Purpose.of(service).requirements();
         String knot = "lib/src/main/java/org/knot/Knot.java";
         String dir = "meta/inputs/" + com.walpro.autobuilder.testsupport.Commands.of(service).addInput("Use knots.", "operator").id();
@@ -1735,7 +1735,7 @@ public class GoalPlannerServiceClosureTest {
     /** field122 closed on a reading over a project that wrote its own version of what the intent said to use. */
     @Test
     void autoCompleteRoot_whatAnIntentSaysToUseUnusedRefusesClosureAndBecomesWork() throws IOException {
-        GoalPlannerService service = inputSaysToUseKnot("package org.warp;\nimport org.knot.Knot;\nclass Coil { }\n");
+        GoalFixture service = inputSaysToUseKnot("package org.warp;\nimport org.knot.Knot;\nclass Coil { }\n");
 
         Progression.of(service).autoCompleteRootIfSatisfied();
 
@@ -1759,7 +1759,7 @@ public class GoalPlannerServiceClosureTest {
      */
     @Test
     void theIntentChecksWorkItem_isCompletedOnlyWhenTheIntentCheckPasses() throws IOException {
-        GoalPlannerService service = inputSaysToUseKnot("package org.warp;\nimport org.knot.Knot;\nclass Coil { }\n");
+        GoalFixture service = inputSaysToUseKnot("package org.warp;\nimport org.knot.Knot;\nclass Coil { }\n");
         Progression.of(service).autoCompleteRootIfSatisfied();
         GoalEntity item = service.allGoalEntities().stream()
                 .filter(g -> g.getDescription().contains("Use what the input brought")).findFirst().orElseThrow();
@@ -1779,7 +1779,7 @@ public class GoalPlannerServiceClosureTest {
 
     @Test
     void autoCompleteRoot_whatAnIntentSaysToUseUsedDoesNotStandInTheWay() throws IOException {
-        GoalPlannerService service = inputSaysToUseKnot("package org.warp;\nimport org.knot.Knot;\nclass Coil { Knot k; }\n");
+        GoalFixture service = inputSaysToUseKnot("package org.warp;\nimport org.knot.Knot;\nclass Coil { Knot k; }\n");
 
         Progression.of(service).autoCompleteRootIfSatisfied();
 
@@ -1808,7 +1808,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.build.TestRunGate passing = mock(com.walpro.autobuilder.build.TestRunGate.class);
         when(passing.isLive()).thenReturn(true);
 
-        GoalPlannerService service = derivedClosureService(seed, passing, derived);
+        GoalFixture service = derivedClosureService(seed, passing, derived);
         com.walpro.autobuilder.testsupport.Commands.of(service).addInput(input, "operator");
         Progression.of(service).autoCompleteRootIfSatisfied();
 
@@ -1839,7 +1839,7 @@ public class GoalPlannerServiceClosureTest {
         // Another gate still refuses (the suite fails): the loop works on, and nothing asks the run to halt.
         com.walpro.autobuilder.build.TestRunGate failing = mock(com.walpro.autobuilder.build.TestRunGate.class);
         when(failing.runOnTree(any(), anyBoolean())).thenReturn(java.util.Optional.of("test suite failing (Tests run: 3, Failures: 1)"));
-        GoalPlannerService working = derivedClosureService(seed, failing, derived);
+        GoalFixture working = derivedClosureService(seed, failing, derived);
         Progression.of(working).autoCompleteRootIfSatisfied();
         assertThat(working.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(com.walpro.autobuilder.testsupport.Progression.of(working).unanswerableAtClosure()).isEmpty();
@@ -1848,7 +1848,7 @@ public class GoalPlannerServiceClosureTest {
         // still change, so the first refusal raises work naming the line, and the run goes on.
         com.walpro.autobuilder.build.TestRunGate passing = mock(com.walpro.autobuilder.build.TestRunGate.class);
         when(passing.isLive()).thenReturn(true);
-        GoalPlannerService done = derivedClosureService(seed, passing, derived);
+        GoalFixture done = derivedClosureService(seed, passing, derived);
         Progression.of(done).autoCompleteRootIfSatisfied();
         assertThat(done.getGoalById("G").getStatus()).isEqualTo(GoalStatus.ACTIVE);
         assertThat(com.walpro.autobuilder.testsupport.Progression.of(done).unanswerableAtClosure()).as("the work has not had its go: nothing halts").isEmpty();
@@ -1904,7 +1904,7 @@ public class GoalPlannerServiceClosureTest {
         com.walpro.autobuilder.build.TestRunGate passing = mock(com.walpro.autobuilder.build.TestRunGate.class);
         when(passing.isLive()).thenReturn(true);
 
-        GoalPlannerService service = derivedClosureService(seed, passing, derived);
+        GoalFixture service = derivedClosureService(seed, passing, derived);
         Progression.of(service).autoCompleteRootIfSatisfied();
 
         assertThat(com.walpro.autobuilder.testsupport.Progression.of(service).unanswerableAtClosure()).isEmpty();
@@ -1912,19 +1912,19 @@ public class GoalPlannerServiceClosureTest {
         assertThat(service.getGoalById("G").getStatus()).isEqualTo(GoalStatus.COMPLETED);
     }
 
-    private static java.util.Optional<GoalEntity> derivedWorkItem(GoalPlannerService service) {
+    private static java.util.Optional<GoalEntity> derivedWorkItem(GoalFixture service) {
         return subgoalsStartingWith(service, ClosureEvaluator.DERIVED_WORK_ITEM).stream().findFirst();
     }
 
     @SuppressWarnings("unchecked")
-    private static List<GoalEntity> subgoalsStartingWith(GoalPlannerService service, String prefix) {
+    private static List<GoalEntity> subgoalsStartingWith(GoalFixture service, String prefix) {
         Map<String, GoalEntity> goals = com.walpro.autobuilder.testsupport.PlannerTree.goals(service);
         return goals.values().stream().filter(g -> g.getDescription() != null && g.getDescription().startsWith(prefix)).toList();
     }
 
-    private GoalPlannerService derivedClosureService(String seed, com.walpro.autobuilder.build.TestRunGate gate,
+    private GoalFixture derivedClosureService(String seed, com.walpro.autobuilder.build.TestRunGate gate,
                                                      DerivedTests derived) {
-        GoalPlannerService service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
+        GoalFixture service = PlannerJournals.planner(fileService, goalGraphService, goalPlannerConfig);
         service.setTestRunGate(gate);
         Commands.of(service).setDerivedTests(derived);
         GoalEntity root = new GoalEntity("G", seed, "system", GoalType.GOAL, null);

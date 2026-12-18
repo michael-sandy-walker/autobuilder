@@ -15,7 +15,7 @@ import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.PlanningCapability;
 import com.walpro.autobuilder.goal.AbandonedGoalQueryService;
 import com.walpro.autobuilder.goal.GoalKindClassifier;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.goal.GoalSimilarityService;
 import com.walpro.autobuilder.goal.SubgoalAdoption;
 import com.walpro.autobuilder.build.SymbolGroundingService;
@@ -114,7 +114,7 @@ class ScriptedPlannerRunsARecordedCycleTest {
         Path dir = Files.createTempDirectory(tempDir, "run");
         FileService files = mock(FileService.class);
         lenient().when(files.resolveSecurePath("meta/GoalStack.json")).thenReturn(dir.resolve("GoalStack.json"));
-        GoalPlannerService planner = PlannerJournals.planner(files, mock(GoalGraphService.class),
+        GoalFixture planner = PlannerJournals.planner(files, mock(GoalGraphService.class),
                 mock(GoalPlannerConfigProperties.class));
         planner.setCurrentCycleContext(CycleContextData.builder().build());
         com.walpro.autobuilder.testsupport.TreeSync.of(planner).load();
@@ -127,8 +127,8 @@ class ScriptedPlannerRunsARecordedCycleTest {
         lenient().when(abandoned.findRelatedAbandonedGoals(anyString())).thenReturn(List.of());
         PlannerHost host = new PlannerHost(mock(PlannerGraphFacade.class), mock(PlannerActionRegistrar.class), capability,
                 grounding, mock(SystemCapabilityManifest.class));
-        PlannerAgent agent = new PlannerAgent(host, planner, com.walpro.autobuilder.testsupport.Purpose.of(planner), com.walpro.autobuilder.testsupport.Commands.of(planner), com.walpro.autobuilder.testsupport.Progression.of(planner),
-                new SubgoalAdoption(planner, com.walpro.autobuilder.testsupport.Commands.of(planner), mock(GoalSimilarityService.class), mock(GoalKindClassifier.class)),
+        PlannerAgent agent = new PlannerAgent(host, com.walpro.autobuilder.testsupport.Tree.of(planner), com.walpro.autobuilder.testsupport.Purpose.of(planner), com.walpro.autobuilder.testsupport.Commands.of(planner), com.walpro.autobuilder.testsupport.Progression.of(planner),
+                new SubgoalAdoption(com.walpro.autobuilder.testsupport.Tree.of(planner), com.walpro.autobuilder.testsupport.Commands.of(planner), mock(GoalSimilarityService.class), mock(GoalKindClassifier.class)),
                 grounding, abandoned);
 
         agent.execute(CycleContextData.builder().cycleName("cycle-1").currentGoalId("root")

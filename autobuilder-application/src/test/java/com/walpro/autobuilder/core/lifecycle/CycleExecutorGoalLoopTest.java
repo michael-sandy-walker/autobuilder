@@ -17,7 +17,7 @@ import com.walpro.autobuilder.core.interpretation.InterpretationService;
 import com.walpro.autobuilder.build.MutationSnapshotService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.AttemptIds;
-import com.walpro.autobuilder.goal.GoalPlannerService;
+import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalStatus;
 import com.walpro.autobuilder.goal.PlanningCallback;
 import com.walpro.autobuilder.graph.goal.GoalGraphService;
@@ -40,7 +40,7 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.CycleEndedEvent;
 /**
  * Goal-loop regression test:
- * When the current leaf is fulfilled and the branch is exhausted, the GoalPlannerService callback may inject new leaves.
+ * When the current leaf is fulfilled and the branch is exhausted, the GoalFixture callback may inject new leaves.
  * CycleExecutor should end the cycle pointing at the newly injected leaf (not "stuck" at null / old scope).
  */
 @ExtendWith(MockitoExtension.class)
@@ -62,7 +62,7 @@ class CycleExecutorGoalLoopTest {
     private GoalGraphService goalGraphService;
     private GoalPlannerConfigProperties goalPlannerConfig;
 
-    private GoalPlannerService goalPlannerService; // real (or spy)
+    private GoalFixture goalPlannerService; // real (or spy)
     private CycleExecutor cycleExecutor;
 
     @BeforeEach
@@ -91,17 +91,18 @@ class CycleExecutorGoalLoopTest {
         goalPlannerService.setCurrentCycleContext(CycleContextData.builder().build());
         com.walpro.autobuilder.testsupport.TreeSync.of(goalPlannerService).load();
 
+        var commandsSpy = com.walpro.autobuilder.testsupport.Commands.spied(goalPlannerService);
         doReturn(new AttemptIds("attempt-1", "attempt-parent-0"))
-                .when(goalPlannerService).ensureAttemptIdsForCurrentScope();
+                .when(commandsSpy).ensureAttemptIdsForCurrentScope();
 
         doAnswer(inv -> new AttemptIds("attempt-x", "attempt-y"))
-                .when(com.walpro.autobuilder.testsupport.Commands.spied(goalPlannerService)).ensureAttemptIdsFor(anyString());
+                .when(commandsSpy).ensureAttemptIdsFor(anyString());
 
         MutationSnapshotService mutationSnapshotService = mock(MutationSnapshotService.class);
 
         cycleExecutor = new CycleExecutor(
                 adaptiveExecutionEngine,
-                goalPlannerService, com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService),
+                com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.workItems(goalPlannerService), com.walpro.autobuilder.testsupport.Tree.requirements(goalPlannerService), com.walpro.autobuilder.testsupport.Purpose.of(goalPlannerService), com.walpro.autobuilder.testsupport.Commands.of(goalPlannerService), com.walpro.autobuilder.testsupport.Progression.of(goalPlannerService),
                 subGoalFulfillmentHeuristic,
                 interpretationService,
                 cycleScoreRecorder,

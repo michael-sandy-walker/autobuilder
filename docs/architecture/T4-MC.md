@@ -35,11 +35,48 @@ to T4-ML. `AutobuilderService` is deleted; no facade replaces it.
    the operator requests that edit them with step 5 -- see "What step 5 takes over from step 2" below.
 3. `ProjectLifecycle`: start, continue, reset, bootstrap, journal open. Done 2026-12-21; what it leaves for step 5 is
    in the section below.
-4. `RecoveryCoordinator`: rewind and preservation.
+4. `RecoveryCoordinator`: rewind and preservation. Carried out with step 5, after 5a (the user's word, 2026-12-21:
+   done alone it would only return what it restored for the service to apply, since the state it writes moves in 5b).
+   It keeps the name "step 4" in comments, commits and the ticket.
 5. Split `runAutobuilderCycleLocked`: sequencing into `CycleCoordinator`, each stop decision into `StopPolicy`
-   (with T4-MF), goal decisions into T4-MD's `ClosureEvaluator` (with T4-MD step 3).
+   (with T4-MF), goal decisions into T4-MD's `ClosureEvaluator` (with T4-MD step 3). Order: 5a, step 4, 5b, 5c --
+   see "Step 5 plan" below.
 6. `AttemptRunner`: built-in roles run as journaled attempts.
 7. Delete `AutobuilderService`.
+
+## Step 5 plan (2026-12-21)
+
+`runAutobuilderCycleLocked` (lines 727-1347 at `62ae921c`) does six things in order; a cycle's result is judged at the
+start of the NEXT tick (C), not at the end of its own:
+
+| Part | Lines | What it does | Goes to |
+|---|---|---|---|
+| A. Entry guards | ~20 | held / awaiting a goal / pending import, finish an interrupted restore, the T1-GO halt, the queued operator rewind | `RunCoordinator` (guards), `RecoveryCoordinator` (restores) |
+| B. Breaker resume | ~15 | lift the LLM breaker's pause once its cooldown ends (T1-FL) | `StopPolicy` |
+| C. The previous cycle's result | ~360 | the halt branch (rewind before halting, preserve, end report); GOAL_FULFILLED; the exhaustion ladder (retry budget, divide, give up, postpone, parent, runaway); stagnation breaker and runaway; verify-before-pause; packaging check | `StopPolicy` decides, `RecoveryCoordinator` rewinds, the goal package applies |
+| D. Pre-cycle switches | ~20 | clear the halt flags, breaker open, scheduler off | `RunCoordinator` / `StopPolicy` |
+| E. The cycle | ~15 | boundary, prepare the context, execute | `CycleCoordinator` |
+| F. After the cycle | ~190 | #NoDiff promotion; deadlock (T1-EB), planner truncation (T1-EI), T6-U and T4-EU halts; convergence brake; grinding rewind; consolidation; plateau; persist, checkpoint, log; mid-run preserve | `StopPolicy` (halts), `RecoveryCoordinator` (rewind, preserve), `CycleCoordinator` (the rest) |
+
+Sub-steps, each its own commit with suite and field run:
+
+- **5a, `StopPolicy`.** Every stop decision becomes a function of its recorded trigger state (deadlock, planner
+  truncation, the exhaustion ladder, stagnation, breaker suspension, convergence, T6-U, T4-EU, whether to rewind
+  instead of halting); its counters move with it as its own checkpointed state, and points that carry them under
+  "runBrakes" are still read. It is a part of the adaptive strategy, as T4-MF's design says ("the strategy owns its
+  decisions about continuing"; accepted 2026-12-15); T4-MF step 2 wires it into the strategy proper. Acceptance: one
+  test per decision, fed its recorded state.
+- **Step 4, `RecoveryCoordinator`.** Restores (operator, queued, interrupted, the one `StopPolicy` asks for), the
+  tracker resync after a rewind, the mid-run preserve counter.
+- **5b, run state to `RunCoordinator`.** The carried context, the halt flags, the operator requests and their readers
+  (halt reason, paused, context); the appliers steps 3 and 4 leave in the service; the controllers call it.
+- **5c, `CycleCoordinator`.** The sequencing (E and what remains of F), the context passed in and returned, merged with
+  today's `CycleExecutor`; `RunCoordinator` depends on it directly (the lazy lookup and the test reflection go); the
+  "only `RunCoordinator` starts a cycle" rule moves onto it.
+
+After 5c, `AutobuilderService` keeps the input and conflict commands, the coverage review and bootstrap/reset
+(T4-ML's); steps 6 and 7 remain. Field runs on firestarter meet T1-IF and T2-FX (2026-12-21_14-21-49 ended on the
+deadline over them); read each step's runs against them.
 
 ## What step 5 takes over from step 2
 
@@ -177,3 +214,5 @@ reset on disk and opening and recovering the journal. `held`, `awaitingGoal` and
 - 2026-12-21: step 2's first half done at `53c91663` (`RunCoordinator`); what it leaves for step 5 listed above.
 - 2026-12-21: step 3 done at `05193ed1` (`ProjectLifecycle`); its appliers in the service and the changed order of
   Continue's take-over listed above.
+- 2026-12-21: step 4 folded into step 5 at the user's word ("fold it into step 5 and do that instead"); step 5 planned
+  (5a `StopPolicy`, step 4, 5b run state, 5c `CycleCoordinator`).

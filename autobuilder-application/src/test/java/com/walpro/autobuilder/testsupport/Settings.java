@@ -77,6 +77,7 @@ public final class Settings {
             // the parts the builder wired over the service read the same settings
             set(RunCoordinator.class, Run.of(service), replaced);
             set(com.walpro.autobuilder.core.engine.StopPolicy.class, Run.stopPolicyOf(service), replaced);
+            set(com.walpro.autobuilder.core.service.RecoveryCoordinator.class, Run.recoveryOf(service), replaced);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }

@@ -1,8 +1,8 @@
 package com.walpro.autobuilder.core.service;
 
-import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
 import com.walpro.autobuilder.testsupport.Settings;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
 
@@ -14,19 +14,23 @@ import org.junit.jupiter.api.Test;
  * a real build probe per candidate and getting the gate wrong is either a build on every cycle
  * or no preserve at all.
  */
-class AutobuilderServiceMidRunPreserveTest {
+class RecoveryCoordinatorMidRunPreserveTest {
 
-    private AutobuilderService serviceWithInterval(int interval) {
+    private RecoveryCoordinator serviceWithInterval(int interval) {
         // No collaborator: this arithmetic touches none.
-        return AutobuilderServiceBuilder.service()
-                .with(RunSettings.class,
-                        Settings.of(v -> v.preserveIntervalCycles = interval))
-                .build();
+        return new RecoveryCoordinator(Settings.of(v -> v.preserveIntervalCycles = interval),
+                mock(com.walpro.autobuilder.core.checkpoint.RewindService.class),
+                mock(com.walpro.autobuilder.core.checkpoint.RewindPolicy.class),
+                mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class),
+                mock(com.walpro.autobuilder.core.engine.StopPolicy.class),
+                mock(ProjectLifecycle.class),
+                mock(com.walpro.autobuilder.core.persistence.PreservedArtifactService.class),
+                mock(com.walpro.autobuilder.build.OperatorSuiteMeasure.class));
     }
 
     @Test
     void firesOnlyOnTheNthMergedCycle() {
-        AutobuilderService s = serviceWithInterval(3);
+        RecoveryCoordinator s = serviceWithInterval(3);
         assertThat(s.dueForMidRunPreserve(true)).isFalse();
         assertThat(s.dueForMidRunPreserve(true)).isFalse();
         assertThat(s.dueForMidRunPreserve(true)).isTrue();
@@ -34,7 +38,7 @@ class AutobuilderServiceMidRunPreserveTest {
 
     @Test
     void theIntervalIsBetweenPreservesNotSinceTheRunStarted() {
-        AutobuilderService s = serviceWithInterval(2);
+        RecoveryCoordinator s = serviceWithInterval(2);
         assertThat(s.dueForMidRunPreserve(true)).isFalse();
         assertThat(s.dueForMidRunPreserve(true)).isTrue();
         // Counter reset: the next fire is two merges later, not immediately.
@@ -46,7 +50,7 @@ class AutobuilderServiceMidRunPreserveTest {
     void unmergedCyclesNeitherFireNorAdvanceTheCounter() {
         // An unmerged cycle produced no new state; spending a build probe on it buys nothing,
         // and letting it advance the counter would preserve a state already preserved.
-        AutobuilderService s = serviceWithInterval(2);
+        RecoveryCoordinator s = serviceWithInterval(2);
         assertThat(s.dueForMidRunPreserve(false)).isFalse();
         assertThat(s.dueForMidRunPreserve(false)).isFalse();
         assertThat(s.dueForMidRunPreserve(false)).isFalse();
@@ -56,7 +60,7 @@ class AutobuilderServiceMidRunPreserveTest {
 
     @Test
     void zeroRestoresTheTerminalOnlyBehaviourThatShippedBeforeThis() {
-        AutobuilderService s = serviceWithInterval(0);
+        RecoveryCoordinator s = serviceWithInterval(0);
         for (int i = 0; i < 50; i++) {
             assertThat(s.dueForMidRunPreserve(true)).isFalse();
         }
@@ -64,13 +68,13 @@ class AutobuilderServiceMidRunPreserveTest {
 
     @Test
     void aNegativeIntervalIsTreatedAsDisabledRatherThanFiringEveryCycle() {
-        AutobuilderService s = serviceWithInterval(-1);
+        RecoveryCoordinator s = serviceWithInterval(-1);
         assertThat(s.dueForMidRunPreserve(true)).isFalse();
     }
 
     @Test
     void anIntervalOfOnePreservesOnEveryMergedCycle() {
-        AutobuilderService s = serviceWithInterval(1);
+        RecoveryCoordinator s = serviceWithInterval(1);
         assertThat(s.dueForMidRunPreserve(true)).isTrue();
         assertThat(s.dueForMidRunPreserve(true)).isTrue();
     }

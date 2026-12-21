@@ -38,6 +38,11 @@ public final class Run {
         return (com.walpro.autobuilder.core.engine.StopPolicy) field(AutobuilderService.class, service, "stopPolicy");
     }
 
+    /** T4-MC step 4: the recovery coordinator the builder wired to the service. */
+    public static com.walpro.autobuilder.core.service.RecoveryCoordinator recoveryOf(AutobuilderService service) {
+        return (com.walpro.autobuilder.core.service.RecoveryCoordinator) field(AutobuilderService.class, service, "recovery");
+    }
+
     /** The run lock, for a test that plays a cycle holding it. */
     public static ReentrantLock lockOf(AutobuilderService service) {
         return (ReentrantLock) field(RunCoordinator.class, of(service), "lock");

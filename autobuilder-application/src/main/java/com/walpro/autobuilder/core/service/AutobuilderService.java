@@ -60,8 +60,8 @@ public class AutobuilderService implements CheckpointableState {
     /** T4-MC step 5a: whether the run goes on after a cycle; this service applies what it decides. */
     private final StopPolicy stopPolicy;
 
-    /** Merged cycles since the last mid-run preserve. */
-    private int cyclesSincePreserve;
+    /** T4-MC step 4: rewinds, restores and the preserve while the run goes on; this service applies what they settle. */
+    private final RecoveryCoordinator recovery;
     private final CyclePersistenceService cyclePersistenceService;
     private final CycleLoggingService cycleLoggingService;
     private final com.walpro.autobuilder.goal.GoalTree goalTree;
@@ -82,9 +82,6 @@ public class AutobuilderService implements CheckpointableState {
      * T4-CA: preserves the best verified snapshot at the pause transition.
      */
     private final com.walpro.autobuilder.core.persistence.PreservedArtifactService preservedArtifactService;
-
-    /** T6-T: the operator's suite on the merged tree -- a merge that improves on the preserved copy preserves now. */
-    private final com.walpro.autobuilder.build.OperatorSuiteMeasure suiteMeasure;
 
     /**
      * T2-EQ: asks whether the artifact can be packaged before the run halts.
@@ -220,19 +217,6 @@ public class AutobuilderService implements CheckpointableState {
      */
     private final com.walpro.autobuilder.core.checkpoint.CheckpointService checkpointService;
 
-    /**
-     * T4-DQ slice 3: consulted when the convergence brake decides the run is grinding, so it backs
-     * out to its last point that landed work instead of dying there.
-     */
-    private final com.walpro.autobuilder.core.checkpoint.RewindPolicy rewindPolicy;
-
-    /**
-     * T4-DQ: the operator's rewind goes through this service rather than straight to the
-     * {@link com.walpro.autobuilder.core.checkpoint.RewindService}, because the restore alone is
-     * not the whole rewind — see {@link #settleAfterRewind}.
-     */
-    private final com.walpro.autobuilder.core.checkpoint.RewindService rewindService;
-
     /** T4-BP step 1: criteria verification on the #NoDiff route. */
     private final com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService criteriaVerificationService;
 
@@ -251,8 +235,8 @@ public class AutobuilderService implements CheckpointableState {
      * ({@code mutations/<cycleId>/meta.json}), which the checkpoint references rather than copies.
      * The interval and the limits are configuration ({@link RunSettings}).
      */
-    // T4-MC step 5: this snapshot has three owners to come -- the stop counters StopPolicy's, cyclesSincePreserve
-    // RecoveryCoordinator's, the halt flags RunCoordinator's; points written before the split keep them under
+    // T4-MC step 5: this snapshot has three owners -- the stop counters StopPolicy's, cyclesSincePreserve
+    // RecoveryCoordinator's, the halt flags RunCoordinator's to come; points written before the split keep them under
     // "runBrakes" (docs/architecture/T4-MC.md, "What step 5 takes over from step 2").
     // T4-MK: "consecutiveSameFingerprintCycles" went with the T2-CD promotion (2026-12-10); checkpoints written before
     // still carry it.
@@ -276,7 +260,7 @@ public class AutobuilderService implements CheckpointableState {
     @Override
     public Object captureState() {
         StopPolicy.Counters stop = stopPolicy.counters();
-        return new Snapshot(cyclesSincePreserve, stop.consecutiveSubgoalExhaustionsWithoutMerge(),
+        return new Snapshot(recovery.cyclesSincePreserve(), stop.consecutiveSubgoalExhaustionsWithoutMerge(),
                 stop.consecutiveStagnatingCyclesWithoutMerge(), lastEvaluatedScore, stop.consecutiveZeroWorkCycles(),
                 stop.consecutivePlannerEmptyOutputCycles(), stop.subgoalRetryCount(),
                 systemPaused, pauseEventEmitted, endReportWrittenThisEpisode);
@@ -285,7 +269,7 @@ public class AutobuilderService implements CheckpointableState {
     @Override
     public void restoreState(com.fasterxml.jackson.databind.JsonNode state,
                              com.fasterxml.jackson.databind.ObjectMapper mapper) {
-        cyclesSincePreserve = 0;
+        recovery.restoreCyclesSincePreserve(0);
         lastEvaluatedScore = Double.NaN;
         stopPolicy.restore(null);
         systemPaused = false;
@@ -294,7 +278,7 @@ public class AutobuilderService implements CheckpointableState {
         endReportWrittenThisEpisode = false;
         if (state == null || state.isNull()) return;
         Snapshot snapshot = mapper.convertValue(state, Snapshot.class);
-        cyclesSincePreserve = snapshot.cyclesSincePreserve();
+        recovery.restoreCyclesSincePreserve(snapshot.cyclesSincePreserve());
         lastEvaluatedScore = snapshot.lastEvaluatedScore();
         stopPolicy.restore(new StopPolicy.Counters(snapshot.consecutiveZeroWorkCycles(),
                 snapshot.consecutivePlannerEmptyOutputCycles(), snapshot.consecutiveStagnatingCyclesWithoutMerge(),
@@ -750,7 +734,7 @@ public class AutobuilderService implements CheckpointableState {
                     // One-shot, shared with the rewind policy's own settle (see settleAtHalt): an
                     // unguarded adoption here re-adopted on every tick, because the adoption's rewind
                     // un-pauses the loop and the next tick halts again.
-                    rewindPolicy.settleAtHalt(context.cycleName());
+                    recovery.settleAtHalt(context.cycleName());
                     // T4-CA: the run just reached an in-process terminal — preserve the best
                     // verified snapshot BEFORE the JVM idles (an external watcher may kill it).
                     preservedArtifactService.preserve(context);
@@ -1155,26 +1139,7 @@ public class AutobuilderService implements CheckpointableState {
         log.info("Cycle {} complete. Result: {}, Merged: {}", context.cycleName(), context.cycleResultState(), context.merged());
 
         // T3-BY: preserve DURING the run, not only at an in-process terminal.
-        //
-        // T4-CA's preserve fires in the systemPaused branch, and its own comment says it runs
-        // there because "an external watcher may kill it". But the watcher does not wait for a
-        // pause: measured over 64 recorded runs, 4 ended AFTER their best cycle and every one of
-        // them scored 0 — tails of 1, 3, 12 and 64 cycles, terminals deadline x3 and jvm-died.
-        // One held a 23/23 artifact at cycle 71 of 74 and shipped a tree that will not compile.
-        // A SIGTERM/SIGKILL five seconds apart is not a window a tree copy plus a verification
-        // build can be trusted to finish in, so this preserves as it goes instead of trying to
-        // react at the end.
-        //
-        // Interval-gated because preserve() runs a real build probe per candidate: firing every
-        // cycle would add a build to every cycle. Gated on merged() too — an unmerged cycle
-        // produced no new state worth the probe.
-        //
-        // T6-T: and at once when a merge leaves fewer of the operator's suite failing than the copy
-        // already preserved -- the run's best tree must not wait for the interval it may not live to see.
-        if (dueForMidRunPreserve(context.merged())
-                || (context.merged() && preservedArtifactService.improvesOnPreserved(suiteMeasure.ofTree()))) {
-            preservedArtifactService.preserve(context);
-        }
+        recovery.preserveAsItGoes(context);
 
         // T5-BF follow-up: any pause reason raised INSIDE this tick (planner empty-backlog
         // injection limit, convergence brake, runaway guards, circuit breaker…) becomes a
@@ -1184,83 +1149,28 @@ public class AutobuilderService implements CheckpointableState {
         }
     }
 
-    /**
-     * T4-DQ slice 3, MID-RUN: the run is grinding — a full window with nothing landing — so return
-     * to a point where work was still landing rather than carrying on down a path that has stopped
-     * producing. Returns {@code true} when the loop went back, in which case the caller must END
-     * THE CYCLE: the rest of the post-cycle tail describes the path just abandoned.
-     *
-     * <p>This entry point exists for the runs that never reach any terminal code at all. 55 of the
-     * 115 recorded runs die on the harness deadline, which is a SIGTERM — no halt, no end report,
-     * no chance to reconsider. For those, mid-run is the only moment there is.
-     */
+    /** T4-DQ: rewinds when the run is grinding (see {@link RecoveryCoordinator}); true when the cycle must end. */
     boolean rewindIfGrinding(CycleContextData context) {
-        if (context == null || !rootConvergenceTracker.grinding()) return false;
-        return attemptRewind(context, "a full window of cycles landed nothing");
+        return applied(recovery.rewindIfGrinding(context));
     }
 
-    /**
-     * T4-DQ slice 3, AT THE HALT: the run has decided to stop, for whatever reason. Before it
-     * does, is there a point that landed work and has not been explored?
-     *
-     * <p><b>Ungated on the reason, and the field is why.</b> The first cut consulted the rewind
-     * only when the convergence brake was halting, which reaches 14 of 115 recorded runs. Widening
-     * it to the grind caught more, and then a forced run died at cycle 4 on
-     * {@code exhaustion-runaway} — a THIRD path to the same place, with the same question worth
-     * asking and nobody asking it. Every honest halt funnels through this one branch, so the
-     * question belongs here rather than at each reason in turn
-     * ([[feedback-one-invariant-one-home]]).
-     *
-     * <p>Only the halts that judge the PATH ({@link StopPolicy#rewindsInsteadOfHalting}, T1-GP). A pause a person asked for, a
-     * question the loop put to a person, and a suspension waiting on the endpoint (T1-FL) say nothing about this
-     * path being bad; backing up to keep working would override the person or discard good work over a blip.
-     */
+    /** T4-DQ: rewinds instead of a halt that judges the path (see {@link RecoveryCoordinator}); true when it did. */
     boolean rewindBeforeHalting(CycleContextData context) {
-        if (context == null) return false;
-        String reason = context.pausedReason();
-        if (!stopPolicy.rewindsInsteadOfHalting(reason)) return false;
-        return attemptRewind(context, "the run was about to halt (" + reason + ")");
+        return applied(recovery.rewindBeforeHalting(context));
     }
 
     /**
-     * Ask the policy, and if it went back, clear the halt this cycle raised so the run continues.
-     * The policy owns the bounds — how many rewinds a run gets, and which fork points remain
-     * unexplored — so neither caller needs to know them.
-     */
-    private boolean attemptRewind(CycleContextData context, String why) {
-        var rewound = rewindPolicy.considerRewindInsteadOfHalting(
-                context.cycleName(), rootConvergenceTracker.cyclesSinceProgress());
-        if (rewound.isEmpty()) return false;
-
-        settleAfterRewind(context, rewound.get().carriedContext(), false);
-        log.warn("T4-DQ: cycle {} ends at the rewind ({}) — the remainder of its post-cycle work "
-                + "describes the path that was just backed out of.", context.cycleName(), why);
-        return true;
-    }
-
-    /**
-     * T4-DQ: an operator asked the loop to return to {@code toCycleId}. Runs under the control
-     * loop's own lock (empty when a cycle holds it), performs the restore, and then settles the
-     * carried cycle context the same way the in-loop rewind does — which is the part the first
-     * field rewinds lacked. Four operator rewinds in a row each restored cleanly and were each
-     * undone within ten milliseconds: the checkpoint's holders put {@code systemPaused} back to
-     * false, the untouched context still said {@code GOAL_FULFILLED}, and the next tick re-ran the
-     * fulfilled terminal — re-pausing, re-preserving, and writing a goal-fulfilled end report over
-     * the rewound tree. No cycle ever ran from the restored state.
-     *
-     * <p>A pause the person asked for is kept: rewinding is not the same as resuming, and the
-     * response says which state the loop is left in.
+     * T4-DQ: an operator asked the loop to return to {@code toCycleId}. Runs under the run lock (empty when a cycle
+     * holds it) and takes over what the rewind settled. A pause the person asked for is kept: rewinding is not the same
+     * as resuming, and the response says which state the loop is left in.
      */
     public Optional<com.walpro.autobuilder.core.checkpoint.RewindService.Result> rewindAsOperator(
             String toCycleId, com.walpro.autobuilder.core.checkpoint.CacheMode mode) {
         if (!run.lockIfFree()) return Optional.empty();
         try {
-            String at = context != null && context.cycleName() != null ? context.cycleName() : toCycleId;
-            var result = rewindService.rewindTo(toCycleId, mode, "operator", at);
-            if (result.performed()) {
-                settleAfterRewind(context, result.carriedContext(), true);
-            }
-            return Optional.of(result);
+            var rewind = recovery.rewindAsOperator(context, toCycleId, mode);
+            if (rewind.settled() != null) apply(rewind.settled());
+            return Optional.of(rewind.result());
         } finally {
             run.release();
         }
@@ -1284,117 +1194,40 @@ public class AutobuilderService implements CheckpointableState {
         return new OperatorRewindRequest(null, true);
     }
 
-    /**
-     * T4-KO: finishes a journaled restore that began and did not end. An interrupted publication is settled first;
-     * then the same restore runs again, and each of its steps leaves alone what already holds. When the point can no
-     * longer be restored, the mark is dropped and said loudly: the journal is consistent, but not the point's state.
-     * Caller holds the lock; true when the restore was finished.
-     */
+    /** T4-KO: finishes a restore the JVM stopped in the middle of; caller holds the lock; true when it was finished. */
     private boolean finishInterruptedRestore() {
-        var pending = rewindService.interruptedRestore();
-        if (pending.isEmpty()) return false;
-        try {
-            lifecycle.recoverJournal();
-        } catch (IOException e) {
-            throw new java.io.UncheckedIOException("The project must recover its journal before finishing the restore", e);
-        }
-        var restore = pending.get();
-        String at = context != null && context.cycleName() != null ? context.cycleName() : restore.toCycleId();
-        var result = rewindService.rewindTo(restore.toCycleId(), restore.mode(), restore.trigger(), at);
-        if (!result.performed()) {
-            rewindService.abandonInterruptedRestore();
-            log.warn("T4-KO: the interrupted restore to {} could not be finished ({}) -- the project goes on from the "
-                    + "state on disk, which is not that point's", restore.toCycleId(), result.refusedBecause());
-            return false;
-        }
-        settleAfterRewind(context, result.carriedContext(), true);
-        log.warn("T4-KO: the interrupted restore to {} was finished", restore.toCycleId());
-        return true;
+        return applied(recovery.finishInterruptedRestore(context));
     }
 
     /** T4-EL: performs a queued operator rewind, if any; true when the loop was moved back. Caller holds the lock. */
     private boolean performQueuedOperatorRewind() {
         RunCoordinator.QueuedRewind queued = run.takeQueuedRewind();
         if (queued == null) return false;
-        String at = context != null && context.cycleName() != null ? context.cycleName() : queued.toCycleId();
-        var result = rewindService.rewindTo(queued.toCycleId(), queued.mode(), "operator", at);
-        if (!result.performed()) {
-            log.warn("T4-EL: the queued operator rewind to {} was refused at the boundary: {}",
-                    queued.toCycleId(), result.refusedBecause());
-            return false;
-        }
-        settleAfterRewind(context, result.carriedContext(), true);
-        log.warn("T4-EL: queued operator rewind performed at the cycle boundary -- back to {} from {}",
-                queued.toCycleId(), at);
-        return true;
+        return applied(recovery.performQueuedOperatorRewind(context, queued));
+    }
+
+    private boolean applied(Optional<RecoveryCoordinator.Settled> settled) {
+        settled.ifPresent(this::apply);
+        return settled.isPresent();
     }
 
     /**
-     * The half of a rewind that the checkpoint cannot carry. The restore puts every holder back,
-     * but the cycle context the scheduler reads on its next tick is not a holder: it is the record
-     * of the cycle that just RAN, on the path that was just backed out of. Left alone, its result
-     * state is re-processed as though it had just happened — a {@code GOAL_FULFILLED} pauses the
-     * loop again, a {@code GOAL_EXHAUSTED} raises the exhaustion halt again — and the restored
-     * state never gets a cycle. So the context is settled to "continue from here": no halt reason,
-     * no exhaustion reason, result {@code CONTINUE}, the same reading the run had when it finished
-     * the cycle the checkpoint was taken at. One home for both the policy's rewind and the operator's.
-     *
-     * <p>Which context gets settled matters as much as the settling. The checkpoint captures the
-     * carried context as it stood when the point was taken (T4-DQ, 2026-09-14), and that is what
-     * the next tick should read: its consecutive-cycle streaks, relayed rejection reasons and
-     * build observations describe the restored tree. Settling the CURRENT context instead — the
-     * only option before contexts were captured — hands the restored tree a description of the
-     * path just backed out of, and restarts every streak from zero, which is how a rewind staged
-     * to sit one cycle short of an escalation threshold could never reach it. The current context
-     * remains the fallback for a point that carries none, and the rewind's result says which.
-     *
-     * @param current       the context of the cycle being backed out of — judged for a user pause,
-     *                      and settled from only when {@code restored} is null
-     * @param restored      the checkpoint's carried context, or null when the point carries none
-     * @param keepUserPause whether a pause a person asked for survives (the operator's rewind keeps
-     *                      it; the policy's never fires under one — see {@code StopPolicy.rewindsInsteadOfHalting})
+     * Takes over what a rewind settled ({@link RecoveryCoordinator.Settled}): the context the next tick reads, and the
+     * pause episode's flags. The holder restore set those flags from the checkpoint; this makes the outcome not depend
+     * on which tick the checkpoint happened to be written on. A kept user pause keeps its episode flags too, so the next
+     * tick does not re-announce, re-preserve and re-report a pause the person already has.
      */
-    private void settleAfterRewind(CycleContextData current, CycleContextData restored, boolean keepUserPause) {
-        rootConvergenceTracker.resyncAfterRewind();
-        // A user pause is a fact about NOW, so it is read from the current context whatever the
-        // restored one happened to record at the time it was taken.
-        boolean userPaused = keepUserPause && current != null && "user-pause".equals(current.pausedReason());
-        CycleContextData base = restored != null ? restored : current;
-        if (base == null) return;
-        // `context` is the service's own field, which the next tick reads.
-        this.context = base
-                .withPausedReason(userPaused ? "user-pause" : null)
-                .withGoalExhaustedReason(null)
-                .withCycleResultState(CycleResultState.CONTINUE);
-        // The holder restore set these from the checkpoint; this makes the outcome not depend on
-        // which tick the checkpoint happened to be written on. A kept user pause keeps its episode
-        // flags too, so the next tick does not re-announce, re-preserve and re-report a pause the
-        // person already has.
-        systemPaused = userPaused;
-        pauseEventEmitted = userPaused;
-        endReportWrittenThisEpisode = userPaused;
+    private void apply(RecoveryCoordinator.Settled settled) {
+        if (settled.context() == null) return;
+        context = settled.context();
+        systemPaused = settled.userPaused();
+        pauseEventEmitted = settled.userPaused();
+        endReportWrittenThisEpisode = settled.userPaused();
     }
 
     /** T4-DQ: whether the loop stands paused by a person right now (survives an operator rewind). */
     public boolean userPaused() {
         return context != null && "user-pause".equals(context.pausedReason());
-    }
-
-
-    /**
-     * T3-BY: is this cycle the one that should re-preserve? Counts MERGED cycles only — an
-     * unmerged cycle produced no new state, so probing for it would spend a build on nothing —
-     * and resets on firing so the interval is between preserves rather than since the run start.
-     * Extracted from the cycle tail so the interval arithmetic is testable without a full tick.
-     *
-     * @param merged whether the just-finished cycle merged a mutation
-     * @return true when the caller should preserve now
-     */
-    boolean dueForMidRunPreserve(boolean merged) {
-        if (settings.preserveIntervalCycles() <= 0 || !merged) return false;
-        if (++cyclesSincePreserve < settings.preserveIntervalCycles()) return false;
-        cyclesSincePreserve = 0;
-        return true;
     }
 
     /**

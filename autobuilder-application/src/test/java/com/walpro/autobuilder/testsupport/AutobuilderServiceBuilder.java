@@ -4,6 +4,7 @@ import com.walpro.autobuilder.core.engine.StopPolicy;
 import com.walpro.autobuilder.core.service.AutobuilderService;
 import com.walpro.autobuilder.core.service.RunCoordinator;
 import com.walpro.autobuilder.core.service.ProjectLifecycle;
+import com.walpro.autobuilder.core.service.RecoveryCoordinator;
 import com.walpro.autobuilder.core.service.RunSettings;
 
 import java.lang.reflect.Constructor;
@@ -45,6 +46,7 @@ public final class AutobuilderServiceBuilder {
         java.util.Set<Class<?>> parameters = new java.util.HashSet<>(java.util.List.of(constructor().getParameterTypes()));
         parameters.addAll(java.util.List.of(constructorOf(ProjectLifecycle.class).getParameterTypes()));
         parameters.addAll(java.util.List.of(constructorOf(StopPolicy.class).getParameterTypes()));
+        parameters.addAll(java.util.List.of(constructorOf(RecoveryCoordinator.class).getParameterTypes()));
         for (java.lang.reflect.Field field : test.getClass().getDeclaredFields()) {
             if (!parameters.contains(field.getType())
                     && field.getType() != com.walpro.autobuilder.goal.GoalFixture.class) continue;
@@ -93,11 +95,16 @@ public final class AutobuilderServiceBuilder {
         if (!given.containsKey(StopPolicy.class)) {
             given.put(StopPolicy.class, construct(constructorOf(StopPolicy.class), unused));
         }
+        // T4-MC step 4: a real recovery coordinator from the same collaborators (the lifecycle and stop policy above
+        // among them), unless the test gave one.
+        if (!given.containsKey(RecoveryCoordinator.class)) {
+            given.put(RecoveryCoordinator.class, construct(constructorOf(RecoveryCoordinator.class), unused));
+        }
         for (int i = 0; i < types.length; i++) {
             arguments[i] = given.containsKey(types[i]) ? given.get(types[i]) : standIn(types[i]);
             unused.remove(types[i]);
         }
-        if (!unused.isEmpty()) throw new IllegalArgumentException("not a constructor parameter of AutobuilderService, ProjectLifecycle or StopPolicy: " + unused.keySet());
+        if (!unused.isEmpty()) throw new IllegalArgumentException("not a constructor parameter of AutobuilderService, ProjectLifecycle, StopPolicy or RecoveryCoordinator: " + unused.keySet());
         try {
             AutobuilderService service = (AutobuilderService) constructor.newInstance(arguments);
             built.set(service);

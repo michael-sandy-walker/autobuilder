@@ -65,7 +65,11 @@ public final class Settings {
             field.setAccessible(true);
             Values v = Values.from((RunSettings) field.get(service));
             change.accept(v);
-            field.set(service, v.settings());
+            RunSettings replaced = v.settings();
+            field.set(service, replaced);
+            java.lang.reflect.Field own = com.walpro.autobuilder.core.service.RunCoordinator.class.getDeclaredField("settings");
+            own.setAccessible(true);
+            own.set(Run.of(service), replaced);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }

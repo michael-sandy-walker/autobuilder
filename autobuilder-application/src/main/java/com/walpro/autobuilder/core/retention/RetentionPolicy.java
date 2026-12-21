@@ -20,7 +20,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.walpro.autobuilder.core.retention.RetentionConfigProperties.DirectoryLimits;
-import com.walpro.autobuilder.core.service.AutobuilderService;
+import com.walpro.autobuilder.core.service.RunCoordinator;
 
 /**
  * T5-Q: prunes {@code firestarter/logs|snapshots|mutations|responses} under
@@ -36,15 +36,15 @@ public class RetentionPolicy {
     private static final Logger log = LoggerFactory.getLogger(RetentionPolicy.class);
 
     private final RetentionConfigProperties config;
-    private final AutobuilderService autobuilderService;
+    private final RunCoordinator runCoordinator;
     private final Path basePath;
 
     public RetentionPolicy(
             RetentionConfigProperties config,
-            @Lazy AutobuilderService autobuilderService,
+            @Lazy RunCoordinator runCoordinator,
             @Value("${file.base-path:}") String basePath) {
         this.config = config;
-        this.autobuilderService = autobuilderService;
+        this.runCoordinator = runCoordinator;
         this.basePath = (basePath == null || basePath.isBlank()) ? null : Paths.get(basePath);
     }
 
@@ -55,7 +55,7 @@ public class RetentionPolicy {
         if (!config.isEnabled()) {
             return;
         }
-        if (autobuilderService != null && autobuilderService.isCycleInProgress()) {
+        if (runCoordinator != null && runCoordinator.isCycleInProgress()) {
             log.debug("Retention skipped — cycle in progress.");
             return;
         }

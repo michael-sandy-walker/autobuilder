@@ -85,7 +85,7 @@ class ControlLoopTerminationTest {
 
         setField(service, "context", fulfilled);
 
-        service.runAutobuilderCycle();
+        com.walpro.autobuilder.testsupport.Run.of(service).tick();
 
         // Hard invariant: no more work after goal fulfilled
         verifyNoInteractions(contextCoordinator, cycleExecutor, cyclePersistenceService, cycleLoggingService);
@@ -109,8 +109,8 @@ class ControlLoopTerminationTest {
                 .build();
         setField(service, "context", fulfilled);
 
-        service.runAutobuilderCycle();
-        service.runAutobuilderCycle();
+        com.walpro.autobuilder.testsupport.Run.of(service).tick();
+        com.walpro.autobuilder.testsupport.Run.of(service).tick();
 
         verify(behaviourLogger, times(1)).systemPaused("cycle-fulfilled", "goal-fulfilled", 0);
     }
@@ -131,8 +131,8 @@ class ControlLoopTerminationTest {
                 .withPausedReason("empty-backlog-injection-limit");
         setField(service, "context", paused);
 
-        service.runAutobuilderCycle();
-        service.runAutobuilderCycle();
+        com.walpro.autobuilder.testsupport.Run.of(service).tick();
+        com.walpro.autobuilder.testsupport.Run.of(service).tick();
 
         verify(behaviourLogger, times(1))
                 .systemPaused("cycle-halted", "empty-backlog-injection-limit", 0);
@@ -145,7 +145,7 @@ class ControlLoopTerminationTest {
 
         com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.schedulerEnabled = false);
 
-        service.runAutobuilderCycle();
+        com.walpro.autobuilder.testsupport.Run.of(service).tick();
 
         verifyNoInteractions(contextCoordinator, cycleExecutor, cyclePersistenceService, cycleLoggingService);
     }
@@ -160,7 +160,7 @@ class ControlLoopTerminationTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(executed);
         when(cyclePersistenceService.persistSnapshot(executed)).thenReturn(executed);
 
-        assertThat(service.runRequestedCycle()).isTrue();
+        assertThat(com.walpro.autobuilder.testsupport.Run.of(service).requestedCycle()).isTrue();
 
         verify(cycleExecutor).runCycle(prepared);
     }
@@ -180,7 +180,7 @@ class ControlLoopTerminationTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(prepared);
         when(cyclePersistenceService.persistSnapshot(prepared)).thenReturn(prepared);
 
-        assertThat(service.runRequestedCycle()).isTrue();
+        assertThat(com.walpro.autobuilder.testsupport.Run.of(service).requestedCycle()).isTrue();
 
         InOrder order = inOrder(publisher, com.walpro.autobuilder.testsupport.TreeSync.of(goalPlannerService), goalPlannerService,
                 contextCoordinator, cycleExecutor);
@@ -213,8 +213,8 @@ class ControlLoopTerminationTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(prepared);
         when(cyclePersistenceService.persistSnapshot(prepared)).thenReturn(prepared);
 
-        assertThat(service.runRequestedCycle()).isTrue();
-        assertThat(service.runRequestedCycle()).isTrue();
+        assertThat(com.walpro.autobuilder.testsupport.Run.of(service).requestedCycle()).isTrue();
+        assertThat(com.walpro.autobuilder.testsupport.Run.of(service).requestedCycle()).isTrue();
 
         var entries = new com.walpro.autobuilder.persistence.FileEventJournal(
                 project.resolve("meta/kernel/project-events.json")).readAfter(0, 10);
@@ -231,8 +231,7 @@ class ControlLoopTerminationTest {
     void releasingAHeldStart_waitsForTheRunLock() throws Exception {
         AutobuilderService service = newService();
         setField(service, "startRefused", true);
-        var lock = (java.util.concurrent.locks.ReentrantLock) org.springframework.test.util.ReflectionTestUtils
-                .getField(service, "lock");
+        var lock = com.walpro.autobuilder.testsupport.Run.lockOf(service);
         lock.lock();
         Thread release;
         try {
@@ -261,7 +260,7 @@ class ControlLoopTerminationTest {
         com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.schedulerEnabled = false);
         setField(service, "startRefused", true);
 
-        assertThat(service.runRequestedCycle()).isFalse();
+        assertThat(com.walpro.autobuilder.testsupport.Run.of(service).requestedCycle()).isFalse();
 
         verifyNoInteractions(contextCoordinator, cycleExecutor);
     }
@@ -274,7 +273,7 @@ class ControlLoopTerminationTest {
         // prepare fails
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.empty());
 
-        service.runAutobuilderCycle();
+        com.walpro.autobuilder.testsupport.Run.of(service).tick();
 
         verify(contextCoordinator).prepareRuntimeContext(any());
         verifyNoInteractions(cycleExecutor, cyclePersistenceService, cycleLoggingService);
@@ -293,7 +292,7 @@ class ControlLoopTerminationTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(executed);
         when(cyclePersistenceService.persistSnapshot(executed)).thenReturn(persisted);
 
-        service.runAutobuilderCycle();
+        com.walpro.autobuilder.testsupport.Run.of(service).tick();
 
         InOrder inOrder = inOrder(contextCoordinator, cycleExecutor, cyclePersistenceService, cycleLoggingService);
         inOrder.verify(contextCoordinator).prepareRuntimeContext(any());
@@ -312,7 +311,7 @@ class ControlLoopTerminationTest {
         when(llmCircuitBreaker.isOpen()).thenReturn(true);
         when(llmCircuitBreaker.pauseReason()).thenReturn("insufficient_quota");
 
-        service.runAutobuilderCycle();
+        com.walpro.autobuilder.testsupport.Run.of(service).tick();
 
         verifyNoInteractions(contextCoordinator, cycleExecutor, cyclePersistenceService, cycleLoggingService);
 
@@ -326,11 +325,11 @@ class ControlLoopTerminationTest {
         // from the home screen never ended the run.
         AutobuilderService service = newService();
         com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.schedulerEnabled = false);
-        service.runAutobuilderCycle();
+        com.walpro.autobuilder.testsupport.Run.of(service).tick();
 
         service.pause("user-pause");
         // The tick still fires with the scheduler off; it must not clear the halt (seen live 2026-11-16).
-        service.runAutobuilderCycle();
+        com.walpro.autobuilder.testsupport.Run.of(service).tick();
 
         assertThat(service.haltReason()).contains("user-pause");
         assertThat(service.isPaused()).isTrue();
@@ -357,7 +356,7 @@ class ControlLoopTerminationTest {
         com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.schedulerEnabled = false);
         java.util.concurrent.CountDownLatch inCycle = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
-        Thread cycle = new Thread(() -> service.runExclusively(() -> {
+        Thread cycle = new Thread(() -> com.walpro.autobuilder.testsupport.Run.of(service).exclusively(() -> {
             inCycle.countDown();
             try {
                 release.await(5, java.util.concurrent.TimeUnit.SECONDS);

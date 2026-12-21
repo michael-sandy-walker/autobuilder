@@ -138,7 +138,7 @@ class AutobuilderServiceQueuedRewindTest {
     // ---- helpers ----
 
     private void aCycleIsRunning() throws InterruptedException {
-        ReentrantLock lock = (ReentrantLock) ReflectionTestUtils.getField(service, "lock");
+        ReentrantLock lock = com.walpro.autobuilder.testsupport.Run.lockOf(service);
         CountDownLatch holding = new CountDownLatch(1);
         cycleEnds = new CountDownLatch(1);
         cycleThread = new Thread(() -> {

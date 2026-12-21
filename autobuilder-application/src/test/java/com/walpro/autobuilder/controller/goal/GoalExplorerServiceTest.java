@@ -56,23 +56,18 @@ class GoalExplorerServiceTest {
     }
 
     /**
-     * T1-FD: write actions route through {@code AutobuilderService.runExclusively}; a plain
-     * mock would return null there. This mock passes the action straight through, preserving
-     * the pre-gating behaviour for tests that assert on the action itself.
+     * T1-FD: write actions take the run lock through the run coordinator (T4-MC step 2); with none wired the action
+     * runs directly, so a plain service mock keeps the pre-gating behaviour for tests that assert on the action itself.
      */
     private static AutobuilderService passThroughAutobuilder() {
-        AutobuilderService autobuilder = mock(AutobuilderService.class);
-        when(autobuilder.runExclusively(any())).thenAnswer(inv ->
-                java.util.Optional.ofNullable(
-                        ((java.util.function.Supplier<?>) inv.getArgument(0)).get()));
-        return autobuilder;
+        return mock(AutobuilderService.class);
     }
 
     @Test
     void writeAction_refusedAsBusyWhenCycleHoldsTheLock() {
-        AutobuilderService autobuilder = mock(AutobuilderService.class);
-        when(autobuilder.runExclusively(any())).thenReturn(java.util.Optional.empty());
-        service.setAutobuilderService(autobuilder);
+        var run = mock(com.walpro.autobuilder.core.service.RunCoordinator.class);
+        when(run.exclusively(any())).thenReturn(java.util.Optional.empty());
+        service.setRunCoordinator(run);
 
         ActionResultDto r = service.updateDescription("g1", "new text");
 

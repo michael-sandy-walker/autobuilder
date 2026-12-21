@@ -238,7 +238,7 @@ class ProjectLauncherTest {
 
         launcher.stopRequested();
         service.pause("user-pause"); // what POST /home/stop sends the run
-        service.runAutobuilderCycle(); // the tick still fires with the scheduler off
+        com.walpro.autobuilder.testsupport.Run.of(service).tick(); // the tick still fires with the scheduler off
 
         assertThat(launcher.describe()).containsEntry("state", "ENDED").containsEntry("endReason", "user-pause");
         launcher.returnHome();
@@ -254,7 +254,7 @@ class ProjectLauncherTest {
         launcher.start(new ProjectChoice("data/a", "ADOPT_PROJECT", null)).get(5, TimeUnit.SECONDS);
         CountDownLatch inCycle = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        Thread cycle = new Thread(() -> service.runExclusively(() -> {
+        Thread cycle = new Thread(() -> com.walpro.autobuilder.testsupport.Run.of(service).exclusively(() -> {
             inCycle.countDown();
             awaitQuietly(release);
             return null;

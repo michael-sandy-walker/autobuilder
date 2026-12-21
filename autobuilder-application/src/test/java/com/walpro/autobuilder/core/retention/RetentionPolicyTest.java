@@ -26,14 +26,14 @@ class RetentionPolicyTest {
     Path basePath;
 
     private RetentionConfigProperties config;
-    private AutobuilderService autobuilderService;
+    private com.walpro.autobuilder.core.service.RunCoordinator autobuilderService;
 
     @BeforeEach
     void setup() {
         config = new RetentionConfigProperties();
         config.setEnabled(true);
         config.setMinKeep(2);
-        autobuilderService = mock(AutobuilderService.class);
+        autobuilderService = mock(com.walpro.autobuilder.core.service.RunCoordinator.class);
         when(autobuilderService.isCycleInProgress()).thenReturn(false);
     }
 

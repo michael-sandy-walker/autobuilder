@@ -230,6 +230,33 @@ class ArchitectureRulesTest {
                 .anySatisfy(v -> assertThat(v).contains("SettingBesideTheRunState.<init>"));
     }
 
+    /**
+     * T4-MC step 2: one owner starts cycles. The cycle runs only through {@code RunCoordinator} (the scheduler's tick
+     * and a requested cycle), under the run lock; nothing else calls the cycle's run method. Step 5 moves that method to
+     * {@code CycleCoordinator}; the rule moves with it.
+     */
+    @Test
+    void onlyTheRunCoordinatorStartsACycle() {
+        assertThat(violations(List.of(cycleStarterRule()), production)).isEmpty();
+    }
+
+    @Test
+    void aCycleStartedAroundTheCoordinatorIsCaught() {
+        var fixture = new ClassFileImporter().importClasses(
+                com.walpro.autobuilder.core.service.CycleStartedAroundTheCoordinator.class);
+        assertThat(violations(List.of(cycleStarterRule()), fixture)).singleElement().asString()
+                .contains("CycleStartedAroundTheCoordinator").contains("runCycle");
+    }
+
+    static ArchRule cycleStarterRule() {
+        return noClasses().that().doNotHaveFullyQualifiedName(ROOT + ".core.service.RunCoordinator")
+                .should().callMethodWhere(com.tngtech.archunit.base.DescribedPredicate.describe(
+                        "the cycle's run method",
+                        call -> call.getTargetOwner().getName().equals(ROOT + ".core.service.AutobuilderService")
+                                && call.getName().equals("runCycle")))
+                .as("only the run coordinator starts a cycle");
+    }
+
     static final String RUN_PACKAGE = ROOT + ".core.service..";
     static final String RUN_SETTINGS = ROOT + ".core.service.RunSettings";
 

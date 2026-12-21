@@ -31,7 +31,7 @@ class AutobuilderControllerStatusTest {
         service = mock(AutobuilderService.class);
         kernel = mock(ProjectKernel.class);
         // the status readout reads only the service and the journal; the other collaborators stay unset
-        controller = new AutobuilderController(service, mock(LlmUsageTracker.class), kernel, mock(RunIdentityService.class),
+        controller = new AutobuilderController(service, null, mock(LlmUsageTracker.class), kernel, mock(RunIdentityService.class),
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 

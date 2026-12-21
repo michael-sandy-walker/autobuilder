@@ -70,13 +70,22 @@ public final class AutobuilderServiceBuilder {
             given.putIfAbsent(com.walpro.autobuilder.goal.WorkItemIntake.class, Tree.workItems(goals));
             given.putIfAbsent(com.walpro.autobuilder.goal.purpose.PurposeService.class, Purpose.of(goals));
         }
+        // T4-MC step 2: a real run coordinator over the service built here, sharing its settings, unless the test gave one.
+        var built = new java.util.concurrent.atomic.AtomicReference<AutobuilderService>();
+        given.putIfAbsent(com.walpro.autobuilder.core.service.RunSettings.class, Settings.defaults());
+        given.putIfAbsent(com.walpro.autobuilder.core.service.RunCoordinator.class,
+                new com.walpro.autobuilder.core.service.RunCoordinator(
+                        (com.walpro.autobuilder.core.service.RunSettings) given.get(com.walpro.autobuilder.core.service.RunSettings.class),
+                        (java.util.function.Supplier<AutobuilderService>) built::get));
         for (int i = 0; i < types.length; i++) {
             arguments[i] = given.containsKey(types[i]) ? given.get(types[i]) : standIn(types[i]);
             unused.remove(types[i]);
         }
         if (!unused.isEmpty()) throw new IllegalArgumentException("not a constructor parameter of AutobuilderService: " + unused.keySet());
         try {
-            return (AutobuilderService) constructor.newInstance(arguments);
+            AutobuilderService service = (AutobuilderService) constructor.newInstance(arguments);
+            built.set(service);
+            return service;
         } catch (InstantiationException | IllegalAccessException | InvocationTargetException e) {
             throw new IllegalStateException(e);
         }
@@ -87,7 +96,6 @@ public final class AutobuilderServiceBuilder {
      * parameter's code default, as in the application).
      */
     private static Object standIn(Class<?> type) {
-        if (type == com.walpro.autobuilder.core.service.RunSettings.class) return Settings.defaults();
         if (type == com.walpro.autobuilder.platform.TuningParameterStore.class) {
             return new com.walpro.autobuilder.platform.TuningParameterStore(new org.springframework.mock.env.MockEnvironment());
         }

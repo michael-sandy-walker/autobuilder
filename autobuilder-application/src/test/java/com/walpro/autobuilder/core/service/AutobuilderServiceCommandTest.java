@@ -50,7 +50,7 @@ class AutobuilderServiceCommandTest {
                 .with(com.walpro.autobuilder.goal.GoalCommands.class, goalCommands)
                 .with(FileService.class, files)
                 .build();
-        lock = (ReentrantLock) ReflectionTestUtils.getField(service, "lock");
+        lock = com.walpro.autobuilder.testsupport.Run.lockOf(service);
     }
 
     @Test
@@ -60,7 +60,7 @@ class AutobuilderServiceCommandTest {
         // again first and a waiting command never got in (2026-11-08).
         List<String> order = new CopyOnWriteArrayList<>();
         lock.lock();   // a cycle under way
-        Thread command = new Thread(() -> service.runExclusively(() -> order.add("command")));
+        Thread command = new Thread(() -> com.walpro.autobuilder.testsupport.Run.of(service).exclusively(() -> order.add("command")));
         command.start();
         while (!lock.hasQueuedThread(command)) Thread.onSpinWait();
 
@@ -80,7 +80,7 @@ class AutobuilderServiceCommandTest {
         holdTheLockInAnotherThread();
 
         assertThatThrownBy(() -> service.setRootGoal("Keep a ledger"))
-                .isInstanceOf(AutobuilderService.CycleStillRunning.class)
+                .isInstanceOf(com.walpro.autobuilder.core.service.RunCoordinator.CycleStillRunning.class)
                 .hasMessageContaining("nothing was applied");
         verify(goalCommands, never()).addInitialGoal(anyString(), anyString(), anyString());
         verify(files, never()).writeFile(anyString(), anyString());
@@ -91,7 +91,7 @@ class AutobuilderServiceCommandTest {
     void aPauseDuringACycleIsAppliedAtItsEnd() throws Exception {
         ReflectionTestUtils.setField(service, "context", CycleContextData.builder().cycleName("cycle-1").build());
         CountDownLatch end = new CountDownLatch(1);
-        Thread cycle = new Thread(() -> service.runExclusively(() -> {   // holds the run lock like a cycle
+        Thread cycle = new Thread(() -> com.walpro.autobuilder.testsupport.Run.of(service).exclusively(() -> {   // holds the run lock like a cycle
             try {
                 end.await();
             } catch (InterruptedException e) {

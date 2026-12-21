@@ -254,7 +254,7 @@ class KernelArtifactPublisherTest {
                 .with(KernelArtifactPublisher.class, publisher(reopened))
                 .build();
 
-        service.runRequestedCycle();
+        com.walpro.autobuilder.testsupport.Run.of(service).requestedCycle();
 
         assertThat(treeWhenRead).containsExactly(proof.baseline());
         assertThat(reopen().view().state().integrations().values()).extracting(Integration::status)

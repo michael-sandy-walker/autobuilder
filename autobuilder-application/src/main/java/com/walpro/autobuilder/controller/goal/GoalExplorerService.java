@@ -68,6 +68,13 @@ public class GoalExplorerService {
     private AutobuilderService autobuilderService;
 
     /**
+     * T4-MC step 2: optional -- the run lock write actions take ({@link #underCycleLock}). When not wired (unit tests)
+     * the action runs directly.
+     */
+    @Autowired(required = false)
+    private com.walpro.autobuilder.core.service.RunCoordinator runCoordinator;
+
+    /**
      * T4-AM: optional — broadcasts a {@code TREE_CHANGED} event to SSE subscribers after any
      * write action so the live 3D graph reconciles without waiting for the next cycle. When
      * not wired (unit tests) the write action succeeds silently without broadcasting.
@@ -106,6 +113,11 @@ public class GoalExplorerService {
     /** Wire or override for tests. */
     public void setAutobuilderService(AutobuilderService autobuilderService) {
         this.autobuilderService = autobuilderService;
+    }
+
+    /** Wire or override for tests. */
+    public void setRunCoordinator(com.walpro.autobuilder.core.service.RunCoordinator runCoordinator) {
+        this.runCoordinator = runCoordinator;
     }
 
     /** Wire or override for tests. */
@@ -341,16 +353,16 @@ public class GoalExplorerService {
 
     /**
      * T1-FD: applies a write action under the loop's cycle lock (via
-     * {@link AutobuilderService#runExclusively}) so UI mutations cannot interleave with a
+     * {@link com.walpro.autobuilder.core.service.RunCoordinator#exclusively}) so UI mutations cannot interleave with a
      * cycle's own goal-state transitions (the run-4 concurrency hole). When the lock is held
      * the action is REFUSED with a busy result (→ 409), never queued — an http thread must
      * not wait out a multi-minute cycle. Pause is deliberately not a refusal condition:
      * editing goals while the loop is paused is the normal recovery workflow. Unit tests
-     * that don't wire {@link AutobuilderService} run the action directly.
+     * that don't wire the coordinator run the action directly.
      */
     private ActionResultDto underCycleLock(java.util.function.Supplier<ActionResultDto> action) {
-        if (autobuilderService == null) return action.get();
-        return autobuilderService.runExclusively(action)
+        if (runCoordinator == null) return action.get();
+        return runCoordinator.exclusively(action)
                 .orElseGet(() -> ActionResultDto.busy(
                         "A cycle is executing — change not applied; retry when the cycle ends."));
     }

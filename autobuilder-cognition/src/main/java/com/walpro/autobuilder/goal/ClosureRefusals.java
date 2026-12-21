@@ -13,7 +13,7 @@ import java.util.List;
 @Component
 public class ClosureRefusals {
 
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ClosureRefusals.class);
 
     private final GoalTree tree;
     private final GoalCommands commands;

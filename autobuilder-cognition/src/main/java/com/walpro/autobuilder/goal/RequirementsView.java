@@ -22,7 +22,7 @@ import java.util.*;
         note = "verdicts on whether a removed type's work is still done, cached by question; asked again after a restart")
 public class RequirementsView implements com.walpro.autobuilder.analysis.GoalReadings {
 
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(RequirementsView.class);
 
     private final GoalTree tree;
     private final com.walpro.autobuilder.goal.purpose.PurposeService purpose;

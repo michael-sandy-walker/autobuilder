@@ -18,7 +18,7 @@ import com.walpro.autobuilder.run.goal.SeedRequirements;
  */
 final class RootClosure {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same lines. */
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(RootClosure.class);
 
     private final GoalProgression progression;
     private final GoalTree tree;

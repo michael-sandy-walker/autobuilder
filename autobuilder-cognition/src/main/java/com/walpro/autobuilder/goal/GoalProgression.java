@@ -28,7 +28,7 @@ import java.util.*;
                 + "the planning step, and the closure's last judged inputs are derived again")
 public class GoalProgression {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same lines. */
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalProgression.class);
 
     final WorkItemIntake workItems;
     final ClosureClaims closureClaims;

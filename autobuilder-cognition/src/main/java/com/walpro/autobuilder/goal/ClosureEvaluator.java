@@ -21,7 +21,7 @@ import java.util.function.Supplier;
  */
 public final class ClosureEvaluator {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same lines. */
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ClosureEvaluator.class);
 
     /**
      * One closure attempt: the root, the specification it is judged against, the cycle it runs in, and the

@@ -28,12 +28,6 @@ import java.util.Map;
                 + "journal at start; the pointer with it")
 public class GoalTree {
 
-    /**
-     * The logger name the goal package logs under: the planner's, which the code had before T4-MD moved it out, so run
-     * analysis and the watches find the same lines.
-     */
-    public static final String LOG_NAME = "com.walpro.autobuilder.goal.GoalPlannerService";
-
     /** T6-U: set when closure was refused only for a line no kept test answers; the run halts on it. New work clears it. */
     volatile String unanswerableAtClosure;
 

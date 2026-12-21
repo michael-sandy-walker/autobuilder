@@ -85,7 +85,7 @@ public final class GoalWorkingState {
                         com.walpro.autobuilder.run.SignalType.of(typeName), urgency, source, goal.getId(), age, validity,
                         java.util.Map.of()));
             } catch (Exception e) {
-                org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME)
+                org.slf4j.LoggerFactory.getLogger(GoalWorkingState.class)
                         .warn("Failed to deserialize subgoal request entry '{}': {}", entry.getKey(), e.getMessage());
             }
         }

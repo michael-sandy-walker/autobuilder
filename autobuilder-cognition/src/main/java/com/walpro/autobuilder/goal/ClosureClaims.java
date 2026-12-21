@@ -21,7 +21,7 @@ import com.walpro.autobuilder.run.goal.ClaimRefutation;
         note = "a closure the observation saw served cleanly, held until the closure that consumes it")
 public class ClosureClaims {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same lines. */
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ClosureClaims.class);
 
     private final GoalTree tree;
     private final GoalCommands commands;

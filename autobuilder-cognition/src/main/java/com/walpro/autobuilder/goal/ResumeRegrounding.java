@@ -23,7 +23,7 @@ import com.walpro.autobuilder.run.goal.GoalType;
  */
 public final class ResumeRegrounding {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same line. */
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GoalTree.LOG_NAME);
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ResumeRegrounding.class);
 
     /**
      * The per-subgoal state a run keeps on the entity and the next run must not inherit. T4-MJ: run-scoped working

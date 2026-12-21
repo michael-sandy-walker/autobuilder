@@ -143,14 +143,6 @@ public class AutobuilderService implements CheckpointableState {
     // the operator requests that edit them; every reader and writer is listed in docs/architecture/T4-MC.md, "What step 5 takes over from step 2".
     private volatile CycleContextData context;
 
-    /**
-     * Backstop counter (T1-AK): incremented each time a subgoal is marked GIVEN_UP without a
-     * preceding merge. Reset to zero on every successful merge. When it reaches
-     * {@link RunSettings#maxSubgoalExhaustions} the loop is escalated to GOAL_EXHAUSTED +
-     * SYSTEM_PAUSED.
-     */
-    private int consecutiveSubgoalExhaustionsWithoutMerge = 0;
-
 
     /**
      * T1-FL: the pause reason reserved for LlmCircuitBreaker-caused pauses. Only pauses carrying
@@ -207,15 +199,6 @@ public class AutobuilderService implements CheckpointableState {
     private static final int PLATEAU_THRESHOLD = 5;
     private static final double PLATEAU_BAND = 0.03;
 
-    /**
-     * T1-BY: cap on how many consecutive times the T1-BP merge-suppression can fire for the
-     * same subgoal without giving it up. Prevents immortal-subgoal deadlocks when a
-     * subgoal keeps producing accepted-but-plateau merges indefinitely.
-     */
-    private static final int MAX_POSTPONED_GIVE_UPS = 3;
-
-    /** T2-EI slice 1b: per-subgoal exhaustion-retry counter, cleared on any merged cycle. */
-    private final java.util.Map<String, Integer> subgoalRetryCount = new java.util.HashMap<>();
 
     // T4-MC step 5: run state between cycles, moving to RunCoordinator (docs/architecture/T4-MC.md, "What step 5 takes over from step 2").
     private boolean schedulerDisabledNoted;
@@ -294,10 +277,10 @@ public class AutobuilderService implements CheckpointableState {
 
     @Override
     public Object captureState() {
-        return new Snapshot(cyclesSincePreserve, consecutiveSubgoalExhaustionsWithoutMerge,
-                stopPolicy.counters().consecutiveStagnatingCyclesWithoutMerge(), lastEvaluatedScore,
-                stopPolicy.counters().consecutiveZeroWorkCycles(),
-                stopPolicy.counters().consecutivePlannerEmptyOutputCycles(), new java.util.TreeMap<>(subgoalRetryCount),
+        StopPolicy.Counters stop = stopPolicy.counters();
+        return new Snapshot(cyclesSincePreserve, stop.consecutiveSubgoalExhaustionsWithoutMerge(),
+                stop.consecutiveStagnatingCyclesWithoutMerge(), lastEvaluatedScore, stop.consecutiveZeroWorkCycles(),
+                stop.consecutivePlannerEmptyOutputCycles(), stop.subgoalRetryCount(),
                 systemPaused, pauseEventEmitted, endReportWrittenThisEpisode);
     }
 
@@ -305,10 +288,8 @@ public class AutobuilderService implements CheckpointableState {
     public void restoreState(com.fasterxml.jackson.databind.JsonNode state,
                              com.fasterxml.jackson.databind.ObjectMapper mapper) {
         cyclesSincePreserve = 0;
-        consecutiveSubgoalExhaustionsWithoutMerge = 0;
         lastEvaluatedScore = Double.NaN;
         stopPolicy.restore(null);
-        subgoalRetryCount.clear();
         systemPaused = false;
         pauseEventEmitted = false;
         pausedWithoutScheduler = null;
@@ -316,11 +297,10 @@ public class AutobuilderService implements CheckpointableState {
         if (state == null || state.isNull()) return;
         Snapshot snapshot = mapper.convertValue(state, Snapshot.class);
         cyclesSincePreserve = snapshot.cyclesSincePreserve();
-        consecutiveSubgoalExhaustionsWithoutMerge = snapshot.consecutiveSubgoalExhaustionsWithoutMerge();
         lastEvaluatedScore = snapshot.lastEvaluatedScore();
         stopPolicy.restore(new StopPolicy.Counters(snapshot.consecutiveZeroWorkCycles(),
-                snapshot.consecutivePlannerEmptyOutputCycles(), snapshot.consecutiveStagnatingCyclesWithoutMerge()));
-        if (snapshot.subgoalRetryCount() != null) subgoalRetryCount.putAll(snapshot.subgoalRetryCount());
+                snapshot.consecutivePlannerEmptyOutputCycles(), snapshot.consecutiveStagnatingCyclesWithoutMerge(),
+                snapshot.consecutiveSubgoalExhaustionsWithoutMerge(), snapshot.subgoalRetryCount()));
         systemPaused = snapshot.systemPaused();
         pauseEventEmitted = snapshot.pauseEventEmitted();
         endReportWrittenThisEpisode = snapshot.endReportWrittenThisEpisode();
@@ -816,29 +796,21 @@ public class AutobuilderService implements CheckpointableState {
 
                     // T1-AR Fix 2: a subgoal that produced a successful merge in the just-completed
                     // cycle must not be given up. Clear the exhaustion signal and continue.
-                    // T1-BY: cap postponement at MAX_POSTPONED_GIVE_UPS to prevent a plateau-merging
+                    // T1-BY: cap postponement (StopPolicy.MAX_POSTPONED_GIVE_UPS) to prevent a plateau-merging
                     // subgoal from becoming immortal. After the cap is hit, let the give-up proceed.
-                    if (context.merged()) {
-                        int suppressedCount = goalTree.getGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
-                        if (suppressedCount < MAX_POSTPONED_GIVE_UPS) {
-                            log.info("SUBGOAL_EXHAUSTED but merge occurred — postponing the give-up (count={}/{}) for subGoalId={}.",
-                                    suppressedCount + 1, MAX_POSTPONED_GIVE_UPS, subGoalId);
-                            goalCommands.incrementGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
-                            context = context.consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED);
-                            break;
-                        }
-                        log.warn("SUBGOAL_EXHAUSTED + merge occurred but postponement cap reached ({}/{}) — giving it up for subGoalId={}.",
-                                suppressedCount, MAX_POSTPONED_GIVE_UPS, subGoalId);
+                    if (context.merged() && stopPolicy.postponeGiveUp(subGoalId,
+                            goalTree.getGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS))) {
+                        goalCommands.incrementGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.POSTPONED_GIVE_UPS);
+                        context = context.consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED);
+                        break;
                     }
 
                     // T1-AR Fix 1: when all subgoals are already given up (currentSubGoalId=null),
                     // applyGoalProgress(null, GIVEN_UP) is a no-op. Halt immediately instead of
                     // looping through recovery cycles that produce no useful work.
                     if (subGoalId == null) {
-                        log.error("SUBGOAL_EXHAUSTED with null currentSubGoalId — no subgoal to recover. Halting system.");
-                        context = context
-                                .withGoalExhaustedReason("null-subgoal-halt")
-                                .withPausedReason("null-subgoal-halt");
+                        String reason = stopPolicy.noSubgoalToRecover();
+                        context = context.withGoalExhaustedReason(reason).withPausedReason(reason);
                         return;
                     }
 
@@ -901,13 +873,11 @@ public class AutobuilderService implements CheckpointableState {
                         // named). The exhaustion counter still increments — the runaway brake
                         // must see re-scopes the same as give-ups; at the cap the give-up wins.
                         boolean truePartial = verified.containsValue(true) && verified.containsValue(false);
-                        if (truePartial
-                                && consecutiveSubgoalExhaustionsWithoutMerge + 1 < settings.maxSubgoalExhaustions()) {
+                        if (truePartial && stopPolicy.mayRestructure()) {
                             java.util.List<String> unmet = unmetCriteriaTexts(context, verified);
                             var residueId = goalProgression.rescopeResidueSubGoal(subGoalId, unmet);
                             if (residueId.isPresent()) {
-                                consecutiveSubgoalExhaustionsWithoutMerge++;
-                                stopPolicy.stagnationReset();
+                                stopPolicy.restructured();
                                 lastEvaluatedScore = Double.NaN;
                                 context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU)
                                         .consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED)
@@ -931,11 +901,8 @@ public class AutobuilderService implements CheckpointableState {
                     // not a constant. EXTRA-origin subgoals skip this (absorbed at closure anyway).
                     if (subGoalId != null
                             && !goalTree.isExtraOriginSubgoal(subGoalId)) {
-                        int budget = goalTree.countUnmetCriteria(subGoalId);
-                        int used = subgoalRetryCount.merge(subGoalId, 1, Integer::sum);
-                        if (used <= budget) {
+                        if (stopPolicy.retry(subGoalId, goalTree.countUnmetCriteria(subGoalId))) {
                             goalCommands.resetGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
-                            stopPolicy.stagnationReset();
                             lastEvaluatedScore = Double.NaN;
                             context = context.withPlateauCycles(0)
                                     .consumeRequest(BasicSignals.SCORE_PLATEAU)
@@ -945,12 +912,8 @@ public class AutobuilderService implements CheckpointableState {
                                     .consumeRequest(BasicSignals.LOW_CONFIDENCE)
                                     .withStagnationCircuitBreakerActive(false)
                                     .withGoalProgress(GoalProgressState.NOT_EVALUATED);
-                            log.warn("T2-EI slice 1b: required subgoal {} exhausted — retry {}/{} (budget = unmet criteria; reset stagnation, not giving up)",
-                                    subGoalId, used, budget);
                             break;
                         }
-                        log.warn("T2-EI slice 1b: required subgoal {} exhausted its retry budget ({}/{}, budget = unmet criteria) — giving up",
-                                subGoalId, used, budget);
                     }
 
                     // T2-EJ: retries are spent (the block above fell through) and the subgoal is
@@ -960,13 +923,11 @@ public class AutobuilderService implements CheckpointableState {
                     // divides nothing. Counts toward the exhaustion runaway brake exactly like
                     // the T4-BP-4 residue path — at the cap the give-up wins. EXTRA-origin
                     // subgoals are not divided (absorbed at closure anyway).
-                    if (consecutiveSubgoalExhaustionsWithoutMerge + 1 < settings.maxSubgoalExhaustions()
-                            && !goalTree.isExtraOriginSubgoal(subGoalId)) {
+                    if (stopPolicy.mayRestructure() && !goalTree.isExtraOriginSubgoal(subGoalId)) {
                         java.util.List<String> unmet = unmetCriteriaTexts(context, verified);
                         java.util.List<String> childIds = goalProgression.divideExhaustedSubGoal(subGoalId, unmet);
                         if (!childIds.isEmpty()) {
-                            consecutiveSubgoalExhaustionsWithoutMerge++;
-                            stopPolicy.stagnationReset();
+                            stopPolicy.restructured();
                             lastEvaluatedScore = Double.NaN;
                             log.warn("T2-EJ: divided exhausted subgoal {} into {} per-criterion subgoals instead of giving up",
                                     subGoalId, childIds.size());
@@ -981,25 +942,20 @@ public class AutobuilderService implements CheckpointableState {
                         }
                     }
 
-                    consecutiveSubgoalExhaustionsWithoutMerge++;
-                    stopPolicy.stagnationReset();
+                    var givenUp = stopPolicy.givenUp(subGoalId);
                     lastEvaluatedScore = Double.NaN;
                     context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
-                    log.warn("Subgoal exhausted (subGoalId={}, consecutiveWithoutMerge={}/{}). Marking GIVEN_UP and recovering.",
-                            subGoalId, consecutiveSubgoalExhaustionsWithoutMerge, settings.maxSubgoalExhaustions());
 
                     goalProgression.applyGoalProgress(subGoalId, GoalProgressState.GIVEN_UP,
-                            "exhausted after " + consecutiveSubgoalExhaustionsWithoutMerge + " cycles without merge");
+                            "exhausted after " + givenUp.inARow() + " cycles without merge");
 
                     // T2-AL: if a strict majority of siblings are GIVEN_UP with no completions,
                     // give up on the parent branch entirely rather than replanning more siblings.
                     goalProgression.exhaustParentIfStuck(subGoalId, settings.minExhaustedChildren());
 
-                    if (consecutiveSubgoalExhaustionsWithoutMerge >= settings.maxSubgoalExhaustions()) {
-                        log.error("Exhaustion runaway detected: {} consecutive subgoal exhaustions without a merge. Escalating to root exhaustion — manual input required.",
-                                consecutiveSubgoalExhaustionsWithoutMerge);
+                    if (givenUp.runaway()) {
                         stuckLayer.report(com.walpro.autobuilder.run.StuckObservation.Source.EXHAUSTION,
-                                consecutiveSubgoalExhaustionsWithoutMerge + " subgoals in a row were given up without a merge",
+                                givenUp.inARow() + " subgoals in a row were given up without a merge",
                                 java.util.List.of());
                         // Emit GOAL_EXHAUSTED + SYSTEM_PAUSED signals; the cycle continues normally
                         // so deriveCycleResult picks up GOAL_EXHAUSTED → next scheduled run halts.
@@ -1188,9 +1144,7 @@ public class AutobuilderService implements CheckpointableState {
         context = trackScorePlateau(context);
 
         if (context.merged()) {
-            consecutiveSubgoalExhaustionsWithoutMerge = 0;
-            subgoalRetryCount.clear(); // T2-EI slice 1b: a merge means progress — refresh retry budgets
-            stopPolicy.merged();
+            stopPolicy.merged(); // T2-EI slice 1b: a merge means progress — also refreshes the retry budgets
             if (context.stagnationCircuitBreakerActive()) {
                 log.info("Merge detected — resetting stagnation circuit breaker.");
                 context = context.withStagnationCircuitBreakerActive(false);
@@ -1695,7 +1649,6 @@ public class AutobuilderService implements CheckpointableState {
         try {
             lifecycle.resetOnDisk();
 
-            consecutiveSubgoalExhaustionsWithoutMerge = 0;
             stopPolicy.restore(null);
             lastEvaluatedScore = Double.NaN;
             systemPaused = false;

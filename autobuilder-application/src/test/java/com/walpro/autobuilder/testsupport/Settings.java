@@ -59,6 +59,12 @@ public final class Settings {
         return v.settings();
     }
 
+    private static void set(Class<?> owner, Object target, RunSettings settings) throws ReflectiveOperationException {
+        java.lang.reflect.Field field = owner.getDeclaredField("settings");
+        field.setAccessible(true);
+        field.set(target, settings);
+    }
+
     /** Changes the settings of a service already built -- for a test that changes one between two steps. */
     public static void replace(AutobuilderService service, Consumer<Values> change) {
         try {
@@ -68,9 +74,9 @@ public final class Settings {
             change.accept(v);
             RunSettings replaced = v.settings();
             field.set(service, replaced);
-            java.lang.reflect.Field own = RunCoordinator.class.getDeclaredField("settings");
-            own.setAccessible(true);
-            own.set(Run.of(service), replaced);
+            // the parts the builder wired over the service read the same settings
+            set(RunCoordinator.class, Run.of(service), replaced);
+            set(com.walpro.autobuilder.core.engine.StopPolicy.class, Run.stopPolicyOf(service), replaced);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }

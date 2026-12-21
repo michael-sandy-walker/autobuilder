@@ -139,10 +139,38 @@ class StopPolicyTest {
     }
 
     @Test
+    void aMergingSubgoalsGiveUpIsPostponedAtMostThreeTimes() {
+        assertThat(policy.postponeGiveUp("sub-1", 0)).isTrue();
+        assertThat(policy.postponeGiveUp("sub-1", 2)).isTrue();
+        assertThat(policy.postponeGiveUp("sub-1", StopPolicy.MAX_POSTPONED_GIVE_UPS)).isFalse();
+    }
+
+    @Test
+    void aRequiredSubgoalGetsOneRetryPerUnmetCriterion() {
+        assertThat(policy.retry("sub-1", 2)).isTrue();
+        assertThat(policy.retry("sub-1", 2)).isTrue();
+        assertThat(policy.retry("sub-1", 2)).isFalse();
+        policy.merged();
+        assertThat(policy.retry("sub-1", 2)).as("a merge refreshes the budget").isTrue();
+    }
+
+    @Test
+    void giveUpsAndRestructuresInARowRunAwayAtTheCap() {
+        // the default cap is 5 subgoals exhausted in a row without a merge
+        policy.givenUp("a");
+        policy.restructured();
+        policy.givenUp("b");
+        assertThat(policy.mayRestructure()).isTrue();
+        assertThat(policy.givenUp("c")).isEqualTo(new StopPolicy.GiveUp(4, false));
+        assertThat(policy.mayRestructure()).as("one more would reach the cap: the give-up wins").isFalse();
+        assertThat(policy.givenUp("d")).isEqualTo(new StopPolicy.GiveUp(5, true));
+    }
+
+    @Test
     void theStreaksArePutBackFromAPoint() {
-        policy.restore(new StopPolicy.Counters(2, 1, 0));
+        policy.restore(new StopPolicy.Counters(2, 1, 0, 0, Map.of()));
         assertThat(policy.afterBuildBlockedCycle(idleWithBrokenBuild())).isPresent();
         policy.restore(null);
-        assertThat(policy.counters()).isEqualTo(new StopPolicy.Counters(0, 0, 0));
+        assertThat(policy.counters()).isEqualTo(new StopPolicy.Counters(0, 0, 0, 0, Map.of()));
     }
 }

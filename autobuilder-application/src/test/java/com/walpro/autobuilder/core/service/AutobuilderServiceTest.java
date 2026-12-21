@@ -274,10 +274,8 @@ class AutobuilderServiceTest {
         // the subgoal is given up as before.
         when(goalPlannerService.countUnmetCriteria("sub-1")).thenReturn(1);
         // Pre-seed one used retry so this exhaustion (used=2) exceeds the budget of 1.
-        @SuppressWarnings("unchecked")
-        java.util.Map<String, Integer> retryMap = (java.util.Map<String, Integer>)
-                org.springframework.test.util.ReflectionTestUtils.getField(autobuilderService, "subgoalRetryCount");
-        retryMap.put("sub-1", 1);
+        Run.stopPolicyOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.StopPolicy.Counters(
+                0, 0, 0, 0, java.util.Map.of("sub-1", 1)));
 
         CycleContextData exhaustedCtx = contextWithResultAndGoals(
                 CycleResultState.SUBGOAL_EXHAUSTED, "root-1", "sub-1");
@@ -299,10 +297,8 @@ class AutobuilderServiceTest {
         // The budget is relative ([[feedback-relative-thresholds]]): a subgoal with 3 unmet
         // criteria gets a 3rd fresh attempt where a 1-criterion subgoal would already give up.
         when(goalPlannerService.countUnmetCriteria("sub-1")).thenReturn(3);
-        @SuppressWarnings("unchecked")
-        java.util.Map<String, Integer> retryMap = (java.util.Map<String, Integer>)
-                org.springframework.test.util.ReflectionTestUtils.getField(autobuilderService, "subgoalRetryCount");
-        retryMap.put("sub-1", 2); // this exhaustion is attempt 3 of budget 3
+        Run.stopPolicyOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.StopPolicy.Counters(
+                0, 0, 0, 0, java.util.Map.of("sub-1", 2))); // this exhaustion is attempt 3 of budget 3
 
         CycleContextData exhaustedCtx = contextWithResultAndGoals(
                 CycleResultState.SUBGOAL_EXHAUSTED, "root-1", "sub-1");
@@ -412,8 +408,8 @@ class AutobuilderServiceTest {
     void runAutobuilderCycle_whenSubgoalExhausted_divideOnExhaustion_atRunawayCap_givesUp() {
         // T2-EJ: division counts toward the exhaustion runaway brake like the residue path —
         // at the cap the give-up wins and division is not even attempted.
-        org.springframework.test.util.ReflectionTestUtils.setField(autobuilderService,
-                "consecutiveSubgoalExhaustionsWithoutMerge", 4); // max default 5 → 4+1 not < 5
+        Run.stopPolicyOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.StopPolicy.Counters(
+                0, 0, 0, 4, java.util.Map.of())); // max default 5 → 4+1 not < 5
 
         CycleContextData exhaustedCtx = contextWithResultAndGoals(
                 CycleResultState.SUBGOAL_EXHAUSTED, "root-1", "sub-1");
@@ -1223,7 +1219,7 @@ class AutobuilderServiceTest {
         // verification would confirm. The rescue promoting ANY subgoal must avert the pause.
         CycleContextData stagnatingCtx = contextWithResultAndGoals(CycleResultState.STAGNATING, "root-1", "sub-1");
         setStoredContext(stagnatingCtx);
-        Run.stopPolicyOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.StopPolicy.Counters(0, 0, 9));
+        Run.stopPolicyOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.StopPolicy.Counters(0, 0, 9, 0, java.util.Map.of()));
         when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new com.walpro.autobuilder.goal.GoalProgression.VerifyBeforePauseResult(false, 2));
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
@@ -1243,7 +1239,7 @@ class AutobuilderServiceTest {
         // rescue must not weaken the brake, only stop it firing over completed work.
         CycleContextData stagnatingCtx = contextWithResultAndGoals(CycleResultState.STAGNATING, "root-1", "sub-1");
         setStoredContext(stagnatingCtx);
-        Run.stopPolicyOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.StopPolicy.Counters(0, 0, 9));
+        Run.stopPolicyOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.StopPolicy.Counters(0, 0, 9, 0, java.util.Map.of()));
         when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new com.walpro.autobuilder.goal.GoalProgression.VerifyBeforePauseResult(false, 0));
 

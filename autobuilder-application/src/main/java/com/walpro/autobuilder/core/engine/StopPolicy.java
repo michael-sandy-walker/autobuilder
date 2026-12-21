@@ -24,8 +24,8 @@ import java.util.Optional;
 @Slf4j
 @Component
 @StateHolder(value = StateBucket.ALREADY_PERSISTED,
-        note = "the zero-work, planner-empty and stagnation streaks; captured and restored with the run's brakes "
-                + "(\"runBrakes\")")
+        note = "the zero-work, planner-empty, stagnation and exhaustion streaks and the retry counts; captured and "
+                + "restored with the run's brakes (\"runBrakes\")")
 public class StopPolicy {
 
     /** The halt reason when only a requirement no kept test answers stands between the root and closure (T6-U). */
@@ -48,6 +48,24 @@ public class StopPolicy {
     private int consecutiveStagnatingCyclesWithoutMerge;
     static final int STAGNATION_BREAKER_THRESHOLD = 5;
     static final int STAGNATION_PAUSE_THRESHOLD = 10;
+
+    /**
+     * T1-AK: subgoals exhausted in a row without a merge -- given up, re-scoped to their residue or divided. At
+     * {@link RunSettings#maxSubgoalExhaustions} the run escalates to root exhaustion.
+     */
+    private int consecutiveSubgoalExhaustionsWithoutMerge;
+
+    /** T2-EI slice 1b: the retries each exhausted subgoal has used; a merge refreshes them all. */
+    private final java.util.Map<String, Integer> subgoalRetryCount = new java.util.HashMap<>();
+
+    /**
+     * T1-BY: how many times in a row a merging subgoal's give-up may be postponed. Prevents an immortal subgoal that
+     * keeps producing accepted-but-plateau merges.
+     */
+    static final int MAX_POSTPONED_GIVE_UPS = 3;
+
+    /** The halt reason when a subgoal is exhausted but none is current (T1-AR fix 1). */
+    public static final String NULL_SUBGOAL_HALT = "null-subgoal-halt";
 
     public StopPolicy(RunSettings settings, GoalProgression goalProgression, StuckLayer stuckLayer) {
         this.settings = settings;
@@ -206,23 +224,103 @@ public class StopPolicy {
         consecutiveStagnatingCyclesWithoutMerge = 0;
     }
 
-    /** A merge is progress: every streak this policy counts starts again. */
+    // ---- the exhaustion ladder (SUBGOAL_EXHAUSTED) ------------------------------------------------------------
+
+    /**
+     * T1-AR fix 2, T1-BY: a subgoal that merged in the cycle that exhausted it is not given up yet -- at most
+     * {@link #MAX_POSTPONED_GIVE_UPS} times in a row.
+     *
+     * @param postponedSoFar how often this subgoal's give-up was already postponed
+     */
+    public boolean postponeGiveUp(String subGoalId, int postponedSoFar) {
+        if (postponedSoFar < MAX_POSTPONED_GIVE_UPS) {
+            log.info("SUBGOAL_EXHAUSTED but merge occurred — postponing the give-up (count={}/{}) for subGoalId={}.",
+                    postponedSoFar + 1, MAX_POSTPONED_GIVE_UPS, subGoalId);
+            return true;
+        }
+        log.warn("SUBGOAL_EXHAUSTED + merge occurred but postponement cap reached ({}/{}) — giving it up for subGoalId={}.",
+                postponedSoFar, MAX_POSTPONED_GIVE_UPS, subGoalId);
+        return false;
+    }
+
+    /**
+     * T1-AR fix 1: exhausted with no current subgoal -- every subgoal is already given up, nothing can recover; the run
+     * halts. Returns the reason.
+     */
+    public String noSubgoalToRecover() {
+        log.error("SUBGOAL_EXHAUSTED with null currentSubGoalId — no subgoal to recover. Halting system.");
+        return NULL_SUBGOAL_HALT;
+    }
+
+    /**
+     * T4-BP-4, T2-EJ: whether an exhausted subgoal may still be restructured (re-scoped to its residue, or divided)
+     * instead of given up: only while one more exhaustion stays under the runaway cap -- at the cap the give-up wins.
+     */
+    public boolean mayRestructure() {
+        return consecutiveSubgoalExhaustionsWithoutMerge + 1 < settings.maxSubgoalExhaustions();
+    }
+
+    /** An exhausted subgoal was restructured instead of given up: it counts toward the runaway as a give-up does. */
+    public void restructured() {
+        consecutiveSubgoalExhaustionsWithoutMerge++;
+        consecutiveStagnatingCyclesWithoutMerge = 0;
+    }
+
+    /**
+     * T2-EI slice 1b: a required subgoal's earned retry. The budget is one attempt per currently unmet criterion (the
+     * caller counts them, floor 1 there); this counts the attempt and says whether it is within the budget.
+     */
+    public boolean retry(String subGoalId, int budget) {
+        int used = subgoalRetryCount.merge(subGoalId, 1, Integer::sum);
+        if (used <= budget) {
+            consecutiveStagnatingCyclesWithoutMerge = 0;
+            log.warn("T2-EI slice 1b: required subgoal {} exhausted — retry {}/{} (budget = unmet criteria; reset stagnation, not giving up)",
+                    subGoalId, used, budget);
+            return true;
+        }
+        log.warn("T2-EI slice 1b: required subgoal {} exhausted its retry budget ({}/{}, budget = unmet criteria) — giving up",
+                subGoalId, used, budget);
+        return false;
+    }
+
+    /** A subgoal is given up: how many were given up in a row, and whether that is the exhaustion runaway (T1-AK). */
+    public record GiveUp(int inARow, boolean runaway) {
+    }
+
+    public GiveUp givenUp(String subGoalId) {
+        consecutiveSubgoalExhaustionsWithoutMerge++;
+        consecutiveStagnatingCyclesWithoutMerge = 0;
+        log.warn("Subgoal exhausted (subGoalId={}, consecutiveWithoutMerge={}/{}). Marking GIVEN_UP and recovering.",
+                subGoalId, consecutiveSubgoalExhaustionsWithoutMerge, settings.maxSubgoalExhaustions());
+        boolean runaway = consecutiveSubgoalExhaustionsWithoutMerge >= settings.maxSubgoalExhaustions();
+        if (runaway) {
+            log.error("Exhaustion runaway detected: {} consecutive subgoal exhaustions without a merge. Escalating to root exhaustion — manual input required.",
+                    consecutiveSubgoalExhaustionsWithoutMerge);
+        }
+        return new GiveUp(consecutiveSubgoalExhaustionsWithoutMerge, runaway);
+    }
+
+    /** A merge is progress: every streak this policy counts starts again, and every retry budget is refreshed. */
     public void merged() {
         consecutiveZeroWorkCycles = 0;
         consecutivePlannerEmptyOutputCycles = 0;
         consecutiveStagnatingCyclesWithoutMerge = 0;
+        consecutiveSubgoalExhaustionsWithoutMerge = 0;
+        subgoalRetryCount.clear();
     }
 
     // ---- the streaks, checkpointed with the run's brakes -----------------------------------------------------------
 
     /** The streaks as the "runBrakes" snapshot records them. */
     public record Counters(int consecutiveZeroWorkCycles, int consecutivePlannerEmptyOutputCycles,
-                           int consecutiveStagnatingCyclesWithoutMerge) {
+                           int consecutiveStagnatingCyclesWithoutMerge, int consecutiveSubgoalExhaustionsWithoutMerge,
+                           java.util.Map<String, Integer> subgoalRetryCount) {
     }
 
     public Counters counters() {
         return new Counters(consecutiveZeroWorkCycles, consecutivePlannerEmptyOutputCycles,
-                consecutiveStagnatingCyclesWithoutMerge);
+                consecutiveStagnatingCyclesWithoutMerge, consecutiveSubgoalExhaustionsWithoutMerge,
+                new java.util.TreeMap<>(subgoalRetryCount));
     }
 
     /** Puts back the streaks a point recorded; zero when it recorded none. */
@@ -230,5 +328,8 @@ public class StopPolicy {
         consecutiveZeroWorkCycles = counters == null ? 0 : counters.consecutiveZeroWorkCycles();
         consecutivePlannerEmptyOutputCycles = counters == null ? 0 : counters.consecutivePlannerEmptyOutputCycles();
         consecutiveStagnatingCyclesWithoutMerge = counters == null ? 0 : counters.consecutiveStagnatingCyclesWithoutMerge();
+        consecutiveSubgoalExhaustionsWithoutMerge = counters == null ? 0 : counters.consecutiveSubgoalExhaustionsWithoutMerge();
+        subgoalRetryCount.clear();
+        if (counters != null && counters.subgoalRetryCount() != null) subgoalRetryCount.putAll(counters.subgoalRetryCount());
     }
 }

@@ -18,6 +18,20 @@ public final class Run {
         return (RunCoordinator) field(AutobuilderService.class, service, "run");
     }
 
+    /** T4-MC step 3: the project lifecycle the builder wired to the service. */
+    public static com.walpro.autobuilder.core.service.ProjectLifecycle lifecycleOf(AutobuilderService service) {
+        return (com.walpro.autobuilder.core.service.ProjectLifecycle) field(AutobuilderService.class, service, "lifecycle");
+    }
+
+    /**
+     * T4-EG: a Continue as the start does it -- the lifecycle restores the point, the service takes over what was
+     * restored into the run's state.
+     */
+    public static void continueProject(AutobuilderService service) {
+        Object continued = org.springframework.test.util.ReflectionTestUtils.invokeMethod(lifecycleOf(service), "continueProject");
+        if (continued != null) org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "continuedFrom", continued);
+    }
+
     /** The run lock, for a test that plays a cycle holding it. */
     public static ReentrantLock lockOf(AutobuilderService service) {
         return (ReentrantLock) field(RunCoordinator.class, of(service), "lock");

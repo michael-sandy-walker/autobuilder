@@ -10,16 +10,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
 
-import com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.core.lifecycle.*;
 import org.springframework.stereotype.Service;
 
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
-import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
 import com.walpro.autobuilder.core.init.StartMode;
 import com.walpro.autobuilder.core.init.StartModeService;
-import com.walpro.autobuilder.core.init.SystemResetConfig;
 import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
 import com.walpro.autobuilder.goal.CoverageReviewResult;
 import com.walpro.autobuilder.run.goal.GoalView;
@@ -34,7 +31,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 
-import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.CycleResultState;
 import com.walpro.autobuilder.run.SignalType;
@@ -49,11 +45,6 @@ import com.walpro.autobuilder.run.DerivedFacts;
                 + "flag decide promotion, division and halting")
 public class AutobuilderService implements CheckpointableState {
 
-    private final SeedCoordinator seedCoordinator;
-    private final BuildSystemBootstrap buildSystemBootstrap;
-    private final FileService fileService;
-    private final AutobuilderConfigProperties autobuilderConfig;
-    private final SystemResetConfig systemResetConfig;
     private final CycleContextCoordinator contextCoordinator;
     private final CycleExecutor cycleExecutor;
 
@@ -62,6 +53,9 @@ public class AutobuilderService implements CheckpointableState {
 
     /** T4-MC step 2: the run lock, the cycle boundary and the one way into a cycle. */
     private final RunCoordinator run;
+
+    /** T4-MC step 3: how the run begins, Continue, the root goal, the reset on disk, the project journal. */
+    private final ProjectLifecycle lifecycle;
 
     /** Merged cycles since the last mid-run preserve. */
     private int cyclesSincePreserve;
@@ -72,7 +66,6 @@ public class AutobuilderService implements CheckpointableState {
     private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final com.walpro.autobuilder.goal.GoalProgression goalProgression;
-    private final com.walpro.autobuilder.goal.GoalTreeSync goalTreeSync;
 
     private final BehaviourLogger behaviourLogger;
 
@@ -107,21 +100,11 @@ public class AutobuilderService implements CheckpointableState {
      */
     private final com.walpro.autobuilder.core.propose.ProposeStep proposeStep;
 
-    /** T4-DP: names how this run begins and refuses a mode the tree cannot support. */
-    private final com.walpro.autobuilder.core.init.StartModeService startModeService;
 
-    /** T4-CQ: records an adopted tree's member-protected text. */
-    private final com.walpro.autobuilder.build.ProtectedPaths protectedPaths;
 
-    /**
-     * T4-DR: the tree-property repairs, shared with the merge path, applied once -- staged -- to the tree a
-     * CONTINUE_LINEAGE run is handed, because a merge is an event that run may never have.
-     */
-    private final com.walpro.autobuilder.core.build.StagedLineageRepair stagedLineageRepair;
 
     private final com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
 
-    private final com.walpro.autobuilder.adapter.ProjectKernel projectKernel;
 
     /** T2-ES: the one home for injecting work items. */
     private final com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector blockerSubgoalInjector;
@@ -262,24 +245,6 @@ public class AutobuilderService implements CheckpointableState {
 
     private boolean systemPaused = false;
 
-    /**
-     * T4-DP: the start was refused, so this run never initialised. The scheduler must not cycle on
-     * a tree nobody confirmed — the refusal exists precisely to leave the disk untouched, and a
-     * loop that then starts working defeats it.
-     */
-    private volatile boolean startRefused = false;
-
-    /**
-     * T4-CQ: adopted, but with nothing to work towards yet.
-     *
-     * <p>{@code ADOPT_PROJECT} deliberately does not invent a goal for a codebase the loop did not
-     * write. It then has to actually WAIT for one, which is not the same as being refused: the
-     * start succeeded, the tree is adopted, and only the purpose is missing. Cycling anyway walks
-     * into the planner's no-goals fallback, which then invented placeholder parent ids; the first
-     * lookup of one threw {@code Parent goal not found}, which is how the first adopted run died
-     * at boot. (The fallback now points at the real root, or changes nothing when there is none.)
-     */
-    private volatile boolean awaitingGoal = false;
 
     /** T5-BF follow-up: guards {@link #emitSystemPausedOnce} — one behaviour event per pause
      *  episode. Reset alongside {@code systemPaused} on the first provably-unpaused tick. */
@@ -572,95 +537,40 @@ public class AutobuilderService implements CheckpointableState {
         });
     }
 
+
+
+
+
+
+    /**
+     * The start at boot: {@link ProjectLifecycle#start} decides and does it; what a Continue restored into the run's
+     * state is taken over here, where that state lives until T4-MC step 5.
+     */
     @PostConstruct
     public void init() throws IOException {
-        if (!settings.bootstrapEnabled()) {
-            log.warn("Autobuilder bootstrap disabled via configuration (autobuilder.bootstrap.enabled=false)");
-            return;
-        }
-
-        // T4-DP: how this run begins, said once and checked against what is actually in the tree.
-        // The check is not ceremony: NEW_PROJECT clears output/, the standard entry point defaulted
-        // to it, and on 2026-09-03 the target was a codebase the loop had not written.
-        StartModeService.Decision start = startModeService.decide();
-        if (!start.allowed()) {
-            log.warn("T4-DP: refusing to start in {} — {}", start.mode(), start.explanation());
-            log.warn("T4-DP: nothing on disk has been touched. Set autobuilder.start.mode to a mode "
-                    + "this tree supports, then restart.");
-            startRefused = true;
-            return;
-        }
-        performStart(start);
-        StartMode startedAs = start.mode();
-        // T4-CQ: the adopted text is the authority for "keep what exists"; it is recorded before any
-        // cycle can write, and a baseline already there (a restart of the same adoption) is kept.
-        if (startedAs == StartMode.ADOPT_PROJECT) protectedPaths.recordAdoptionBaseline();
-        // T4-DK: and the digest of every adopted file, so "was anything changed?" is a fact, not a reading.
-        if (startedAs == StartMode.ADOPT_PROJECT) adoptionManifest.recordIfAbsent();
-        if (startedAs == StartMode.ADOPT_PROJECT && goalTree.getRootGoal() == null) {
-            awaitingGoal = true;
-            log.warn("T4-CQ: adopted {} and it has no goal yet, so the loop is waiting rather than "
-                    + "cycling. Read it with GET /autobuilder/cold-read and set one with "
-                    + "POST /autobuilder/goal.", startModeService.situation());
-            return;
-        }
-        repairInheritedTree(startedAs);
-        firstCycleWhenReady = true;
-    }
-
-    /** T4-EG: the first cycle is owed once the application is up (see {@link #runFirstCycle}). */
-    private volatile boolean firstCycleWhenReady = false;
-
-    /**
-     * The first cycle, once every bean exists. It used to run at the end of {@code init}, inside this bean's own
-     * creation, so the state manifest could not hand this service over: the first cycle's checkpoint was written
-     * without its decisions (field, 2026-11-04: "checkpoint was incomplete when taken: autobuilderService:
-     * unresolvable -- currently in creation"), and a Continue from that point re-ran a fulfilled terminal.
-     */
-    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
-    public void runFirstCycle() {
-        if (!firstCycleWhenReady) return;
-        firstCycleWhenReady = false;
-        run.tick();
+        lifecycle.start().ifPresent(this::continuedFrom);
     }
 
     /**
-     * T4-DR: applies the structural repairs the loop already owns to the tree it was HANDED,
-     * before the run spends a cycle on anything else.
+     * T4-DP slice 4: release a held run and start it in {@code requested} ({@link ProjectLifecycle#startNow}), under the
+     * run lock, so a release cannot interleave with a pause, a rewind or an input that holds it.
      *
-     * <p><b>Why this is not the merge hook's job.</b> Those repairs assert a property of the tree
-     * — "a type that is asked for must be obtainable", "a type sits with the peers that name it" —
-     * and a property of the tree is true or false whether or not this cycle wrote to it. A run
-     * that inherits its tree starts with the property already false and may never merge at all:
-     * {@code 2026-09-03_20-25-22} named its own unstartable tree in its goal text, rendered the
-     * diagnosis eight times, and ran 44 cycles with zero merges, so the repair for that exact tree
-     * was never entered. Measured over the whole corpus, that run and one pre-{@code T1-FX} run
-     * are the only two whose finding the merge hook could never reach.
-     *
-     * <p><b>Only {@link StartMode#CONTINUE_LINEAGE}.</b> {@code NEW_PROJECT} clears the tree, so
-     * there is nothing inherited to repair. {@code ADOPT_PROJECT} is a codebase the loop did not
-     * write and has not yet been given a goal — rewriting someone else's source before anyone has
-     * asked for work is not a repair, it is an uninvited edit, and {@code T4-CQ}'s cold read is
-     * where an adopted tree's findings belong. {@code ASK} touches nothing by definition.
+     * @return the decision that was acted on, or the refusal that stopped it
      */
-    void repairInheritedTree(StartMode startedAs) {
-        if (startedAs != StartMode.CONTINUE_LINEAGE) return;
+    public StartModeService.Decision startNow(StartMode requested) throws IOException {
+        run.lockForCommand();
         try {
-            log.info("T4-DR: continuing a lineage — checking the tree as found for structural "
-                    + "findings the loop can already repair, before the first cycle.");
-            // T4-MH: only staged -- repaired in a copy, built, then published; never written into output/ directly.
-            stagedLineageRepair.repair();
-        } catch (Exception e) {
-            // Best-effort, exactly as on the merge path: a repair that cannot run must never stop
-            // a run from starting.
-            log.warn("T4-DR: start-of-run tree repair could not run — {}", e.toString());
+            var started = lifecycle.startNow(requested);
+            if (started.continued() != null) continuedFrom(started.continued());
+            return started.decision();
+        } finally {
+            run.release();
         }
     }
 
     /**
-     * T4-CQ: the root goal of an adopted project, set by the operator. T4-ML: a command like the others -- between
-     * cycles, under the run lock, with a point written so a Continue finds the goal (it was the controller's own,
-     * unlocked, so two requests could both find no root).
+     * T4-CQ: the root goal of an adopted project, set by the operator ({@link ProjectLifecycle#setRootGoal}), under the
+     * run lock and with a point written so a Continue finds the goal.
      *
      * @return the new root goal's id
      * @throws IllegalStateException when the run already has a root goal
@@ -668,29 +578,8 @@ public class AutobuilderService implements CheckpointableState {
     public String setRootGoal(String goalText) {
         run.lockForCommand();
         try {
-            var existing = goalTree.getRootGoal();
-            if (existing != null) {
-                throw new IllegalStateException("This run already has a root goal (" + existing.getId()
-                        + "). Replacing what a run is pursuing is a different run, not an edit.");
-            }
-            String goalId = "goal-" + java.util.UUID.randomUUID();
-            try {
-                fileService.ensureFolderExists("bootstrap");
-                // Written as given, not stripped: bootstrap/seed.obligations.txt is keyed to the seed's
-                // hash, so re-posting a target's own seed with its indentation trimmed moved the seed
-                // and silently dropped the operator's obligations (first adopted run, 2026-09-24).
-                fileService.writeFile("bootstrap/seed.txt", goalText);
-            } catch (IOException e) {
-                // The live goal still gets set: losing the durable copy costs a restart, not the run.
-                log.warn("T4-CQ: could not persist the goal to bootstrap/seed.txt: {}", e.getMessage());
-            }
-            // The same bytes as the seed file, for the same reason: obligations are keyed to the hash
-            // of the root goal's text, and a stripped copy never matched (both adopted runs of
-            // 2026-09-24 read SEED_MOVED). A seed-driven run keeps its text as written, so this does too.
-            goalCommands.addInitialGoal(goalId, goalText, "operator");
-            goalProvided();
+            String goalId = lifecycle.setRootGoal(goalText);
             pointOutsideACycle("a root goal was set");
-            log.warn("T4-CQ: root goal set by request on an adopted project — {}", goalId);
             return goalId;
         } finally {
             run.release();
@@ -698,95 +587,14 @@ public class AutobuilderService implements CheckpointableState {
     }
 
     /**
-     * T4-CQ: a goal arrived for an adopted project, so it may start working. Called by {@link #setRootGoal} and by the
-     * reverse-engineering job once its goal tree exists -- the loop is held until then, so no cycle runs beside it.
+     * T4-EG: takes over what a Continue restored ({@link ProjectLifecycle.Continued}): the service's own decisions from
+     * the point, the carried cycle context the next tick reads, and the halt flags. Only leaving is taken back: a
+     * person's stop is lifted, so a loop that was running runs on; a halt the loop reached itself stays as it was.
      */
-    public void goalProvided() {
-        if (awaitingGoal) {
-            awaitingGoal = false;
-            log.warn("T4-CQ: a goal was set — the adopted project starts on the next cycle.");
-        }
-    }
-
-    /** Whether this run is adopted and still has nothing to work towards. */
-    public boolean awaitingGoal() {
-        return awaitingGoal;
-    }
-
-    /**
-     * T4-DP slice 4: release a held run and start it in {@code requested}.
-     *
-     * <p>The counterpart to {@link StartMode#ASK}, which holds a run before anything on disk is
-     * touched. Without a release the hold is a dead end and the only way out is a restart, which
-     * defeats the point of holding rather than defaulting.
-     *
-     * <p>Deliberately does NOT run the first cycle itself: the scheduler picks the run up within a
-     * tick, and a cycle can take minutes, which is not something to do on the caller's thread while
-     * it waits for an answer.
-     *
-     * @return the decision that was acted on, or the refusal that stopped it
-     */
-    public StartModeService.Decision startNow(StartMode requested) throws IOException {
-        // T4-MC: the run lock, like every other change to the run's state, so a release cannot interleave with a
-        // pause, a rewind or an input that holds it. It was the object monitor, which nothing else took.
-        run.lockForCommand();
-        try {
-            return startNowLocked(requested);
-        } finally {
-            run.release();
-        }
-    }
-
-    private StartModeService.Decision startNowLocked(StartMode requested) throws IOException {
-        if (!startRefused) {
-            return new StartModeService.Decision(false, startModeService.mode(),
-                    startModeService.situation(),
-                    "this run has already started; a start mode is chosen once, so restart to change it");
-        }
-        startModeService.setMode(requested);
-        StartModeService.Decision decision = startModeService.decide();
-        if (!decision.allowed()) {
-            log.warn("T4-DP: refusing to start in {} — {}", decision.mode(), decision.explanation());
-            return decision;
-        }
-        performStart(decision);
-        // Last, and only once the start actually succeeded: until this flips the scheduler stays
-        // idle, which is what makes a refused or held run leave the disk alone.
-        startRefused = false;
-        log.warn("T4-DP: released by request — starting in {}", decision.mode());
-        return decision;
-    }
-
-    /** Whether this run is holding, waiting to be told how to start. */
-    public boolean held() {
-        return startRefused;
-    }
-
-    /**
-     * T4-EG: Continue is "continue with what we stopped" (user, 2026-11-04): the state the project stands at -- its tree,
-     * goals, inputs, the loop's decisions and the context the next tick reads -- returned to in total, whatever it is: a
-     * rewound state, one with a project brought in, a fulfilled goal. The point it stands at is the one a rewind would
-     * restore, so Continue is that restore with the newest position as its target. Only leaving is taken back: a person's
-     * stop is lifted, so a loop that was running runs on; a halt the loop reached itself stays as it was.
-     *
-     * <p>Not carried over, as for any rewind: the run's time and its allowance of rewinds, which are this run's own.
-     */
-    private void continueProject() {
-        var standing = checkpointService.standing();
-        if (standing.isEmpty()) {
-            log.info("T4-EG: continuing with no point to return to -- the tree and goals as they are on disk.");
-            return;
-        }
-        String at = standing.get().cycleId();
-        var result = rewindService.rewindTo(at, com.walpro.autobuilder.core.checkpoint.CacheMode.FAITHFUL, "continue", at);
-        if (!result.performed()) {
-            log.warn("T4-EG: continuing from {} was refused ({}) -- the tree and goals as they are on disk.",
-                    at, result.refusedBecause());
-            return;
-        }
-        List<String> failures = new java.util.ArrayList<>(result.failures());
-        restoreOwnDecisions(standing.get(), failures);
-        CycleContextData restored = result.carriedContext();
+    private void continuedFrom(ProjectLifecycle.Continued continued) {
+        List<String> failures = new java.util.ArrayList<>(continued.failures());
+        restoreOwnDecisions(continued.point(), failures);
+        CycleContextData restored = continued.restored();
         boolean stoppedByAPerson = restored != null && "user-pause".equals(restored.pausedReason());
         if (restored != null) context = stoppedByAPerson ? restored.withPausedReason(null) : restored;
         if (stoppedByAPerson) {
@@ -795,7 +603,7 @@ public class AutobuilderService implements CheckpointableState {
             endReportWrittenThisEpisode = false;
         }
         rootConvergenceTracker.resyncAfterRewind();
-        log.warn("T4-EG: continued from {} as it was left{}{}", at,
+        log.warn("T4-EG: continued from {} as it was left{}{}", continued.at(),
                 stoppedByAPerson ? " -- the stop lifted" : systemPaused ? " -- halted, as it was" : "",
                 failures.isEmpty() ? "" : "; " + failures);
     }
@@ -818,50 +626,6 @@ public class AutobuilderService implements CheckpointableState {
             failures.removeIf(f -> f.startsWith("autobuilderService: unresolvable") || f.endsWith("holder:" + stateKey())
                     || f.endsWith("holder:autobuilderService"));
         }
-    }
-
-    /** The start actions themselves, shared by the boot path and the release. */
-    private void performStart(StartModeService.Decision start) throws IOException {
-        StartMode mode = start.mode();
-        log.info("T4-DP: starting in {} ({}) — {}", mode, start.situation(), start.explanation());
-
-        // T4-DP: NEW_PROJECT is the only mode that may clear the tree, and ADOPT_PROJECT neither
-        // clears it nor seeds over what someone else wrote. T4-EG: CONTINUE_LINEAGE is the project
-        // exactly as it was left (continueProject).
-        boolean treeCleared = false;
-        if (mode == StartMode.CONTINUE_LINEAGE) {
-            if (kernelPublisher.hasJournal()) {
-                recoverJournal();
-                new com.walpro.autobuilder.goal.ResumeRegrounding(goalTree, goalCommands).reground("Resumed kernel lineage");
-            } else {
-                continueProject();
-            }
-        } else if (mode.discardsTheTree() && autobuilderConfig.isResetOnStart()) {
-            log.warn("Autobuilder system reset triggered via config (AutobuilderService)");
-            systemResetConfig.resetSystem();
-            treeCleared = true;
-        }
-
-        // T4-DP slice 3: after the start has actually happened, never before — NEW_PROJECT clears
-        // meta/, so a record written first would be deleted by the step it describes.
-        startModeService.recordStart(start, treeCleared);
-
-        if (mode != StartMode.ADOPT_PROJECT) {
-            seedCoordinator.seedFromFileIfNecessary();
-        } else {
-            log.info("T4-DP: ADOPT_PROJECT — not seeding a goal over a codebase the loop did not "
-                    + "write. Read it with GET /autobuilder/cold-read and set one deliberately.");
-        }
-
-        fileService.ensureFolderExists("output");
-
-        // T3-BT: seed build system skeleton into output/ before cycle 1 so that mvn compile
-        // succeeds on the first invocation and BUILD_FIX is not injected at session start.
-        if (!kernelPublisher.hasJournal()) {
-            buildSystemBootstrap.seedBuildSystemIfNecessary();
-        }
-        kernelPublisher.initialize(goalTree.getRootGoal(), purposeService.specification(),
-                goalTree.getAllGoals());
     }
 
     /**
@@ -946,9 +710,9 @@ public class AutobuilderService implements CheckpointableState {
      * ({@code settleCurrentSubGoal}).
      */
     private com.walpro.autobuilder.goal.GoalCommands.SubGoalRepair enterCycleBoundary() {
-        openProjectJournal();
+        lifecycle.openProjectJournal();
         try {
-            if (kernelPublisher.hasJournal()) recoverJournal();
+            if (kernelPublisher.hasJournal()) lifecycle.recoverJournal();
         } catch (IOException e) {
             throw new java.io.UncheckedIOException("The project must recover its journal projections before cycling", e);
         }
@@ -959,38 +723,13 @@ public class AutobuilderService implements CheckpointableState {
         return repair;
     }
 
-    /**
-     * T4-KJ, T4-KK: finish or roll back an interrupted publication, import any goal the journal does not hold yet,
-     * then restore the goal view from the journal (T4-MJ: the journal is the source of the goals it holds), which
-     * also brings back any goal a changed definition reopened.
-     */
-    private void recoverJournal() throws IOException {
-        kernelPublisher.recover();
-        goalTreeSync.importGoalsTheJournalLacks();
-        goalTreeSync.recoverJournalGoals();
-    }
-
-    /**
-     * Opens the project journal once the root goal has a specification. Startup opens it too; this covers a goal
-     * set after the start.
-     */
-    private void openProjectJournal() {
-        GoalView root = goalTree.getRootGoal();
-        String specification = purposeService.specification();
-        if (root == null || specification == null || specification.isBlank()) return;
-        try {
-            projectKernel.open(root.getId(), specification, goalTree.getAllGoals());
-        } catch (IOException | RuntimeException e) {
-            throw new IllegalStateException("Cannot initialize the publication journal", e);
-        }
-    }
 
     private void runAutobuilderCycleLocked(boolean requested) {
         // T4-DP: the start was refused, so nothing on disk was confirmed. Cycling here would undo
         // the point of the refusal, which is that the tree is left exactly as it was found.
         // T4-CQ: adopted with no goal is the same restraint for a different reason — there is
         // nothing to work towards, and the planner's fallback would invent goals that do not exist.
-        if (startRefused || awaitingGoal || importPending()) return;
+        if (lifecycle.held() || lifecycle.awaitingGoal() || importPending()) return;
         // T4-KO: a restore through the journal that the JVM stopped in the middle of is finished first, from the same
         // point, before anything else reads the half-restored state -- also under a pause, which a restore keeps.
         if (finishInterruptedRestore()) return;
@@ -1705,7 +1444,7 @@ public class AutobuilderService implements CheckpointableState {
         var pending = rewindService.interruptedRestore();
         if (pending.isEmpty()) return false;
         try {
-            recoverJournal();
+            lifecycle.recoverJournal();
         } catch (IOException e) {
             throw new java.io.UncheckedIOException("The project must recover its journal before finishing the restore", e);
         }
@@ -2050,10 +1789,7 @@ public class AutobuilderService implements CheckpointableState {
     public void forceReset() {
         run.lockForCommand();
         try {
-            log.warn("Manual reset requested via API — clearing graph, filesystem, and goal stack");
-            systemResetConfig.resetSystemForce();
-
-            fileService.ensureFolderExists("output");
+            lifecycle.resetOnDisk();
 
             consecutiveSubgoalExhaustionsWithoutMerge = 0;
             consecutiveStagnatingCyclesWithoutMerge = 0;

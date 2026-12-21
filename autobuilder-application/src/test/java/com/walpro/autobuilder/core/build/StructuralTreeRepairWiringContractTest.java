@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.build;
 
 import com.walpro.autobuilder.AutobuilderApplication;
 import com.walpro.autobuilder.roles.merge.MergeAgent;
-import com.walpro.autobuilder.core.service.AutobuilderService;
+import com.walpro.autobuilder.core.service.ProjectLifecycle;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,8 +61,9 @@ class StructuralTreeRepairWiringContractTest {
         assertThat(java.lang.reflect.Modifier.isFinal(field(StagedLineageRepair.class, StructuralTreeRepair.class)
                 .getModifiers())).as("a final field is a constructor argument, so the bean cannot exist without it")
                 .isTrue();
-        assertThat(java.lang.reflect.Modifier.isFinal(field(AutobuilderService.class, StagedLineageRepair.class)
-                .getModifiers())).as("the start-of-run pass takes the staged lineage repair in its constructor").isTrue();
+        assertThat(java.lang.reflect.Modifier.isFinal(field(ProjectLifecycle.class,
+                StagedLineageRepair.class).getModifiers()))
+                .as("the start-of-run pass takes the staged lineage repair in its constructor").isTrue();
     }
 
     private static Field field(Class<?> owner, Class<?> type) {

@@ -230,7 +230,7 @@ class ControlLoopTerminationTest {
     @Test
     void releasingAHeldStart_waitsForTheRunLock() throws Exception {
         AutobuilderService service = newService();
-        setField(service, "startRefused", true);
+        setField(com.walpro.autobuilder.testsupport.Run.lifecycleOf(service), "startRefused", true);
         var lock = com.walpro.autobuilder.testsupport.Run.lockOf(service);
         lock.lock();
         Thread release;
@@ -258,7 +258,7 @@ class ControlLoopTerminationTest {
     void requestedCycle_whenTheStartIsHeld_doesNotRunAndSaysSo() throws Exception {
         AutobuilderService service = newService();
         com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.schedulerEnabled = false);
-        setField(service, "startRefused", true);
+        setField(com.walpro.autobuilder.testsupport.Run.lifecycleOf(service), "startRefused", true);
 
         assertThat(com.walpro.autobuilder.testsupport.Run.of(service).requestedCycle()).isFalse();
 

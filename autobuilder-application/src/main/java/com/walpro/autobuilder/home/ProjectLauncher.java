@@ -2,6 +2,7 @@ package com.walpro.autobuilder.home;
 
 import com.walpro.autobuilder.core.init.StartMode;
 import com.walpro.autobuilder.core.service.AutobuilderService;
+import com.walpro.autobuilder.core.service.ProjectLifecycle;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.logging.LoggingSystem;
@@ -187,14 +188,14 @@ public class ProjectLauncher {
 
     private static boolean notBegun(ConfigurableApplicationContext ctx) {
         if (!ctx.isActive()) return false;
-        AutobuilderService service = ctx.getBeanProvider(AutobuilderService.class).getIfAvailable();
-        return service != null && (service.held() || service.awaitingGoal());
+        ProjectLifecycle lifecycle = ctx.getBeanProvider(ProjectLifecycle.class).getIfAvailable();
+        return lifecycle != null && (lifecycle.held() || lifecycle.awaitingGoal());
     }
 
     private static boolean awaitingGoal(ConfigurableApplicationContext ctx) {
         if (!ctx.isActive()) return false;
-        AutobuilderService service = ctx.getBeanProvider(AutobuilderService.class).getIfAvailable();
-        return service != null && service.awaitingGoal();
+        ProjectLifecycle lifecycle = ctx.getBeanProvider(ProjectLifecycle.class).getIfAvailable();
+        return lifecycle != null && lifecycle.awaitingGoal();
     }
 
     private static Optional<String> loopHalt(ConfigurableApplicationContext ctx) {

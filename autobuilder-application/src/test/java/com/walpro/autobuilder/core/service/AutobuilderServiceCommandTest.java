@@ -122,14 +122,14 @@ class AutobuilderServiceCommandTest {
     @Test
     @DisplayName("the root goal is set once: written as given, the loop released; a second one is refused")
     void theRootGoalIsSetOnce() throws Exception {
-        ReflectionTestUtils.setField(service, "awaitingGoal", true);
+        ReflectionTestUtils.setField(com.walpro.autobuilder.testsupport.Run.lifecycleOf(service), "awaitingGoal", true);
         when(goals.getRootGoal()).thenReturn(null);
 
         String id = service.setRootGoal("  Keep a ledger\n");
 
         verify(files).writeFile("bootstrap/seed.txt", "  Keep a ledger\n");
         verify(goalCommands).addInitialGoal(eq(id), eq("  Keep a ledger\n"), eq("operator"));
-        assertThat(service.awaitingGoal()).isFalse();
+        assertThat(com.walpro.autobuilder.testsupport.Run.lifecycleOf(service).awaitingGoal()).isFalse();
 
         GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn(id);

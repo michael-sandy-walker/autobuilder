@@ -24,6 +24,8 @@ public class AutobuilderController {
     private final AutobuilderService autobuilderService;
     /** T4-MC step 2: the one way into a cycle. */
     private final com.walpro.autobuilder.core.service.RunCoordinator runCoordinator;
+    /** T4-MC step 3: how the run began -- held, waiting for a goal. */
+    private final com.walpro.autobuilder.core.service.ProjectLifecycle lifecycle;
     private final com.walpro.autobuilder.client.LlmUsageTracker llmUsageTracker;
     private final com.walpro.autobuilder.adapter.ProjectKernel projectKernel;
     private final com.walpro.autobuilder.platform.RunIdentityService runIdentityService;
@@ -95,8 +97,8 @@ public class AutobuilderController {
     @GetMapping("/start-state")
     public ResponseEntity<Map<String, Object>> startState() {
         Map<String, Object> body = new java.util.LinkedHashMap<>();
-        body.put("held", autobuilderService.held());
-        body.put("awaitingGoal", autobuilderService.awaitingGoal());
+        body.put("held", lifecycle.held());
+        body.put("awaitingGoal", lifecycle.awaitingGoal());
         var d = startModeService.decide();
         body.put("mode", d.mode().name());
         body.put("situation", d.situation().name());
@@ -452,7 +454,7 @@ public class AutobuilderController {
             // A confirmation takes minutes (every kept check is run once more; lines of the operator's own are checked
             // against the code first), so the answer is "accepted" and the job says where it is. The loop is released
             // once the goal tree exists.
-            var made = reverseEngineeringJob.confirm(seed == null ? "" : seed, autobuilderService::goalProvided);
+            var made = reverseEngineeringJob.confirm(seed == null ? "" : seed, lifecycle::goalProvided);
             if (made == null) return ResponseEntity.accepted().body(Map.of("checking", true));
             return ResponseEntity.ok(made);
         } catch (IllegalArgumentException | IllegalStateException e) {

@@ -58,7 +58,7 @@ class PublishedTreeWritersTest {
             Map.entry("core/merge/ProjectMatchService.java", "its MATCHES report files"),
             Map.entry("core/persistence/RunEndReportService.java", "the run's end report"),
             Map.entry("core/propose/ProposeStep.java", "Autobuilder's own roadmap and proposals (reconciliation Q1)"),
-            Map.entry("core/service/AutobuilderService.java", "bootstrap/seed.txt"),
+            Map.entry("core/service/ProjectLifecycle.java", "bootstrap/seed.txt"),
             Map.entry("core/service/MutationApplier.java", "the cycle's staged files under mutations/<cycle>/"),
             Map.entry("core/stuck/StuckLayer.java", "the stuck ledger"),
             Map.entry("goal/DerivedTests.java", "spike trees and a disposable copy of the project (T4-MR)"),

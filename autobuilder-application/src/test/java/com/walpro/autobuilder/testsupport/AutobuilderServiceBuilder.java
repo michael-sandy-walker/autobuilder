@@ -38,7 +38,8 @@ public final class AutobuilderServiceBuilder {
 
     /** Every field of {@code test} whose type is a constructor parameter -- the test's {@code @Mock}s, typically. */
     public AutobuilderServiceBuilder withFieldsOf(Object test) {
-        java.util.Set<Class<?>> parameters = java.util.Set.of(constructor().getParameterTypes());
+        java.util.Set<Class<?>> parameters = new java.util.HashSet<>(java.util.List.of(constructor().getParameterTypes()));
+        parameters.addAll(java.util.List.of(constructorOf(com.walpro.autobuilder.core.service.ProjectLifecycle.class).getParameterTypes()));
         for (java.lang.reflect.Field field : test.getClass().getDeclaredFields()) {
             if (!parameters.contains(field.getType())
                     && field.getType() != com.walpro.autobuilder.goal.GoalFixture.class) continue;
@@ -77,11 +78,17 @@ public final class AutobuilderServiceBuilder {
                 new com.walpro.autobuilder.core.service.RunCoordinator(
                         (com.walpro.autobuilder.core.service.RunSettings) given.get(com.walpro.autobuilder.core.service.RunSettings.class),
                         (java.util.function.Supplier<AutobuilderService>) built::get));
+        // T4-MC step 3: a real project lifecycle from the same collaborators (a test names each once, for whichever of
+        // the two takes it), unless the test gave one.
+        if (!given.containsKey(com.walpro.autobuilder.core.service.ProjectLifecycle.class)) {
+            given.put(com.walpro.autobuilder.core.service.ProjectLifecycle.class,
+                    construct(constructorOf(com.walpro.autobuilder.core.service.ProjectLifecycle.class), unused));
+        }
         for (int i = 0; i < types.length; i++) {
             arguments[i] = given.containsKey(types[i]) ? given.get(types[i]) : standIn(types[i]);
             unused.remove(types[i]);
         }
-        if (!unused.isEmpty()) throw new IllegalArgumentException("not a constructor parameter of AutobuilderService: " + unused.keySet());
+        if (!unused.isEmpty()) throw new IllegalArgumentException("not a constructor parameter of AutobuilderService or ProjectLifecycle: " + unused.keySet());
         try {
             AutobuilderService service = (AutobuilderService) constructor.newInstance(arguments);
             built.set(service);
@@ -92,14 +99,34 @@ public final class AutobuilderServiceBuilder {
     }
 
     /**
-     * An inert mock, except the run settings (the application's defaults) and the tuning store (unset, it answers each
-     * parameter's code default, as in the application).
+     * An inert mock, except the tuning store: unset, it answers each parameter's code default, as in the application.
      */
     private static Object standIn(Class<?> type) {
         if (type == com.walpro.autobuilder.platform.TuningParameterStore.class) {
             return new com.walpro.autobuilder.platform.TuningParameterStore(new org.springframework.mock.env.MockEnvironment());
         }
         return org.mockito.Mockito.mock(type);
+    }
+
+    /** Builds {@code type} through its one public constructor from the given collaborators, else stand-ins. */
+    private Object construct(Constructor<?> constructor, Map<Class<?>, Object> unused) {
+        Class<?>[] types = constructor.getParameterTypes();
+        Object[] arguments = new Object[types.length];
+        for (int i = 0; i < types.length; i++) {
+            arguments[i] = given.containsKey(types[i]) ? given.get(types[i]) : standIn(types[i]);
+            unused.remove(types[i]);
+        }
+        try {
+            return constructor.newInstance(arguments);
+        } catch (InstantiationException | IllegalAccessException | InvocationTargetException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static Constructor<?> constructorOf(Class<?> type) {
+        Constructor<?>[] constructors = type.getConstructors();
+        if (constructors.length != 1) throw new IllegalStateException(type.getSimpleName() + " has " + constructors.length + " public constructors");
+        return constructors[0];
     }
 
     private static Constructor<?> constructor() {

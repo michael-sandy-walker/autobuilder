@@ -303,6 +303,11 @@ class ProjectLauncherTest {
         when(ctx.isActive()).thenReturn(true);
         when(ctx.getEnvironment()).thenReturn(new org.springframework.core.env.StandardEnvironment());
         when(ctx.getBeanProvider(AutobuilderService.class)).thenReturn(provider);
+        // T4-MC step 3: whether the run holds or waits for a goal is the project lifecycle's
+        org.springframework.beans.factory.ObjectProvider<com.walpro.autobuilder.core.service.ProjectLifecycle> lifecycle =
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        when(lifecycle.getIfAvailable()).thenReturn(com.walpro.autobuilder.testsupport.Run.lifecycleOf(service));
+        when(ctx.getBeanProvider(com.walpro.autobuilder.core.service.ProjectLifecycle.class)).thenReturn(lifecycle);
         return ctx;
     }
 

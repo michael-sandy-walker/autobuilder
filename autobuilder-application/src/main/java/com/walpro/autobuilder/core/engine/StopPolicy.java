@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.client.LlmCircuitBreaker;
 import com.walpro.autobuilder.core.service.RunSettings;
 import com.walpro.autobuilder.core.stuck.StuckLayer;
 import com.walpro.autobuilder.goal.GoalProgression;
@@ -31,9 +32,16 @@ public class StopPolicy {
     /** The halt reason when only a requirement no kept test answers stands between the root and closure (T6-U). */
     public static final String UNANSWERABLE_HALT = "requirement-no-test-answers";
 
+    /** T1-FL: the pause reason reserved for breaker-caused pauses; only these resume when its cooldown ends. */
+    public static final String LLM_BREAKER_PAUSE_REASON = "llm-circuit-breaker";
+
+    /** The pause reason of an exhausted root goal. */
+    public static final String ROOT_EXHAUSTION = "root-exhaustion";
+
     private final RunSettings settings;
     private final GoalProgression goalProgression;
     private final StuckLayer stuckLayer;
+    private final LlmCircuitBreaker llmCircuitBreaker;
 
     /** T1-EB: consecutive cycles without any work while the build is broken. */
     private int consecutiveZeroWorkCycles;
@@ -67,10 +75,12 @@ public class StopPolicy {
     /** The halt reason when a subgoal is exhausted but none is current (T1-AR fix 1). */
     public static final String NULL_SUBGOAL_HALT = "null-subgoal-halt";
 
-    public StopPolicy(RunSettings settings, GoalProgression goalProgression, StuckLayer stuckLayer) {
+    public StopPolicy(RunSettings settings, GoalProgression goalProgression, StuckLayer stuckLayer,
+                      LlmCircuitBreaker llmCircuitBreaker) {
         this.settings = settings;
         this.goalProgression = goalProgression;
         this.stuckLayer = stuckLayer;
+        this.llmCircuitBreaker = llmCircuitBreaker;
     }
 
     /**
@@ -298,6 +308,56 @@ public class StopPolicy {
                     consecutiveSubgoalExhaustionsWithoutMerge);
         }
         return new GiveUp(consecutiveSubgoalExhaustionsWithoutMerge, runaway);
+    }
+
+    // ---- the LLM breaker, the root, and which halts a rewind may answer -----------------------------------------
+
+    /**
+     * T1-FL: a breaker-caused pause is a suspension, not a terminal. The breaker's timed open (T1-FD) already encodes
+     * when the next attempt is allowed; once its cooldown elapses the pause episode is over -- otherwise the
+     * self-recovering breaker is frozen into a permanent halt and a transient model outage kills the whole run. Only
+     * the breaker's own pause reason resumes (permanent opens keep the breaker open; a person's pause and the
+     * exhaustion halts are untouched).
+     */
+    public boolean breakerCooldownOver(CycleContextData context) {
+        if (context == null || !LLM_BREAKER_PAUSE_REASON.equals(context.pausedReason()) || llmCircuitBreaker.isOpen()) {
+            return false;
+        }
+        log.info("LLM circuit breaker cooldown elapsed — resuming from the breaker pause (cycle {}).", context.cycleName());
+        return true;
+    }
+
+    /** T1-FD: while the LLM circuit breaker is open no cycle runs; the run pauses with the breaker's reason. */
+    public Optional<String> breakerOpen() {
+        if (!llmCircuitBreaker.isOpen()) return Optional.empty();
+        log.error("LLM circuit breaker is open ({}). Pausing autobuilder.", llmCircuitBreaker.pauseReason());
+        return Optional.of(LLM_BREAKER_PAUSE_REASON);
+    }
+
+    /** The root goal is exhausted: the run pauses for a person. Returns the reason. */
+    public String rootExhausted(String rootGoalId) {
+        log.warn("Root goal exhausted (goalId={}). Pausing — manual input required.", rootGoalId);
+        return ROOT_EXHAUSTION;
+    }
+
+    /**
+     * T1-GP: the halts a rewind may answer -- the loop's own judgement that the path it is on is bad. Every other
+     * pause is left alone: a person asked the loop to stop ({@code user-pause}, {@code user-edit}), the loop asked a
+     * person ({@code diagnosis-request-unresolved}, T4-EU; {@code requirement-no-test-answers}, T6-U, where a different
+     * path meets the same frozen tests), or it waits for the model endpoint ({@code llm-circuit-breaker}).
+     *
+     * <p>An allow-list, not a deny-list, because the deny-list failed the dangerous way: T4-EU's reason was minted in
+     * another class and never added, so its escalations were rewound three times of four ({@code data/gradient},
+     * 2026-11-13), and {@code user-edit} was never on it either. A reason missing from this list costs a rewind
+     * the operator can still ask for; a reason missing from the old one overrode the operator.
+     */
+    static final java.util.Set<String> REWINDABLE_HALTS = java.util.Set.of(
+            com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.HALT_SOURCE, "exhaustion-runaway", "stagnation-runaway", ROOT_EXHAUSTION,
+            "build-blocked-deadlock", "empty-backlog-injection-limit", NULL_SUBGOAL_HALT, "planner-output-truncated");
+
+    /** T1-GP: whether a halt with this reason may be answered by going back to an earlier point instead. */
+    public boolean rewindsInsteadOfHalting(String pausedReason) {
+        return pausedReason != null && REWINDABLE_HALTS.contains(pausedReason);
     }
 
     /** A merge is progress: every streak this policy counts starts again, and every retry budget is refreshed. */

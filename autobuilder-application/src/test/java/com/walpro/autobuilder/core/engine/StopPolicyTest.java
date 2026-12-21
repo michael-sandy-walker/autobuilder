@@ -26,8 +26,9 @@ class StopPolicyTest {
 
     private final GoalProgression progression = mock(GoalProgression.class);
     private final StuckLayer stuck = mock(StuckLayer.class);
+    private final com.walpro.autobuilder.client.LlmCircuitBreaker breaker = mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class);
     private final StopPolicy policy = new StopPolicy(
-            Settings.of(v -> { v.zeroWorkLimit = 3; v.plannerEmptyOutputLimit = 2; }), progression, stuck);
+            Settings.of(v -> { v.zeroWorkLimit = 3; v.plannerEmptyOutputLimit = 2; }), progression, stuck, breaker);
 
     private static final BuildOutcome BROKEN = new BuildOutcome(BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null);
 
@@ -164,6 +165,29 @@ class StopPolicyTest {
         assertThat(policy.givenUp("c")).isEqualTo(new StopPolicy.GiveUp(4, false));
         assertThat(policy.mayRestructure()).as("one more would reach the cap: the give-up wins").isFalse();
         assertThat(policy.givenUp("d")).isEqualTo(new StopPolicy.GiveUp(5, true));
+    }
+
+    @Test
+    void aBreakerPauseLiftsOnlyOnceTheBreakerIsClosedAgain() {
+        var paused = CycleContextData.builder().cycleName("c").pausedReason(StopPolicy.LLM_BREAKER_PAUSE_REASON).build();
+        when(breaker.isOpen()).thenReturn(true);
+        assertThat(policy.breakerCooldownOver(paused)).isFalse();
+        assertThat(policy.breakerOpen()).contains(StopPolicy.LLM_BREAKER_PAUSE_REASON);
+        when(breaker.isOpen()).thenReturn(false);
+        assertThat(policy.breakerCooldownOver(paused)).isTrue();
+        assertThat(policy.breakerOpen()).isEmpty();
+        assertThat(policy.breakerCooldownOver(paused.withPausedReason("user-pause"))).as("a person's pause stays").isFalse();
+    }
+
+    @Test
+    void onlyHaltsThatJudgeThePathMayBeAnsweredByARewind() {
+        assertThat(policy.rewindsInsteadOfHalting("stagnation-runaway")).isTrue();
+        assertThat(policy.rewindsInsteadOfHalting(StopPolicy.ROOT_EXHAUSTION)).isTrue();
+        assertThat(policy.rewindsInsteadOfHalting("user-pause")).isFalse();
+        assertThat(policy.rewindsInsteadOfHalting("diagnosis-request-unresolved")).isFalse();
+        assertThat(policy.rewindsInsteadOfHalting(StopPolicy.UNANSWERABLE_HALT)).isFalse();
+        assertThat(policy.rewindsInsteadOfHalting(StopPolicy.LLM_BREAKER_PAUSE_REASON)).isFalse();
+        assertThat(policy.rewindsInsteadOfHalting(null)).isFalse();
     }
 
     @Test

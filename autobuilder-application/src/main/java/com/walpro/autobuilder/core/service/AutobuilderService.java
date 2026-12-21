@@ -15,7 +15,6 @@ import com.walpro.autobuilder.core.engine.StopPolicy;
 import com.walpro.autobuilder.core.lifecycle.*;
 import org.springframework.stereotype.Service;
 
-import com.walpro.autobuilder.client.LlmCircuitBreaker;
 import com.walpro.autobuilder.core.init.StartMode;
 import com.walpro.autobuilder.core.init.StartModeService;
 import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
@@ -119,7 +118,6 @@ public class AutobuilderService implements CheckpointableState {
     /** T2-ES: lets the disagreement threshold be tuned like the structural-defect one. */
     private final com.walpro.autobuilder.platform.TuningParameterStore tuningParameterStore;
 
-    private final LlmCircuitBreaker llmCircuitBreaker;
     private final com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker rootConvergenceTracker;
     private final com.walpro.autobuilder.goal.GoalConsolidationService goalConsolidationService;
     private final com.walpro.autobuilder.platform.RunIdentityService runIdentityService;
@@ -148,7 +146,7 @@ public class AutobuilderService implements CheckpointableState {
      * T1-FL: the pause reason reserved for LlmCircuitBreaker-caused pauses. Only pauses carrying
      * exactly this reason auto-resume when the breaker's timed cooldown elapses.
      */
-    private static final String LLM_BREAKER_PAUSE_REASON = "llm-circuit-breaker";
+    private static final String LLM_BREAKER_PAUSE_REASON = StopPolicy.LLM_BREAKER_PAUSE_REASON;
     /** The pause reason and end-report reason of a run that reached its goal (also read by the home screen). */
     public static final String GOAL_FULFILLED_REASON = "goal-fulfilled";
 
@@ -717,10 +715,7 @@ public class AutobuilderService implements CheckpointableState {
         // and exhaustion halts are untouched). The resume tick must NOT re-process the stale
         // cycleResultState: it was fully processed on the pause tick, before the breaker check.
         boolean resumedFromLlmBreakerPause = false;
-        if (context != null && LLM_BREAKER_PAUSE_REASON.equals(context.pausedReason())
-                && !llmCircuitBreaker.isOpen()) {
-            log.info("LLM circuit breaker cooldown elapsed — resuming from the breaker pause (cycle {}).",
-                    context.cycleName());
+        if (stopPolicy.breakerCooldownOver(context)) {
             context = context.withPausedReason(null);
             behaviourLogger.systemResumed(context.cycleName(), "llm-circuit-breaker-cooldown-elapsed");
             resumedFromLlmBreakerPause = true;
@@ -987,8 +982,7 @@ public class AutobuilderService implements CheckpointableState {
                         behaviourLogger.guardViolated(context.cycleName(), "T1-DJ",
                                 "GOAL_EXHAUSTED handler reached with COMPLETED root goalId=" + rootGoalId);
                     }
-                    log.warn("Root goal exhausted (goalId={}). Pausing — manual input required.", rootGoalId);
-                    context = context.withPausedReason("root-exhaustion");
+                    context = context.withPausedReason(stopPolicy.rootExhausted(rootGoalId));
                     return;
                 }
                 case STAGNATING -> {
@@ -1050,11 +1044,9 @@ public class AutobuilderService implements CheckpointableState {
         pauseEventEmitted = false;
         endReportWrittenThisEpisode = false;
 
-        if (llmCircuitBreaker.isOpen()) {
-            String reason = llmCircuitBreaker.pauseReason();
-            log.error("LLM circuit breaker is open ({}). Pausing autobuilder.", reason);
-            context = (context != null ? context : CycleContextData.builder().build())
-                    .withPausedReason(LLM_BREAKER_PAUSE_REASON);
+        Optional<String> breakerOpen = stopPolicy.breakerOpen();
+        if (breakerOpen.isPresent()) {
+            context = (context != null ? context : CycleContextData.builder().build()).withPausedReason(breakerOpen.get());
             return;
         }
 
@@ -1219,14 +1211,14 @@ public class AutobuilderService implements CheckpointableState {
      * question belongs here rather than at each reason in turn
      * ([[feedback-one-invariant-one-home]]).
      *
-     * <p>Only the halts that judge the PATH ({@link #REWINDABLE_HALTS}, T1-GP). A pause a person asked for, a
+     * <p>Only the halts that judge the PATH ({@link StopPolicy#rewindsInsteadOfHalting}, T1-GP). A pause a person asked for, a
      * question the loop put to a person, and a suspension waiting on the endpoint (T1-FL) say nothing about this
      * path being bad; backing up to keep working would override the person or discard good work over a blip.
      */
     boolean rewindBeforeHalting(CycleContextData context) {
         if (context == null) return false;
         String reason = context.pausedReason();
-        if (reason == null || !REWINDABLE_HALTS.contains(reason)) return false;
+        if (!stopPolicy.rewindsInsteadOfHalting(reason)) return false;
         return attemptRewind(context, "the run was about to halt (" + reason + ")");
     }
 
@@ -1360,7 +1352,7 @@ public class AutobuilderService implements CheckpointableState {
      *                      and settled from only when {@code restored} is null
      * @param restored      the checkpoint's carried context, or null when the point carries none
      * @param keepUserPause whether a pause a person asked for survives (the operator's rewind keeps
-     *                      it; the policy's never fires under one — see {@code REWINDABLE_HALTS})
+     *                      it; the policy's never fires under one — see {@code StopPolicy.rewindsInsteadOfHalting})
      */
     private void settleAfterRewind(CycleContextData current, CycleContextData restored, boolean keepUserPause) {
         rootConvergenceTracker.resyncAfterRewind();
@@ -1388,20 +1380,6 @@ public class AutobuilderService implements CheckpointableState {
         return context != null && "user-pause".equals(context.pausedReason());
     }
 
-    /**
-     * T1-GP: the halts a rewind may answer -- the loop's own judgement that the path it is on is bad. Every other
-     * pause is left alone: a person asked the loop to stop ({@code user-pause}, {@code user-edit}), the loop asked a
-     * person ({@code diagnosis-request-unresolved}, T4-EU; {@code requirement-no-test-answers}, T6-U, where a different
-     * path meets the same frozen tests), or it waits for the model endpoint ({@code llm-circuit-breaker}).
-     *
-     * <p>An allow-list, not a deny-list, because the deny-list failed the dangerous way: T4-EU's reason was minted in
-     * another class and never added, so its escalations were rewound three times of four ({@code data/gradient},
-     * 2026-11-13), and {@code user-edit} was never on it either. A reason missing from this list costs a rewind
-     * the operator can still ask for; a reason missing from the old one overrode the operator.
-     */
-    private static final java.util.Set<String> REWINDABLE_HALTS = java.util.Set.of(
-            com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.HALT_SOURCE, "exhaustion-runaway", "stagnation-runaway", "root-exhaustion",
-            "build-blocked-deadlock", "empty-backlog-injection-limit", "null-subgoal-halt", "planner-output-truncated");
 
     /**
      * T3-BY: is this cycle the one that should re-preserve? Counts MERGED cycles only — an

@@ -33,7 +33,8 @@ to T4-ML. `AutobuilderService` is deleted; no facade replaces it.
 2. `RunCoordinator`: lock, boundary and operator requests; controllers call it. Split 2026-12-21 (the user's word):
    the lock, the boundary queue, the queued rewind and the way into a cycle now; the carried context, the halt flags and
    the operator requests that edit them with step 5 -- see "What step 5 takes over from step 2" below.
-3. `ProjectLifecycle`: start, continue, reset, bootstrap, journal open.
+3. `ProjectLifecycle`: start, continue, reset, bootstrap, journal open. Done 2026-12-21; what it leaves for step 5 is
+   in the section below.
 4. `RecoveryCoordinator`: rewind and preservation.
 5. Split `runAutobuilderCycleLocked`: sequencing into `CycleCoordinator`, each stop decision into `StopPolicy`
    (with T4-MF), goal decisions into T4-MD's `ClosureEvaluator` (with T4-MD step 3).
@@ -109,8 +110,31 @@ asks `service.backingOff()` before the lock, the backoff's state (`consecutiveCo
 `contextRetryNotBefore`, `clock`) stays in the service; the scheduler -- `@Scheduled` is on `RunCoordinator.tick`, so
 the tick is Spring's (T4-MS's A8, a project without Spring Boot, would need a plain driver calling `tick`).
 
-**Step 3 also inherits from step 2:** `runFirstCycle` (on `ApplicationReadyEvent`, after `init` set
-`firstCycleWhenReady`) calls `run.tick()`; `startRefused`, `awaitingGoal` and `firstCycleWhenReady` are start state.
+**Step 3 (2026-12-21, `05193ed1`) took over:** `runFirstCycle` and the start state (`startRefused`,
+`awaitingGoal`, `firstCycleWhenReady`) are `ProjectLifecycle`'s, with the start decision and actions (`start`,
+`performStart`), Continue's restore (`continueProject`), the inherited-tree repair, the root goal's goal writes, the
+reset on disk and opening and recovering the journal. `held`, `awaitingGoal` and `goalProvided` are read from it
+(`AutobuilderController`, `ProjectLauncher`, the reverse-engineering job's release).
+
+**Step 3 left, for step 5, because the run's state still lives in the service:**
+
+- The appliers in `AutobuilderService`: `init` (`@PostConstruct`, calls `lifecycle.start()` and takes over what a
+  Continue restored), `startNow` (run lock, `lifecycle.startNow`, takes over), `setRootGoal` (run lock,
+  `lifecycle.setRootGoal`, writes the point), `forceReset` (run lock, `lifecycle.resetOnDisk`, clears the stop counters,
+  `systemPaused` and `context`, then a requested cycle), `bootstrapOnce` (run lock, `init`), `continuedFrom` and
+  `restoreOwnDecisions` (put the restored context, halt flags and the point's "runBrakes" into the service). With the
+  state in `RunCoordinator` these become its, or `ProjectLifecycle` writes into it directly; the records
+  `ProjectLifecycle.Continued` and `ProjectLifecycle.Started` exist only to carry the restored state across and can go
+  then.
+- One ordering changed with the split: Continue's restored context, halt flags and recorded decisions are now taken over
+  after the whole start (seed, kernel initialization, adoption records, inherited-tree repair) instead of in its middle.
+  Checked 2026-12-21: nothing in between reads that state, and only the service writes points. Keep it so, or apply
+  the state where the restore happens once it lives in `RunCoordinator`.
+- Tests: `testsupport.AutobuilderServiceBuilder` builds a real `ProjectLifecycle` from the same collaborators (a test
+  names each once); `testsupport.Run.lifecycleOf` and `Run.continueProject` (the lifecycle's restore, then the
+  service's `continuedFrom`) reach it by reflection.
+- The journal: `lifecycle.openProjectJournal()` and `lifecycle.recoverJournal()` are package-private and called from
+  the service's cycle boundary (`enterCycleBoundary`) and from `finishInterruptedRestore` (step 4).
 
 ## Dependencies
 
@@ -151,3 +175,5 @@ the tick is Spring's (T4-MS's A8, a project without Spring Boot, would need a pl
 - 2026-12-17: step 5's goal half done at `8985ed4c` (with T4-MD step 3); escalation and exhaustion ladder wait for `StopPolicy`.
 - 2026-12-21: step 1 done at `568ad409` (`RunSettings`); five unplaced jobs added to the open decisions.
 - 2026-12-21: step 2's first half done at `53c91663` (`RunCoordinator`); what it leaves for step 5 listed above.
+- 2026-12-21: step 3 done at `05193ed1` (`ProjectLifecycle`); its appliers in the service and the changed order of
+  Continue's take-over listed above.

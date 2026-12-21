@@ -11,7 +11,16 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-21 (Opus 5.5, afternoon) -- T4-MC STEP 2 FIRST HALF DONE (RunCoordinator) -- START HERE
+## 2026-12-21 (Opus 5.5, late afternoon) -- T4-MC STEP 3 DONE (ProjectLifecycle); T1-IG, T2-FX, T6-Z FILED -- START HERE
+
+- **Branch `kernel-model`.** Code head `1844835a`. Suite 5,103 / 0 / 32. No run live; Neo4j up.
+- **Done:** T4-MC step 3 `05193ed1` (ticket entry 2026-12-21); goal-package loggers under their own names `e8f4a0d1`; imports in T4-MC code `1844835a`.
+- **Field `2026-12-21_14-21-49`:** `deadline`, smoke 23/23 from minute 20 -- closure held by T1-IF (recurred) with T2-FX and T1-IG (filed). The user asked to "do something against such inefficient goal processing": those three are that.
+- **Drivers:** A -> B -> A passes; scripted cycle and publication recovery fail identically before T4-MC -> T6-Z (bisect `d3759d96..11caa148`).
+- **Next:** T4-MC step 4, `RecoveryCoordinator` -- read the design's step-5 handover first (step 4 writes the carried context and halt flags that still live in the service). The user may want T1-IG/T2-FX/T1-IF first: ask.
+- **Traps met:** a scripted FQN-to-import pass also rewrote existing import lines into `import X;` (caught by the user); counted log lines instead of events for NO_CAPTURED_CANDIDATE (one event, quoted in later prompts).
+
+## 2026-12-21 (Opus 5.5, afternoon) -- T4-MC STEP 2 FIRST HALF DONE (RunCoordinator)
 
 - **Branch `kernel-model`.** Code head `7540dbac` (markers on `53c91663`). Suite 5,103 / 0 / 32. No run live; Neo4j up.
 - **Done:** `RunCoordinator` -- lock, boundary queue, queued rewind, the one way into a cycle (ticket entry 2026-12-21). Field `2026-12-21_13-07-49` GOAL_FULFILLED 7 cycles, 23/23.

@@ -58,8 +58,21 @@ to T4-ML. `AutobuilderService` is deleted; no facade replaces it.
 ## Open decisions for the user
 
 - None beyond T4-MF's (where the stop policy lives).
+- Five jobs of today's cycle that no T4-M design places yet (found 2026-12-21 while drawing the before/after
+  diagrams, by searching the design docs for each); to settle during steps 2-5:
+  - The T1-GC backoff after a cycle that could not prepare its context (`AutobuilderService`): `RunCoordinator`'s,
+    since it decides whether a cycle starts at all, or a stop decision for `StopPolicy`.
+  - The livelock detector (T1-ET, its per-subgoal streak) and the guards after a step -- `SubgoalScopeGuard`,
+    `EmptyDiffDetector`, scope thrash (`CycleExecutor`): sequencing or strategy.
+  - Ticking and decaying the signals (`CycleExecutor.tickSignalsTracked`, `SignalLifetimeTracker`) once the roles no
+    longer share the cycle context.
+  - The run end report written at a halt (`RunEndReportService.write`, called from `AutobuilderService`): stop
+    policy, recovery or the run coordinator.
+  - The interpretation after a cycle (`CycleExecutor` calls `InterpretationService.interpret`): an after-cycle
+    effect of `CycleCoordinator`, or an attempt of its own.
 
 ## Log
 
 - 2026-12-15: written.
 - 2026-12-17: step 5's goal half done at `8985ed4c` (with T4-MD step 3); escalation and exhaustion ladder wait for `StopPolicy`.
+- 2026-12-21: step 1 done at `568ad409` (`RunSettings`); five unplaced jobs added to the open decisions.

@@ -11,7 +11,15 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-18 (Opus 5.5, morning) -- GoalPlannerService DELETED; T4-MD CLOSED; T4-MW FILED -- START HERE
+## 2026-12-21 (Opus 5.5) -- T4-MC STEP 1 DONE (RunSettings); FIELD HELD ON RERUN -- START HERE
+
+- **Branch `kernel-model`.** Code head `568ad409`. Suite 5,101 / 0 / 32. No run live; Neo4j up.
+- **Done:** T4-MC step 1, `RunSettings` (ticket entry 2026-12-21). Field: `2026-12-21_11-18-54` honest halt `diagnosis-request-unresolved` (stuck layer, repeated build error; not the moved code), rerun `12-02-38` GOAL_FULFILLED 15 cycles, 23/23.
+- **Also:** before/after T4-M diagrams drawn for the user, kept in `docs/snapshots/2026-12-21-t4m-architecture/` (pointer: `reference_t4m_architecture_diagrams.md`); five unplaced jobs now in T4-MC's open decisions.
+- **Next:** T4-MC step 2, `RunCoordinator` (lock, boundary, operator requests; controllers call it). Settle the five open decisions as steps 2-5 reach them.
+- **Trap met:** waiters armed on `PREFLIGHT:` only -- the user saw the finished run first (memory updated: fire on the JVM leaving).
+
+## 2026-12-18 (Opus 5.5, morning) -- GoalPlannerService DELETED; T4-MD CLOSED; T4-MW FILED
 
 - **Branch `kernel-model`.** Code head `8bab73b7`. Suite 5,099 / 0 / 32. No run live; Neo4j up.
 - **Done:** the planner is gone; its members are in `GoalTree`, `GoalCommands`, `GoalProgression`, and the new `RequirementsView` and `ClosureRefusals`; `WorkItemIntake`, `ClosureClaims` are beans. Field run `2026-12-18_09-39-22` GOAL_FULFILLED 13 cycles, 23/23. Ticket entry on T4-MD.

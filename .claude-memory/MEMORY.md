@@ -27,7 +27,7 @@ Direction and orientation:
 - `project_codex_coordination.md`: Codex is no longer used (user, 2026-12-06); Claude implements T4-M slices itself. (reviewed 2026-12-06)
 - `feedback_kernel_prototypes_are_targets.md`: unused kernel prototype types are T4-M migration targets; keep them, move callers onto them, delete the legacy side; a path with no user yet (installed providers) has a planned one -- never argue it away (2026-12-07). (reviewed 2026-12-07)
 - `project_session_agenda.md`: 2026-08-23 REORDER section is live; S1-S6 reasoning only; never a queue. (reviewed 2026-09-08)
-- `project_resume_state.md`: latest session/run state; only the NEWEST block has the entry marker. Read before quoting run numbers. (reviewed 2026-12-18)
+- `project_resume_state.md`: latest session/run state; only the NEWEST block has the entry marker. Read before quoting run numbers. (reviewed 2026-12-21)
 - `project_wave2_structure.md`: wave 2 layers; widen what the loop SEES only after scoping what it CONSULTS. (reviewed 2026-07-26)
 - `project_introspection_as_north_star.md`: goal = a loop with a self-model it consults before acting; "substrate or patch?". (reviewed 2026-09-08)
 - `project_living_project_vision.md`: a project keeps taking inputs (seed = first); OFFSPRING code+graph become knowledge. Before input/merge/import work. (reviewed 2026-10-30)
@@ -75,6 +75,7 @@ False completions and diagnosis lenses:
 Operations:
 - `project_run_lifecycle_runbook.md`: start/stop/monitor runs, watcher traps, `early_stop.sh`, `bundle.py`, versioned toy cases; another agent may run in parallel; preflight posts an adopted seed itself (T6-W); preflight builds the WORKING TREE (2026-12-18). (reviewed 2026-12-18)
 - `project_log_and_backup_conventions.md` (+ superseded `project_tests_rotate_live_logs.md`): current run = unsuffixed `logs/behaviour.ndjson`, concatenated pretty JSON; tests use a scratch `FILE_BASE_PATH`. (reviewed 2026-09-08)
+- `reference_t4m_architecture_diagrams.md`: before/after T4-M diagrams (`docs/snapshots/2026-12-21-t4m-architecture/`, also a claude.ai artifact) for the big picture; a snapshot, the designs win. (reviewed 2026-12-21)
 - `reference_observatory.md`: `observatory/` submodule = local dashboard (roadmap, tickets, git, test reports, live events), port 8090; its writes (reviews carried out at once, findings, nudges); run `check_page.js` after any live.js change. (reviewed 2026-11-25)
 ## Feedback
 How to work:
@@ -154,7 +155,7 @@ Watchers:
 - `feedback_monitor_every_terminal.md`: monitors match EVERY terminal state; pgrep/pkill must not match itself; never pipe a status loop through `uniq` (silent); kill stale watchers by the files they watch, never by shell-snapshot name (2026-11-25). (reviewed 2026-11-25)
 - `feedback_read_the_reply_before_reporting_state.md`: read every state-changing call's reply and read the state back before reporting it. (reviewed 2026-11-16)
 - `feedback_escalate_unrecoverable_stagnation.md`: detect periodic failure early; same decision while nothing moves = grind. (reviewed 2026-10-19)
-- `feedback_waiter_fires_on_loop_terminal.md`: waiters fire on the LOOP's terminal line. (reviewed 2026-09-24)
+- `feedback_waiter_fires_on_loop_terminal.md`: waiters fire on the LOOP's end (the JVM leaving, `jvm.pid`), not on `PREFLIGHT:` minutes later; missed again 2026-12-21. (reviewed 2026-12-21)
 - `feedback_fix_first_when_a_finding_changes_the_measurement.md`: stop and fix first; no batch from uncommitted code. (reviewed 2026-09-30)
 - `feedback_progress_updates_during_batches.md`: update after every batch run. (reviewed 2026-09-30)
 - `feedback_cut_flat_runs_short.md`: `early_stop.sh` beside every field run; patience rules inside. (reviewed 2026-10-05)

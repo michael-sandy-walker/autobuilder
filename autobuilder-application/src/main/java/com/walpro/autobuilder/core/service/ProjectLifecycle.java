@@ -1,18 +1,34 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.adapter.KernelArtifactPublisher;
+import com.walpro.autobuilder.adapter.ProjectKernel;
+import com.walpro.autobuilder.build.ProtectedPaths;
 import com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap;
+import com.walpro.autobuilder.core.build.StagedLineageRepair;
+import com.walpro.autobuilder.core.checkpoint.CacheMode;
+import com.walpro.autobuilder.core.checkpoint.CheckpointService;
+import com.walpro.autobuilder.core.checkpoint.RewindService;
 import com.walpro.autobuilder.core.init.StartMode;
 import com.walpro.autobuilder.core.init.StartModeService;
 import com.walpro.autobuilder.core.init.SystemResetConfig;
 import com.walpro.autobuilder.core.lifecycle.SeedCoordinator;
+import com.walpro.autobuilder.goal.GoalCommands;
+import com.walpro.autobuilder.goal.GoalTree;
+import com.walpro.autobuilder.goal.GoalTreeSync;
+import com.walpro.autobuilder.goal.ResumeRegrounding;
+import com.walpro.autobuilder.goal.purpose.PurposeService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.checkpoint.CheckpointRecord;
 import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
+import com.walpro.autobuilder.structure.AdoptionManifest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -49,28 +65,28 @@ public class ProjectLifecycle {
     private final AutobuilderConfigProperties autobuilderConfig;
     private final SystemResetConfig systemResetConfig;
     /** T4-CQ: records an adopted tree's member-protected text. */
-    private final com.walpro.autobuilder.build.ProtectedPaths protectedPaths;
+    private final ProtectedPaths protectedPaths;
     /** T4-DK: the digest of the adopted tree, recorded at adoption. */
-    private final com.walpro.autobuilder.structure.AdoptionManifest adoptionManifest;
+    private final AdoptionManifest adoptionManifest;
     /**
      * T4-DR: the tree-property repairs, shared with the merge path, applied once -- staged -- to the tree a
      * CONTINUE_LINEAGE run is handed, because a merge is an event that run may never have.
      */
-    private final com.walpro.autobuilder.core.build.StagedLineageRepair stagedLineageRepair;
-    private final com.walpro.autobuilder.adapter.KernelArtifactPublisher kernelPublisher;
-    private final com.walpro.autobuilder.adapter.ProjectKernel projectKernel;
-    private final com.walpro.autobuilder.goal.GoalTree goalTree;
-    private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
-    private final com.walpro.autobuilder.goal.GoalTreeSync goalTreeSync;
-    private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
-    private final com.walpro.autobuilder.core.checkpoint.CheckpointService checkpointService;
-    private final com.walpro.autobuilder.core.checkpoint.RewindService rewindService;
+    private final StagedLineageRepair stagedLineageRepair;
+    private final KernelArtifactPublisher kernelPublisher;
+    private final ProjectKernel projectKernel;
+    private final GoalTree goalTree;
+    private final GoalCommands goalCommands;
+    private final GoalTreeSync goalTreeSync;
+    private final PurposeService purposeService;
+    private final CheckpointService checkpointService;
+    private final RewindService rewindService;
 
     /**
      * What a Continue restored, for the holder of the run's state between cycles to take over: the point it stands
      * at, the cycle context that point carried (null when it carries none) and what the restore reported.
      */
-    public record Continued(String at, com.walpro.autobuilder.run.checkpoint.CheckpointRecord point,
+    public record Continued(String at, CheckpointRecord point,
                             CycleContextData restored, List<String> failures) {
     }
 
@@ -149,7 +165,7 @@ public class ProjectLifecycle {
      * without its decisions (field, 2026-11-04: "checkpoint was incomplete when taken: autobuilderService:
      * unresolvable -- currently in creation"), and a Continue from that point re-ran a fulfilled terminal.
      */
-    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    @EventListener(ApplicationReadyEvent.class)
     public void runFirstCycle() {
         if (!firstCycleWhenReady) return;
         firstCycleWhenReady = false;
@@ -303,7 +319,7 @@ public class ProjectLifecycle {
             return null;
         }
         String at = standing.get().cycleId();
-        var result = rewindService.rewindTo(at, com.walpro.autobuilder.core.checkpoint.CacheMode.FAITHFUL, "continue", at);
+        var result = rewindService.rewindTo(at, CacheMode.FAITHFUL, "continue", at);
         if (!result.performed()) {
             log.warn("T4-EG: continuing from {} was refused ({}) -- the tree and goals as they are on disk.",
                     at, result.refusedBecause());
@@ -325,7 +341,7 @@ public class ProjectLifecycle {
         if (mode == StartMode.CONTINUE_LINEAGE) {
             if (kernelPublisher.hasJournal()) {
                 recoverJournal();
-                new com.walpro.autobuilder.goal.ResumeRegrounding(goalTree, goalCommands).reground("Resumed kernel lineage");
+                new ResumeRegrounding(goalTree, goalCommands).reground("Resumed kernel lineage");
             } else {
                 continued = continueProject();
             }

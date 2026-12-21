@@ -2,6 +2,7 @@ package com.walpro.autobuilder.testsupport;
 
 import com.walpro.autobuilder.core.service.AutobuilderService;
 import com.walpro.autobuilder.core.service.RunSettings;
+import com.walpro.autobuilder.core.service.RunCoordinator;
 
 import java.util.function.Consumer;
 
@@ -67,7 +68,7 @@ public final class Settings {
             change.accept(v);
             RunSettings replaced = v.settings();
             field.set(service, replaced);
-            java.lang.reflect.Field own = com.walpro.autobuilder.core.service.RunCoordinator.class.getDeclaredField("settings");
+            java.lang.reflect.Field own = RunCoordinator.class.getDeclaredField("settings");
             own.setAccessible(true);
             own.set(Run.of(service), replaced);
         } catch (ReflectiveOperationException e) {

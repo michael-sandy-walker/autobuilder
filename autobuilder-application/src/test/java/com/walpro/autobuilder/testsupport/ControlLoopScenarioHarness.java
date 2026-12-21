@@ -197,7 +197,7 @@ public final class ControlLoopScenarioHarness {
 
     /** Runs one control-loop step: handler ladder over the carried context, then the scripted cycle. */
     public void runCycle() {
-        com.walpro.autobuilder.testsupport.Run.of(service).tick();
+        Run.of(service).tick();
     }
 
     public CycleContextData context() {

@@ -38,6 +38,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import com.walpro.autobuilder.platform.FileService;
+import com.walpro.autobuilder.testsupport.Run;
+import com.walpro.autobuilder.testsupport.Settings;
 @ExtendWith(MockitoExtension.class)
 class AutobuilderServiceTest {
 
@@ -123,15 +125,15 @@ class AutobuilderServiceTest {
 
     @Test
     void exclusively_runsTheActionAndReturnsItsValueWhenLockIsFree() {
-        assertThat(com.walpro.autobuilder.testsupport.Run.of(autobuilderService).exclusively(() -> "applied")).contains("applied");
+        assertThat(Run.of(autobuilderService).exclusively(() -> "applied")).contains("applied");
     }
 
     @Test
     void exclusively_refusesWhileAnotherThreadHoldsTheCycleLock() throws Exception {
-        com.walpro.autobuilder.testsupport.Settings.replace(autobuilderService, v -> v.commandWaitSeconds = 1);   // T4-ML: the wait is 90 s; the holder keeps the lock for 10
+        Settings.replace(autobuilderService, v -> v.commandWaitSeconds = 1);   // T4-ML: the wait is 90 s; the holder keeps the lock for 10
         java.util.concurrent.CountDownLatch acquired = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
-        Thread holder = new Thread(() -> com.walpro.autobuilder.testsupport.Run.of(autobuilderService).exclusively(() -> {
+        Thread holder = new Thread(() -> Run.of(autobuilderService).exclusively(() -> {
             acquired.countDown();
             try {
                 release.await(10, java.util.concurrent.TimeUnit.SECONDS);
@@ -143,7 +145,7 @@ class AutobuilderServiceTest {
         holder.start();
         assertThat(acquired.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
         try {
-            assertThat(com.walpro.autobuilder.testsupport.Run.of(autobuilderService).exclusively(() -> "should not run")).isEmpty();
+            assertThat(Run.of(autobuilderService).exclusively(() -> "should not run")).isEmpty();
         } finally {
             release.countDown();
             holder.join(5_000);
@@ -154,7 +156,7 @@ class AutobuilderServiceTest {
     void runAutobuilderCycle_abortsWhenRuntimeContextNotAvailable() {
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.empty());
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(cycleExecutor, never()).runCycle(any());
         verify(cyclePersistenceService, never()).persistSnapshot(any());
@@ -171,7 +173,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterPersist);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(cycleExecutor).runCycle(prepared);
         verify(cyclePersistenceService).persistSnapshot(afterRun);
@@ -201,7 +203,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         // cycle must still run
         verify(cycleExecutor).runCycle(prepared);
@@ -226,7 +228,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
         verify(cycleExecutor).runCycle(prepared);
@@ -256,7 +258,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         // First exhaustion within budget → retry: no give-up, stagnation history reset, signal cleared.
         verify(goalProgression, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
@@ -287,7 +289,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
     }
@@ -312,7 +314,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
         verify(goalCommands).resetGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
@@ -334,7 +336,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
         verify(goalCommands, never()).resetGoalMetadataInt("sub-1", com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
@@ -364,7 +366,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression, never()).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
         @SuppressWarnings("unchecked")
@@ -401,7 +403,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
     }
@@ -423,7 +425,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression, never()).divideExhaustedSubGoal(anyString(), anyList());
         verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
@@ -449,7 +451,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression).applyGoalProgress("sub-1", GoalProgressState.FULFILLED,
                 "exhausted but all criteria cumulatively satisfied");
@@ -483,7 +485,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalCommands).saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true, 2, true, 3, true));
         verify(goalProgression).applyGoalProgress("sub-1", GoalProgressState.FULFILLED,
@@ -507,7 +509,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         // The proven criterion is banked so later checks see real coverage; the give-up proceeds.
         verify(goalCommands).saveCriteriaPassStatus("sub-1", java.util.Map.of(1, true, 2, false));
@@ -529,7 +531,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         var ctxCaptor = org.mockito.ArgumentCaptor.forClass(CycleContextData.class);
         verify(contextCoordinator).prepareRuntimeContext(ctxCaptor.capture());
@@ -543,7 +545,7 @@ class AutobuilderServiceTest {
                 CycleResultState.GOAL_EXHAUSTED, "root-1", null);
         setStoredContext(exhaustedCtx);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(cycleExecutor, never()).runCycle(any());
         verify(goalProgression, never()).applyGoalProgress(any(), any());
@@ -560,7 +562,7 @@ class AutobuilderServiceTest {
                 CycleResultState.GOAL_EXHAUSTED, "root-1", "root-1");
         setStoredContext(exhaustedCtx);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(cycleExecutor, never()).runCycle(any());
         CycleContextData stored = getStoredContext();
@@ -591,13 +593,13 @@ class AutobuilderServiceTest {
 
         // Cycle 1 sets the baseline (plateauCycles stays 0); cycles 2-5 increment to 4
         for (int i = 0; i < 5; i++) {
-            com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+            Run.of(autobuilderService).tick();
         }
         assertThat(getStoredContext().hasOpenRequest(BasicSignals.SCORE_PLATEAU)).isFalse();
         assertThat(getStoredContext().plateauCycles()).isEqualTo(4);
 
         // 6th flat cycle — plateau=5 >= THRESHOLD → signal fires
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
         assertThat(getStoredContext().hasOpenRequest(BasicSignals.SCORE_PLATEAU)).isTrue();
         assertThat(getStoredContext().plateauCycles()).isEqualTo(5);
     }
@@ -628,12 +630,12 @@ class AutobuilderServiceTest {
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
         for (int i = 0; i < 4; i++) {
-            com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+            Run.of(autobuilderService).tick();
         }
         assertThat(getStoredContext().plateauCycles()).isEqualTo(3);
 
         // improvement cycle — plateau resets to 0
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
         assertThat(getStoredContext().hasOpenRequest(BasicSignals.SCORE_PLATEAU)).isFalse();
         assertThat(getStoredContext().plateauCycles()).isEqualTo(0);
     }
@@ -658,7 +660,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         // Must NOT call applyGoalProgress with GIVEN_UP
         verify(goalProgression, never()).applyGoalProgress(any(), eq(GoalProgressState.GIVEN_UP));
@@ -693,7 +695,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         // Suppression cap exceeded — subgoal must be given up
         verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.GIVEN_UP), anyString());
@@ -722,7 +724,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(prepared)).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(afterRun)).thenReturn(afterRun);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         // cycle must still run
         verify(cycleExecutor).runCycle(prepared);
@@ -749,7 +751,7 @@ class AutobuilderServiceTest {
                 .build();
         setStoredContext(exhaustedCtx);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         // Must NOT try to give up a null subgoal
         verify(goalProgression, never()).applyGoalProgress(any(), any());
@@ -777,7 +779,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         // T4-BC: #NoDiff close now routes through transitionGoal(FULFILLED) so criteria bank.
         verify(goalProgression).transitionGoal("sub-1",
@@ -803,7 +805,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
     }
@@ -823,7 +825,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
         CycleContextData stored = getStoredContext();
@@ -845,7 +847,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
         CycleContextData stored = getStoredContext();
@@ -868,7 +870,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression).transitionGoal("ok-sub",
                 com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
@@ -890,7 +892,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression).transitionGoal("deferred-sub",
                 com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
@@ -916,7 +918,7 @@ class AutobuilderServiceTest {
         when(criteriaVerificationService.verifyAndRecord(any(), eq("fresh-unmet-sub")))
                 .thenReturn(Map.of(1, true, 2, false));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression, never()).transitionGoal(any(), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
         verify(goalCommands).saveCriteriaPassStatus("fresh-unmet-sub", Map.of(1, true, 2, false));
@@ -941,7 +943,7 @@ class AutobuilderServiceTest {
         when(criteriaVerificationService.verifyAndRecord(any(), eq("fresh-met-sub")))
                 .thenReturn(Map.of(1, true, 2, true));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalCommands).saveCriteriaPassStatus("fresh-met-sub", Map.of(1, true, 2, true));
         verify(goalProgression).transitionGoal("fresh-met-sub",
@@ -967,7 +969,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         // sg-B must NOT be promoted — the #NoDiff observation was for sg-A
         verify(goalProgression, never()).transitionGoal(eq("sg-B"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), any());
@@ -991,7 +993,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression).transitionGoal("sg-A",
                 com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
@@ -1013,7 +1015,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(any())).thenReturn(afterRun);
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression).transitionGoal("sg-legacy",
                 com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED,
@@ -1029,7 +1031,7 @@ class AutobuilderServiceTest {
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
         when(goalProgression.unanswerableAtClosure()).thenReturn(Optional.of("no test could be kept for 1 requirement"));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         CycleContextData stored = getStoredContext();
         assertThat(DerivedFacts.systemPaused(stored)).isTrue();
@@ -1045,7 +1047,7 @@ class AutobuilderServiceTest {
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
         when(stuck.takePauseRequest()).thenReturn(Optional.of(com.walpro.autobuilder.core.stuck.StuckLayer.PAUSE_REASON));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         CycleContextData stored = getStoredContext();
         assertThat(DerivedFacts.systemPaused(stored)).isTrue();
@@ -1070,13 +1072,13 @@ class AutobuilderServiceTest {
 
         // 4 zero-work cycles — no halt yet
         for (int i = 0; i < 4; i++) {
-            com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+            Run.of(autobuilderService).tick();
         }
         CycleContextData stored = getStoredContext();
         assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(stored)).isFalse();
 
         // 5th zero-work cycle — halt fires
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
         stored = getStoredContext();
         assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(stored))
                 .as("SYSTEM_PAUSED must be set after N zero-work cycles with BUILD_BROKEN")
@@ -1096,21 +1098,21 @@ class AutobuilderServiceTest {
                 CycleContextData.builder().build()
                         .withBuildOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null)));
         for (int i = 0; i < 4; i++) {
-            com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+            Run.of(autobuilderService).tick();
         }
 
         // cycle that merges — resets counter
         when(cycleExecutor.runCycle(any())).thenReturn(
                 CycleContextData.builder().merged(true).build()
                         .withBuildOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null)));
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         // 4 more zero-work cycles after merge — counter reset, still no halt
         when(cycleExecutor.runCycle(any())).thenReturn(
                 CycleContextData.builder().build()
                         .withBuildOutcome(new com.walpro.autobuilder.run.build.BuildOutcome(com.walpro.autobuilder.run.build.BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null)));
         for (int i = 0; i < 4; i++) {
-            com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+            Run.of(autobuilderService).tick();
         }
         assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(getStoredContext())).isFalse();
     }
@@ -1124,7 +1126,7 @@ class AutobuilderServiceTest {
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
         for (int i = 0; i < 10; i++) {
-            com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+            Run.of(autobuilderService).tick();
         }
         assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(getStoredContext())).isFalse();
     }
@@ -1140,7 +1142,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(any())).thenReturn(emptyContext());
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(cycleExecutor).runCycle(any());
         assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(getStoredContext())).isFalse();
@@ -1152,7 +1154,7 @@ class AutobuilderServiceTest {
                 .withPausedReason("llm-circuit-breaker"));
         when(llmCircuitBreaker.isOpen()).thenReturn(true);
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(cycleExecutor, never()).runCycle(any());
         assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(getStoredContext())).isTrue();
@@ -1165,7 +1167,7 @@ class AutobuilderServiceTest {
         setStoredContext(contextWithResult(CycleResultState.STAGNATING)
                 .withPausedReason("user-pause"));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(cycleExecutor, never()).runCycle(any());
         assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(getStoredContext())).isTrue();
@@ -1178,8 +1180,8 @@ class AutobuilderServiceTest {
         setStoredContext(contextWithResult(CycleResultState.STAGNATING)
                 .withPausedReason("exhaustion-runaway"));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick(); // second paused tick — still one end report
+        Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick(); // second paused tick — still one end report
 
         verify(endReportService, times(1)).write(any(), org.mockito.ArgumentMatchers.eq("exhaustion-runaway"));
         verify(cycleExecutor, never()).runCycle(any());
@@ -1189,8 +1191,8 @@ class AutobuilderServiceTest {
     void t4cd_endReportWrittenAtTheFulfilledTerminal() {
         setStoredContext(contextWithResult(CycleResultState.GOAL_FULFILLED));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(endReportService, times(1)).write(any(), org.mockito.ArgumentMatchers.eq("goal-fulfilled"));
     }
@@ -1205,8 +1207,8 @@ class AutobuilderServiceTest {
         // episode's own. The second paused tick must NOT preserve again (one preserve per episode).
         setStoredContext(contextWithResult(CycleResultState.GOAL_FULFILLED));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         var inOrder = org.mockito.Mockito.inOrder(preservedService, endReportService);
         inOrder.verify(preservedService, times(1)).preserve(any());
@@ -1228,7 +1230,7 @@ class AutobuilderServiceTest {
         when(cycleExecutor.runCycle(any())).thenReturn(emptyContext());
         when(cyclePersistenceService.persistSnapshot(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(goalProgression).verifyAndPromoteBeforePause(any());
         verify(cycleExecutor).runCycle(any()); // the loop kept going instead of pausing
@@ -1245,7 +1247,7 @@ class AutobuilderServiceTest {
         when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new com.walpro.autobuilder.goal.GoalProgression.VerifyBeforePauseResult(false, 0));
 
-        com.walpro.autobuilder.testsupport.Run.of(autobuilderService).tick();
+        Run.of(autobuilderService).tick();
 
         verify(cycleExecutor, never()).runCycle(any());
         assertThat(getStoredContext().pausedReason()).isEqualTo("stagnation-runaway");

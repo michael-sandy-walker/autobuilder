@@ -1,6 +1,9 @@
 package com.walpro.autobuilder.testsupport;
 
 import com.walpro.autobuilder.core.service.AutobuilderService;
+import com.walpro.autobuilder.core.service.RunCoordinator;
+import com.walpro.autobuilder.core.service.ProjectLifecycle;
+import com.walpro.autobuilder.core.service.RunSettings;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -39,7 +42,7 @@ public final class AutobuilderServiceBuilder {
     /** Every field of {@code test} whose type is a constructor parameter -- the test's {@code @Mock}s, typically. */
     public AutobuilderServiceBuilder withFieldsOf(Object test) {
         java.util.Set<Class<?>> parameters = new java.util.HashSet<>(java.util.List.of(constructor().getParameterTypes()));
-        parameters.addAll(java.util.List.of(constructorOf(com.walpro.autobuilder.core.service.ProjectLifecycle.class).getParameterTypes()));
+        parameters.addAll(java.util.List.of(constructorOf(ProjectLifecycle.class).getParameterTypes()));
         for (java.lang.reflect.Field field : test.getClass().getDeclaredFields()) {
             if (!parameters.contains(field.getType())
                     && field.getType() != com.walpro.autobuilder.goal.GoalFixture.class) continue;
@@ -73,16 +76,16 @@ public final class AutobuilderServiceBuilder {
         }
         // T4-MC step 2: a real run coordinator over the service built here, sharing its settings, unless the test gave one.
         var built = new java.util.concurrent.atomic.AtomicReference<AutobuilderService>();
-        given.putIfAbsent(com.walpro.autobuilder.core.service.RunSettings.class, Settings.defaults());
-        given.putIfAbsent(com.walpro.autobuilder.core.service.RunCoordinator.class,
-                new com.walpro.autobuilder.core.service.RunCoordinator(
-                        (com.walpro.autobuilder.core.service.RunSettings) given.get(com.walpro.autobuilder.core.service.RunSettings.class),
+        given.putIfAbsent(RunSettings.class, Settings.defaults());
+        given.putIfAbsent(RunCoordinator.class,
+                new RunCoordinator(
+                        (RunSettings) given.get(RunSettings.class),
                         (java.util.function.Supplier<AutobuilderService>) built::get));
         // T4-MC step 3: a real project lifecycle from the same collaborators (a test names each once, for whichever of
         // the two takes it), unless the test gave one.
-        if (!given.containsKey(com.walpro.autobuilder.core.service.ProjectLifecycle.class)) {
-            given.put(com.walpro.autobuilder.core.service.ProjectLifecycle.class,
-                    construct(constructorOf(com.walpro.autobuilder.core.service.ProjectLifecycle.class), unused));
+        if (!given.containsKey(ProjectLifecycle.class)) {
+            given.put(ProjectLifecycle.class,
+                    construct(constructorOf(ProjectLifecycle.class), unused));
         }
         for (int i = 0; i < types.length; i++) {
             arguments[i] = given.containsKey(types[i]) ? given.get(types[i]) : standIn(types[i]);

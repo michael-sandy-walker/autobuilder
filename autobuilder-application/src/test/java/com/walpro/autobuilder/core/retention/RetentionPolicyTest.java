@@ -19,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.walpro.autobuilder.core.retention.RetentionConfigProperties.DirectoryLimits;
 import com.walpro.autobuilder.core.service.AutobuilderService;
+import com.walpro.autobuilder.core.service.RunCoordinator;
 
 class RetentionPolicyTest {
 
@@ -26,14 +27,14 @@ class RetentionPolicyTest {
     Path basePath;
 
     private RetentionConfigProperties config;
-    private com.walpro.autobuilder.core.service.RunCoordinator autobuilderService;
+    private RunCoordinator autobuilderService;
 
     @BeforeEach
     void setup() {
         config = new RetentionConfigProperties();
         config.setEnabled(true);
         config.setMinKeep(2);
-        autobuilderService = mock(com.walpro.autobuilder.core.service.RunCoordinator.class);
+        autobuilderService = mock(RunCoordinator.class);
         when(autobuilderService.isCycleInProgress()).thenReturn(false);
     }
 

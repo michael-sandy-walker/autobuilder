@@ -6,6 +6,7 @@ import com.walpro.autobuilder.core.checkpoint.RewindService;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.CycleResultState;
 import com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker;
+import com.walpro.autobuilder.testsupport.Run;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -138,7 +139,7 @@ class AutobuilderServiceQueuedRewindTest {
     // ---- helpers ----
 
     private void aCycleIsRunning() throws InterruptedException {
-        ReentrantLock lock = com.walpro.autobuilder.testsupport.Run.lockOf(service);
+        ReentrantLock lock = Run.lockOf(service);
         CountDownLatch holding = new CountDownLatch(1);
         cycleEnds = new CountDownLatch(1);
         cycleThread = new Thread(() -> {

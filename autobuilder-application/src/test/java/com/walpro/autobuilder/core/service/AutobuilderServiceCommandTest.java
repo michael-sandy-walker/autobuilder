@@ -25,6 +25,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.walpro.autobuilder.platform.FileService;
+import com.walpro.autobuilder.testsupport.Run;
+import com.walpro.autobuilder.testsupport.Settings;
 /**
  * T4-ML: operator commands share the run lock. A change made between cycles waits for the cycle under way and gets
  * the lock before the next tick, or is refused with nothing applied; a pause or a signal never waits, and is applied at
@@ -50,7 +52,7 @@ class AutobuilderServiceCommandTest {
                 .with(com.walpro.autobuilder.goal.GoalCommands.class, goalCommands)
                 .with(FileService.class, files)
                 .build();
-        lock = com.walpro.autobuilder.testsupport.Run.lockOf(service);
+        lock = Run.lockOf(service);
     }
 
     @Test
@@ -60,7 +62,7 @@ class AutobuilderServiceCommandTest {
         // again first and a waiting command never got in (2026-11-08).
         List<String> order = new CopyOnWriteArrayList<>();
         lock.lock();   // a cycle under way
-        Thread command = new Thread(() -> com.walpro.autobuilder.testsupport.Run.of(service).exclusively(() -> order.add("command")));
+        Thread command = new Thread(() -> Run.of(service).exclusively(() -> order.add("command")));
         command.start();
         while (!lock.hasQueuedThread(command)) Thread.onSpinWait();
 
@@ -76,11 +78,11 @@ class AutobuilderServiceCommandTest {
     @Test
     @DisplayName("a command the cycle outlasts is refused, and nothing of it is applied")
     void aCommandTheCycleOutlastsIsRefused() throws Exception {
-        com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.commandWaitSeconds = 1);
+        Settings.replace(service, v -> v.commandWaitSeconds = 1);
         holdTheLockInAnotherThread();
 
         assertThatThrownBy(() -> service.setRootGoal("Keep a ledger"))
-                .isInstanceOf(com.walpro.autobuilder.core.service.RunCoordinator.CycleStillRunning.class)
+                .isInstanceOf(RunCoordinator.CycleStillRunning.class)
                 .hasMessageContaining("nothing was applied");
         verify(goalCommands, never()).addInitialGoal(anyString(), anyString(), anyString());
         verify(files, never()).writeFile(anyString(), anyString());
@@ -91,7 +93,7 @@ class AutobuilderServiceCommandTest {
     void aPauseDuringACycleIsAppliedAtItsEnd() throws Exception {
         ReflectionTestUtils.setField(service, "context", CycleContextData.builder().cycleName("cycle-1").build());
         CountDownLatch end = new CountDownLatch(1);
-        Thread cycle = new Thread(() -> com.walpro.autobuilder.testsupport.Run.of(service).exclusively(() -> {   // holds the run lock like a cycle
+        Thread cycle = new Thread(() -> Run.of(service).exclusively(() -> {   // holds the run lock like a cycle
             try {
                 end.await();
             } catch (InterruptedException e) {
@@ -122,14 +124,14 @@ class AutobuilderServiceCommandTest {
     @Test
     @DisplayName("the root goal is set once: written as given, the loop released; a second one is refused")
     void theRootGoalIsSetOnce() throws Exception {
-        ReflectionTestUtils.setField(com.walpro.autobuilder.testsupport.Run.lifecycleOf(service), "awaitingGoal", true);
+        ReflectionTestUtils.setField(Run.lifecycleOf(service), "awaitingGoal", true);
         when(goals.getRootGoal()).thenReturn(null);
 
         String id = service.setRootGoal("  Keep a ledger\n");
 
         verify(files).writeFile("bootstrap/seed.txt", "  Keep a ledger\n");
         verify(goalCommands).addInitialGoal(eq(id), eq("  Keep a ledger\n"), eq("operator"));
-        assertThat(com.walpro.autobuilder.testsupport.Run.lifecycleOf(service).awaitingGoal()).isFalse();
+        assertThat(Run.lifecycleOf(service).awaitingGoal()).isFalse();
 
         GoalEntity root = org.mockito.Mockito.spy(new GoalEntity());
         when(root.getId()).thenReturn(id);

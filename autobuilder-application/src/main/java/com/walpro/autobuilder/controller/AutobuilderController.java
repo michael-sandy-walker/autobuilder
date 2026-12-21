@@ -6,6 +6,8 @@ import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.core.service.AutobuilderService;
 import com.walpro.autobuilder.goal.CoverageReviewResult;
+import com.walpro.autobuilder.core.service.RunCoordinator;
+import com.walpro.autobuilder.core.service.ProjectLifecycle;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -23,9 +25,9 @@ public class AutobuilderController {
 
     private final AutobuilderService autobuilderService;
     /** T4-MC step 2: the one way into a cycle. */
-    private final com.walpro.autobuilder.core.service.RunCoordinator runCoordinator;
+    private final RunCoordinator runCoordinator;
     /** T4-MC step 3: how the run began -- held, waiting for a goal. */
-    private final com.walpro.autobuilder.core.service.ProjectLifecycle lifecycle;
+    private final ProjectLifecycle lifecycle;
     private final com.walpro.autobuilder.client.LlmUsageTracker llmUsageTracker;
     private final com.walpro.autobuilder.adapter.ProjectKernel projectKernel;
     private final com.walpro.autobuilder.platform.RunIdentityService runIdentityService;
@@ -1016,8 +1018,8 @@ public class AutobuilderController {
      * T4-ML: a command refused because the cycle under way did not end in time -- nothing was applied, and nothing will
      * be later. The same shape as every other refusal here.
      */
-    @org.springframework.web.bind.annotation.ExceptionHandler(com.walpro.autobuilder.core.service.RunCoordinator.CycleStillRunning.class)
-    public ResponseEntity<Map<String, Object>> cycleStillRunning(com.walpro.autobuilder.core.service.RunCoordinator.CycleStillRunning e) {
+    @org.springframework.web.bind.annotation.ExceptionHandler(RunCoordinator.CycleStillRunning.class)
+    public ResponseEntity<Map<String, Object>> cycleStillRunning(RunCoordinator.CycleStillRunning e) {
         return ResponseEntity.status(409).body(Map.of("ok", false, "message", e.getMessage()));
     }
 }

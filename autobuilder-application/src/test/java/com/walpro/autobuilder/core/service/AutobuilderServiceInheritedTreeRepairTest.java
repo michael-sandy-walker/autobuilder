@@ -36,6 +36,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.walpro.autobuilder.platform.FileService;
+import com.walpro.autobuilder.testsupport.Run;
 /**
  * T4-DR: the repairs the loop owns reach the tree a run is HANDED, not only the tree a merge wrote.
  *
@@ -149,7 +150,7 @@ class AutobuilderServiceInheritedTreeRepairTest {
         FileService fileService = new FileService(root.toString(), new com.fasterxml.jackson.databind.ObjectMapper());
 
         // No merge has happened and none ever will in this test -- which is the whole point.
-        com.walpro.autobuilder.testsupport.Run.lifecycleOf(serviceWith(fileService, stagedRepair(fileService))).repairInheritedTree(StartMode.CONTINUE_LINEAGE);
+        Run.lifecycleOf(serviceWith(fileService, stagedRepair(fileService))).repairInheritedTree(StartMode.CONTINUE_LINEAGE);
 
         assertThat(Files.readString(output.resolve(REPOSITORY_PATH)))
                 .as("the inherited unregistered type is registered before the first cycle")
@@ -166,7 +167,7 @@ class AutobuilderServiceInheritedTreeRepairTest {
         Path output = inheritedTree(root);
         FileService fileService = new FileService(root.toString(), new com.fasterxml.jackson.databind.ObjectMapper());
 
-        com.walpro.autobuilder.testsupport.Run.lifecycleOf(serviceWith(fileService, stagedRepair(fileService))).repairInheritedTree(StartMode.NEW_PROJECT);
+        Run.lifecycleOf(serviceWith(fileService, stagedRepair(fileService))).repairInheritedTree(StartMode.NEW_PROJECT);
 
         assertThat(Files.readString(output.resolve(REPOSITORY_PATH)))
                 .as("nothing was inherited, so nothing was repaired")
@@ -180,8 +181,8 @@ class AutobuilderServiceInheritedTreeRepairTest {
 
         // T4-CQ: an adopted tree has no goal yet. Editing someone else's source before they have
         // asked for anything is an uninvited change, not a repair; the cold read reports instead.
-        com.walpro.autobuilder.testsupport.Run.lifecycleOf(serviceWith(mock(FileService.class), repair)).repairInheritedTree(StartMode.ADOPT_PROJECT);
-        com.walpro.autobuilder.testsupport.Run.lifecycleOf(serviceWith(mock(FileService.class), repair)).repairInheritedTree(StartMode.ASK);
+        Run.lifecycleOf(serviceWith(mock(FileService.class), repair)).repairInheritedTree(StartMode.ADOPT_PROJECT);
+        Run.lifecycleOf(serviceWith(mock(FileService.class), repair)).repairInheritedTree(StartMode.ASK);
 
         verify(repair, never()).repair();
     }
@@ -194,7 +195,7 @@ class AutobuilderServiceInheritedTreeRepairTest {
 
         AutobuilderService service = serviceWith(mock(FileService.class), repair);
 
-        assertThatCode(() -> com.walpro.autobuilder.testsupport.Run.lifecycleOf(service).repairInheritedTree(StartMode.CONTINUE_LINEAGE))
+        assertThatCode(() -> Run.lifecycleOf(service).repairInheritedTree(StartMode.CONTINUE_LINEAGE))
                 .doesNotThrowAnyException();
         verify(repair, times(1)).repair();
     }
@@ -204,7 +205,7 @@ class AutobuilderServiceInheritedTreeRepairTest {
     void anAbsentCollaboratorIsTolerated() {
         AutobuilderService service = serviceWith(mock(FileService.class), null);
 
-        assertThatCode(() -> com.walpro.autobuilder.testsupport.Run.lifecycleOf(service).repairInheritedTree(StartMode.CONTINUE_LINEAGE))
+        assertThatCode(() -> Run.lifecycleOf(service).repairInheritedTree(StartMode.CONTINUE_LINEAGE))
                 .doesNotThrowAnyException();
     }
 }

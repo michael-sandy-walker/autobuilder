@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.testsupport;
 
 import com.walpro.autobuilder.core.service.AutobuilderService;
+import com.walpro.autobuilder.core.service.ProjectLifecycle;
 import com.walpro.autobuilder.core.service.RunCoordinator;
 
 import java.util.concurrent.locks.ReentrantLock;
@@ -19,8 +20,8 @@ public final class Run {
     }
 
     /** T4-MC step 3: the project lifecycle the builder wired to the service. */
-    public static com.walpro.autobuilder.core.service.ProjectLifecycle lifecycleOf(AutobuilderService service) {
-        return (com.walpro.autobuilder.core.service.ProjectLifecycle) field(AutobuilderService.class, service, "lifecycle");
+    public static ProjectLifecycle lifecycleOf(AutobuilderService service) {
+        return (ProjectLifecycle) field(AutobuilderService.class, service, "lifecycle");
     }
 
     /**

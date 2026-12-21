@@ -7,6 +7,7 @@ import com.walpro.autobuilder.core.checkpoint.RewindService;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.CycleResultState;
 import com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker;
+import com.walpro.autobuilder.testsupport.Run;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -258,7 +259,7 @@ class AutobuilderServiceRewindWiringTest {
                 .thenReturn(performed("cycle-30", stopped));
         ReflectionTestUtils.setField(service, "systemPaused", true); // as the point's holders restored it
 
-        com.walpro.autobuilder.testsupport.Run.continueProject(service);
+        Run.continueProject(service);
 
         CycleContextData after = service.getContext().orElseThrow();
         assertThat(after.cycleName()).as("the carried context as it was, not a fresh one").isEqualTo("cycle-29");
@@ -274,7 +275,7 @@ class AutobuilderServiceRewindWiringTest {
         when(rewinds.rewindTo(anyString(), any(), anyString(), anyString())).thenReturn(performed("cycle-30", fulfilled));
         ReflectionTestUtils.setField(service, "systemPaused", true);
 
-        com.walpro.autobuilder.testsupport.Run.continueProject(service);
+        Run.continueProject(service);
 
         assertThat(service.getContext().orElseThrow().cycleResultState()).isEqualTo(CycleResultState.GOAL_FULFILLED);
         assertThat(service.isPaused()).isTrue();
@@ -287,7 +288,7 @@ class AutobuilderServiceRewindWiringTest {
         when(checkpoints.standing()).thenReturn(java.util.Optional.empty());
         service = builder().with(com.walpro.autobuilder.core.checkpoint.CheckpointService.class, checkpoints).build();
 
-        com.walpro.autobuilder.testsupport.Run.continueProject(service);
+        Run.continueProject(service);
 
         verify(rewinds, never()).rewindTo(anyString(), any(), anyString(), anyString());
         assertThat(service.getContext()).isEmpty();
@@ -308,7 +309,7 @@ class AutobuilderServiceRewindWiringTest {
                 List.of("autobuilderService: unresolvable -- currently in creation",
                         "state diverged after restore: holder:runBrakes"), fulfilled, "checkpoint"));
 
-        com.walpro.autobuilder.testsupport.Run.continueProject(service);
+        Run.continueProject(service);
 
         assertThat(service.isPaused()).as("halted, as it was -- the fulfilled terminal is not run again").isTrue();
         assertThat((Boolean) ReflectionTestUtils.getField(service, "endReportWrittenThisEpisode")).isTrue();
@@ -348,13 +349,13 @@ class AutobuilderServiceRewindWiringTest {
         // With no current goal and no remaining goals the planner injects a fallback naming ids
         // that do not exist, and the first thing to treat one as a real parent throws. An adopted
         // project has no goal by design, so it must WAIT rather than cycle into that.
-        ReflectionTestUtils.setField(com.walpro.autobuilder.testsupport.Run.lifecycleOf(service), "awaitingGoal", true);
+        ReflectionTestUtils.setField(Run.lifecycleOf(service), "awaitingGoal", true);
 
-        assertThat(com.walpro.autobuilder.testsupport.Run.lifecycleOf(service).awaitingGoal()).isTrue();
+        assertThat(Run.lifecycleOf(service).awaitingGoal()).isTrue();
 
-        com.walpro.autobuilder.testsupport.Run.lifecycleOf(service).goalProvided();
+        Run.lifecycleOf(service).goalProvided();
 
-        assertThat(com.walpro.autobuilder.testsupport.Run.lifecycleOf(service).awaitingGoal())
+        assertThat(Run.lifecycleOf(service).awaitingGoal())
                 .as("the goal endpoint is what releases it; nothing else should")
                 .isFalse();
     }
@@ -362,9 +363,9 @@ class AutobuilderServiceRewindWiringTest {
     @Test
     @DisplayName("waiting for a goal is not the same as being refused")
     void waitingIsNotRefusal() {
-        ReflectionTestUtils.setField(com.walpro.autobuilder.testsupport.Run.lifecycleOf(service), "awaitingGoal", true);
+        ReflectionTestUtils.setField(Run.lifecycleOf(service), "awaitingGoal", true);
 
-        assertThat(com.walpro.autobuilder.testsupport.Run.lifecycleOf(service).held())
+        assertThat(Run.lifecycleOf(service).held())
                 .as("the start succeeded and the tree is adopted; only the purpose is missing")
                 .isFalse();
     }

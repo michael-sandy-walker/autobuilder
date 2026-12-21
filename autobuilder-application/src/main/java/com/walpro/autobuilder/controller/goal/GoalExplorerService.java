@@ -13,6 +13,7 @@ import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshot;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
 import com.walpro.autobuilder.model.GoalProgressState;
+import com.walpro.autobuilder.core.service.RunCoordinator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,7 +73,7 @@ public class GoalExplorerService {
      * the action runs directly.
      */
     @Autowired(required = false)
-    private com.walpro.autobuilder.core.service.RunCoordinator runCoordinator;
+    private RunCoordinator runCoordinator;
 
     /**
      * T4-AM: optional — broadcasts a {@code TREE_CHANGED} event to SSE subscribers after any
@@ -116,7 +117,7 @@ public class GoalExplorerService {
     }
 
     /** Wire or override for tests. */
-    public void setRunCoordinator(com.walpro.autobuilder.core.service.RunCoordinator runCoordinator) {
+    public void setRunCoordinator(RunCoordinator runCoordinator) {
         this.runCoordinator = runCoordinator;
     }
 
@@ -353,7 +354,7 @@ public class GoalExplorerService {
 
     /**
      * T1-FD: applies a write action under the loop's cycle lock (via
-     * {@link com.walpro.autobuilder.core.service.RunCoordinator#exclusively}) so UI mutations cannot interleave with a
+     * {@link RunCoordinator#exclusively}) so UI mutations cannot interleave with a
      * cycle's own goal-state transitions (the run-4 concurrency hole). When the lock is held
      * the action is REFUSED with a busy result (→ 409), never queued — an http thread must
      * not wait out a multi-minute cycle. Pause is deliberately not a refusal condition:

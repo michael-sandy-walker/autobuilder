@@ -1,6 +1,7 @@
 package com.walpro.autobuilder.core.service;
 
 import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
+import com.walpro.autobuilder.testsupport.Settings;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
@@ -18,8 +19,8 @@ class AutobuilderServiceMidRunPreserveTest {
     private AutobuilderService serviceWithInterval(int interval) {
         // No collaborator: this arithmetic touches none.
         return AutobuilderServiceBuilder.service()
-                .with(com.walpro.autobuilder.core.service.RunSettings.class,
-                        com.walpro.autobuilder.testsupport.Settings.of(v -> v.preserveIntervalCycles = interval))
+                .with(RunSettings.class,
+                        Settings.of(v -> v.preserveIntervalCycles = interval))
                 .build();
     }
 

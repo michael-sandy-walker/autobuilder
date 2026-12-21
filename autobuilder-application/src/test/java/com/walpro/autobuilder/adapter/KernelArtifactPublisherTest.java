@@ -39,6 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.walpro.autobuilder.run.build.VerifiedTree;
+import com.walpro.autobuilder.testsupport.Run;
 class KernelArtifactPublisherTest {
     @TempDir Path project;
     private final com.walpro.autobuilder.build.FileRoleClassifier roles = TestBuildToolRegistry.classifier();
@@ -254,7 +255,7 @@ class KernelArtifactPublisherTest {
                 .with(KernelArtifactPublisher.class, publisher(reopened))
                 .build();
 
-        com.walpro.autobuilder.testsupport.Run.of(service).requestedCycle();
+        Run.of(service).requestedCycle();
 
         assertThat(treeWhenRead).containsExactly(proof.baseline());
         assertThat(reopen().view().state().integrations().values()).extracting(Integration::status)

@@ -13,6 +13,7 @@ import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshot;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshotService;
 import com.walpro.autobuilder.model.GoalProgressState;
+import com.walpro.autobuilder.core.service.RunCoordinator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -65,7 +66,7 @@ class GoalExplorerServiceTest {
 
     @Test
     void writeAction_refusedAsBusyWhenCycleHoldsTheLock() {
-        var run = mock(com.walpro.autobuilder.core.service.RunCoordinator.class);
+        var run = mock(RunCoordinator.class);
         when(run.exclusively(any())).thenReturn(java.util.Optional.empty());
         service.setRunCoordinator(run);
 

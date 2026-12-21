@@ -24,6 +24,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.walpro.autobuilder.core.service.AutobuilderService;
+import com.walpro.autobuilder.testsupport.Run;
+import com.walpro.autobuilder.testsupport.Settings;
+import com.walpro.autobuilder.core.service.ProjectLifecycle;
 
 class ProjectLauncherTest {
 
@@ -238,7 +241,7 @@ class ProjectLauncherTest {
 
         launcher.stopRequested();
         service.pause("user-pause"); // what POST /home/stop sends the run
-        com.walpro.autobuilder.testsupport.Run.of(service).tick(); // the tick still fires with the scheduler off
+        Run.of(service).tick(); // the tick still fires with the scheduler off
 
         assertThat(launcher.describe()).containsEntry("state", "ENDED").containsEntry("endReason", "user-pause");
         launcher.returnHome();
@@ -254,7 +257,7 @@ class ProjectLauncherTest {
         launcher.start(new ProjectChoice("data/a", "ADOPT_PROJECT", null)).get(5, TimeUnit.SECONDS);
         CountDownLatch inCycle = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        Thread cycle = new Thread(() -> com.walpro.autobuilder.testsupport.Run.of(service).exclusively(() -> {
+        Thread cycle = new Thread(() -> Run.of(service).exclusively(() -> {
             inCycle.countDown();
             awaitQuietly(release);
             return null;
@@ -290,7 +293,7 @@ class ProjectLauncherTest {
                 .with(com.walpro.autobuilder.goal.GoalConsolidationService.class, mock(com.walpro.autobuilder.goal.GoalConsolidationService.class))
                 .with(com.walpro.autobuilder.platform.RunIdentityService.class, mock(com.walpro.autobuilder.platform.RunIdentityService.class))
                 .build();
-        com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.schedulerEnabled = false);
+        Settings.replace(service, v -> v.schedulerEnabled = false);
         return service;
     }
 
@@ -304,10 +307,10 @@ class ProjectLauncherTest {
         when(ctx.getEnvironment()).thenReturn(new org.springframework.core.env.StandardEnvironment());
         when(ctx.getBeanProvider(AutobuilderService.class)).thenReturn(provider);
         // T4-MC step 3: whether the run holds or waits for a goal is the project lifecycle's
-        org.springframework.beans.factory.ObjectProvider<com.walpro.autobuilder.core.service.ProjectLifecycle> lifecycle =
+        org.springframework.beans.factory.ObjectProvider<ProjectLifecycle> lifecycle =
                 mock(org.springframework.beans.factory.ObjectProvider.class);
-        when(lifecycle.getIfAvailable()).thenReturn(com.walpro.autobuilder.testsupport.Run.lifecycleOf(service));
-        when(ctx.getBeanProvider(com.walpro.autobuilder.core.service.ProjectLifecycle.class)).thenReturn(lifecycle);
+        when(lifecycle.getIfAvailable()).thenReturn(Run.lifecycleOf(service));
+        when(ctx.getBeanProvider(ProjectLifecycle.class)).thenReturn(lifecycle);
         return ctx;
     }
 

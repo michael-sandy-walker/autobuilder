@@ -16,7 +16,8 @@
 
 ---
 
-## Tier 1 — Correctness (195)
+## Tier 1 — Correctness (196)
+- [ ] `T1-IG` -- the planner's replacements for a stuck gate item are dropped because the gate item's removal is refused
 - [ ] `T1-IF` -- a subgoal's closure is refused on a runtime defect that touches none of its own criteria; the stuck layer then pauses
 - [x] `T1-IE` -- the loop hands evolution again and again work no allowed change can fix (a build failure in a protected file)
 - [x] `T1-ID` -- a prompt over the context window is cut by the model server to its last half, silently
@@ -219,7 +220,8 @@
 - [x] `T1-GA` — The rejection-feedback relay renders on NO semantic rejection, and the run records cannot say why
 - [x] `T1-GB` — A `#Delete` directive is parsed and then dropped at every later stage (diff, heuristics' view, probe tree, merge); a mutation that removes one of two parallel stores is rejected for the store it removed. Fixed 2026-09-14, one invariant in four homes; found by the T2-ES rewind
 
-## Tier 2 — Steering quality (143)
+## Tier 2 — Steering quality (144)
+- [ ] `T2-FX` -- a gate item for a failing endpoint names the endpoint, not the request the gate sent (bare GET /loans)
 - [x] `T2-FW` -- the evolution status block calls a criterion present when one of its names occurs anywhere, and invites #NoDiff
 - [n] `T2-FV` -- what closure finds out about a subgoal reaches the models without its how and why
 - [ ] `T2-FU` -- the planner and evolution prompts do not say how far each knowledge block can be trusted

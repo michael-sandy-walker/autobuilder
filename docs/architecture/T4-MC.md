@@ -101,6 +101,20 @@ Sub-steps, each its own commit with the suite; one field run after all of step 5
 - Test seams added: `testsupport.Run.stopPolicyOf`; `AutobuilderServiceBuilder` builds a real `StopPolicy` from the
   given collaborators; `Settings.replace` also sets `StopPolicy`'s settings.
 
+- Step 4 done at `e8567c7f`: `RecoveryCoordinator` (`core.service`) performs the operator's rewind (at once and
+  queued), the interrupted restore (T4-KO), the policy's rewind when grinding or before a halt, the settle onto the best
+  path at a halt (`RewindPolicy.settleAtHalt`), and the preserve while the run goes on (T3-BY, T6-T), and holds
+  `cyclesSincePreserve`. How it reaches the carried context (the question below): each rewind takes the current context
+  and returns a `RecoveryCoordinator.Settled` (the context the next cycle reads, whether a person's pause stands); the
+  service applies it (`apply`: context and the three episode flags) -- the same shape as step 3's `Continued`. 5b moves
+  the applying into `RunCoordinator` and the `Settled` record can then go. The service keeps thin entries:
+  `rewindAsOperator` and `requestOperatorRewind` (run lock, queue; the controller calls the latter),
+  `rewindIfGrinding`, `rewindBeforeHalting`, `finishInterruptedRestore`, `performQueuedOperatorRewind`. It no longer
+  holds `RewindService`, `RewindPolicy` or `OperatorSuiteMeasure`. `cyclesSincePreserve` stays in the "runBrakes"
+  snapshot, read and written through the coordinator. No behaviour change. Test seams: `testsupport.Run.recoveryOf`;
+  the builder builds a real coordinator; `Settings.replace` sets its settings; the mid-run preserve test is
+  `RecoveryCoordinatorMidRunPreserveTest`.
+
 After 5c, `AutobuilderService` keeps the input and conflict commands, the coverage review and bootstrap/reset
 (T4-ML's); steps 6 and 7 remain. Field runs on firestarter meet T1-IF and T2-FX (2026-12-21_14-21-49 ended on the
 deadline over them); read each step's runs against them.
@@ -244,3 +258,4 @@ reset on disk and opening and recovering the journal. `held`, `awaitingGoal` and
 - 2026-12-21: step 4 folded into step 5 at the user's word ("fold it into step 5 and do that instead"); step 5 planned
   (5a `StopPolicy`, step 4, 5b run state, 5c `CycleCoordinator`).
 - 2026-12-21: 5a done (`StopPolicy`, four slices); progress and decisions in the step-5 plan.
+- 2026-12-21: step 4 done at `e8567c7f` (`RecoveryCoordinator`); next 5b.

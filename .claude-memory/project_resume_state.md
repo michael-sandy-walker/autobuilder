@@ -11,7 +11,13 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-21 (Opus 5.5, evening) -- T4-MC STEP 5a DONE (StopPolicy); STEP 4 FOLDED INTO STEP 5 -- START HERE
+## 2026-12-21 (Opus 5.5, late evening) -- T4-MC STEP 4 DONE (RecoveryCoordinator) -- START HERE
+
+- **Branch `kernel-model`.** Code head `e8567c7f`. Suite 5,119 / 0 / 32. No run live; Neo4j up.
+- **Done:** `RecoveryCoordinator` -- rewinds (operator, queued, interrupted, grinding, before a halt, settle at halt) and the mid-run preserve; returns `Settled` for the service to apply (ticket entry, design "Progress and decisions").
+- **Next:** 5b, the run state (carried context, halt flags, operator requests, the appliers of steps 3 and 4) to `RunCoordinator`; then 5c `CycleCoordinator`; then ONE field run (the user).
+
+## 2026-12-21 (Opus 5.5, evening) -- T4-MC STEP 5a DONE (StopPolicy); STEP 4 FOLDED INTO STEP 5
 
 - **Branch `kernel-model`.** Code head `7994b324` (5a-4). Suite 5,119 / 0 / 32. No run live; Neo4j up.
 - **Step 4 folded into step 5 and keeps its name** (the user: otherwise "documentation chaos"). Order: 5a done, then step 4 `RecoveryCoordinator`, 5b run state to `RunCoordinator`, 5c `CycleCoordinator`. **One field run after all of them** (the user), suite after each slice.

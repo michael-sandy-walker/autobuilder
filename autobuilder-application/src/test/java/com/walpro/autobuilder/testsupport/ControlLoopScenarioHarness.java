@@ -126,7 +126,6 @@ public final class ControlLoopScenarioHarness {
                 .with(com.walpro.autobuilder.adapter.ProjectKernel.class, mock(com.walpro.autobuilder.adapter.ProjectKernel.class))
                 .with(CriteriaVerificationService.class, verifier)
                 .build();
-        setField(service, "schedulerEnabled", true);
 
         return new ControlLoopScenarioHarness(goalPlannerService, verifier, service, cycleExecutor);
     }
@@ -205,10 +204,10 @@ public final class ControlLoopScenarioHarness {
         return service.getContext().orElseThrow();
     }
 
-    // ── config knobs (mirror the @Value fields) ───────────────────────────────
+    // ── config knobs (the run settings) ───────────────────────────────
 
     public ControlLoopScenarioHarness withExhaustionCap(int cap) {
-        setField(service, "maxConsecutiveSubgoalExhaustionsWithoutMerge", cap);
+        Settings.replace(service, v -> v.maxSubgoalExhaustions = cap);
         return this;
     }
 

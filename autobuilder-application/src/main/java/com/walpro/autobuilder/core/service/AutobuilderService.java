@@ -13,7 +13,6 @@ import java.util.concurrent.locks.ReentrantLock;
 import com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap;
 import com.walpro.autobuilder.run.build.BuildOutcome;
 import com.walpro.autobuilder.core.lifecycle.*;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -59,9 +58,8 @@ public class AutobuilderService implements CheckpointableState {
     private final CycleContextCoordinator contextCoordinator;
     private final CycleExecutor cycleExecutor;
 
-    /** T3-BY: preserve every N merged cycles during the run; 0 disables (terminal-only, pre-T3-BY). */
-    @org.springframework.beans.factory.annotation.Value("${autobuilder.preserve.interval-cycles:10}")
-    private int preserveIntervalCycles;
+    /** T4-MC: the run's configuration, read-only. */
+    private final RunSettings settings;
 
     /** Merged cycles since the last mid-run preserve. */
     private int cyclesSincePreserve;
@@ -144,18 +142,12 @@ public class AutobuilderService implements CheckpointableState {
      */
     private final ReentrantLock lock = new ReentrantLock(true);
 
-    /**
-     * T4-ML: how long a command made between cycles waits for the cycle under way to end before it is refused; under
-     * the home screen's two-minute relay, so a refusal reaches the person instead of "the run did not answer".
-     */
-    long commandWaitSeconds = 90;
-
     /** T4-ML: pause, resume and signal requests that arrived while a cycle ran, applied when it ends. */
     private final java.util.Queue<Runnable> boundaryRequests = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
     /**
      * T4-ML: an operator command was refused because the cycle under way did not end within
-     * {@link #commandWaitSeconds}; nothing was applied, and nothing will be later.
+     * {@link RunSettings#commandWaitSeconds}; nothing was applied, and nothing will be later.
      */
     public static final class CycleStillRunning extends RuntimeException {
         public CycleStillRunning(long waitedSeconds) {
@@ -166,15 +158,15 @@ public class AutobuilderService implements CheckpointableState {
 
     /**
      * T4-ML: takes the run lock for a change made between cycles: at once when no cycle runs, at the end of the cycle
-     * under way when that comes within {@link #commandWaitSeconds}, else refused. Reentrant from within a cycle.
+     * under way when that comes within {@link RunSettings#commandWaitSeconds}, else refused. Reentrant from within a cycle.
      */
     private void lockForCommand() {
         try {
-            if (lock.tryLock(commandWaitSeconds, java.util.concurrent.TimeUnit.SECONDS)) return;
+            if (lock.tryLock(settings.commandWaitSeconds(), java.util.concurrent.TimeUnit.SECONDS)) return;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        throw new CycleStillRunning(commandWaitSeconds);
+        throw new CycleStillRunning(settings.commandWaitSeconds());
     }
 
     /**
@@ -235,7 +227,7 @@ public class AutobuilderService implements CheckpointableState {
     /**
      * Backstop counter (T1-AK): incremented each time a subgoal is marked GIVEN_UP without a
      * preceding merge. Reset to zero on every successful merge. When it reaches
-     * maxConsecutiveSubgoalExhaustionsWithoutMerge the loop is escalated to GOAL_EXHAUSTED +
+     * {@link RunSettings#maxSubgoalExhaustions} the loop is escalated to GOAL_EXHAUSTED +
      * SYSTEM_PAUSED.
      */
     private int consecutiveSubgoalExhaustionsWithoutMerge = 0;
@@ -301,14 +293,14 @@ public class AutobuilderService implements CheckpointableState {
     /**
      * T1-EB: consecutive cycles that produced zero useful work (no merge, no mutation proposed,
      * no agent executed) while BUILD_BROKEN is active. Reset on any merge or agent execution.
-     * When this reaches zeroWorkDeadlockLimit, the loop emits GOAL_EXHAUSTED + SYSTEM_PAUSED.
+     * When this reaches {@link RunSettings#zeroWorkLimit}, the loop emits GOAL_EXHAUSTED + SYSTEM_PAUSED.
      */
     private int consecutiveZeroWorkCycles = 0;
 
     /**
      * T1-EI: consecutive cycles where the planner emitted proposals that were all dedup-blocked
      * (skipped &gt; 0, injected == 0) without an intervening merge. When this reaches
-     * {@link #plannerEmptyOutputLimit}, the loop emits GOAL_EXHAUSTED + SYSTEM_PAUSED to break
+     * {@link RunSettings#plannerEmptyOutputLimit}, the loop emits GOAL_EXHAUSTED + SYSTEM_PAUSED to break
      * the planner-output-truncated spiral. Reset on any merge or any successful injection.
      */
     private int consecutivePlannerEmptyOutputCycles = 0;
@@ -326,39 +318,8 @@ public class AutobuilderService implements CheckpointableState {
      */
     private static final int MAX_POSTPONED_GIVE_UPS = 3;
 
-    // How many subgoals in a row may be exhausted without a merge before the run ends GOAL_EXHAUSTED.
-    @Value("${autobuilder.goal.max-consecutive-subgoal-exhaustions:5}")
-    private int maxConsecutiveSubgoalExhaustionsWithoutMerge = 5;
-
     /** T2-EI slice 1b: per-subgoal exhaustion-retry counter, cleared on any merged cycle. */
     private final java.util.Map<String, Integer> subgoalRetryCount = new java.util.HashMap<>();
-
-    /** Minimum GIVEN_UP children required before per-parent exhaustion fires (floor for the majority rule). */
-    @Value("${autobuilder.goal.min-exhausted-children-floor:5}")
-    private int minExhaustedChildrenFloor = 5;
-
-    /** T1-EB: consecutive zero-work cycles with BUILD_BROKEN that trigger the deadlock halt. */
-    @Value("${autobuilder.deadlock.zero-work-limit:5}")
-    private int zeroWorkDeadlockLimit = 5;
-
-    /** T1-EI: consecutive planner empty-output cycles that trigger the planner-amputation halt. */
-    @Value("${autobuilder.deadlock.planner-empty-output-limit:5}")
-    private int plannerEmptyOutputLimit = 5;
-
-    /**
-     * Controls whether the Autobuilder bootstrap cycle is executed on startup.
-     * Default: true (enabled in normal runtime).
-     * In tests, we set this to false via application-test.properties.
-     */
-    @Value("${autobuilder.bootstrap.enabled:true}")
-    private boolean bootstrapEnabled = true;
-
-    /**
-     * Controls whether the scheduled runAutobuilderCycle() should actually run.
-     * Default: true in normal runtime. In tests: false.
-     */
-    @Value("${autobuilder.scheduler.enabled:true}")
-    private boolean schedulerEnabled = true;
 
     private boolean schedulerDisabledNoted;
     /** T4-MC: cycles handed to the executor, so a requested cycle can say whether it ran. Read and written under the lock. */
@@ -428,7 +389,7 @@ public class AutobuilderService implements CheckpointableState {
      *
      * <p>{@code context} is absent: the cycle context has its own durable home
      * ({@code mutations/<cycleId>/meta.json}), which the checkpoint references rather than copies.
-     * {@code preserveIntervalCycles} and the limit fields are configuration.
+     * The interval and the limits are configuration ({@link RunSettings}).
      */
     // T4-MK: "consecutiveSameFingerprintCycles" went with the T2-CD promotion (2026-12-10); checkpoints written before
     // still carry it.
@@ -580,7 +541,7 @@ public class AutobuilderService implements CheckpointableState {
      */
     public boolean pause(String reason) {
         return atCycleBoundary(() -> {
-            if (!schedulerEnabled) {
+            if (!settings.schedulerEnabled()) {
                 // T1-GO: the tick turns a recorded pause into a halt, and with the scheduler off no tick
                 // ever does -- the stop was asked for and the run never ended. Holding the lock means no
                 // cycle is under way, and none will start on its own, so the halt is now.
@@ -674,7 +635,7 @@ public class AutobuilderService implements CheckpointableState {
 
     @PostConstruct
     public void init() throws IOException {
-        if (!bootstrapEnabled) {
+        if (!settings.bootstrapEnabled()) {
             log.warn("Autobuilder bootstrap disabled via configuration (autobuilder.bootstrap.enabled=false)");
             return;
         }
@@ -1318,7 +1279,7 @@ public class AutobuilderService implements CheckpointableState {
                         // must see re-scopes the same as give-ups; at the cap the give-up wins.
                         boolean truePartial = verified.containsValue(true) && verified.containsValue(false);
                         if (truePartial
-                                && consecutiveSubgoalExhaustionsWithoutMerge + 1 < maxConsecutiveSubgoalExhaustionsWithoutMerge) {
+                                && consecutiveSubgoalExhaustionsWithoutMerge + 1 < settings.maxSubgoalExhaustions()) {
                             java.util.List<String> unmet = unmetCriteriaTexts(context, verified);
                             var residueId = goalProgression.rescopeResidueSubGoal(subGoalId, unmet);
                             if (residueId.isPresent()) {
@@ -1376,7 +1337,7 @@ public class AutobuilderService implements CheckpointableState {
                     // divides nothing. Counts toward the exhaustion runaway brake exactly like
                     // the T4-BP-4 residue path — at the cap the give-up wins. EXTRA-origin
                     // subgoals are not divided (absorbed at closure anyway).
-                    if (consecutiveSubgoalExhaustionsWithoutMerge + 1 < maxConsecutiveSubgoalExhaustionsWithoutMerge
+                    if (consecutiveSubgoalExhaustionsWithoutMerge + 1 < settings.maxSubgoalExhaustions()
                             && !goalTree.isExtraOriginSubgoal(subGoalId)) {
                         java.util.List<String> unmet = unmetCriteriaTexts(context, verified);
                         java.util.List<String> childIds = goalProgression.divideExhaustedSubGoal(subGoalId, unmet);
@@ -1402,16 +1363,16 @@ public class AutobuilderService implements CheckpointableState {
                     lastEvaluatedScore = Double.NaN;
                     context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
                     log.warn("Subgoal exhausted (subGoalId={}, consecutiveWithoutMerge={}/{}). Marking GIVEN_UP and recovering.",
-                            subGoalId, consecutiveSubgoalExhaustionsWithoutMerge, maxConsecutiveSubgoalExhaustionsWithoutMerge);
+                            subGoalId, consecutiveSubgoalExhaustionsWithoutMerge, settings.maxSubgoalExhaustions());
 
                     goalProgression.applyGoalProgress(subGoalId, GoalProgressState.GIVEN_UP,
                             "exhausted after " + consecutiveSubgoalExhaustionsWithoutMerge + " cycles without merge");
 
                     // T2-AL: if a strict majority of siblings are GIVEN_UP with no completions,
                     // give up on the parent branch entirely rather than replanning more siblings.
-                    goalProgression.exhaustParentIfStuck(subGoalId, minExhaustedChildrenFloor);
+                    goalProgression.exhaustParentIfStuck(subGoalId, settings.minExhaustedChildren());
 
-                    if (consecutiveSubgoalExhaustionsWithoutMerge >= maxConsecutiveSubgoalExhaustionsWithoutMerge) {
+                    if (consecutiveSubgoalExhaustionsWithoutMerge >= settings.maxSubgoalExhaustions()) {
                         log.error("Exhaustion runaway detected: {} consecutive subgoal exhaustions without a merge. Escalating to root exhaustion — manual input required.",
                                 consecutiveSubgoalExhaustionsWithoutMerge);
                         stuckLayer.report(com.walpro.autobuilder.run.StuckObservation.Source.EXHAUSTION,
@@ -1533,7 +1494,7 @@ public class AutobuilderService implements CheckpointableState {
             return;
         }
 
-        if (!schedulerEnabled && !requested) {
+        if (!settings.schedulerEnabled() && !requested) {
             // Once: the tick fires every inter-cycle delay (1 ms under the fast profile), and a line per tick wrote
             // 1.3 million of them in one writing-only run (2026-10-27).
             if (!schedulerDisabledNoted) {
@@ -1578,8 +1539,8 @@ public class AutobuilderService implements CheckpointableState {
             if (zeroWork) {
                 consecutiveZeroWorkCycles++;
                 log.warn("T1-EB: zero-work cycle with BUILD_BROKEN active (consecutiveZeroWorkCycles={}/{})",
-                        consecutiveZeroWorkCycles, zeroWorkDeadlockLimit);
-                if (consecutiveZeroWorkCycles >= zeroWorkDeadlockLimit) {
+                        consecutiveZeroWorkCycles, settings.zeroWorkLimit());
+                if (consecutiveZeroWorkCycles >= settings.zeroWorkLimit()) {
                     log.error("T1-EB: build-blocked deadlock — {} consecutive zero-work cycles. Pausing — manual intervention required.",
                             consecutiveZeroWorkCycles);
                     emitSystemPausedOnce(context.cycleName(), "build-blocked-deadlock", consecutiveZeroWorkCycles);
@@ -1605,8 +1566,8 @@ public class AutobuilderService implements CheckpointableState {
         if (plannerEmptyOutput) {
             consecutivePlannerEmptyOutputCycles++;
             log.warn("T1-EI: planner-empty-output cycle (consecutive={}/{})",
-                    consecutivePlannerEmptyOutputCycles, plannerEmptyOutputLimit);
-            if (consecutivePlannerEmptyOutputCycles >= plannerEmptyOutputLimit) {
+                    consecutivePlannerEmptyOutputCycles, settings.plannerEmptyOutputLimit());
+            if (consecutivePlannerEmptyOutputCycles >= settings.plannerEmptyOutputLimit()) {
                 // T2-EH: verify-before-pause — same discipline as the T4-I brake. The planner-empty
                 // spiral also abandons a possibly-near-complete artifact unverified; re-verify the
                 // active subgoals against the current code and try root completion before halting.
@@ -1957,8 +1918,8 @@ public class AutobuilderService implements CheckpointableState {
      * @return true when the caller should preserve now
      */
     boolean dueForMidRunPreserve(boolean merged) {
-        if (preserveIntervalCycles <= 0 || !merged) return false;
-        if (++cyclesSincePreserve < preserveIntervalCycles) return false;
+        if (settings.preserveIntervalCycles() <= 0 || !merged) return false;
+        if (++cyclesSincePreserve < settings.preserveIntervalCycles()) return false;
         cyclesSincePreserve = 0;
         return true;
     }

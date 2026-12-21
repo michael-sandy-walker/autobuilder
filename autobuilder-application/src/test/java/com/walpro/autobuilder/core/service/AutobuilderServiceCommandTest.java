@@ -76,7 +76,7 @@ class AutobuilderServiceCommandTest {
     @Test
     @DisplayName("a command the cycle outlasts is refused, and nothing of it is applied")
     void aCommandTheCycleOutlastsIsRefused() throws Exception {
-        service.commandWaitSeconds = 1;
+        com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.commandWaitSeconds = 1);
         holdTheLockInAnotherThread();
 
         assertThatThrownBy(() -> service.setRootGoal("Keep a ledger"))

@@ -84,7 +84,6 @@ class ControlLoopTerminationTest {
                 .build();
 
         setField(service, "context", fulfilled);
-        setField(service, "schedulerEnabled", true);
 
         service.runAutobuilderCycle();
 
@@ -109,7 +108,6 @@ class ControlLoopTerminationTest {
                 .cycleResultState(CycleResultState.GOAL_FULFILLED)
                 .build();
         setField(service, "context", fulfilled);
-        setField(service, "schedulerEnabled", true);
 
         service.runAutobuilderCycle();
         service.runAutobuilderCycle();
@@ -132,7 +130,6 @@ class ControlLoopTerminationTest {
                 .build()
                 .withPausedReason("empty-backlog-injection-limit");
         setField(service, "context", paused);
-        setField(service, "schedulerEnabled", true);
 
         service.runAutobuilderCycle();
         service.runAutobuilderCycle();
@@ -146,7 +143,7 @@ class ControlLoopTerminationTest {
     void runAutobuilderCycle_whenSchedulerDisabled_abortsBeforePrepareRuntimeContext() throws Exception {
         AutobuilderService service = newService();
 
-        setField(service, "schedulerEnabled", false);
+        com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.schedulerEnabled = false);
 
         service.runAutobuilderCycle();
 
@@ -156,7 +153,7 @@ class ControlLoopTerminationTest {
     @Test
     void requestedCycle_whenSchedulerDisabled_stillRunsAndSaysSo() throws Exception {
         AutobuilderService service = newService();
-        setField(service, "schedulerEnabled", false);
+        com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.schedulerEnabled = false);
         CycleContextData prepared = CycleContextData.builder().cycleName("cycle-1").build();
         CycleContextData executed = CycleContextData.builder().cycleName("cycle-1").cycleResultState(CycleResultState.CONTINUE).build();
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(prepared));
@@ -261,7 +258,7 @@ class ControlLoopTerminationTest {
     @Test
     void requestedCycle_whenTheStartIsHeld_doesNotRunAndSaysSo() throws Exception {
         AutobuilderService service = newService();
-        setField(service, "schedulerEnabled", false);
+        com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.schedulerEnabled = false);
         setField(service, "startRefused", true);
 
         assertThat(service.runRequestedCycle()).isFalse();
@@ -273,7 +270,6 @@ class ControlLoopTerminationTest {
     void runAutobuilderCycle_whenPrepareRuntimeContextEmpty_abortsAndDoesNotExecute() throws Exception {
         AutobuilderService service = newService();
 
-        setField(service, "schedulerEnabled", true);
 
         // prepare fails
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.empty());
@@ -288,7 +284,6 @@ class ControlLoopTerminationTest {
     void runAutobuilderCycle_happyPath_callsPrepareThenExecuteThenPersistThenLogThenIngest_inThatOrder() throws Exception {
         AutobuilderService service = newService();
 
-        setField(service, "schedulerEnabled", true);
 
         CycleContextData prepared = CycleContextData.builder().cycleName("cycle-1").build();
         CycleContextData executed = CycleContextData.builder().cycleName("cycle-1").cycleResultState(CycleResultState.CONTINUE).build();
@@ -313,7 +308,6 @@ class ControlLoopTerminationTest {
     @Test
     void runAutobuilderCycle_whenLlmCircuitOpen_pausesAndSkipsCycle() throws Exception {
         AutobuilderService service = newService();
-        setField(service, "schedulerEnabled", true);
 
         when(llmCircuitBreaker.isOpen()).thenReturn(true);
         when(llmCircuitBreaker.pauseReason()).thenReturn("insufficient_quota");
@@ -331,7 +325,7 @@ class ControlLoopTerminationTest {
         // T1-GO: no tick turns the recorded pause into a halt when the scheduler is off, so the stop
         // from the home screen never ended the run.
         AutobuilderService service = newService();
-        setField(service, "schedulerEnabled", false);
+        com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.schedulerEnabled = false);
         service.runAutobuilderCycle();
 
         service.pause("user-pause");
@@ -346,7 +340,7 @@ class ControlLoopTerminationTest {
     @Test
     void pause_whenSchedulerDisabledWithAContext_recordsTheReasonAndHalts() throws Exception {
         AutobuilderService service = newService();
-        setField(service, "schedulerEnabled", false);
+        com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.schedulerEnabled = false);
         setField(service, "context", CycleContextData.builder().cycleName("cycle-1")
                 .cycleResultState(CycleResultState.CONTINUE).build());
 
@@ -360,7 +354,7 @@ class ControlLoopTerminationTest {
     void pause_whenSchedulerDisabled_waitsForACycleUnderWay() throws Exception {
         // A cycle started by hand holds the lock; the stop must not end the run from under it.
         AutobuilderService service = newService();
-        setField(service, "schedulerEnabled", false);
+        com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.schedulerEnabled = false);
         java.util.concurrent.CountDownLatch inCycle = new java.util.concurrent.CountDownLatch(1);
         java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
         Thread cycle = new Thread(() -> service.runExclusively(() -> {
@@ -385,7 +379,6 @@ class ControlLoopTerminationTest {
     @Test
     void pause_whenSchedulerEnabled_leavesTheHaltToTheTick() throws Exception {
         AutobuilderService service = newService();
-        setField(service, "schedulerEnabled", true);
         setField(service, "context", CycleContextData.builder().cycleName("cycle-1")
                 .cycleResultState(CycleResultState.CONTINUE).build());
 
@@ -398,7 +391,7 @@ class ControlLoopTerminationTest {
     @Test
     void clearHaltSignals_liftsAHaltTakenWithoutTheScheduler() throws Exception {
         AutobuilderService service = newService();
-        setField(service, "schedulerEnabled", false);
+        com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.schedulerEnabled = false);
         service.pause("user-pause");
 
         service.clearHaltSignals();

@@ -212,6 +212,51 @@ class ArchitectureRulesTest {
                 .contains("KernelInternalReachedByFullName").contains("kernel.handler");
     }
 
+    /**
+     * T4-MC step 1: the run's configuration is bound once, in {@code RunSettings}; no other class of the run package
+     * ({@code core.service}, where the run's owners live) holds a {@code @Value} setting beside its run state.
+     */
+    @Test
+    void runSettingsAreBoundOnlyInRunSettings() {
+        assertThat(violations(runSettingsRules(), production)).isEmpty();
+    }
+
+    @Test
+    void aSettingBesideTheRunStateIsCaught() {
+        var fixture = new ClassFileImporter().importClasses(
+                com.walpro.autobuilder.core.service.SettingBesideTheRunState.class);
+        assertThat(violations(runSettingsRules(), fixture)).hasSize(2)
+                .anySatisfy(v -> assertThat(v).contains("SettingBesideTheRunState.limit"))
+                .anySatisfy(v -> assertThat(v).contains("SettingBesideTheRunState.<init>"));
+    }
+
+    static final String RUN_PACKAGE = ROOT + ".core.service..";
+    static final String RUN_SETTINGS = ROOT + ".core.service.RunSettings";
+
+    static List<ArchRule> runSettingsRules() {
+        var value = org.springframework.beans.factory.annotation.Value.class;
+        return List.of(
+                com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields()
+                        .that().areDeclaredInClassesThat().resideInAPackage(RUN_PACKAGE)
+                        .and().areDeclaredInClassesThat().doNotHaveFullyQualifiedName(RUN_SETTINGS)
+                        .should().beAnnotatedWith(value)
+                        .as("no field of the run package but RunSettings' holds a @Value setting"),
+                com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noCodeUnits()
+                        .that().areDeclaredInClassesThat().resideInAPackage(RUN_PACKAGE)
+                        .and().areDeclaredInClassesThat().doNotHaveFullyQualifiedName(RUN_SETTINGS)
+                        .should(new com.tngtech.archunit.lang.ArchCondition<com.tngtech.archunit.core.domain.JavaCodeUnit>(
+                                "take a @Value parameter") {
+                            @Override
+                            public void check(com.tngtech.archunit.core.domain.JavaCodeUnit unit,
+                                              com.tngtech.archunit.lang.ConditionEvents events) {
+                                boolean annotated = unit.getParameters().stream().anyMatch(p -> p.isAnnotatedWith(value));
+                                events.add(new com.tngtech.archunit.lang.SimpleConditionEvent(unit, annotated,
+                                        unit.getFullName() + " takes a @Value parameter"));
+                            }
+                        })
+                        .as("no constructor or method of the run package but RunSettings' takes a @Value setting"));
+    }
+
     static List<ArchRule> layerRules() {
         var rules = new ArrayList<ArchRule>();
         for (int i = 0; i < LAYERS.size(); i++) {

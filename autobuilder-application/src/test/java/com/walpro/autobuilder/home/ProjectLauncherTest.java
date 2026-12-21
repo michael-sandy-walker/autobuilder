@@ -290,9 +290,7 @@ class ProjectLauncherTest {
                 .with(com.walpro.autobuilder.goal.GoalConsolidationService.class, mock(com.walpro.autobuilder.goal.GoalConsolidationService.class))
                 .with(com.walpro.autobuilder.platform.RunIdentityService.class, mock(com.walpro.autobuilder.platform.RunIdentityService.class))
                 .build();
-        java.lang.reflect.Field f = AutobuilderService.class.getDeclaredField("schedulerEnabled");
-        f.setAccessible(true);
-        f.set(service, false);
+        com.walpro.autobuilder.testsupport.Settings.replace(service, v -> v.schedulerEnabled = false);
         return service;
     }
 

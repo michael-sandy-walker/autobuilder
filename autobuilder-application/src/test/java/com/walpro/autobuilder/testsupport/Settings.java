@@ -1,0 +1,73 @@
+package com.walpro.autobuilder.testsupport;
+
+import com.walpro.autobuilder.core.service.AutobuilderService;
+import com.walpro.autobuilder.core.service.RunSettings;
+
+import java.util.function.Consumer;
+
+/**
+ * T4-MC step 1: run settings for a test -- the application's defaults with what the test changes.
+ *
+ * <pre>{@code
+ * RunSettings s = Settings.of(v -> v.preserveIntervalCycles = 3);
+ * Settings.replace(service, v -> v.schedulerEnabled = false);
+ * }</pre>
+ */
+public final class Settings {
+
+    private Settings() {
+    }
+
+    /** The settings' values, defaulted as {@link RunSettings}'s annotations default them. */
+    public static final class Values {
+        public boolean schedulerEnabled = true;
+        public boolean bootstrapEnabled = true;
+        public int preserveIntervalCycles = 10;
+        public int maxSubgoalExhaustions = 5;
+        public int minExhaustedChildren = 5;
+        public int zeroWorkLimit = 5;
+        public int plannerEmptyOutputLimit = 5;
+        public long commandWaitSeconds = 90;
+
+        private static Values from(RunSettings s) {
+            Values v = new Values();
+            v.schedulerEnabled = s.schedulerEnabled();
+            v.bootstrapEnabled = s.bootstrapEnabled();
+            v.preserveIntervalCycles = s.preserveIntervalCycles();
+            v.maxSubgoalExhaustions = s.maxSubgoalExhaustions();
+            v.minExhaustedChildren = s.minExhaustedChildren();
+            v.zeroWorkLimit = s.zeroWorkLimit();
+            v.plannerEmptyOutputLimit = s.plannerEmptyOutputLimit();
+            v.commandWaitSeconds = s.commandWaitSeconds();
+            return v;
+        }
+
+        private RunSettings settings() {
+            return new RunSettings(schedulerEnabled, bootstrapEnabled, preserveIntervalCycles, maxSubgoalExhaustions,
+                    minExhaustedChildren, zeroWorkLimit, plannerEmptyOutputLimit, commandWaitSeconds);
+        }
+    }
+
+    public static RunSettings defaults() {
+        return new Values().settings();
+    }
+
+    public static RunSettings of(Consumer<Values> change) {
+        Values v = new Values();
+        change.accept(v);
+        return v.settings();
+    }
+
+    /** Changes the settings of a service already built -- for a test that changes one between two steps. */
+    public static void replace(AutobuilderService service, Consumer<Values> change) {
+        try {
+            java.lang.reflect.Field field = AutobuilderService.class.getDeclaredField("settings");
+            field.setAccessible(true);
+            Values v = Values.from((RunSettings) field.get(service));
+            change.accept(v);
+            field.set(service, v.settings());
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

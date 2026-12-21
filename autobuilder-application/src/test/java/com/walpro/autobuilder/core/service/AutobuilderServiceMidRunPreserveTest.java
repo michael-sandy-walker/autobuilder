@@ -4,7 +4,6 @@ import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * T3-BY: the mid-run preserve interval. The behaviour that matters is that a run killed from
@@ -18,9 +17,10 @@ class AutobuilderServiceMidRunPreserveTest {
 
     private AutobuilderService serviceWithInterval(int interval) {
         // No collaborator: this arithmetic touches none.
-        AutobuilderService s = AutobuilderServiceBuilder.service().build();
-        ReflectionTestUtils.setField(s, "preserveIntervalCycles", interval);
-        return s;
+        return AutobuilderServiceBuilder.service()
+                .with(com.walpro.autobuilder.core.service.RunSettings.class,
+                        com.walpro.autobuilder.testsupport.Settings.of(v -> v.preserveIntervalCycles = interval))
+                .build();
     }
 
     @Test

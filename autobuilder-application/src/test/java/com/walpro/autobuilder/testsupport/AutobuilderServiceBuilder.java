@@ -82,8 +82,12 @@ public final class AutobuilderServiceBuilder {
         }
     }
 
-    /** An inert mock, except the tuning store: unset, it answers each parameter's code default, as in the application. */
+    /**
+     * An inert mock, except the run settings (the application's defaults) and the tuning store (unset, it answers each
+     * parameter's code default, as in the application).
+     */
     private static Object standIn(Class<?> type) {
+        if (type == com.walpro.autobuilder.core.service.RunSettings.class) return Settings.defaults();
         if (type == com.walpro.autobuilder.platform.TuningParameterStore.class) {
             return new com.walpro.autobuilder.platform.TuningParameterStore(new org.springframework.mock.env.MockEnvironment());
         }

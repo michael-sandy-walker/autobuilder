@@ -75,6 +75,32 @@ Sub-steps, each its own commit with the suite; one field run after all of step 5
   today's `CycleExecutor`; `RunCoordinator` depends on it directly (the lazy lookup and the test reflection go); the
   "only `RunCoordinator` starts a cycle" rule moves onto it.
 
+**Progress and decisions (2026-12-21):**
+
+- 5a done in four slices: 5a-1 `41e8971a` (post-cycle halts: T1-EB deadlock, T1-EI planner truncation with T2-EH's
+  last look asked of the caller, T6-U, T4-EU), 5a-2 `0fe57488` (stagnation breaker at 5, runaway at 10, T2-EO/T2-EQ
+  rescues asked of the caller), 5a-3 `1a3426aa` (exhaustion ladder: postpone, retry budget, may-restructure, give-up
+  and runaway), 5a-4 `7994b324` (LLM breaker pause and its lifting, root exhaustion, which halts a rewind may answer --
+  `StopPolicy.rewindsInsteadOfHalting`, was `REWINDABLE_HALTS` in the service). `StopPolicyTest` feeds each decision its
+  trigger state (the design's acceptance test).
+- Shape (option A of T4-MD step 3, the user's choice then): `StopPolicy` (`core.engine`) answers and holds the
+  streaks; `AutobuilderService` keeps the order of attempts and applies every decision -- `halt(...)`, the pause events,
+  goal progress, signals. Where an answer depends on what the goal package managed (a residue goal, a division), the
+  policy answers small questions (`mayRestructure`, `retry`, `givenUp`) and the service keeps the sequence.
+- The streaks stay in the "runBrakes" checkpoint: `AutobuilderService.captureState/restoreState` write and read them
+  through `StopPolicy.counters()/restore`, so stored points read unchanged. 5b/5c split that key (see the handover
+  below: three owners).
+- The convergence brake (`RootConvergenceTracker`) stays its own owner -- it already decides and holds its own
+  checkpointed state; routing it through `StopPolicy` would only add a pass-through. It is the strategy's second stop
+  part. `rewindIfGrinding` reads it; step 4 takes that method.
+- One behaviour change: a forced reset (graph browser "Reset") also clears the planner-truncation streak (before:
+  only the zero-work streak).
+- Left for step 4: `rewindIfGrinding`, `rewindBeforeHalting` (execution; the decision is `StopPolicy`'s),
+  `attemptRewind`, the operator and queued rewinds, `finishInterruptedRestore`, `settleAfterRewind` (its state half to
+  5b), `dueForMidRunPreserve` with `cyclesSincePreserve` (also in "runBrakes").
+- Test seams added: `testsupport.Run.stopPolicyOf`; `AutobuilderServiceBuilder` builds a real `StopPolicy` from the
+  given collaborators; `Settings.replace` also sets `StopPolicy`'s settings.
+
 After 5c, `AutobuilderService` keeps the input and conflict commands, the coverage review and bootstrap/reset
 (T4-ML's); steps 6 and 7 remain. Field runs on firestarter meet T1-IF and T2-FX (2026-12-21_14-21-49 ended on the
 deadline over them); read each step's runs against them.
@@ -217,3 +243,4 @@ reset on disk and opening and recovering the journal. `held`, `awaitingGoal` and
   Continue's take-over listed above.
 - 2026-12-21: step 4 folded into step 5 at the user's word ("fold it into step 5 and do that instead"); step 5 planned
   (5a `StopPolicy`, step 4, 5b run state, 5c `CycleCoordinator`).
+- 2026-12-21: 5a done (`StopPolicy`, four slices); progress and decisions in the step-5 plan.

@@ -11,7 +11,15 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-21 (Opus 5.5, late afternoon) -- T4-MC STEP 3 DONE (ProjectLifecycle); T1-IG, T2-FX, T6-Z FILED -- START HERE
+## 2026-12-21 (Opus 5.5, evening) -- T4-MC STEP 5a DONE (StopPolicy); STEP 4 FOLDED INTO STEP 5 -- START HERE
+
+- **Branch `kernel-model`.** Code head `7994b324` (5a-4). Suite 5,119 / 0 / 32. No run live; Neo4j up.
+- **Step 4 folded into step 5 and keeps its name** (the user: otherwise "documentation chaos"). Order: 5a done, then step 4 `RecoveryCoordinator`, 5b run state to `RunCoordinator`, 5c `CycleCoordinator`. **One field run after all of them** (the user), suite after each slice.
+- **Read before continuing:** `docs/architecture/T4-MC.md` -- "Step 5 plan" (table of the cycle method's parts and owners; "Progress and decisions" with what 5a left for step 4) and "What step 5 takes over from step 2" (run state, appliers, the three-owner "runBrakes" split).
+- **Open, filed today, will show in the step-5 field run:** T1-IF (recurred), T2-FX, T1-IG; T6-Z (two T4-MA drivers fail since T4-MD).
+- **Traps met:** two test helpers set service fields by name -- after moving a field, grep tests for its name in quotes.
+
+## 2026-12-21 (Opus 5.5, late afternoon) -- T4-MC STEP 3 DONE (ProjectLifecycle); T1-IG, T2-FX, T6-Z FILED
 
 - **Branch `kernel-model`.** Code head `1844835a`. Suite 5,103 / 0 / 32. No run live; Neo4j up.
 - **Done:** T4-MC step 3 `05193ed1` (ticket entry 2026-12-21); goal-package loggers under their own names `e8f4a0d1`; imports in T4-MC code `1844835a`.

@@ -58,7 +58,8 @@ start of the NEXT tick (C), not at the end of its own:
 | E. The cycle | ~15 | boundary, prepare the context, execute | `CycleCoordinator` |
 | F. After the cycle | ~190 | #NoDiff promotion; deadlock (T1-EB), planner truncation (T1-EI), T6-U and T4-EU halts; convergence brake; grinding rewind; consolidation; plateau; persist, checkpoint, log; mid-run preserve | `StopPolicy` (halts), `RecoveryCoordinator` (rewind, preserve), `CycleCoordinator` (the rest) |
 
-Sub-steps, each its own commit with suite and field run:
+Sub-steps, each its own commit with the suite; one field run after all of step 5 and step 4 are built (the user,
+2026-12-21: "let's only have a field run after all step 5 (and 4) slices are built"):
 
 - **5a, `StopPolicy`.** Every stop decision becomes a function of its recorded trigger state (deadlock, planner
   truncation, the exhaustion ladder, stagnation, breaker suspension, convergence, T6-U, T4-EU, whether to rewind

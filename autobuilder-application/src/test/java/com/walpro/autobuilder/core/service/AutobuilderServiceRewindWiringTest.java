@@ -313,7 +313,8 @@ class AutobuilderServiceRewindWiringTest {
 
         assertThat(service.isPaused()).as("halted, as it was -- the fulfilled terminal is not run again").isTrue();
         assertThat((Boolean) ReflectionTestUtils.getField(service, "endReportWrittenThisEpisode")).isTrue();
-        assertThat((Integer) ReflectionTestUtils.getField(service, "consecutiveZeroWorkCycles")).isEqualTo(3);
+        assertThat(((com.walpro.autobuilder.core.engine.StopPolicy) ReflectionTestUtils.getField(service, "stopPolicy"))
+                .counters().consecutiveZeroWorkCycles()).isEqualTo(3);
         assertThat(Double.isNaN((Double) ReflectionTestUtils.getField(service, "lastEvaluatedScore"))).isTrue();
     }
 

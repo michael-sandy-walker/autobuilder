@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
 
 import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.core.engine.StopPolicy;
 import com.walpro.autobuilder.core.lifecycle.*;
 import org.springframework.stereotype.Service;
 
@@ -56,6 +57,9 @@ public class AutobuilderService implements CheckpointableState {
 
     /** T4-MC step 3: how the run begins, Continue, the root goal, the reset on disk, the project journal. */
     private final ProjectLifecycle lifecycle;
+
+    /** T4-MC step 5a: whether the run goes on after a cycle; this service applies what it decides. */
+    private final StopPolicy stopPolicy;
 
     /** Merged cycles since the last mid-run preserve. */
     private int cyclesSincePreserve;
@@ -205,23 +209,8 @@ public class AutobuilderService implements CheckpointableState {
      */
     private double lastEvaluatedScore = Double.NaN;
 
-    /**
-     * T1-EB: consecutive cycles that produced zero useful work (no merge, no mutation proposed,
-     * no agent executed) while BUILD_BROKEN is active. Reset on any merge or agent execution.
-     * When this reaches {@link RunSettings#zeroWorkLimit}, the loop emits GOAL_EXHAUSTED + SYSTEM_PAUSED.
-     */
-    private int consecutiveZeroWorkCycles = 0;
-
-    /**
-     * T1-EI: consecutive cycles where the planner emitted proposals that were all dedup-blocked
-     * (skipped &gt; 0, injected == 0) without an intervening merge. When this reaches
-     * {@link RunSettings#plannerEmptyOutputLimit}, the loop emits GOAL_EXHAUSTED + SYSTEM_PAUSED to break
-     * the planner-output-truncated spiral. Reset on any merge or any successful injection.
-     */
-    private int consecutivePlannerEmptyOutputCycles = 0;
-
     /** T6-U: the halt reason when only a requirement no kept test answers stands between the root and closure. */
-    static final String UNANSWERABLE_HALT = "requirement-no-test-answers";
+    static final String UNANSWERABLE_HALT = StopPolicy.UNANSWERABLE_HALT;
 
     private static final int PLATEAU_THRESHOLD = 5;
     private static final double PLATEAU_BAND = 0.03;
@@ -314,8 +303,8 @@ public class AutobuilderService implements CheckpointableState {
     @Override
     public Object captureState() {
         return new Snapshot(cyclesSincePreserve, consecutiveSubgoalExhaustionsWithoutMerge,
-                consecutiveStagnatingCyclesWithoutMerge, lastEvaluatedScore, consecutiveZeroWorkCycles,
-                consecutivePlannerEmptyOutputCycles, new java.util.TreeMap<>(subgoalRetryCount),
+                consecutiveStagnatingCyclesWithoutMerge, lastEvaluatedScore, stopPolicy.counters().consecutiveZeroWorkCycles(),
+                stopPolicy.counters().consecutivePlannerEmptyOutputCycles(), new java.util.TreeMap<>(subgoalRetryCount),
                 systemPaused, pauseEventEmitted, endReportWrittenThisEpisode);
     }
 
@@ -326,8 +315,7 @@ public class AutobuilderService implements CheckpointableState {
         consecutiveSubgoalExhaustionsWithoutMerge = 0;
         consecutiveStagnatingCyclesWithoutMerge = 0;
         lastEvaluatedScore = Double.NaN;
-        consecutiveZeroWorkCycles = 0;
-        consecutivePlannerEmptyOutputCycles = 0;
+        stopPolicy.restore(null);
         subgoalRetryCount.clear();
         systemPaused = false;
         pauseEventEmitted = false;
@@ -339,8 +327,8 @@ public class AutobuilderService implements CheckpointableState {
         consecutiveSubgoalExhaustionsWithoutMerge = snapshot.consecutiveSubgoalExhaustionsWithoutMerge();
         consecutiveStagnatingCyclesWithoutMerge = snapshot.consecutiveStagnatingCyclesWithoutMerge();
         lastEvaluatedScore = snapshot.lastEvaluatedScore();
-        consecutiveZeroWorkCycles = snapshot.consecutiveZeroWorkCycles();
-        consecutivePlannerEmptyOutputCycles = snapshot.consecutivePlannerEmptyOutputCycles();
+        stopPolicy.restore(new StopPolicy.Counters(snapshot.consecutiveZeroWorkCycles(),
+                snapshot.consecutivePlannerEmptyOutputCycles()));
         if (snapshot.subgoalRetryCount() != null) subgoalRetryCount.putAll(snapshot.subgoalRetryCount());
         systemPaused = snapshot.systemPaused();
         pauseEventEmitted = snapshot.pauseEventEmitted();
@@ -684,6 +672,13 @@ public class AutobuilderService implements CheckpointableState {
      * every pause path now funnels through here, and the guard makes it exactly one event
      * per pause episode regardless of how many producers and catch-alls see the same pause.
      */
+    /** Applies a stop decision: the pause event once, the goal marked exhausted when the decision says so, the pause. */
+    private CycleContextData halt(CycleContextData context, StopPolicy.Halt halt) {
+        emitSystemPausedOnce(context.cycleName(), halt.reason(), halt.streak());
+        if (halt.exhausts()) context = context.withGoalExhaustedReason(halt.reason());
+        return context.withPausedReason(halt.reason());
+    }
+
     private void emitSystemPausedOnce(String cycleId, String reason, int consecutiveZeroWorkCycles) {
         if (pauseEventEmitted) {
             return;
@@ -1162,91 +1157,26 @@ public class AutobuilderService implements CheckpointableState {
         // would be absent when the implementation arrived via a prior subgoal's deferred merge).
         context = promoteOnNoDiffOrRefuse(context);
 
-        // T1-EB: build-blocked deadlock breaker. When no agent runs and no mutation is proposed
-        // while BUILD_BROKEN is active, increment a counter. Halt once the limit is reached.
-        // "Zero work" = nothing merged, no mutation proposed, and no agent produced an outcome.
-        if (DerivedFacts.buildBroken(context)) {
-            boolean anyAgentRan = context.evolutionOutcome() != null
-                    || context.evaluationOutcome() != null
-                    || context.plannerOutcome() != null;
-            boolean zeroWork = !context.merged()
-                    && context.mutationState() == null
-                    && !context.rolledBackThisCycle()
-                    && !anyAgentRan;
-            if (zeroWork) {
-                consecutiveZeroWorkCycles++;
-                log.warn("T1-EB: zero-work cycle with BUILD_BROKEN active (consecutiveZeroWorkCycles={}/{})",
-                        consecutiveZeroWorkCycles, settings.zeroWorkLimit());
-                if (consecutiveZeroWorkCycles >= settings.zeroWorkLimit()) {
-                    log.error("T1-EB: build-blocked deadlock — {} consecutive zero-work cycles. Pausing — manual intervention required.",
-                            consecutiveZeroWorkCycles);
-                    emitSystemPausedOnce(context.cycleName(), "build-blocked-deadlock", consecutiveZeroWorkCycles);
-                    context = context
-                            .withGoalExhaustedReason("build-blocked-deadlock")
-                            .withPausedReason("build-blocked-deadlock");
-                }
+        // T1-EB, T1-EI, T6-U, T4-EU: the stop decisions taken after a cycle (StopPolicy judges, this applies).
+        Optional<StopPolicy.Halt> deadlock = stopPolicy.afterBuildBlockedCycle(context);
+        if (deadlock.isPresent()) context = halt(context, deadlock.get());
+        if (stopPolicy.afterPlannerOutput(context) == StopPolicy.PlannerStall.VERIFY_BEFORE_HALT) {
+            // T2-EH: verify-before-pause -- same discipline as the T4-I brake. The planner-empty spiral also abandons
+            // a possibly-near-complete artifact unverified; re-verify the active subgoals against the current code and
+            // try root completion before halting.
+            var verify = goalProgression.verifyAndPromoteBeforePause(context);
+            if (verify.madeProgress()) {
+                log.info("T2-EH: verify-before-pause broke the planner-empty stall (rootCompleted={}, promoted={}) — not halting.",
+                        verify.rootCompleted(), verify.promoted());
+                stopPolicy.plannerStallBroken();
             } else {
-                consecutiveZeroWorkCycles = 0;
+                context = halt(context, stopPolicy.plannerStallHalt());
             }
-        } else {
-            consecutiveZeroWorkCycles = 0;
         }
-
-        // T1-EI: planner-output-truncated backstop. When the planner emitted proposals that
-        // were all dedup-blocked (skipped > 0, injected == 0) and no merge occurred, the
-        // session is in the reactivation spiral. After N such cycles, pause for review.
-        boolean plannerEmptyOutput = context.plannerOutcome() != null
-                && context.plannerOutcome().updated()
-                && context.skippedGoals() != null
-                && !context.skippedGoals().isEmpty()
-                && !context.merged();
-        if (plannerEmptyOutput) {
-            consecutivePlannerEmptyOutputCycles++;
-            log.warn("T1-EI: planner-empty-output cycle (consecutive={}/{})",
-                    consecutivePlannerEmptyOutputCycles, settings.plannerEmptyOutputLimit());
-            if (consecutivePlannerEmptyOutputCycles >= settings.plannerEmptyOutputLimit()) {
-                // T2-EH: verify-before-pause — same discipline as the T4-I brake. The planner-empty
-                // spiral also abandons a possibly-near-complete artifact unverified; re-verify the
-                // active subgoals against the current code and try root completion before halting.
-                var verify = goalProgression.verifyAndPromoteBeforePause(context);
-                if (verify.madeProgress()) {
-                    log.info("T2-EH: verify-before-pause broke the planner-empty stall (rootCompleted={}, promoted={}) — not halting.",
-                            verify.rootCompleted(), verify.promoted());
-                    consecutivePlannerEmptyOutputCycles = 0;
-                } else {
-                    log.error("T1-EI: planner-output truncation — {} consecutive empty-output cycles; verify-before-pause found nothing to promote. Pausing for review.",
-                            consecutivePlannerEmptyOutputCycles);
-                    emitSystemPausedOnce(context.cycleName(),
-                            "planner-output-truncated", consecutivePlannerEmptyOutputCycles);
-                    context = context
-                            .withGoalExhaustedReason("planner-output-truncated")
-                            .withPausedReason("planner-output-truncated");
-                }
-            }
-        } else if (context.merged() || (context.plannerOutcome() != null && context.skippedGoals() == null)) {
-            consecutivePlannerEmptyOutputCycles = 0;
-        }
-
-        // T6-U: the root would have closed but for a requirement no kept test answers. The tests are frozen, so nothing
-        // the run does can lift the refusal; halt honestly now rather than refuse it every cycle to the deadline
-        // (field112: 31 to 77 refusals per receiver-questions run).
-        Optional<String> unanswerable = goalProgression.unanswerableAtClosure();
-        if (unanswerable.isPresent() && context.goalExhaustedReason() == null) {
-            log.error("T6-U: the root cannot close in this run -- {}. Pausing for review.", unanswerable.get());
-            emitSystemPausedOnce(context.cycleName(), UNANSWERABLE_HALT, 1);
-            context = context.withGoalExhaustedReason(UNANSWERABLE_HALT).withPausedReason(UNANSWERABLE_HALT);
-        }
-
-        // T4-EU: a closure refusal came back after everything that could be asked of it was asked. The next
-        // cycle would hear the same words; the run pauses with the diagnosis request as the reason.
-        Optional<String> unresolved = stuckLayer.takePauseRequest();
-        if (unresolved.isPresent() && context.pausedReason() == null && context.goalExhaustedReason() == null) {
-            log.error("T4-EU: a diagnosis ended without a fix and the refusal returned. Pausing for review -- the"
-                    + " request and what was read are in the log above and in {}.",
-                    com.walpro.autobuilder.core.stuck.StuckLayer.LEDGER_PATH);
-            emitSystemPausedOnce(context.cycleName(), unresolved.get(), 1);
-            context = context.withPausedReason(unresolved.get());
-        }
+        Optional<StopPolicy.Halt> unanswerable = stopPolicy.unanswerableAtClosure(context);
+        if (unanswerable.isPresent()) context = halt(context, unanswerable.get());
+        Optional<StopPolicy.Halt> unresolved = stopPolicy.unresolvedDiagnosis(context);
+        if (unresolved.isPresent()) context = halt(context, unresolved.get());
 
         // T4-I (root-scoped slice): convergence brake — activity without convergence. Unlike the
         // counters above, a merge alone does NOT reset this; only a new completed-with-merge
@@ -1285,8 +1215,7 @@ public class AutobuilderService implements CheckpointableState {
             consecutiveSubgoalExhaustionsWithoutMerge = 0;
             subgoalRetryCount.clear(); // T2-EI slice 1b: a merge means progress — refresh retry budgets
             consecutiveStagnatingCyclesWithoutMerge = 0;
-            consecutiveZeroWorkCycles = 0;
-            consecutivePlannerEmptyOutputCycles = 0;
+            stopPolicy.merged();
             if (context.stagnationCircuitBreakerActive()) {
                 log.info("Merge detected — resetting stagnation circuit breaker.");
                 context = context.withStagnationCircuitBreakerActive(false);
@@ -1793,7 +1722,7 @@ public class AutobuilderService implements CheckpointableState {
 
             consecutiveSubgoalExhaustionsWithoutMerge = 0;
             consecutiveStagnatingCyclesWithoutMerge = 0;
-            consecutiveZeroWorkCycles = 0;
+            stopPolicy.restore(null);
             lastEvaluatedScore = Double.NaN;
             systemPaused = false;
             context = null;

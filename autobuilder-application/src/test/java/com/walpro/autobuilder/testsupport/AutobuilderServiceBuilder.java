@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.testsupport;
 
+import com.walpro.autobuilder.core.engine.StopPolicy;
 import com.walpro.autobuilder.core.service.AutobuilderService;
 import com.walpro.autobuilder.core.service.RunCoordinator;
 import com.walpro.autobuilder.core.service.ProjectLifecycle;
@@ -43,6 +44,7 @@ public final class AutobuilderServiceBuilder {
     public AutobuilderServiceBuilder withFieldsOf(Object test) {
         java.util.Set<Class<?>> parameters = new java.util.HashSet<>(java.util.List.of(constructor().getParameterTypes()));
         parameters.addAll(java.util.List.of(constructorOf(ProjectLifecycle.class).getParameterTypes()));
+        parameters.addAll(java.util.List.of(constructorOf(StopPolicy.class).getParameterTypes()));
         for (java.lang.reflect.Field field : test.getClass().getDeclaredFields()) {
             if (!parameters.contains(field.getType())
                     && field.getType() != com.walpro.autobuilder.goal.GoalFixture.class) continue;
@@ -87,11 +89,15 @@ public final class AutobuilderServiceBuilder {
             given.put(ProjectLifecycle.class,
                     construct(constructorOf(ProjectLifecycle.class), unused));
         }
+        // T4-MC step 5a: a real stop policy from the same collaborators, unless the test gave one.
+        if (!given.containsKey(StopPolicy.class)) {
+            given.put(StopPolicy.class, construct(constructorOf(StopPolicy.class), unused));
+        }
         for (int i = 0; i < types.length; i++) {
             arguments[i] = given.containsKey(types[i]) ? given.get(types[i]) : standIn(types[i]);
             unused.remove(types[i]);
         }
-        if (!unused.isEmpty()) throw new IllegalArgumentException("not a constructor parameter of AutobuilderService or ProjectLifecycle: " + unused.keySet());
+        if (!unused.isEmpty()) throw new IllegalArgumentException("not a constructor parameter of AutobuilderService, ProjectLifecycle or StopPolicy: " + unused.keySet());
         try {
             AutobuilderService service = (AutobuilderService) constructor.newInstance(arguments);
             built.set(service);

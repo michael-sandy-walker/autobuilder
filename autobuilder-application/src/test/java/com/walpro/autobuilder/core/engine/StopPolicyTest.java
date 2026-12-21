@@ -1,0 +1,113 @@
+package com.walpro.autobuilder.core.engine;
+
+import com.walpro.autobuilder.core.stuck.StuckLayer;
+import com.walpro.autobuilder.goal.GoalProgression;
+import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.run.build.BuildOutcome;
+import com.walpro.autobuilder.run.build.BuildResult;
+import com.walpro.autobuilder.run.evolution.PlannerOutcome;
+import com.walpro.autobuilder.testsupport.Settings;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * T4-MC step 5a: each stop decision is reached through {@link StopPolicy} alone, given the state that triggers it --
+ * no service, no cycle.
+ */
+class StopPolicyTest {
+
+    private final GoalProgression progression = mock(GoalProgression.class);
+    private final StuckLayer stuck = mock(StuckLayer.class);
+    private final StopPolicy policy = new StopPolicy(
+            Settings.of(v -> { v.zeroWorkLimit = 3; v.plannerEmptyOutputLimit = 2; }), progression, stuck);
+
+    private static final BuildOutcome BROKEN = new BuildOutcome(BuildResult.COMPILE_ERROR, "fixture", 0L, "mvn", null);
+
+    private static CycleContextData idleWithBrokenBuild() {
+        return CycleContextData.builder().cycleName("cycle-1").buildOutcome(BROKEN).build();
+    }
+
+    private static CycleContextData plannerAllSkipped() {
+        return CycleContextData.builder().cycleName("cycle-1")
+                .plannerOutcome(new PlannerOutcome(true, List.of("a"), List.of(), "", Map.of(), null))
+                .skippedGoals(List.of("a")).build();
+    }
+
+    @Test
+    void zeroWorkWithABrokenBuildHaltsAtTheLimit() {
+        assertThat(policy.afterBuildBlockedCycle(idleWithBrokenBuild())).isEmpty();
+        assertThat(policy.afterBuildBlockedCycle(idleWithBrokenBuild())).isEmpty();
+        assertThat(policy.afterBuildBlockedCycle(idleWithBrokenBuild()))
+                .contains(new StopPolicy.Halt("build-blocked-deadlock", true, 3));
+    }
+
+    @Test
+    void anyWorkOrABuildThatIsNotBrokenEndsTheZeroWorkStreak() {
+        policy.afterBuildBlockedCycle(idleWithBrokenBuild());
+        policy.afterBuildBlockedCycle(idleWithBrokenBuild());
+        policy.afterBuildBlockedCycle(idleWithBrokenBuild().toBuilder().merged(true).build());
+        assertThat(policy.counters().consecutiveZeroWorkCycles()).isZero();
+
+        policy.afterBuildBlockedCycle(idleWithBrokenBuild());
+        policy.afterBuildBlockedCycle(CycleContextData.builder().cycleName("cycle-2").build());
+        assertThat(policy.counters().consecutiveZeroWorkCycles()).isZero();
+    }
+
+    @Test
+    void aPlannerWhoseProposalsAreAllBlockedAsksForALastLookAtTheLimit() {
+        assertThat(policy.afterPlannerOutput(plannerAllSkipped())).isEqualTo(StopPolicy.PlannerStall.NONE);
+        assertThat(policy.afterPlannerOutput(plannerAllSkipped())).isEqualTo(StopPolicy.PlannerStall.VERIFY_BEFORE_HALT);
+        assertThat(policy.plannerStallHalt()).isEqualTo(new StopPolicy.Halt("planner-output-truncated", true, 2));
+    }
+
+    @Test
+    void finishedWorkFoundAtTheLastLookEndsThePlannerStall() {
+        policy.afterPlannerOutput(plannerAllSkipped());
+        policy.afterPlannerOutput(plannerAllSkipped());
+        policy.plannerStallBroken();
+        assertThat(policy.afterPlannerOutput(plannerAllSkipped())).isEqualTo(StopPolicy.PlannerStall.NONE);
+    }
+
+    @Test
+    void aMergeEndsThePlannerStall() {
+        policy.afterPlannerOutput(plannerAllSkipped());
+        policy.afterPlannerOutput(plannerAllSkipped().toBuilder().merged(true).build());
+        assertThat(policy.counters().consecutivePlannerEmptyOutputCycles()).isZero();
+    }
+
+    @Test
+    void aRequirementNoKeptTestAnswersHaltsUnlessTheGoalIsAlreadyExhausted() {
+        when(progression.unanswerableAtClosure()).thenReturn(Optional.of("GET /x returns 200"));
+        assertThat(policy.unanswerableAtClosure(CycleContextData.builder().cycleName("c").build()))
+                .contains(new StopPolicy.Halt(StopPolicy.UNANSWERABLE_HALT, true, 1));
+        assertThat(policy.unanswerableAtClosure(CycleContextData.builder().cycleName("c")
+                .goalExhaustedReason("exhaustion-runaway").build())).isEmpty();
+    }
+
+    @Test
+    void anUnresolvedDiagnosisPausesWithoutExhaustingAndIsTakenEvenWhenTheCycleAlreadyPauses() {
+        when(stuck.takePauseRequest()).thenReturn(Optional.of("diagnosis-request-unresolved"));
+        assertThat(policy.unresolvedDiagnosis(CycleContextData.builder().cycleName("c").build()))
+                .contains(new StopPolicy.Halt("diagnosis-request-unresolved", false, 1));
+
+        assertThat(policy.unresolvedDiagnosis(CycleContextData.builder().cycleName("c")
+                .pausedReason("user-pause").build())).isEmpty();
+        verify(stuck, org.mockito.Mockito.times(2)).takePauseRequest();
+    }
+
+    @Test
+    void theStreaksArePutBackFromAPoint() {
+        policy.restore(new StopPolicy.Counters(2, 1));
+        assertThat(policy.afterBuildBlockedCycle(idleWithBrokenBuild())).isPresent();
+        policy.restore(null);
+        assertThat(policy.counters()).isEqualTo(new StopPolicy.Counters(0, 0));
+    }
+}

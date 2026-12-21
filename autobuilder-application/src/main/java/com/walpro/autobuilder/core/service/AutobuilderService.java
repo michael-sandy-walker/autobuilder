@@ -151,6 +151,9 @@ public class AutobuilderService implements CheckpointableState {
      * Executed context (bootstrap or normal cycle).
      * May be {@code null} before the first successful run.
      */
+    // T4-MC step 5: the carried context and the halt flags below (systemPaused, pausedWithoutScheduler,
+    // pauseEventEmitted, endReportWrittenThisEpisode, cyclesRun, schedulerDisabledNoted) move to RunCoordinator, with
+    // the operator requests that edit them; every reader and writer is listed in docs/architecture/T4-MC.md, "What step 5 takes over from step 2".
     private volatile CycleContextData context;
 
     /**
@@ -250,6 +253,7 @@ public class AutobuilderService implements CheckpointableState {
     /** T2-EI slice 1b: per-subgoal exhaustion-retry counter, cleared on any merged cycle. */
     private final java.util.Map<String, Integer> subgoalRetryCount = new java.util.HashMap<>();
 
+    // T4-MC step 5: run state between cycles, moving to RunCoordinator (docs/architecture/T4-MC.md, "What step 5 takes over from step 2").
     private boolean schedulerDisabledNoted;
     /** T4-MC: cycles handed to the executor, so a requested cycle can say whether it ran. Read and written under the lock. */
     private long cyclesRun;
@@ -320,6 +324,9 @@ public class AutobuilderService implements CheckpointableState {
      * ({@code mutations/<cycleId>/meta.json}), which the checkpoint references rather than copies.
      * The interval and the limits are configuration ({@link RunSettings}).
      */
+    // T4-MC step 5: this snapshot has three owners to come -- the stop counters StopPolicy's, cyclesSincePreserve
+    // RecoveryCoordinator's, the halt flags RunCoordinator's; points written before the split keep them under
+    // "runBrakes" (docs/architecture/T4-MC.md, "What step 5 takes over from step 2").
     // T4-MK: "consecutiveSameFingerprintCycles" went with the T2-CD promotion (2026-12-10); checkpoints written before
     // still carry it.
     @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"consecutiveSameFingerprintCycles"})
@@ -429,6 +436,9 @@ public class AutobuilderService implements CheckpointableState {
         }
         return unmet;
     }
+
+    // T4-MC step 5: the operator requests below (injectRequest .. clearHaltSignals) already queue through
+    // RunCoordinator.atCycleBoundary; they move there with the carried context (docs/architecture/T4-MC.md, "What step 5 takes over from step 2").
 
     /**
      * T4-BZ-3 (Q-d): operator/REST injection for request-family kinds — enqueues on the

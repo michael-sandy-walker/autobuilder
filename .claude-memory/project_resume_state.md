@@ -11,7 +11,14 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-21 (Opus 5.5) -- T4-MC STEP 1 DONE (RunSettings); FIELD HELD ON RERUN -- START HERE
+## 2026-12-21 (Opus 5.5, afternoon) -- T4-MC STEP 2 FIRST HALF DONE (RunCoordinator) -- START HERE
+
+- **Branch `kernel-model`.** Code head `7540dbac` (markers on `53c91663`). Suite 5,103 / 0 / 32. No run live; Neo4j up.
+- **Done:** `RunCoordinator` -- lock, boundary queue, queued rewind, the one way into a cycle (ticket entry 2026-12-21). Field `2026-12-21_13-07-49` GOAL_FULFILLED 7 cycles, 23/23.
+- **Split, the user's word:** the carried context, halt flags and operator requests move with step 5; the full handover list is in `docs/architecture/T4-MC.md`, "What step 5 takes over from step 2" -- read it before steps 3, 4 and 5 (each writes the same state).
+- **Next:** step 3, `ProjectLifecycle`.
+
+## 2026-12-21 (Opus 5.5) -- T4-MC STEP 1 DONE (RunSettings); FIELD HELD ON RERUN
 
 - **Branch `kernel-model`.** Code head `568ad409`. Suite 5,101 / 0 / 32. No run live; Neo4j up.
 - **Done:** T4-MC step 1, `RunSettings` (ticket entry 2026-12-21). Field: `2026-12-21_11-18-54` honest halt `diagnosis-request-unresolved` (stuck layer, repeated build error; not the moved code), rerun `12-02-38` GOAL_FULFILLED 15 cycles, 23/23.

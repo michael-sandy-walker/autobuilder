@@ -1223,7 +1223,7 @@ class AutobuilderServiceTest {
         // verification would confirm. The rescue promoting ANY subgoal must avert the pause.
         CycleContextData stagnatingCtx = contextWithResultAndGoals(CycleResultState.STAGNATING, "root-1", "sub-1");
         setStoredContext(stagnatingCtx);
-        setIntField("consecutiveStagnatingCyclesWithoutMerge", 9);
+        Run.stopPolicyOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.StopPolicy.Counters(0, 0, 9));
         when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new com.walpro.autobuilder.goal.GoalProgression.VerifyBeforePauseResult(false, 2));
         when(contextCoordinator.prepareRuntimeContext(any())).thenReturn(Optional.of(emptyContext()));
@@ -1234,7 +1234,7 @@ class AutobuilderServiceTest {
 
         verify(goalProgression).verifyAndPromoteBeforePause(any());
         verify(cycleExecutor).runCycle(any()); // the loop kept going instead of pausing
-        assertThat(getIntField("consecutiveStagnatingCyclesWithoutMerge")).isZero();
+        assertThat(Run.stopPolicyOf(autobuilderService).counters().consecutiveStagnatingCyclesWithoutMerge()).isZero();
     }
 
     @Test
@@ -1243,7 +1243,7 @@ class AutobuilderServiceTest {
         // rescue must not weaken the brake, only stop it firing over completed work.
         CycleContextData stagnatingCtx = contextWithResultAndGoals(CycleResultState.STAGNATING, "root-1", "sub-1");
         setStoredContext(stagnatingCtx);
-        setIntField("consecutiveStagnatingCyclesWithoutMerge", 9);
+        Run.stopPolicyOf(autobuilderService).restore(new com.walpro.autobuilder.core.engine.StopPolicy.Counters(0, 0, 9));
         when(goalProgression.verifyAndPromoteBeforePause(any()))
                 .thenReturn(new com.walpro.autobuilder.goal.GoalProgression.VerifyBeforePauseResult(false, 0));
 
@@ -1254,26 +1254,6 @@ class AutobuilderServiceTest {
     }
 
     // --- helpers ---
-
-    private void setIntField(String name, int value) {
-        try {
-            var field = AutobuilderService.class.getDeclaredField(name);
-            field.setAccessible(true);
-            field.setInt(autobuilderService, value);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    private int getIntField(String name) {
-        try {
-            var field = AutobuilderService.class.getDeclaredField(name);
-            field.setAccessible(true);
-            return field.getInt(autobuilderService);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
 
     private void setStoredContext(CycleContextData ctx) {
         try {

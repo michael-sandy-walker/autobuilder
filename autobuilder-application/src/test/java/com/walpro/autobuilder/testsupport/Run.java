@@ -33,6 +33,11 @@ public final class Run {
         if (continued != null) org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "continuedFrom", continued);
     }
 
+    /** T4-MC step 5a: the stop policy the builder wired to the service, to set or read its streaks. */
+    public static com.walpro.autobuilder.core.engine.StopPolicy stopPolicyOf(AutobuilderService service) {
+        return (com.walpro.autobuilder.core.engine.StopPolicy) field(AutobuilderService.class, service, "stopPolicy");
+    }
+
     /** The run lock, for a test that plays a cycle holding it. */
     public static ReentrantLock lockOf(AutobuilderService service) {
         return (ReentrantLock) field(RunCoordinator.class, of(service), "lock");

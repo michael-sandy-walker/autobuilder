@@ -24,7 +24,8 @@ import java.util.Optional;
 @Slf4j
 @Component
 @StateHolder(value = StateBucket.ALREADY_PERSISTED,
-        note = "the zero-work and planner-empty streaks; captured and restored with the run's brakes (\"runBrakes\")")
+        note = "the zero-work, planner-empty and stagnation streaks; captured and restored with the run's brakes "
+                + "(\"runBrakes\")")
 public class StopPolicy {
 
     /** The halt reason when only a requirement no kept test answers stands between the root and closure (T6-U). */
@@ -39,6 +40,14 @@ public class StopPolicy {
 
     /** T1-EI: consecutive cycles whose planner proposals were all blocked as duplicates, without a merge. */
     private int consecutivePlannerEmptyOutputCycles;
+
+    /**
+     * T1-AH: consecutive STAGNATING cycles without a merge. The circuit breaker activates at
+     * {@link #STAGNATION_BREAKER_THRESHOLD}; the run halts at {@link #STAGNATION_PAUSE_THRESHOLD}.
+     */
+    private int consecutiveStagnatingCyclesWithoutMerge;
+    static final int STAGNATION_BREAKER_THRESHOLD = 5;
+    static final int STAGNATION_PAUSE_THRESHOLD = 10;
 
     public StopPolicy(RunSettings settings, GoalProgression goalProgression, StuckLayer stuckLayer) {
         this.settings = settings;
@@ -55,6 +64,12 @@ public class StopPolicy {
 
     /** What the planner-output check asks: nothing, or a last look for finished work before it halts. */
     public enum PlannerStall { NONE, VERIFY_BEFORE_HALT }
+
+    /**
+     * What a stagnating cycle asks: nothing counted (no subgoal is current), recover, recover with the circuit breaker
+     * on, or a last look for finished work before the run halts.
+     */
+    public enum Stagnation { NO_SUBGOAL, RECOVER, BREAKER, VERIFY_BEFORE_HALT }
 
     /**
      * T1-EB: the build-blocked deadlock. When the build is broken and nothing happened at all -- no merge, no mutation
@@ -150,25 +165,70 @@ public class StopPolicy {
         return Optional.of(new Halt(unresolved.get(), false, 1));
     }
 
+    /**
+     * T1-AH: a cycle ended STAGNATING. With no current subgoal nothing is counted (T1-BU: no agent can merge then, so
+     * it is a structural wait, and counting it would hold the breaker on and block the T1-AD re-plan). Otherwise the
+     * streak grows: at {@link #STAGNATION_BREAKER_THRESHOLD} the breaker comes on, at
+     * {@link #STAGNATION_PAUSE_THRESHOLD} the caller first looks for finished work (T2-EO) and whether the artifact
+     * packages (T2-EQ), and reports through {@link #stagnationRescued} or {@link #stagnationHalt}.
+     */
+    public Stagnation afterStagnatingCycle(CycleContextData context) {
+        if (context.currentSubGoalId() == null) {
+            log.debug("Cycle result STAGNATING with no active subgoal — skipping circuit-breaker count.");
+            return Stagnation.NO_SUBGOAL;
+        }
+        consecutiveStagnatingCyclesWithoutMerge++;
+        log.warn("Cycle result STAGNATING (consecutiveWithoutMerge={}/{}).",
+                consecutiveStagnatingCyclesWithoutMerge, STAGNATION_PAUSE_THRESHOLD);
+        if (consecutiveStagnatingCyclesWithoutMerge >= STAGNATION_PAUSE_THRESHOLD) return Stagnation.VERIFY_BEFORE_HALT;
+        if (consecutiveStagnatingCyclesWithoutMerge >= STAGNATION_BREAKER_THRESHOLD) {
+            log.warn("Stagnation circuit breaker activated (consecutiveWithoutMerge={}). Suppressing REPLAN_REQUESTED from interpretation; planner in prune-only mode.",
+                    consecutiveStagnatingCyclesWithoutMerge);
+            return Stagnation.BREAKER;
+        }
+        return Stagnation.RECOVER;
+    }
+
+    /** T2-EO, T2-EQ: the last look found finished work, or a packaging repair was raised: the stagnation is over. */
+    public void stagnationRescued() {
+        consecutiveStagnatingCyclesWithoutMerge = 0;
+    }
+
+    /** The stagnation runaway: nothing finished, nothing to repair; the run halts for a person. Returns the reason. */
+    public String stagnationHalt() {
+        log.error("Stagnation runaway: {} consecutive stagnating cycles without a merge; verify-before-pause found nothing to promote. Pausing — manual input required.",
+                consecutiveStagnatingCyclesWithoutMerge);
+        return "stagnation-runaway";
+    }
+
+    /** The current subgoal changed course (fulfilled, re-scoped, retried, divided or given up): stagnation starts again. */
+    public void stagnationReset() {
+        consecutiveStagnatingCyclesWithoutMerge = 0;
+    }
+
     /** A merge is progress: every streak this policy counts starts again. */
     public void merged() {
         consecutiveZeroWorkCycles = 0;
         consecutivePlannerEmptyOutputCycles = 0;
+        consecutiveStagnatingCyclesWithoutMerge = 0;
     }
 
     // ---- the streaks, checkpointed with the run's brakes -----------------------------------------------------------
 
     /** The streaks as the "runBrakes" snapshot records them. */
-    public record Counters(int consecutiveZeroWorkCycles, int consecutivePlannerEmptyOutputCycles) {
+    public record Counters(int consecutiveZeroWorkCycles, int consecutivePlannerEmptyOutputCycles,
+                           int consecutiveStagnatingCyclesWithoutMerge) {
     }
 
     public Counters counters() {
-        return new Counters(consecutiveZeroWorkCycles, consecutivePlannerEmptyOutputCycles);
+        return new Counters(consecutiveZeroWorkCycles, consecutivePlannerEmptyOutputCycles,
+                consecutiveStagnatingCyclesWithoutMerge);
     }
 
     /** Puts back the streaks a point recorded; zero when it recorded none. */
     public void restore(Counters counters) {
         consecutiveZeroWorkCycles = counters == null ? 0 : counters.consecutiveZeroWorkCycles();
         consecutivePlannerEmptyOutputCycles = counters == null ? 0 : counters.consecutivePlannerEmptyOutputCycles();
+        consecutiveStagnatingCyclesWithoutMerge = counters == null ? 0 : counters.consecutiveStagnatingCyclesWithoutMerge();
     }
 }

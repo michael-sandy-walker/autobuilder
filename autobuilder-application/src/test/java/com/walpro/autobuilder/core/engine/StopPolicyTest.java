@@ -103,11 +103,46 @@ class StopPolicyTest {
         verify(stuck, org.mockito.Mockito.times(2)).takePauseRequest();
     }
 
+    private static CycleContextData stagnatingOn(String subGoalId) {
+        return CycleContextData.builder().cycleName("cycle-1").currentSubGoalId(subGoalId).build();
+    }
+
+    @Test
+    void stagnationWithoutACurrentSubgoalIsNotCounted() {
+        assertThat(policy.afterStagnatingCycle(stagnatingOn(null))).isEqualTo(StopPolicy.Stagnation.NO_SUBGOAL);
+        assertThat(policy.counters().consecutiveStagnatingCyclesWithoutMerge()).isZero();
+    }
+
+    @Test
+    void stagnationTurnsTheBreakerOnAtFiveAndAsksForALastLookAtTen() {
+        for (int i = 1; i < StopPolicy.STAGNATION_BREAKER_THRESHOLD; i++) {
+            assertThat(policy.afterStagnatingCycle(stagnatingOn("sub-1"))).isEqualTo(StopPolicy.Stagnation.RECOVER);
+        }
+        for (int i = StopPolicy.STAGNATION_BREAKER_THRESHOLD; i < StopPolicy.STAGNATION_PAUSE_THRESHOLD; i++) {
+            assertThat(policy.afterStagnatingCycle(stagnatingOn("sub-1"))).isEqualTo(StopPolicy.Stagnation.BREAKER);
+        }
+        assertThat(policy.afterStagnatingCycle(stagnatingOn("sub-1"))).isEqualTo(StopPolicy.Stagnation.VERIFY_BEFORE_HALT);
+        assertThat(policy.stagnationHalt()).isEqualTo("stagnation-runaway");
+    }
+
+    @Test
+    void aRescueAMergeOrAChangeOfCourseStartsTheStagnationAgain() {
+        policy.afterStagnatingCycle(stagnatingOn("sub-1"));
+        policy.stagnationRescued();
+        assertThat(policy.counters().consecutiveStagnatingCyclesWithoutMerge()).isZero();
+        policy.afterStagnatingCycle(stagnatingOn("sub-1"));
+        policy.merged();
+        assertThat(policy.counters().consecutiveStagnatingCyclesWithoutMerge()).isZero();
+        policy.afterStagnatingCycle(stagnatingOn("sub-1"));
+        policy.stagnationReset();
+        assertThat(policy.counters().consecutiveStagnatingCyclesWithoutMerge()).isZero();
+    }
+
     @Test
     void theStreaksArePutBackFromAPoint() {
-        policy.restore(new StopPolicy.Counters(2, 1));
+        policy.restore(new StopPolicy.Counters(2, 1, 0));
         assertThat(policy.afterBuildBlockedCycle(idleWithBrokenBuild())).isPresent();
         policy.restore(null);
-        assertThat(policy.counters()).isEqualTo(new StopPolicy.Counters(0, 0));
+        assertThat(policy.counters()).isEqualTo(new StopPolicy.Counters(0, 0, 0));
     }
 }

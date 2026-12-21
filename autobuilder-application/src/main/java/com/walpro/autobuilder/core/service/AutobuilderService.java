@@ -151,14 +151,6 @@ public class AutobuilderService implements CheckpointableState {
      */
     private int consecutiveSubgoalExhaustionsWithoutMerge = 0;
 
-    /**
-     * T1-AH: stagnation circuit breaker counter. Incremented each time a cycle ends STAGNATING
-     * without a merge. Reset on every successful merge. Activates the circuit breaker flag at
-     * STAGNATION_BREAKER_THRESHOLD; escalates to SYSTEM_PAUSED at STAGNATION_PAUSE_THRESHOLD.
-     */
-    private int consecutiveStagnatingCyclesWithoutMerge = 0;
-    private static final int STAGNATION_BREAKER_THRESHOLD = 5;
-    private static final int STAGNATION_PAUSE_THRESHOLD = 10;
 
     /**
      * T1-FL: the pause reason reserved for LlmCircuitBreaker-caused pauses. Only pauses carrying
@@ -303,7 +295,8 @@ public class AutobuilderService implements CheckpointableState {
     @Override
     public Object captureState() {
         return new Snapshot(cyclesSincePreserve, consecutiveSubgoalExhaustionsWithoutMerge,
-                consecutiveStagnatingCyclesWithoutMerge, lastEvaluatedScore, stopPolicy.counters().consecutiveZeroWorkCycles(),
+                stopPolicy.counters().consecutiveStagnatingCyclesWithoutMerge(), lastEvaluatedScore,
+                stopPolicy.counters().consecutiveZeroWorkCycles(),
                 stopPolicy.counters().consecutivePlannerEmptyOutputCycles(), new java.util.TreeMap<>(subgoalRetryCount),
                 systemPaused, pauseEventEmitted, endReportWrittenThisEpisode);
     }
@@ -313,7 +306,6 @@ public class AutobuilderService implements CheckpointableState {
                              com.fasterxml.jackson.databind.ObjectMapper mapper) {
         cyclesSincePreserve = 0;
         consecutiveSubgoalExhaustionsWithoutMerge = 0;
-        consecutiveStagnatingCyclesWithoutMerge = 0;
         lastEvaluatedScore = Double.NaN;
         stopPolicy.restore(null);
         subgoalRetryCount.clear();
@@ -325,10 +317,9 @@ public class AutobuilderService implements CheckpointableState {
         Snapshot snapshot = mapper.convertValue(state, Snapshot.class);
         cyclesSincePreserve = snapshot.cyclesSincePreserve();
         consecutiveSubgoalExhaustionsWithoutMerge = snapshot.consecutiveSubgoalExhaustionsWithoutMerge();
-        consecutiveStagnatingCyclesWithoutMerge = snapshot.consecutiveStagnatingCyclesWithoutMerge();
         lastEvaluatedScore = snapshot.lastEvaluatedScore();
         stopPolicy.restore(new StopPolicy.Counters(snapshot.consecutiveZeroWorkCycles(),
-                snapshot.consecutivePlannerEmptyOutputCycles()));
+                snapshot.consecutivePlannerEmptyOutputCycles(), snapshot.consecutiveStagnatingCyclesWithoutMerge()));
         if (snapshot.subgoalRetryCount() != null) subgoalRetryCount.putAll(snapshot.subgoalRetryCount());
         systemPaused = snapshot.systemPaused();
         pauseEventEmitted = snapshot.pauseEventEmitted();
@@ -859,7 +850,7 @@ public class AutobuilderService implements CheckpointableState {
                             exhaustedGoal == null ? Map.of() : goalTree.getCriteriaPassStatus(exhaustedGoal), context);
                     if (exhausted instanceof ClosureEvaluator.Exhausted.Met) {
                         log.info("SUBGOAL_EXHAUSTED but all criteria met — promoting to FULFILLED instead of GIVEN_UP (subGoalId={}).", subGoalId);
-                        consecutiveStagnatingCyclesWithoutMerge = 0;
+                        stopPolicy.stagnationReset();
                         lastEvaluatedScore = Double.NaN;
                         context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
                         goalProgression.applyGoalProgress(subGoalId, GoalProgressState.FULFILLED,
@@ -883,7 +874,7 @@ public class AutobuilderService implements CheckpointableState {
                         log.info("SUBGOAL_EXHAUSTED but output verification passed all {} criteria — promoting to FULFILLED instead of GIVEN_UP (subGoalId={}).",
                                 verified.size(), subGoalId);
                         bankVerifiedCriteria(subGoalId, context, verified);
-                        consecutiveStagnatingCyclesWithoutMerge = 0;
+                        stopPolicy.stagnationReset();
                         lastEvaluatedScore = Double.NaN;
                         context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
                         goalProgression.applyGoalProgress(subGoalId, GoalProgressState.FULFILLED,
@@ -916,7 +907,7 @@ public class AutobuilderService implements CheckpointableState {
                             var residueId = goalProgression.rescopeResidueSubGoal(subGoalId, unmet);
                             if (residueId.isPresent()) {
                                 consecutiveSubgoalExhaustionsWithoutMerge++;
-                                consecutiveStagnatingCyclesWithoutMerge = 0;
+                                stopPolicy.stagnationReset();
                                 lastEvaluatedScore = Double.NaN;
                                 context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU)
                                         .consumeRequest(BasicSignals.SUBGOAL_EXHAUSTED)
@@ -944,7 +935,7 @@ public class AutobuilderService implements CheckpointableState {
                         int used = subgoalRetryCount.merge(subGoalId, 1, Integer::sum);
                         if (used <= budget) {
                             goalCommands.resetGoalMetadataInt(subGoalId, com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
-                            consecutiveStagnatingCyclesWithoutMerge = 0;
+                            stopPolicy.stagnationReset();
                             lastEvaluatedScore = Double.NaN;
                             context = context.withPlateauCycles(0)
                                     .consumeRequest(BasicSignals.SCORE_PLATEAU)
@@ -975,7 +966,7 @@ public class AutobuilderService implements CheckpointableState {
                         java.util.List<String> childIds = goalProgression.divideExhaustedSubGoal(subGoalId, unmet);
                         if (!childIds.isEmpty()) {
                             consecutiveSubgoalExhaustionsWithoutMerge++;
-                            consecutiveStagnatingCyclesWithoutMerge = 0;
+                            stopPolicy.stagnationReset();
                             lastEvaluatedScore = Double.NaN;
                             log.warn("T2-EJ: divided exhausted subgoal {} into {} per-criterion subgoals instead of giving up",
                                     subGoalId, childIds.size());
@@ -991,7 +982,7 @@ public class AutobuilderService implements CheckpointableState {
                     }
 
                     consecutiveSubgoalExhaustionsWithoutMerge++;
-                    consecutiveStagnatingCyclesWithoutMerge = 0;
+                    stopPolicy.stagnationReset();
                     lastEvaluatedScore = Double.NaN;
                     context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
                     log.warn("Subgoal exhausted (subGoalId={}, consecutiveWithoutMerge={}/{}). Marking GIVEN_UP and recovering.",
@@ -1049,20 +1040,10 @@ public class AutobuilderService implements CheckpointableState {
                     if (context.currentSubGoalId() != null) {
                         goalCommands.incrementGoalMetadataInt(context.currentSubGoalId(), com.walpro.autobuilder.goal.GoalWorkingState.STAGNATING_CYCLES);
                     }
-                    // T1-AH: stagnation circuit breaker — count stagnating cycles without a merge.
-                    // T1-BU: do not count null-subgoal stagnation cycles — with no active subgoal
-                    // no agent can produce a merge, so this is a structural wait state (T1-AD
-                    // recovery gap), not a stuck subgoal. Counting it would re-activate the breaker
-                    // and permanently block the T1-AD null-subgoal re-plan.
-                    if (context.currentSubGoalId() == null) {
-                        log.debug("Cycle result STAGNATING with no active subgoal — skipping circuit-breaker count.");
-                        break;
-                    }
-                    consecutiveStagnatingCyclesWithoutMerge++;
-                    log.warn("Cycle result STAGNATING (consecutiveWithoutMerge={}/{}).",
-                            consecutiveStagnatingCyclesWithoutMerge, STAGNATION_PAUSE_THRESHOLD);
-
-                    if (consecutiveStagnatingCyclesWithoutMerge >= STAGNATION_PAUSE_THRESHOLD) {
+                    // T1-AH: the stagnation circuit breaker and its runaway (StopPolicy judges, this applies).
+                    var stagnation = stopPolicy.afterStagnatingCycle(context);
+                    if (stagnation == StopPolicy.Stagnation.NO_SUBGOAL) break;
+                    if (stagnation == StopPolicy.Stagnation.VERIFY_BEFORE_HALT) {
                         // T2-EO: verify-before-pause at the stagnation-runaway edge — the third
                         // pause edge, and the only one that halted WITHOUT asking "is the stuck
                         // work actually done?" (T4-I and T1-EI both already run this rescue).
@@ -1077,7 +1058,7 @@ public class AutobuilderService implements CheckpointableState {
                         if (verify.madeProgress()) {
                             log.info("T2-EO: verify-before-pause broke the stagnation runaway (rootCompleted={}, promoted={}) — not halting.",
                                     verify.rootCompleted(), verify.promoted());
-                            consecutiveStagnatingCyclesWithoutMerge = 0;
+                            stopPolicy.stagnationRescued();
                             context = context.withStagnationCircuitBreakerActive(false);
                             break;
                         }
@@ -1085,21 +1066,16 @@ public class AutobuilderService implements CheckpointableState {
                         // tool package this artifact? One home, both halt edges.
                         if (preHaltPackagingCheck.rescueIfNotPackageable(context.cycleName())) {
                             log.info("T2-EQ: the artifact does not package — repair work item injected at the stagnation-runaway edge; not halting.");
-                            consecutiveStagnatingCyclesWithoutMerge = 0;
+                            stopPolicy.stagnationRescued();
                             context = context.withStagnationCircuitBreakerActive(false);
                             break;
                         }
-                        log.error("Stagnation runaway: {} consecutive stagnating cycles without a merge; verify-before-pause found nothing to promote. Pausing — manual input required.",
-                                consecutiveStagnatingCyclesWithoutMerge);
                         context = context
                                 .withStagnationCircuitBreakerActive(true)
-                                .withPausedReason("stagnation-runaway");
+                                .withPausedReason(stopPolicy.stagnationHalt());
                         return;
                     }
-
-                    if (consecutiveStagnatingCyclesWithoutMerge >= STAGNATION_BREAKER_THRESHOLD) {
-                        log.warn("Stagnation circuit breaker activated (consecutiveWithoutMerge={}). Suppressing REPLAN_REQUESTED from interpretation; planner in prune-only mode.",
-                                consecutiveStagnatingCyclesWithoutMerge);
+                    if (stagnation == StopPolicy.Stagnation.BREAKER) {
                         context = context.withStagnationCircuitBreakerActive(true);
                     }
 
@@ -1214,7 +1190,6 @@ public class AutobuilderService implements CheckpointableState {
         if (context.merged()) {
             consecutiveSubgoalExhaustionsWithoutMerge = 0;
             subgoalRetryCount.clear(); // T2-EI slice 1b: a merge means progress — refresh retry budgets
-            consecutiveStagnatingCyclesWithoutMerge = 0;
             stopPolicy.merged();
             if (context.stagnationCircuitBreakerActive()) {
                 log.info("Merge detected — resetting stagnation circuit breaker.");
@@ -1541,7 +1516,7 @@ public class AutobuilderService implements CheckpointableState {
                 log.info("Evolution noOp — #NoDiff implies current output satisfies all criteria. Promoting to FULFILLED (subGoalId={}).", noOpSubGoalId);
                 // The disagreement is over: this promotion was allowed to proceed.
                 context = context.withNoDiffRefusalStreak(0);
-                consecutiveStagnatingCyclesWithoutMerge = 0;
+                stopPolicy.stagnationReset();
                     lastEvaluatedScore = Double.NaN;
                 context = context.withPlateauCycles(0).consumeRequest(BasicSignals.SCORE_PLATEAU);
                 // Route through transitionGoal so banking the acceptance criteria is
@@ -1721,7 +1696,6 @@ public class AutobuilderService implements CheckpointableState {
             lifecycle.resetOnDisk();
 
             consecutiveSubgoalExhaustionsWithoutMerge = 0;
-            consecutiveStagnatingCyclesWithoutMerge = 0;
             stopPolicy.restore(null);
             lastEvaluatedScore = Double.NaN;
             systemPaused = false;

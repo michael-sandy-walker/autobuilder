@@ -17,6 +17,13 @@ metadata:
 - **Done:** step 7 -- `RunCoordinator` (start entries, reset, coverage review, "runBrakes"), new `InputService` (input commands); tests build the run with `testsupport.RunBuilder`. Field `2026-12-22_15-21-19` GOAL_FULFILLED 21 cycles, 23/23. T1-IH filed and fixed: a point's carried context was unreadable since T4-MD step 1 (rewinds refused for a week); restore and switch drivers pass after it.
 - **Step 6 deferred (the user's choice):** next is T4-ME steps 1-2 -- write the capability inventory (`docs/architecture/capability-inventory.md`) for the user's review, then register the built-ins; then T4-MC step 6 journals each capability call as an attempt.
 - **Trap met:** a `cat >` heredoc overwrote an existing test class of the same name (4 tests lost, seen only as a suite count 4 short) -- see `feedback_check_before_creating_a_file_by_shell.md`.
+- **Hand-off for a fresh session (written at the session's close):**
+  - Main line: T4-ME step 1, the capability inventory (`docs/architecture/capability-inventory.md`), for the user's review before any code; then T4-ME step 2; then T4-MC step 6 per [T4-MC.md, "What step 6 still needs"](../docs/architecture/T4-MC.md).
+  - T4-MC is not closable yet: step 6; the three unplaced jobs still in `CycleExecutor` (livelock detector and post-step guards, signal ticking, interpretation -- the design's open decisions); one test of a pause, a switch and a rewind queued together and applied in order; T6-Z (two drivers fail since before T4-MC). Status of each acceptance test: the design, below its table.
+  - Behaviour changes this session, each recorded on the T4-MC ticket: the `system_paused` event at a halt follows the preserve (5c); a halt that settles on the best path runs once (5c); a forced reset also clears the planner-truncation streak (5a).
+  - Not yet anywhere else: `docs/entry-points.md` still links `AutobuilderService` (it is not checked by `DocsAreTrueTest`, and its paths were stale before); two comments in `autobuilder-infrastructure` (`OrchestrationSnapshotService`'s `@HistoryRead` note, `OrchestrationSnapshotFormatter`) name `AutobuilderService` methods that were gone before this session; `docs/technical.md` section 2 says `CycleExecutor` prepares the context, which `CycleContextCoordinator` does. The T4-M diagrams of 2026-12-21 (`docs/snapshots/2026-12-21-t4m-architecture/`) show `AutobuilderService`; they are a dated snapshot.
+  - Launch logs now go to `~/.autobuilder/launch-logs/` (a reboot wiped `/tmp/preflight_runs` mid-run on 2026-12-21).
+
 
 ## 2026-12-22 (Opus 5.5, afternoon) -- T4-MC STEP 5c DONE (CycleCoordinator); STEP 5 COMPLETE
 

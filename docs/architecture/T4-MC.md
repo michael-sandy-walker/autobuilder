@@ -21,7 +21,7 @@ parts of the cycle. Only capability-provider calls are journaled attempts (`Jour
 | `CycleCoordinator` (today's `CycleExecutor`, extended) | Sequencing one cycle: prepare, ask the strategy, run the attempts, apply effects, checkpoint, log | The sequencing half of `runAutobuilderCycleLocked` |
 | `StopPolicy` (strategy side, T4-MF) | Whether the run continues, pauses or ends: LLM breaker suspension, build-blocked deadlock breaker, planner-truncation backstop, unanswerable-requirement and unresolved-refusal pauses, convergence brake, grinding rewind | The decision half of `runAutobuilderCycleLocked`, `rewindIfGrinding`, `rewindBeforeHalting` |
 | `RecoveryCoordinator` | Rewind execution (operator and automatic), interrupted restores, mid-run preservation | `attemptRewind`, `rewindAsOperator`, `requestOperatorRewind`, `finishInterruptedRestore`, `performQueuedOperatorRewind`, `settleAfterRewind`, `dueForMidRunPreserve` |
-| `AttemptRunner` | Every role or capability invocation as an explicit attempt: id, deadline, budget, journaled start and finish, result | Generalizes `JournalCandidateCapabilities.start`/`finish` to all roles |
+| `AttemptRunner` | Every role or capability invocation as an explicit attempt: id, deadline, budget, journaled start and finish, result (scope narrowed 2026-12-22 to capability calls -- see "What step 6 still needs") | Generalizes `JournalCandidateCapabilities.start`/`finish` to all roles |
 | `RunSettings` | The run's configuration, bound once at startup, read-only | The `@Value` fields scattered over the service |
 
 Goal decisions go to T4-MD's `ClosureEvaluator`; input and conflict endpoints to T4-ML's input service; read models
@@ -276,6 +276,36 @@ reset on disk and opening and recovering the journal. `held`, `awaitingGoal` and
 - The journal: `lifecycle.openProjectJournal()` and `lifecycle.recoverJournal()` are package-private and called from
   the service's cycle boundary (`enterCycleBoundary`) and from `finishInterruptedRestore` (step 4).
 
+## What step 6 still needs (written 2026-12-22)
+
+Step 6 waits for T4-ME steps 1-2 (the user's choice, 2026-12-22). What it has to settle and build then:
+
+1. **Which calls are attempts.** Per the T4-ME inventory: each typed capability call, not each role. Candidates today:
+   `BuiltInPlanner` (`PlanningCapability`), `BuiltInEvaluator` (`EvaluationCapability`), `BuiltInInterpreter`
+   (`InterpretationCapability`), the merge synthesis (`MergeCapability`), and evolution, which is already an attempt
+   through `JournalCandidateCapabilities`. Whatever else the inventory classes as a capability (verification, adoption,
+   investigation, ...) joins as T4-ME registers it.
+2. **Each one registered in the journal** (T4-ME step 2): registered, certified and promoted, with an executor actor,
+   as `JournalCandidateCapabilities.installBuiltIn` does for evolution. The kernel's `Start` refuses a capability that
+   is not.
+3. **A kernel rule for an attempt that writes nothing.** Today's `Start` (`CapabilityExecutionHandlers.StartHandler`)
+   requires the capability's permissions to be exactly `ARTIFACT_WRITE` and grants a write scope (`PROPOSE` on the
+   artifacts). Planning, evaluation and interpretation write no candidate: they need an attempt with no write grant
+   (for example a `WriteScope` of none, granting only the attempt's own resource). A kernel change, with its own
+   tests; merge synthesis may fit the existing rule.
+4. **Where `AttemptRunner` sits and what it takes over.** One class that starts, runs and finishes an attempt
+   (id, deadline, budget, the `ExecutionContext` the provider gets, the finish status including `CANCELLED` on
+   interrupt, the closing of abandoned attempts), called where each typed provider is called today (inside the
+   roles until T4-ME step 4 removes them, then from the engine). `JournalCandidateCapabilities.ask`, `start`,
+   `closeAbandonedAttempts` and the `finally` that finishes are its first version and move into it.
+5. **Costs to state before building:** journal growth (an attempt writes `ExecutionRequested`, `AuthorityGranted`,
+   `ExecutionStarted`, `ExecutionCompleted` -- with four or five calls a cycle that is 15-20 events a cycle; T4-MU's
+   concern), and where a built-in's deadline and budget come from (evolution uses its `longestInvocation` and the
+   certification's end).
+
+Its acceptance test is then: every capability call in a scripted cycle leaves a journaled start and finish with its
+result, and a substitute provider (T4-ME's scripted one) is attempted the same way.
+
 ## Dependencies
 
 - T4-MD step 3 (closure evaluator) and T4-MF (stop policy) take halves of step 5.
@@ -287,11 +317,19 @@ reset on disk and opening and recovering the journal. `held`, `awaitingGoal` and
 | Test | Proves | Fails today? |
 |---|---|---|
 | Bytecode: only `RunCoordinator` calls the cycle coordinator's run method | One owner starts cycles | Yes (several paths in `AutobuilderService`) |
-| Every role invocation in a scripted cycle leaves a journaled attempt start and finish with its result | Attempts explicit | Yes (built-in roles are not attempts) |
+| Every role invocation in a scripted cycle leaves a journaled attempt start and finish with its result (superseded 2026-12-22: read "every capability call in the T4-ME catalogue" -- see "What step 6 still needs") | Attempts explicit | Yes (built-in roles are not attempts) |
 | An operator pause, switch and rewind queued during a cycle apply at its boundary, in order (existing tests moved onto `RunCoordinator`) | Ordering preserved | -- |
 | Each stop decision, given its recorded trigger state, is reached through `StopPolicy` alone (one test per decision, from today's tests) | Decisions apart from sequencing | Yes |
 | No class holds a `@Value` run setting except `RunSettings` (bytecode or source check over the run packages) | Settings apart from state | Yes |
 | T4-MA drivers (start, Continue, A -> B -> A, interrupted publication), scheduled and manual through one path, a field run | Behaviour preserved | -- |
+
+**Status, 2026-12-22, after step 7:** the cycle-start rule (`ArchitectureRulesTest.onlyTheRunCoordinatorStartsACycle`,
+on `CycleCoordinator.run`), the stop decisions (`StopPolicyTest`) and the settings rule
+(`runSettingsAreBoundOnlyInRunSettings`) hold. Ordering: a pause during a cycle applied at its end
+(`RunCommandTest`) and a queued rewind at the boundary (`RunQueuedRewindTest`) are tested; a pause, a switch and a rewind
+queued together and applied in order is not, as one test. Drivers: `kernel_checkpoint_restore.py` and
+`kernel_project_switch.py` pass on the packaged jar with the T1-IH fix (`a156404c`); `kernel_cycle_baseline.py` and
+`kernel_publication_recovery.py` fail since before T4-MC (T6-Z). Attempts: open (step 6).
 
 ## Open decisions for the user
 

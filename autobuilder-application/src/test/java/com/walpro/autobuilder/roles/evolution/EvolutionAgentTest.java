@@ -597,7 +597,7 @@ class EvolutionAgentTest {
 
     @Test
     void noDiff_emittedNoOpSignal_carriesSubGoalIdInMeta() throws Exception {
-        // T1-EE: EVOLUTION_NOOP signal must carry the originating subGoalId so RunCoordinator
+        // T1-EE: EVOLUTION_NOOP signal must carry the originating subGoalId so CycleCoordinator
         // can reject a stale signal if evaluation has advanced the pointer mid-cycle.
         EvolutionAgent agent = newAgent();
 

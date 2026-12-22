@@ -988,7 +988,7 @@ class ProjectKernelTest {
         Commands.of(planner).saveCriteriaPassStatus("credits", Map.of(1, true));
         planner.saveCriteriaFailStreak("credits", Map.of(1, 3));
 
-        // A new process: the resume of a kernel lineage in RunCoordinator.performStart.
+        // A new process: the resume of a kernel lineage in ProjectLifecycle.performStart.
         var resumed = planner(files, goalCommands(newKernel()));
         Commands.of(resumed).publishGoalDefinitions();
         com.walpro.autobuilder.testsupport.TreeSync.of(resumed).recoverJournalGoals();

@@ -450,7 +450,7 @@ class PlannerAgentTest {
      * The fallback names the goal tree that EXISTS. It used to invent
      * {@code bootstrap-project-structure} / {@code create-basic-structure}, ids nothing ever
      * creates, and the next thing to treat one as a parent threw {@code Parent goal not found} —
-     * the failure {@code RunCoordinator}'s {@code awaitingGoal} field documents as how the
+     * the failure {@code ProjectLifecycle}'s {@code awaitingGoal} field documents as how the
      * first adopted run died at boot, and the one a cross-lineage rewind hit from the other side
      * on 2026-09-14 (179 cycles started, nine finished, no mutation ever proposed).
      */

@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.core.service;
 
 import com.walpro.autobuilder.testsupport.Run;
-import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
+import com.walpro.autobuilder.testsupport.RunBuilder;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.GoalFixture;
@@ -30,9 +30,9 @@ import static org.mockito.Mockito.when;
  * time, and nothing counted the repeat — so nothing could decide that asking again had stopped
  * working. These tests are about the counting and the decision, not about the text.
  */
-class AutobuilderServiceNoDiffEscalationTest {
+class RunNoDiffEscalationTest {
 
-    private AutobuilderService service;
+    private RunCoordinator service;
     private BlockerSubgoalInjector injector;
     private com.walpro.autobuilder.goal.GoalProgression progression;
 
@@ -46,7 +46,7 @@ class AutobuilderServiceNoDiffEscalationTest {
         progression = mock(com.walpro.autobuilder.goal.GoalProgression.class);
         when(injector.injectNoDiffDisagreementRedirection(any(), anyInt(), any()))
                 .thenReturn(BlockerSubgoalInjector.StructuralDefectEscalation.injected("goal-new"));
-        service = AutobuilderServiceBuilder.service().with(BlockerSubgoalInjector.class, injector).build();
+        service = RunBuilder.run().with(BlockerSubgoalInjector.class, injector).build();
     }
 
     /**
@@ -102,7 +102,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     void derivedStructuralDifferencesAreHandedOver() {
         var analyzer = mock(com.walpro.autobuilder.structure.WiringFactsAnalyzer.class);
         when(analyzer.peerAnnotationAnomalies(any())).thenReturn(List.of("Thing differs from its peers"));
-        service = AutobuilderServiceBuilder.service()
+        service = RunBuilder.run()
                 .with(BlockerSubgoalInjector.class, injector)
                 .with(com.walpro.autobuilder.structure.WiringFactsAnalyzer.class, analyzer)
                 .build();
@@ -174,12 +174,12 @@ class AutobuilderServiceNoDiffEscalationTest {
     // hundred lines into the scheduled tick, and the condition it guards has occurred zero times
     // in 967 recorded cycles — so the field cannot cover it either. These drive the branch.
 
-    private AutobuilderService serviceWithPlanner(GoalFixture planner) {
+    private RunCoordinator serviceWithPlanner(GoalFixture planner) {
         return withPlanner(planner).build();
     }
 
-    private AutobuilderServiceBuilder withPlanner(GoalFixture planner) {
-        return AutobuilderServiceBuilder.service()
+    private RunBuilder withPlanner(GoalFixture planner) {
+        return RunBuilder.run()
                 .with(GoalFixture.class, planner)
                 .with(com.walpro.autobuilder.goal.GoalProgression.class, progression)
                 .with(BlockerSubgoalInjector.class, injector);
@@ -203,7 +203,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @DisplayName("a refused #NoDiff promotion reaches the escalation, and a third one raises the item")
     void theRefusalBranchReachesTheEscalation() {
         GoalFixture planner = mock(GoalFixture.class);
-        AutobuilderService s = serviceWithPlanner(planner);
+        RunCoordinator s = serviceWithPlanner(planner);
 
         CycleContextData after = Run.cycleOf(s).promoteOnNoDiffOrRefuse(noDiffWithUnmetCriterion(2));
 
@@ -217,7 +217,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("the first refusal counts without escalating, so the branch is not a one-shot")
     void theRefusalBranchCountsBeforeItEscalates() {
-        AutobuilderService s = serviceWithPlanner(mock(GoalFixture.class));
+        RunCoordinator s = serviceWithPlanner(mock(GoalFixture.class));
 
         CycleContextData after = Run.cycleOf(s).promoteOnNoDiffOrRefuse(noDiffWithUnmetCriterion(0));
 
@@ -234,7 +234,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @DisplayName("when the criteria agree, the subgoal is promoted and nothing is counted")
     void anAgreedNoDiffPromotesAndCountsNothing() {
         GoalFixture planner = mock(GoalFixture.class);
-        AutobuilderService s = serviceWithPlanner(planner);
+        RunCoordinator s = serviceWithPlanner(planner);
         CycleContextData agreed = CycleContextData.builder()
                 .cycleName("cycle-1").currentSubGoalId("sub-1")
                 .currentSubGoalCriteria(CRITERIA)
@@ -255,7 +255,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("no #NoDiff signal, no decision: the branch is not entered at all")
     void withoutTheSignalNothingHappens() {
-        AutobuilderService s = serviceWithPlanner(mock(GoalFixture.class));
+        RunCoordinator s = serviceWithPlanner(mock(GoalFixture.class));
         CycleContextData plain = CycleContextData.builder()
                 .cycleName("cycle-1").currentSubGoalId("sub-1").noDiffRefusalStreak(2).build();
 
@@ -338,7 +338,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @DisplayName("T1-IE: a refusal after the cycle is reported to the stuck layer")
     void aRefusalAfterTheCycleIsReported() {
         var stuck = mock(com.walpro.autobuilder.core.stuck.StuckLayer.class);
-        AutobuilderService s = withPlanner(mock(GoalFixture.class))
+        RunCoordinator s = withPlanner(mock(GoalFixture.class))
                 .with(com.walpro.autobuilder.core.stuck.StuckLayer.class, stuck).build();
 
         Run.cycleOf(s).promoteOnNoDiffOrRefuse(noDiffWithUnmetCriterion(0));
@@ -351,7 +351,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @DisplayName("T1-IE: evolution's own refusal during the cycle is reported too")
     void evolutionsOwnRefusalIsReported() {
         var stuck = mock(com.walpro.autobuilder.core.stuck.StuckLayer.class);
-        AutobuilderService s = withPlanner(mock(GoalFixture.class))
+        RunCoordinator s = withPlanner(mock(GoalFixture.class))
                 .with(com.walpro.autobuilder.core.stuck.StuckLayer.class, stuck).build();
         CycleContextData refused = CycleContextData.builder().cycleName("cycle-1").currentSubGoalId("sub-1")
                 .currentSubGoalDescription("[BUILD_FIX] Make the application packageable")

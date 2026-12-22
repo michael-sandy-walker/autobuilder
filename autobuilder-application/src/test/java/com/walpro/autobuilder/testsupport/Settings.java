@@ -1,8 +1,7 @@
 package com.walpro.autobuilder.testsupport;
 
-import com.walpro.autobuilder.core.service.AutobuilderService;
-import com.walpro.autobuilder.core.service.RunSettings;
 import com.walpro.autobuilder.core.service.RunCoordinator;
+import com.walpro.autobuilder.core.service.RunSettings;
 
 import java.util.function.Consumer;
 
@@ -65,10 +64,9 @@ public final class Settings {
         field.set(target, settings);
     }
 
-    /** Changes the settings of a service already built -- for a test that changes one between two steps. */
-    public static void replace(AutobuilderService service, Consumer<Values> change) {
+    /** Changes the settings of a run already built -- for a test that changes one between two steps. */
+    public static void replace(RunCoordinator run, Consumer<Values> change) {
         try {
-            RunCoordinator run = Run.of(service);
             java.lang.reflect.Field field = RunCoordinator.class.getDeclaredField("settings");
             field.setAccessible(true);
             Values v = Values.from((RunSettings) field.get(run));
@@ -76,9 +74,9 @@ public final class Settings {
             RunSettings replaced = v.settings();
             // every part the builder wired reads the same settings
             set(RunCoordinator.class, run, replaced);
-            set(com.walpro.autobuilder.core.service.CycleCoordinator.class, Run.cycleOf(service), replaced);
-            set(com.walpro.autobuilder.core.engine.StopPolicy.class, Run.stopPolicyOf(service), replaced);
-            set(com.walpro.autobuilder.core.service.RecoveryCoordinator.class, Run.recoveryOf(service), replaced);
+            set(com.walpro.autobuilder.core.service.CycleCoordinator.class, Run.cycleOf(run), replaced);
+            set(com.walpro.autobuilder.core.engine.StopPolicy.class, Run.stopPolicyOf(run), replaced);
+            set(com.walpro.autobuilder.core.service.RecoveryCoordinator.class, Run.recoveryOf(run), replaced);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }

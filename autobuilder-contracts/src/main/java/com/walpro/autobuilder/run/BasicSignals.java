@@ -32,7 +32,7 @@ public final class BasicSignals {
     public static final SignalType SYSTEM_PAUSED     = SignalType.of("SYSTEM_PAUSED");
 
     // T2-CC: emitted by EvolutionAgent when the LLM responded with #NoDiff (implementation already present).
-    // AutobuilderService checks this after runCycle() and promotes to FULFILLED if all criteria are met.
+    // CycleCoordinator checks this after the executor's runCycle() and promotes to FULFILLED if all criteria are met.
     public static final SignalType EVOLUTION_NOOP = SignalType.of("EVOLUTION_NOOP");
 
     // T1-DU: emitted by ContextLineageTracker when BuildOutcome.result() == COMPILE_ERROR is carried.

@@ -4,7 +4,7 @@ import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.run.SignalType;
-import com.walpro.autobuilder.core.service.AutobuilderService;
+import com.walpro.autobuilder.core.service.InputService;
 import com.walpro.autobuilder.goal.CoverageReviewResult;
 import com.walpro.autobuilder.core.service.RunCoordinator;
 import com.walpro.autobuilder.core.service.ProjectLifecycle;
@@ -23,7 +23,7 @@ import java.util.Optional;
 @Slf4j
 public class AutobuilderController {
 
-    private final AutobuilderService autobuilderService;
+    private final InputService inputService;
     /** T4-MC step 2: the one way into a cycle. */
     private final RunCoordinator runCoordinator;
     /** T4-MC step 3: how the run began -- held, waiting for a goal. */
@@ -40,7 +40,6 @@ public class AutobuilderController {
     private final com.walpro.autobuilder.goal.purpose.PurposeService purposeService;
     private final com.walpro.autobuilder.core.propose.ProposeStep proposeStep;
     private final com.walpro.autobuilder.core.merge.ProjectInputService projectInputService;
-    private final com.walpro.autobuilder.core.coldread.StatedInputService statedInputService;
     private final com.walpro.autobuilder.core.merge.CapabilityImportService capabilityImportService;
     private final com.walpro.autobuilder.core.merge.ProjectMatchService projectMatchService;
     private final com.walpro.autobuilder.core.merge.session.MergeSessionService mergeSessionService;
@@ -147,7 +146,7 @@ public class AutobuilderController {
                             + java.util.Arrays.toString(com.walpro.autobuilder.core.init.StartMode.values())));
         }
         try {
-            var decision = autobuilderService.startNow(requested);
+            var decision = runCoordinator.startNow(requested);
             Map<String, Object> body = new java.util.LinkedHashMap<>();
             body.put("ok", decision.allowed());
             body.put("mode", decision.mode().name());
@@ -190,7 +189,7 @@ public class AutobuilderController {
                     "message", "The project is being reverse-engineered; set its goal once that is done."));
         }
         try {
-            String goalId = autobuilderService.setRootGoal(goalText);
+            String goalId = runCoordinator.setRootGoal(goalText);
             return ResponseEntity.ok(Map.of("ok", true, "goalId", goalId,
                     "message", "Root goal set and written to bootstrap/seed.txt. The loop picks it up on "
                             + "its next cycle."));
@@ -217,7 +216,7 @@ public class AutobuilderController {
      */
     @PostMapping("/bootstrap")
     public ResponseEntity<AutobuilderStatusResponse> bootstrap() {
-        autobuilderService.bootstrapOnce();
+        runCoordinator.bootstrapOnce();
         return status();
     }
 
@@ -279,7 +278,7 @@ public class AutobuilderController {
      */
     @PostMapping("/reset")
     public ResponseEntity<Map<String, Object>> reset() {
-        autobuilderService.forceReset();
+        runCoordinator.forceReset();
         return ResponseEntity.ok(Map.of("ok", true, "message", "System reset and cycle started."));
     }
 
@@ -293,7 +292,7 @@ public class AutobuilderController {
      */
     @PostMapping("/coverage-review")
     public ResponseEntity<Map<String, Object>> coverageReview() {
-        CoverageReviewResult result = autobuilderService.triggerCoverageReview();
+        CoverageReviewResult result = runCoordinator.triggerCoverageReview();
         return ResponseEntity.ok(Map.of(
                 "gapsFound", !result.injected().isEmpty(),
                 "injectedCount", result.injected().size(),
@@ -315,7 +314,7 @@ public class AutobuilderController {
     public ResponseEntity<?> bringInput(@RequestBody InputRequest r) {
         if (r.label() == null || r.dir() == null) return ResponseEntity.badRequest().body(Map.of("ok", false, "message", "an input needs a label and a dir"));
         try {
-            return ResponseEntity.ok(autobuilderService.bringInput(projectInputService, new com.walpro.autobuilder.core.merge.ProjectInputService.Request(
+            return ResponseEntity.ok(inputService.bringInput(new com.walpro.autobuilder.core.merge.ProjectInputService.Request(
                     r.label(), r.runId(), java.nio.file.Path.of(r.dir()), r.intent(), r.addedBy() == null ? "operator" : r.addedBy(), r.runs())));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
@@ -332,7 +331,7 @@ public class AutobuilderController {
     @PostMapping(value = "/inputs/words", consumes = org.springframework.http.MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<?> takeStatedInput(@RequestBody String text, @RequestParam(required = false) String by) {
         try {
-            return ResponseEntity.ok(autobuilderService.takeStatedInput(statedInputService, text, by));
+            return ResponseEntity.ok(inputService.takeStatedInput(text, by));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
@@ -406,7 +405,7 @@ public class AutobuilderController {
     public ResponseEntity<?> importCapabilities(@PathVariable String id) {
         try {
             var request = capabilityImportService.request(id);
-            var report = autobuilderService.bringInput(projectInputService, request);
+            var report = inputService.bringInput(request);
             capabilityImportService.landed(id, report.inputId());
             return ResponseEntity.ok(report);
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -578,7 +577,7 @@ public class AutobuilderController {
     @PostMapping("/inputs/{id}/keep")
     public ResponseEntity<?> keepImport(@PathVariable String id, @RequestParam(defaultValue = "operator") String by) {
         try {
-            return ResponseEntity.ok(autobuilderService.keepInput(projectInputService, id, by));
+            return ResponseEntity.ok(inputService.keepInput(id, by));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         }
@@ -613,7 +612,7 @@ public class AutobuilderController {
     @PostMapping("/inputs/conflicts/{id}/reopen")
     public ResponseEntity<?> reopenConflict(@PathVariable String id, @RequestParam(defaultValue = "operator") String by) {
         try {
-            return ResponseEntity.ok(autobuilderService.reopenConflict(projectInputService, id, by));
+            return ResponseEntity.ok(inputService.reopenConflict(id, by));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
@@ -625,7 +624,7 @@ public class AutobuilderController {
     @PostMapping("/inputs/{id}/cancel")
     public ResponseEntity<?> cancelInput(@PathVariable String id, @RequestParam(defaultValue = "operator") String by) {
         try {
-            return ResponseEntity.ok(autobuilderService.cancelInput(projectInputService, id, by));
+            return ResponseEntity.ok(inputService.cancelInput(id, by));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));
         } catch (java.io.IOException e) {
@@ -642,7 +641,7 @@ public class AutobuilderController {
     @PostMapping("/inputs/conflicts/{id}")
     public ResponseEntity<?> decideConflict(@PathVariable String id, @RequestBody ConflictDecision d) {
         try {
-            return ResponseEntity.ok(autobuilderService.decideConflict(projectInputService, id, d.decision(),
+            return ResponseEntity.ok(inputService.decideConflict(id, d.decision(),
                     d.by() == null ? "operator" : d.by(), d.resolution(), d.suggested(), d.base()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("ok", false, "message", e.getMessage()));

@@ -4,7 +4,6 @@ import com.walpro.autobuilder.adapter.ProjectKernel;
 import com.walpro.autobuilder.client.LlmUsageTracker;
 import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.core.service.AutobuilderService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,19 +21,17 @@ import static org.mockito.Mockito.when;
  */
 class AutobuilderControllerStatusTest {
 
-    private AutobuilderService service;
     private com.walpro.autobuilder.core.service.RunCoordinator run;
     private ProjectKernel kernel;
     private AutobuilderController controller;
 
     @BeforeEach
     void setUp() {
-        service = mock(AutobuilderService.class);
         run = mock(com.walpro.autobuilder.core.service.RunCoordinator.class);
         kernel = mock(ProjectKernel.class);
         // the status readout reads only the run coordinator and the journal; the other collaborators stay unset
-        controller = new AutobuilderController(service, run, null, mock(LlmUsageTracker.class), kernel, mock(RunIdentityService.class),
-                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        controller = new AutobuilderController(null, run, null, mock(LlmUsageTracker.class), kernel, mock(RunIdentityService.class),
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     @Test

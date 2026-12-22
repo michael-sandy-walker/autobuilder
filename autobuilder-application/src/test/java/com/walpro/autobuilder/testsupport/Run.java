@@ -1,63 +1,61 @@
 package com.walpro.autobuilder.testsupport;
 
-import com.walpro.autobuilder.core.service.AutobuilderService;
+import com.walpro.autobuilder.core.engine.StopPolicy;
+import com.walpro.autobuilder.core.service.CycleCoordinator;
 import com.walpro.autobuilder.core.service.ProjectLifecycle;
+import com.walpro.autobuilder.core.service.RecoveryCoordinator;
 import com.walpro.autobuilder.core.service.RunCoordinator;
 
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
- * T4-MC step 2: the run coordinator of a service a test built ({@link AutobuilderServiceBuilder} wires a real one), so
- * a test starts a cycle the way the application does -- {@code Run.of(service).tick()} -- and can hold the run lock.
+ * The parts {@link RunBuilder} wired under a run coordinator, so a test reaches the one it tests -- a test starts a
+ * cycle the way the application does, {@code run.tick()}, and can hold the run lock.
  */
 public final class Run {
 
     private Run() {
     }
 
-    public static RunCoordinator of(AutobuilderService service) {
-        return (RunCoordinator) field(AutobuilderService.class, service, "run");
-    }
-
-    /** T4-MC step 3: the project lifecycle the builder wired to the service. */
-    public static ProjectLifecycle lifecycleOf(AutobuilderService service) {
-        return (ProjectLifecycle) field(AutobuilderService.class, service, "lifecycle");
+    /** T4-MC step 3: the project lifecycle the builder wired. */
+    public static ProjectLifecycle lifecycleOf(RunCoordinator run) {
+        return (ProjectLifecycle) field(run, "lifecycle");
     }
 
     /**
-     * T4-EG: a Continue as the start does it -- the lifecycle restores the point, the service takes over what was
-     * restored into the run's state.
+     * T4-EG: a Continue as the start does it -- the lifecycle restores the point, the run coordinator takes over what
+     * was restored into the run's state.
      */
-    public static void continueProject(AutobuilderService service) {
-        Object continued = org.springframework.test.util.ReflectionTestUtils.invokeMethod(lifecycleOf(service), "continueProject");
-        if (continued != null) org.springframework.test.util.ReflectionTestUtils.invokeMethod(service, "continuedFrom", continued);
+    public static void continueProject(RunCoordinator run) {
+        Object continued = org.springframework.test.util.ReflectionTestUtils.invokeMethod(lifecycleOf(run), "continueProject");
+        if (continued != null) org.springframework.test.util.ReflectionTestUtils.invokeMethod(run, "continuedFrom", continued);
     }
 
-    /** T4-MC step 5a: the stop policy the builder wired to the service, to set or read its streaks. */
-    public static com.walpro.autobuilder.core.engine.StopPolicy stopPolicyOf(AutobuilderService service) {
-        return (com.walpro.autobuilder.core.engine.StopPolicy) field(AutobuilderService.class, service, "stopPolicy");
+    /** T4-MC step 5a: the stop policy the builder wired, to set or read its streaks. */
+    public static StopPolicy stopPolicyOf(RunCoordinator run) {
+        return (StopPolicy) field(run, "stopPolicy");
     }
 
-    /** T4-MC step 4: the recovery coordinator the builder wired to the service. */
-    public static com.walpro.autobuilder.core.service.RecoveryCoordinator recoveryOf(AutobuilderService service) {
-        return (com.walpro.autobuilder.core.service.RecoveryCoordinator) field(AutobuilderService.class, service, "recovery");
+    /** T4-MC step 4: the recovery coordinator the builder wired. */
+    public static RecoveryCoordinator recoveryOf(RunCoordinator run) {
+        return (RecoveryCoordinator) field(run, "recovery");
     }
 
-    /** T4-MC step 5c: the cycle coordinator the builder wired under the run coordinator. */
-    public static com.walpro.autobuilder.core.service.CycleCoordinator cycleOf(AutobuilderService service) {
-        return (com.walpro.autobuilder.core.service.CycleCoordinator) field(AutobuilderService.class, service, "cycles");
+    /** T4-MC step 5c: the cycle coordinator the builder wired. */
+    public static CycleCoordinator cycleOf(RunCoordinator run) {
+        return (CycleCoordinator) field(run, "cycles");
     }
 
     /** The run lock, for a test that plays a cycle holding it. */
-    public static ReentrantLock lockOf(AutobuilderService service) {
-        return (ReentrantLock) field(RunCoordinator.class, of(service), "lock");
+    public static ReentrantLock lockOf(RunCoordinator run) {
+        return (ReentrantLock) field(run, "lock");
     }
 
-    static Object field(Class<?> owner, Object target, String name) {
+    private static Object field(RunCoordinator run, String name) {
         try {
-            java.lang.reflect.Field f = owner.getDeclaredField(name);
+            java.lang.reflect.Field f = RunCoordinator.class.getDeclaredField(name);
             f.setAccessible(true);
-            return f.get(target);
+            return f.get(run);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }

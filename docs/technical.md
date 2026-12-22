@@ -69,10 +69,14 @@ Packages, by responsibility:
 
 ## 2. The cycle
 
-`AutobuilderService` is the entry point. With `autobuilder.scheduler.enabled` it runs a cycle, waits
-`autobuilder.scheduler.inter-cycle-delay-ms`, and runs the next; without it, cycles run on request
-(`POST /autobuilder/cycle`, `POST /autobuilder/evolve`). Before the first cycle, `StartModeService` decides
-whether the run may begin at all (section 10).
+`RunCoordinator` is the entry point: the one way into a cycle, under the run lock every command also takes. With
+`autobuilder.scheduler.enabled` it runs a cycle, waits `autobuilder.scheduler.inter-cycle-delay-ms`, and runs the
+next; without it, cycles run on request (`POST /autobuilder/cycle`, `POST /autobuilder/evolve`). It holds the run's
+state between cycles (the carried `CycleContextData`, the pause) and applies what each cycle reports back.
+`CycleCoordinator` runs one cycle in order: the previous cycle's result (halt, goal fulfilled, the exhaustion ladder,
+the stagnation breaker -- `StopPolicy` decides, `RecoveryCoordinator` rewinds), the cycle boundary, the executor,
+and the work after it. Before the first cycle, `ProjectLifecycle` and `StartModeService` decide whether the run may
+begin at all (section 10).
 
 `CycleExecutor` prepares a cycle: it builds the `CycleContextData` (the immutable record every agent reads and
 returns a changed copy of -- the current goal and subgoal, the live tree, the last build and probe outcomes, the
@@ -710,7 +714,7 @@ posted to `/autobuilder/inputs` with its intent; a held run is released in `ADOP
 a running one takes its inputs between cycles; the steps `scripts/bring_inputs.py` takes from the shell, run as a job
 because each input can take minutes), `GET /home/run/conflicts`, `POST /home/run/conflicts/{id}`,
 `POST /home/integrate/release`, `POST /home/stop` (the run's own `user-pause`, sent in the background), `POST /home/start`, `POST /home/return` (closes a run whose loop has ended; the launcher reports
-such a run as `ENDED`, from `AutobuilderService.haltReason`, and never closes it on its own).
+such a run as `ENDED`, from `RunCoordinator.haltReason`, and never closes it on its own).
 
 Pages under `autobuilder-application/src/main/resources/static`: `home.html` (the home screen, served by the home context), `start.html` (choosing a start mode and a target), `goals.html` (the goal
 tree, live, narrated), `graph.html` and `graph-explorer.html` (the graph). Swagger UI: `/swagger-ui/index.html`.

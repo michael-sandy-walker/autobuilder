@@ -237,7 +237,7 @@ class KernelArtifactPublisherTest {
             treeWhenRead.add(CompileProbeWorkspace.inputDigests(live, roles));
             return java.util.Optional.empty();
         });
-        var service = com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder.service()
+        var service = com.walpro.autobuilder.testsupport.RunBuilder.run()
                 .with(com.walpro.autobuilder.core.lifecycle.SeedCoordinator.class, org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.SeedCoordinator.class))
                 .with(com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap.class, org.mockito.Mockito.mock(com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap.class))
                 .with(com.walpro.autobuilder.platform.FileService.class, files)
@@ -254,7 +254,7 @@ class KernelArtifactPublisherTest {
                 .with(KernelArtifactPublisher.class, publisher(reopened))
                 .build();
 
-        Run.of(service).requestedCycle();
+        service.requestedCycle();
 
         assertThat(treeWhenRead).containsExactly(proof.baseline());
         assertThat(reopen().view().state().integrations().values()).extracting(Integration::status)

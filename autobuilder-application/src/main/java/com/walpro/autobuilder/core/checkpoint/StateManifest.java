@@ -20,12 +20,12 @@ import com.walpro.autobuilder.platform.CheckpointableState;
  * what a rewind puts back.
  *
  * <p>Holders are resolved lazily BY NAME through the bean factory rather than injected: several of
- * them ({@code CycleExecutor}, {@code AutobuilderService}) sit upstream of the rewind path, so a
+ * them ({@code CycleExecutor}, {@code RunCoordinator}) sit upstream of the rewind path, so a
  * constructor-injected list would close a dependency cycle.
  *
  * <p><b>And one at a time, which the first field run made non-optional.</b> A single lazily
  * resolved stream was the obvious form and it lost the whole capture to one bean: the bootstrap
- * cycle runs from inside {@code AutobuilderService}'s own construction, so resolving it threw
+ * start runs from inside the run's own construction (now {@code RunCoordinator}'s), so resolving it threw
  * "currently in creation" and the checkpoint for cycle 1 recorded ZERO holders instead of eleven
  * plus one named failure. Resolving per name, each in its own try, makes an unavailable holder cost
  * exactly itself.

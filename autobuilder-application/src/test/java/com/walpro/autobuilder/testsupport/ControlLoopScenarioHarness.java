@@ -15,7 +15,7 @@ import com.walpro.autobuilder.run.CycleResultState;
 import com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker;
 import com.walpro.autobuilder.core.lifecycle.SeedCoordinator;
 import com.walpro.autobuilder.core.persistence.CyclePersistenceService;
-import com.walpro.autobuilder.core.service.AutobuilderService;
+import com.walpro.autobuilder.core.service.RunCoordinator;
 import com.walpro.autobuilder.core.service.CycleLoggingService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.goal.GoalConsolidationService;
@@ -42,7 +42,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * T5-AF cycle-scenario layer: drives the REAL control-loop handler ladder
- * ({@code AutobuilderService.runAutobuilderCycle} processing the previous cycle's result state)
+ * ({@code RunCoordinator.runAutobuilderCycle} processing the previous cycle's result state)
  * against a REAL {@code GoalFixture} goal tree, with the two nondeterministic inputs
  * scripted — the cycle execution outcome (what result state the next cycle ends in) and the
  * criteria-verification answers (what the LLM verifier would say at the give-up edge).
@@ -63,13 +63,13 @@ public final class ControlLoopScenarioHarness {
 
     public final GoalFixture goalPlannerService;
     public final CriteriaVerificationService verifier;
-    public final AutobuilderService service;
+    public final RunCoordinator service;
 
     private final CycleExecutor cycleExecutor;
 
     private ControlLoopScenarioHarness(GoalFixture goalPlannerService,
                                        CriteriaVerificationService verifier,
-                                       AutobuilderService service,
+                                       RunCoordinator service,
                                        CycleExecutor cycleExecutor) {
         this.goalPlannerService = goalPlannerService;
         this.verifier = verifier;
@@ -107,7 +107,7 @@ public final class ControlLoopScenarioHarness {
                 .thenAnswer(inv -> inv.getArgument(0));
 
         CriteriaVerificationService verifier = mock(CriteriaVerificationService.class);
-        AutobuilderService service = AutobuilderServiceBuilder.service()
+        RunCoordinator service = RunBuilder.run()
                 .with(SeedCoordinator.class, mock(SeedCoordinator.class))
                 .with(BuildSystemBootstrap.class, mock(BuildSystemBootstrap.class))
                 .with(FileService.class, fileService)
@@ -156,7 +156,7 @@ public final class ControlLoopScenarioHarness {
      * ladder will process. Mirrors what the previous cycle's execution would have left behind.
      */
     public void carryContext(CycleContextData context) {
-        setField(Run.of(service), "context", context);
+        setField(service, "context", context);
     }
 
     /** A carried context whose previous cycle ended SUBGOAL_EXHAUSTED on subgoal {@code S}. */
@@ -196,11 +196,11 @@ public final class ControlLoopScenarioHarness {
 
     /** Runs one control-loop step: handler ladder over the carried context, then the scripted cycle. */
     public void runCycle() {
-        Run.of(service).tick();
+        service.tick();
     }
 
     public CycleContextData context() {
-        return Run.of(service).getContext().orElseThrow();
+        return service.getContext().orElseThrow();
     }
 
     // ── config knobs (the run settings) ───────────────────────────────

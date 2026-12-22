@@ -19,8 +19,7 @@ import java.util.Optional;
  * decisions about continuing"); it changes no goal, signal or context: the caller applies what it decides.
  *
  * <p>Holds the streaks the decisions count. They are checkpointed with the run's other brakes, under
- * {@code AutobuilderService}'s "runBrakes" (see {@link #counters()} and {@link #restore}), until T4-MC step 5b/5c
- * gives the run's state its own holders.
+ * {@code RunCoordinator}'s "runBrakes" (see {@link #counters()} and {@link #restore}).
  */
 @Slf4j
 @Component

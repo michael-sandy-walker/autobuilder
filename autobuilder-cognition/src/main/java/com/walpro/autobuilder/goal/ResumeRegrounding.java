@@ -19,7 +19,7 @@ import com.walpro.autobuilder.run.goal.GoalType;
  *       parent's restored REPETITION_DETECTED/DIVERGENCE_REQUEST requests suppressed the cycle-start window seeding
  *       ({@code CycleStartSignalSeeder} correctly abstains while any carrier is non-empty).</li>
  * </ul>
- * Called once, by the resume of a kernel lineage in {@code AutobuilderService}.
+ * Called once, by the resume of a kernel lineage in {@code ProjectLifecycle}.
  */
 public final class ResumeRegrounding {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same line. */

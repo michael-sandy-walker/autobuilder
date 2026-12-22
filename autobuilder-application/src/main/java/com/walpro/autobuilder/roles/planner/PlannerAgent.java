@@ -186,7 +186,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
 
             // only inject new goals when the active backlog is empty.
             // replanOverride is intentionally NOT an exception here: when stagnation or exhaustion
-            // fires, AutobuilderService raises REPLAN_REQUESTED, which would bypass the guard and
+            // fires, CycleCoordinator raises REPLAN_REQUESTED, which would bypass the guard and
             // inject new goals on top of already-stagnating ones (observed: remaining 5→8 before crash).
             // The correct replan flow is: bad goals get marked GIVEN_UP by the exhaustion handler,
             // which empties the backlog, and then the next planner cycle injects a fresh plan.
@@ -331,7 +331,7 @@ public class PlannerAgent implements ExecutionAgent, CheckpointableState {
         if (noCurrent && noRemaining) {
             // The fallback used to name two ids that are never created as goals
             // ("bootstrap-project-structure" / "create-basic-structure"). Whatever treated one as
-            // a real parent next threw `Parent goal not found` — the failure AutobuilderService's
+            // a real parent next threw `Parent goal not found` — the failure the run's
             // `awaitingGoal` field documents as how the first adopted run died at boot, and the
             // same wall a cross-lineage rewind hits from the other side (2026-09-14): a restored
             // tree whose goals are all UUIDs left the loop crash-looping here every five seconds,

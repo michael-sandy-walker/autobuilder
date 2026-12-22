@@ -1,7 +1,6 @@
 package com.walpro.autobuilder.testsupport;
 
 import com.walpro.autobuilder.core.engine.StopPolicy;
-import com.walpro.autobuilder.core.service.AutobuilderService;
 import com.walpro.autobuilder.core.service.RunCoordinator;
 import com.walpro.autobuilder.core.service.ProjectLifecycle;
 import com.walpro.autobuilder.core.service.RecoveryCoordinator;
@@ -14,38 +13,39 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Builds an {@link AutobuilderService} from the collaborators a test names; every other one is an inert Mockito mock
- * (every collaborator is required, as in the application) -- the tuning store a real one with nothing set, and the goal
- * progression and commands the ones of the test's planner when that planner is real. The service's constructor takes each collaborator once and
- * each of a different type, so a collaborator is matched to its parameter by type -- a test never counts positions.
+ * Builds a run -- {@link RunCoordinator} over a real {@link CycleCoordinator}, {@link RecoveryCoordinator},
+ * {@link StopPolicy} and {@link ProjectLifecycle} -- from the collaborators a test names; every other one is an inert
+ * Mockito mock (every collaborator is required, as in the application) -- the tuning store a real one with nothing set,
+ * and the goal progression and commands the ones of the test's planner when that planner is real. Each constructor takes
+ * each collaborator once and each of a different type, so a collaborator is matched to its parameter by type -- a test
+ * never counts positions; a type more than one of them takes is one instance shared by all.
  *
  * <pre>{@code
- * AutobuilderService service = AutobuilderServiceBuilder.service()
+ * RunCoordinator run = RunBuilder.run()
  *         .with(RewindService.class, rewinds)
  *         .with(FileService.class, files)
  *         .build();
  * }</pre>
  */
-public final class AutobuilderServiceBuilder {
+public final class RunBuilder {
 
     private final Map<Class<?>, Object> given = new HashMap<>();
 
-    private AutobuilderServiceBuilder() {
+    private RunBuilder() {
     }
 
-    public static AutobuilderServiceBuilder service() {
-        return new AutobuilderServiceBuilder();
+    public static RunBuilder run() {
+        return new RunBuilder();
     }
 
-    public <T> AutobuilderServiceBuilder with(Class<T> type, T collaborator) {
+    public <T> RunBuilder with(Class<T> type, T collaborator) {
         given.put(type, collaborator);
         return this;
     }
 
     /** Every field of {@code test} whose type is a constructor parameter -- the test's {@code @Mock}s, typically. */
-    public AutobuilderServiceBuilder withFieldsOf(Object test) {
-        java.util.Set<Class<?>> parameters = new java.util.HashSet<>(java.util.List.of(constructor().getParameterTypes()));
-        parameters.addAll(java.util.List.of(constructorOf(ProjectLifecycle.class).getParameterTypes()));
+    public RunBuilder withFieldsOf(Object test) {
+        java.util.Set<Class<?>> parameters = new java.util.HashSet<>(java.util.List.of(constructorOf(ProjectLifecycle.class).getParameterTypes()));
         parameters.addAll(java.util.List.of(constructorOf(StopPolicy.class).getParameterTypes()));
         parameters.addAll(java.util.List.of(constructorOf(RecoveryCoordinator.class).getParameterTypes()));
         parameters.addAll(java.util.List.of(constructorOf(CycleCoordinator.class).getParameterTypes()));
@@ -63,10 +63,7 @@ public final class AutobuilderServiceBuilder {
         return this;
     }
 
-    public AutobuilderService build() {
-        Constructor<?> constructor = constructor();
-        Class<?>[] types = constructor.getParameterTypes();
-        Object[] arguments = new Object[types.length];
+    public RunCoordinator build() {
         Map<Class<?>, Object> unused = new HashMap<>(given);
         // The goal package's owners over the fixture: its own when it is real, ones answering as it was stubbed when
         // it is a mock (see Owners); each only where the test gave none of that type.
@@ -105,17 +102,10 @@ public final class AutobuilderServiceBuilder {
         if (!given.containsKey(RunCoordinator.class)) {
             given.put(RunCoordinator.class, construct(constructorOf(RunCoordinator.class), unused));
         }
-        for (int i = 0; i < types.length; i++) {
-            arguments[i] = given.containsKey(types[i]) ? given.get(types[i]) : standIn(types[i]);
-            unused.remove(types[i]);
-        }
-        if (!unused.isEmpty()) throw new IllegalArgumentException("not a constructor parameter of AutobuilderService, ProjectLifecycle, StopPolicy, RecoveryCoordinator, CycleCoordinator or RunCoordinator: " + unused.keySet());
-        try {
-            AutobuilderService service = (AutobuilderService) constructor.newInstance(arguments);
-            return service;
-        } catch (InstantiationException | IllegalAccessException | InvocationTargetException e) {
-            throw new IllegalStateException(e);
-        }
+        if (!unused.isEmpty()) throw new IllegalArgumentException(
+                "not a constructor parameter of RunCoordinator, CycleCoordinator, RecoveryCoordinator, StopPolicy or ProjectLifecycle: "
+                        + unused.keySet());
+        return (RunCoordinator) given.get(RunCoordinator.class);
     }
 
     /**
@@ -136,7 +126,7 @@ public final class AutobuilderServiceBuilder {
         Class<?>[] types = constructor.getParameterTypes();
         Object[] arguments = new Object[types.length];
         for (int i = 0; i < types.length; i++) {
-            arguments[i] = given.computeIfAbsent(types[i], AutobuilderServiceBuilder::standIn);
+            arguments[i] = given.computeIfAbsent(types[i], RunBuilder::standIn);
             unused.remove(types[i]);
         }
         try {
@@ -149,12 +139,6 @@ public final class AutobuilderServiceBuilder {
     private static Constructor<?> constructorOf(Class<?> type) {
         Constructor<?>[] constructors = type.getConstructors();
         if (constructors.length != 1) throw new IllegalStateException(type.getSimpleName() + " has " + constructors.length + " public constructors");
-        return constructors[0];
-    }
-
-    private static Constructor<?> constructor() {
-        Constructor<?>[] constructors = AutobuilderService.class.getConstructors();
-        if (constructors.length != 1) throw new IllegalStateException("AutobuilderService has " + constructors.length + " public constructors");
         return constructors[0];
     }
 }

@@ -127,7 +127,7 @@ class CheckpointServiceTest {
     @Test
     @DisplayName("one unresolvable holder costs one holder, not the whole checkpoint")
     void anUnresolvableHolderDoesNotLoseTheOthers() {
-        // The first field run's shape: the bootstrap cycle runs from inside AutobuilderService's
+        // The first field run's shape: the bootstrap cycle runs from inside RunCoordinator's
         // own construction, so resolving it throws "currently in creation". Before this, that one
         // bean took the entire capture down and cycle 1 recorded zero holders.
         DefaultListableBeanFactory factory = new DefaultListableBeanFactory();

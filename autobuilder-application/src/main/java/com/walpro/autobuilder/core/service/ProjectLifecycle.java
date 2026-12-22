@@ -41,8 +41,8 @@ import java.util.Optional;
  * is owed.
  *
  * <p>What a start or a Continue restores into the run's state between cycles (the carried cycle context, the halt flags,
- * the service's own recorded decisions) is returned as a {@link Continued} for {@link AutobuilderService} to take over,
- * which restores its own decisions and gives the carried context and the pause to {@link RunCoordinator}. Commands that need the run lock and a
+ * the run's recorded brakes) is returned as a {@link Continued} for {@link RunCoordinator} to take over. Commands that
+ * need the run lock and a
  * point written afterwards ({@code startNow}, {@code setRootGoal}, the reset) are entered through the service, which
  * holds the lock and writes the point, for the same reason (see {@code docs/architecture/T4-MC.md}).
  */
@@ -199,7 +199,7 @@ public class ProjectLifecycle {
     /**
      * T4-CQ: the root goal of an adopted project, set by the operator. T4-ML: a command like the others -- between
      * cycles, under the run lock, with a point written so a Continue finds the goal (it was the controller's own,
-     * unlocked, so two requests could both find no root); the caller ({@code AutobuilderService.setRootGoal}) holds the
+     * unlocked, so two requests could both find no root); the caller ({@code RunCoordinator.setRootGoal}) holds the
      * lock and writes the point, which carries the run's cycle context.
      *
      * @return the new root goal's id
@@ -259,7 +259,7 @@ public class ProjectLifecycle {
      * it waits for an answer.
      *
      * <p>T4-MC: under the run lock, like every other change to the run's state, so a release cannot interleave with a
-     * pause, a rewind or an input that holds it; the caller ({@code AutobuilderService.startNow}) holds it.
+     * pause, a rewind or an input that holds it; the caller ({@code RunCoordinator.startNow}) holds it.
      *
      * @return the decision that was acted on, or the refusal that stopped it, with what a Continue restored
      */
@@ -298,8 +298,8 @@ public class ProjectLifecycle {
      * <p>Not carried over, as for any rewind: the run's time and its allowance of rewinds, which are this run's own.
      *
      * <p>T4-MC step 3: the restore happens here; what it restored into the run's own state -- the carried cycle
-     * context, the halt flags, the decisions the point recorded for the service -- is returned for the service to take
-     * over ({@code AutobuilderService.continuedFrom}), which gives the context and the pause to {@code RunCoordinator}.
+     * context, the halt flags, the brakes the point recorded -- is returned for {@code RunCoordinator.continuedFrom} to
+     * take over.
      *
      * @return what was restored, or null when the project goes on from the state on disk
      */
@@ -367,7 +367,7 @@ public class ProjectLifecycle {
 
     /**
      * The reset on disk the graph browser's "Reset" button asks for: the goal graph purged, the mutation, output and
-     * snapshot folders wiped. The caller ({@code AutobuilderService.forceReset}) holds the run lock, clears the run's
+     * snapshot folders wiped. The caller ({@code RunCoordinator.forceReset}) holds the run lock, clears the run's
      * state and runs a fresh cycle.
      */
     void resetOnDisk() throws IOException {

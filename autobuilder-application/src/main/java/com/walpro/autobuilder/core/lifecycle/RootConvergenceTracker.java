@@ -308,7 +308,7 @@ public class RootConvergenceTracker implements CheckpointableState {
                     String.format("%.2f", trend.windowRate()), String.format("%.2f", trend.earlierRate()),
                     trend.stillLandingWork() ? " — work was still landing, but the budget cannot fund another window" : "");
             // T5-BF follow-up: the system_paused behaviour event is emitted at the single
-            // AutobuilderService home (post-cycle, same tick) off the pausedReason below.
+            // CycleCoordinator home (post-cycle, same tick) off the pausedReason below.
             return context
                     .withGoalExhaustedReason(HALT_SOURCE)
                     .withPausedReason(HALT_SOURCE);

@@ -163,7 +163,7 @@ public class EvolutionAgent implements ExecutionAgent {
         // If the graph has NO prior evaluation (null): cross-subgoal deferred-merge case — the
         //   implementation was already delivered by another subgoal's merge and this subgoal never
         //   had its own evaluation cycle. No contradicting observation exists, so trust the LLM and
-        //   emit EVOLUTION_NOOP directly (single-cycle promotion via AutobuilderService).
+        //   emit EVOLUTION_NOOP directly (single-cycle promotion via CycleCoordinator).
         var rawOutcome = context.evolutionOutcome();
         if (rawOutcome != null && rawOutcome.noOp()) {
             String subGoalId = context.currentSubGoalId();
@@ -196,7 +196,7 @@ public class EvolutionAgent implements ExecutionAgent {
                 } else {
                     String reason = lastEvalStatus == null ? "deferred-merge noOp" : "evolution-noop";
                     log.info("{}: LLM declared #NoDiff — {} for subgoal {}. Signalling noOp.", logPrefix, reason, subGoalId);
-                    // T1-EE: stamp the request with originating subGoalId so AutobuilderService can
+                    // T1-EE: stamp the request with originating subGoalId so CycleCoordinator can
                     // reject it if evaluation promotes the subgoal mid-cycle and the pointer moves.
                     ChannelRequest noOpRequest = ChannelRequest.of(BasicSignals.EVOLUTION_NOOP, 1.0, reason, null);
                     if (subGoalId != null) {

@@ -17,7 +17,7 @@ import java.util.function.Supplier;
  * and changes no goal. A check may still repair the project's files on its way (a missing test dependency, quarantined
  * unrequested tests) -- that changes the tree it judges, not the goals. Moved here one check at a time, in the order
  * closure runs them. The judgments the cycle applies -- an exhausted subgoal that is in fact done, an 'already
- * implemented' answer -- are public: {@code AutobuilderService} applies them (T4-MC).
+ * implemented' answer -- are public: {@code CycleCoordinator} applies them (T4-MC).
  */
 public final class ClosureEvaluator {
     /** Logged under the planner's name, as before the move, so run analysis and the watches find the same lines. */

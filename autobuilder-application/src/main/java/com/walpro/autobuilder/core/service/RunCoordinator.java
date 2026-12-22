@@ -50,12 +50,12 @@ import java.util.function.Supplier;
  */
 @Slf4j
 @Component
-@StateHolder(value = StateBucket.ALREADY_PERSISTED,
-        note = "the run lock, the requests waiting for the cycle boundary and a queued operator rewind (under way now, "
-                + "never part of a point); the carried context (its own home, mutations/<cycleId>/meta.json, which a "
-                + "point references) and the pause episode's flags (captured and restored with the run's brakes, "
-                + "\"runBrakes\")")
-public class RunCoordinator {
+@StateHolder(value = StateBucket.CAPTURE,
+        note = "the run's brakes (\"runBrakes\"): the pause episode, and the stop counters, the mid-run preserve count "
+                + "and the plateau score it captures and restores for their owners; the carried context has its own "
+                + "home (mutations/<cycleId>/meta.json, which a point references); the lock, the boundary requests and "
+                + "a queued rewind are under way now, never part of a point")
+public class RunCoordinator implements com.walpro.autobuilder.platform.CheckpointableState {
 
     /** The pause reason and end-report reason of a run that reached its goal (also read by the home screen). */
     public static final String GOAL_FULFILLED_REASON = "goal-fulfilled";
@@ -63,6 +63,9 @@ public class RunCoordinator {
     private final RunSettings settings;
     private final CycleCoordinator cycles;
     private final ProjectLifecycle lifecycle;
+    private final StopPolicy stopPolicy;
+    private final com.walpro.autobuilder.goal.WorkItemIntake workItemIntake;
+    private final com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker rootConvergenceTracker;
     private final PurposeService purposeService;
     private final CheckpointService checkpointService;
     private final RecoveryCoordinator recovery;
@@ -123,12 +126,17 @@ public class RunCoordinator {
     }
 
     public RunCoordinator(RunSettings settings, CycleCoordinator cycles, ProjectLifecycle lifecycle,
+                          StopPolicy stopPolicy, com.walpro.autobuilder.goal.WorkItemIntake workItemIntake,
+                          com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker rootConvergenceTracker,
                           PurposeService purposeService, CheckpointService checkpointService,
                           RecoveryCoordinator recovery, BehaviourLogger behaviourLogger,
                           RunEndReportService runEndReportService, ProposeStep proposeStep) {
         this.settings = settings;
         this.cycles = cycles;
         this.lifecycle = lifecycle;
+        this.stopPolicy = stopPolicy;
+        this.workItemIntake = workItemIntake;
+        this.rootConvergenceTracker = rootConvergenceTracker;
         this.purposeService = purposeService;
         this.checkpointService = checkpointService;
         this.recovery = recovery;
@@ -615,7 +623,7 @@ public class RunCoordinator {
         proposeStep.atRunEnd();
     }
 
-    // ---- the pause episode in a point ("runBrakes", written by AutobuilderService) -------------------------
+    // ---- the pause episode in a point ("runBrakes") -------------------------------------------------------
 
     /** The pause episode's flags as a point records them. */
     record Episode(boolean systemPaused, boolean pauseEventEmitted, boolean endReportWrittenThisEpisode) {
@@ -636,5 +644,212 @@ public class RunCoordinator {
     private static CycleContextData clearedOfHalts(CycleContextData context) {
         return context.withPausedReason(null).withGoalExhaustedReason(null)
                 .withCycleResultState(CycleResultState.CONTINUE);
+    }
+
+    // ---- the start, the reset and the run's brakes in a point (T4-MC step 7) --------------------------------
+
+    /**
+     * The run-level brakes: every counter that decides promotion, division, escalation or halting,
+     * plus the pause flags. This is the largest single block of decision-bearing state in the
+     * loop and none of it was ever persisted — a run that was three zero-work cycles from a
+     * deadlock escalation and one from a stagnation promotion would, without this, come back from
+     * a rewind at zero on both.
+     *
+     * <p>{@code context} is absent: the cycle context has its own durable home
+     * ({@code mutations/<cycleId>/meta.json}), which the checkpoint references rather than copies.
+     * The interval and the limits are configuration ({@link RunSettings}).
+     */
+    // T4-MC step 5: this snapshot has four owners -- the stop counters StopPolicy's, cyclesSincePreserve
+    // RecoveryCoordinator's, the plateau score CycleCoordinator's, the pause episode this coordinator's; points carry
+    // them under "runBrakes" together, so this coordinator captures and restores them for all four.
+    // T4-MK: "consecutiveSameFingerprintCycles" went with the T2-CD promotion (2026-12-10); checkpoints written before
+    // still carry it.
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"consecutiveSameFingerprintCycles"})
+    public record Snapshot(int cyclesSincePreserve,
+                           int consecutiveSubgoalExhaustionsWithoutMerge,
+                           int consecutiveStagnatingCyclesWithoutMerge,
+                           double lastEvaluatedScore,
+                           int consecutiveZeroWorkCycles,
+                           int consecutivePlannerEmptyOutputCycles,
+                           java.util.Map<String, Integer> subgoalRetryCount,
+                           boolean systemPaused,
+                           boolean pauseEventEmitted,
+                           boolean endReportWrittenThisEpisode) {}
+
+    @Override
+    public String stateKey() {
+        return "runBrakes";
+    }
+
+    @Override
+    public Object captureState() {
+        StopPolicy.Counters stop = stopPolicy.counters();
+        Episode episode = episode();
+        return new Snapshot(recovery.cyclesSincePreserve(), stop.consecutiveSubgoalExhaustionsWithoutMerge(),
+                stop.consecutiveStagnatingCyclesWithoutMerge(), cycles.lastEvaluatedScore(), stop.consecutiveZeroWorkCycles(),
+                stop.consecutivePlannerEmptyOutputCycles(), stop.subgoalRetryCount(),
+                episode.systemPaused(), episode.pauseEventEmitted(), episode.endReportWrittenThisEpisode());
+    }
+
+    @Override
+    public void restoreState(com.fasterxml.jackson.databind.JsonNode state,
+                             com.fasterxml.jackson.databind.ObjectMapper mapper) {
+        recovery.restoreCyclesSincePreserve(0);
+        cycles.restoreLastEvaluatedScore(Double.NaN);
+        stopPolicy.restore(null);
+        restoreEpisode(null);
+        if (state == null || state.isNull()) return;
+        Snapshot snapshot = mapper.convertValue(state, Snapshot.class);
+        recovery.restoreCyclesSincePreserve(snapshot.cyclesSincePreserve());
+        cycles.restoreLastEvaluatedScore(snapshot.lastEvaluatedScore());
+        stopPolicy.restore(new StopPolicy.Counters(snapshot.consecutiveZeroWorkCycles(),
+                snapshot.consecutivePlannerEmptyOutputCycles(), snapshot.consecutiveStagnatingCyclesWithoutMerge(),
+                snapshot.consecutiveSubgoalExhaustionsWithoutMerge(), snapshot.subgoalRetryCount()));
+        restoreEpisode(new Episode(snapshot.systemPaused(), snapshot.pauseEventEmitted(),
+                snapshot.endReportWrittenThisEpisode()));
+    }
+
+    /**
+     * The start at boot: {@link ProjectLifecycle#start} decides and does it; what a Continue restored is taken over here:
+     * the run's brakes from the point, the carried context and the pause.
+     */
+    @jakarta.annotation.PostConstruct
+    public void init() throws java.io.IOException {
+        lifecycle.start().ifPresent(this::continuedFrom);
+    }
+
+    /**
+     * T4-DP slice 4: release a held run and start it in {@code requested} ({@link ProjectLifecycle#startNow}), under the
+     * run lock, so a release cannot interleave with a pause, a rewind or an input that holds it.
+     *
+     * @return the decision that was acted on, or the refusal that stopped it
+     */
+    public com.walpro.autobuilder.core.init.StartModeService.Decision startNow(
+            com.walpro.autobuilder.core.init.StartMode requested) throws java.io.IOException {
+        lockForCommand();
+        try {
+            var started = lifecycle.startNow(requested);
+            if (started.continued() != null) continuedFrom(started.continued());
+            return started.decision();
+        } finally {
+            release();
+        }
+    }
+
+    /**
+     * T4-CQ: the root goal of an adopted project, set by the operator ({@link ProjectLifecycle#setRootGoal}), under the
+     * run lock and with a point written so a Continue finds the goal.
+     *
+     * @return the new root goal's id
+     * @throws IllegalStateException when the run already has a root goal
+     */
+    public String setRootGoal(String goalText) {
+        lockForCommand();
+        try {
+            String goalId = lifecycle.setRootGoal(goalText);
+            pointOutsideACycle("a root goal was set");
+            return goalId;
+        } finally {
+            release();
+        }
+    }
+
+    /**
+     * T4-EG: takes over what a Continue restored ({@link ProjectLifecycle.Continued}): the run's brakes from the point,
+     * the carried cycle context the next cycle reads, and the pause. Only leaving is taken back: a
+     * person's stop is lifted, so a loop that was running runs on; a halt the loop reached itself stays as it was.
+     */
+    private void continuedFrom(ProjectLifecycle.Continued continued) {
+        java.util.List<String> failures = new java.util.ArrayList<>(continued.failures());
+        restoreOwnDecisions(continued.point(), failures);
+        boolean stoppedByAPerson = continueFrom(continued.restored());
+        rootConvergenceTracker.resyncAfterRewind();
+        log.warn("T4-EG: continued from {} as it was left{}{}", continued.at(),
+                stoppedByAPerson ? " -- the stop lifted" : isPaused() ? " -- halted, as it was" : "",
+                failures.isEmpty() ? "" : "; " + failures);
+    }
+
+    /**
+     * T4-EG: the run's brakes, from the point. At boot a Continue runs inside this bean's creation ({@code init}), and
+     * the state manifest cannot hand over a bean that is still being created (field, 2026-11-04: "autobuilderService:
+     * unresolvable -- currently in creation", the holder's name then), so the run took its pause flags and streaks fresh
+     * and re-ran a fulfilled terminal. Restored here, and the rewind's reports about it are dropped once what was
+     * restored equals what the point recorded.
+     */
+    private void restoreOwnDecisions(com.walpro.autobuilder.run.checkpoint.CheckpointRecord point, java.util.List<String> failures) {
+        Object own = point.holders() == null ? null : point.holders().get(stateKey());
+        if (own == null) return;
+        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        com.fasterxml.jackson.databind.JsonNode recorded = mapper.valueToTree(own);
+        restoreState(recorded, mapper);
+        // As values, not as JSON: the point writes a NaN score as the string "NaN", a fresh tree as a number.
+        if (mapper.convertValue(recorded, Snapshot.class).equals(captureState())) {
+            failures.removeIf(f -> f.startsWith("runCoordinator: unresolvable") || f.endsWith("holder:" + stateKey())
+                    || f.endsWith("holder:runCoordinator"));
+        }
+    }
+
+
+    public void bootstrapOnce() {
+        // T1-FD: bootstrap resets/seeds filesystem + goal state — serialize behind any running
+        // cycle (same blocking semantics as forceReset; a deliberate heavyweight user action).
+        lockForCommand();
+        try {
+            init(); // respects reset-on-start flag and existing bootstrap logic
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        } finally {
+            release();
+        }
+    }
+
+    /**
+     * Force a full system reset: purges the goal graph, wipes mutation/output/snapshot folders,
+     * re-reads {@code bootstrap/seed.txt} as the new root goal, then runs a fresh cycle. Used by
+     * the graph browser's "Reset" button so the loop can be restarted without restarting the JVM.
+     */
+    public void forceReset() {
+        lockForCommand();
+        try {
+            lifecycle.resetOnDisk();
+
+            stopPolicy.restore(null);
+            cycles.restoreLastEvaluatedScore(Double.NaN);
+            reset();
+            requestedCycle();   // reentrant: the fresh cycle runs under the lock the reset took
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        } finally {
+            release();
+        }
+    }
+
+    /**
+     * T2-AJ's manual coverage retrospective against the root goal: it injects the missing features as new first-wave
+     * subgoals, and when it found gaps the halt and exhaustion reasons are cleared so the next cycle runs.
+     *
+     * @return the review's result; its injected list is empty when no gaps were found
+     */
+    public com.walpro.autobuilder.goal.CoverageReviewResult triggerCoverageReview() {
+        lockForCommand();
+        try {
+            var result = workItemIntake.triggerManualCoverageReview();
+            if (!result.injected().isEmpty() && context != null) {
+                clearHaltsForInjectedWork();
+                log.info("coverage-review: cleared SYSTEM_PAUSED + goal-exhausted reason — loop will resume on next cycle");
+            }
+            return result;
+        } finally {
+            release();
+        }
+    }
+
+    /**
+     * T4-EG: the state changed outside a cycle, so a Continue must find it as it is now: a point, with the carried
+     * context the next cycle reads. Without one the newest point is the end of the last cycle, from before the change.
+     * Caller holds the lock.
+     */
+    void pointOutsideACycle(String why) {
+        checkpointService.writePoint(context, why);
     }
 }

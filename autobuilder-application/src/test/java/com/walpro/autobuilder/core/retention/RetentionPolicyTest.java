@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.walpro.autobuilder.core.retention.RetentionConfigProperties.DirectoryLimits;
-import com.walpro.autobuilder.core.service.AutobuilderService;
 import com.walpro.autobuilder.core.service.RunCoordinator;
 
 class RetentionPolicyTest {

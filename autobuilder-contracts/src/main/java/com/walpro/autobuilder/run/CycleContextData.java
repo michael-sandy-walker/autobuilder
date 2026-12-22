@@ -152,7 +152,7 @@ public record CycleContextData(
         // Populated from GoalEntity.metadata["cumulativeStagnatingCycles"] each cycle.
         int cumulativeStagnatingCycles,
 
-        // T1-AH: stagnation circuit breaker — set by AutobuilderService when stagnating cycles
+        // T1-AH: stagnation circuit breaker — set by CycleCoordinator when stagnating cycles
         // without a merge exceed the threshold. Suppresses REPLAN_REQUESTED from interpretation
         // and blocks new subgoal injection (prune-only planner mode) until a merge resets it.
         boolean stagnationCircuitBreakerActive,
@@ -163,7 +163,7 @@ public record CycleContextData(
         int lastAcceptedMutationFileCount,
 
         // T2-AP: number of consecutive accepted mutations where |score - prevScore| < 0.03.
-        // Incremented by AutobuilderService; reset on score improvement or mutation rejection.
+        // Incremented by CycleCoordinator; reset on score improvement or mutation rejection.
         // When >= PLATEAU_THRESHOLD, SCORE_PLATEAU signal is emitted and the evolution prompt
         // is instructed to attempt a structurally different approach.
         int plateauCycles,

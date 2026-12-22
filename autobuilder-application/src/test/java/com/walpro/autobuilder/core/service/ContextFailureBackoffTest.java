@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.service;
 
-import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
+import com.walpro.autobuilder.testsupport.RunBuilder;
 import com.walpro.autobuilder.client.LlmCircuitBreaker;
 import com.walpro.autobuilder.core.lifecycle.CycleContextCoordinator;
 import com.walpro.autobuilder.run.CycleContextData;
@@ -34,7 +34,7 @@ import static org.mockito.Mockito.when;
  */
 class ContextFailureBackoffTest {
 
-    private AutobuilderService service;
+    private RunCoordinator service;
     private CycleContextCoordinator coordinator;
     private AtomicLong now;
 
@@ -45,7 +45,7 @@ class ContextFailureBackoffTest {
         // uninteresting case here and keeps this test about the backoff and nothing else.
         LlmCircuitBreaker breaker = mock(LlmCircuitBreaker.class);
         when(breaker.isOpen()).thenReturn(false);
-        service = AutobuilderServiceBuilder.service()
+        service = RunBuilder.run()
                 .with(CycleContextCoordinator.class, coordinator)
                 .with(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class, mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class))
                 .with(com.walpro.autobuilder.adapter.ProjectKernel.class, mock(com.walpro.autobuilder.adapter.ProjectKernel.class))
@@ -63,7 +63,7 @@ class ContextFailureBackoffTest {
 
     /** Ticks the scheduler n times without advancing the clock, as a hot loop would. */
     private void tick(int n) {
-        for (int i = 0; i < n; i++) Run.of(service).tick();
+        for (int i = 0; i < n; i++) service.tick();
     }
 
     @Test
@@ -81,21 +81,21 @@ class ContextFailureBackoffTest {
     void theBackoffDoublesPerConsecutiveFailureAndIsServedByTheClock() {
         failContext();
 
-        Run.of(service).tick();                       // failure 1 -> wait 1s
+        service.tick();                       // failure 1 -> wait 1s
         now.addAndGet(999);
-        Run.of(service).tick();                       // still inside the window
+        service.tick();                       // still inside the window
         verify(coordinator, times(1)).prepareRuntimeContext(any());
 
         now.addAndGet(1);                                    // window served
-        Run.of(service).tick();                       // failure 2 -> wait 2s
+        service.tick();                       // failure 2 -> wait 2s
         verify(coordinator, times(2)).prepareRuntimeContext(any());
 
         now.addAndGet(1_999);
-        Run.of(service).tick();                       // still inside the longer window
+        service.tick();                       // still inside the longer window
         verify(coordinator, times(2)).prepareRuntimeContext(any());
 
         now.addAndGet(1);
-        Run.of(service).tick();                       // failure 3
+        service.tick();                       // failure 3
         verify(coordinator, times(3)).prepareRuntimeContext(any());
     }
 
@@ -105,7 +105,7 @@ class ContextFailureBackoffTest {
         // trades a spin for a hang. The cap is the documented scheduler cadence.
         failContext();
         for (int i = 0; i < 30; i++) {
-            Run.of(service).tick();
+            service.tick();
             now.addAndGet(120_000);                          // always serve whatever was asked
         }
 
@@ -118,7 +118,7 @@ class ContextFailureBackoffTest {
     @Test
     void aPreparedContextClearsTheBackoffSoRecoveryIsImmediate() {
         failContext();
-        Run.of(service).tick();
+        service.tick();
         assertThat((long) ReflectionTestUtils.getField(Run.cycleOf(service), "contextRetryNotBefore")).isPositive();
 
         // The dependency comes back. Nothing else should have to happen for the loop to resume.
@@ -126,7 +126,7 @@ class ContextFailureBackoffTest {
                 .thenReturn(Optional.of(CycleContextData.builder().cycleName("c1").build()));
         now.addAndGet(1_000);
         try {
-            Run.of(service).tick();
+            service.tick();
         } catch (RuntimeException expected) {
             // The cycle proceeds past context preparation into collaborators this test does not
             // wire. Reaching them is the point; what they do is another test's business.
@@ -145,7 +145,7 @@ class ContextFailureBackoffTest {
                 .thenReturn(Optional.of(CycleContextData.builder().cycleName("c1").build()));
 
         for (int i = 0; i < 3; i++) {
-            try { Run.of(service).tick(); } catch (RuntimeException ignored) { /* see above */ }
+            try { service.tick(); } catch (RuntimeException ignored) { /* see above */ }
         }
 
         verify(coordinator, times(3)).prepareRuntimeContext(any());

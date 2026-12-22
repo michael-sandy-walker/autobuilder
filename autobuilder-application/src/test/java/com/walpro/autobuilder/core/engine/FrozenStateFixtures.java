@@ -135,7 +135,7 @@ public final class FrozenStateFixtures {
                     Signal.of(BasicSignals.STAGNATION, 1.0, 0.0, "EvaluationAgent"));
             out.add(new FrozenState("canon: stagnating", stagnating, StubbedServices.defaults(), null));
             out.add(new FrozenState("canon: stagnating-diverging",
-                    express(stagnating, Signal.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, 0.10, "AutobuilderService")),
+                    express(stagnating, Signal.of(BasicSignals.DIVERGENCE_REQUEST, 1.0, 0.10, "RunCoordinator")),
                     StubbedServices.defaults(), null));
         }
 
@@ -146,10 +146,10 @@ public final class FrozenStateFixtures {
 
         // 6./7. Score plateau: first detection (merge boost) and sustained (replan escalation).
         out.add(new FrozenState("canon: plateau-first",
-                express(midRunBase(), Signal.of(BasicSignals.SCORE_PLATEAU, 1.0, 0.10, "AutobuilderService")),
+                express(midRunBase(), Signal.of(BasicSignals.SCORE_PLATEAU, 1.0, 0.10, "RunCoordinator")),
                 StubbedServices.defaults().withVariants(), null));
         out.add(new FrozenState("canon: plateau-sustained",
-                express(midRunBase(), Signal.of(BasicSignals.SCORE_PLATEAU, 3.0, 0.10, "AutobuilderService")),
+                express(midRunBase(), Signal.of(BasicSignals.SCORE_PLATEAU, 3.0, 0.10, "RunCoordinator")),
                 StubbedServices.defaults().withVariants(), null));
 
         // 8. Planner throttled (goal-backlog-cap site constants), weak REPLAN_REQUESTED below

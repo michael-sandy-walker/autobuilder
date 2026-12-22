@@ -21,7 +21,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 /**
- * T5-AF cycle scenarios for the give-up edge: the ladder AutobuilderService runs when a cycle
+ * T5-AF cycle scenarios for the give-up edge: the ladder RunCoordinator runs when a cycle
  * ends SUBGOAL_EXHAUSTED (banked-criteria promotion → verify-and-promote → T4-BP-4 residue →
  * T2-EI 1b retries → T2-EJ division → give-up → runaway brake). Field runs visit these edges
  * rarely (T2-EJ's division fired first in the field three weeks after shipping); these scenarios

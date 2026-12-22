@@ -63,7 +63,7 @@ class RootConvergenceTrackerTest {
         assertThat(DerivedFacts.goalExhausted(result)).isTrue();
         assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(result)).isTrue();
         // T5-BF follow-up: the tracker no longer emits system_paused itself — the reason on the
-        // context is what the single AutobuilderService emit home consumes.
+        // context is what the single RunCoordinator emit home consumes.
         assertThat(result.pausedReason()).isEqualTo("root-convergence-stall");
     }
 

@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.service;
 
-import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
+import com.walpro.autobuilder.testsupport.RunBuilder;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.run.goal.GoalEntity;
@@ -32,13 +32,13 @@ import com.walpro.autobuilder.testsupport.Settings;
  * the lock before the next tick, or is refused with nothing applied; a pause or a signal never waits, and is applied at
  * once or when the cycle ends.
  */
-class AutobuilderServiceCommandTest {
+class RunCommandTest {
 
     /** T4-MD step 8: the goal writes, mocked as the planner is. */
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands =
             org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalCommands.class);
 
-    private AutobuilderService service;
+    private RunCoordinator service;
     private ReentrantLock lock;
     private GoalFixture goals;
     private FileService files;
@@ -47,7 +47,7 @@ class AutobuilderServiceCommandTest {
     void setUp() {
         goals = mock(GoalFixture.class);
         files = mock(FileService.class);
-        service = AutobuilderServiceBuilder.service()
+        service = RunBuilder.run()
                 .with(GoalFixture.class, goals)
                 .with(com.walpro.autobuilder.goal.GoalCommands.class, goalCommands)
                 .with(FileService.class, files)
@@ -62,7 +62,7 @@ class AutobuilderServiceCommandTest {
         // again first and a waiting command never got in (2026-11-08).
         List<String> order = new CopyOnWriteArrayList<>();
         lock.lock();   // a cycle under way
-        Thread command = new Thread(() -> Run.of(service).exclusively(() -> order.add("command")));
+        Thread command = new Thread(() -> service.exclusively(() -> order.add("command")));
         command.start();
         while (!lock.hasQueuedThread(command)) Thread.onSpinWait();
 
@@ -91,9 +91,9 @@ class AutobuilderServiceCommandTest {
     @Test
     @DisplayName("a pause during a cycle answers at once and is applied when the cycle ends")
     void aPauseDuringACycleIsAppliedAtItsEnd() throws Exception {
-        ReflectionTestUtils.setField(Run.of(service), "context", CycleContextData.builder().cycleName("cycle-1").build());
+        ReflectionTestUtils.setField(service, "context", CycleContextData.builder().cycleName("cycle-1").build());
         CountDownLatch end = new CountDownLatch(1);
-        Thread cycle = new Thread(() -> Run.of(service).exclusively(() -> {   // holds the run lock like a cycle
+        Thread cycle = new Thread(() -> service.exclusively(() -> {   // holds the run lock like a cycle
             try {
                 end.await();
             } catch (InterruptedException e) {
@@ -104,21 +104,21 @@ class AutobuilderServiceCommandTest {
         cycle.start();
         while (!lock.isLocked()) Thread.onSpinWait();
 
-        assertThat(Run.of(service).pause("user-pause")).as("queued, not applied").isFalse();
-        assertThat(Run.of(service).getContext().orElseThrow().pausedReason()).isNull();
+        assertThat(service.pause("user-pause")).as("queued, not applied").isFalse();
+        assertThat(service.getContext().orElseThrow().pausedReason()).isNull();
 
         end.countDown();
         cycle.join(5_000);
-        assertThat(Run.of(service).getContext().orElseThrow().pausedReason()).isEqualTo("user-pause");
+        assertThat(service.getContext().orElseThrow().pausedReason()).isEqualTo("user-pause");
     }
 
     @Test
     @DisplayName("a pause with no cycle under way is applied at once")
     void aPauseBetweenCyclesIsAppliedAtOnce() {
-        ReflectionTestUtils.setField(Run.of(service), "context", CycleContextData.builder().cycleName("cycle-1").build());
+        ReflectionTestUtils.setField(service, "context", CycleContextData.builder().cycleName("cycle-1").build());
 
-        assertThat(Run.of(service).pause("user-pause")).isTrue();
-        assertThat(Run.of(service).getContext().orElseThrow().pausedReason()).isEqualTo("user-pause");
+        assertThat(service.pause("user-pause")).isTrue();
+        assertThat(service.getContext().orElseThrow().pausedReason()).isEqualTo("user-pause");
     }
 
     @Test

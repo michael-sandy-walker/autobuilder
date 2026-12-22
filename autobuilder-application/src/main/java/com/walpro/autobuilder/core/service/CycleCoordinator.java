@@ -42,7 +42,7 @@ import com.walpro.autobuilder.run.build.BuildOutcome;
  * what a rewind settled. Nothing here writes the run's state itself, so this class does not depend on the run
  * coordinator.
  *
- * <p>Holds the score plateau's last score (checkpointed with the run's brakes, under {@code AutobuilderService}'s
+ * <p>Holds the score plateau's last score (checkpointed with the run's brakes, under {@link RunCoordinator}'s
  * "runBrakes"), the T1-GC backoff after a cycle that could not prepare its context, and the once-only "scheduler
  * disabled" line.
  */

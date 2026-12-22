@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.home;
 
-import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
+import com.walpro.autobuilder.testsupport.RunBuilder;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ConfigurableApplicationContext;
 
@@ -23,7 +23,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.walpro.autobuilder.core.service.AutobuilderService;
+import com.walpro.autobuilder.core.service.RunCoordinator;
 import com.walpro.autobuilder.testsupport.Run;
 import com.walpro.autobuilder.testsupport.Settings;
 import com.walpro.autobuilder.core.service.ProjectLifecycle;
@@ -234,14 +234,14 @@ class ProjectLauncherTest {
     void aStoppedRunWithTheSchedulerOffEndsAndCanBeLeft() throws Exception {
         // T1-GO: the launcher's own probes, against a real service whose scheduler is off and whose loop
         // never cycled (a project whose goal is complete, started with no profile).
-        AutobuilderService service = schedulerOffService();
+        RunCoordinator service = schedulerOffService();
         ConfigurableApplicationContext ctx = contextServing(service);
         ProjectLauncher launcher = new ProjectLauncher(new String[0], (c, args) -> ctx);
         launcher.start(new ProjectChoice("data/a", "ADOPT_PROJECT", null)).get(5, TimeUnit.SECONDS);
 
         launcher.stopRequested();
-        Run.of(service).pause("user-pause"); // what POST /home/stop sends the run
-        Run.of(service).tick(); // the tick still fires with the scheduler off
+        service.pause("user-pause"); // what POST /home/stop sends the run
+        service.tick(); // the tick still fires with the scheduler off
 
         assertThat(launcher.describe()).containsEntry("state", "ENDED").containsEntry("endReason", "user-pause");
         launcher.returnHome();
@@ -251,13 +251,13 @@ class ProjectLauncherTest {
 
     @Test
     void aStopWithTheSchedulerOffWaitsForACycleUnderWay() throws Exception {
-        AutobuilderService service = schedulerOffService();
+        RunCoordinator service = schedulerOffService();
         ConfigurableApplicationContext ctx = contextServing(service);
         ProjectLauncher launcher = new ProjectLauncher(new String[0], (c, args) -> ctx);
         launcher.start(new ProjectChoice("data/a", "ADOPT_PROJECT", null)).get(5, TimeUnit.SECONDS);
         CountDownLatch inCycle = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        Thread cycle = new Thread(() -> Run.of(service).exclusively(() -> {
+        Thread cycle = new Thread(() -> service.exclusively(() -> {
             inCycle.countDown();
             awaitQuietly(release);
             return null;
@@ -267,7 +267,7 @@ class ProjectLauncherTest {
 
         launcher.stopRequested();
         // T4-ML: the pause answers at once and lands when the cycle ends.
-        assertThat(Run.of(service).pause("user-pause")).isFalse();
+        assertThat(service.pause("user-pause")).isFalse();
 
         assertThat(launcher.describe()).containsEntry("state", "RUNNING").containsKey("stopping");
         assertThatThrownBy(launcher::returnHome).hasMessageContaining("still running");
@@ -276,8 +276,8 @@ class ProjectLauncherTest {
         assertThat(launcher.state()).isEqualTo(ProjectLauncher.State.ENDED);
     }
 
-    private static AutobuilderService schedulerOffService() throws Exception {
-        AutobuilderService service = AutobuilderServiceBuilder.service()
+    private static RunCoordinator schedulerOffService() throws Exception {
+        RunCoordinator service = RunBuilder.run()
                 .with(com.walpro.autobuilder.core.lifecycle.SeedCoordinator.class, mock(com.walpro.autobuilder.core.lifecycle.SeedCoordinator.class))
                 .with(com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap.class, mock(com.walpro.autobuilder.core.bootstrap.BuildSystemBootstrap.class))
                 .with(com.walpro.autobuilder.platform.FileService.class, mock(com.walpro.autobuilder.platform.FileService.class))
@@ -297,12 +297,12 @@ class ProjectLauncherTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static ConfigurableApplicationContext contextServing(AutobuilderService service) {
+    private static ConfigurableApplicationContext contextServing(RunCoordinator service) {
         ConfigurableApplicationContext ctx = mock(ConfigurableApplicationContext.class);
         // T4-MC step 5b: why the loop stopped is the run coordinator's
         org.springframework.beans.factory.ObjectProvider<com.walpro.autobuilder.core.service.RunCoordinator> provider =
                 mock(org.springframework.beans.factory.ObjectProvider.class);
-        when(provider.getIfAvailable()).thenReturn(Run.of(service));
+        when(provider.getIfAvailable()).thenReturn(service);
         when(ctx.isActive()).thenReturn(true);
         when(ctx.getEnvironment()).thenReturn(new org.springframework.core.env.StandardEnvironment());
         when(ctx.getBeanProvider(com.walpro.autobuilder.core.service.RunCoordinator.class)).thenReturn(provider);

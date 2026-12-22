@@ -1,6 +1,6 @@
 package com.walpro.autobuilder.core.service;
 
-import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
+import com.walpro.autobuilder.testsupport.RunBuilder;
 import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
 import com.walpro.autobuilder.adapter.CandidateRecords;
 import com.walpro.autobuilder.adapter.MergeRecorder;
@@ -54,7 +54,7 @@ import com.walpro.autobuilder.testsupport.Run;
  * observe it would need most of the start path stubbed. The ordering is demonstrated instead on
  * the frozen tree of the filing run, which is what the ticket's DoD asks for.
  */
-class AutobuilderServiceInheritedTreeRepairTest {
+class RunInheritedTreeRepairTest {
 
     private static final String PLAIN_REPOSITORY = """
             package com.example.library.domain.repository;
@@ -103,8 +103,8 @@ class AutobuilderServiceInheritedTreeRepairTest {
             "src/main/java/com/example/library/domain/repository/BookRepository.java";
 
     /** The service with only the collaborators this path touches. */
-    private AutobuilderService serviceWith(FileService fileService, StagedLineageRepair repair) {
-        return AutobuilderServiceBuilder.service()
+    private RunCoordinator serviceWith(FileService fileService, StagedLineageRepair repair) {
+        return RunBuilder.run()
                 .with(FileService.class, fileService)
                 .with(StagedLineageRepair.class, repair)
                 .build();
@@ -193,7 +193,7 @@ class AutobuilderServiceInheritedTreeRepairTest {
         StagedLineageRepair repair = mock(StagedLineageRepair.class);
         doThrow(new java.io.IOException("tree unreadable")).when(repair).repair();
 
-        AutobuilderService service = serviceWith(mock(FileService.class), repair);
+        RunCoordinator service = serviceWith(mock(FileService.class), repair);
 
         assertThatCode(() -> Run.lifecycleOf(service).repairInheritedTree(StartMode.CONTINUE_LINEAGE))
                 .doesNotThrowAnyException();
@@ -203,7 +203,7 @@ class AutobuilderServiceInheritedTreeRepairTest {
     @Test
     @DisplayName("with no staged repair the pass is a no-op rather than a failure")
     void anAbsentCollaboratorIsTolerated() {
-        AutobuilderService service = serviceWith(mock(FileService.class), null);
+        RunCoordinator service = serviceWith(mock(FileService.class), null);
 
         assertThatCode(() -> Run.lifecycleOf(service).repairInheritedTree(StartMode.CONTINUE_LINEAGE))
                 .doesNotThrowAnyException();

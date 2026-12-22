@@ -68,7 +68,7 @@ public class DiagramGenerator {
             }
 
             // explicitly keep “role anchors” if present
-            if (matchesAnySimpleName(ci, "CycleExecutor", "AutobuilderService",
+            if (matchesAnySimpleName(ci, "CycleExecutor", "CycleCoordinator", "RunCoordinator",
                     "DefaultEvaluationAgent", "DefaultEvolutionAgent", "DefaultPlannerAgent", "DefaultMergeAgent",
                     "EvaluationCoordinator", "EvolutionCoordinator", "PlannerCoordinator", "MergeCoordinator",
                     "EvaluationInterpreter", "LLMClient", "LLMAgentProtocolInvoker")) {

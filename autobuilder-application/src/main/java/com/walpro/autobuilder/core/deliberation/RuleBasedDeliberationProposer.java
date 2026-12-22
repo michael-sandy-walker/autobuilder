@@ -193,7 +193,7 @@ public class RuleBasedDeliberationProposer implements DeliberationProposer {
         GoalProgressState gp = outcome != null ? outcome.goalProgress() : null;
 
         // Stagnation handling: prefer divergent evolution when DIVERGENCE_REQUEST is already set
-        // (injected by AutobuilderService on the previous STAGNATING cycle), otherwise replan.
+        // (injected by CycleCoordinator on the previous STAGNATING cycle), otherwise replan.
         if (gp == GoalProgressState.STAGNATING) {
             double divergence = strength(context, BasicSignals.DIVERGENCE_REQUEST);
             if (divergence >= 0.5) {

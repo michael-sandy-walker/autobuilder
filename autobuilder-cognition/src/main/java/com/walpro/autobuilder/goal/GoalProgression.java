@@ -527,7 +527,7 @@ public class GoalProgression {
         }
 
         // T1-EE Fix #2: a stale EVOLUTION_NOOP must not outlive the subgoal it was emitted for.
-        // Belt-and-braces with the subGoalId stamp check in AutobuilderService.
+        // Belt-and-braces with the subGoalId stamp check in CycleCoordinator.
         if (tree.cycleContext != null) {
             tree.cycleContext = tree.cycleContext.consumeRequest(BasicSignals.EVOLUTION_NOOP);
         }

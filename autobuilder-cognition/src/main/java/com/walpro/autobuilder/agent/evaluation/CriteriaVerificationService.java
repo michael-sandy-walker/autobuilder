@@ -39,7 +39,7 @@ import java.util.regex.Pattern;
  * accumulates pass/fail observations for subgoals that never merge.
  *
  * <p>Originally recording-only; since run 18 (2026-07-06) the #NoDiff route also GATES on the
- * result — a fresh unmet criterion refuses the promotion (see AutobuilderService), because a
+ * result — a fresh unmet criterion refuses the promotion (see CycleCoordinator), because a
  * recording that arrives after the promotion decision leaves a closed-but-unmet contradiction
  * the closure edge can only give up on.
  *

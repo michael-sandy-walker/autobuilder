@@ -53,7 +53,7 @@ public class CycleContextCoordinator {
             String detectedBasePackage = projectStructureSummarizer.detectBasePackage(outputPath);
 
             // T4-MC: reads only. The stale-pointer repair (T1-EL) runs before this, at the cycle
-            // boundary in AutobuilderService.
+            // boundary in CycleCoordinator.
 
             GoalView goal = goalTree.getRootGoal();
             GoalView subgoal = goalTree.getCurrentSubGoal();

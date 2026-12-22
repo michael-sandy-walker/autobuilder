@@ -41,8 +41,15 @@ to T4-ML. `AutobuilderService` is deleted; no facade replaces it.
 5. Split `runAutobuilderCycleLocked`: sequencing into `CycleCoordinator`, each stop decision into `StopPolicy`
    (with T4-MF), goal decisions into T4-MD's `ClosureEvaluator` (with T4-MD step 3). Order: 5a, step 4, 5b, 5c --
    see "Step 5 plan" below.
-6. `AttemptRunner`: built-in roles run as journaled attempts.
-7. Delete `AutobuilderService`.
+6. `AttemptRunner`: built-in roles run as journaled attempts. Put after T4-ME steps 1-2 (the user's choice,
+   2026-12-22): a journaled attempt needs a registered, promoted capability for the invocation (only the evolution
+   built-in has one), the kernel's `Start` fits only candidate writes, and T4-ME's inventory decides what an attempt is
+   (its design: the role classes stop being dispatch units; their typed calls are the capabilities). So step 6
+   journals each capability call (`BuiltInPlanner`, `BuiltInEvaluator`, ...) once T4-ME has registered them.
+7. Delete `AutobuilderService`. Done 2026-12-22 at `d269db19`, before step 6: `RunCoordinator` took the start
+   entries, the reset, the coverage review, the point between cycles and the "runBrakes" checkpoint (same key and
+   fields); a new `InputService` (T4-ML's) the input commands. Its field run and drivers found T1-IH (a point's
+   carried context unreadable since T4-MD step 1), fixed.
 
 ## Step 5 plan (2026-12-21)
 
@@ -317,3 +324,4 @@ reset on disk and opening and recovering the journal. `held`, `awaitingGoal` and
 - 2026-12-21: step 4 done at `e8567c7f` (`RecoveryCoordinator`); next 5b.
 - 2026-12-22: 5b done at `7902e6c6` (run state in `RunCoordinator`); the end report's owner decided; next 5c.
 - 2026-12-22: 5c done at `343ce60c` (`CycleCoordinator`, reporting back); step 5 complete; next step 6 (`AttemptRunner`).
+- 2026-12-22: step 6 put after T4-ME steps 1-2 (the user); step 7 done at `d269db19` (`AutobuilderService` deleted).

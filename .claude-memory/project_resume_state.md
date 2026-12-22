@@ -11,7 +11,14 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-22 (Opus 5.5, afternoon) -- T4-MC STEP 5c DONE (CycleCoordinator); STEP 5 COMPLETE -- START HERE
+## 2026-12-22 (Opus 5.5, late afternoon) -- T4-MC STEP 7 DONE (AutobuilderService deleted); T1-IH FIXED -- START HERE
+
+- **Branch `kernel-model`.** Code head `1b398688`. Suite 5,123 / 0 / 32 (Maven module totals). No run live; Neo4j up.
+- **Done:** step 7 -- `RunCoordinator` (start entries, reset, coverage review, "runBrakes"), new `InputService` (input commands); tests build the run with `testsupport.RunBuilder`. Field `2026-12-22_15-21-19` GOAL_FULFILLED 21 cycles, 23/23. T1-IH filed and fixed: a point's carried context was unreadable since T4-MD step 1 (rewinds refused for a week); restore and switch drivers pass after it.
+- **Step 6 deferred (the user's choice):** next is T4-ME steps 1-2 -- write the capability inventory (`docs/architecture/capability-inventory.md`) for the user's review, then register the built-ins; then T4-MC step 6 journals each capability call as an attempt.
+- **Trap met:** a `cat >` heredoc overwrote an existing test class of the same name (4 tests lost, seen only as a suite count 4 short) -- see `feedback_check_before_creating_a_file_by_shell.md`.
+
+## 2026-12-22 (Opus 5.5, afternoon) -- T4-MC STEP 5c DONE (CycleCoordinator); STEP 5 COMPLETE
 
 - **Branch `kernel-model`.** Code head `343ce60c`. Suite 5,119 / 0 / 32. No run live; Neo4j up.
 - **Done:** 5c -- `CycleCoordinator` runs the cycle and reports back; `RunCoordinator` guards, runs and applies (the user chose both shapes). Field `2026-12-22_14-49-38` GOAL_FULFILLED 8 cycles, 23/23.

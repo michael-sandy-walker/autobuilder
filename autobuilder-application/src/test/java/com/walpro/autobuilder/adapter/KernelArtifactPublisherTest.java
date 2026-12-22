@@ -251,7 +251,6 @@ class KernelArtifactPublisherTest {
                 .with(com.walpro.autobuilder.client.LlmCircuitBreaker.class, org.mockito.Mockito.mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class))
                 .with(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class, org.mockito.Mockito.mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class))
                 .with(com.walpro.autobuilder.goal.GoalConsolidationService.class, org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalConsolidationService.class))
-                .with(com.walpro.autobuilder.platform.RunIdentityService.class, org.mockito.Mockito.mock(com.walpro.autobuilder.platform.RunIdentityService.class))
                 .with(KernelArtifactPublisher.class, publisher(reopened))
                 .build();
 

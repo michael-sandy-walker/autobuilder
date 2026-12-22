@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.testsupport.Run;
 import com.walpro.autobuilder.testsupport.AutobuilderServiceBuilder;
 import com.walpro.autobuilder.core.blocker.BlockerSubgoalInjector;
 import com.walpro.autobuilder.run.CycleContextData;
@@ -66,15 +67,15 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("the third identical disagreement escalates, the first two do not")
     void escalatesOnTheThirdRepeatNotBefore() {
-        CycleContextData c1 = service.escalateNoDiffDisagreement(disagreeing(0), "sub-1", "criteria-unmet");
+        CycleContextData c1 = Run.cycleOf(service).escalateNoDiffDisagreement(disagreeing(0), "sub-1", "criteria-unmet");
         assertThat(c1.noDiffRefusalStreak()).isEqualTo(1);
         verify(injector, never()).injectNoDiffDisagreementRedirection(any(), anyInt(), any());
 
-        CycleContextData c2 = service.escalateNoDiffDisagreement(disagreeing(c1.noDiffRefusalStreak()), "sub-1", "criteria-unmet");
+        CycleContextData c2 = Run.cycleOf(service).escalateNoDiffDisagreement(disagreeing(c1.noDiffRefusalStreak()), "sub-1", "criteria-unmet");
         assertThat(c2.noDiffRefusalStreak()).isEqualTo(2);
         verify(injector, never()).injectNoDiffDisagreementRedirection(any(), anyInt(), any());
 
-        service.escalateNoDiffDisagreement(disagreeing(c2.noDiffRefusalStreak()), "sub-1", "verified-criteria-unmet");
+        Run.cycleOf(service).escalateNoDiffDisagreement(disagreeing(c2.noDiffRefusalStreak()), "sub-1", "verified-criteria-unmet");
 
         verify(injector, times(1)).injectNoDiffDisagreementRedirection(
                 eq(List.of("the second stated behaviour is observable")), eq(3), any());
@@ -83,7 +84,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("only the failing criteria are handed over, in the planner's words")
     void onlyUnmetCriteriaAreEscalated() {
-        service.escalateNoDiffDisagreement(disagreeing(2), "sub-1", "criteria-unmet");
+        Run.cycleOf(service).escalateNoDiffDisagreement(disagreeing(2), "sub-1", "criteria-unmet");
 
         verify(injector).injectNoDiffDisagreementRedirection(
                 eq(List.of("the second stated behaviour is observable")), eq(3), eq(List.of()));
@@ -92,7 +93,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("the streak restarts after an escalation, so it does not fire every cycle from then on")
     void theStreakRestartsAfterEscalating() {
-        CycleContextData after = service.escalateNoDiffDisagreement(disagreeing(2), "sub-1", "criteria-unmet");
+        CycleContextData after = Run.cycleOf(service).escalateNoDiffDisagreement(disagreeing(2), "sub-1", "criteria-unmet");
         assertThat(after.noDiffRefusalStreak()).isZero();
     }
 
@@ -107,7 +108,7 @@ class AutobuilderServiceNoDiffEscalationTest {
                 .build();
         CycleContextData ctx = disagreeing(2).withPreviousOutput(Map.of("A.java", "class A {}"));
 
-        service.escalateNoDiffDisagreement(ctx, "sub-1", "criteria-unmet");
+        Run.cycleOf(service).escalateNoDiffDisagreement(ctx, "sub-1", "criteria-unmet");
 
         verify(injector).injectNoDiffDisagreementRedirection(
                 any(), eq(3), eq(List.of("Thing differs from its peers")));
@@ -119,7 +120,7 @@ class AutobuilderServiceNoDiffEscalationTest {
         CycleContextData ctx = CycleContextData.builder()
                 .cycleName("cycle-1").currentSubGoalId("sub-1").noDiffRefusalStreak(2).build();
 
-        service.escalateNoDiffDisagreement(ctx, "sub-1", "criteria-unmet");
+        Run.cycleOf(service).escalateNoDiffDisagreement(ctx, "sub-1", "criteria-unmet");
 
         // The service does not second-guess the actuator: it hands over what it has, and the
         // injector refuses an item that would say nothing. One home for that judgement.
@@ -134,7 +135,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     @Test
     @DisplayName("a build-failure refusal is not this disagreement and is not counted")
     void aBuildFailureRefusalIsNotCounted() {
-        CycleContextData after = service.escalateNoDiffDisagreement(disagreeing(2), "sub-1", "build-failed");
+        CycleContextData after = Run.cycleOf(service).escalateNoDiffDisagreement(disagreeing(2), "sub-1", "build-failed");
 
         assertThat(after.noDiffRefusalStreak())
                 .as("the criteria streak must survive a cycle refused for a different reason")
@@ -159,7 +160,7 @@ class AutobuilderServiceNoDiffEscalationTest {
                 .noDiffRefusalStreak(2)
                 .build();
 
-        service.escalateNoDiffDisagreement(ctx, "sub-1", "criteria-unmet");
+        Run.cycleOf(service).escalateNoDiffDisagreement(ctx, "sub-1", "criteria-unmet");
 
         verify(injector).injectNoDiffDisagreementRedirection(
                 eq(List.of("the only stated behaviour is observable")), eq(3), any());
@@ -204,7 +205,7 @@ class AutobuilderServiceNoDiffEscalationTest {
         GoalFixture planner = mock(GoalFixture.class);
         AutobuilderService s = serviceWithPlanner(planner);
 
-        CycleContextData after = s.promoteOnNoDiffOrRefuse(noDiffWithUnmetCriterion(2));
+        CycleContextData after = Run.cycleOf(s).promoteOnNoDiffOrRefuse(noDiffWithUnmetCriterion(2));
 
         verify(injector).injectNoDiffDisagreementRedirection(
                 eq(List.of("the second stated behaviour is observable")), eq(3), any());
@@ -218,7 +219,7 @@ class AutobuilderServiceNoDiffEscalationTest {
     void theRefusalBranchCountsBeforeItEscalates() {
         AutobuilderService s = serviceWithPlanner(mock(GoalFixture.class));
 
-        CycleContextData after = s.promoteOnNoDiffOrRefuse(noDiffWithUnmetCriterion(0));
+        CycleContextData after = Run.cycleOf(s).promoteOnNoDiffOrRefuse(noDiffWithUnmetCriterion(0));
 
         assertThat(after.noDiffRefusalStreak()).isEqualTo(1);
         verify(injector, never()).injectNoDiffDisagreementRedirection(any(), anyInt(), any());
@@ -244,7 +245,7 @@ class AutobuilderServiceNoDiffEscalationTest {
                         com.walpro.autobuilder.run.BasicSignals.EVOLUTION_NOOP,
                         1.0, "evolution", 5));
 
-        CycleContextData after = s.promoteOnNoDiffOrRefuse(agreed);
+        CycleContextData after = Run.cycleOf(s).promoteOnNoDiffOrRefuse(agreed);
 
         verify(progression).transitionGoal(eq("sub-1"), eq(com.walpro.autobuilder.run.goal.GoalStatus.COMPLETED), anyString());
         verify(injector, never()).injectNoDiffDisagreementRedirection(any(), anyInt(), any());
@@ -258,7 +259,7 @@ class AutobuilderServiceNoDiffEscalationTest {
         CycleContextData plain = CycleContextData.builder()
                 .cycleName("cycle-1").currentSubGoalId("sub-1").noDiffRefusalStreak(2).build();
 
-        CycleContextData after = s.promoteOnNoDiffOrRefuse(plain);
+        CycleContextData after = Run.cycleOf(s).promoteOnNoDiffOrRefuse(plain);
 
         assertThat(after.noDiffRefusalStreak()).isEqualTo(2);
         verify(injector, never()).injectNoDiffDisagreementRedirection(any(), anyInt(), any());
@@ -267,16 +268,17 @@ class AutobuilderServiceNoDiffEscalationTest {
 
     // ---- T4-FL: an 'already implemented' nothing could check, on adopted code nothing has changed ----
 
-    private AutobuilderService abstaining(GoalFixture planner, java.util.Optional<
+    /** The cycle of a service whose verification abstains, on an adoption with these changes. */
+    private CycleCoordinator abstaining(GoalFixture planner, java.util.Optional<
             com.walpro.autobuilder.structure.AdoptionManifest.Changes> changes) {
         var verifier = mock(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class);
         when(verifier.verifyAndRecord(any(), anyString())).thenReturn(Map.of());
         var manifest = mock(com.walpro.autobuilder.structure.AdoptionManifest.class);
         when(manifest.changes()).thenReturn(changes);
-        return withPlanner(planner)
+        return Run.cycleOf(withPlanner(planner)
                 .with(com.walpro.autobuilder.agent.evaluation.CriteriaVerificationService.class, verifier)
                 .with(com.walpro.autobuilder.structure.AdoptionManifest.class, manifest)
-                .build();
+                .build());
     }
 
     private static CycleContextData noDiffNothingBanked(int streak) {
@@ -339,7 +341,7 @@ class AutobuilderServiceNoDiffEscalationTest {
         AutobuilderService s = withPlanner(mock(GoalFixture.class))
                 .with(com.walpro.autobuilder.core.stuck.StuckLayer.class, stuck).build();
 
-        s.promoteOnNoDiffOrRefuse(noDiffWithUnmetCriterion(0));
+        Run.cycleOf(s).promoteOnNoDiffOrRefuse(noDiffWithUnmetCriterion(0));
 
         verify(stuck).report(eq(com.walpro.autobuilder.run.StuckObservation.Source.REFUSED_ANSWER), anyString(),
                 eq(List.of("criteria-unmet")));
@@ -355,7 +357,7 @@ class AutobuilderServiceNoDiffEscalationTest {
                 .currentSubGoalDescription("[BUILD_FIX] Make the application packageable")
                 .answerRefused("a build-fix goal: only a change can complete it").build();
 
-        s.promoteOnNoDiffOrRefuse(refused);
+        Run.cycleOf(s).promoteOnNoDiffOrRefuse(refused);
 
         verify(stuck).report(eq(com.walpro.autobuilder.run.StuckObservation.Source.REFUSED_ANSWER),
                 eq("'already implemented' refused on: [BUILD_FIX] Make the application packageable"),
@@ -371,7 +373,7 @@ class AutobuilderServiceNoDiffEscalationTest {
                         List.of("src/test/java/x/B.java", "src/test/java/x/A.java")))
                 .build();
 
-        assertThat(AutobuilderService.refusedAnswerSignature(failing))
+        assertThat(CycleCoordinator.refusedAnswerSignature(failing))
                 .isEqualTo("'already implemented' refused while the build fails in src/test/java/x/A.java, src/test/java/x/B.java");
     }
 }

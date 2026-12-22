@@ -1,6 +1,8 @@
 package com.walpro.autobuilder.core.service;
 
 import com.walpro.autobuilder.core.checkpoint.CacheMode;
+import com.walpro.autobuilder.core.checkpoint.CheckpointService;
+import com.walpro.autobuilder.goal.purpose.PurposeService;
 import com.walpro.autobuilder.core.checkpoint.RewindService;
 import com.walpro.autobuilder.core.engine.StopPolicy;
 import com.walpro.autobuilder.core.persistence.RunEndReportService;
@@ -15,8 +17,6 @@ import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.platform.StateBucket;
 import com.walpro.autobuilder.platform.StateHolder;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -43,9 +43,10 @@ import java.util.function.Supplier;
  * pause was announced and its end report written, each once. The operator's requests edit it, and the run's readers
  * (status, the home screen, the goal explorer) read it from here.
  *
- * <p>The cycle itself is still {@link AutobuilderService}'s ({@code runCycle}): it takes the carried context, and what
- * it returns is carried to the next. It moves to {@code CycleCoordinator} with step 5c. The service is looked up when
- * the first cycle starts, because it takes the lock from this coordinator.
+ * <p>T4-MC step 5c: before a cycle, the guards that keep one from starting (a held or goal-less start, a pending
+ * import, T1-GO's immediate pause) and the restores that end it at once (an interrupted restore, a queued operator
+ * rewind); then {@link CycleCoordinator#run} with the carried context, and what it reports back is applied here: the
+ * next context, the pause that ended or began (its event, end report and point), what a rewind settled.
  */
 @Slf4j
 @Component
@@ -60,8 +61,10 @@ public class RunCoordinator {
     public static final String GOAL_FULFILLED_REASON = "goal-fulfilled";
 
     private final RunSettings settings;
-    private final Supplier<AutobuilderService> cycles;
+    private final CycleCoordinator cycles;
     private final ProjectLifecycle lifecycle;
+    private final PurposeService purposeService;
+    private final CheckpointService checkpointService;
     private final RecoveryCoordinator recovery;
     private final BehaviourLogger behaviourLogger;
 
@@ -119,21 +122,15 @@ public class RunCoordinator {
         }
     }
 
-    @Autowired
-    public RunCoordinator(RunSettings settings, ObjectProvider<AutobuilderService> cycles, ProjectLifecycle lifecycle,
-                          RecoveryCoordinator recovery, BehaviourLogger behaviourLogger,
-                          RunEndReportService runEndReportService, ProposeStep proposeStep) {
-        this(settings, (Supplier<AutobuilderService>) cycles::getObject, lifecycle, recovery, behaviourLogger,
-                runEndReportService, proposeStep);
-    }
-
-    /** With the cycle's owner given directly (tests build the two together). */
-    public RunCoordinator(RunSettings settings, Supplier<AutobuilderService> cycles, ProjectLifecycle lifecycle,
+    public RunCoordinator(RunSettings settings, CycleCoordinator cycles, ProjectLifecycle lifecycle,
+                          PurposeService purposeService, CheckpointService checkpointService,
                           RecoveryCoordinator recovery, BehaviourLogger behaviourLogger,
                           RunEndReportService runEndReportService, ProposeStep proposeStep) {
         this.settings = settings;
         this.cycles = cycles;
         this.lifecycle = lifecycle;
+        this.purposeService = purposeService;
+        this.checkpointService = checkpointService;
         this.recovery = recovery;
         this.behaviourLogger = behaviourLogger;
         this.runEndReportService = runEndReportService;
@@ -149,11 +146,10 @@ public class RunCoordinator {
      */
     @Scheduled(fixedDelayString = "${autobuilder.scheduler.inter-cycle-delay-ms:1000}")
     public void tick() {
-        AutobuilderService service = cycles.get();
-        if (service.backingOff()) return;
+        if (cycles.backingOff()) return;
         lock.lock();
         try {
-            service.runCycle(false);
+            runCycle(false);
         } finally {
             release();
         }
@@ -181,10 +177,84 @@ public class RunCoordinator {
     public boolean requestedCycle() {
         lockForCommand();
         try {
-            return cycles.get().runCycle(true);
+            return runCycle(true);
         } finally {
             release();
         }
+    }
+
+    /**
+     * One cycle under the lock the caller holds: the guards first, then the cycle, then what it reports back.
+     *
+     * @return whether a context was prepared and executed
+     */
+    private boolean runCycle(boolean requested) {
+        // T4-DP: the start was refused, so nothing on disk was confirmed. Cycling here would undo
+        // the point of the refusal, which is that the tree is left exactly as it was found.
+        // T4-CQ: adopted with no goal is the same restraint for a different reason — there is
+        // nothing to work towards, and the planner's fallback would invent goals that do not exist.
+        if (lifecycle.held() || lifecycle.awaitingGoal() || importPending()) return false;
+        // T4-KO: a restore through the journal that the JVM stopped in the middle of is finished first, from the same
+        // point, before anything else reads the half-restored state -- also under a pause, which a restore keeps.
+        var finished = recovery.finishInterruptedRestore(context);
+        if (finished.isPresent()) {
+            settle(finished.get());
+            return false;
+        }
+        // T1-GO: a stop taken at once because the scheduler is off. The tick still fires with the scheduler
+        // off (the cycle returns early) and would otherwise clear the halt on its way there.
+        // Every path that resumes a run clears the pause, so the guard reads both.
+        if (pausedWithoutScheduler != null && systemPaused) return false;
+        // T4-EL: a rewind the operator asked for while the previous cycle ran. Done here, at the
+        // boundary, under the lock this tick already holds -- and then the tick ends, so the next one
+        // starts from the restored state exactly as an immediate operator rewind would leave it.
+        QueuedRewind queued = takeQueuedRewind();
+        if (queued != null) {
+            var rewound = recovery.performQueuedOperatorRewind(context, queued);
+            if (rewound.isPresent()) {
+                settle(rewound.get());
+                return false;
+            }
+        }
+        CycleCoordinator.Outcome outcome;
+        try {
+            outcome = cycles.run(context, systemPaused, requested);
+        } catch (CycleCoordinator.AfterCycleFailure failure) {
+            apply(failure.outcome());
+            throw failure.failure();
+        }
+        apply(outcome);
+        return outcome.ran();
+    }
+
+    /**
+     * T4-EG: an import waits to be kept or cancelled, so the loop holds: it does not work on a project that may not stay
+     * as it is (user, 2026-11-04). Read from the ledger each tick, so a hold cannot outlive its import. Not a halt -- a
+     * halt settles on the furthest branch, and that rewind would take the pending import away with it.
+     */
+    private boolean importPending() {
+        return purposeService != null && !purposeService.pendingImports().isEmpty();
+    }
+
+    /**
+     * What a cycle reported back. Got past the switches before it: the pause episode is over. A pause raised during
+     * it: announced once. The run halts: paused, announced once, its end report written once, and a point with the
+     * context it stopped on. Ended at a rewind: the run's state as the rewind settled it.
+     */
+    private void apply(CycleCoordinator.Outcome outcome) {
+        CycleContextData next = outcome.context();
+        if (outcome.resumed()) running();
+        if (outcome.announced() != null) {
+            announcePauseOnce(next.cycleName(), outcome.announced().reason(), outcome.announced().streak());
+        }
+        if (outcome.halted() != null) {
+            systemPaused = true;
+            announcePauseOnce(next.cycleName(), outcome.halted().reason(), 0);
+            writeEndReportOnce(next, outcome.halted().reason());
+            checkpointService.writePoint(next, outcome.halted().why());
+        }
+        if (outcome.rewound() != null) settle(outcome.rewound());
+        context = next;
     }
 
     /** T5-Q: true while a cycle (or a command) holds the run lock; retention reads it before deleting files. */
@@ -469,25 +539,10 @@ public class RunCoordinator {
         return new OperatorRewindRequest(null, true);
     }
 
-    // ---- the run's state, written by the cycle and the commands (caller holds the lock) ---------------------
-
-    /** What a cycle left: the context the next one starts from. */
-    void carry(CycleContextData next) {
-        context = next;
-    }
-
-    /** T1-GO: the reason of a pause taken at once with the scheduler off, or null. */
-    String pausedWithoutScheduler() {
-        return pausedWithoutScheduler;
-    }
-
-    /** The run halted: the pause episode begins. */
-    void halted() {
-        systemPaused = true;
-    }
+    // ---- the run's state, written by the commands and what a cycle reports (caller holds the lock) ----------
 
     /** The cycle is running, so whatever pause there was is over: a new episode may announce and report again. */
-    void running() {
+    private void running() {
         systemPaused = false;
         pauseEventEmitted = false;
         endReportWrittenThisEpisode = false;
@@ -546,14 +601,14 @@ public class RunCoordinator {
      * was invisible to the stream); every pause path now funnels through here, and the guard makes it exactly one event
      * per pause episode regardless of how many producers and catch-alls see the same pause.
      */
-    void announcePauseOnce(String cycleId, String reason, int streak) {
+    private void announcePauseOnce(String cycleId, String reason, int streak) {
         if (pauseEventEmitted) return;
         pauseEventEmitted = true;
         behaviourLogger.systemPaused(cycleId, reason != null ? reason : "paused", streak);
     }
 
     /** T4-CD slice 2: one end report per pause episode, at the terminal the episode settled on; then the drafts (T4-FC). */
-    void writeEndReportOnce(CycleContextData finished, String terminalReason) {
+    private void writeEndReportOnce(CycleContextData finished, String terminalReason) {
         if (endReportWrittenThisEpisode) return;
         endReportWrittenThisEpisode = true;
         runEndReportService.write(finished, terminalReason != null ? terminalReason : "paused");

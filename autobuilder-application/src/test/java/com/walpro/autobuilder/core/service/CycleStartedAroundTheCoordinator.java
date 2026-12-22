@@ -6,13 +6,13 @@ package com.walpro.autobuilder.core.service;
  */
 public final class CycleStartedAroundTheCoordinator {
 
-    private final AutobuilderService service;
+    private final CycleCoordinator cycles;
 
-    CycleStartedAroundTheCoordinator(AutobuilderService service) {
-        this.service = service;
+    CycleStartedAroundTheCoordinator(CycleCoordinator cycles) {
+        this.cycles = cycles;
     }
 
     boolean cycleNow() {
-        return service.runCycle(true);
+        return cycles.run(null, false, true).ran();
     }
 }

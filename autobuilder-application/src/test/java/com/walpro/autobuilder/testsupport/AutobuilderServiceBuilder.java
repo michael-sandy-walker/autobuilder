@@ -5,6 +5,7 @@ import com.walpro.autobuilder.core.service.AutobuilderService;
 import com.walpro.autobuilder.core.service.RunCoordinator;
 import com.walpro.autobuilder.core.service.ProjectLifecycle;
 import com.walpro.autobuilder.core.service.RecoveryCoordinator;
+import com.walpro.autobuilder.core.service.CycleCoordinator;
 import com.walpro.autobuilder.core.service.RunSettings;
 
 import java.lang.reflect.Constructor;
@@ -47,9 +48,8 @@ public final class AutobuilderServiceBuilder {
         parameters.addAll(java.util.List.of(constructorOf(ProjectLifecycle.class).getParameterTypes()));
         parameters.addAll(java.util.List.of(constructorOf(StopPolicy.class).getParameterTypes()));
         parameters.addAll(java.util.List.of(constructorOf(RecoveryCoordinator.class).getParameterTypes()));
-        parameters.add(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class);
-        parameters.add(com.walpro.autobuilder.core.persistence.RunEndReportService.class);
-        parameters.add(com.walpro.autobuilder.core.propose.ProposeStep.class);
+        parameters.addAll(java.util.List.of(constructorOf(CycleCoordinator.class).getParameterTypes()));
+        parameters.addAll(java.util.List.of(constructorOf(RunCoordinator.class).getParameterTypes()));
         for (java.lang.reflect.Field field : test.getClass().getDeclaredFields()) {
             if (!parameters.contains(field.getType())
                     && field.getType() != com.walpro.autobuilder.goal.GoalFixture.class) continue;
@@ -81,7 +81,6 @@ public final class AutobuilderServiceBuilder {
             given.putIfAbsent(com.walpro.autobuilder.goal.WorkItemIntake.class, Tree.workItems(goals));
             given.putIfAbsent(com.walpro.autobuilder.goal.purpose.PurposeService.class, Purpose.of(goals));
         }
-        var built = new java.util.concurrent.atomic.AtomicReference<AutobuilderService>();
         given.putIfAbsent(RunSettings.class, Settings.defaults());
         // T4-MC step 3: a real project lifecycle from the same collaborators (a test names each once, for whichever of
         // the two takes it), unless the test gave one.
@@ -98,26 +97,21 @@ public final class AutobuilderServiceBuilder {
         if (!given.containsKey(RecoveryCoordinator.class)) {
             given.put(RecoveryCoordinator.class, construct(constructorOf(RecoveryCoordinator.class), unused));
         }
-        // T4-MC step 2: a real run coordinator over the service built here, from the same collaborators, unless the
-        // test gave one.
+        // T4-MC step 5c: a real cycle coordinator from the same collaborators, unless the test gave one.
+        if (!given.containsKey(CycleCoordinator.class)) {
+            given.put(CycleCoordinator.class, construct(constructorOf(CycleCoordinator.class), unused));
+        }
+        // T4-MC step 2: a real run coordinator over that cycle, from the same collaborators, unless the test gave one.
         if (!given.containsKey(RunCoordinator.class)) {
-            given.put(RunCoordinator.class, new RunCoordinator(
-                    (RunSettings) given.get(RunSettings.class),
-                    (java.util.function.Supplier<AutobuilderService>) built::get,
-                    (ProjectLifecycle) given.get(ProjectLifecycle.class),
-                    (RecoveryCoordinator) given.get(RecoveryCoordinator.class),
-                    take(com.walpro.autobuilder.platform.behaviour.BehaviourLogger.class, unused),
-                    take(com.walpro.autobuilder.core.persistence.RunEndReportService.class, unused),
-                    take(com.walpro.autobuilder.core.propose.ProposeStep.class, unused)));
+            given.put(RunCoordinator.class, construct(constructorOf(RunCoordinator.class), unused));
         }
         for (int i = 0; i < types.length; i++) {
             arguments[i] = given.containsKey(types[i]) ? given.get(types[i]) : standIn(types[i]);
             unused.remove(types[i]);
         }
-        if (!unused.isEmpty()) throw new IllegalArgumentException("not a constructor parameter of AutobuilderService, ProjectLifecycle, StopPolicy, RecoveryCoordinator or RunCoordinator: " + unused.keySet());
+        if (!unused.isEmpty()) throw new IllegalArgumentException("not a constructor parameter of AutobuilderService, ProjectLifecycle, StopPolicy, RecoveryCoordinator, CycleCoordinator or RunCoordinator: " + unused.keySet());
         try {
             AutobuilderService service = (AutobuilderService) constructor.newInstance(arguments);
-            built.set(service);
             return service;
         } catch (InstantiationException | IllegalAccessException | InvocationTargetException e) {
             throw new IllegalStateException(e);
@@ -134,20 +128,15 @@ public final class AutobuilderServiceBuilder {
         return org.mockito.Mockito.mock(type);
     }
 
-    /** The given collaborator of {@code type}, else a stand-in -- and one of the parameters the build used. */
-    @SuppressWarnings("unchecked")
-    private <T> T take(Class<T> type, Map<Class<?>, Object> unused) {
-        unused.remove(type);
-        if (!given.containsKey(type)) given.put(type, standIn(type));
-        return (T) given.get(type);
-    }
-
-    /** Builds {@code type} through its one public constructor from the given collaborators, else stand-ins. */
+    /**
+     * Builds {@code type} through its one public constructor from the given collaborators, else stand-ins -- one per
+     * type, shared by everything built after, as the application's beans are.
+     */
     private Object construct(Constructor<?> constructor, Map<Class<?>, Object> unused) {
         Class<?>[] types = constructor.getParameterTypes();
         Object[] arguments = new Object[types.length];
         for (int i = 0; i < types.length; i++) {
-            arguments[i] = given.containsKey(types[i]) ? given.get(types[i]) : standIn(types[i]);
+            arguments[i] = given.computeIfAbsent(types[i], AutobuilderServiceBuilder::standIn);
             unused.remove(types[i]);
         }
         try {

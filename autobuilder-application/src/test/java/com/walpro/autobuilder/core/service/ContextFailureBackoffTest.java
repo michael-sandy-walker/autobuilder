@@ -54,7 +54,7 @@ class ContextFailureBackoffTest {
                 .with(com.walpro.autobuilder.goal.GoalFixture.class, mock(com.walpro.autobuilder.goal.GoalFixture.class))
                 .build();
         now = new AtomicLong(1_000_000L);
-        service.setClock(now::get);
+        Run.cycleOf(service).setClock(now::get);
     }
 
     private void failContext() {
@@ -109,7 +109,7 @@ class ContextFailureBackoffTest {
             now.addAndGet(120_000);                          // always serve whatever was asked
         }
 
-        long notBefore = (long) ReflectionTestUtils.getField(service, "contextRetryNotBefore");
+        long notBefore = (long) ReflectionTestUtils.getField(Run.cycleOf(service), "contextRetryNotBefore");
         assertThat(notBefore - now.get())
                 .as("the wait must never exceed the 60s cap, however long the outage runs")
                 .isLessThanOrEqualTo(60_000L);
@@ -119,7 +119,7 @@ class ContextFailureBackoffTest {
     void aPreparedContextClearsTheBackoffSoRecoveryIsImmediate() {
         failContext();
         Run.of(service).tick();
-        assertThat((long) ReflectionTestUtils.getField(service, "contextRetryNotBefore")).isPositive();
+        assertThat((long) ReflectionTestUtils.getField(Run.cycleOf(service), "contextRetryNotBefore")).isPositive();
 
         // The dependency comes back. Nothing else should have to happen for the loop to resume.
         when(coordinator.prepareRuntimeContext(any()))
@@ -132,10 +132,10 @@ class ContextFailureBackoffTest {
             // wire. Reaching them is the point; what they do is another test's business.
         }
 
-        assertThat((long) ReflectionTestUtils.getField(service, "contextRetryNotBefore"))
+        assertThat((long) ReflectionTestUtils.getField(Run.cycleOf(service), "contextRetryNotBefore"))
                 .as("a success clears the backoff rather than leaving the loop throttled")
                 .isZero();
-        assertThat((int) ReflectionTestUtils.getField(service, "consecutiveContextFailures")).isZero();
+        assertThat((int) ReflectionTestUtils.getField(Run.cycleOf(service), "consecutiveContextFailures")).isZero();
     }
 
     @Test

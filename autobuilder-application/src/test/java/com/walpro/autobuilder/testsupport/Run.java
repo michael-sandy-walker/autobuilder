@@ -43,6 +43,11 @@ public final class Run {
         return (com.walpro.autobuilder.core.service.RecoveryCoordinator) field(AutobuilderService.class, service, "recovery");
     }
 
+    /** T4-MC step 5c: the cycle coordinator the builder wired under the run coordinator. */
+    public static com.walpro.autobuilder.core.service.CycleCoordinator cycleOf(AutobuilderService service) {
+        return (com.walpro.autobuilder.core.service.CycleCoordinator) field(AutobuilderService.class, service, "cycles");
+    }
+
     /** The run lock, for a test that plays a cycle holding it. */
     public static ReentrantLock lockOf(AutobuilderService service) {
         return (ReentrantLock) field(RunCoordinator.class, of(service), "lock");

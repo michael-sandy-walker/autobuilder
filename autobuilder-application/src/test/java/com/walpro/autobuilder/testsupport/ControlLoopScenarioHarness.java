@@ -121,7 +121,6 @@ public final class ControlLoopScenarioHarness {
                 .with(LlmCircuitBreaker.class, mock(LlmCircuitBreaker.class))
                 .with(RootConvergenceTracker.class, rootConvergenceTracker)
                 .with(GoalConsolidationService.class, mock(GoalConsolidationService.class))
-                .with(com.walpro.autobuilder.platform.RunIdentityService.class, mock(com.walpro.autobuilder.platform.RunIdentityService.class))
                 .with(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class, mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class))
                 .with(com.walpro.autobuilder.adapter.ProjectKernel.class, mock(com.walpro.autobuilder.adapter.ProjectKernel.class))
                 .with(CriteriaVerificationService.class, verifier)

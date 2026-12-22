@@ -1023,7 +1023,7 @@ class AutobuilderServiceTest {
 
         CycleContextData stored = getStoredContext();
         assertThat(DerivedFacts.systemPaused(stored)).isTrue();
-        assertThat(stored.goalExhaustedReason()).isEqualTo(AutobuilderService.UNANSWERABLE_HALT);
+        assertThat(stored.goalExhaustedReason()).isEqualTo(com.walpro.autobuilder.core.engine.StopPolicy.UNANSWERABLE_HALT);
     }
 
     // --- T4-EU: a closure refusal came back with no question left ---

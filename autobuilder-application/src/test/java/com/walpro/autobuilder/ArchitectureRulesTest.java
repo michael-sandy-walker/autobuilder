@@ -232,8 +232,7 @@ class ArchitectureRulesTest {
 
     /**
      * T4-MC step 2: one owner starts cycles. The cycle runs only through {@code RunCoordinator} (the scheduler's tick
-     * and a requested cycle), under the run lock; nothing else calls the cycle's run method. Step 5 moves that method to
-     * {@code CycleCoordinator}; the rule moves with it.
+     * and a requested cycle), under the run lock; nothing else calls {@code CycleCoordinator.run} (step 5c).
      */
     @Test
     void onlyTheRunCoordinatorStartsACycle() {
@@ -245,15 +244,15 @@ class ArchitectureRulesTest {
         var fixture = new ClassFileImporter().importClasses(
                 com.walpro.autobuilder.core.service.CycleStartedAroundTheCoordinator.class);
         assertThat(violations(List.of(cycleStarterRule()), fixture)).singleElement().asString()
-                .contains("CycleStartedAroundTheCoordinator").contains("runCycle");
+                .contains("CycleStartedAroundTheCoordinator").contains("CycleCoordinator.run");
     }
 
     static ArchRule cycleStarterRule() {
         return noClasses().that().doNotHaveFullyQualifiedName(ROOT + ".core.service.RunCoordinator")
                 .should().callMethodWhere(com.tngtech.archunit.base.DescribedPredicate.describe(
                         "the cycle's run method",
-                        call -> call.getTargetOwner().getName().equals(ROOT + ".core.service.AutobuilderService")
-                                && call.getName().equals("runCycle")))
+                        call -> call.getTargetOwner().getName().equals(ROOT + ".core.service.CycleCoordinator")
+                                && call.getName().equals("run")))
                 .as("only the run coordinator starts a cycle");
     }
 

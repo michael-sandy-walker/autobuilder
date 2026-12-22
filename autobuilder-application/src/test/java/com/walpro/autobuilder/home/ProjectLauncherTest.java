@@ -291,7 +291,6 @@ class ProjectLauncherTest {
                 .with(com.walpro.autobuilder.client.LlmCircuitBreaker.class, mock(com.walpro.autobuilder.client.LlmCircuitBreaker.class))
                 .with(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class, mock(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class))
                 .with(com.walpro.autobuilder.goal.GoalConsolidationService.class, mock(com.walpro.autobuilder.goal.GoalConsolidationService.class))
-                .with(com.walpro.autobuilder.platform.RunIdentityService.class, mock(com.walpro.autobuilder.platform.RunIdentityService.class))
                 .build();
         Settings.replace(service, v -> v.schedulerEnabled = false);
         return service;

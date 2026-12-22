@@ -68,14 +68,15 @@ public final class Settings {
     /** Changes the settings of a service already built -- for a test that changes one between two steps. */
     public static void replace(AutobuilderService service, Consumer<Values> change) {
         try {
-            java.lang.reflect.Field field = AutobuilderService.class.getDeclaredField("settings");
+            RunCoordinator run = Run.of(service);
+            java.lang.reflect.Field field = RunCoordinator.class.getDeclaredField("settings");
             field.setAccessible(true);
-            Values v = Values.from((RunSettings) field.get(service));
+            Values v = Values.from((RunSettings) field.get(run));
             change.accept(v);
             RunSettings replaced = v.settings();
-            field.set(service, replaced);
-            // the parts the builder wired over the service read the same settings
-            set(RunCoordinator.class, Run.of(service), replaced);
+            // every part the builder wired reads the same settings
+            set(RunCoordinator.class, run, replaced);
+            set(com.walpro.autobuilder.core.service.CycleCoordinator.class, Run.cycleOf(service), replaced);
             set(com.walpro.autobuilder.core.engine.StopPolicy.class, Run.stopPolicyOf(service), replaced);
             set(com.walpro.autobuilder.core.service.RecoveryCoordinator.class, Run.recoveryOf(service), replaced);
         } catch (ReflectiveOperationException e) {

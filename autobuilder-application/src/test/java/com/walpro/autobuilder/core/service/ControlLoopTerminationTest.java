@@ -66,7 +66,6 @@ class ControlLoopTerminationTest {
                 .with(LlmCircuitBreaker.class, llmCircuitBreaker)
                 .with(com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker.class, rootConvergenceTracker)
                 .with(com.walpro.autobuilder.goal.GoalConsolidationService.class, goalConsolidationService)
-                .with(com.walpro.autobuilder.platform.RunIdentityService.class, org.mockito.Mockito.mock(com.walpro.autobuilder.platform.RunIdentityService.class))
                 .with(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class, org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class))
                 .with(com.walpro.autobuilder.adapter.ProjectKernel.class, org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.ProjectKernel.class)))
                 .build();

@@ -81,7 +81,7 @@ class AutobuilderServiceQueuedRewindTest {
         Run.of(service).requestOperatorRewind("cycle-12", CacheMode.FAITHFUL);
         theCycleEnds();
 
-        ReflectionTestUtils.invokeMethod(service, "runCycle", false);
+        ReflectionTestUtils.invokeMethod(Run.of(service), "runCycle", false);
 
         verify(rewinds).rewindTo("cycle-12", CacheMode.FAITHFUL, "operator", "cycle-30");
         verify(tracker).resyncAfterRewind();
@@ -97,7 +97,7 @@ class AutobuilderServiceQueuedRewindTest {
         Run.of(service).requestOperatorRewind("cycle-20", CacheMode.FRESH);
         theCycleEnds();
 
-        ReflectionTestUtils.invokeMethod(service, "runCycle", false);
+        ReflectionTestUtils.invokeMethod(Run.of(service), "runCycle", false);
 
         assertThat(Run.of(service).takeQueuedRewind()).as("one rewind performed, none left waiting").isNull();
         verify(rewinds).rewindTo("cycle-20", CacheMode.FRESH, "operator", "cycle-30");
@@ -129,7 +129,7 @@ class AutobuilderServiceQueuedRewindTest {
         Run.of(service).requestOperatorRewind("cycle-12", CacheMode.FAITHFUL);
         theCycleEnds();
 
-        ReflectionTestUtils.invokeMethod(service, "runCycle", false);
+        ReflectionTestUtils.invokeMethod(Run.of(service), "runCycle", false);
 
         assertThat(Run.of(service).getContext().orElseThrow().cycleResultState()).isEqualTo(CycleResultState.GOAL_FULFILLED);
         verify(tracker, never()).resyncAfterRewind();

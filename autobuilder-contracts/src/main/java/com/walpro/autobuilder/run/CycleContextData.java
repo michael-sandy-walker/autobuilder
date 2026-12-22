@@ -24,6 +24,8 @@ import com.walpro.autobuilder.run.goal.GoalProgressApplicationResult;
 import com.walpro.autobuilder.run.evolution.PlannerOutcome;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.run.goal.GoalView;
+import com.walpro.autobuilder.run.goal.GoalEntity;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.walpro.autobuilder.run.goal.AbandonedGoalCluster;
 import com.walpro.autobuilder.run.analysis.HeuristicFinding;
 import com.walpro.autobuilder.model.GoalProgressState;
@@ -58,9 +60,11 @@ public record CycleContextData(
         String currentSubGoalDescription,
         String currentGoalId,
         String currentSubGoalId,
-        List<? extends GoalView> remainingGoals,
-        List<? extends GoalView> completedGoals,
-        List<? extends GoalView> abandonedGoals,
+        // A checkpoint stores this context as JSON and a rewind or a Continue reads it back: each goal is read as the
+        // GoalEntity its fields describe, since the GoalView interface cannot be constructed.
+        @JsonDeserialize(contentAs = GoalEntity.class) List<? extends GoalView> remainingGoals,
+        @JsonDeserialize(contentAs = GoalEntity.class) List<? extends GoalView> completedGoals,
+        @JsonDeserialize(contentAs = GoalEntity.class) List<? extends GoalView> abandonedGoals,
         List<String> skippedGoals,
         Integer goalDepth,
         String bestMatchSubGoalId,

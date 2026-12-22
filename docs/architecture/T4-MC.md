@@ -144,6 +144,32 @@ Sub-steps, each its own commit with the suite; one field run after all of step 5
     coverage review stay on the service and edit the run's state through `resumeAfterInput`, `reset`,
     `clearHaltsForInjectedWork`.
 
+- 5c done at `343ce60c`: `CycleCoordinator` (`core.service`, new) runs the cycle -- parts B to F of the table above,
+  with the #NoDiff promotion, the score plateau and the T1-GC backoff -- and calls `CycleExecutor`, which is unchanged.
+  - Decided by the user (2026-12-22): a new class beside `CycleExecutor`, not a merge into it (the design's "today's
+    `CycleExecutor`, extended" is amended; a merge would have made one class of about 1,800 lines). `CycleCoordinator`
+    is about 1,030 lines.
+  - Decided by the user (2026-12-22): the cycle reports back. `CycleCoordinator.run(carried, paused, requested)` returns
+    an `Outcome` (next context, whether a cycle ran, whether the pause ended, the first pause raised, the halt the
+    previous result came to, what a rewind settled); `RunCoordinator.apply` marks the pause, announces it once, writes
+    the end report once and the halt's point. `CycleCoordinator` does not depend on `RunCoordinator`, and
+    `RunCoordinator` depends on it directly (the lazy service lookup and the `Supplier` constructor are gone).
+    Consequences: the `system_paused` event at a halt now follows the preserve; at a halt that settles on the best
+    explored path (`settleAtHalt`), the pause is applied after that restore, so the halt runs once on the adopted path
+    instead of a second time on the next tick (the restore used to un-pause the loop).
+  - Part A (the guards: a held or goal-less start, a pending import, an interrupted restore, T1-GO's pause, a queued
+    rewind) is `RunCoordinator.runCycle`'s, as the table says.
+  - Work after the executor that throws: `AfterCycleFailure` carries the executed context back, so the next cycle goes
+    on from it (the behaviour before 5b).
+  - The acceptance rule `onlyTheRunCoordinatorStartsACycle` names `CycleCoordinator.run`.
+  - The "runBrakes" point stays the service's (it captures the stop counters, the preserve count, the pause episode
+    and now `CycleCoordinator.lastEvaluatedScore`); step 7 gives it a holder.
+  - Unplaced jobs settled here: the T1-GC backoff is `CycleCoordinator`'s (`backingOff`, read by `RunCoordinator.tick`
+    before the lock). Not moved by step 5, still open: the livelock detector and the guards after a step, the signal
+    ticking and the interpretation, all still in `CycleExecutor`.
+  - Test seams: `testsupport.Run.cycleOf`; the builder builds every coordinator by its constructor from the same
+    collaborators, one stand-in per type shared by all.
+
 After 5c, `AutobuilderService` keeps the input and conflict commands, the coverage review and bootstrap/reset
 (T4-ML's); steps 6 and 7 remain. Field runs on firestarter meet T1-IF and T2-FX (2026-12-21_14-21-49 ended on the
 deadline over them); read each step's runs against them.
@@ -266,7 +292,8 @@ reset on disk and opening and recovering the journal. `held`, `awaitingGoal` and
 - Five jobs of today's cycle that no T4-M design places yet (found 2026-12-21 while drawing the before/after
   diagrams, by searching the design docs for each); to settle during steps 2-5:
   - The T1-GC backoff after a cycle that could not prepare its context (`AutobuilderService`): `RunCoordinator`'s,
-    since it decides whether a cycle starts at all, or a stop decision for `StopPolicy`.
+    since it decides whether a cycle starts at all, or a stop decision for `StopPolicy`. Placed 2026-12-22 with 5c:
+    `CycleCoordinator`'s, read by `RunCoordinator.tick`.
   - The livelock detector (T1-ET, its per-subgoal streak) and the guards after a step -- `SubgoalScopeGuard`,
     `EmptyDiffDetector`, scope thrash (`CycleExecutor`): sequencing or strategy.
   - Ticking and decaying the signals (`CycleExecutor.tickSignalsTracked`, `SignalLifetimeTracker`) once the roles no
@@ -289,3 +316,4 @@ reset on disk and opening and recovering the journal. `held`, `awaitingGoal` and
 - 2026-12-21: 5a done (`StopPolicy`, four slices); progress and decisions in the step-5 plan.
 - 2026-12-21: step 4 done at `e8567c7f` (`RecoveryCoordinator`); next 5b.
 - 2026-12-22: 5b done at `7902e6c6` (run state in `RunCoordinator`); the end report's owner decided; next 5c.
+- 2026-12-22: 5c done at `343ce60c` (`CycleCoordinator`, reporting back); step 5 complete; next step 6 (`AttemptRunner`).

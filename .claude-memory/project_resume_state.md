@@ -11,7 +11,13 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-22 (Opus 5.5) -- T4-MC STEP 5b DONE (run state in RunCoordinator) -- START HERE
+## 2026-12-22 (Opus 5.5, afternoon) -- T4-MC STEP 5c DONE (CycleCoordinator); STEP 5 COMPLETE -- START HERE
+
+- **Branch `kernel-model`.** Code head `343ce60c`. Suite 5,119 / 0 / 32. No run live; Neo4j up.
+- **Done:** 5c -- `CycleCoordinator` runs the cycle and reports back; `RunCoordinator` guards, runs and applies (the user chose both shapes). Field `2026-12-22_14-49-38` GOAL_FULFILLED 8 cycles, 23/23.
+- **Next:** step 6, `AttemptRunner` (built-in roles as journaled attempts), then step 7 (delete `AutobuilderService`; give "runBrakes" a holder). Still open from the five unplaced jobs: livelock detector and post-step guards, signal ticking, interpretation (all in `CycleExecutor`).
+
+## 2026-12-22 (Opus 5.5) -- T4-MC STEP 5b DONE (run state in RunCoordinator)
 
 - **Branch `kernel-model`.** Code head `7902e6c6`. Suite 5,119 / 0 / 32. No run live; Neo4j up.
 - **Done:** 5b -- carried context, pause episode, operator requests and readers in `RunCoordinator`; it writes the pause event and end report (the user chose). Field `2026-12-22_12-30-21` GOAL_FULFILLED 11 cycles, 23/23. Step 4's field run `2026-12-22_11-27-42` GOAL_FULFILLED (first launch lost to a machine crash).

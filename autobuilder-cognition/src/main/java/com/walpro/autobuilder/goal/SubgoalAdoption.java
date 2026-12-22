@@ -44,7 +44,6 @@ public class SubgoalAdoption {
     private final GoalTree goals;
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands;
     private final GoalSimilarityService similarity;
-    private final GoalKindClassifier kindClassifier;
 
     @Setter
     @Autowired(required = false)

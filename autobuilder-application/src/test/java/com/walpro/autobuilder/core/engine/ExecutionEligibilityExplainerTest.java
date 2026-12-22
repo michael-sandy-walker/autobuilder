@@ -17,7 +17,6 @@ import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalKindClassifier;
 import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.graph.core.OrchestrationSnapshot.ActionRecord;
 import com.walpro.autobuilder.model.GoalProgressState;
@@ -32,7 +31,6 @@ class ExecutionEligibilityExplainerTest {
 
     @Mock FileVariantCollector fileVariantCollector;
     @Mock GoalFixture goalPlannerService;
-    @Mock GoalKindClassifier kindClassifier;
 
     ExecutionEligibilityExplainer explainer;
 
@@ -40,8 +38,7 @@ class ExecutionEligibilityExplainerTest {
     void setup() {
         explainer = new ExecutionEligibilityExplainer(
                 fileVariantCollector,
-                com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService),
-                kindClassifier
+                com.walpro.autobuilder.testsupport.Tree.of(goalPlannerService)
         );
     }
 

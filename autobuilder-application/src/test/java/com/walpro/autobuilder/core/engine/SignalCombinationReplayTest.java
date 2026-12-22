@@ -3,7 +3,6 @@ package com.walpro.autobuilder.core.engine;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
 import com.walpro.autobuilder.core.engine.FrozenCycleObserver.StubbedServices;
 import com.walpro.autobuilder.core.engine.SignalTrajectoryReplay.Trajectory;
-import com.walpro.autobuilder.goal.GoalKindClassifier;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import org.junit.jupiter.api.Test;
 

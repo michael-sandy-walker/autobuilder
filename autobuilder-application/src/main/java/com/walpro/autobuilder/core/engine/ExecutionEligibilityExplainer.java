@@ -8,7 +8,6 @@ import com.walpro.autobuilder.core.build.BuildBlockGate;
 import com.walpro.autobuilder.run.DeliberationMode;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.run.goal.GoalView;
-import com.walpro.autobuilder.goal.GoalKindClassifier;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -32,7 +31,6 @@ public class ExecutionEligibilityExplainer {
     private final FileVariantCollector fileVariantCollector;
 
     private final com.walpro.autobuilder.goal.GoalTree goalTree;
-    private final GoalKindClassifier kindClassifier;
 
     /** T1-DT: optional — only present when {@code autobuilder.build.enabled=true}. */
     @Setter

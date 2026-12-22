@@ -81,6 +81,6 @@ of a run's wall clock.
 
 ## 6. Writes only (history recorded, not consulted)
 
-`DefaultSubgoalScopeGuard`, `DeliberationService`, `EvaluationAgent`, `GoalKindClassifier`, `InterpretationService`,
+`DefaultSubgoalScopeGuard`, `DeliberationService`, `EvaluationAgent`, `InterpretationService`,
 `MergeAgent`, `MergeProcessor`, `RootConvergenceTracker`, `SeedCoordinator` -- through the per-agent registrars and
 facades.

@@ -174,7 +174,6 @@ Smaller model roles, each a single question with a structured answer:
 - **criteria grounding** (`CriteriaGroundingService`) -- whether each acceptance criterion is one the specification
   states (`SPEC`) or one the loop added (`AUTHORED`), stamped per criterion (`CriteriaBinding`); authored criteria
   are advisory and cannot block closure;
-- **goal kind** (`GoalKindClassifier`) -- what kind of work a goal is;
 - **goal equivalence** (`GoalAdoptionService`) -- whether two goal descriptions name the same work, the one notion
   of "duplicate" every consumer uses;
 - **build-error classification** (`BuildErrorClassifierAgent`) -- a build failure's category and the missing

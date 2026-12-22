@@ -15,7 +15,6 @@ import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.run.SignalReadout;
 import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalKindClassifier;
 import com.walpro.autobuilder.run.goal.GoalType;
 import com.walpro.autobuilder.model.GoalProgressState;
 
@@ -107,7 +106,7 @@ public final class FrozenStateFixtures {
         {
             GoalEntity root = new GoalEntity("root-1", "root goal", "planner", GoalType.GOAL, null);
             StubbedServices world = new StubbedServices(root, root, false, false, false, false,
-                    GoalKind.EXECUTABLE, false, Set.of());
+                    false, Set.of());
             CycleContextData ctx = express(CycleContextData.builder().build()
                     .withCurrentGoalId("root-1")
                     .withCurrentSubGoalId("root-1")

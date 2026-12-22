@@ -657,7 +657,7 @@ class ProjectKernelTest {
         when(graph.findAllDescriptions(org.mockito.ArgumentMatchers.anyInt())).thenAnswer(call ->
                 planner.getAllGoals().stream().map(GoalView::getDescription).toList());
         var adoption = new com.walpro.autobuilder.goal.SubgoalAdoption(com.walpro.autobuilder.testsupport.Tree.of(planner), com.walpro.autobuilder.testsupport.Commands.of(planner),
-                new com.walpro.autobuilder.goal.GoalSimilarityService(graph), mock(com.walpro.autobuilder.goal.GoalKindClassifier.class));
+                new com.walpro.autobuilder.goal.GoalSimilarityService(graph));
         var criteria = Map.of(
                 "Record every debit entry in the ledger", List.of("A debit is stored"),
                 "Record every credit entry in the ledger", List.of("A credit is stored"),

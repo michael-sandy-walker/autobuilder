@@ -13,7 +13,6 @@ import com.walpro.autobuilder.run.Signal;
 import com.walpro.autobuilder.run.SignalType;
 import com.walpro.autobuilder.core.service.merge.FileVariantCollector;
 import com.walpro.autobuilder.run.goal.GoalEntity;
-import com.walpro.autobuilder.goal.GoalKindClassifier;
 import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.platform.behaviour.BehaviourEvent;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
@@ -62,7 +61,6 @@ public final class FrozenCycleObserver {
             boolean variantsTrackAcceptance,
             boolean hasAcceptanceCriteria,
             boolean allCriteriaBanked,
-            GoalKind classifiedKind,
             boolean buildBlockActive,
             Set<String> buildEligibleRoles
     ) {
@@ -74,12 +72,12 @@ public final class FrozenCycleObserver {
                     com.walpro.autobuilder.run.goal.GoalType.GOAL, null);
             root.getMetadata().put(com.walpro.autobuilder.goal.GoalWorkingState.PLANNED_ONCE, true);
             return new StubbedServices(sub, root, false, false, false, false,
-                    GoalKind.EXECUTABLE, false, Set.of());
+                    false, Set.of());
         }
 
         public StubbedServices withVariants() {
             return new StubbedServices(currentSubGoal, rootGoal, true, variantsTrackAcceptance,
-                    hasAcceptanceCriteria, allCriteriaBanked, classifiedKind, buildBlockActive, buildEligibleRoles);
+                    hasAcceptanceCriteria, allCriteriaBanked, buildBlockActive, buildEligibleRoles);
         }
 
         /**
@@ -91,19 +89,19 @@ public final class FrozenCycleObserver {
          */
         public StubbedServices withVariantsFollowingAcceptance() {
             return new StubbedServices(currentSubGoal, rootGoal, hasAnyVariant, true,
-                    hasAcceptanceCriteria, allCriteriaBanked, classifiedKind, buildBlockActive, buildEligibleRoles);
+                    hasAcceptanceCriteria, allCriteriaBanked, buildBlockActive, buildEligibleRoles);
         }
 
         public StubbedServices withBuildBlock(Set<String> eligibleRoles) {
             return new StubbedServices(currentSubGoal, rootGoal, hasAnyVariant, variantsTrackAcceptance,
-                    hasAcceptanceCriteria, allCriteriaBanked, classifiedKind, true, eligibleRoles);
+                    hasAcceptanceCriteria, allCriteriaBanked, true, eligibleRoles);
         }
 
         public StubbedServices withKind(GoalKind kind) {
             GoalEntity sub = currentSubGoal;
             if (sub != null) sub.setKind(kind);
             return new StubbedServices(sub, rootGoal, hasAnyVariant, variantsTrackAcceptance,
-                    hasAcceptanceCriteria, allCriteriaBanked, kind, buildBlockActive, buildEligibleRoles);
+                    hasAcceptanceCriteria, allCriteriaBanked, buildBlockActive, buildEligibleRoles);
         }
     }
 
@@ -413,12 +411,9 @@ public final class FrozenCycleObserver {
                     && ctx.mutationState() == com.walpro.autobuilder.model.MutationAcceptanceState.ACCEPTED;
         });
 
-        GoalKindClassifier classifier = mock(GoalKindClassifier.class, withSettings().lenient());
-        lenient().when(classifier.classify(any(GoalEntity.class))).thenReturn(world.classifiedKind());
-        lenient().when(classifier.classify(anyString())).thenReturn(world.classifiedKind());
 
         ExecutionEligibilityExplainer explainer =
-                new ExecutionEligibilityExplainer(variants, com.walpro.autobuilder.testsupport.Tree.of(goals), classifier);
+                new ExecutionEligibilityExplainer(variants, com.walpro.autobuilder.testsupport.Tree.of(goals));
 
         BuildBlockGate gate = mock(BuildBlockGate.class, withSettings().lenient());
         lenient().when(gate.isActive(any())).thenReturn(world.buildBlockActive());

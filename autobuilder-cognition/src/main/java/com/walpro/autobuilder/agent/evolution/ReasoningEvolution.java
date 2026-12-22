@@ -9,15 +9,16 @@ import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityType;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion;
+import com.walpro.autobuilder.kernel.domain.capability.VerificationProcedure;
 import com.walpro.autobuilder.settings.CapabilityExecutionProperties;
+import com.walpro.autobuilder.util.ClassDigest;
 import com.walpro.autobuilder.util.HashingUtils;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -38,7 +39,6 @@ public class ReasoningEvolution implements CandidateCapability {
 
     private final BuiltInEvolution builtIn;
     private final String effort;
-    private volatile CapabilityVersion version;
 
     public ReasoningEvolution(BuiltInEvolution builtIn, CapabilityExecutionProperties config) {
         this.builtIn = builtIn;
@@ -50,7 +50,7 @@ public class ReasoningEvolution implements CandidateCapability {
         return new CapabilityDescriptor(new CapabilityReference(ID, version()),
                 "Autobuilder's evolution model, reasoning at effort " + effort,
                 Set.of(new CapabilityType("autobuilder", "evolution", 1)), Set.of(), Set.of(CONTRACT),
-                Set.of(CandidateWrite.ARTIFACT_WRITE));
+                Set.of(CandidateWrite.ARTIFACT_WRITE), Optional.of(VerificationProcedure.TASK_REPLAY));
     }
 
     @Override
@@ -68,17 +68,7 @@ public class ReasoningEvolution implements CandidateCapability {
      * version, which needs its own certificate and promotion.
      */
     private CapabilityVersion version() {
-        if (version == null) {
-            var resource = "/" + ReasoningEvolution.class.getName().replace('.', '/') + ".class";
-            try (var bytes = ReasoningEvolution.class.getResourceAsStream(resource)) {
-                if (bytes == null) throw new IllegalStateException("Cannot read " + resource);
-                var own = HashingUtils.hashBytesSha256(bytes.readAllBytes());
-                version = new CapabilityVersion(HashingUtils.hashBytesSha256((own + "|" + builtIn.version().value()
-                        + "|" + effort).getBytes(StandardCharsets.UTF_8)).substring(0, 16));
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
-        return version;
+        var made = ClassDigest.of(ReasoningEvolution.class) + "|" + builtIn.version().value() + "|" + effort;
+        return new CapabilityVersion(HashingUtils.hashBytesSha256(made.getBytes(StandardCharsets.UTF_8)).substring(0, 16));
     }
 }

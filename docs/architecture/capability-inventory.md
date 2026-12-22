@@ -1,8 +1,9 @@
 # Capability inventory (T4-ME step 1)
 
-Written 2026-12-22 at `592536cf`, for the user's review before any code ([T4-ME](T4-ME.md), decision D2). It classifies
+Written 2026-12-22 at `592536cf`; reviewed the same day, every recommendation accepted by the user ([T4-ME](T4-ME.md),
+decision D2). It classifies
 every agent and specialised operation as one of five things: capability, strategy, coordinator, host service, or
-infrastructure. The open questions are at the end; each has a recommendation.
+infrastructure. The questions asked and their recommendations are at the end.
 
 **How it was made.** Every place in `src/main` that asks a model was listed (the callers of `ModelPort.ask`,
 `LLMAgentProtocolInvoker` and `LogInvestigator.investigate`), with its callers. The four role classes, `CycleExecutor`,
@@ -134,7 +135,7 @@ and belongs beside the kernel policies.
 1. **The merger was never asked**, in the 34 runs or in the 39 before them (back to 2026-11-03). `MergeProcessor`
    adopts a file with one version as it is, and every file had one. It stays a capability, but no field run tests it.
 2. **`GoalKindClassifier` has no caller.** `SubgoalAdoption` and `ExecutionEligibilityExplainer` hold it as a field and
-   never use it. Its last recorded call was on 2026-12-07, before the analysis role was removed. It can be deleted.
+   never use it. Its last recorded call was on 2026-12-07, before the analysis role was removed. Deleted (`40547a97`).
 3. **The coverage review is operator-only.** Its one caller is `WorkItemIntake.triggerManualCoverageReview`; its class
    comment still says it runs before a goal is declared exhausted.
 4. **Goal equivalence is asked in two places**, `GoalAdoptionService` and `InputComparison.sameGoal`, with two prompts.
@@ -155,7 +156,7 @@ and belongs beside the kernel policies.
   to 20 more events a cycle. The latest run's journal (21 cycles) holds about 330 events in 572 KB, so it would about
   double. Verification attempts would come on top.
 
-## Questions for the user
+## Questions for the user (2026-12-22: all answered as recommended)
 
 1. **Is the rule above the right one?** Everything else follows from it. Recommended: yes.
 2. **Is a capability asked by another capability an attempt of its own?** Evolution asks investigation while it works.

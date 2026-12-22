@@ -332,7 +332,8 @@ class CapabilityCertifierTest {
                     new com.walpro.autobuilder.kernel.domain.capability.CapabilityId(namespace, name),
                     new com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion("1")), "Installed writer",
                     Set.of(AgentCapability.role("evolution")), Set.of(),
-                    Set.of(CONTRACT), Set.of(com.walpro.autobuilder.kernel.domain.capability.CandidateWrite.ARTIFACT_WRITE));
+                    Set.of(CONTRACT), Set.of(com.walpro.autobuilder.kernel.domain.capability.CandidateWrite.ARTIFACT_WRITE),
+                    java.util.Optional.of(com.walpro.autobuilder.kernel.domain.capability.VerificationProcedure.TASK_REPLAY));
         }
 
         public com.walpro.autobuilder.kernel.domain.capability.CapabilityResult<Answer> execute(

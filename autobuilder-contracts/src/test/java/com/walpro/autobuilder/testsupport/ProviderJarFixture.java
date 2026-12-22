@@ -53,7 +53,8 @@ public final class ProviderJarFixture {
                     public CapabilityDescriptor descriptor() {
                         return new CapabilityDescriptor(new CapabilityReference(new CapabilityId(new QualifiedName("%s", "%s")),
                                 new CapabilityVersion("%s")), "%s from a jar", Set.of(new CapabilityType("autobuilder", "evolution", 1)),
-                                Set.of(), Set.of(CONTRACT), Set.of(CandidateWrite.ARTIFACT_WRITE));
+                                Set.of(), Set.of(CONTRACT), Set.of(CandidateWrite.ARTIFACT_WRITE),
+                                Optional.of(VerificationProcedure.TASK_REPLAY));
                     }
                     public CapabilityResult<Answer> execute(Request input, ExecutionContext context) {
                         return new CapabilityResult.Success<>(new Changes(List.of(new Write("%s", "%s")), List.of(),

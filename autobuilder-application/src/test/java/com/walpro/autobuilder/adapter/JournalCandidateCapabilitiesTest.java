@@ -280,6 +280,7 @@ class JournalCandidateCapabilitiesTest {
         var runtime = new JournalCandidateCapabilities(kernel, observations, new CapabilityExecutionProperties() {{
             setWritablePaths(Map.of("test:ledger-writer@1", List.of("Ledger.txt")));
         }}, List.of(provider, builtIn), builtIn, ProviderJars.none());
+        new BuiltInCapabilities(kernel, List.of(builtIn)).install();
         var script = new EvolutionScript();
         var agent = new EvolutionAgent(script.briefing, builtIn, script.registrar, script.graph,
                 new MutationApplier(files, mock(MutationSnapshotService.class)), mock(FingerprintService.class),
@@ -345,6 +346,7 @@ class JournalCandidateCapabilitiesTest {
         var builtIn = new BuiltInEvolution(client, invoker, consolidation, new PromptTokenBudget());
         var runtime = new JournalCandidateCapabilities(kernel, observations, new CapabilityExecutionProperties(),
                 List.of(builtIn), builtIn, ProviderJars.none());
+        new BuiltInCapabilities(kernel, List.of(builtIn)).install();
         var script = new EvolutionScript();
         var agent = new EvolutionAgent(script.briefing, builtIn, script.registrar, script.graph,
                 new MutationApplier(files, mock(MutationSnapshotService.class)), mock(FingerprintService.class),
@@ -625,6 +627,7 @@ class JournalCandidateCapabilitiesTest {
         config.setWholeProject(List.of("test:anywhere"));
         var runtime = new JournalCandidateCapabilities(kernel, observations, config, List.of(anywhere, builtIn), builtIn,
                 ProviderJars.none());
+        new BuiltInCapabilities(kernel, List.of(builtIn)).install();
         var script = new EvolutionScript();
         var agent = new EvolutionAgent(script.briefing, builtIn, script.registrar, script.graph,
                 new MutationApplier(files, mock(MutationSnapshotService.class)), mock(FingerprintService.class),
@@ -691,7 +694,7 @@ class JournalCandidateCapabilitiesTest {
         public CapabilityDescriptor descriptor() {
             return new CapabilityDescriptor(new CapabilityReference(new CapabilityId("test", "anywhere"), new CapabilityVersion("1")),
                     "Writes anywhere", Set.of(AgentCapability.role("evolution")), Set.of(), Set.of(CONTRACT),
-                    Set.of(CandidateWrite.ARTIFACT_WRITE));
+                    Set.of(CandidateWrite.ARTIFACT_WRITE), Optional.of(VerificationProcedure.TASK_REPLAY));
         }
 
         @Override
@@ -771,7 +774,7 @@ class JournalCandidateCapabilitiesTest {
         public CapabilityDescriptor descriptor() {
             return new CapabilityDescriptor(new CapabilityReference(new CapabilityId("test", "ledger-writer"), new CapabilityVersion("1")),
                     "Ledger writer", Set.of(AgentCapability.role("evolution")), Set.of(), Set.of(contract),
-                    Set.of(CandidateWrite.ARTIFACT_WRITE));
+                    Set.of(CandidateWrite.ARTIFACT_WRITE), Optional.of(VerificationProcedure.TASK_REPLAY));
         }
 
         @Override

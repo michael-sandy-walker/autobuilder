@@ -16,10 +16,12 @@ import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityType;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion;
+import com.walpro.autobuilder.kernel.domain.capability.VerificationProcedure;
 import com.walpro.autobuilder.client.PromptTokenBudget;
 import com.walpro.autobuilder.protocol.evolution.EditHunks;
 import com.walpro.autobuilder.protocol.evolution.EvolutionProtocolContract;
 import com.walpro.autobuilder.protocol.evolution.EvolutionResponseParser;
+import com.walpro.autobuilder.util.ClassDigest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +30,7 @@ import org.springframework.stereotype.Component;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -66,13 +69,11 @@ public class BuiltInEvolution implements CandidateCapability {
     /** The built-in's name in the journal; each build of it is a version of its own. */
     public static final CapabilityId ID = new CapabilityId("autobuilder", "evolution");
 
-    private volatile CapabilityVersion version;
-
     @Override
     public CapabilityDescriptor descriptor() {
         return new CapabilityDescriptor(new CapabilityReference(ID, version()), "Autobuilder's evolution model",
                 Set.of(new CapabilityType("autobuilder", "evolution", 1)), Set.of(), Set.of(CONTRACT),
-                Set.of(CandidateWrite.ARTIFACT_WRITE));
+                Set.of(CandidateWrite.ARTIFACT_WRITE), Optional.of(VerificationProcedure.CONTRACT_TEST));
     }
 
     /**
@@ -187,17 +188,7 @@ public class BuiltInEvolution implements CandidateCapability {
 
     /** The first 16 hex digits of this class's bytes: a new build of the built-in is a new version of it. */
     CapabilityVersion version() {
-        if (version == null) {
-            var resource = "/" + BuiltInEvolution.class.getName().replace('.', '/') + ".class";
-            try (var bytes = BuiltInEvolution.class.getResourceAsStream(resource)) {
-                if (bytes == null) throw new IllegalStateException("Cannot read " + resource);
-                version = new CapabilityVersion(com.walpro.autobuilder.util.HashingUtils.hashBytesSha256(bytes.readAllBytes())
-                        .substring(0, 16));
-            } catch (java.io.IOException e) {
-                throw new java.io.UncheckedIOException(e);
-            }
-        }
-        return version;
+        return new CapabilityVersion(ClassDigest.shortOf(BuiltInEvolution.class));
     }
 
     private static CapabilityResult<Answer> success(Answer answer) {

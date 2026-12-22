@@ -62,13 +62,13 @@ class CapabilityLifecycleCommandsTest {
     private final ContractReference contract = new ContractReference(ContractId.random(), new ContractVersion("1"));
     private final CapabilityDescriptor descriptor = new CapabilityDescriptor(reference, "Write entries",
             Set.of(new CapabilityType("test", "write", 1)), Set.of(), Set.of(new CapabilityContract(contract, contract)),
-            Set.of(CandidateWrite.ARTIFACT_WRITE));
+            Set.of(CandidateWrite.ARTIFACT_WRITE), Optional.of(VerificationProcedure.TASK_REPLAY));
     /** T4-MO: a second version of the same capability. */
     private final CapabilityReference second = new CapabilityReference(
             new CapabilityId("test", "writer"), new CapabilityVersion("2"));
     private final CapabilityDescriptor secondDescriptor = new CapabilityDescriptor(second, "Write entries, again",
             Set.of(new CapabilityType("test", "write", 1)), Set.of(), Set.of(new CapabilityContract(contract, contract)),
-            Set.of(CandidateWrite.ARTIFACT_WRITE));
+            Set.of(CandidateWrite.ARTIFACT_WRITE), Optional.of(VerificationProcedure.TASK_REPLAY));
 
     @Test
     void promotionRequiresIndependentChecksAndReplaysExpirationAndRevocation() {
@@ -99,6 +99,20 @@ class CapabilityLifecycleCommandsTest {
                 .isInstanceOf(SubmissionResult.Committed.class);
         assertThat(kernel().snapshot().capabilities().get(reference).status()).isEqualTo(CapabilityStatus.REVOKED);
         assertThat(certify(replayed, certifier, digest)).isInstanceOf(SubmissionResult.Denied.class);
+    }
+
+    @Test
+    void aCapabilityThatDoesNotSayHowItIsVerifiedCannotBeCertified() {
+        var kernel = kernel();
+        var silent = new CapabilityDescriptor(reference, descriptor.description(), descriptor.provides(),
+                descriptor.requires(), descriptor.contracts(), descriptor.permissions());
+        submit(kernel, developer, metadata -> new Register(metadata, silent, implementation, digest));
+
+        assertThat(certify(kernel, certifier, digest, reference, silent, implementation))
+                .isInstanceOfSatisfying(SubmissionResult.Denied.class, denied ->
+                        assertThat(denied.toString()).contains("does not declare how it is verified"));
+        assertThat(CapabilityDescriptorDigest.of(silent)).as("naming a procedure is part of what is certified")
+                .isNotEqualTo(CapabilityDescriptorDigest.of(descriptor));
     }
 
     @Test

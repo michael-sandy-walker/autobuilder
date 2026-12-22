@@ -15,6 +15,8 @@ import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityType;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityVersion;
+import com.walpro.autobuilder.kernel.domain.capability.VerificationProcedure;
+import com.walpro.autobuilder.util.ClassDigest;
 import com.walpro.autobuilder.protocol.interpretation.InterpretationProtocolContract;
 import com.walpro.autobuilder.protocol.interpretation.InterpretationResponseParser;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -42,8 +45,9 @@ public class BuiltInInterpreter implements InterpretationCapability {
     @Override
     public CapabilityDescriptor descriptor() {
         return new CapabilityDescriptor(new CapabilityReference(new CapabilityId("autobuilder", "interpretation"),
-                new CapabilityVersion("1")), "Autobuilder's interpretation model",
-                Set.of(new CapabilityType("autobuilder", "interpretation", 1)), Set.of(), Set.of(CONTRACT), Set.of());
+                new CapabilityVersion(ClassDigest.shortOf(BuiltInInterpreter.class))), "Autobuilder's interpretation model",
+                Set.of(new CapabilityType("autobuilder", "interpretation", 1)), Set.of(), Set.of(CONTRACT), Set.of(),
+                Optional.of(VerificationProcedure.CONTRACT_TEST));
     }
 
     @Override

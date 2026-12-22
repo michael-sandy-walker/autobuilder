@@ -113,17 +113,17 @@ class ArchivedJournalReplayTest {
         var file = copy("fenced-publication", work);
         var original = new FileEventJournal(file).readAfter(0, Integer.MAX_VALUE);
         editNth(file, "\"sequence\"\\s*:\\s*5\\s*,\\s*\"schemaVersion\"\\s*:\\s*1\\b", 1,
-                "\"sequence\":5,\"schemaVersion\":3");
+                "\"sequence\":5,\"schemaVersion\":4");
         byte[] before = Files.readAllBytes(file);
         var journal = new FileEventJournal(file);
 
         assertThatThrownBy(() -> journal.readAfter(0, Integer.MAX_VALUE))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Unsupported event schema version 3 for AuthorityGranted at sequence 5");
+                .hasMessageContaining("Unsupported event schema version 4 for AuthorityGranted at sequence 5");
         var next = original.getLast();
         assertThatThrownBy(() -> journal.appendAtomically(next.commandId(), next.sequence(), List.of(next)))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Unsupported event schema version 3");
+                .hasMessageContaining("Unsupported event schema version 4");
         assertThat(Files.readAllBytes(file)).isEqualTo(before);
     }
 
@@ -133,17 +133,17 @@ class ArchivedJournalReplayTest {
         var journal = new FileEventJournal(file);
         var last = journal.readAfter(0, Integer.MAX_VALUE).getLast();
         byte[] before = Files.readAllBytes(file);
-        var future = withSchema(last, last.sequence() + 1, 3);
-        var replayedCommandInFuture = withSchema(last, last.sequence(), 3);
+        var future = withSchema(last, last.sequence() + 1, 4);
+        var replayedCommandInFuture = withSchema(last, last.sequence(), 4);
 
         assertThatThrownBy(() -> journal.appendAtomically(future.commandId(), last.sequence(), List.of(future)))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Unsupported event schema version 3");
+                .hasMessageContaining("Unsupported event schema version 4");
         assertThatThrownBy(() -> journal.appendAtomically(last.commandId(), last.sequence() - 1,
                 List.of(replayedCommandInFuture)))
                 .as("a duplicate of a committed command is still refused when its schema is unsupported")
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Unsupported event schema version 3");
+                .hasMessageContaining("Unsupported event schema version 4");
         assertThat(Files.readAllBytes(file)).isEqualTo(before);
     }
 
@@ -159,11 +159,11 @@ class ArchivedJournalReplayTest {
     @Test
     void replayRefusesAFutureEventSchemaHandedToItDirectly(@TempDir Path work) throws IOException {
         var first = new FileEventJournal(copy("fenced-publication", work)).readAfter(0, 1).getFirst();
-        var future = withSchema(first, first.sequence(), 3);
+        var future = withSchema(first, first.sequence(), 4);
 
         assertThatThrownBy(() -> new KernelEventReducer().apply(KernelSnapshot.empty(), future))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Unsupported event schema version 3 for ProjectBootstrapped at sequence 1");
+                .hasMessageContaining("Unsupported event schema version 4 for ProjectBootstrapped at sequence 1");
     }
 
     private static EventEnvelope withSchema(EventEnvelope event, long sequence, int schemaVersion) {

@@ -10,7 +10,10 @@ import java.util.HexFormat;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** Hashes all descriptor fields with stable ordering for the set-valued fields. */
+/**
+ * Hashes all descriptor fields with stable ordering for the set-valued fields. The verification procedure counts only
+ * when one is named, so the digests journals already hold stay valid.
+ */
 public final class CapabilityDescriptorDigest {
     private CapabilityDescriptorDigest() {}
 
@@ -21,7 +24,8 @@ public final class CapabilityDescriptorDigest {
                 sorted(descriptor.requires().stream().map(CapabilityDescriptorDigest::type)),
                 sorted(descriptor.contracts().stream().map(value -> fields(contract(value.input()), contract(value.output())))),
                 sorted(descriptor.permissions().stream().map(value -> fields(value.permission().namespace(),
-                        value.permission().operation(), value.resourceType()))));
+                        value.permission().operation(), value.resourceType()))))
+                + descriptor.verification().map(procedure -> fields(procedure.name())).orElse("");
         try {
             var bytes = MessageDigest.getInstance("SHA-256").digest(encoded.getBytes(StandardCharsets.UTF_8));
             return new ContentDigest("sha256", HexFormat.of().formatHex(bytes));

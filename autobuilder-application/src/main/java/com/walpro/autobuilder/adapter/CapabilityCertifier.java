@@ -13,6 +13,7 @@ import com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptorDiges
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityReference;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityStatus;
+import com.walpro.autobuilder.kernel.domain.capability.VerificationProcedure;
 import com.walpro.autobuilder.kernel.domain.evidence.Evidence;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceId;
 import com.walpro.autobuilder.kernel.domain.evidence.EvidenceSubject;
@@ -198,6 +199,10 @@ public class CapabilityCertifier {
         if (!implementation.digest().equals(registered.get().implementationDigest())
                 || !CapabilityDescriptorDigest.of(descriptor).equals(registered.get().descriptorDigest())) {
             return refused(name, digest, List.of(), "the installed provider is not the one registered", implementation);
+        }
+        if (!descriptor.verification().equals(Optional.of(VerificationProcedure.TASK_REPLAY))) {
+            return refused(name, digest, List.of(), "the provider does not declare a task replay as its verification",
+                    implementation);
         }
         if (!descriptor.provides().contains(AgentCapability.role("evolution"))
                 || !descriptor.contracts().contains(CandidateCapability.CONTRACT) || !descriptor.requires().isEmpty()

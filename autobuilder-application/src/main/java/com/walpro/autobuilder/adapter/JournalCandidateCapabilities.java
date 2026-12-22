@@ -2,6 +2,7 @@ package com.walpro.autobuilder.adapter;
 
 import com.walpro.autobuilder.agent.evolution.BuiltInEvolution;
 import com.walpro.autobuilder.capability.api.CandidateCapability;
+import com.walpro.autobuilder.capability.api.Capability;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.ResourceBudget;
 import com.walpro.autobuilder.settings.CapabilityExecutionProperties;
@@ -44,6 +45,7 @@ import com.walpro.autobuilder.persistence.FileContentStore;
 import com.walpro.autobuilder.persistence.FileEventJournal;
 import com.walpro.autobuilder.persistence.KernelPersistenceJson;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
+import com.walpro.autobuilder.util.ClassDigest;
 import com.walpro.autobuilder.util.HashingUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -71,7 +73,7 @@ public final class JournalCandidateCapabilities {
 
     /**
      * @param providers the candidate providers in the application; {@code builtIn} among them is Autobuilder's own,
-     *                  which the host installs itself and asks last, the others need registration, certification and
+     *                  which {@link BuiltInCapabilities} installs and the host asks last, the others need registration, certification and
      *                  promotion by the configured actors
      * @param jars      T4-MO: providers proposed as jars, governed like the others
      */
@@ -422,14 +424,14 @@ public final class JournalCandidateCapabilities {
             var id = new ArtifactId(scopedId(project.projectId(), "capability-implementation", key(provider.descriptor().reference())));
             return new Implementation(new ArtifactReference(id, new ArtifactVersion(digest.value())), digest);
         }
-        var type = provider.getClass();
-        var classResource = "/" + type.getName().replace('.', '/') + ".class";
-        try (var bytes = type.getResourceAsStream(classResource)) {
-            if (bytes == null) throw new IOException("Cannot read implementation " + classResource);
-            var digest = new ContentDigest("sha256", HashingUtils.hashBytesSha256(bytes.readAllBytes()));
-            var id = new ArtifactId(scopedId(project.projectId(), "capability-implementation", key(provider.descriptor().reference())));
-            return new Implementation(new ArtifactReference(id, new ArtifactVersion(digest.value())), digest);
-        }
+        return implementationOf(project.projectId(), provider);
+    }
+
+    /** The implementation of a capability the application carries: the bytes of its class. */
+    static Implementation implementationOf(UUID projectId, Capability<?, ?> capability) {
+        var digest = new ContentDigest("sha256", ClassDigest.of(capability.getClass()));
+        var id = new ArtifactId(scopedId(projectId, "capability-implementation", key(capability.descriptor().reference())));
+        return new Implementation(new ArtifactReference(id, new ArtifactVersion(digest.value())), digest);
     }
 
     /** A provider's answer, and the journal proposal its changes became, when they became one. */
@@ -444,7 +446,6 @@ public final class JournalCandidateCapabilities {
         if (input.cycleName() == null || input.lastAttemptId() == null) return Optional.empty();
         var legacyGoal = input.currentSubGoalId() == null ? input.currentGoalId() : input.currentSubGoalId();
         if (legacyGoal == null || project.journal().readAfter(0, 1).isEmpty()) return Optional.empty();
-        if (builtIn != null) installBuiltIn();
         var before = project.view();
         var goal = new GoalId(scopedId(before.projectId(), "goal", legacyGoal));
         if (!before.state().isGoalActive(goal)) return Optional.empty();
@@ -518,49 +519,6 @@ public final class JournalCandidateCapabilities {
                 if (interrupted) Thread.currentThread().interrupt();
             }
         }
-    }
-
-    /**
-     * The host's own built-in, recorded as installed for this build: registered, certified by the host for as long as
-     * this build runs and promoted, its executor an actor of its own. An earlier build's version is revoked; a version
-     * someone revoked stays revoked.
-     */
-    private void installBuiltIn() throws IOException {
-        var journal = project.journal();
-        journal.withWriteLock(() -> {
-            var snapshot = project.view().state();
-            var descriptor = builtIn.descriptor();
-            var reference = descriptor.reference();
-            var effects = new ArrayList<DomainEvent>();
-            for (var registered : snapshot.capabilities().values()) {
-                var other = registered.descriptor().reference();
-                if (other.id().equals(reference.id()) && !other.equals(reference)
-                        && registered.status() != CapabilityStatus.REVOKED && registered.status() != CapabilityStatus.RETIRED) {
-                    effects.add(new com.walpro.autobuilder.kernel.event.capability.CapabilityRevoked(other, Set.of(),
-                            "Replaced by build " + reference.version().value()));
-                }
-            }
-            if (!snapshot.capabilities().containsKey(reference)) {
-                var host = journal.readAfter(0, 1).getFirst().actor();
-                var installed = implementation(builtIn);
-                var executor = new ActorId(scopedId(project.projectId(), "actor", "built-in:" + key(reference)));
-                var descriptorDigest = CapabilityDescriptorDigest.of(descriptor);
-                var at = Instant.now();
-                var certification = new CapabilityCertification(scopedId(project.projectId(), "certification", key(reference)),
-                        reference, installed.digest(), descriptorDigest, Set.of(), Set.of(), host, at, Instant.MAX);
-                effects.add(new ActorRegistered(new Actor(executor, descriptor.description(), ActorType.CAPABILITY, Set.of(), true)));
-                effects.add(new com.walpro.autobuilder.kernel.event.capability.CapabilityRegistered(new RegisteredCapability(
-                        descriptor, installed.artifact(), installed.digest(), descriptorDigest, host, executor,
-                        CapabilityStatus.REGISTERED, Optional.empty())));
-                effects.add(new com.walpro.autobuilder.kernel.event.capability.CapabilityCertified(certification));
-                effects.add(new com.walpro.autobuilder.kernel.event.capability.CapabilityPromoted(new CapabilityPromotion(
-                        reference, certification.certificationId(), host, Set.of(),
-                        "Autobuilder's own evolution, installed with this build", at)));
-            }
-            appendBootstrapEvents(journal, snapshot.revision(), scopedId(project.projectId(), "command",
-                    "install-built-in:" + key(reference) + ":" + snapshot.revision()), effects);
-            return null;
-        });
     }
 
     /**
@@ -653,7 +611,7 @@ public final class JournalCandidateCapabilities {
         appendBootstrapEvents(journal, snapshot.revision(), command, effects);
     }
 
-    private void appendBootstrapEvents(FileEventJournal journal, long revision, UUID command, List<DomainEvent> effects) {
+    static void appendBootstrapEvents(FileEventJournal journal, long revision, UUID command, List<DomainEvent> effects) {
         if (effects.isEmpty()) return;
         var bootstrap = journal.readAfter(0, 1).getFirst();
         var events = new ArrayList<EventEnvelope>();

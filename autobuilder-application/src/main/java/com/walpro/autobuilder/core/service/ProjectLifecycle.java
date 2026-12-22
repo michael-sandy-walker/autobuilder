@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.adapter.BuiltInCapabilities;
 import com.walpro.autobuilder.adapter.KernelArtifactPublisher;
 import com.walpro.autobuilder.adapter.ProjectKernel;
 import com.walpro.autobuilder.build.ProtectedPaths;
@@ -72,6 +73,7 @@ public class ProjectLifecycle {
     private final StagedLineageRepair stagedLineageRepair;
     private final KernelArtifactPublisher kernelPublisher;
     private final ProjectKernel projectKernel;
+    private final BuiltInCapabilities builtInCapabilities;
     private final GoalTree goalTree;
     private final GoalCommands goalCommands;
     private final GoalTreeSync goalTreeSync;
@@ -388,7 +390,7 @@ public class ProjectLifecycle {
     }
 
     /**
-     * Opens the project journal once the root goal has a specification. Startup opens it too; this covers a goal
+     * Opens the project journal once the root goal has a specification, with this build's capabilities in it. Startup opens it too; this covers a goal
      * set after the start.
      */
     void openProjectJournal() {
@@ -397,6 +399,7 @@ public class ProjectLifecycle {
         if (root == null || specification == null || specification.isBlank()) return;
         try {
             projectKernel.open(root.getId(), specification, goalTree.getAllGoals());
+            builtInCapabilities.install();
         } catch (IOException | RuntimeException e) {
             throw new IllegalStateException("Cannot initialize the publication journal", e);
         }

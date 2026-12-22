@@ -24,9 +24,10 @@ public record EventEnvelope(
 ) {
     /**
      * The envelope schema this build writes. 2 (2026-12-09, T4-MJ): a goal definition carries its planning; a schema 1
-     * event reads with none. A journal from a newer build is refused, not guessed at.
+     * event reads with none. 3 (2026-12-22, T4-ME): a capability descriptor may name its verification procedure; an
+     * older event reads with none. A journal from a newer build is refused, not guessed at.
      */
-    public static final int CURRENT_SCHEMA_VERSION = 2;
+    public static final int CURRENT_SCHEMA_VERSION = 3;
 
     /** The oldest envelope schema this build still reads. */
     public static final int OLDEST_READ_SCHEMA_VERSION = 1;

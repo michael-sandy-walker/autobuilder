@@ -93,6 +93,9 @@ public final class CapabilityCommandHandlers {
         if (capability.status() == CapabilityStatus.REVOKED || capability.status() == CapabilityStatus.RETIRED) {
             return Rejected.of(RejectionCode.INVALID_STATE_TRANSITION);
         }
+        if (capability.descriptor().verification().isEmpty()) {
+            return Rejected.of(RejectionCode.INVALID_COMMAND, "The capability does not declare how it is verified");
+        }
         if (!independent(context, snapshot, capability)) return Rejected.of(RejectionCode.INSUFFICIENT_AUTHORITY);
         if (!capability.implementationDigest().equals(command.testedImplementation())
                 || !capability.descriptorDigest().equals(command.testedDescriptor())) {

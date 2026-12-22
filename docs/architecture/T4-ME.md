@@ -69,3 +69,17 @@ heuristics, investigation) that is no capability at all. Substitution is shown f
 
 - 2026-12-15: written.
 - 2026-12-15: the user accepted every recommended option of this design's open decisions ("Yes", on the index's table).
+- 2026-12-22: step 1, the inventory, written and reviewed: the user accepted all five recommendations ("yes") --
+  the rule for a capability, no attempt of its own for a capability asked by another, the capabilities outside a cycle
+  registered when their own ticket moves them, one contract per judgement, `GoalKindClassifier` deleted (`40547a97`).
+- 2026-12-22: step 2 built. `BuiltInCapabilities` records all five capabilities that have a contract (planner,
+  evolution, evaluation, merge, interpretation) in the project journal when it is opened: registered, certified for the
+  build and promoted. Each one's version is the digest of its class. The descriptor names a `VerificationProcedure`
+  (task replay or contract test), and the kernel refuses to certify a capability that names none; event schema 3.
+  **Three descriptor fields of the target design are not added yet, because nothing reads them:** isolation mode comes
+  with T4-MM (the host should decide it from where a provider came from, not from what the provider says), required
+  evidence with T4-MG, and resource limits with T4-MC step 6. Limits need care: the descriptor's digest is
+  stored in the journal and a mismatch refuses the capability, so a limit that follows from configuration (a model
+  timeout) must stay outside it, as `longestInvocation` does.
+  Registration records the four new ones; it does not select them yet. Revoking the planner in the journal changes
+  nothing until T4-MC step 6 or step 4 here.

@@ -579,10 +579,10 @@ class ProjectKernelTest {
         Commands.of(planner).addSubGoal("parser", "Parse ledger entries", false, "root");
         kernel.open("root", "Keep a balanced ledger", planner.getAllGoals());
         var journalFile = project.resolve("meta/kernel/project-events.json");
-        var schemaOne = Files.readString(journalFile).replaceAll("\"schemaVersion\"\\s*:\\s*2", "\"schemaVersion\" : 1")
+        var schemaOne = Files.readString(journalFile).replaceAll("\"schemaVersion\"\\s*:\\s*3", "\"schemaVersion\" : 1")
                 .replaceAll(",\\s*\"planning\"\\s*:\\s*\\{[^{}]*(\\{[^{}]*\\}[^{}]*)*\\}", "");
         Files.writeString(journalFile, schemaOne);
-        assertThat(schemaOne).contains("\"schemaVersion\" : 1").doesNotContain("\"schemaVersion\" : 2")
+        assertThat(schemaOne).contains("\"schemaVersion\" : 1").doesNotContain("\"schemaVersion\" : 3")
                 .doesNotContain("\"planning\"");
 
         var commands = goalCommands(newKernel());

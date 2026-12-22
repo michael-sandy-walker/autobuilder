@@ -115,6 +115,35 @@ Sub-steps, each its own commit with the suite; one field run after all of step 5
   the builder builds a real coordinator; `Settings.replace` sets its settings; the mid-run preserve test is
   `RecoveryCoordinatorMidRunPreserveTest`.
 
+- 5b done at `7902e6c6`: `RunCoordinator` holds the carried cycle context and the pause episode (`systemPaused`,
+  `pausedWithoutScheduler`, `pauseEventEmitted`, `endReportWrittenThisEpisode`), the operator requests that edit them
+  (`pause`, `injectRequest`, `injectWindow`, `setOperatorSwitch`, `removeSignal`, `clearHaltSignals`,
+  `rewindAsOperator`, `requestOperatorRewind`), their readers (`isPaused`, `getContext`, `haltReason`, `userPaused`)
+  and `GOAL_FULFILLED_REASON`. The controller, `GoalExplorerService` (its `AutobuilderService` field is gone),
+  `ProjectLauncher` and `TargetCatalog` call it.
+  - Decided by the user (2026-12-22, one of the five unplaced jobs): `RunCoordinator` emits the `system_paused` event
+    and writes the run end report (with the propose step), each once per pause episode -- the guard and the action in
+    one place (`announcePauseOnce`, `writeEndReportOnce`).
+  - The cycle method (`AutobuilderService.cycle`) takes the carried context and returns the one the next cycle starts
+    from; `runCycle` carries it. It also carries the context as soon as the executor returns, so post-cycle work that
+    throws does not make the next cycle judge the previous cycle's result again (the field used to hold the new record
+    from that point). One visible difference: `/status` read during the post-cycle work shows the executed cycle, not
+    each intermediate edit (none is worth showing).
+  - The rewinds inside a cycle (interrupted restore, queued operator rewind, grinding, before a halt) hand their
+    `RecoveryCoordinator.Settled` to the cycle, which writes it into `RunCoordinator` (`settle`) and ends with its
+    context; the operator's rewind between cycles settles in `RunCoordinator` itself. So `Settled` stays (it is how a
+    rewind reaches the context in flight); `ProjectLifecycle.Continued` stays too (the service restores its own
+    decisions from it, then `RunCoordinator.continueFrom`).
+  - The first cycle after start (`runFirstCycle`, the `ApplicationReadyEvent` listener) is `RunCoordinator`'s; it asks
+    `ProjectLifecycle.takeFirstCycle()`. `ProjectLifecycle` no longer depends on `RunCoordinator`, which broke the circle
+    `RunCoordinator -> RecoveryCoordinator -> ProjectLifecycle -> RunCoordinator` the first version made (only the
+    Spring context tests caught it).
+  - The pause episode stays in the "runBrakes" point, captured and restored through the service
+    (`RunCoordinator.episode()` / `restoreEpisode`), so stored points read unchanged.
+  - Left for 5c: `cyclesRun` and `schedulerDisabledNoted` (the cycle's own); the input commands, the reset and the
+    coverage review stay on the service and edit the run's state through `resumeAfterInput`, `reset`,
+    `clearHaltsForInjectedWork`.
+
 After 5c, `AutobuilderService` keeps the input and conflict commands, the coverage review and bootstrap/reset
 (T4-ML's); steps 6 and 7 remain. Field runs on firestarter meet T1-IF and T2-FX (2026-12-21_14-21-49 ended on the
 deadline over them); read each step's runs against them.
@@ -243,7 +272,7 @@ reset on disk and opening and recovering the journal. `held`, `awaitingGoal` and
   - Ticking and decaying the signals (`CycleExecutor.tickSignalsTracked`, `SignalLifetimeTracker`) once the roles no
     longer share the cycle context.
   - The run end report written at a halt (`RunEndReportService.write`, called from `AutobuilderService`): stop
-    policy, recovery or the run coordinator.
+    policy, recovery or the run coordinator. Decided 2026-12-22 (the user): `RunCoordinator`, with the pause event.
   - The interpretation after a cycle (`CycleExecutor` calls `InterpretationService.interpret`): an after-cycle
     effect of `CycleCoordinator`, or an attempt of its own.
 
@@ -259,3 +288,4 @@ reset on disk and opening and recovering the journal. `held`, `awaitingGoal` and
   (5a `StopPolicy`, step 4, 5b run state, 5c `CycleCoordinator`).
 - 2026-12-21: 5a done (`StopPolicy`, four slices); progress and decisions in the step-5 plan.
 - 2026-12-21: step 4 done at `e8567c7f` (`RecoveryCoordinator`); next 5b.
+- 2026-12-22: 5b done at `7902e6c6` (run state in `RunCoordinator`); the end report's owner decided; next 5c.

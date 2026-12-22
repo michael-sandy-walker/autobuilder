@@ -2527,6 +2527,7 @@ See [`tier_definitions.md`](tier_definitions.md) — canonical single source of 
   - **Fix direction:** paths under the project written relative to it, any other home path without its home part; "started by ... in ..." dropped; the timestamp and process id removed in this format too; when the output shows a normal start followed by an exit, say that it started and then ended by itself, without naming a framework in framework code. Look at every caller of `summariseOutput` and at the other texts that become goals (package gate, test gate) for the same paths.
   - **Read first:** T4-DN (why a failed start is quoted whole: the launcher's own refusal must stay readable).
   - **DoD:** a test over this run's recorded lines gives the same text for both starts, with no absolute path, user name, timestamp or process id; the "no main manifest attribute" refusal keeps its words; a field run whose gate raises such a goal shows none of them in `GoalStack.json`.
+  - **2026-12-23 (Opus 5.6): the changing text did mislead a check, same run.** The one failure "the application exits immediately" stands as two open goals, `07344ec5` (00:04:40, pid 217048) and `84d0649d` (00:10:52, pid 219495), equal but for the timestamp and process id; the planner may prune neither, because a gate raised them. The third fault showed its cost too: the goal never says that no server is running.
 
 ## Tier 2 — Steering quality
 

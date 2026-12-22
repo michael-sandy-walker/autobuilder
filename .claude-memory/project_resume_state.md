@@ -15,6 +15,7 @@ metadata:
 
 - **Branch `kernel-model`.** Code head `e8567c7f`. Suite 5,119 / 0 / 32. No run live; Neo4j up.
 - **Done:** `RecoveryCoordinator` -- rewinds (operator, queued, interrupted, grinding, before a halt, settle at halt) and the mid-run preserve; returns `Settled` for the service to apply (ticket entry, design "Progress and decisions").
+- **Field (2026-12-22):** `2026-12-22_11-27-42` GOAL_FULFILLED 17 cycles / 22 min, 23/23; mid-run preserve went through `RecoveryCoordinator`, no rewind reached. The first launch was lost to a machine crash (`/tmp/preflight_runs` is wiped on reboot; launch logs now in `~/.autobuilder/launch-logs/`).
 - **Next:** 5b, the run state (carried context, halt flags, operator requests, the appliers of steps 3 and 4) to `RunCoordinator`; then 5c `CycleCoordinator`; then ONE field run (the user).
 
 ## 2026-12-21 (Opus 5.5, evening) -- T4-MC STEP 5a DONE (StopPolicy); STEP 4 FOLDED INTO STEP 5

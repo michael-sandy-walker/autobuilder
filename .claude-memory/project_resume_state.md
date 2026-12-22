@@ -11,13 +11,22 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-22 (Opus 5.5, late afternoon) -- T4-MC STEP 7 DONE (AutobuilderService deleted); T1-IH FIXED -- START HERE
+## 2026-12-23 (Opus 5.6, night) -- T4-ME STEPS 1-2 DONE; T1-II, T2-FY FILED -- START HERE
+
+- **Branch `kernel-model`.** Code head `cb939b3f`. Suite 5,128 (32 skipped), green. No run live; Neo4j up.
+- **Done:** the capability inventory, reviewed by the user; `GoalKindClassifier` deleted; `BuiltInCapabilities` puts planner, evolution, evaluation, merge and interpretation in the journal; `VerificationProcedure` on the descriptor, event schema 3.
+- **Field:** `2026-12-22_23-56-02` stopped by the user after 15 cycles, thrashing on an application that does not stay up. Not from step 2. A fulfilled field run on this build is still owed; take it with T4-MC step 6.
+- **Filed, not to be fixed immediately (the user):** T1-II (goals carry absolute paths, the user name, per-start log text; one failure stood as two goals), T2-FY (the repair of a start failure rejected because another subgoal was current).
+- **Next:** T4-MC step 6, per [T4-MC.md, "What step 6 still needs"](../docs/architecture/T4-MC.md); first the kernel rule for an attempt that writes nothing. A capability asked by another is part of the asking attempt (the user, 2026-12-22).
+- **Suite in parts:** compile once, then `mvn -o test -Dmaven.main.skip=true -Dmaven.resources.skip=true -Dtest=...` runs may go side by side; tests with a Spring context, Neo4j or `test-root` in one part. 3:40 instead of about 10 minutes of test time. `mvn surefire:test` directly runs in the wrong folder.
+- The open points of the 2026-12-22 hand-off below still hold (T4-MC's three unplaced jobs, T6-Z, the stale comments).
+
+## 2026-12-22 (Opus 5.5, late afternoon) -- T4-MC STEP 7 DONE (AutobuilderService deleted); T1-IH FIXED
 
 - **Branch `kernel-model`.** Code head `1b398688`. Suite 5,123 / 0 / 32 (Maven module totals). No run live; Neo4j up.
 - **Done:** step 7 -- `RunCoordinator` (start entries, reset, coverage review, "runBrakes"), new `InputService` (input commands); tests build the run with `testsupport.RunBuilder`. Field `2026-12-22_15-21-19` GOAL_FULFILLED 21 cycles, 23/23. T1-IH filed and fixed: a point's carried context was unreadable since T4-MD step 1 (rewinds refused for a week); restore and switch drivers pass after it.
 - **Step 6 deferred (the user's choice):** next is T4-ME steps 1-2 -- write the capability inventory (`docs/architecture/capability-inventory.md`) for the user's review, then register the built-ins; then T4-MC step 6 journals each capability call as an attempt.
 - **Trap met:** a `cat >` heredoc overwrote an existing test class of the same name (4 tests lost, seen only as a suite count 4 short) -- see `feedback_check_before_creating_a_file_by_shell.md`.
-- **Later the same day (Opus 5.6):** T4-ME step 1 is written, `docs/architecture/capability-inventory.md`; it waits for the user's answers to its five questions. Then T4-ME step 2.
 - **Hand-off for a fresh session (written at the session's close):**
   - Main line: T4-ME step 1, the capability inventory (`docs/architecture/capability-inventory.md`), for the user's review before any code; then T4-ME step 2; then T4-MC step 6 per [T4-MC.md, "What step 6 still needs"](../docs/architecture/T4-MC.md).
   - T4-MC is not closable yet: step 6; the three unplaced jobs still in `CycleExecutor` (livelock detector and post-step guards, signal ticking, interpretation -- the design's open decisions); one test of a pause, a switch and a rewind queued together and applied in order; T6-Z (two drivers fail since before T4-MC). Status of each acceptance test: the design, below its table.

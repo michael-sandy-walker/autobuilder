@@ -224,6 +224,7 @@
 
 ## Tier 2 — Steering quality (144)
 - [ ] `T2-FX` -- a gate item for a failing endpoint names the endpoint, not the request the gate sent (bare GET /loans)
+- [ ] `T2-FY` -- the change that repairs an application that does not start is rejected when another subgoal is current
 - [x] `T2-FW` -- the evolution status block calls a criterion present when one of its names occurs anywhere, and invites #NoDiff
 - [n] `T2-FV` -- what closure finds out about a subgoal reaches the models without its how and why
 - [ ] `T2-FU` -- the planner and evolution prompts do not say how far each knowledge block can be trusted

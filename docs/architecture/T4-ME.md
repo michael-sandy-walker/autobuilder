@@ -83,3 +83,8 @@ heuristics, investigation) that is no capability at all. Substitution is shown f
   timeout) must stay outside it, as `longestInvocation` does.
   Registration records the four new ones; it does not select them yet. Revoking the planner in the journal changes
   nothing until T4-MC step 6 or step 4 here.
+- 2026-12-23: step 2 in the field, firestarter run `2026-12-22_23-56-02` (build `cb939b3f`): all five capabilities
+  registered, certified and active before the first cycle, one installation in the whole run, every event schema 3;
+  16 evolution attempts started and finished, 9 integrations verified. The operator stopped the run after 15 cycles
+  because it was thrashing (T2-FY, T1-II, neither from this step), so it does not show a fulfilled goal on this build;
+  the next field run does.

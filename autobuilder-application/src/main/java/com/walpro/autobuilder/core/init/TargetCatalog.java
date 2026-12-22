@@ -2,7 +2,7 @@ package com.walpro.autobuilder.core.init;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.walpro.autobuilder.core.service.AutobuilderService;
+import com.walpro.autobuilder.core.service.RunCoordinator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -173,7 +173,7 @@ public class TargetCatalog {
         try {
             JsonNode r = MAPPER.readTree(report.toFile());
             String reason = r.path("terminalReason").asText("");
-            return new LastEnd(reason, r.path("writtenAt").asText(null), AutobuilderService.GOAL_FULFILLED_REASON.equals(reason));
+            return new LastEnd(reason, r.path("writtenAt").asText(null), RunCoordinator.GOAL_FULFILLED_REASON.equals(reason));
         } catch (IOException e) {
             return null;
         }

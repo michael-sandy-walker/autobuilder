@@ -69,21 +69,21 @@ class AutobuilderServiceRewindWiringTest {
     void anOperatorRewindDoesNotLeaveTheFulfilledResultBehind() {
         when(rewinds.rewindTo(eq("cycle-12"), any(), eq("operator"), anyString()))
                 .thenReturn(performed("cycle-12"));
-        ReflectionTestUtils.setField(service, "context",
+        ReflectionTestUtils.setField(Run.of(service), "context",
                 cycle("cycle-30", null).withCycleResultState(CycleResultState.GOAL_FULFILLED));
-        ReflectionTestUtils.setField(service, "systemPaused", true);
+        ReflectionTestUtils.setField(Run.of(service), "systemPaused", true);
 
-        var result = service.rewindAsOperator("cycle-12", CacheMode.FAITHFUL);
+        var result = Run.of(service).rewindAsOperator("cycle-12", CacheMode.FAITHFUL);
 
         assertThat(result).isPresent();
-        CycleContextData after = service.getContext().orElseThrow();
+        CycleContextData after = Run.of(service).getContext().orElseThrow();
         assertThat(after.cycleResultState())
                 .as("the result of the cycle that was backed out of must not be re-processed")
                 .isEqualTo(CycleResultState.CONTINUE);
         assertThat(after.pausedReason()).isNull();
         assertThat(after.goalExhaustedReason()).isNull();
-        assertThat(service.isPaused()).isFalse();
-        assertThat(service.userPaused()).isFalse();
+        assertThat(Run.of(service).isPaused()).isFalse();
+        assertThat(Run.of(service).userPaused()).isFalse();
         verify(tracker).resyncAfterRewind();
         // the trace names the cycle the loop was AT, not the target twice
         verify(rewinds).rewindTo("cycle-12", CacheMode.FAITHFUL, "operator", "cycle-30");
@@ -94,15 +94,15 @@ class AutobuilderServiceRewindWiringTest {
     void anOperatorRewindKeepsAUserPause() {
         when(rewinds.rewindTo(anyString(), any(), anyString(), anyString()))
                 .thenReturn(performed("cycle-12"));
-        ReflectionTestUtils.setField(service, "context",
+        ReflectionTestUtils.setField(Run.of(service), "context",
                 cycle("cycle-30", "user-pause").withCycleResultState(CycleResultState.CONTINUE));
-        ReflectionTestUtils.setField(service, "systemPaused", true);
+        ReflectionTestUtils.setField(Run.of(service), "systemPaused", true);
 
-        service.rewindAsOperator("cycle-12", CacheMode.FAITHFUL);
+        Run.of(service).rewindAsOperator("cycle-12", CacheMode.FAITHFUL);
 
-        assertThat(service.getContext().orElseThrow().pausedReason()).isEqualTo("user-pause");
-        assertThat(service.isPaused()).isTrue();
-        assertThat(service.userPaused()).isTrue();
+        assertThat(Run.of(service).getContext().orElseThrow().pausedReason()).isEqualTo("user-pause");
+        assertThat(Run.of(service).isPaused()).isTrue();
+        assertThat(Run.of(service).userPaused()).isTrue();
     }
 
     @Test
@@ -111,14 +111,14 @@ class AutobuilderServiceRewindWiringTest {
         when(rewinds.rewindTo(anyString(), any(), anyString(), anyString()))
                 .thenReturn(new RewindService.Result(false, "cycle-12", "no checkpoint for that cycle",
                         null, 0, 0, 0, 0, 0, false, List.of(), null, "none"));
-        ReflectionTestUtils.setField(service, "context",
+        ReflectionTestUtils.setField(Run.of(service), "context",
                 cycle("cycle-30", null).withCycleResultState(CycleResultState.GOAL_FULFILLED));
 
-        var result = service.rewindAsOperator("cycle-12", CacheMode.FAITHFUL);
+        var result = Run.of(service).rewindAsOperator("cycle-12", CacheMode.FAITHFUL);
 
         assertThat(result).isPresent();
         assertThat(result.get().performed()).isFalse();
-        assertThat(service.getContext().orElseThrow().cycleResultState()).isEqualTo(CycleResultState.GOAL_FULFILLED);
+        assertThat(Run.of(service).getContext().orElseThrow().cycleResultState()).isEqualTo(CycleResultState.GOAL_FULFILLED);
         verify(tracker, never()).resyncAfterRewind();
     }
 
@@ -128,10 +128,10 @@ class AutobuilderServiceRewindWiringTest {
         when(policy.considerRewindInsteadOfHalting(anyString(), anyInt()))
                 .thenReturn(Optional.of(performed()));
 
-        service.rewindBeforeHalting(
+        rewindBeforeHalting(
                 cycle("cycle-30", "root-exhaustion").withCycleResultState(CycleResultState.GOAL_EXHAUSTED));
 
-        assertThat(service.getContext().orElseThrow().cycleResultState())
+        assertThat(Run.of(service).getContext().orElseThrow().cycleResultState())
                 .as("left as GOAL_EXHAUSTED, the next tick raises the exhaustion halt again")
                 .isEqualTo(CycleResultState.CONTINUE);
     }
@@ -143,7 +143,7 @@ class AutobuilderServiceRewindWiringTest {
         when(policy.considerRewindInsteadOfHalting(anyString(), anyInt()))
                 .thenReturn(Optional.of(performed()));
 
-        assertThat(service.rewindIfGrinding(cycle("cycle-30", null)))
+        assertThat(rewindIfGrinding(cycle("cycle-30", null)))
                 .as("this is the case the field run exposed: no pausedReason, no brake halt, and "
                         + "the run still needs to back out")
                 .isTrue();
@@ -162,7 +162,7 @@ class AutobuilderServiceRewindWiringTest {
         for (String reason : List.of(RootConvergenceTracker.HALT_SOURCE, "exhaustion-runaway",
                 "empty-backlog-injection-limit", "root-exhaustion", "planner-output-truncated",
                 "stagnation-runaway", "build-blocked-deadlock", "null-subgoal-halt")) {
-            assertThat(service.rewindBeforeHalting(cycle("cycle-30", reason)))
+            assertThat(rewindBeforeHalting(cycle("cycle-30", reason)))
                     .as("halt reason %s", reason)
                     .isTrue();
         }
@@ -174,25 +174,25 @@ class AutobuilderServiceRewindWiringTest {
         when(policy.considerRewindInsteadOfHalting(anyString(), anyInt()))
                 .thenReturn(Optional.of(performed()));
 
-        assertThat(service.rewindBeforeHalting(cycle("cycle-30", "user-pause")))
+        assertThat(rewindBeforeHalting(cycle("cycle-30", "user-pause")))
                 .as("a person asked the loop to stop; backing up to keep working overrides them")
                 .isFalse();
-        assertThat(service.rewindBeforeHalting(cycle("cycle-30", AutobuilderService.UNANSWERABLE_HALT)))
+        assertThat(rewindBeforeHalting(cycle("cycle-30", AutobuilderService.UNANSWERABLE_HALT)))
                 .as("T6-U: the frozen tests refuse any path the same way once its work is done")
                 .isFalse();
-        assertThat(service.rewindBeforeHalting(cycle("cycle-30", "llm-circuit-breaker")))
+        assertThat(rewindBeforeHalting(cycle("cycle-30", "llm-circuit-breaker")))
                 .as("a suspension waiting on the endpoint says nothing about the path being bad")
                 .isFalse();
         // T1-GP: the loop asked a person (data/gradient, 2026-11-13: three of four such pauses were rewound), and a
         // pause set from the signal editor -- neither was on the old deny-list.
-        assertThat(service.rewindBeforeHalting(cycle("cycle-30",
+        assertThat(rewindBeforeHalting(cycle("cycle-30",
                 com.walpro.autobuilder.core.stuck.StuckLayer.PAUSE_REASON)))
                 .as("a diagnosis request waiting for the operator is not a bad path")
                 .isFalse();
-        assertThat(service.rewindBeforeHalting(cycle("cycle-30", "user-edit")))
+        assertThat(rewindBeforeHalting(cycle("cycle-30", "user-edit")))
                 .as("a pause set by a person from the signal editor")
                 .isFalse();
-        assertThat(service.rewindBeforeHalting(cycle("cycle-30", "some-reason-added-later")))
+        assertThat(rewindBeforeHalting(cycle("cycle-30", "some-reason-added-later")))
                 .as("a reason nobody listed is left alone: a missed rewind can still be asked for, a wrong one overrides")
                 .isFalse();
         verify(policy, never()).considerRewindInsteadOfHalting(anyString(), anyInt());
@@ -201,7 +201,7 @@ class AutobuilderServiceRewindWiringTest {
     @Test
     @DisplayName("a cycle with no halt reason at all is not treated as a halt")
     void noPauseReasonIsNotAHalt() {
-        assertThat(service.rewindBeforeHalting(cycle("cycle-30", null))).isFalse();
+        assertThat(rewindBeforeHalting(cycle("cycle-30", null))).isFalse();
         verify(policy, never()).considerRewindInsteadOfHalting(anyString(), anyInt());
     }
 
@@ -210,7 +210,7 @@ class AutobuilderServiceRewindWiringTest {
     void aHealthyRunIsLeftAlone() {
         when(tracker.grinding()).thenReturn(false);
 
-        assertThat(service.rewindIfGrinding(cycle("cycle-30", null))).isFalse();
+        assertThat(rewindIfGrinding(cycle("cycle-30", null))).isFalse();
         verify(policy, never()).considerRewindInsteadOfHalting(anyString(), anyInt());
     }
 
@@ -220,9 +220,9 @@ class AutobuilderServiceRewindWiringTest {
         when(policy.considerRewindInsteadOfHalting(anyString(), anyInt()))
                 .thenReturn(Optional.of(performed()));
 
-        service.rewindBeforeHalting(cycle("cycle-30", "exhaustion-runaway"));
+        rewindBeforeHalting(cycle("cycle-30", "exhaustion-runaway"));
 
-        CycleContextData after = service.getContext().orElseThrow();
+        CycleContextData after = Run.of(service).getContext().orElseThrow();
         assertThat(after.pausedReason()).isNull();
         assertThat(after.goalExhaustedReason()).isNull();
     }
@@ -233,7 +233,7 @@ class AutobuilderServiceRewindWiringTest {
         when(tracker.grinding()).thenReturn(true);
         when(policy.considerRewindInsteadOfHalting(anyString(), anyInt())).thenReturn(Optional.empty());
 
-        assertThat(service.rewindIfGrinding(cycle("cycle-30", null)))
+        assertThat(rewindIfGrinding(cycle("cycle-30", null)))
                 .as("nothing to return to — the run carries on and halts as it always did")
                 .isFalse();
         verify(tracker, never()).resyncAfterRewind();
@@ -257,14 +257,14 @@ class AutobuilderServiceRewindWiringTest {
         CycleContextData stopped = cycle("cycle-29", "user-pause").withCycleResultState(CycleResultState.CONTINUE);
         when(rewinds.rewindTo(eq("cycle-30"), eq(CacheMode.FAITHFUL), eq("continue"), eq("cycle-30")))
                 .thenReturn(performed("cycle-30", stopped));
-        ReflectionTestUtils.setField(service, "systemPaused", true); // as the point's holders restored it
+        ReflectionTestUtils.setField(Run.of(service), "systemPaused", true); // as the point's holders restored it
 
         Run.continueProject(service);
 
-        CycleContextData after = service.getContext().orElseThrow();
+        CycleContextData after = Run.of(service).getContext().orElseThrow();
         assertThat(after.cycleName()).as("the carried context as it was, not a fresh one").isEqualTo("cycle-29");
         assertThat(after.pausedReason()).isNull();
-        assertThat(service.isPaused()).isFalse();
+        assertThat(Run.of(service).isPaused()).isFalse();
     }
 
     @Test
@@ -273,12 +273,12 @@ class AutobuilderServiceRewindWiringTest {
         standingAt("cycle-30");
         CycleContextData fulfilled = cycle("cycle-29", null).withCycleResultState(CycleResultState.GOAL_FULFILLED);
         when(rewinds.rewindTo(anyString(), any(), anyString(), anyString())).thenReturn(performed("cycle-30", fulfilled));
-        ReflectionTestUtils.setField(service, "systemPaused", true);
+        ReflectionTestUtils.setField(Run.of(service), "systemPaused", true);
 
         Run.continueProject(service);
 
-        assertThat(service.getContext().orElseThrow().cycleResultState()).isEqualTo(CycleResultState.GOAL_FULFILLED);
-        assertThat(service.isPaused()).isTrue();
+        assertThat(Run.of(service).getContext().orElseThrow().cycleResultState()).isEqualTo(CycleResultState.GOAL_FULFILLED);
+        assertThat(Run.of(service).isPaused()).isTrue();
     }
 
     @Test
@@ -291,7 +291,7 @@ class AutobuilderServiceRewindWiringTest {
         Run.continueProject(service);
 
         verify(rewinds, never()).rewindTo(anyString(), any(), anyString(), anyString());
-        assertThat(service.getContext()).isEmpty();
+        assertThat(Run.of(service).getContext()).isEmpty();
     }
 
     @Test
@@ -311,8 +311,8 @@ class AutobuilderServiceRewindWiringTest {
 
         Run.continueProject(service);
 
-        assertThat(service.isPaused()).as("halted, as it was -- the fulfilled terminal is not run again").isTrue();
-        assertThat((Boolean) ReflectionTestUtils.getField(service, "endReportWrittenThisEpisode")).isTrue();
+        assertThat(Run.of(service).isPaused()).as("halted, as it was -- the fulfilled terminal is not run again").isTrue();
+        assertThat((Boolean) ReflectionTestUtils.getField(Run.of(service), "endReportWrittenThisEpisode")).isTrue();
         assertThat(((com.walpro.autobuilder.core.engine.StopPolicy) ReflectionTestUtils.getField(service, "stopPolicy"))
                 .counters().consecutiveZeroWorkCycles()).isEqualTo(3);
         assertThat(Double.isNaN((Double) ReflectionTestUtils.getField(service, "lastEvaluatedScore"))).isTrue();
@@ -327,13 +327,27 @@ class AutobuilderServiceRewindWiringTest {
                 "input-2", "reader", null, null, null, null, List.of(), "open", null, "operator", java.time.Instant.now())));
         service = builder().with(com.walpro.autobuilder.goal.GoalFixture.class, planner)
                 .with(com.walpro.autobuilder.goal.purpose.PurposeService.class, purpose).build();
-        ReflectionTestUtils.setField(service, "context",
+        ReflectionTestUtils.setField(Run.of(service), "context",
                 cycle("cycle-30", null).withCycleResultState(CycleResultState.GOAL_FULFILLED));
 
-        ReflectionTestUtils.invokeMethod(service, "runAutobuilderCycleLocked", false);
+        ReflectionTestUtils.invokeMethod(service, "runCycle", false);
 
-        assertThat(service.isPaused()).as("held, not halted: the fulfilled result waits until the import is settled").isFalse();
-        assertThat(service.getContext().orElseThrow().cycleResultState()).isEqualTo(CycleResultState.GOAL_FULFILLED);
+        assertThat(Run.of(service).isPaused()).as("held, not halted: the fulfilled result waits until the import is settled").isFalse();
+        assertThat(Run.of(service).getContext().orElseThrow().cycleResultState()).isEqualTo(CycleResultState.GOAL_FULFILLED);
+    }
+
+    /** The policy's rewind before a halt, as the cycle takes it: what it settled is written into the run's state. */
+    private boolean rewindBeforeHalting(CycleContextData current) {
+        var settled = Run.recoveryOf(service).rewindBeforeHalting(current);
+        settled.ifPresent(Run.of(service)::settle);
+        return settled.isPresent();
+    }
+
+    /** The policy's rewind when the run grinds, as the cycle takes it. */
+    private boolean rewindIfGrinding(CycleContextData current) {
+        var settled = Run.recoveryOf(service).rewindIfGrinding(current);
+        settled.ifPresent(Run.of(service)::settle);
+        return settled.isPresent();
     }
 
     private static CycleContextData cycle(String cycleId, String pausedReason) {
@@ -396,13 +410,13 @@ class AutobuilderServiceRewindWiringTest {
                 .withRejectionFeedback(List.of("StoreCoherenceHeuristic: parallel store introduced"));
         when(rewinds.rewindTo(eq("cycle-12"), any(), eq("operator"), anyString()))
                 .thenReturn(performed("cycle-12", restored));
-        ReflectionTestUtils.setField(service, "context",
+        ReflectionTestUtils.setField(Run.of(service), "context",
                 cycle("cycle-30", null).withCycleResultState(CycleResultState.GOAL_FULFILLED)
                         .withCriticalHeuristicStreaks(java.util.Map.of("ScoreRegressionHeuristic", 3)));
 
-        service.rewindAsOperator("cycle-12", CacheMode.FAITHFUL);
+        Run.of(service).rewindAsOperator("cycle-12", CacheMode.FAITHFUL);
 
-        CycleContextData after = service.getContext().orElseThrow();
+        CycleContextData after = Run.of(service).getContext().orElseThrow();
         assertThat(after.cycleName()).as("the next tick continues from the point returned to").isEqualTo("cycle-12");
         assertThat(after.criticalHeuristicStreaks())
                 .as("the streaks are the restored point's, so a threshold one cycle away stays one cycle away")
@@ -420,15 +434,15 @@ class AutobuilderServiceRewindWiringTest {
         CycleContextData restored = cycle("cycle-12", null).withCycleResultState(CycleResultState.CONTINUE);
         when(rewinds.rewindTo(eq("cycle-12"), any(), eq("operator"), anyString()))
                 .thenReturn(performed("cycle-12", restored));
-        ReflectionTestUtils.setField(service, "context", cycle("cycle-30", "user-pause"));
-        ReflectionTestUtils.setField(service, "systemPaused", true);
+        ReflectionTestUtils.setField(Run.of(service), "context", cycle("cycle-30", "user-pause"));
+        ReflectionTestUtils.setField(Run.of(service), "systemPaused", true);
 
-        service.rewindAsOperator("cycle-12", CacheMode.FAITHFUL);
+        Run.of(service).rewindAsOperator("cycle-12", CacheMode.FAITHFUL);
 
-        CycleContextData after = service.getContext().orElseThrow();
+        CycleContextData after = Run.of(service).getContext().orElseThrow();
         assertThat(after.cycleName()).isEqualTo("cycle-12");
         assertThat(after.pausedReason()).isEqualTo("user-pause");
-        assertThat(service.userPaused()).isTrue();
+        assertThat(Run.of(service).userPaused()).isTrue();
     }
 
     @Test
@@ -439,10 +453,10 @@ class AutobuilderServiceRewindWiringTest {
         when(policy.considerRewindInsteadOfHalting(anyString(), anyInt()))
                 .thenReturn(Optional.of(performed("cycle-10", restored)));
 
-        service.rewindBeforeHalting(
+        rewindBeforeHalting(
                 cycle("cycle-30", "root-exhaustion").withCycleResultState(CycleResultState.GOAL_EXHAUSTED));
 
-        CycleContextData after = service.getContext().orElseThrow();
+        CycleContextData after = Run.of(service).getContext().orElseThrow();
         assertThat(after.cycleName()).isEqualTo("cycle-10");
         assertThat(after.criticalHeuristicStreaks()).containsEntry("StoreCoherenceHeuristic|Book", 2);
         assertThat(after.cycleResultState()).isEqualTo(CycleResultState.CONTINUE);
@@ -454,12 +468,12 @@ class AutobuilderServiceRewindWiringTest {
     void aPointWithoutAContextSettlesTheCurrentOne() {
         when(rewinds.rewindTo(eq("cycle-12"), any(), eq("operator"), anyString()))
                 .thenReturn(performed("cycle-12"));
-        ReflectionTestUtils.setField(service, "context",
+        ReflectionTestUtils.setField(Run.of(service), "context",
                 cycle("cycle-30", null).withCycleResultState(CycleResultState.GOAL_FULFILLED));
 
-        service.rewindAsOperator("cycle-12", CacheMode.FAITHFUL);
+        Run.of(service).rewindAsOperator("cycle-12", CacheMode.FAITHFUL);
 
-        CycleContextData after = service.getContext().orElseThrow();
+        CycleContextData after = Run.of(service).getContext().orElseThrow();
         assertThat(after.cycleName()).isEqualTo("cycle-30");
         assertThat(after.cycleResultState()).isEqualTo(CycleResultState.CONTINUE);
     }

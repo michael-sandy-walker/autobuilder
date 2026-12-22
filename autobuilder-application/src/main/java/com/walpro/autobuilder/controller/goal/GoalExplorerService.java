@@ -4,7 +4,6 @@ import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.ChannelRequest;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.build.MutationSnapshotService;
-import com.walpro.autobuilder.core.service.AutobuilderService;
 import com.walpro.autobuilder.platform.FileService;
 import com.walpro.autobuilder.run.goal.GoalView;
 import com.walpro.autobuilder.goal.GoalSimilarityService;
@@ -60,17 +59,9 @@ public class GoalExplorerService {
     private OrchestrationSnapshotService snapshotService;
 
     /**
-     * T4-AM: optional — write actions that need to seed signals on the carried-over cycle
-     * context (e.g. pin-as-priority emitting REPLAN_REQUESTED) go through this bean. When not
-     * wired (unit tests), those signal-injecting actions simply skip the signal step while
-     * still applying the underlying planner state change.
-     */
-    @Autowired(required = false)
-    private AutobuilderService autobuilderService;
-
-    /**
-     * T4-MC step 2: optional -- the run lock write actions take ({@link #underCycleLock}). When not wired (unit tests)
-     * the action runs directly.
+     * T4-MC step 2: optional -- the run lock write actions take ({@link #underCycleLock}), and (T4-AM) the carried cycle
+     * context that write actions seed signals on (e.g. pin-as-priority emitting REPLAN_REQUESTED). When not wired (unit
+     * tests) the action runs directly and the signal step is skipped.
      */
     @Autowired(required = false)
     private RunCoordinator runCoordinator;
@@ -109,11 +100,6 @@ public class GoalExplorerService {
     /** Wire or override for tests. */
     public void setFileService(FileService fileService) {
         this.fileService = fileService;
-    }
-
-    /** Wire or override for tests. */
-    public void setAutobuilderService(AutobuilderService autobuilderService) {
-        this.autobuilderService = autobuilderService;
     }
 
     /** Wire or override for tests. */
@@ -480,8 +466,8 @@ public class GoalExplorerService {
         boolean activated = goalCommands.activateSubGoal(goalId, reason != null ? reason : "pinned via UI");
         if (!activated) return ActionResultDto.fail("activateSubGoal returned false for " + goalId);
 
-        if (autobuilderService != null) {
-            autobuilderService.injectRequest(
+        if (runCoordinator != null) {
+            runCoordinator.injectRequest(
                     ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "user-pin",
                             ChannelRequest.horizonFromDecay(1.0, 0.25))
             );
@@ -524,8 +510,8 @@ public class GoalExplorerService {
             }
         }
 
-        if (req.setAsCurrent() && autobuilderService != null) {
-            autobuilderService.injectRequest(
+        if (req.setAsCurrent() && runCoordinator != null) {
+            runCoordinator.injectRequest(
                     ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "user-inject-current",
                             ChannelRequest.horizonFromDecay(1.0, 0.25))
             );
@@ -590,9 +576,9 @@ public class GoalExplorerService {
             }
         }
 
-        if (autobuilderService != null) {
-            if (wasTerminal) autobuilderService.clearHaltSignals();
-            autobuilderService.injectRequest(
+        if (runCoordinator != null) {
+            if (wasTerminal) runCoordinator.clearHaltSignals();
+            runCoordinator.injectRequest(
                     ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "user-reactivate",
                             ChannelRequest.horizonFromDecay(1.0, 0.25))
             );
@@ -632,8 +618,8 @@ public class GoalExplorerService {
         if (goalStateEventPublisher == null) return;
         try {
             goalStateEventPublisher.publishTreeChanged(
-                    autobuilderService != null
-                            ? autobuilderService.getContext().orElse(null)
+                    runCoordinator != null
+                            ? runCoordinator.getContext().orElse(null)
                             : null
             );
         } catch (Exception e) {

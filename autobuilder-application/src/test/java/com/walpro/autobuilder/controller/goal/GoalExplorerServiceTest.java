@@ -4,7 +4,6 @@ import com.walpro.autobuilder.testsupport.Commands;
 
 import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.run.Signal;
-import com.walpro.autobuilder.core.service.AutobuilderService;
 import com.walpro.autobuilder.run.goal.GoalEntity;
 import com.walpro.autobuilder.goal.GoalFixture;
 import com.walpro.autobuilder.goal.GoalSimilarityService;
@@ -60,8 +59,13 @@ class GoalExplorerServiceTest {
      * T1-FD: write actions take the run lock through the run coordinator (T4-MC step 2); with none wired the action
      * runs directly, so a plain service mock keeps the pre-gating behaviour for tests that assert on the action itself.
      */
-    private static AutobuilderService passThroughAutobuilder() {
-        return mock(AutobuilderService.class);
+    /** A run coordinator that runs each write action at once, as when no cycle holds the lock. */
+    @SuppressWarnings("unchecked")
+    private static RunCoordinator passThroughRun() {
+        var run = mock(RunCoordinator.class);
+        when(run.exclusively(any())).thenAnswer(i ->
+                java.util.Optional.ofNullable(((java.util.function.Supplier<Object>) i.getArgument(0)).get()));
+        return run;
     }
 
     @Test
@@ -79,7 +83,7 @@ class GoalExplorerServiceTest {
     }
 
     @Test
-    void writeAction_runsDirectlyWhenNoAutobuilderServiceWired() {
+    void writeAction_runsDirectlyWhenNoRunCoordinatorWired() {
         when(goalCommands.updateDescription("g1", "clarified")).thenReturn(true);
 
         ActionResultDto r = service.updateDescription("g1", "clarified");
@@ -337,8 +341,8 @@ class GoalExplorerServiceTest {
         when(planner.getGoalById("sub")).thenReturn(g);
         when(goalCommands.activateSubGoal("sub", "manual")).thenReturn(true);
 
-        AutobuilderService autobuilder = passThroughAutobuilder();
-        service.setAutobuilderService(autobuilder);
+        RunCoordinator run = passThroughRun();
+        service.setRunCoordinator(run);
 
         ActionResultDto r = service.pinAsPriority("sub", "manual");
 
@@ -347,7 +351,7 @@ class GoalExplorerServiceTest {
         verify(goalCommands).activateSubGoal("sub", "manual");
         ArgumentCaptor<com.walpro.autobuilder.run.ChannelRequest> sigCap =
                 ArgumentCaptor.forClass(com.walpro.autobuilder.run.ChannelRequest.class);
-        verify(autobuilder).injectRequest(sigCap.capture());
+        verify(run).injectRequest(sigCap.capture());
         assertThat(sigCap.getValue().kind()).isEqualTo(BasicSignals.REPLAN_REQUESTED);
         assertThat(sigCap.getValue().urgency()).isEqualTo(1.0);
     }
@@ -374,8 +378,8 @@ class GoalExplorerServiceTest {
     void injectSubgoal_createsChildAndOptionallyPinsCurrent() {
         GoalEntity parent = goal("root", "Main", GoalStatus.ACTIVE, GoalType.GOAL, null);
         when(planner.getGoalById("root")).thenReturn(parent);
-        AutobuilderService autobuilder = passThroughAutobuilder();
-        service.setAutobuilderService(autobuilder);
+        RunCoordinator run = passThroughRun();
+        service.setRunCoordinator(run);
 
         GoalInjectSubgoalRequest req = new GoalInjectSubgoalRequest(
                 "Add /health endpoint", true, List.of("returns 200", "JSON body"), null
@@ -394,7 +398,7 @@ class GoalExplorerServiceTest {
         // setAsCurrent=true → REPLAN_REQUESTED injected
         ArgumentCaptor<com.walpro.autobuilder.run.ChannelRequest> sigCap =
                 ArgumentCaptor.forClass(com.walpro.autobuilder.run.ChannelRequest.class);
-        verify(autobuilder).injectRequest(sigCap.capture());
+        verify(run).injectRequest(sigCap.capture());
         assertThat(sigCap.getValue().kind()).isEqualTo(BasicSignals.REPLAN_REQUESTED);
     }
 
@@ -402,8 +406,8 @@ class GoalExplorerServiceTest {
     void injectSubgoal_noSignalWhenNotSetAsCurrent() {
         GoalEntity parent = goal("root", "Main", GoalStatus.ACTIVE, GoalType.GOAL, null);
         when(planner.getGoalById("root")).thenReturn(parent);
-        AutobuilderService autobuilder = passThroughAutobuilder();
-        service.setAutobuilderService(autobuilder);
+        RunCoordinator run = passThroughRun();
+        service.setRunCoordinator(run);
 
         ActionResultDto r = service.injectSubgoal("root", new GoalInjectSubgoalRequest(
                 "work item", false, List.of(), "custom-role"
@@ -412,7 +416,7 @@ class GoalExplorerServiceTest {
         assertThat(r.ok()).isTrue();
         verify(goalCommands).addSubGoal(anyString(), eq("work item"), eq(false),
                 eq("root"), eq("custom-role"), any());
-        verify(autobuilder, never()).injectRequest(any());
+        verify(run, never()).injectRequest(any());
     }
 
     @Test

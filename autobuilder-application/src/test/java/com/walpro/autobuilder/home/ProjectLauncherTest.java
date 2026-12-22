@@ -240,7 +240,7 @@ class ProjectLauncherTest {
         launcher.start(new ProjectChoice("data/a", "ADOPT_PROJECT", null)).get(5, TimeUnit.SECONDS);
 
         launcher.stopRequested();
-        service.pause("user-pause"); // what POST /home/stop sends the run
+        Run.of(service).pause("user-pause"); // what POST /home/stop sends the run
         Run.of(service).tick(); // the tick still fires with the scheduler off
 
         assertThat(launcher.describe()).containsEntry("state", "ENDED").containsEntry("endReason", "user-pause");
@@ -267,7 +267,7 @@ class ProjectLauncherTest {
 
         launcher.stopRequested();
         // T4-ML: the pause answers at once and lands when the cycle ends.
-        assertThat(service.pause("user-pause")).isFalse();
+        assertThat(Run.of(service).pause("user-pause")).isFalse();
 
         assertThat(launcher.describe()).containsEntry("state", "RUNNING").containsKey("stopping");
         assertThatThrownBy(launcher::returnHome).hasMessageContaining("still running");
@@ -300,12 +300,13 @@ class ProjectLauncherTest {
     @SuppressWarnings("unchecked")
     private static ConfigurableApplicationContext contextServing(AutobuilderService service) {
         ConfigurableApplicationContext ctx = mock(ConfigurableApplicationContext.class);
-        org.springframework.beans.factory.ObjectProvider<AutobuilderService> provider =
+        // T4-MC step 5b: why the loop stopped is the run coordinator's
+        org.springframework.beans.factory.ObjectProvider<com.walpro.autobuilder.core.service.RunCoordinator> provider =
                 mock(org.springframework.beans.factory.ObjectProvider.class);
-        when(provider.getIfAvailable()).thenReturn(service);
+        when(provider.getIfAvailable()).thenReturn(Run.of(service));
         when(ctx.isActive()).thenReturn(true);
         when(ctx.getEnvironment()).thenReturn(new org.springframework.core.env.StandardEnvironment());
-        when(ctx.getBeanProvider(AutobuilderService.class)).thenReturn(provider);
+        when(ctx.getBeanProvider(com.walpro.autobuilder.core.service.RunCoordinator.class)).thenReturn(provider);
         // T4-MC step 3: whether the run holds or waits for a goal is the project lifecycle's
         org.springframework.beans.factory.ObjectProvider<ProjectLifecycle> lifecycle =
                 mock(org.springframework.beans.factory.ObjectProvider.class);

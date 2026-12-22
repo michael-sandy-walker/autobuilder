@@ -26,8 +26,8 @@ import java.util.Optional;
  *
  * <p>A rewind's restore puts every state holder back; what it cannot put back is the carried cycle context, which is not
  * a holder. Each rewind here returns that half as a {@link Settled}: the context the next cycle starts from and whether a
- * person's pause stands. The run's state still lives in {@link AutobuilderService}, which applies it, until T4-MC step 5b
- * gives it to {@link RunCoordinator} (see {@code docs/architecture/T4-MC.md}, "What step 5 takes over from step 2").
+ * person's pause stands. Whoever holds the context at the time writes it into {@link RunCoordinator}: the coordinator
+ * itself for the operator's rewind made between cycles, the cycle for the rest, which happen inside one.
  *
  * <p>Holds the count of merged cycles since the last mid-run preserve. It is checkpointed with the run's other brakes,
  * under the service's "runBrakes" ({@link #cyclesSincePreserve()} and {@link #restoreCyclesSincePreserve}), so points

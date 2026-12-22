@@ -178,16 +178,8 @@ class AutobuilderServiceTest {
         verify(cycleExecutor).runCycle(prepared);
         verify(cyclePersistenceService).persistSnapshot(afterRun);
 
-        // Optional: assert that AutobuilderService.context was updated
-        // (uses reflection to access the private field)
-        try {
-            var field = AutobuilderService.class.getDeclaredField("context");
-            field.setAccessible(true);
-            CycleContextData stored = (CycleContextData) field.get(autobuilderService);
-            assertThat(stored).isSameAs(afterPersist);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        // the context carried to the next cycle is the one the cycle ended with
+        assertThat(Run.of(autobuilderService).getContext()).containsSame(afterPersist);
     }
 
     @Test
@@ -1251,24 +1243,13 @@ class AutobuilderServiceTest {
 
     // --- helpers ---
 
+    /** The carried context the next cycle starts from (the run coordinator's). */
     private void setStoredContext(CycleContextData ctx) {
-        try {
-            var field = AutobuilderService.class.getDeclaredField("context");
-            field.setAccessible(true);
-            field.set(autobuilderService, ctx);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        org.springframework.test.util.ReflectionTestUtils.setField(Run.of(autobuilderService), "context", ctx);
     }
 
     private CycleContextData getStoredContext() {
-        try {
-            var field = AutobuilderService.class.getDeclaredField("context");
-            field.setAccessible(true);
-            return (CycleContextData) field.get(autobuilderService);
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
+        return Run.of(autobuilderService).getContext().orElse(null);
     }
 
     private static CycleContextData contextWithResult(CycleResultState state) {

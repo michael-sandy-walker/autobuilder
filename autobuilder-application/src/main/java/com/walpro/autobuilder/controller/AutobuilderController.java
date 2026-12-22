@@ -235,7 +235,7 @@ public class AutobuilderController {
      */
     @GetMapping("/status")
     public ResponseEntity<AutobuilderStatusResponse> status() {
-        Optional<CycleContextData> maybeContext = autobuilderService.getContext();
+        Optional<CycleContextData> maybeContext = runCoordinator.getContext();
         AutobuilderStatusResponse body = maybeContext
                 .map(AutobuilderStatusResponse::from)
                 .orElseGet(AutobuilderStatusResponse::empty);
@@ -767,7 +767,7 @@ public class AutobuilderController {
      */
     @PostMapping("/pause")
     public ResponseEntity<Map<String, Object>> pause() {
-        boolean now = autobuilderService.pause("user-pause");
+        boolean now = runCoordinator.pause("user-pause");
         return ResponseEntity.ok(Map.of("ok", true, "appliedNow", now, "message", now
                 ? "Paused: the loop halts before its next cycle."
                 : "A cycle is running; the loop pauses when it ends."));
@@ -781,7 +781,7 @@ public class AutobuilderController {
      */
     @PostMapping("/resume")
     public ResponseEntity<Map<String, Object>> resume() {
-        boolean now = autobuilderService.clearHaltSignals();
+        boolean now = runCoordinator.clearHaltSignals();
         return ResponseEntity.ok(Map.of("ok", true, "appliedNow", now, "message", now
                 ? "Halt signals cleared."
                 : "A cycle is running; the halt signals are cleared when it ends."));
@@ -900,7 +900,7 @@ public class AutobuilderController {
         // the result of the cycle that was just backed out of and pauses the loop again.
         // T4-EL: a cycle in progress no longer refuses the request -- it is queued and performed at
         // the next cycle boundary, which the rewind_performed event then reports.
-        var request = autobuilderService.requestOperatorRewind(target, mode);
+        var request = runCoordinator.requestOperatorRewind(target, mode);
         if (request.queued()) {
             return ResponseEntity.accepted().body(Map.of("ok", true, "queued", true, "toCycleId", target,
                     "message", "A cycle is running; the rewind to " + target
@@ -929,7 +929,7 @@ public class AutobuilderController {
         body.put("clean", result.clean());
         body.put("failures", result.failures());
         // Which state the loop is left in, so the caller does not have to guess whether to resume.
-        boolean paused = autobuilderService.userPaused();
+        boolean paused = runCoordinator.userPaused();
         body.put("paused", paused);
         body.put("message", "Returned to " + result.toCycleId() + (paused
                 ? ". The loop stays paused because you paused it; POST /autobuilder/resume to continue from there."
@@ -967,7 +967,7 @@ public class AutobuilderController {
                 com.walpro.autobuilder.run.SignalReadout.familyOf(type);
         boolean now;
         if (family == com.walpro.autobuilder.run.SignalReadout.Family.REQUEST) {
-            now = autobuilderService.injectRequest(com.walpro.autobuilder.run.ChannelRequest.of(
+            now = runCoordinator.injectRequest(com.walpro.autobuilder.run.ChannelRequest.of(
                     type, strength, "user-edit",
                     com.walpro.autobuilder.run.ChannelRequest.horizonFromDecay(strength, decayPerCycle)));
         } else if (family == com.walpro.autobuilder.run.SignalReadout.Family.WINDOW) {
@@ -975,18 +975,18 @@ public class AutobuilderController {
             // is an explicit revocation (pause-and-poke keeps its full vocabulary).
             String role = com.walpro.autobuilder.run.BasicSignals.roleNameFor(type);
             if (strength <= 0.0) {
-                now = autobuilderService.removeSignal(type);
+                now = runCoordinator.removeSignal(type);
             } else {
-                now = autobuilderService.injectWindow(com.walpro.autobuilder.run.ParticipationWindow.of(
+                now = runCoordinator.injectWindow(com.walpro.autobuilder.run.ParticipationWindow.of(
                         role, strength, decayPerCycle, "user-edit"));
             }
         } else if (family == com.walpro.autobuilder.run.SignalReadout.Family.TOGGLE) {
             // T4-BZ-5 (Q-d): toggles are set/cleared, not stored — SYSTEM_PAUSED records a
             // reason, the operator switches flip their booleans; strength 0 clears.
             if (com.walpro.autobuilder.run.BasicSignals.SYSTEM_PAUSED.equals(type)) {
-                now = strength <= 0.0 ? autobuilderService.removeSignal(type) : autobuilderService.pause("user-edit");
+                now = strength <= 0.0 ? runCoordinator.removeSignal(type) : runCoordinator.pause("user-edit");
             } else {
-                now = autobuilderService.setOperatorSwitch(type, strength > 0.0);
+                now = runCoordinator.setOperatorSwitch(type, strength > 0.0);
             }
         } else {
             // T4-BZ-5 (Q-d): a computed fact cannot be injected — the operator pokes the
@@ -1009,7 +1009,7 @@ public class AutobuilderController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("ok", false, "message", "Invalid signal name: " + name));
         }
-        boolean now = autobuilderService.removeSignal(type);
+        boolean now = runCoordinator.removeSignal(type);
         return ResponseEntity.ok(Map.of("ok", true, "appliedNow", now, "message", "Signal " + type.name()
                 + (now ? " removed." : " removed when the running cycle ends.")));
     }

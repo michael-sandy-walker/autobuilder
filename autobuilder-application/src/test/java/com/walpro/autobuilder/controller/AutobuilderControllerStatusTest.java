@@ -23,22 +23,24 @@ import static org.mockito.Mockito.when;
 class AutobuilderControllerStatusTest {
 
     private AutobuilderService service;
+    private com.walpro.autobuilder.core.service.RunCoordinator run;
     private ProjectKernel kernel;
     private AutobuilderController controller;
 
     @BeforeEach
     void setUp() {
         service = mock(AutobuilderService.class);
+        run = mock(com.walpro.autobuilder.core.service.RunCoordinator.class);
         kernel = mock(ProjectKernel.class);
-        // the status readout reads only the service and the journal; the other collaborators stay unset
-        controller = new AutobuilderController(service, null, null, mock(LlmUsageTracker.class), kernel, mock(RunIdentityService.class),
+        // the status readout reads only the run coordinator and the journal; the other collaborators stay unset
+        controller = new AutobuilderController(service, run, null, mock(LlmUsageTracker.class), kernel, mock(RunIdentityService.class),
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     @Test
     @DisplayName("a context a cycle behind the journal still shows the journal's revision")
     void aTrailingContextShowsTheJournalsRevision() throws Exception {
-        when(service.getContext()).thenReturn(Optional.of(CycleContextData.builder().cycleName("cycle-3").build()));
+        when(run.getContext()).thenReturn(Optional.of(CycleContextData.builder().cycleName("cycle-3").build()));
         when(kernel.committedRevision()).thenReturn(41L);
 
         var body = controller.status().getBody();
@@ -50,7 +52,7 @@ class AutobuilderControllerStatusTest {
     @Test
     @DisplayName("before the first cycle the readout already names the journal's revision")
     void beforeTheFirstCycle() throws Exception {
-        when(service.getContext()).thenReturn(Optional.empty());
+        when(run.getContext()).thenReturn(Optional.empty());
         when(kernel.committedRevision()).thenReturn(7L);
 
         var body = controller.status().getBody();
@@ -62,7 +64,7 @@ class AutobuilderControllerStatusTest {
     @Test
     @DisplayName("an unreadable journal leaves the revision empty and the readout answering")
     void anUnreadableJournal() throws Exception {
-        when(service.getContext()).thenReturn(Optional.empty());
+        when(run.getContext()).thenReturn(Optional.empty());
         when(kernel.committedRevision()).thenThrow(new IOException("journal locked"));
 
         var response = controller.status();

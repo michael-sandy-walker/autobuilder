@@ -85,7 +85,7 @@ class ControlLoopTerminationTest {
                 .cycleResultState(CycleResultState.GOAL_FULFILLED)
                 .build();
 
-        setField(service, "context", fulfilled);
+        setField(Run.of(service), "context", fulfilled);
 
         Run.of(service).tick();
 
@@ -93,9 +93,9 @@ class ControlLoopTerminationTest {
         verifyNoInteractions(contextCoordinator, cycleExecutor, cyclePersistenceService, cycleLoggingService);
 
         // Context remains unchanged
-        assertThat(service.getContext()).isPresent();
-        assertThat(service.getContext().get().cycleName()).isEqualTo("cycle-fulfilled");
-        assertThat(service.getContext().get().cycleResultState()).isEqualTo(CycleResultState.GOAL_FULFILLED);
+        assertThat(Run.of(service).getContext()).isPresent();
+        assertThat(Run.of(service).getContext().get().cycleName()).isEqualTo("cycle-fulfilled");
+        assertThat(Run.of(service).getContext().get().cycleResultState()).isEqualTo(CycleResultState.GOAL_FULFILLED);
     }
 
     @Test
@@ -109,7 +109,7 @@ class ControlLoopTerminationTest {
                 .cycleName("cycle-fulfilled")
                 .cycleResultState(CycleResultState.GOAL_FULFILLED)
                 .build();
-        setField(service, "context", fulfilled);
+        setField(Run.of(service), "context", fulfilled);
 
         Run.of(service).tick();
         Run.of(service).tick();
@@ -131,7 +131,7 @@ class ControlLoopTerminationTest {
                 .cycleResultState(CycleResultState.GOAL_EXHAUSTED)
                 .build()
                 .withPausedReason("empty-backlog-injection-limit");
-        setField(service, "context", paused);
+        setField(Run.of(service), "context", paused);
 
         Run.of(service).tick();
         Run.of(service).tick();
@@ -302,8 +302,8 @@ class ControlLoopTerminationTest {
         inOrder.verify(cyclePersistenceService).persistSnapshot(executed);
         inOrder.verify(cycleLoggingService).logCycleSummary(persisted);
 
-        assertThat(service.getContext()).isPresent();
-        assertThat(service.getContext().get()).isSameAs(persisted);
+        assertThat(Run.of(service).getContext()).isPresent();
+        assertThat(Run.of(service).getContext().get()).isSameAs(persisted);
     }
 
     @Test
@@ -317,8 +317,8 @@ class ControlLoopTerminationTest {
 
         verifyNoInteractions(contextCoordinator, cycleExecutor, cyclePersistenceService, cycleLoggingService);
 
-        assertThat(service.getContext()).isPresent();
-        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(service.getContext().get())).isTrue();
+        assertThat(Run.of(service).getContext()).isPresent();
+        assertThat(com.walpro.autobuilder.run.DerivedFacts.systemPaused(Run.of(service).getContext().get())).isTrue();
     }
 
     @Test
@@ -329,12 +329,12 @@ class ControlLoopTerminationTest {
         Settings.replace(service, v -> v.schedulerEnabled = false);
         Run.of(service).tick();
 
-        service.pause("user-pause");
+        Run.of(service).pause("user-pause");
         // The tick still fires with the scheduler off; it must not clear the halt (seen live 2026-11-16).
         Run.of(service).tick();
 
-        assertThat(service.haltReason()).contains("user-pause");
-        assertThat(service.isPaused()).isTrue();
+        assertThat(Run.of(service).haltReason()).contains("user-pause");
+        assertThat(Run.of(service).isPaused()).isTrue();
         verifyNoInteractions(contextCoordinator, cycleExecutor);
     }
 
@@ -342,13 +342,13 @@ class ControlLoopTerminationTest {
     void pause_whenSchedulerDisabledWithAContext_recordsTheReasonAndHalts() throws Exception {
         AutobuilderService service = newService();
         Settings.replace(service, v -> v.schedulerEnabled = false);
-        setField(service, "context", CycleContextData.builder().cycleName("cycle-1")
+        setField(Run.of(service), "context", CycleContextData.builder().cycleName("cycle-1")
                 .cycleResultState(CycleResultState.CONTINUE).build());
 
-        service.pause(null);
+        Run.of(service).pause(null);
 
-        assertThat(service.haltReason()).contains("user-pause");
-        assertThat(service.getContext().get().pausedReason()).isEqualTo("user-pause");
+        assertThat(Run.of(service).haltReason()).contains("user-pause");
+        assertThat(Run.of(service).getContext().get().pausedReason()).isEqualTo("user-pause");
     }
 
     @Test
@@ -370,35 +370,35 @@ class ControlLoopTerminationTest {
         cycle.start();
         assertThat(inCycle.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
         // T4-ML: the stop answers at once (it used to wait out the cycle) and halts the run when the cycle ends.
-        assertThat(service.pause("user-pause")).as("applied when the cycle ends, not now").isFalse();
-        assertThat(service.haltReason()).isEmpty();
+        assertThat(Run.of(service).pause("user-pause")).as("applied when the cycle ends, not now").isFalse();
+        assertThat(Run.of(service).haltReason()).isEmpty();
         release.countDown();
         cycle.join(5000);
-        assertThat(service.haltReason()).contains("user-pause");
+        assertThat(Run.of(service).haltReason()).contains("user-pause");
     }
 
     @Test
     void pause_whenSchedulerEnabled_leavesTheHaltToTheTick() throws Exception {
         AutobuilderService service = newService();
-        setField(service, "context", CycleContextData.builder().cycleName("cycle-1")
+        setField(Run.of(service), "context", CycleContextData.builder().cycleName("cycle-1")
                 .cycleResultState(CycleResultState.CONTINUE).build());
 
-        service.pause("user-pause");
+        Run.of(service).pause("user-pause");
 
-        assertThat(service.haltReason()).isEmpty();
-        assertThat(service.getContext().get().pausedReason()).isEqualTo("user-pause");
+        assertThat(Run.of(service).haltReason()).isEmpty();
+        assertThat(Run.of(service).getContext().get().pausedReason()).isEqualTo("user-pause");
     }
 
     @Test
     void clearHaltSignals_liftsAHaltTakenWithoutTheScheduler() throws Exception {
         AutobuilderService service = newService();
         Settings.replace(service, v -> v.schedulerEnabled = false);
-        service.pause("user-pause");
+        Run.of(service).pause("user-pause");
 
-        service.clearHaltSignals();
+        Run.of(service).clearHaltSignals();
 
-        assertThat(service.haltReason()).isEmpty();
-        assertThat(service.isPaused()).isFalse();
+        assertThat(Run.of(service).haltReason()).isEmpty();
+        assertThat(Run.of(service).isPaused()).isFalse();
     }
 
     private static void setField(Object target, String fieldName, Object value) throws Exception {

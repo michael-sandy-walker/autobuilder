@@ -27,8 +27,6 @@ import com.walpro.autobuilder.settings.AutobuilderConfigProperties;
 import com.walpro.autobuilder.structure.AdoptionManifest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -44,7 +42,7 @@ import java.util.Optional;
  *
  * <p>What a start or a Continue restores into the run's state between cycles (the carried cycle context, the halt flags,
  * the service's own recorded decisions) is returned as a {@link Continued} for {@link AutobuilderService} to take over,
- * which holds that state until T4-MC step 5 gives it to {@link RunCoordinator}. Commands that need the run lock and a
+ * which restores its own decisions and gives the carried context and the pause to {@link RunCoordinator}. Commands that need the run lock and a
  * point written afterwards ({@code startNow}, {@code setRootGoal}, the reset) are entered through the service, which
  * holds the lock and writes the point, for the same reason (see {@code docs/architecture/T4-MC.md}).
  */
@@ -57,7 +55,6 @@ import java.util.Optional;
 public class ProjectLifecycle {
 
     private final RunSettings settings;
-    private final RunCoordinator run;
     private final StartModeService startModeService;
     private final SeedCoordinator seedCoordinator;
     private final BuildSystemBootstrap buildSystemBootstrap;
@@ -156,20 +153,14 @@ public class ProjectLifecycle {
         return Optional.ofNullable(continued);
     }
 
-    /** T4-EG: the first cycle is owed once the application is up (see {@link #runFirstCycle}). */
+    /** T4-EG: the first cycle is owed once the application is up (see {@link RunCoordinator#runFirstCycle}). */
     private volatile boolean firstCycleWhenReady = false;
 
-    /**
-     * The first cycle, once every bean exists. It used to run at the end of {@code init}, inside this bean's own
-     * creation, so the state manifest could not hand the service over: the first cycle's checkpoint was written
-     * without its decisions (field, 2026-11-04: "checkpoint was incomplete when taken: autobuilderService:
-     * unresolvable -- currently in creation"), and a Continue from that point re-ran a fulfilled terminal.
-     */
-    @EventListener(ApplicationReadyEvent.class)
-    public void runFirstCycle() {
-        if (!firstCycleWhenReady) return;
+    /** Whether the start owes the first cycle; true once, then false. */
+    boolean takeFirstCycle() {
+        if (!firstCycleWhenReady) return false;
         firstCycleWhenReady = false;
-        run.tick();
+        return true;
     }
 
     /**
@@ -209,7 +200,7 @@ public class ProjectLifecycle {
      * T4-CQ: the root goal of an adopted project, set by the operator. T4-ML: a command like the others -- between
      * cycles, under the run lock, with a point written so a Continue finds the goal (it was the controller's own,
      * unlocked, so two requests could both find no root); the caller ({@code AutobuilderService.setRootGoal}) holds the
-     * lock and writes the point, which carries the cycle context it holds until T4-MC step 5.
+     * lock and writes the point, which carries the run's cycle context.
      *
      * @return the new root goal's id
      * @throws IllegalStateException when the run already has a root goal
@@ -308,7 +299,7 @@ public class ProjectLifecycle {
      *
      * <p>T4-MC step 3: the restore happens here; what it restored into the run's own state -- the carried cycle
      * context, the halt flags, the decisions the point recorded for the service -- is returned for the service to take
-     * over ({@code AutobuilderService.continuedFrom}), until step 5 gives that state to {@code RunCoordinator}.
+     * over ({@code AutobuilderService.continuedFrom}), which gives the context and the pause to {@code RunCoordinator}.
      *
      * @return what was restored, or null when the project goes on from the state on disk
      */

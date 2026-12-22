@@ -91,7 +91,7 @@ class AutobuilderServiceCommandTest {
     @Test
     @DisplayName("a pause during a cycle answers at once and is applied when the cycle ends")
     void aPauseDuringACycleIsAppliedAtItsEnd() throws Exception {
-        ReflectionTestUtils.setField(service, "context", CycleContextData.builder().cycleName("cycle-1").build());
+        ReflectionTestUtils.setField(Run.of(service), "context", CycleContextData.builder().cycleName("cycle-1").build());
         CountDownLatch end = new CountDownLatch(1);
         Thread cycle = new Thread(() -> Run.of(service).exclusively(() -> {   // holds the run lock like a cycle
             try {
@@ -104,21 +104,21 @@ class AutobuilderServiceCommandTest {
         cycle.start();
         while (!lock.isLocked()) Thread.onSpinWait();
 
-        assertThat(service.pause("user-pause")).as("queued, not applied").isFalse();
-        assertThat(service.getContext().orElseThrow().pausedReason()).isNull();
+        assertThat(Run.of(service).pause("user-pause")).as("queued, not applied").isFalse();
+        assertThat(Run.of(service).getContext().orElseThrow().pausedReason()).isNull();
 
         end.countDown();
         cycle.join(5_000);
-        assertThat(service.getContext().orElseThrow().pausedReason()).isEqualTo("user-pause");
+        assertThat(Run.of(service).getContext().orElseThrow().pausedReason()).isEqualTo("user-pause");
     }
 
     @Test
     @DisplayName("a pause with no cycle under way is applied at once")
     void aPauseBetweenCyclesIsAppliedAtOnce() {
-        ReflectionTestUtils.setField(service, "context", CycleContextData.builder().cycleName("cycle-1").build());
+        ReflectionTestUtils.setField(Run.of(service), "context", CycleContextData.builder().cycleName("cycle-1").build());
 
-        assertThat(service.pause("user-pause")).isTrue();
-        assertThat(service.getContext().orElseThrow().pausedReason()).isEqualTo("user-pause");
+        assertThat(Run.of(service).pause("user-pause")).isTrue();
+        assertThat(Run.of(service).getContext().orElseThrow().pausedReason()).isEqualTo("user-pause");
     }
 
     @Test

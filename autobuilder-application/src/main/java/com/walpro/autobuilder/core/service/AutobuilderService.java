@@ -41,8 +41,8 @@ import com.walpro.autobuilder.run.DerivedFacts;
 @Service
 @RequiredArgsConstructor
 @StateHolder(value = StateBucket.CAPTURE,
-        note = "stagnation, zero-work, exhaustion and fingerprint-repeat counters plus the pause "
-                + "flag decide promotion, division and halting")
+        note = "the run's brakes (\"runBrakes\"): the score plateau's last score, and the stop counters, the mid-run "
+                + "preserve count and the pause episode it captures and restores for their owners")
 public class AutobuilderService implements CheckpointableState {
 
     private final CycleContextCoordinator contextCoordinator;
@@ -88,17 +88,6 @@ public class AutobuilderService implements CheckpointableState {
      */
     private final com.walpro.autobuilder.core.build.PreHaltPackagingCheck preHaltPackagingCheck;
 
-    /**
-     * T4-CD slice 2: writes the run end report (terminal self-description) once per
-     * pause episode, at the same home as T4-CA preserve.
-     */
-    private final com.walpro.autobuilder.core.persistence.RunEndReportService runEndReportService;
-
-    /**
-     * T4-FC: after each end report, Autobuilder drafts what its own code should change from this run, checks the
-     * drafts and records them (off the cycle thread).
-     */
-    private final com.walpro.autobuilder.core.propose.ProposeStep proposeStep;
 
 
 
@@ -120,32 +109,9 @@ public class AutobuilderService implements CheckpointableState {
     private final com.walpro.autobuilder.platform.RunIdentityService runIdentityService;
 
 
-    /**
-     * T4-EL: what became of an operator's rewind request -- performed at once ({@code result} set),
-     * queued for the next cycle boundary ({@code queued}), or not possible here (neither: no
-     * checkpointing in this context).
-     */
-    public record OperatorRewindRequest(com.walpro.autobuilder.core.checkpoint.RewindService.Result result,
-                                        boolean queued) {
-    }
-
-    /**
-     * Executed context (bootstrap or normal cycle).
-     * May be {@code null} before the first successful run.
-     */
-    // T4-MC step 5: the carried context and the halt flags below (systemPaused, pausedWithoutScheduler,
-    // pauseEventEmitted, endReportWrittenThisEpisode, cyclesRun, schedulerDisabledNoted) move to RunCoordinator, with
-    // the operator requests that edit them; every reader and writer is listed in docs/architecture/T4-MC.md, "What step 5 takes over from step 2".
-    private volatile CycleContextData context;
 
 
-    /**
-     * T1-FL: the pause reason reserved for LlmCircuitBreaker-caused pauses. Only pauses carrying
-     * exactly this reason auto-resume when the breaker's timed cooldown elapses.
-     */
-    private static final String LLM_BREAKER_PAUSE_REASON = StopPolicy.LLM_BREAKER_PAUSE_REASON;
-    /** The pause reason and end-report reason of a run that reached its goal (also read by the home screen). */
-    public static final String GOAL_FULFILLED_REASON = "goal-fulfilled";
+
 
     /**
      * T1-GC: the floor and ceiling for backing off after a cycle that could not even start.
@@ -195,22 +161,10 @@ public class AutobuilderService implements CheckpointableState {
     private static final double PLATEAU_BAND = 0.03;
 
 
-    // T4-MC step 5: run state between cycles, moving to RunCoordinator (docs/architecture/T4-MC.md, "What step 5 takes over from step 2").
+    // T4-MC step 5c: the cycle's own, moving with it to CycleCoordinator.
     private boolean schedulerDisabledNoted;
     /** T4-MC: cycles handed to the executor, so a requested cycle can say whether it ran. Read and written under the lock. */
     private long cyclesRun;
-    /** T1-GO: the reason of a pause taken at once because the scheduler is off, or null. */
-    private String pausedWithoutScheduler;
-
-    private boolean systemPaused = false;
-
-
-    /** T5-BF follow-up: guards {@link #emitSystemPausedOnce} — one behaviour event per pause
-     *  episode. Reset alongside {@code systemPaused} on the first provably-unpaused tick. */
-    private boolean pauseEventEmitted = false;
-
-    /** T4-CD slice 2: guards the end report write — one end report per pause episode. */
-    private boolean endReportWrittenThisEpisode = false;
 
     /**
      * T4-DQ: takes the per-cycle checkpoint.
@@ -236,8 +190,8 @@ public class AutobuilderService implements CheckpointableState {
      * The interval and the limits are configuration ({@link RunSettings}).
      */
     // T4-MC step 5: this snapshot has three owners -- the stop counters StopPolicy's, cyclesSincePreserve
-    // RecoveryCoordinator's, the halt flags RunCoordinator's to come; points written before the split keep them under
-    // "runBrakes" (docs/architecture/T4-MC.md, "What step 5 takes over from step 2").
+    // RecoveryCoordinator's, the pause episode RunCoordinator's; points carry them under "runBrakes" together, so this
+    // service still captures and restores them (docs/architecture/T4-MC.md, "What step 5 takes over from step 2").
     // T4-MK: "consecutiveSameFingerprintCycles" went with the T2-CD promotion (2026-12-10); checkpoints written before
     // still carry it.
     @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"consecutiveSameFingerprintCycles"})
@@ -260,10 +214,11 @@ public class AutobuilderService implements CheckpointableState {
     @Override
     public Object captureState() {
         StopPolicy.Counters stop = stopPolicy.counters();
+        RunCoordinator.Episode episode = run.episode();
         return new Snapshot(recovery.cyclesSincePreserve(), stop.consecutiveSubgoalExhaustionsWithoutMerge(),
                 stop.consecutiveStagnatingCyclesWithoutMerge(), lastEvaluatedScore, stop.consecutiveZeroWorkCycles(),
                 stop.consecutivePlannerEmptyOutputCycles(), stop.subgoalRetryCount(),
-                systemPaused, pauseEventEmitted, endReportWrittenThisEpisode);
+                episode.systemPaused(), episode.pauseEventEmitted(), episode.endReportWrittenThisEpisode());
     }
 
     @Override
@@ -272,10 +227,7 @@ public class AutobuilderService implements CheckpointableState {
         recovery.restoreCyclesSincePreserve(0);
         lastEvaluatedScore = Double.NaN;
         stopPolicy.restore(null);
-        systemPaused = false;
-        pauseEventEmitted = false;
-        pausedWithoutScheduler = null;
-        endReportWrittenThisEpisode = false;
+        run.restoreEpisode(null);
         if (state == null || state.isNull()) return;
         Snapshot snapshot = mapper.convertValue(state, Snapshot.class);
         recovery.restoreCyclesSincePreserve(snapshot.cyclesSincePreserve());
@@ -283,36 +235,10 @@ public class AutobuilderService implements CheckpointableState {
         stopPolicy.restore(new StopPolicy.Counters(snapshot.consecutiveZeroWorkCycles(),
                 snapshot.consecutivePlannerEmptyOutputCycles(), snapshot.consecutiveStagnatingCyclesWithoutMerge(),
                 snapshot.consecutiveSubgoalExhaustionsWithoutMerge(), snapshot.subgoalRetryCount()));
-        systemPaused = snapshot.systemPaused();
-        pauseEventEmitted = snapshot.pauseEventEmitted();
-        endReportWrittenThisEpisode = snapshot.endReportWrittenThisEpisode();
+        run.restoreEpisode(new RunCoordinator.Episode(snapshot.systemPaused(), snapshot.pauseEventEmitted(),
+                snapshot.endReportWrittenThisEpisode()));
     }
 
-    /**
-     * T4-DQ: whether the loop is halted. Read by the operator rewind endpoint, which refuses to
-     * replace {@code output/} and rewrite goal state underneath a cycle that is still running.
-     */
-    public boolean isPaused() {
-        return systemPaused;
-    }
-
-    public Optional<CycleContextData> getContext() {
-        return Optional.ofNullable(context);
-    }
-
-    /**
-     * T4-ED: why the loop has stopped, when it has -- a terminal or a person's pause. Empty while it runs, and
-     * while it only waits for the model endpoint to come back, which is not an end.
-     */
-    public Optional<String> haltReason() {
-        if (!systemPaused) return Optional.empty();
-        if (context == null) return Optional.ofNullable(pausedWithoutScheduler);
-        // A fulfilled run carries no pausedReason (see the GOAL_FULFILLED branch of the tick).
-        if (context.cycleResultState() == CycleResultState.GOAL_FULFILLED) return Optional.of(GOAL_FULFILLED_REASON);
-        String reason = context.pausedReason();
-        if (LLM_BREAKER_PAUSE_REASON.equals(reason)) return Optional.empty();
-        return Optional.of(reason == null || reason.isBlank() ? "paused" : reason);
-    }
 
     /**
      * Banks an output-verification pass map onto the subgoal. When the subgoal declared no
@@ -343,140 +269,6 @@ public class AutobuilderService implements CheckpointableState {
         return unmet;
     }
 
-    // T4-MC step 5: the operator requests below (injectRequest .. clearHaltSignals) already queue through
-    // RunCoordinator.atCycleBoundary; they move there with the carried context (docs/architecture/T4-MC.md, "What step 5 takes over from step 2").
-
-    /**
-     * T4-BZ-3 (Q-d): operator/REST injection for request-family kinds — enqueues on the
-     * request channel instead of writing the stored signal map. Same locking/no-context
-     * contract as {@link #pause}.
-     */
-    public boolean injectRequest(ChannelRequest request) {
-        if (request == null) return true;
-        return run.atCycleBoundary(() -> {
-            if (context == null) {
-                log.debug("injectRequest {} ignored — no context yet", request.kind());
-                return;
-            }
-            context = context.issueRequest(request);
-            log.info("injectRequest: {} urgency={} source={}", request.kind(), request.urgency(), request.source());
-        });
-    }
-
-    /**
-     * T4-BZ-4 (Q-d): operator/REST grant of a role's participation window — WINDOW-family
-     * names grant/refresh instead of writing the stored signal map. Same locking/no-context
-     * contract as {@link #pause}.
-     */
-    public boolean injectWindow(com.walpro.autobuilder.run.ParticipationWindow window) {
-        if (window == null) return true;
-        return run.atCycleBoundary(() -> {
-            if (context == null) {
-                log.debug("injectWindow {} ignored — no context yet", window.role());
-                return;
-            }
-            context = context.grantWindow(window);
-            log.info("injectWindow: {} boost={} source={}", window.role(), window.boost(), window.source());
-        });
-    }
-
-    /**
-     * T4-BZ-5: the pause toggle — REST pause and TOGGLE-family injection set a recorded
-     * reason; {@link #clearHaltSignals} clears it.
-     */
-    public boolean pause(String reason) {
-        return run.atCycleBoundary(() -> {
-            if (!settings.schedulerEnabled()) {
-                // T1-GO: the tick turns a recorded pause into a halt, and with the scheduler off no tick
-                // ever does -- the stop was asked for and the run never ended. Holding the lock means no
-                // cycle is under way, and none will start on its own, so the halt is now.
-                String why = reason != null ? reason : "user-pause";
-                if (context != null) context = context.withPausedReason(why);
-                pausedWithoutScheduler = why;
-                systemPaused = true;
-                log.info("pause: reason={} -- the scheduler is off, so the run halts at once", why);
-                if (context != null) emitSystemPausedOnce(context.cycleName(), why, 0);
-                return;
-            }
-            if (context == null) {
-                log.debug("pause({}) ignored — no context yet", reason);
-                return;
-            }
-            context = context.withPausedReason(reason != null ? reason : "user-pause");
-            log.info("pause: reason={}", reason);
-        });
-    }
-
-    /**
-     * T4-BZ-5: operator switch (formerly the REST-injected STEERING_SUPPRESS signal).
-     */
-    public boolean setOperatorSwitch(SignalType type, boolean on) {
-        return run.atCycleBoundary(() -> {
-            if (context == null) {
-                log.debug("setOperatorSwitch({}, {}) ignored — no context yet", type, on);
-                return;
-            }
-            if (BasicSignals.STEERING_SUPPRESS.equals(type)) {
-                context = context.withSteeringSuppressed(on);
-            }
-            log.info("setOperatorSwitch: {} = {}", type.name(), on);
-        });
-    }
-
-    /**
-     * Removes a single signal by type from the carried-over cycle context.
-     * No-op when no context exists. Safe to call from REST handlers.
-     */
-    public boolean removeSignal(SignalType type) {
-        if (type == null) return true;
-        return run.atCycleBoundary(() -> {
-            if (context == null) {
-                log.debug("removeSignal {} ignored — no context yet", type);
-                return;
-            }
-            // T4-BZ-3: consumeRequest clears both carriers (open request + stored twin), so
-            // DELETE keeps working for every family during the migration. T4-BZ-4: a ROLE_*
-            // name additionally revokes the participation window (all carriers clear).
-            context = context.consumeRequest(type);
-            String role = com.walpro.autobuilder.run.BasicSignals.roleNameFor(type);
-            if (role != null) {
-                context = context.revokeWindow(role);
-            }
-            // T4-BZ-5: toggles clear their carriers too.
-            if (BasicSignals.SYSTEM_PAUSED.equals(type)) {
-                context = context.withPausedReason(null);
-            } else if (BasicSignals.STEERING_SUPPRESS.equals(type)) {
-                context = context.withSteeringSuppressed(false);
-            }
-            log.info("removeSignal: {} removed", type);
-        });
-    }
-
-    /**
-     * Clears the halt signals ({@code SYSTEM_PAUSED} and {@code GOAL_EXHAUSTED}) from the
-     * carried-over cycle context and flips the result state back to {@code CONTINUE} so the
-     * scheduler resumes on the next tick. No-op when no context exists (service not warmed).
-     * Intended for the "resume loop" action in the UI and for coverage-review follow-ups.
-     */
-    public boolean clearHaltSignals() {
-        return run.atCycleBoundary(() -> {
-            if (pausedWithoutScheduler != null) {
-                // T1-GO: the halt pause() set at once is lifted here, since no tick will lift it.
-                pausedWithoutScheduler = null;
-                systemPaused = false;
-                pauseEventEmitted = false;
-            }
-            if (context == null) {
-                log.debug("clearHaltSignals ignored — no context yet");
-                return;
-            }
-            context = context
-                    .withPausedReason(null)
-                    .withGoalExhaustedReason(null)
-                    .withCycleResultState(CycleResultState.CONTINUE);
-            log.info("clearHaltSignals: pause + goal-exhausted reasons cleared — loop will resume on next cycle");
-        });
-    }
 
 
 
@@ -484,8 +276,8 @@ public class AutobuilderService implements CheckpointableState {
 
 
     /**
-     * The start at boot: {@link ProjectLifecycle#start} decides and does it; what a Continue restored into the run's
-     * state is taken over here, where that state lives until T4-MC step 5.
+     * The start at boot: {@link ProjectLifecycle#start} decides and does it; what a Continue restored is taken over here:
+     * this service's own decisions, and the carried context and pause into {@link RunCoordinator}.
      */
     @PostConstruct
     public void init() throws IOException {
@@ -535,17 +327,10 @@ public class AutobuilderService implements CheckpointableState {
     private void continuedFrom(ProjectLifecycle.Continued continued) {
         List<String> failures = new java.util.ArrayList<>(continued.failures());
         restoreOwnDecisions(continued.point(), failures);
-        CycleContextData restored = continued.restored();
-        boolean stoppedByAPerson = restored != null && "user-pause".equals(restored.pausedReason());
-        if (restored != null) context = stoppedByAPerson ? restored.withPausedReason(null) : restored;
-        if (stoppedByAPerson) {
-            systemPaused = false;
-            pauseEventEmitted = false;
-            endReportWrittenThisEpisode = false;
-        }
+        boolean stoppedByAPerson = run.continueFrom(continued.restored());
         rootConvergenceTracker.resyncAfterRewind();
         log.warn("T4-EG: continued from {} as it was left{}{}", continued.at(),
-                stoppedByAPerson ? " -- the stop lifted" : systemPaused ? " -- halted, as it was" : "",
+                stoppedByAPerson ? " -- the stop lifted" : run.isPaused() ? " -- halted, as it was" : "",
                 failures.isEmpty() ? "" : "; " + failures);
     }
 
@@ -614,41 +399,17 @@ public class AutobuilderService implements CheckpointableState {
      */
     boolean runCycle(boolean requested) {
         long before = cyclesRun;
-        runAutobuilderCycleLocked(requested);
+        run.carry(cycle(run.getContext().orElse(null), requested));
         return cyclesRun > before;
     }
 
-    /**
-     * T5-BF follow-up: the single home for the {@code system_paused} behaviour event. Ten
-     * producers can pause the loop but only three ever emitted the event (the 2026-07-16
-     * afternoon halt via {@code empty-backlog-injection-limit} was invisible to the stream);
-     * every pause path now funnels through here, and the guard makes it exactly one event
-     * per pause episode regardless of how many producers and catch-alls see the same pause.
-     */
     /** Applies a stop decision: the pause event once, the goal marked exhausted when the decision says so, the pause. */
     private CycleContextData halt(CycleContextData context, StopPolicy.Halt halt) {
-        emitSystemPausedOnce(context.cycleName(), halt.reason(), halt.streak());
+        run.announcePauseOnce(context.cycleName(), halt.reason(), halt.streak());
         if (halt.exhausts()) context = context.withGoalExhaustedReason(halt.reason());
         return context.withPausedReason(halt.reason());
     }
 
-    private void emitSystemPausedOnce(String cycleId, String reason, int consecutiveZeroWorkCycles) {
-        if (pauseEventEmitted) {
-            return;
-        }
-        pauseEventEmitted = true;
-        behaviourLogger.systemPaused(cycleId, reason != null ? reason : "paused", consecutiveZeroWorkCycles);
-    }
-
-    /** T4-CD slice 2: one end report per pause episode, at the terminal the episode settled on. */
-    private void writeEndReportOnce(CycleContextData ctx, String terminalReason) {
-        if (endReportWrittenThisEpisode) {
-            return;
-        }
-        endReportWrittenThisEpisode = true;
-        runEndReportService.write(ctx, terminalReason != null ? terminalReason : "paused");
-        proposeStep.atRunEnd();
-    }
 
     /**
      * T4-MC: the cycle boundary, so that reading the cycle's context changes nothing. An interrupted publication
@@ -672,24 +433,33 @@ public class AutobuilderService implements CheckpointableState {
     }
 
 
-    private void runAutobuilderCycleLocked(boolean requested) {
+    /**
+     * One cycle, from the carried context it is given; returns the context the next cycle starts from (unchanged when a
+     * guard holds the cycle back). The run's pause episode is {@link RunCoordinator}'s, written through it.
+     */
+    private CycleContextData cycle(CycleContextData context, boolean requested) {
         // T4-DP: the start was refused, so nothing on disk was confirmed. Cycling here would undo
         // the point of the refusal, which is that the tree is left exactly as it was found.
         // T4-CQ: adopted with no goal is the same restraint for a different reason — there is
         // nothing to work towards, and the planner's fallback would invent goals that do not exist.
-        if (lifecycle.held() || lifecycle.awaitingGoal() || importPending()) return;
+        if (lifecycle.held() || lifecycle.awaitingGoal() || importPending()) return context;
         // T4-KO: a restore through the journal that the JVM stopped in the middle of is finished first, from the same
         // point, before anything else reads the half-restored state -- also under a pause, which a restore keeps.
-        if (finishInterruptedRestore()) return;
+        var finished = recovery.finishInterruptedRestore(context);
+        if (finished.isPresent()) return settled(finished.get(), context);
         // T1-GO: a stop taken at once because the scheduler is off. The tick still fires with the scheduler
         // off (it returns further down) and would otherwise clear the halt on its way there.
-        // Every path that resumes a run clears systemPaused, so the guard reads both.
-        if (pausedWithoutScheduler != null && systemPaused) return;
+        // Every path that resumes a run clears the pause, so the guard reads both.
+        if (run.pausedWithoutScheduler() != null && run.isPaused()) return context;
 
         // T4-EL: a rewind the operator asked for while the previous cycle ran. Done here, at the
         // boundary, under the lock this tick already holds -- and then the tick ends, so the next one
         // starts from the restored state exactly as an immediate operator rewind would leave it.
-        if (performQueuedOperatorRewind()) return;
+        RunCoordinator.QueuedRewind queued = run.takeQueuedRewind();
+        if (queued != null) {
+            var rewound = recovery.performQueuedOperatorRewind(context, queued);
+            if (rewound.isPresent()) return settled(rewound.get(), context);
+        }
 
         // T1-FL: a breaker-caused pause is a suspension, not a terminal. The breaker's timed
         // open (T1-FD) already encodes when the next attempt is allowed; once its cooldown
@@ -707,19 +477,18 @@ public class AutobuilderService implements CheckpointableState {
 
         if (!resumedFromLlmBreakerPause && context != null && context.cycleResultState() != null) {
             if (com.walpro.autobuilder.run.DerivedFacts.systemPaused(context)) {
-                if (!systemPaused) {
+                if (!run.isPaused()) {
                     // T4-DQ: every honest halt funnels through here — convergence stall, exhaustion
                     // runaway, empty-backlog limit, root exhaustion. Ask ONCE, at the one place
                     // they all reach, whether there is a better path to go back to instead.
-                    if (rewindBeforeHalting(context)) {
-                        return;
-                    }
-                    systemPaused = true;
+                    var rewound = recovery.rewindBeforeHalting(context);
+                    if (rewound.isPresent()) return settled(rewound.get(), context);
+                    run.halted();
                     log.info("System is paused (cycle {}). Skipping run.", context.cycleName());
                     // Catch-all for pause reasons raised outside this method (REST user-pause,
                     // recorded-state twins) — the guard suppresses it when a producer already
                     // emitted at raise time.
-                    emitSystemPausedOnce(context.cycleName(), context.pausedReason(), 0);
+                    run.announcePauseOnce(context.cycleName(), context.pausedReason(), 0);
                     // T4-DQ slice 4: the run is ending. If it explored more than one path, end it
                     // on the one that got FURTHEST rather than the one it happened to be on when
                     // the brake fired. This runs before preserve deliberately, so the state left
@@ -740,21 +509,21 @@ public class AutobuilderService implements CheckpointableState {
                     preservedArtifactService.preserve(context);
                     // T4-CD slice 2: end report AFTER preserve so the provenance on disk is this
                     // episode's own (the writer's haltCycle guard rejects a parent run's file).
-                    writeEndReportOnce(context, context.pausedReason());
-                    pointOutsideACycle("the loop halted (" + context.pausedReason() + ")");
+                    run.writeEndReportOnce(context, context.pausedReason());
+                    pointOutsideACycle(context, "the loop halted (" + context.pausedReason() + ")");
                 }
-                return;
+                return context;
             }
 
             switch (context.cycleResultState()) {
                 case GOAL_FULFILLED -> {
-                    if (!systemPaused) {
-                        systemPaused = true;
+                    if (!run.isPaused()) {
+                        run.halted();
                         log.info("Goal fulfilled. Pausing Autobuilder.");
                         // T5-BF: the happy-path halt leaves the same terminal marker in the
                         // behaviour stream as every other pause (fulfilled runs carry no
                         // pausedReason, so the post-cycle catch-all cannot see this one).
-                        emitSystemPausedOnce(context.cycleName(), GOAL_FULFILLED_REASON, 0);
+                        run.announcePauseOnce(context.cycleName(), RunCoordinator.GOAL_FULFILLED_REASON, 0);
                         // T4-CA (2026-07-24): the fulfilled terminal is an in-process halt too, so
                         // preserve the best verified snapshot here as well — the generic pause
                         // branch above (DerivedFacts.systemPaused) does this, but a fulfilled run
@@ -765,10 +534,10 @@ public class AutobuilderService implements CheckpointableState {
                         // T4-CD slice 2: a fulfilled terminal writes its end report too — the
                         // lineage's self-description says it finished, not just how it failed.
                         // AFTER preserve so the provenance on disk is this episode's own.
-                        writeEndReportOnce(context, GOAL_FULFILLED_REASON);
-                        pointOutsideACycle("the goal is fulfilled");
+                        run.writeEndReportOnce(context, RunCoordinator.GOAL_FULFILLED_REASON);
+                        pointOutsideACycle(context, "the goal is fulfilled");
                     }
-                    return;
+                    return context;
                 }
                 case SUBGOAL_EXHAUSTED -> {
                     String subGoalId = context.currentSubGoalId();
@@ -790,7 +559,7 @@ public class AutobuilderService implements CheckpointableState {
                     if (subGoalId == null) {
                         String reason = stopPolicy.noSubgoalToRecover();
                         context = context.withGoalExhaustedReason(reason).withPausedReason(reason);
-                        return;
+                        return context;
                     }
 
                     // T1-CF, T4-BP step 3: an exhausted subgoal may be done -- evolution simply ran out
@@ -967,7 +736,7 @@ public class AutobuilderService implements CheckpointableState {
                                 "GOAL_EXHAUSTED handler reached with COMPLETED root goalId=" + rootGoalId);
                     }
                     context = context.withPausedReason(stopPolicy.rootExhausted(rootGoalId));
-                    return;
+                    return context;
                 }
                 case STAGNATING -> {
                     // T2-AA: track cumulative stagnation per subgoal for pre-emptive exhaustion.
@@ -1007,7 +776,7 @@ public class AutobuilderService implements CheckpointableState {
                         context = context
                                 .withStagnationCircuitBreakerActive(true)
                                 .withPausedReason(stopPolicy.stagnationHalt());
-                        return;
+                        return context;
                     }
                     if (stagnation == StopPolicy.Stagnation.BREAKER) {
                         context = context.withStagnationCircuitBreakerActive(true);
@@ -1024,14 +793,12 @@ public class AutobuilderService implements CheckpointableState {
             }
         }
 
-        systemPaused = false;
-        pauseEventEmitted = false;
-        endReportWrittenThisEpisode = false;
+        run.running();
 
         Optional<String> breakerOpen = stopPolicy.breakerOpen();
         if (breakerOpen.isPresent()) {
             context = (context != null ? context : CycleContextData.builder().build()).withPausedReason(breakerOpen.get());
-            return;
+            return context;
         }
 
         if (!settings.schedulerEnabled() && !requested) {
@@ -1041,7 +808,7 @@ public class AutobuilderService implements CheckpointableState {
                 log.warn("Autobuilder scheduler disabled via configuration (autobuilder.scheduler.enabled=false)");
                 schedulerDisabledNoted = true;
             }
-            return;
+            return context;
         }
 
         com.walpro.autobuilder.goal.GoalCommands.SubGoalRepair repair = enterCycleBoundary();
@@ -1052,12 +819,15 @@ public class AutobuilderService implements CheckpointableState {
         }
         if (initialContext.isEmpty()) {
             noteContextFailureAndBackOff();
-            return;
+            return context;
         }
         noteContextPrepared();
 
         cyclesRun++;
         context = cycleExecutor.runCycle(initialContext.get());
+        // Carried at once, as well as at the end: should the post-cycle work below fail, the next cycle still starts
+        // from this cycle's record rather than judging the previous one's result again.
+        run.carry(context);
 
         // T2-CC: evolution declared #NoDiff — the LLM's #NoDiff response is an explicit assertion
         // that the current output already satisfies all criteria for the subgoal. Promote directly
@@ -1108,9 +878,8 @@ public class AutobuilderService implements CheckpointableState {
         // deadline-killed run ever gets — a SIGTERM runs no terminal code — and 55 of 115 recorded
         // runs die that way. The halt cases are handled where they all converge, at the pause
         // transition in this same class.
-        if (rewindIfGrinding(context)) {
-            return;
-        }
+        var rewound = recovery.rewindIfGrinding(context);
+        if (rewound.isPresent()) return settled(rewound.get(), context);
 
         // T4-AJ Part B: catch-up consolidation of equivalent goals. Triggers well before the
         // brake (stagnation streak / ACTIVE-leaf bloat), so folding duplicates gets a chance to
@@ -1145,90 +914,18 @@ public class AutobuilderService implements CheckpointableState {
         // injection limit, convergence brake, runaway guards, circuit breaker…) becomes a
         // behaviour event now — not silently a tick later, and never never.
         if (DerivedFacts.systemPaused(context)) {
-            emitSystemPausedOnce(context.cycleName(), context.pausedReason(), 0);
+            run.announcePauseOnce(context.cycleName(), context.pausedReason(), 0);
         }
+        return context;
     }
 
-    /** T4-DQ: rewinds when the run is grinding (see {@link RecoveryCoordinator}); true when the cycle must end. */
-    boolean rewindIfGrinding(CycleContextData context) {
-        return applied(recovery.rewindIfGrinding(context));
+    /** What a rewind settled: written into the run's state, and the context the cycle ends with. */
+    private CycleContextData settled(RecoveryCoordinator.Settled settled, CycleContextData current) {
+        run.settle(settled);
+        return settled.context() != null ? settled.context() : current;
     }
 
-    /** T4-DQ: rewinds instead of a halt that judges the path (see {@link RecoveryCoordinator}); true when it did. */
-    boolean rewindBeforeHalting(CycleContextData context) {
-        return applied(recovery.rewindBeforeHalting(context));
-    }
 
-    /**
-     * T4-DQ: an operator asked the loop to return to {@code toCycleId}. Runs under the run lock (empty when a cycle
-     * holds it) and takes over what the rewind settled. A pause the person asked for is kept: rewinding is not the same
-     * as resuming, and the response says which state the loop is left in.
-     */
-    public Optional<com.walpro.autobuilder.core.checkpoint.RewindService.Result> rewindAsOperator(
-            String toCycleId, com.walpro.autobuilder.core.checkpoint.CacheMode mode) {
-        if (!run.lockIfFree()) return Optional.empty();
-        try {
-            var rewind = recovery.rewindAsOperator(context, toCycleId, mode);
-            if (rewind.settled() != null) apply(rewind.settled());
-            return Optional.of(rewind.result());
-        } finally {
-            run.release();
-        }
-    }
-
-    /**
-     * T4-EL: the operator's rewind as the endpoint asks for it. Performed at once when the loop is
-     * between cycles (idle, paused, or the brief gap between ticks); otherwise QUEUED and performed
-     * at the start of the next tick. Before this, a request made while a cycle ran was refused, and
-     * in a run whose ticks follow each other within a millisecond (the {@code fast} profile every
-     * preflight run uses) that was every request: a 3-second retry loop failed for four minutes, and
-     * the refusal's advice -- pause first -- ends a preflight run as an operator stop (2026-11-08).
-     */
-    public OperatorRewindRequest requestOperatorRewind(String toCycleId,
-                                                       com.walpro.autobuilder.core.checkpoint.CacheMode mode) {
-        var now = rewindAsOperator(toCycleId, mode);
-        if (now.isPresent()) return new OperatorRewindRequest(now.get(), false);
-        RunCoordinator.QueuedRewind previous = run.queueRewind(new RunCoordinator.QueuedRewind(toCycleId, mode));
-        log.info("T4-EL: operator rewind to {} queued for the next cycle boundary{}", toCycleId,
-                previous == null ? "" : " (replaces the queued rewind to " + previous.toCycleId() + ")");
-        return new OperatorRewindRequest(null, true);
-    }
-
-    /** T4-KO: finishes a restore the JVM stopped in the middle of; caller holds the lock; true when it was finished. */
-    private boolean finishInterruptedRestore() {
-        return applied(recovery.finishInterruptedRestore(context));
-    }
-
-    /** T4-EL: performs a queued operator rewind, if any; true when the loop was moved back. Caller holds the lock. */
-    private boolean performQueuedOperatorRewind() {
-        RunCoordinator.QueuedRewind queued = run.takeQueuedRewind();
-        if (queued == null) return false;
-        return applied(recovery.performQueuedOperatorRewind(context, queued));
-    }
-
-    private boolean applied(Optional<RecoveryCoordinator.Settled> settled) {
-        settled.ifPresent(this::apply);
-        return settled.isPresent();
-    }
-
-    /**
-     * Takes over what a rewind settled ({@link RecoveryCoordinator.Settled}): the context the next tick reads, and the
-     * pause episode's flags. The holder restore set those flags from the checkpoint; this makes the outcome not depend
-     * on which tick the checkpoint happened to be written on. A kept user pause keeps its episode flags too, so the next
-     * tick does not re-announce, re-preserve and re-report a pause the person already has.
-     */
-    private void apply(RecoveryCoordinator.Settled settled) {
-        if (settled.context() == null) return;
-        context = settled.context();
-        systemPaused = settled.userPaused();
-        pauseEventEmitted = settled.userPaused();
-        endReportWrittenThisEpisode = settled.userPaused();
-    }
-
-    /** T4-DQ: whether the loop stands paused by a person right now (survives an operator rewind). */
-    public boolean userPaused() {
-        return context != null && "user-pause".equals(context.pausedReason());
-    }
 
     /**
      * T2-CC/T1-DN/T2-ES: the promotion decision for an evolution {@code #NoDiff}, and the one
@@ -1462,8 +1159,7 @@ public class AutobuilderService implements CheckpointableState {
 
             stopPolicy.restore(null);
             lastEvaluatedScore = Double.NaN;
-            systemPaused = false;
-            context = null;
+            run.reset();
             run.requestedCycle();   // reentrant: the fresh cycle runs under the lock the reset took
         } catch (IOException e) {
             throw new RuntimeException(e);
@@ -1520,11 +1216,7 @@ public class AutobuilderService implements CheckpointableState {
         try {
             var event = inputs.cancel(id, by);
             rootConvergenceTracker.inputArrived();
-            if (context != null) {
-                context = context.withPausedReason(null).withGoalExhaustedReason(null)
-                        .withCycleResultState(CycleResultState.CONTINUE);
-            }
-            systemPaused = false;
+            run.resumeAfterInput();
             pointOutsideACycle("an import was cancelled");
             return event;
         } finally {
@@ -1569,11 +1261,7 @@ public class AutobuilderService implements CheckpointableState {
         run.lockForCommand();
         try {
             var event = inputs.decide(id, decision, by, resolution, suggested, base);
-            if (context != null) {
-                context = context.withPausedReason(null).withGoalExhaustedReason(null)
-                        .withCycleResultState(CycleResultState.CONTINUE);
-            }
-            systemPaused = false;
+            run.resumeAfterInput();
             pointOutsideACycle("a conflict was decided");
             return event;
         } finally {
@@ -1605,11 +1293,7 @@ public class AutobuilderService implements CheckpointableState {
             var event = inputs.keep(id, by);
             // Kept, it is the project: the loop goes on from the new state, a finished project included.
             rootConvergenceTracker.inputArrived();
-            if (context != null) {
-                context = context.withPausedReason(null).withGoalExhaustedReason(null)
-                        .withCycleResultState(CycleResultState.CONTINUE);
-            }
-            systemPaused = false;
+            run.resumeAfterInput();
             pointOutsideACycle("an import was kept");
             return event;
         } finally {
@@ -1622,18 +1306,20 @@ public class AutobuilderService implements CheckpointableState {
      * context the next tick reads. Without one the newest point is the end of the last cycle, from before the change.
      */
     private void pointOutsideACycle(String why) {
-        checkpointService.writePoint(context, why);
+        pointOutsideACycle(run.getContext().orElse(null), why);
+    }
+
+    /** As above, from a cycle's halt, with the context the cycle ends with. */
+    private void pointOutsideACycle(CycleContextData carried, String why) {
+        checkpointService.writePoint(carried, why);
     }
 
     public CoverageReviewResult triggerCoverageReview() {
         run.lockForCommand();
         try {
             CoverageReviewResult result = workItemIntake.triggerManualCoverageReview();
-            if (!result.injected().isEmpty() && context != null) {
-                context = context
-                        .withPausedReason(null)
-                        .withGoalExhaustedReason(null)
-                        .withCycleResultState(CycleResultState.CONTINUE);
+            if (!result.injected().isEmpty() && run.getContext().isPresent()) {
+                run.clearHaltsForInjectedWork();
                 log.info("coverage-review: cleared SYSTEM_PAUSED + goal-exhausted reason — loop will resume on next cycle");
             }
             return result;

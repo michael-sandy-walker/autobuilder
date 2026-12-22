@@ -157,7 +157,7 @@ public final class ControlLoopScenarioHarness {
      * ladder will process. Mirrors what the previous cycle's execution would have left behind.
      */
     public void carryContext(CycleContextData context) {
-        setField(service, "context", context);
+        setField(Run.of(service), "context", context);
     }
 
     /** A carried context whose previous cycle ended SUBGOAL_EXHAUSTED on subgoal {@code S}. */
@@ -201,7 +201,7 @@ public final class ControlLoopScenarioHarness {
     }
 
     public CycleContextData context() {
-        return service.getContext().orElseThrow();
+        return Run.of(service).getContext().orElseThrow();
     }
 
     // ── config knobs (the run settings) ───────────────────────────────

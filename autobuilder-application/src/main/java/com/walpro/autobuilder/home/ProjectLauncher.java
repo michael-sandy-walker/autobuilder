@@ -1,7 +1,7 @@
 package com.walpro.autobuilder.home;
 
 import com.walpro.autobuilder.core.init.StartMode;
-import com.walpro.autobuilder.core.service.AutobuilderService;
+import com.walpro.autobuilder.core.service.RunCoordinator;
 import com.walpro.autobuilder.core.service.ProjectLifecycle;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -200,8 +200,8 @@ public class ProjectLauncher {
 
     private static Optional<String> loopHalt(ConfigurableApplicationContext ctx) {
         if (!ctx.isActive()) return Optional.empty();
-        AutobuilderService service = ctx.getBeanProvider(AutobuilderService.class).getIfAvailable();
-        return service == null ? Optional.empty() : service.haltReason();
+        RunCoordinator run = ctx.getBeanProvider(RunCoordinator.class).getIfAvailable();
+        return run == null ? Optional.empty() : run.haltReason();
     }
 
     /**

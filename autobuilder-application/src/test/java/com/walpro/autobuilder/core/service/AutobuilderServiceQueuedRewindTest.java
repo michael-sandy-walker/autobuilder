@@ -50,7 +50,7 @@ class AutobuilderServiceQueuedRewindTest {
                 .with(RootConvergenceTracker.class, tracker)
                 .with(RewindService.class, rewinds)
                 .build();
-        ReflectionTestUtils.setField(service, "context",
+        ReflectionTestUtils.setField(Run.of(service), "context",
                 CycleContextData.builder().cycleName("cycle-30").build()
                         .withCycleResultState(CycleResultState.CONTINUE));
     }
@@ -66,7 +66,7 @@ class AutobuilderServiceQueuedRewindTest {
     void aRequestDuringACycleIsQueued() throws Exception {
         aCycleIsRunning();
 
-        var request = service.requestOperatorRewind("cycle-12", CacheMode.FAITHFUL);
+        var request = Run.of(service).requestOperatorRewind("cycle-12", CacheMode.FAITHFUL);
 
         assertThat(request.queued()).isTrue();
         assertThat(request.result()).isNull();
@@ -78,14 +78,14 @@ class AutobuilderServiceQueuedRewindTest {
     void theNextTickPerformsIt() throws Exception {
         when(rewinds.rewindTo(anyString(), any(), anyString(), anyString())).thenReturn(performed("cycle-12"));
         aCycleIsRunning();
-        service.requestOperatorRewind("cycle-12", CacheMode.FAITHFUL);
+        Run.of(service).requestOperatorRewind("cycle-12", CacheMode.FAITHFUL);
         theCycleEnds();
 
-        ReflectionTestUtils.invokeMethod(service, "runAutobuilderCycleLocked", false);
+        ReflectionTestUtils.invokeMethod(service, "runCycle", false);
 
         verify(rewinds).rewindTo("cycle-12", CacheMode.FAITHFUL, "operator", "cycle-30");
         verify(tracker).resyncAfterRewind();
-        assertThat(service.getContext().orElseThrow().cycleResultState()).isEqualTo(CycleResultState.CONTINUE);
+        assertThat(Run.of(service).getContext().orElseThrow().cycleResultState()).isEqualTo(CycleResultState.CONTINUE);
     }
 
     @Test
@@ -93,14 +93,13 @@ class AutobuilderServiceQueuedRewindTest {
     void theLatestRequestWins() throws Exception {
         when(rewinds.rewindTo(anyString(), any(), anyString(), anyString())).thenReturn(performed("cycle-20"));
         aCycleIsRunning();
-        service.requestOperatorRewind("cycle-12", CacheMode.FAITHFUL);
-        service.requestOperatorRewind("cycle-20", CacheMode.FRESH);
+        Run.of(service).requestOperatorRewind("cycle-12", CacheMode.FAITHFUL);
+        Run.of(service).requestOperatorRewind("cycle-20", CacheMode.FRESH);
         theCycleEnds();
 
-        ReflectionTestUtils.invokeMethod(service, "runAutobuilderCycleLocked", false);
-        Boolean anotherWaiting = ReflectionTestUtils.invokeMethod(service, "performQueuedOperatorRewind");
+        ReflectionTestUtils.invokeMethod(service, "runCycle", false);
 
-        assertThat(anotherWaiting).as("one rewind performed, none left waiting").isFalse();
+        assertThat(Run.of(service).takeQueuedRewind()).as("one rewind performed, none left waiting").isNull();
         verify(rewinds).rewindTo("cycle-20", CacheMode.FRESH, "operator", "cycle-30");
         verify(rewinds, never()).rewindTo(eqCycle("cycle-12"), any(), anyString(), anyString());
     }
@@ -110,7 +109,7 @@ class AutobuilderServiceQueuedRewindTest {
     void anIdleLoopRewindsAtOnce() {
         when(rewinds.rewindTo(anyString(), any(), anyString(), anyString())).thenReturn(performed("cycle-12"));
 
-        var request = service.requestOperatorRewind("cycle-12", CacheMode.FAITHFUL);
+        var request = Run.of(service).requestOperatorRewind("cycle-12", CacheMode.FAITHFUL);
 
         assertThat(request.queued()).isFalse();
         assertThat(request.result().performed()).isTrue();
@@ -123,16 +122,16 @@ class AutobuilderServiceQueuedRewindTest {
         when(rewinds.rewindTo(anyString(), any(), anyString(), anyString()))
                 .thenReturn(new RewindService.Result(false, "cycle-12", "no checkpoint for that cycle",
                         null, 0, 0, 0, 0, 0, false, List.of(), null, "none"));
-        ReflectionTestUtils.setField(service, "context",
+        ReflectionTestUtils.setField(Run.of(service), "context",
                 CycleContextData.builder().cycleName("cycle-30").build()
                         .withCycleResultState(CycleResultState.GOAL_FULFILLED));
         aCycleIsRunning();
-        service.requestOperatorRewind("cycle-12", CacheMode.FAITHFUL);
+        Run.of(service).requestOperatorRewind("cycle-12", CacheMode.FAITHFUL);
         theCycleEnds();
 
-        ReflectionTestUtils.invokeMethod(service, "performQueuedOperatorRewind");
+        ReflectionTestUtils.invokeMethod(service, "runCycle", false);
 
-        assertThat(service.getContext().orElseThrow().cycleResultState()).isEqualTo(CycleResultState.GOAL_FULFILLED);
+        assertThat(Run.of(service).getContext().orElseThrow().cycleResultState()).isEqualTo(CycleResultState.GOAL_FULFILLED);
         verify(tracker, never()).resyncAfterRewind();
     }
 

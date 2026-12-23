@@ -102,4 +102,33 @@ class LogConsultationTest {
 
         assertThat(c.answer("#LogQuestion q", "evolution", null, null)).contains("did not find an answer");
     }
+
+    /** The files a question names come with the answer as they are; the investigator is asked for the rest only. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void theFilesAQuestionNamesAreGivenExactly_andTheInvestigatorIsAskedForTheRest() throws Exception {
+        Path project = Files.createDirectories(base.resolve("output"));
+        write(project, "pom.xml", "<project/>");
+        write(project, "src/main/java/ink/InkService.java", "class InkService {\n    int drops() { return 3; }\n}");
+        write(project, "src/main/java/ink/Nib.java", "class Nib {}");
+        write(project, "src/main/java/ink/Long.java", "x".repeat(LogConsultation.MAX_FILE_CHARS + 1));
+        var asked = org.mockito.ArgumentCaptor.forClass(String.class);
+        when(investigator.investigate(asked.capture(), any(Map.class), any(), anyInt(), any()))
+                .thenReturn(new LogInvestigator.Investigation("q", List.of(), "The files' text is the answer.", true));
+
+        String reply = consultation(true).answer(
+                "#LogQuestion What does InkService.drops return, and what do pom.xml, src/web/Nib.java and Long.java contain?", "evolution", null, project);
+
+        assertThat(reply).contains("=== src/main/java/ink/InkService.java ===\nclass InkService {\n    int drops() { return 3; }\n}\n",
+                "=== pom.xml ===\n<project/>\n", "=== src/main/java/ink/Nib.java ===\nclass Nib {}\n").doesNotContain("xxxx");
+        assertThat(asked.getValue()).startsWith("What does InkService.drops return")
+                .contains("exact current text of these files with your answer: src/main/java/ink/InkService.java, pom.xml, "
+                        + "src/main/java/ink/Nib.java.");
+    }
+
+    private static void write(Path project, String path, String text) throws Exception {
+        Path file = project.resolve(path);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, text);
+    }
 }

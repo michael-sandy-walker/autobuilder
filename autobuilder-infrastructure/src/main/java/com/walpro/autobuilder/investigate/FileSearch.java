@@ -1,7 +1,9 @@
 package com.walpro.autobuilder.investigate;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -20,6 +22,37 @@ public final class FileSearch {
     static final int MAX_RESULT_CHARS = 5000;
 
     private FileSearch() {}
+
+    private static final Pattern NAME = Pattern.compile("[\\w$][\\w./$-]*[\\w$]");
+
+    /**
+     * The project files {@code text} names, in its order: by path, by file name, or by a file name without its extension
+     * written with a capital, as a class is ({@code LoanService.createLoan}). A name several files share names none.
+     */
+    public static List<String> namedIn(String text, ProjectTree tree) {
+        List<String> paths = tree.files().stream().map(f -> f.toString().replace('\\', '/')).toList();
+        var named = new LinkedHashSet<String>();
+        Matcher word = NAME.matcher(text);
+        while (word.find()) {
+            String name = word.group();
+            String owner = name.contains(".") ? name.substring(0, name.indexOf('.')) : name;
+            List<String> found = paths.stream().filter(p -> p.equals(name) || p.endsWith("/" + name)).toList();
+            if (found.isEmpty() && name.contains("/")) {   // the right file in a folder that is not its own
+                String file = name.substring(name.lastIndexOf('/'));
+                found = paths.stream().filter(p -> p.endsWith(file)).toList();
+            }
+            if (found.isEmpty() && Character.isUpperCase(owner.charAt(0))) {
+                found = paths.stream().filter(p -> stem(p).equals(owner)).toList();
+            }
+            if (found.size() == 1) named.add(found.get(0));
+        }
+        return List.copyOf(named);
+    }
+
+    private static String stem(String path) {
+        String file = path.substring(path.lastIndexOf('/') + 1);
+        return file.contains(".") ? file.substring(0, file.indexOf('.')) : file;
+    }
 
     /** Runs one probe; a malformed probe is answered with what was wrong, so the model can correct it. */
     public static String run(String verb, String args, Map<String, List<String>> logs, ProjectTree tree) {

@@ -26,6 +26,8 @@ public class LogConsultation {
 
     static final String MARKER = "#LogQuestion";
     static final int MAX_QUESTION_CHARS = 500;
+    /** Characters of the named files' text that go beside an answer; a file that does not fit whole is left to the investigator. */
+    static final int MAX_FILE_CHARS = 24_000;
     static final List<String> LOGS = List.of("autobuilder.log", "behaviour.ndjson");
 
     private final LogInvestigator investigator;
@@ -84,17 +86,21 @@ public class LogConsultation {
         String question = questionIn(reply);
         if (!enabled || question == null) return null;
         long t0 = System.currentTimeMillis();
+        Map<String, String> files = namedFiles(question, project);
         LogInvestigator.Investigation inv;
         try {
-            inv = investigator.investigate(question, logs(), project, LogInvestigator.DEFAULT_PROBES, cycleId);
+            inv = investigator.investigate(files.isEmpty() ? question : question + "\n\nWhoever asks is given the exact "
+                    + "current text of these files with your answer: " + String.join(", ", files.keySet()) + ". Do not repeat "
+                    + "their text and do not open them to copy it; answer what the question asks beyond it. If it asks nothing "
+                    + "beyond it, answer: The files' text is the answer.", logs(), project, LogInvestigator.DEFAULT_PROBES, cycleId);
         } catch (RuntimeException e) {
             log.info("T4-EE: the log question could not be investigated -- {}", e.getMessage());
             inv = new LogInvestigator.Investigation(question, List.of(), null, false);
         }
         long ms = System.currentTimeMillis() - t0;
         List<String> probes = inv.steps().stream().map(LogInvestigator.Step::probe).toList();
-        log.info("T4-EE: {} asked the run's log: \"{}\" -- {} probe(s), {} in {} ms", role, question, probes.size(),
-                inv.answered() ? "answered" : "no answer", ms);
+        log.info("T4-EE: {} asked the run's log: \"{}\" -- {} probe(s), {} in {} ms; {} named file(s) given as they are", role,
+                question, probes.size(), inv.answered() ? "answered" : "no answer", ms, files.size());
         for (LogInvestigator.Step s : inv.steps()) log.info("T4-EE:   {}", s.probe());
         if (behaviourLogger != null) {
             behaviourLogger.logQuestionAsked(cycleId, role, question, probes, inv.answered(), inv.answer(), ms);
@@ -106,8 +112,35 @@ public class LogConsultation {
                 + "Question: " + question + "\n"
                 + (inv.source() == null ? "" : "Read: " + inv.source() + "\n")
                 + "Answer (found by searching the log and the project's files; line numbers are theirs):\n" + body + "\n"
+                + textOf(files)
                 + "--- END ANSWER ---\n\n"
                 + "Now reply with your change, in the required format.";
+    }
+
+    /**
+     * The files a question names, with their text as it is now. An investigator that had to type them again ran out of
+     * probes on 17 of 50 files asked for in twelve recorded questions (2026-12-23); what it typed was right.
+     */
+    private static Map<String, String> namedFiles(String question, Path project) {
+        Map<String, String> out = new LinkedHashMap<>();
+        if (project == null || !Files.isDirectory(project)) return out;
+        var tree = new ProjectTree(project);
+        int room = MAX_FILE_CHARS;
+        for (String path : FileSearch.namedIn(question, tree)) {
+            List<String> lines = tree.lines(path);
+            String text = lines == null ? null : String.join("\n", lines);
+            if (text == null || text.length() > room) continue;
+            out.put(path, text);
+            room -= text.length();
+        }
+        return out;
+    }
+
+    private static String textOf(Map<String, String> files) {
+        if (files.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder("\nThe files the question names, exactly as they are now:\n");
+        files.forEach((path, text) -> sb.append("=== ").append(path).append(" ===\n").append(text).append('\n'));
+        return sb.toString();
     }
 
     /** The run's logs as they stand now, by name; a log that cannot be read is left out. */

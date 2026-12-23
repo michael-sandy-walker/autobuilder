@@ -1,5 +1,7 @@
 package com.walpro.autobuilder.investigate;
 
+import com.walpro.autobuilder.capability.api.InvestigationCapability;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -9,8 +11,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * T4-EU: reads the lines of the project a check's statement is about. A check that keeps refusing states
@@ -30,9 +30,6 @@ public class EvidenceReader {
     static final int MAX_PLACES = 4;
     static final int MAX_LINES_PER_PLACE = 30;
     static final int PROBES = 8;
-
-    /** {@code path:first-last} or {@code path:line}; a path has a file extension, so prose with a colon is not one. */
-    private static final Pattern PLACE = Pattern.compile("([\\w./$-]+\\.[A-Za-z]\\w*):(\\d+)(?:\\s*-\\s*(\\d+))?");
 
     private final LogInvestigator investigator;
     private final boolean enabled;
@@ -73,47 +70,36 @@ public class EvidenceReader {
                 + "After the places, one sentence: do those lines show what the statement says, or something else?";
     }
 
-    /** The lines {@code statement} is about in {@code project}; nothing found when it is off, or no place holds. */
-    public Reading read(String statement, Path project, String cycleId) {
+    /** The lines {@code statement} is about in {@code project}; nothing found when it is off, or no place holds. An attempt
+     * for {@code scope}'s goal: the host starts it. */
+    public Reading read(String statement, Path project, CapabilityRunner.Scope scope) {
         if (!enabled || statement == null || statement.isBlank() || project == null || !Files.isDirectory(project)) {
             return new Reading(List.of(), null, List.of());
         }
         LogInvestigator.Investigation inv;
         try {
-            inv = investigator.investigate(question(statement), Map.of(), project, PROBES, cycleId);
+            inv = investigator.investigateFor(scope, question(statement), Map.of(), project, PROBES);
         } catch (RuntimeException e) {
             log.info("T4-EU: the evidence could not be looked for -- {}", e.getMessage());
             return new Reading(List.of(), null, List.of());
         }
         List<String> probes = inv.steps().stream().map(LogInvestigator.Step::probe).toList();
         if (!inv.answered()) return new Reading(List.of(), null, probes);
-        return new Reading(placesIn(inv.answer(), new ProjectTree(project)), inv.answer(), probes);
+        return new Reading(linesAt(inv.places(), new ProjectTree(project)), inv.answer(), probes);
     }
 
-    /** The places an answer cites that the tree holds, each once, in the answer's order. */
-    static List<Place> placesIn(String answer, ProjectTree tree) {
+    /** The lines of the places an answer rests on that the tree holds, each once, in the answer's order. */
+    static List<Place> linesAt(List<InvestigationCapability.Place> places, ProjectTree tree) {
         List<Place> out = new ArrayList<>();
-        if (answer == null) return out;
-        Matcher m = PLACE.matcher(answer);
-        while (m.find() && out.size() < MAX_PLACES) {
-            String path = m.group(1).replace('\\', '/');
-            while (path.startsWith("./")) path = path.substring(2);
-            List<String> lines = tree.lines(path);
+        for (var place : places) {
+            if (out.size() >= MAX_PLACES) break;
+            List<String> lines = tree.lines(place.source());
             if (lines == null || lines.isEmpty()) continue;
-            int first, last;
-            try {
-                first = Integer.parseInt(m.group(2));
-                last = m.group(3) == null ? first : Integer.parseInt(m.group(3));
-            } catch (NumberFormatException e) {
-                continue;
-            }
-            first = Math.max(1, first);
-            last = Math.min(lines.size(), Math.min(last, first + MAX_LINES_PER_PLACE - 1));
+            int first = Math.max(1, place.first());
+            int last = Math.min(lines.size(), Math.min(place.last(), first + MAX_LINES_PER_PLACE - 1));
             if (first > last) continue;
-            final String p = path;
-            final int f = first, l = last;
-            if (out.stream().anyMatch(x -> x.path().equals(p) && x.first() == f && x.last() == l)) continue;
-            out.add(new Place(path, first, last, List.copyOf(lines.subList(first - 1, last))));
+            var read = new Place(place.source(), first, last, List.copyOf(lines.subList(first - 1, last)));
+            if (!out.contains(read)) out.add(read);
         }
         return out;
     }

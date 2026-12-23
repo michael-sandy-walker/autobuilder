@@ -27,7 +27,8 @@ import java.util.Arrays;
  * <p>Deliberately not a component, so the application's own scan never picks it up. Exit 0 when the step ran
  * (recorded drafts or "nothing to file"), 1 when it could not, 2 on wrong arguments.
  */
-@Import({LlmCircuitBreaker.class, LLMClient.class, LogInvestigator.class, DraftChecker.class, TicketDrafter.class,
+@Import({LlmCircuitBreaker.class, LLMClient.class,
+        com.walpro.autobuilder.investigate.BuiltInInvestigator.class, LogInvestigator.class, DraftChecker.class, TicketDrafter.class,
         com.walpro.autobuilder.core.propose.TicketInvestigator.class, ProposeStep.class})
 public class ProposeCommand {
 

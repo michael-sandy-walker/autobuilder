@@ -54,7 +54,7 @@ class LogInvestigatorReplayLiveTest {
         ObjectMapper mapper = new ObjectMapper();
         JsonNode corpus = mapper.readTree(corpusPath.toFile());
         ArrayNode out = mapper.createArrayNode();
-        LogInvestigator investigator = new LogInvestigator(llm);
+        LogInvestigator investigator = LogInvestigator.over(llm);
         int right = 0;
         for (JsonNode q : corpus) {
             List<String> lines = head(archive.resolve(q.get("run").asText()).resolve("autobuilder.log.gz"), q.get("cut").asInt());

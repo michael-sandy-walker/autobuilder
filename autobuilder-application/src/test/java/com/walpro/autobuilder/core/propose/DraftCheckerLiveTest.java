@@ -63,7 +63,7 @@ class DraftCheckerLiveTest {
         ObjectMapper mapper = new ObjectMapper();
         JsonNode corpus = mapper.readTree(corpusPath.toFile());
         ArrayNode out = mapper.createArrayNode();
-        DraftChecker checker = new DraftChecker(new LogInvestigator(llm));
+        DraftChecker checker = new DraftChecker(LogInvestigator.over(llm));
         Path resultPath = corpusPath.resolveSibling(corpusPath.getFileName() + ".results.json");
         for (JsonNode q : corpus) {
             String id = q.get("id").asText();

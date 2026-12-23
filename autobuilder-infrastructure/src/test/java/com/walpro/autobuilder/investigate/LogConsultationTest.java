@@ -64,7 +64,7 @@ class LogConsultationTest {
                     assertThat(logs.get("autobuilder.log")).containsExactly("line one", "line two");
                     return new LogInvestigator.Investigation("what failed in Foo.java?",
                             List.of(new LogInvestigator.Step("#Probe search autobuilder.log Foo", "1 matching lines:")),
-                            "Foo.java failed once (line 2).", true, "autobuilder.log (2 lines)");
+                            "Foo.java failed once (line 2).", true, "autobuilder.log (2 lines)", List.of());
                 });
 
         String reply = c.answer("#LogQuestion what failed in Foo.java?", "evolution", "cycle-7", null);

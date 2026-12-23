@@ -117,7 +117,7 @@ class TicketInvestigatorTest {
     void aWellFoundedAnswerIsTaken_withItsCandidatesInTheQuestion(@TempDir Path dir) throws Exception {
         replies(GOOD);
 
-        var f = new TicketInvestigator(new LogInvestigator(llm)).investigate(DRAFT, sources(dir));
+        var f = new TicketInvestigator(LogInvestigator.over(llm)).investigate(DRAFT, sources(dir));
 
         assertThat(f.outcome()).isEqualTo(TicketInvestigator.Outcome.RECURRENCE);
         assertThat(f.ticket()).isEqualTo("T3-CA");
@@ -139,7 +139,7 @@ class TicketInvestigatorTest {
                 .replace("\"// a type with no same-package peer has no norm\"", "\"this line was made up entirely\"");
         replies(bad, bad, bad);
 
-        var f = new TicketInvestigator(new LogInvestigator(llm)).investigate(DRAFT, sources(dir));
+        var f = new TicketInvestigator(LogInvestigator.over(llm)).investigate(DRAFT, sources(dir));
 
         assertThat(f.outcome()).isEqualTo(TicketInvestigator.Outcome.PROPOSAL);
         assertThat(f.reason()).startsWith("what the investigation cited does not hold");
@@ -172,7 +172,7 @@ class TicketInvestigatorTest {
     void aProposalSaysWhy(@TempDir Path dir) throws Exception {
         replies("#Answer\nOUTCOME: PROPOSAL\nREASON: the code that decides this could not be found");
 
-        var f = new TicketInvestigator(new LogInvestigator(llm)).investigate(DRAFT, sources(dir));
+        var f = new TicketInvestigator(LogInvestigator.over(llm)).investigate(DRAFT, sources(dir));
 
         assertThat(f.outcome()).isEqualTo(TicketInvestigator.Outcome.PROPOSAL);
         assertThat(f.reason()).isEqualTo("the code that decides this could not be found");

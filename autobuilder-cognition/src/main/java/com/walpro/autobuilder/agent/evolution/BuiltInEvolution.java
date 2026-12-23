@@ -83,7 +83,7 @@ public class BuiltInEvolution implements CandidateCapability {
     @Override
     public java.time.Duration longestInvocation() {
         int asks = LLMAgentProtocolInvoker.mostAsks(true)
-                + com.walpro.autobuilder.investigate.LogInvestigator.mostAsks(
+                + com.walpro.autobuilder.investigate.BuiltInInvestigator.mostAsks(
                         com.walpro.autobuilder.investigate.LogInvestigator.DEFAULT_PROBES);
         return llmClient.longestAsk().multipliedBy(asks);
     }

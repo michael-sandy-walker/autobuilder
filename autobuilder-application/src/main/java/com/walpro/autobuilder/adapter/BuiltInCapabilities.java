@@ -5,6 +5,7 @@ import com.walpro.autobuilder.capability.api.Capability;
 import com.walpro.autobuilder.capability.api.CriteriaJudgementCapability;
 import com.walpro.autobuilder.capability.api.EvaluationCapability;
 import com.walpro.autobuilder.capability.api.InterpretationCapability;
+import com.walpro.autobuilder.capability.api.InvestigationCapability;
 import com.walpro.autobuilder.capability.api.MergeCapability;
 import com.walpro.autobuilder.capability.api.PlanningCapability;
 import com.walpro.autobuilder.capability.api.ScopeReviewCapability;
@@ -40,7 +41,7 @@ import java.util.Set;
 import static com.walpro.autobuilder.adapter.KernelIdentity.scopedId;
 
 /**
- * Autobuilder's own capabilities -- planner, evolution, evaluator, merger, interpreter, verifier, criteria judge, scope reviewer -- in the project journal, beside
+ * Autobuilder's own capabilities -- planner, evolution, evaluator, merger, interpreter, verifier, criteria judge, scope reviewer, investigator -- in the project journal, beside
  * the ones others propose. The host installs them itself: each is registered with an executor of its own, certified for
  * as long as this build runs and promoted.
  */
@@ -55,8 +56,10 @@ public final class BuiltInCapabilities {
     public BuiltInCapabilities(ProjectKernel project, PlanningCapability planner, BuiltInEvolution evolution,
                                EvaluationCapability evaluator, MergeCapability merger,
                                InterpretationCapability interpreter, VerificationCapability verifier,
-                               CriteriaJudgementCapability judge, ScopeReviewCapability scopeReviewer) {
-        this(project, List.of(planner, evolution, evaluator, merger, interpreter, verifier, judge, scopeReviewer));
+                               CriteriaJudgementCapability judge, ScopeReviewCapability scopeReviewer,
+                               InvestigationCapability investigator) {
+        this(project, List.of(planner, evolution, evaluator, merger, interpreter, verifier, judge, scopeReviewer,
+                investigator));
     }
 
     BuiltInCapabilities(ProjectKernel project, List<Capability<?, ?>> builtIns) {

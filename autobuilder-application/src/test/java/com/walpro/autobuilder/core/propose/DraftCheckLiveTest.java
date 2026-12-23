@@ -49,7 +49,7 @@ class DraftCheckLiveTest {
         ObjectMapper mapper = new ObjectMapper();
         JsonNode corpus = mapper.readTree(corpusPath.toFile());
         ArrayNode out = mapper.createArrayNode();
-        LogInvestigator investigator = new LogInvestigator(llm);
+        LogInvestigator investigator = LogInvestigator.over(llm);
         for (JsonNode q : corpus) {
             Map<String, List<String>> logs = new LinkedHashMap<>();
             for (Iterator<Map.Entry<String, JsonNode>> it = q.get("logs").fields(); it.hasNext(); ) {

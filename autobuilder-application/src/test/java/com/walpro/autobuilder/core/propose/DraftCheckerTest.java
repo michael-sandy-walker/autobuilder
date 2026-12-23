@@ -74,7 +74,7 @@ class DraftCheckerTest {
                         NOT IN:
                         REASON: the ticket names one class; the loop extracted another file.""");
 
-        var v = new DraftChecker(new LogInvestigator(llm)).check("draft", sources(null, null), null);
+        var v = new DraftChecker(LogInvestigator.over(llm)).check("draft", sources(null, null), null);
 
         assertThat(v.outcome()).isEqualTo(DraftChecker.Outcome.KEEP);
         assertThat(v.objections()).singleElement().asString()
@@ -106,7 +106,7 @@ class DraftCheckerTest {
                         REASON: it does.""");
         var in = new DraftChecker.Sources(Map.of("digest.txt", DIGEST, "autobuilder.log", LOG,
                 "roadmap.md", List.of("- [x] T1: something else")), null, "roadmap.md", null);
-        var inv = new LogInvestigator(llm).investigate("q", in.sources(), null, 1, null,
+        var inv = LogInvestigator.over(llm).investigate("q", in.sources(), null, 1, null,
                 a -> DraftChecker.objection(DraftChecker.parse(a), in), 2);
 
         assertThat(inv.answer()).startsWith("OUTCOME: KEEP");
@@ -124,7 +124,7 @@ class DraftCheckerTest {
                 REASON: the loop says so.""";
         replies(invented, invented, invented);
 
-        var v = new DraftChecker(new LogInvestigator(llm)).check("draft", sources(null, null), null);
+        var v = new DraftChecker(LogInvestigator.over(llm)).check("draft", sources(null, null), null);
 
         assertThat(v.outcome()).isEqualTo(DraftChecker.Outcome.UNCHECKED);
         assertThat(v.kept()).isTrue();
@@ -145,7 +145,7 @@ class DraftCheckerTest {
                 - LabelSpecTest.java 2: "assertThat(pantry.labelOf("EA-1")).isEqualTo("Flour")"
                 REASON: the test value-asserts.""");
 
-        var v = new DraftChecker(new LogInvestigator(llm)).check("draft", sources(tree, null), null);
+        var v = new DraftChecker(LogInvestigator.over(llm)).check("draft", sources(tree, null), null);
 
         assertThat(v.outcome()).isEqualTo(DraftChecker.Outcome.KEEP);
         assertThat(v.objections()).isEmpty();
@@ -156,7 +156,7 @@ class DraftCheckerTest {
     @SuppressWarnings("unchecked")
     void theOutsideResultIsAFixedFact_andItsAbsenceIsSaid() {
         replies("#Answer\nOUTCOME: KEEP\nRESTS ON:\n- autobuilder.log 2: \"21:57 goal fulfilled\"\nREASON: r");
-        new DraftChecker(new LogInvestigator(llm)).check("the draft text", sources(null, "SMOKE: 2/14"), null);
+        new DraftChecker(LogInvestigator.over(llm)).check("the draft text", sources(null, "SMOKE: 2/14"), null);
         ArgumentCaptor<List<Message>> sent = ArgumentCaptor.forClass(List.class);
         verify(llm).ask(sent.capture());
         String opening = sent.getValue().get(1).getContent();
@@ -239,7 +239,7 @@ class DraftCheckerTest {
                         REASON: the loop finished.""");
         var record = new com.walpro.autobuilder.core.decisions.DecisionRecord(project);
 
-        var v = new DraftChecker(new LogInvestigator(llm)).checkAndRecord("Closure ignores the spec", java.util.List.of("T1-GS"), "the draft",
+        var v = new DraftChecker(LogInvestigator.over(llm)).checkAndRecord("Closure ignores the spec", java.util.List.of("T1-GS"), "the draft",
                 "{\"title\": \"the draft\", \"tier\": \"T1\"}", sources(null, null), null, record, RUN).result();
 
         assertThat(v.outcome()).isEqualTo(DraftChecker.Outcome.DROP);
@@ -271,7 +271,7 @@ class DraftCheckerTest {
 
         replies(answer, answer, answer);
         var record = new com.walpro.autobuilder.core.decisions.DecisionRecord(project);
-        var v = new DraftChecker(new LogInvestigator(llm)).checkAndRecord("t", List.of(), "d", null, sources(null, null), null, record, RUN).result();
+        var v = new DraftChecker(LogInvestigator.over(llm)).checkAndRecord("t", List.of(), "d", null, sources(null, null), null, record, RUN).result();
 
         assertThat(v.outcome()).isEqualTo(DraftChecker.Outcome.UNCHECKED);
         assertThat(record.entries().get(0).read()).filteredOn(r -> r.text().startsWith("NOT IN"))

@@ -56,7 +56,7 @@ class TicketInvestigatorLiveTest {
                 Path.of(System.getProperty("t4fe.roadmap")), Path.of(System.getProperty("t4fe.memory")));
         // the record file sits in a project's meta/; DecisionRecord reads it from the project directory
         DecisionRecord record = new DecisionRecord(recordFile.getParent().getParent());
-        TicketInvestigator investigator = new TicketInvestigator(new LogInvestigator(llm));
+        TicketInvestigator investigator = new TicketInvestigator(LogInvestigator.over(llm));
         List<Map<String, Object>> out = new ArrayList<>();
         for (DecisionRecord.Entry e : record.entries()) {
             if (!ids.contains(e.id())) continue;

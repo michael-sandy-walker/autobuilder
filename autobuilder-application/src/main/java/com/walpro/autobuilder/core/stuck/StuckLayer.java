@@ -200,9 +200,11 @@ public class StuckLayer implements com.walpro.autobuilder.build.StuckReporter {
     private final Map<String, String> readings = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** The lines a refusal is about, read from the project's files, as the answer to the stuck question. */
-    private StuckDiagnosis.Asked readEvidence(String signature, java.nio.file.Path project, String cycle) {
+    private StuckDiagnosis.Asked readEvidence(String signature, java.nio.file.Path project,
+                                              com.walpro.autobuilder.port.CapabilityRunner.Scope scope) {
+        String cycle = scope.cycle();
         long t0 = System.currentTimeMillis();
-        var reading = evidenceReader.read(signature, project, cycle);
+        var reading = evidenceReader.read(signature, project, scope);
         if (reading.modelReading() != null) readings.put(signature, reading.modelReading());
         List<String> places = reading.places().stream().map(p -> p.path() + ":" + p.first() + "-" + p.last()).toList();
         log.warn("T4-EU: looked for the lines '{}' is about -- {} probe(s), {} place(s) read: {}", signature,
@@ -306,7 +308,9 @@ public class StuckLayer implements com.walpro.autobuilder.build.StuckReporter {
         StuckDiagnosis.Observer executor = !executionTrace || testRunGate == null || context == null || context.outputPath() == null
                 ? null : (signature, evidence) -> traceFailingTest(signature, evidence, java.nio.file.Path.of(context.outputPath()), live);
         StuckDiagnosis.Observer evidence = evidenceReader == null || context == null || context.outputPath() == null
-                ? null : (signature, ignored) -> readEvidence(signature, java.nio.file.Path.of(context.outputPath()), cycle);
+                ? null : (signature, ignored) -> readEvidence(signature, java.nio.file.Path.of(context.outputPath()),
+                        new com.walpro.autobuilder.port.CapabilityRunner.Scope(cycle,
+                                com.walpro.autobuilder.port.CapabilityRunner.Scope.of(context).goals()));
         StuckDiagnosis.Authorities authorities = new StuckDiagnosis.Authorities(live, adoptedSources(), seed(), observer, types,
                 executor, evidence);
         boolean changed = false;

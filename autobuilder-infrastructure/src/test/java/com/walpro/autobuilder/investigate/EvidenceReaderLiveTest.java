@@ -37,8 +37,8 @@ class EvidenceReaderLiveTest {
         init.invoke(llm);
 
         String statement = Files.readString(Path.of(System.getProperty("t4eu.statement"))).strip();
-        var reading = new EvidenceReader(new LogInvestigator(llm), true)
-                .read(statement, Path.of(System.getProperty("t4eu.project")), "replay");
+        var reading = new EvidenceReader(LogInvestigator.over(llm), true)
+                .read(statement, Path.of(System.getProperty("t4eu.project")), new com.walpro.autobuilder.port.CapabilityRunner.Scope("replay", java.util.List.of()));
 
         System.out.println("T4EU statement: " + statement);
         reading.probes().forEach(p -> System.out.println("T4EU probe: " + p));

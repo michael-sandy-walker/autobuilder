@@ -24,6 +24,8 @@ import static org.mockito.Mockito.when;
  */
 class EvidenceReaderTest {
 
+    private static final com.walpro.autobuilder.port.CapabilityRunner.Scope SCOPE = new com.walpro.autobuilder.port.CapabilityRunner.Scope("cycle-4", List.of("goal"));
+
     @TempDir
     Path project;
 
@@ -42,9 +44,10 @@ class EvidenceReaderTest {
     }
 
     private void answers(String answer) {
-        when(investigator.investigate(any(), eq(Map.of()), eq(project), anyInt(), any()))
+        when(investigator.investigateFor(any(), any(), eq(Map.of()), eq(project), anyInt()))
                 .thenReturn(new LogInvestigator.Investigation("q",
-                        List.of(new LogInvestigator.Step("#Probe find nameOf", "...")), answer, answer != null));
+                        List.of(new LogInvestigator.Step("#Probe find nameOf", "...")), answer, answer != null, null,
+                        BuiltInInvestigator.placesIn(answer)));
     }
 
     @Test
@@ -52,7 +55,7 @@ class EvidenceReaderTest {
         tree();
         answers("src/test/java/quill/QuillSpecTest.java:3-5\nThose lines compare the value with a literal.");
 
-        var reading = new EvidenceReader(investigator, true).read("nameOf is asserted by no test", project, "cycle-4");
+        var reading = new EvidenceReader(investigator, true).read("nameOf is asserted by no test", project, SCOPE);
 
         assertThat(reading.found()).isTrue();
         assertThat(reading.places()).hasSize(1);
@@ -62,7 +65,7 @@ class EvidenceReaderTest {
                 .doesNotContain("compare the value");
         assertThat(reading.modelReading()).contains("compare the value with a literal");
         assertThat(reading.probes()).containsExactly("#Probe find nameOf");
-        verify(investigator).investigate(contains("nameOf is asserted by no test"), eq(Map.of()), eq(project), anyInt(), eq("cycle-4"));
+        verify(investigator).investigateFor(eq(SCOPE), contains("nameOf is asserted by no test"), eq(Map.of()), eq(project), anyInt());
     }
 
     @Test
@@ -71,7 +74,7 @@ class EvidenceReaderTest {
         answers("src/test/java/quill/Invented.java:1-9 and ./src/test/java/quill/QuillSpecTest.java:5-400,"
                 + " also src/test/java/quill/QuillSpecTest.java:99");
 
-        var reading = new EvidenceReader(investigator, true).read("a statement", project, null);
+        var reading = new EvidenceReader(investigator, true).read("a statement", project, SCOPE);
 
         assertThat(reading.places()).hasSize(1);
         assertThat(reading.places().get(0).first()).isEqualTo(5);
@@ -82,15 +85,15 @@ class EvidenceReaderTest {
     void anAnswerCitingNothing_orNoAnswer_findsNothing() throws Exception {
         tree();
         answers("The test asserts the value; the check is mistaken.");
-        assertThat(new EvidenceReader(investigator, true).read("a statement", project, null).found()).isFalse();
+        assertThat(new EvidenceReader(investigator, true).read("a statement", project, SCOPE).found()).isFalse();
         answers(null);
-        assertThat(new EvidenceReader(investigator, true).read("a statement", project, null).found()).isFalse();
+        assertThat(new EvidenceReader(investigator, true).read("a statement", project, SCOPE).found()).isFalse();
     }
 
     @Test
     void switchedOff_nothingIsAsked() throws Exception {
         tree();
-        assertThat(new EvidenceReader(investigator, false).read("a statement", project, null).found()).isFalse();
-        verify(investigator, never()).investigate(any(), any(), any(), anyInt(), any());
+        assertThat(new EvidenceReader(investigator, false).read("a statement", project, SCOPE).found()).isFalse();
+        verify(investigator, never()).investigateFor(any(), any(), any(), any(), anyInt());
     }
 }

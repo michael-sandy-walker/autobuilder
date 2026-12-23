@@ -211,7 +211,7 @@ public class ArtifactLauncher {
                         + " all answered " + status + ", whatever was sent";
         // T4-EH: the one cause of a 404 the sources answer directly.
         String cause = status == 404 ? unscannedHandlerCause(workingDir).map(c -> " -- " + c).orElse("") : "";
-        return sentence + cause + " -- " + summariseOutput(outputTail);
+        return sentence + cause + " -- " + summariseOutput(outputTail, workingDir);
     }
 
     private static final int MAX_ROUTES_NAMED = 8;
@@ -417,16 +417,16 @@ public class ArtifactLauncher {
                 }
                 if (exit != 0) {
                     return Optional.of(ClaimRefutation.unattributed("the application exits at startup (exit " + exit + ") — "
-                            + summariseOutput(outputTail, true)));
+                            + summariseOutput(outputTail, true, workingDir)));
                 }
                 return Optional.of(ClaimRefutation.unattributed("the application exits immediately instead of staying up to serve"
-                        + " the endpoints the goal specification names — " + summariseOutput(outputTail, true)));
+                        + " the endpoints the goal specification names — " + summariseEnded(outputTail, workingDir)));
             }
             if (!serving) {
                 if (!declared.isEmpty()) {
                     return Optional.of(ClaimRefutation.unattributed("the application starts but never answers HTTP on its assigned port"
                             + " within " + readinessTimeoutMs / 1000 + "s, although the goal specification"
-                            + " names endpoints — " + summariseOutput(outputTail)));
+                            + " names endpoints — " + summariseOutput(outputTail, workingDir)));
                 }
                 return Optional.empty(); // long-running non-serving process, nothing expected of it — no opinion
             }
@@ -505,7 +505,7 @@ public class ArtifactLauncher {
                             .append(joinMessages(criterionFailures));
                 }
                 if (!endpointFailures.isEmpty()) {
-                    summary.append(" — ").append(summariseOutput(outputTail));
+                    summary.append(" — ").append(summariseOutput(outputTail, workingDir));
                 }
                 // T4-CU: attribute to criteria ONLY when the criterion probes are the whole story.
                 // With an endpoint fault in the mix a probe's setup sequence fails for a reason
@@ -2005,41 +2005,48 @@ public class ArtifactLauncher {
     private static final int SUMMARY_LINES = 3;
 
     /**
-     * Per-run tokens that make the same failure read as a different one every time it is observed:
-     * an ISO timestamp, the JVM's pid after the log level, the servlet thread name, and the
-     * ephemeral port. Stripped because this text becomes a WORK-ITEM DESCRIPTION.
-     *
-     * <p>Field defect this fixes (run {@code 2026-07-30_04-36-29}): the self-check observed the same
-     * two unreachable endpoints twice, seven minutes apart, and injected <b>two ACTIVE twins</b> of
-     * one goal. The findings were 1286 characters each and differed in about forty — the timestamp,
-     * pid, thread name and port. That defeated every layer at once: the suppression guard that
-     * compares a finding to the last one could never match, the T1-DE paraphrase filter saw
-     * different text, and T1-FG's per-gap idempotency keys on the description. So a defect the loop
-     * had not yet fixed re-minted itself every interval and inflated the backlog — the one thing
-     * that separates every good run from every bad one.
+     * Last diagnostic-looking lines of the process output, as {@link QuotedOutput} quotes them — feeds a
+     * subgoal description, so the same failure must yield the same text.
      */
-    private static final java.util.regex.Pattern VOLATILE_LOG_TOKENS = java.util.regex.Pattern.compile(
-            "\\d{4}-\\d{2}-\\d{2}T[\\d:.]+(?:[+-]\\d{2}:\\d{2}|Z)?"   // ISO timestamp
-                    + "|(?<=\\b(?:INFO|WARN|ERROR|DEBUG|TRACE)\\s)\\d+"      // pid after the level
-                    + "|\\[[a-z0-9]+-\\d+-exec-\\d+\\]"                    // servlet thread name
-                    + "|(?<=localhost:)\\d+|(?<=port\\s)\\d+");               // ephemeral port
+    static String summariseOutput(Deque<String> outputTail, Path tree) {
+        return summariseOutput(outputTail, false, tree);
+    }
 
     /**
-     * Last diagnostic-looking lines of the process output, ANSI-stripped and freed of per-run
-     * tokens — feeds a subgoal description, so the same failure must yield the same text.
+     * T1-II: the output of a program that was meant to stay up and ended by itself with exit 0. A program that logs
+     * and reports nothing wrong started as it should; its startup lines are not the reason it ended, so that is said
+     * instead of quoting them. One that does not log is quoted: what it printed may say why.
      */
-    static String summariseOutput(Deque<String> outputTail) {
-        return summariseOutput(outputTail, false);
+    static String summariseEnded(Deque<String> outputTail, Path tree) {
+        boolean logs = outputTail.stream()
+                .anyMatch(l -> ROUTINE_LEVEL.matcher(BuildErrorClassifier.ANSI_ESCAPE.matcher(l).replaceAll("")).find());
+        if (!logs) return summariseOutput(outputTail, true, tree);
+        QuotedOutput quoted = new QuotedOutput(tree);
+        List<String> reported = outputTail.stream().map(quoted::of)
+                .filter(l -> isDiagnostic(l) || l.contains("WARN")).toList();
+        String ended = "it started and then ended by itself (exit 0): nothing in it keeps it running";
+        return reported.isEmpty() ? ended + ", and its output reports no error"
+                : ended + ". Its output reports: " + lastOf(reported);
+    }
+
+    private static final Pattern ROUTINE_LEVEL = Pattern.compile("\\b(?:INFO|DEBUG|TRACE)\\b");
+
+    private static boolean isDiagnostic(String line) {
+        return line.contains("Exception") || line.contains("ERROR") || line.contains("Error")
+                || line.toLowerCase(Locale.ROOT).contains("caused by");
+    }
+
+    private static String lastOf(List<String> lines) {
+        return String.join(" | ", lines.subList(Math.max(0, lines.size() - SUMMARY_LINES), lines.size()));
     }
 
     /**
      * @param failedToStart the process never reached a running state — its output is the reason,
      *                      not boot chatter, so keyword-free lines are still the best answer.
      */
-    static String summariseOutput(Deque<String> outputTail, boolean failedToStart) {
+    static String summariseOutput(Deque<String> outputTail, boolean failedToStart, Path tree) {
         List<String> lines = outputTail.stream()
-                .map(l -> BuildErrorClassifier.ANSI_ESCAPE.matcher(l).replaceAll("").strip())
-                .map(l -> VOLATILE_LOG_TOKENS.matcher(l).replaceAll("").replaceAll("\\s{2,}", " ").strip())
+                .map(new QuotedOutput(tree)::of)
                 .filter(l -> !l.isBlank())
                 .toList();
         if (lines.isEmpty()) return "no output before the observation ended";
@@ -2056,11 +2063,10 @@ public class ArtifactLauncher {
         // printed is about the failure. So the whole tail is the diagnostic, and keyword selection
         // only applies to a process that was running and logging normally.
         if (failedToStart) {
-            return String.join(" | ", lines.subList(Math.max(0, lines.size() - SUMMARY_LINES), lines.size()));
+            return lastOf(lines);
         }
         List<String> diagnostic = lines.stream()
-                .filter(l -> l.contains("Exception") || l.contains("ERROR") || l.contains("Error")
-                        || l.toLowerCase(Locale.ROOT).contains("caused by"))
+                .filter(ArtifactLauncher::isDiagnostic)
                 .toList();
         // When nothing in the output is diagnostic, SAY SO rather than attaching whatever the
         // process last printed. The old fallback to `lines` welded routine startup logging onto
@@ -2076,7 +2082,7 @@ public class ArtifactLauncher {
         // having its boot chatter welded onto a behavioural work item (run 2026-07-30_21-25-43:
         // 1119 characters of "Initializing Spring DispatcherServlet" re-rendered 46 times).
         if (diagnostic.isEmpty()) return "the process logged nothing diagnostic before the observation ended";
-        return String.join(" | ", diagnostic.subList(Math.max(0, diagnostic.size() - SUMMARY_LINES), diagnostic.size()));
+        return lastOf(diagnostic);
     }
 
     private static Thread drainerThread(InputStream in, Deque<String> tail) {

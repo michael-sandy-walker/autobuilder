@@ -91,7 +91,7 @@ public class BuiltInVerifier implements VerificationCapability {
         log.info("T4-AN-8: package gate result={} (durationMs={})", outcome.result(), outcome.durationMs());
         trace(cycle, outcome);
         if (outcome.result() == BuildResult.COMPILE_ERROR) {
-            return new Failed(summarise(outcome.stderrTail()), outcome.errorFiles() == null ? List.of() : outcome.errorFiles(), false);
+            return new Failed(summarise(outcome.stderrTail(), Path.of(tree)), outcome.errorFiles() == null ? List.of() : outcome.errorFiles(), false);
         }
         if (outcome.result() != BuildResult.COMPILE_OK) return new NotMeasured("the build ended " + outcome.result());
         // A successful packaging can still be unstartable: on 2026-07-02 the loop "resolved"
@@ -232,13 +232,11 @@ public class BuiltInVerifier implements VerificationCapability {
     }
 
     /** First diagnostic-bearing lines of the packaging output, capped — feeds a subgoal description.
-     *  ANSI colour codes are stripped: the summary lands verbatim in a goal description, where
-     *  escape sequences are prompt noise and degrade description-similarity matching. */
-    private static String summarise(String stderrTail) {
+     *  The lines are quoted as {@link QuotedOutput} gives them: the summary lands verbatim in a goal description. */
+    private static String summarise(String stderrTail, Path tree) {
         if (stderrTail == null || stderrTail.isBlank()) return "packaging step failed (no diagnostic output)";
-        stderrTail = BuildErrorClassifier.ANSI_ESCAPE.matcher(stderrTail).replaceAll("");
         return stderrTail.lines()
-                .map(String::strip)
+                .map(new QuotedOutput(tree)::of)
                 .filter(l -> l.contains("ERROR") || l.toLowerCase(java.util.Locale.ROOT).contains("fail"))
                 .filter(l -> !l.replaceAll("\\[ERROR\\]", "").isBlank())
                 .limit(3)

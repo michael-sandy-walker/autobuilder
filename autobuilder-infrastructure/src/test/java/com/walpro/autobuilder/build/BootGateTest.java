@@ -1070,8 +1070,8 @@ class BootGateTest {
                 "2026-07-30T04:50:40.215+02:00  INFO 1281328 --- [io-44943-exec-1] o.a.c.C.[Tomcat]"
                         + " : ERROR no mapping for /books on localhost:44943"));
 
-        String a = ArtifactLauncher.summariseOutput(first);
-        String b = ArtifactLauncher.summariseOutput(second);
+        String a = ArtifactLauncher.summariseOutput(first, TREE);
+        String b = ArtifactLauncher.summariseOutput(second, TREE);
 
         assertThat(a).isEqualTo(b);
         // The substance survives — only the per-run tokens go.
@@ -1095,7 +1095,7 @@ class BootGateTest {
                 "  INFO 1279961 --- [           main] o.s.web.servlet.DispatcherServlet"
                         + " : Completed initialization in 0 ms"));
 
-        String summary = ArtifactLauncher.summariseOutput(healthy);
+        String summary = ArtifactLauncher.summariseOutput(healthy, TREE);
 
         assertThat(summary).doesNotContain("DispatcherServlet").doesNotContain("Tomcat");
         assertThat(summary).contains("nothing diagnostic");
@@ -1111,7 +1111,7 @@ class BootGateTest {
                 "  ERROR --- [main] o.s.boot.SpringApplication : Application run failed",
                 "java.lang.IllegalStateException: Ensure that the compiler uses the '-parameters' flag"));
 
-        String summary = ArtifactLauncher.summariseOutput(withCause);
+        String summary = ArtifactLauncher.summariseOutput(withCause, TREE);
 
         assertThat(summary).contains("-parameters");
         assertThat(summary).doesNotContain("Completed initialization");
@@ -1204,10 +1204,61 @@ class BootGateTest {
                 "Action:",
                 "If you want an embedded database (H2, HSQL or Derby), please put it on the classpath."));
 
-        String summary = ArtifactLauncher.summariseOutput(tail, true);
+        String summary = ArtifactLauncher.summariseOutput(tail, true, TREE);
 
         assertThat(summary).contains("Failed to configure a DataSource");
         assertThat(summary).doesNotContain("cancelling refresh attempt");
+    }
+
+    private static final Path TREE = Path.of("/srv/projects/library/output");
+
+    /** Two starts of one tree, as run 2026-12-22_23-56-02 recorded them, the names of the machine replaced. */
+    private static Deque<String> ordinaryStart(String time, String pid) {
+        String head = "[2026-12-23 " + time + "] - " + pid + " INFO [main] --- com.example.library.LibraryApplication: ";
+        return new ArrayDeque<>(List.of(
+                " :: Spring Boot ::                (v3.3.0)",
+                head + "Starting LibraryApplication using Java 21.0.13.1 with PID " + pid
+                        + " (/srv/projects/library/output/target/app-0.0.1-SNAPSHOT.jar started by somebody in"
+                        + " /srv/projects/library/output)",
+                head + "No active profile set, falling back to 1 default profile: \"default\"",
+                head + "Started LibraryApplication in 0.7" + pid.charAt(5) + " seconds (process running for 0.9)"));
+    }
+
+    @Test
+    void anApplicationThatStartsAndEndsReadsTheSameEveryTime_andSaysThatItEnded() {
+        String first = ArtifactLauncher.summariseEnded(ordinaryStart("00:04:11.754", "216892"), TREE);
+        String second = ArtifactLauncher.summariseEnded(ordinaryStart("00:04:38.101", "217048"), TREE);
+
+        assertThat(first).isEqualTo(second)
+                .contains("ended by itself").contains("reports no error")
+                .doesNotContain("Starting").doesNotContain("Spring");
+    }
+
+    @Test
+    void whatAnEndedApplicationReportedIsQuoted() {
+        Deque<String> warned = ordinaryStart("00:04:11.754", "216892");
+        warned.add("[2026-12-23 00:04:12.001] - 216892 WARN [main] --- com.example.Jobs: no job is configured");
+        assertThat(ArtifactLauncher.summariseEnded(warned, TREE)).endsWith("no job is configured").doesNotContain("216892");
+
+        // A program that does not log: what it printed may be the reason, so it stays.
+        assertThat(ArtifactLauncher.summariseEnded(new ArrayDeque<>(List.of("usage: app <config>")), TREE))
+                .isEqualTo("usage: app <config>");
+    }
+
+    @Test
+    void aQuotedLineNamesNothingOfTheMachineOrTheLaunch() {
+        QuotedOutput quoted = new QuotedOutput(TREE, "/home/somebody");
+
+        ordinaryStart("00:04:38.101", "217048").stream().map(quoted::of).forEach(l -> assertThat(l)
+                .doesNotContain("217048").doesNotContain("somebody").doesNotContain("/srv").doesNotContain("00:04"));
+        assertThat(quoted.of("no main manifest attribute, in /srv/projects/library/output/target/app.jar"))
+                .isEqualTo("no main manifest attribute, in target/app.jar");
+        assertThat(quoted.of("[ERROR] /srv/projects/library/output/src/test/java/LedgerTest.java:[15,9] cannot find symbol"))
+                .isEqualTo("[ERROR] src/test/java/LedgerTest.java:[15,9] cannot find symbol");
+        assertThat(quoted.of("Could not read /home/somebody/.m2/settings.xml")).isEqualTo("Could not read ~/.m2/settings.xml");
+        // A route is no path of the machine, and a sibling directory is not the tree.
+        assertThat(quoted.of("no mapping for /home/books")).isEqualTo("no mapping for /home/books");
+        assertThat(quoted.of("in /srv/projects/library/output-2")).isEqualTo("in /srv/projects/library/output-2");
     }
 
     @Test
@@ -1215,7 +1266,7 @@ class BootGateTest {
         Deque<String> tail = new ArrayDeque<>(List.of(
                 "no main manifest attribute, in /out/target/app-0.0.1-SNAPSHOT.jar"));
 
-        assertThat(ArtifactLauncher.summariseOutput(tail, true))
+        assertThat(ArtifactLauncher.summariseOutput(tail, true, TREE))
                 .contains("no main manifest attribute");
     }
 
@@ -1228,9 +1279,9 @@ class BootGateTest {
                 "Initializing Spring DispatcherServlet 'dispatcherServlet'",
                 "Completed initialization in 12 ms"));
 
-        assertThat(ArtifactLauncher.summariseOutput(tail, false))
+        assertThat(ArtifactLauncher.summariseOutput(tail, false, TREE))
                 .isEqualTo("the process logged nothing diagnostic before the observation ended");
-        assertThat(ArtifactLauncher.summariseOutput(tail))
+        assertThat(ArtifactLauncher.summariseOutput(tail, TREE))
                 .isEqualTo("the process logged nothing diagnostic before the observation ended");
     }
     // ---- T1-FV: a derived body carries components the interface never accepts ----

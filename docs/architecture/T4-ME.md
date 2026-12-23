@@ -63,10 +63,10 @@ tests, start) and what the check needs from the specification. It answers **pass
 The gate classes stay as the hosts: they decide whether to ask, repair, keep the last result and turn the answer into
 what their callers read. Order: packaging, start, tests, compile.
 
-## The criteria judgement contract (draft, 2026-12-23, for the user's review; nothing built)
+## The criteria judgement contract (2026-12-23, C1-C4 accepted by the user, built)
 
-One question: which of these criteria do these files meet? Asked today through `CriteriaVerificationService`
-(1,121 lines), which also decides who answers, remembers, and says what an answer means.
+One question: which of these criteria do these files meet? Asked until then through `CriteriaVerificationService`
+(1,121 lines), which also decided who answers, remembered, and said what an answer means.
 
 **How it is used** (61 archived runs since 2026-12-07, 845 cycles, nearly all of them firestarter): 539 model readings
 for a closure or a work item of the criteria check, 232 readings recorded for a subgoal; 17 readings needed several
@@ -189,4 +189,11 @@ attempt can be recorded there.
   goes on once it is lifted; the closure's own mark, kept until new input came, would have stopped it again every cycle. An
   operator could withdraw a built-in capability but not put it back (its jar was looked for); now they can. Tried on a
   scratch project: withdrawn, paused within the cycle, put back, resumed, the next change merged.
-- 2026-12-23: the criteria judgement contract drafted for review.
+- 2026-12-23: step 3, criteria judgement, on its contract (`b205711d`; C1-C4 as recommended). `BuiltInCriteriaJudge` holds
+  the prompts, the fitting and the parsing; `CriteriaVerificationService` is the host. Old and new compared on the
+  recorded trees with scripted replies: 1,581 prompts, 157 judgements in several prompts, text and verdicts the same. A
+  criterion left out of a reply is asked once more, then not judged; a subgoal with one not judged is answered only when
+  another is not met, because callers read an answer without a "not met" as all met. A judge withdrawn in the journal pauses
+  the run (`criteria-judge-withdrawn`). Suite 5,173 (two stubs corrected after it, their classes rerun). Field run
+  `2026-12-23_14-32-39`: GOAL_FULFILLED, 23/23, 11 cycles; 8 judgements a goal could close on, all attempts, no criterion
+  left out of a reply.

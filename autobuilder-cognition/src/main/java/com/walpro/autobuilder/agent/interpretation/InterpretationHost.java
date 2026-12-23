@@ -58,7 +58,7 @@ public class InterpretationHost {
     }
 
     private InterpretationCapability.Answer ask(CycleContextData context, InterpretationCapability.Request request) {
-        return switch (runner.run(interpreter, request, context,
+        return switch (runner.run(interpreter, request, CapabilityRunner.Scope.of(context),
                 answer -> !(answer instanceof InterpretationCapability.Unusable))) {
             case CapabilityResult.Success<InterpretationCapability.Answer> success -> success.output();
             case CapabilityResult.Failure<InterpretationCapability.Answer> failure ->

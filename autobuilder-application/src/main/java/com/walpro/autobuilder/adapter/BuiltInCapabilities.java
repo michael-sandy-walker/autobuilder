@@ -6,6 +6,7 @@ import com.walpro.autobuilder.capability.api.EvaluationCapability;
 import com.walpro.autobuilder.capability.api.InterpretationCapability;
 import com.walpro.autobuilder.capability.api.MergeCapability;
 import com.walpro.autobuilder.capability.api.PlanningCapability;
+import com.walpro.autobuilder.capability.api.VerificationCapability;
 import com.walpro.autobuilder.kernel.domain.authority.Actor;
 import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.authority.ActorType;
@@ -36,7 +37,7 @@ import java.util.Set;
 import static com.walpro.autobuilder.adapter.KernelIdentity.scopedId;
 
 /**
- * Autobuilder's own capabilities -- planner, evolution, evaluator, merger, interpreter -- in the project journal, beside
+ * Autobuilder's own capabilities -- planner, evolution, evaluator, merger, interpreter, verifier -- in the project journal, beside
  * the ones others propose. The host installs them itself: each is registered with an executor of its own, certified for
  * as long as this build runs and promoted.
  */
@@ -50,8 +51,8 @@ public final class BuiltInCapabilities {
     @Autowired
     public BuiltInCapabilities(ProjectKernel project, PlanningCapability planner, BuiltInEvolution evolution,
                                EvaluationCapability evaluator, MergeCapability merger,
-                               InterpretationCapability interpreter) {
-        this(project, List.of(planner, evolution, evaluator, merger, interpreter));
+                               InterpretationCapability interpreter, VerificationCapability verifier) {
+        this(project, List.of(planner, evolution, evaluator, merger, interpreter, verifier));
     }
 
     BuiltInCapabilities(ProjectKernel project, List<Capability<?, ?>> builtIns) {

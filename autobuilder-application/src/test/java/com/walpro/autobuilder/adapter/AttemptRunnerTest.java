@@ -7,6 +7,7 @@ import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.InterpretationCapability;
 import com.walpro.autobuilder.capability.api.MergeCapability;
 import com.walpro.autobuilder.capability.api.PlanningCapability;
+import com.walpro.autobuilder.capability.api.VerificationCapability;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityContract;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityDescriptor;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityId;
@@ -18,7 +19,7 @@ import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttempt;
 import com.walpro.autobuilder.kernel.domain.execution.ExecutionStatus;
 import com.walpro.autobuilder.kernel.event.execution.ExecutionCompleted;
 import com.walpro.autobuilder.platform.FileService;
-import com.walpro.autobuilder.run.CycleContextData;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -36,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** T4-MC step 6: every capability call is an attempt in the project journal, with its start, its end and its result. */
 class AttemptRunnerTest {
-    private static final CycleContextData CYCLE = CycleContextData.builder().cycleName("cycle-1").currentGoalId("root").build();
+    private static final CapabilityRunner.Scope CYCLE = new CapabilityRunner.Scope("cycle-1", List.of("root"));
 
     @TempDir Path directory;
     private FileService files;
@@ -58,16 +59,17 @@ class AttemptRunnerTest {
         ask("evaluation", EvaluationCapability.CONTRACT, new EvaluationCapability.Assessment(1.0,
                 EvaluationCapability.Acceptance.ACCEPTED, EvaluationCapability.Progress.FULFILLED, "", "", List.of(), null));
         ask("merge", MergeCapability.CONTRACT, new MergeCapability.Merged("both", "", null));
+        ask("verification", VerificationCapability.CONTRACT, new VerificationCapability.Failed("does not build", List.of(), false));
         ask("interpretation", InterpretationCapability.CONTRACT, new InterpretationCapability.Advice("ok", "", "", List.of(), null));
 
-        assertThat(attempts()).hasSize(4).allSatisfy(attempt -> {
+        assertThat(attempts()).hasSize(5).allSatisfy(attempt -> {
             assertThat(attempt.status()).isEqualTo(ExecutionStatus.SUCCEEDED);
             assertThat(attempt.startedAt()).isPresent();
             assertThat(attempt.completedAt()).isPresent();
         });
         assertThat(attempts()).extracting(attempt -> attempt.capability().id().value().name())
-                .containsExactlyInAnyOrder("planner", "evaluation", "merge", "interpretation");
-        assertThat(results()).containsExactly("NothingToPlan", "Assessment", "Merged", "Advice");
+                .containsExactlyInAnyOrder("planner", "evaluation", "merge", "verification", "interpretation");
+        assertThat(results()).containsExactly("NothingToPlan", "Assessment", "Merged", "Failed", "Advice");
     }
 
     @Test
@@ -113,8 +115,7 @@ class AttemptRunnerTest {
     void aCallForAClosedSubgoalIsRecordedForTheGoalAboveIt() throws Exception {
         var planner = installed(new Scripted("planner", PlanningCapability.CONTRACT, request -> "a plan"));
 
-        runner.run(planner, "plan", CycleContextData.builder().cycleName("cycle-1").currentGoalId("root")
-                .currentSubGoalId("closed").build(), answer -> true);
+        runner.run(planner, "plan", new CapabilityRunner.Scope("cycle-1", List.of("closed", "root")), answer -> true);
 
         var root = kernel.view().state().goals().keySet().iterator().next();
         assertThat(attempts()).singleElement().extracting(ExecutionAttempt::goalId).isEqualTo(root);
@@ -126,7 +127,7 @@ class AttemptRunnerTest {
 
         assertThat(runner.run(planner, "plan", CYCLE, answer -> true)).as("not installed").isEqualTo(success("a plan"));
         installed(planner);
-        assertThat(runner.run(planner, "plan", CycleContextData.builder().cycleName("cycle-1").build(), answer -> true))
+        assertThat(runner.run(planner, "plan", new CapabilityRunner.Scope("cycle-1", List.of()), answer -> true))
                 .as("no goal").isEqualTo(success("a plan"));
 
         assertThat(attempts()).isEmpty();

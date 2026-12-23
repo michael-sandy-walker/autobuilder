@@ -115,14 +115,14 @@ class EvaluationAgentGateCheckTest {
     @Test
     void packagingBornBlocker_gatePasses_keepsRejectionAndGoalProgress() {
         when(goalPlannerService.getGoalById("goal-blocker")).thenReturn(raisedBy("goal-blocker", BlockerTypes.GATE_PACKAGE));
-        when(packageGate.observePackageableIn(any(), eq("cycle-t4cc"))).thenReturn(packaged(Optional.empty()));
+        when(packageGate.observePackageableIn(any(), org.mockito.ArgumentMatchers.argThat(scope -> "cycle-t4cc".equals(scope.cycle())))).thenReturn(packaged(Optional.empty()));
         CycleContextData ctx = contextOnBlocker("goal-blocker", BuildResult.COMPILE_OK);
         EvaluationOutcome rejected = hallucinatedRejection();
 
         EvaluationOutcome result = agent.applyOriginatingGateCheck(ctx, noOverrides(rejected), rejected, workspace());
 
         assertThat(result).isSameAs(rejected);
-        verify(packageGate).observePackageableIn(any(), eq("cycle-t4cc"));
+        verify(packageGate).observePackageableIn(any(), org.mockito.ArgumentMatchers.argThat(scope -> "cycle-t4cc".equals(scope.cycle())));
     }
 
     /** T6-T: the gate's pass records the item's criteria as met, so a model's unmet mark cannot veto its closure. */
@@ -141,7 +141,7 @@ class EvaluationAgentGateCheckTest {
     @Test
     void gateStillFailing_keepsTheReject_butCarriesTheGateOutputAsTheReason() {
         when(goalPlannerService.getGoalById("goal-blocker")).thenReturn(raisedBy("goal-blocker", BlockerTypes.GATE_PACKAGE));
-        when(packageGate.observePackageableIn(any(), eq("cycle-t4cc")))
+        when(packageGate.observePackageableIn(any(), org.mockito.ArgumentMatchers.argThat(scope -> "cycle-t4cc".equals(scope.cycle()))))
                 .thenReturn(packaged(Optional.of("[ERROR] Unable to find main class")));
         CycleContextData ctx = contextOnBlocker("goal-blocker", BuildResult.COMPILE_OK);
         EvaluationOutcome rejected = hallucinatedRejection();
@@ -223,7 +223,7 @@ class EvaluationAgentGateCheckTest {
         List<String> requirements = List.of("GET /books returns HTTP 200 with a JSON array");
         when(goalPlannerService.specBoundBehaviouralCriteria()).thenReturn(requirements);
         when(packageGate.isLive()).thenReturn(true);
-        when(packageGate.observePackageableIn(any(), eq("cycle-t4cc"))).thenReturn(packaged(Optional.empty()));
+        when(packageGate.observePackageableIn(any(), org.mockito.ArgumentMatchers.argThat(scope -> "cycle-t4cc".equals(scope.cycle())))).thenReturn(packaged(Optional.empty()));
         when(bootGate.observeBootsAndServesIn(any(), eq("cycle-t4cc"), any(), any())).thenReturn(
                 new BootGate.BootObservation(true, List.of(), List.of(), 0L, Optional.empty()));
         CycleContextData ctx = contextOnBlocker("goal-boot", BuildResult.COMPILE_OK);

@@ -83,7 +83,7 @@ public class EvaluationHost {
     }
 
     private EvaluationCapability.Answer ask(CycleContextData context, EvaluationCapability.Request request) {
-        return switch (runner.run(evaluator, request, context,
+        return switch (runner.run(evaluator, request, CapabilityRunner.Scope.of(context),
                 answer -> !(answer instanceof EvaluationCapability.Unusable))) {
             case CapabilityResult.Success<EvaluationCapability.Answer> success -> success.output();
             case CapabilityResult.Failure<EvaluationCapability.Answer> failure ->

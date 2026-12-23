@@ -6,6 +6,8 @@ import com.walpro.autobuilder.agent.evolution.BuiltInEvolution;
 import com.walpro.autobuilder.agent.interpretation.BuiltInInterpreter;
 import com.walpro.autobuilder.agent.merge.BuiltInMerger;
 import com.walpro.autobuilder.agent.planner.BuiltInPlanner;
+import com.walpro.autobuilder.build.BuildExecutor;
+import com.walpro.autobuilder.build.BuiltInVerifier;
 import com.walpro.autobuilder.build.PackageConsolidationService;
 import com.walpro.autobuilder.capability.api.Capability;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
@@ -51,19 +53,20 @@ class BuiltInCapabilitiesTest {
     }
 
     @Test
-    void allFiveAreRegisteredCertifiedAndActive_eachWithItsOwnExecutorAndItsVerificationNamed() throws Exception {
+    void allAreRegisteredCertifiedAndActive_eachWithItsOwnExecutorAndItsVerificationNamed() throws Exception {
         var model = mock(ModelPort.class);
         var invoker = mock(LLMAgentProtocolInvoker.class);
         List<Capability<?, ?>> builtIns = List.of(
                 new BuiltInPlanner(model, invoker, mock(SystemCapabilityManifest.class)),
                 new BuiltInEvolution(model, invoker, mock(PackageConsolidationService.class), new PromptTokenBudget()),
-                new BuiltInEvaluator(model, invoker), new BuiltInMerger(model), new BuiltInInterpreter(model, invoker));
+                new BuiltInEvaluator(model, invoker), new BuiltInMerger(model), new BuiltInInterpreter(model, invoker),
+                new BuiltInVerifier("package", "", mock(BuildExecutor.class)));
 
         new BuiltInCapabilities(kernel, builtIns).install();
 
         var state = kernel.view().state();
         assertThat(state.capabilities().values()).extracting(c -> c.descriptor().id().value().name())
-                .containsExactlyInAnyOrder("planner", "evolution", "evaluation", "merge", "interpretation");
+                .containsExactlyInAnyOrder("planner", "evolution", "evaluation", "merge", "interpretation", "verification");
         assertThat(state.capabilities().values()).allSatisfy(capability -> {
             assertThat(capability.eligibleAt(Instant.now())).isTrue();
             assertThat(capability.descriptor().verification()).contains(VerificationProcedure.CONTRACT_TEST);

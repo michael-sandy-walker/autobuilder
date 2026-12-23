@@ -1,7 +1,9 @@
 package com.walpro.autobuilder.build;
 
 import com.walpro.autobuilder.build.inject.TestDependencyEnsurer;
-import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
+import com.walpro.autobuilder.capability.api.VerificationCapability;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,37 +68,29 @@ public class PackageGate {
     private final boolean enabled;
     private final String packageCommand;
     private final BuildExecutor buildExecutor;
-
-    /**
-     * Comma-separated build-config substrings that state application-packaging intent — ecosystem
-     * data rows (T4-BM discovery territory), not framework vocabulary. Empty disables the
-     * launchable-archive check.
-     */
-    private final String applicationPackagingMarkers;
+    private final VerificationCapability verifier;
+    private final CapabilityRunner runner;
 
     @Value("${file.base-path}")
     @Setter
     private String fileBasePath;
 
-    /** T5-N: optional behaviour trace — emits {@code build_fix_attempt} with source {@code package-gate}. */
-    @Setter
-    @Autowired(required = false)
-    private BehaviourLogger behaviourLogger;
-
     @Autowired
     public PackageGate(
             // Whether the completion edge requires the project to package.
             @Value("${autobuilder.build.package-gate.enabled:true}") boolean enabled,
-            // The command that packages the target project at the completion edge.
+            // The command that packages the target project; named in the record of a repair it proved.
             @Value("${autobuilder.build.package-gate.command:mvn package -DskipTests}") String packageCommand,
-            // Build-file markers (comma-separated) that make a project an application whose packaging must also produce a runnable artifact.
-            @Value("${autobuilder.build.package-gate.application-packaging-markers:spring-boot-maven-plugin}")
-            String applicationPackagingMarkers,
-            BuildExecutor buildExecutor) {
+            BuildExecutor buildExecutor, VerificationCapability verifier, CapabilityRunner runner) {
+        if (!verifier.descriptor().contracts().contains(VerificationCapability.CONTRACT)) {
+            throw new IllegalArgumentException("Verifier " + verifier.descriptor().reference()
+                    + " does not answer the verification contract " + VerificationCapability.CONTRACT);
+        }
         this.enabled = enabled;
         this.packageCommand = packageCommand;
-        this.applicationPackagingMarkers = applicationPackagingMarkers;
         this.buildExecutor = buildExecutor;
+        this.verifier = verifier;
+        this.runner = runner;
     }
 
     /** T1-GH: whether the completion edge packages the project at all -- read by the capability manifest. */
@@ -104,7 +98,12 @@ public class PackageGate {
         return enabled && buildExecutor.isEnabled();
     }
 
-    /** Marker-less constructor kept for existing tests; check disabled unless markers provided. */
+    /** With the built-in verifier and nothing recorded, for tests; no markers: the launchable-archive check is off. */
+    public PackageGate(boolean enabled, String packageCommand, String applicationPackagingMarkers, BuildExecutor buildExecutor) {
+        this(enabled, packageCommand, buildExecutor,
+                new BuiltInVerifier(packageCommand, applicationPackagingMarkers, buildExecutor), CapabilityRunner.unrecorded());
+    }
+
     public PackageGate(boolean enabled, String packageCommand, BuildExecutor buildExecutor) {
         this(enabled, packageCommand, "", buildExecutor);
     }
@@ -123,21 +122,27 @@ public class PackageGate {
     @lombok.Setter
     private BuildCostTracker buildCostTracker;
 
+    /** Whether the project packages: a look, recorded nowhere. */
     public Optional<String> verifyPackageable(String cycleId) {
-        return observePackaging(cycleId, null, true).blocker();
+        return observe(liveTree(), cycleId, null, true).blocker();
     }
 
-    /** Runs the packaging build and all archive checks on an explicit candidate tree. */
-    public Optional<String> verifyPackageableIn(java.nio.file.Path tree, String cycleId) {
-        return observePackageableIn(tree, cycleId).blocker();
+    /** As {@link #verifyPackageable}, for a closure that rests on the answer: an attempt for {@code scope}'s goal. */
+    public PackageObservation observePackageable(CapabilityRunner.Scope scope) {
+        return observe(liveTree(), scope.cycle(), scope, true);
     }
 
-    /** Reports whether the packaging command ran and whether the gate repaired its input. */
-    public PackageObservation observePackageableIn(java.nio.file.Path tree, String cycleId) {
-        return observePackaging(cycleId, tree.toAbsolutePath().normalize().toString(), true);
+    /** Whether the candidate in {@code tree} packages, for an acceptance that rests on the answer. */
+    public PackageObservation observePackageableIn(Path tree, CapabilityRunner.Scope scope) {
+        return observe(tree.toAbsolutePath().normalize(), scope.cycle(), scope, true);
     }
 
-    /** @param errorFiles T1-IE: the files the packaging build's compiler errors named (empty when none did) */
+    /**
+     * @param buildResult   how the build ended; {@code SKIPPED} when nothing was measured
+     * @param blocker       why the project does not package; empty when it does, and when nothing was measured
+     * @param repairedInput whether the gate changed the tree before it was measured
+     * @param errorFiles    T1-IE: the files the packaging build's compiler errors named (empty when none did)
+     */
     public record PackageObservation(BuildResult buildResult, Optional<String> blocker, boolean repairedInput,
                                      List<String> errorFiles) {
         public PackageObservation {
@@ -149,15 +154,17 @@ public class PackageGate {
         }
     }
 
-    /** As {@link #verifyPackageable}, with what the build saw: the failing files among it (T1-IE). */
-    public PackageObservation observePackageable(String cycleId) {
-        return observePackaging(cycleId, null, true);
+    /** The project's own tree, where its builds run; null when none is configured. */
+    private Path liveTree() {
+        String root = buildExecutor.resolveWorkingDir(fileBasePath);
+        return root == null ? null : Path.of(root).toAbsolutePath().normalize();
     }
 
-    private PackageObservation observePackaging(String cycleId, String candidateTree, boolean allowRepair) {
+    /** @param scope what the measurement is an attempt for; null when nothing rests on it */
+    private PackageObservation observe(Path tree, String cycleId, CapabilityRunner.Scope scope, boolean allowRepair) {
         long t0 = System.nanoTime();
         try {
-            return verifyPackageableTimed(cycleId, candidateTree, allowRepair);
+            return repairAndMeasure(tree, cycleId, scope, allowRepair);
         } finally {
             if (buildCostTracker != null) {
                 buildCostTracker.record(cycleId, "package-gate", (System.nanoTime() - t0) / 1_000_000L);
@@ -170,7 +177,7 @@ public class PackageGate {
      * In staged mode the repair must first produce a runnable archive in a disposable tree.
      *
      * <p><b>T2-FK: extracted so the repair is not rationed by an observation budget.</b> It used
-     * to exist only inside {@link #verifyPackageableTimed}, so it could fire only when something
+     * to exist only inside the check itself, so it could fire only when something
      * chose to package. Measured on run {@code 2026-09-21_14-29-16}: the per-cycle route
      * ({@code BehaviouralSelfCheck}) ran ONCE in 24 cycles — it abstains whenever the last compile
      * probe failed, and 17 of its 19 interval elapses abstained for exactly that reason — so the
@@ -197,14 +204,13 @@ public class PackageGate {
 
     public boolean declareEntryPointIfArchiveCannotRun(String cycleId) {
         if (!enabled || !buildExecutor.isEnabled()) return false;
-        return declareEntryPointIfArchiveCannotRun(buildExecutor.resolveWorkingDir(fileBasePath), cycleId, false);
+        return declareEntryPointIfArchiveCannotRun(liveTree(), cycleId, false);
     }
 
-    private boolean declareEntryPointIfArchiveCannotRun(String projectRoot, String cycleId, boolean candidate) {
-        if (projectRoot == null) return false;
+    private boolean declareEntryPointIfArchiveCannotRun(Path tree, String cycleId, boolean candidate) {
+        if (tree == null) return false;
         // T4-CQ: the build file of a project the operator has protected is not the loop's to edit.
         if (protectedPaths != null && protectedPaths.isProtected("pom.xml")) return false;
-        var tree = Path.of(projectRoot).toAbsolutePath().normalize();
         if (stagedPomRepair != null && !candidate) {
             var proposal = RunnableJarGuarantee.proposeRepair(tree);
             if (proposal.isEmpty() || !stagedPomRepair.apply(tree, proposal.get(), cycleId, "archive-entry-point",
@@ -220,19 +226,12 @@ public class PackageGate {
     }
 
     private boolean passesStagedPackaging(Path workspace, String cycleId) {
-        var packaged = observePackaging(cycleId, workspace.toString(), false);
-        return packaged.buildResult() == BuildResult.COMPILE_OK && packaged.blocker().isEmpty();
+        return measure(workspace, cycleId, null) instanceof VerificationCapability.Passed;
     }
 
     BuildOutcome verifyQuarantineIn(Path tree, String cycleId) {
-        if (!isLive()) return null;
-        var build = buildExecutor.executeIn(tree.toString(), cycleId, packageCommand);
-        return build.result() == BuildResult.COMPILE_OK && packageArtifactBlocker(tree.toString()).isEmpty()
-                ? build : null;
-    }
-
-    private Optional<String> packageArtifactBlocker(String tree) {
-        return verifyDeclaredEntryPointExists(tree).or(() -> verifyArchiveLaunchable(tree));
+        return isLive() && measure(tree, cycleId, null) instanceof VerificationCapability.Passed
+                ? new BuildOutcome(BuildResult.COMPILE_OK, "", 0, packageCommand, cycleId) : null;
     }
 
     /** Proposes and tests the closure dependency repair with the package command before replacing the POM. */
@@ -266,10 +265,8 @@ public class PackageGate {
         return projectRoot != null && RunnableJarGuarantee.entryPointDeclared(java.nio.file.Path.of(projectRoot));
     }
 
-    private PackageObservation verifyPackageableTimed(String cycleId, String candidateTree, boolean allowRepair) {
-        if (!enabled || !buildExecutor.isEnabled()) {
-            return new PackageObservation(BuildResult.SKIPPED, Optional.empty(), false);
-        }
+    private PackageObservation repairAndMeasure(Path tree, String cycleId, CapabilityRunner.Scope scope, boolean allowRepair) {
+        if (!isLive() || tree == null) return new PackageObservation(BuildResult.SKIPPED, Optional.empty(), false);
         // T4-DO (routing, 2026-09-21): the deterministic packaging repair is applied HERE, in the
         // one place that builds, so the repaired pom is consumed by the build that follows on the
         // very next line.
@@ -294,133 +291,44 @@ public class PackageGate {
         // guard false completion #2 produced (an entry point pinned to a nonexistent class, the
         // manifest written unverified, ClassNotFoundException at launch). A repair that built its
         // own artifact would certify itself and step around exactly that check.
-        String tree = candidateTree == null ? buildExecutor.resolveWorkingDir(fileBasePath) : candidateTree;
-        boolean repairedInput = allowRepair && declareEntryPointIfArchiveCannotRun(tree, cycleId, candidateTree != null);
+        boolean candidate = !tree.equals(liveTree());
+        boolean repairedInput = allowRepair && declareEntryPointIfArchiveCannotRun(tree, cycleId, candidate);
         if (repairedInput) {
             log.debug("T4-DO: the repair above was applied immediately before this build, "
                     + "so this build consumes it");
         }
 
-        BuildOutcome outcome = candidateTree == null
-                ? buildExecutor.execute(fileBasePath, cycleId, packageCommand)
-                : buildExecutor.executeIn(tree, cycleId, packageCommand);
-        log.info("T4-AN-8: package gate result={} (durationMs={})", outcome.result(), outcome.durationMs());
-        if (allowRepair && outcome.result() == BuildResult.COMPILE_OK) reportBuildSucceeded(cycleId);
-        if (behaviourLogger != null) {
-            String errorKind = null;
-            if (outcome.result() == BuildResult.COMPILE_ERROR) {
-                BuildErrorClassifier.Classification c = BuildErrorClassifier.classify(outcome.stderrTail());
-                errorKind = c != null && c.kind() != null ? c.kind().name() : null;
+        // T4-BW's injection-wiring check is deliberately NOT part of this verdict — see
+        // predictedStartupWiringFailure(). What is measured here is a fact about the archive;
+        // that check is a PREDICTION about starting it, and the boot gate measures the same
+        // thing by starting it for real.
+        return switch (measure(tree, cycleId, scope)) {
+            case VerificationCapability.Passed passed -> {
+                if (allowRepair) reportBuildSucceeded(cycleId);
+                yield new PackageObservation(BuildResult.COMPILE_OK, Optional.empty(), repairedInput);
             }
-            behaviourLogger.buildFixAttempt(cycleId, "package-gate", 0, null, errorKind,
-                    null, List.of(), outcome.result().name(), outcome.durationMs());
-        }
-        if (outcome.result() != BuildResult.COMPILE_ERROR) {
-            // A successful packaging can still be unstartable: on 2026-07-02 the loop "resolved"
-            // an `Unable to find main class` failure by PINNING a nonexistent class in the build
-            // config — with an explicit entry-point declaration the packaging step stops
-            // searching and writes the manifest unverified, and the produced jar dies at launch
-            // with ClassNotFoundException (false completion #2). Verify the declaration against
-            // the build output before accepting the packaging as proof of a runnable artifact.
-            if (outcome.result() != BuildResult.COMPILE_OK) {
-                return new PackageObservation(outcome.result(), Optional.empty(), repairedInput);
+            case VerificationCapability.Failed failed -> {
+                if (allowRepair && failed.builds()) reportBuildSucceeded(cycleId);
+                yield new PackageObservation(failed.builds() ? BuildResult.COMPILE_OK : BuildResult.COMPILE_ERROR,
+                        Optional.of(failed.reason()), repairedInput, failed.files());
             }
-            var artifactFailure = packageArtifactBlocker(tree);
-            if (artifactFailure.isPresent()) {
-                return new PackageObservation(outcome.result(), artifactFailure, repairedInput);
+            case VerificationCapability.NotMeasured unmeasured -> {
+                log.info("T4-AN-8: packaging not measured: {}", unmeasured.why());
+                yield new PackageObservation(BuildResult.SKIPPED, Optional.empty(), repairedInput);
             }
-            // T4-BW's injection-wiring check is deliberately NOT part of this verdict — see
-            // predictedStartupWiringFailure(). Everything above is a fact about the archive that
-            // was just produced; that check is a PREDICTION about starting it, and the boot gate
-            // measures the same thing by starting it for real.
-            return new PackageObservation(outcome.result(), Optional.empty(), repairedInput);
-        }
-        return new PackageObservation(outcome.result(), Optional.of(summarise(outcome.stderrTail())), repairedInput,
-                outcome.errorFiles());
+        };
     }
 
-    /** Entry-point declaration in the build config (build-tool generalisation is T2-CW's scope). */
-    private static final java.util.regex.Pattern DECLARED_ENTRY_POINT =
-            java.util.regex.Pattern.compile("<mainClass>\\s*([\\w.$]+)\\s*</mainClass>");
-
-    /**
-     * When the build config itself declares an entry-point class, that class must exist in the
-     * compiled build output — the declaration silences the packaging step's own search, so it is
-     * the gate's job to check the declaration is satisfied. No declaration = empty (the packaging
-     * step's own search already verified an entry point exists, or packaging would have failed).
-     * Best-effort like the rest of the gate: unreadable config = no answer, never a block.
-     */
-    private Optional<String> verifyDeclaredEntryPointExists(String tree) {
-        try {
-            java.nio.file.Path buildDir = java.nio.file.Path.of(tree);
-            java.nio.file.Path buildConfig = buildDir.resolve("pom.xml");
-            if (!java.nio.file.Files.isRegularFile(buildConfig)) return Optional.empty();
-            var matcher = DECLARED_ENTRY_POINT.matcher(java.nio.file.Files.readString(buildConfig));
-            if (!matcher.find()) return Optional.empty();
-            String declared = matcher.group(1);
-            java.nio.file.Path classFile = buildDir.resolve("target/classes/"
-                    + declared.replace('.', '/') + ".class");
-            if (java.nio.file.Files.isRegularFile(classFile)) return Optional.empty();
-            String failure = "packaging succeeded but the build config declares entry point '" + declared
-                    + "' and no such class exists in the build output — create the application entry-point class"
-                    + " the build config names (or correct the declaration)";
-            log.warn("T4-AN-8: {}", failure);
-            return Optional.of(failure);
-        } catch (Exception e) {
-            log.debug("T4-AN-8: declared-entry-point check skipped ({})", e.getMessage());
-            return Optional.empty();
-        }
-    }
-
-    /**
-     * Evasion #3 (2026-07-03 field run 2): the packaging step can succeed while producing an
-     * UNLAUNCHABLE plain archive — the build config declared an application-packaging plugin
-     * WITHOUT binding its execution (and no parent inheritance bound it), so the packaging goal
-     * never ran: exit 0, no entry-point manifest attribute, {@code java -jar} dies with "no main
-     * manifest attribute". That defeats {@link #verifyDeclaredEntryPointExists}'s assumption
-     * ("no declaration = the packaging step's own search already ran" — no search happened,
-     * because the step itself never executed). Deterministic and execution-free: read the
-     * produced archive's manifest and require an entry-point attribute.
-     *
-     * <p>Self-gated the ecosystem-marker way ([[feedback-ecosystem-gated-heuristics]]): the check
-     * only applies when the target's OWN build config declares an application-packaging marker —
-     * a library project (no marker) produces a plain archive legitimately and gets no opinion.
-     * The marker list is config data, not framework vocabulary (T4-BM discovery territory).
-     * Best-effort like the rest of the gate: unreadable config/archive = no answer, never a block.
-     */
-    private Optional<String> verifyArchiveLaunchable(String tree) {
-        if (applicationPackagingMarkers == null || applicationPackagingMarkers.isBlank()) {
-            return Optional.empty();
-        }
-        try {
-            java.nio.file.Path buildDir = java.nio.file.Path.of(tree);
-            java.nio.file.Path buildConfig = buildDir.resolve("pom.xml");
-            if (!java.nio.file.Files.isRegularFile(buildConfig)) return Optional.empty();
-            String configText = java.nio.file.Files.readString(buildConfig);
-            boolean applicationIntent = java.util.Arrays.stream(applicationPackagingMarkers.split(","))
-                    .map(String::trim)
-                    .filter(m -> !m.isEmpty())
-                    .anyMatch(configText::contains);
-            if (!applicationIntent) return Optional.empty();
-
-            Optional<java.nio.file.Path> archive = newestArchive(buildDir.resolve("target"));
-            if (archive.isEmpty()) return Optional.empty();
-            // T1-GD: one home for "can this archive be entered" — the same read this gate used to
-            // do inline, and the same one the boot gate now asks before it probes a terminating
-            // artifact's criteria. Unchanged in outcome: both treat an unreadable archive as no
-            // answer rather than a block.
-            if (RunnableJarGuarantee.declaresEntryPoint(archive.get())) return Optional.empty();
-            String failure = "packaging succeeded but the produced archive " + archive.get().getFileName()
-                    + " carries no entry-point manifest attribute and cannot be launched — the build config"
-                    + " declares an application-packaging plugin but its packaging execution never ran;"
-                    + " bind the plugin's execution in the build config (or inherit a parent that binds it)"
-                    + " so packaging produces a launchable application archive";
-            log.warn("T4-AN-8: {}", failure);
-            return Optional.of(failure);
-        } catch (Exception e) {
-            log.debug("T4-AN-8: launchable-archive check skipped ({})", e.getMessage());
-            return Optional.empty();
-        }
+    private VerificationCapability.Answer measure(Path tree, String cycleId, CapabilityRunner.Scope scope) {
+        var request = new VerificationCapability.Request(VerificationCapability.Check.PACKAGE, tree.toString(), cycleId);
+        var asked = scope == null ? CapabilityRunner.unrecorded() : runner;
+        var result = asked.run(verifier, request, scope == null ? new CapabilityRunner.Scope(cycleId, List.of()) : scope,
+                answer -> !(answer instanceof VerificationCapability.NotMeasured));
+        return switch (result) {
+            case CapabilityResult.Success<VerificationCapability.Answer> success -> success.output();
+            case CapabilityResult.Failure<VerificationCapability.Answer> failure ->
+                    new VerificationCapability.NotMeasured(failure.explanation());
+        };
     }
 
     /**
@@ -486,35 +394,5 @@ public class PackageGate {
         }
     }
 
-    /** Newest top-level archive in the build output, ignoring the classifier archives. */
-    private static Optional<java.nio.file.Path> newestArchive(java.nio.file.Path target) throws java.io.IOException {
-        if (!java.nio.file.Files.isDirectory(target)) return Optional.empty();
-        try (java.util.stream.Stream<java.nio.file.Path> entries = java.nio.file.Files.list(target)) {
-            return entries
-                    .filter(java.nio.file.Files::isRegularFile)
-                    .filter(p -> {
-                        String name = p.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
-                        return name.endsWith(".jar")
-                                && !name.endsWith("-sources.jar")
-                                && !name.endsWith("-javadoc.jar")
-                                && !name.endsWith(".jar.original");
-                    })
-                    .max(java.util.Comparator.comparingLong(p -> p.toFile().lastModified()));
-        }
-    }
 
-    /** First diagnostic-bearing lines of the packaging output, capped — feeds a subgoal description.
-     *  ANSI colour codes are stripped: the summary lands verbatim in a goal description, where
-     *  escape sequences are prompt noise and degrade description-similarity matching. */
-    private static String summarise(String stderrTail) {
-        if (stderrTail == null || stderrTail.isBlank()) return "packaging step failed (no diagnostic output)";
-        stderrTail = BuildErrorClassifier.ANSI_ESCAPE.matcher(stderrTail).replaceAll("");
-        return stderrTail.lines()
-                .map(String::strip)
-                .filter(l -> l.contains("ERROR") || l.toLowerCase(java.util.Locale.ROOT).contains("fail"))
-                .filter(l -> !l.replaceAll("\\[ERROR\\]", "").isBlank())
-                .limit(3)
-                .reduce((a, b) -> a + " | " + b)
-                .orElse("packaging step failed (exit != 0)");
-    }
 }

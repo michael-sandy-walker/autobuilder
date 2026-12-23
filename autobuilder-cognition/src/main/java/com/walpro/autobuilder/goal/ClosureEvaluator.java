@@ -3,6 +3,7 @@ package com.walpro.autobuilder.goal;
 import com.walpro.autobuilder.build.BootGate;
 import com.walpro.autobuilder.build.BrokenTestQuarantine;
 import com.walpro.autobuilder.build.PackageGate;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.build.TestRunGate;
 import com.walpro.autobuilder.run.build.BlockerTypes;
 import com.walpro.autobuilder.run.build.TestRequirement;
@@ -122,14 +123,15 @@ public final class ClosureEvaluator {
     Optional<ClosureVerdict.Refusal> packaging(Attempt attempt) {
         if (packageGate == null) return Optional.empty();
         String cycleId = attempt.cycleId();
-        var observed = packageGate.observePackageable(cycleId);
+        var scope = new CapabilityRunner.Scope(cycleId, List.of(attempt.rootId()));
+        var observed = packageGate.observePackageable(scope);
         Optional<String> failure = observed.blocker();
         // The packaging step compiles test sources (its -DskipTests skips only execution), so a missing test
         // dependency first fails HERE; the in-cycle consult never fires (2026-07-02 run 2: closure reached 0
         // required blockers, then churned to a T2-CB halt on `cannot find symbol: class Test`).
         if (failure.isPresent() && failure.get().contains("src/test/") && packageGate.repairTestDependency(cycleId)) {
             // The live package supplies the archive that the boot check after this one uses.
-            observed = packageGate.observePackageable(cycleId);
+            observed = packageGate.observePackageable(scope);
             failure = observed.blocker();
             if (failure.isEmpty()) log.info("T4-BN-3: packaging failure cleared by adding the test dependency — closure proceeds");
         }
@@ -140,7 +142,7 @@ public final class ClosureEvaluator {
                 && !failure.get().contains("src/main/") && !TestRequirement.statedIn(attempt.specification())) {
             List<String> quarantined = brokenTestQuarantine.recordBlockedVisit(attempt.rootId(), failure.get(), cycleId);
             if (!quarantined.isEmpty()) {
-                observed = packageGate.observePackageable(cycleId);
+                observed = packageGate.observePackageable(scope);
                 failure = observed.blocker();
                 if (failure.isEmpty()) {
                     log.info("T4-BN-3: packaging failure cleared by quarantining {} unrequested "

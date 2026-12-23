@@ -33,7 +33,6 @@ import com.walpro.autobuilder.kernel.invariant.InvariantEngine;
 import com.walpro.autobuilder.kernel.state.KernelSnapshot;
 import com.walpro.autobuilder.persistence.FileEventJournal;
 import com.walpro.autobuilder.port.CapabilityRunner;
-import com.walpro.autobuilder.run.CycleContextData;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -48,7 +47,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
-import java.util.stream.Stream;
 
 import static com.walpro.autobuilder.adapter.KernelIdentity.scopedId;
 
@@ -83,26 +81,26 @@ public final class AttemptRunner implements CapabilityRunner {
      * asked all the same.
      */
     @Override
-    public <I, O> CapabilityResult<O> run(Capability<I, O> capability, I request, CycleContextData cycle,
+    public <I, O> CapabilityResult<O> run(Capability<I, O> capability, I request, Scope scope,
                                           Predicate<O> usable) {
         try {
-            if (project.journal().readAfter(0, 1).isEmpty()) return unrecorded(capability, request, cycle, usable, "no journal");
+            if (project.journal().readAfter(0, 1).isEmpty()) return unrecorded(capability, request, scope, usable, "no journal");
             var state = project.view().state();
             var descriptor = capability.descriptor();
             var registered = state.capabilities().get(descriptor.reference());
             if (registered == null || !registered.descriptorDigest().equals(CapabilityDescriptorDigest.of(descriptor))) {
-                return unrecorded(capability, request, cycle, usable, "not installed in the journal");
+                return unrecorded(capability, request, scope, usable, "not installed in the journal");
             }
             if (!registered.eligibleAt(Instant.now())) {
                 return new CapabilityResult.Failure<>("NOT_SELECTABLE", JournalCandidateCapabilities.key(descriptor.reference())
                         + " is " + registered.status() + " in the project journal", false);
             }
-            var goal = activeGoal(state, cycle);
-            if (goal.isEmpty()) return unrecorded(capability, request, cycle, usable, "no active goal");
+            var goal = activeGoal(state, scope);
+            if (goal.isEmpty()) return unrecorded(capability, request, scope, usable, "no active goal");
             Optional<CapabilityResult<O>> answered = attempt(goal.get(), registered, new WriteScope.Nothing(),
                     capability.longestInvocation(), context -> ended(capability.execute(request, context), usable));
             return answered.isPresent() ? answered.get()
-                    : unrecorded(capability, request, cycle, usable, "the journal did not start the attempt");
+                    : unrecorded(capability, request, scope, usable, "the journal did not start the attempt");
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot record the capability call", e);
         }
@@ -117,16 +115,15 @@ public final class AttemptRunner implements CapabilityRunner {
         };
     }
 
-    private static <I, O> CapabilityResult<O> unrecorded(Capability<I, O> capability, I request, CycleContextData cycle,
+    private static <I, O> CapabilityResult<O> unrecorded(Capability<I, O> capability, I request, Scope scope,
                                                          Predicate<O> usable, String why) {
         log.info("Capability call without a journaled attempt: {} ({})", capability.descriptor().reference().id().value(), why);
-        return CapabilityRunner.unrecorded().run(capability, request, cycle, usable);
+        return CapabilityRunner.unrecorded().run(capability, request, scope, usable);
     }
 
-    /** The cycle's subgoal, or the goal above it when the subgoal is closed already. */
-    private Optional<GoalId> activeGoal(KernelSnapshot state, CycleContextData cycle) {
-        return Stream.of(Optional.ofNullable(cycle.currentSubGoalId()), Optional.ofNullable(cycle.currentGoalId()))
-                .flatMap(Optional::stream).map(goal -> new GoalId(scopedId(project.projectId(), "goal", goal)))
+    /** The goal the call serves, or the nearest one above it that is still active. */
+    private Optional<GoalId> activeGoal(KernelSnapshot state, Scope scope) {
+        return scope.goals().stream().map(goal -> new GoalId(scopedId(project.projectId(), "goal", goal)))
                 .filter(state::isGoalActive).findFirst();
     }
 

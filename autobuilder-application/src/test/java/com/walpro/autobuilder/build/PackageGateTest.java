@@ -1,5 +1,8 @@
 package com.walpro.autobuilder.build;
 
+import com.walpro.autobuilder.capability.api.VerificationCapability;
+import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.adapter.CandidateRecords;
 import com.walpro.autobuilder.adapter.MergeRecorder;
@@ -43,6 +46,9 @@ class PackageGateTest {
     private PackageGate gate(boolean enabled) {
         PackageGate g = new PackageGate(enabled, "mvn package -DskipTests", buildExecutor);
         g.setFileBasePath("/tmp/project");
+        if (buildExecutor.resolveWorkingDir("/tmp/project") == null) {
+            when(buildExecutor.resolveWorkingDir("/tmp/project")).thenReturn("/tmp/project");
+        }
         return g;
     }
 
@@ -50,12 +56,15 @@ class PackageGateTest {
     void packagingFailure_returnsBlockerSummary_andEmitsAttemptEvent() {
         BehaviourLogger behaviourLogger = mock(BehaviourLogger.class);
         when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.execute(eq("/tmp/project"), eq("cycle-9"), eq("mvn package -DskipTests")))
+        when(buildExecutor.executeIn(eq("/tmp/project"), eq("cycle-9"), eq("mvn package -DskipTests")))
                 .thenReturn(new BuildOutcome(BuildResult.COMPILE_ERROR,
                         "[INFO] Building demo\n\u001B[1;31m[ERROR]\u001B[m Failed to execute goal repackage: Unable to find main class\n[ERROR] noise",
                         1234L, "mvn package -DskipTests", "cycle-9"));
-        PackageGate g = gate(true);
-        g.setBehaviourLogger(behaviourLogger);
+        var verifier = new BuiltInVerifier("mvn package -DskipTests", "", buildExecutor);
+        verifier.setBehaviourLogger(behaviourLogger);
+        when(buildExecutor.resolveWorkingDir("/tmp/project")).thenReturn("/tmp/project");
+        PackageGate g = new PackageGate(true, "mvn package -DskipTests", buildExecutor, verifier, CapabilityRunner.unrecorded());
+        g.setFileBasePath("/tmp/project");
 
         Optional<String> blocker = g.verifyPackageable("cycle-9");
 
@@ -75,15 +84,15 @@ class PackageGateTest {
         when(buildExecutor.executeIn(candidate.toString(), "isolated", "mvn package -DskipTests"))
                 .thenReturn(new BuildOutcome(BuildResult.COMPILE_OK, "", 1, "mvn package -DskipTests", "isolated"));
 
-        assertThat(gate(true).verifyPackageableIn(candidate, "isolated"))
+        assertThat(gate(true).observePackageableIn(candidate, scope("isolated")).blocker())
                 .hasValueSatisfying(reason -> assertThat(reason).contains("candidate.Missing"));
-        verify(buildExecutor, never()).execute(any(), any(), any());
+        verify(buildExecutor).executeIn(any(), any(), any());
     }
 
     @Test
     void packagingClean_returnsEmpty() {
         when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.execute(any(), any(), any()))
+        when(buildExecutor.executeIn(any(), any(), any()))
                 .thenReturn(new BuildOutcome(BuildResult.COMPILE_OK, "", 900L, "mvn package -DskipTests", "c"));
 
         assertThat(gate(true).verifyPackageable("c")).isEmpty();
@@ -97,9 +106,9 @@ class PackageGateTest {
                         new BuildOutcome(BuildResult.COMPILE_OK, "", 900L, "", "candidate"));
         var gate = gate(true);
 
-        assertThat(gate.observePackageableIn(tempDir, "candidate"))
-                .isEqualTo(new PackageGate.PackageObservation(BuildResult.TIMEOUT, Optional.empty(), false));
-        assertThat(gate.observePackageableIn(tempDir, "candidate"))
+        assertThat(gate.observePackageableIn(tempDir, scope("candidate")))
+                .isEqualTo(new PackageGate.PackageObservation(BuildResult.SKIPPED, Optional.empty(), false));
+        assertThat(gate.observePackageableIn(tempDir, scope("candidate")))
                 .isEqualTo(new PackageGate.PackageObservation(BuildResult.COMPILE_OK, Optional.empty(), false));
     }
 
@@ -111,7 +120,7 @@ class PackageGateTest {
         g.setFileBasePath(tempDir.toString());
         when(buildExecutor.isEnabled()).thenReturn(true);
         when(buildExecutor.resolveWorkingDir(tempDir.toString())).thenReturn(tempDir.toString());
-        when(buildExecutor.execute(any(), any(), any()))
+        when(buildExecutor.executeIn(any(), any(), any()))
                 .thenReturn(new BuildOutcome(BuildResult.COMPILE_OK, "", 900L, "mvn package -DskipTests", "c"));
         return g;
     }
@@ -135,7 +144,7 @@ class PackageGateTest {
         when(buildExecutor.executeIn(tempDir.toString(), "candidate", "mvn package -DskipTests"))
                 .thenReturn(new BuildOutcome(BuildResult.COMPILE_OK, "", 900L, "", "candidate"));
 
-        var observation = gate(true).observePackageableIn(tempDir, "candidate");
+        var observation = gate(true).observePackageableIn(tempDir, scope("candidate"));
 
         assertThat(observation.buildResult()).isEqualTo(BuildResult.COMPILE_OK);
         assertThat(observation.repairedInput()).isTrue();
@@ -151,7 +160,7 @@ class PackageGateTest {
 
         assertThat(g.declareEntryPointIfArchiveCannotRun()).isFalse();
         assertThat(java.nio.file.Files.readString(tempDir.resolve("pom.xml"))).isEqualTo("<project></project>");
-        verify(buildExecutor, never()).execute(any(), any(), any());
+        verify(buildExecutor, never()).executeIn(any(), any(), any());
     }
 
     @Test
@@ -216,7 +225,7 @@ class PackageGateTest {
         g.setFileBasePath(tempDir.toString());
         when(buildExecutor.isEnabled()).thenReturn(true);
         when(buildExecutor.resolveWorkingDir(tempDir.toString())).thenReturn(tempDir.toString());
-        when(buildExecutor.execute(any(), any(), any()))
+        when(buildExecutor.executeIn(any(), any(), any()))
                 .thenReturn(new BuildOutcome(BuildResult.COMPILE_OK, "", 900L, "mvn package -DskipTests", "c"));
         return g;
     }
@@ -264,7 +273,7 @@ class PackageGateTest {
             writeJar(workspace, "app.jar", runnable ? "com.demo.Main" : null);
             return new BuildOutcome(BuildResult.COMPILE_OK, "", 1, command, "cycle");
         });
-        when(buildExecutor.execute(any(), eq("cycle"), eq(command))).thenAnswer(call -> {
+        when(buildExecutor.executeIn(eq(tempDir.toString()), eq("cycle"), eq(command))).thenAnswer(call -> {
             var livePom = Files.readString(tempDir.resolve("pom.xml"));
             if (runnable) {
                 assertThat(livePom).contains("com.demo.Main");
@@ -289,8 +298,8 @@ class PackageGateTest {
         });
 
         assertThat(gate.verifyPackageable("cycle")).isEmpty();
-        verify(buildExecutor).executeIn(any(), eq("cycle"), eq(command));
-        verify(buildExecutor).execute(any(), eq("cycle"), eq(command));
+        verify(buildExecutor, org.mockito.Mockito.times(2)).executeIn(any(), eq("cycle"), eq(command));
+        verify(buildExecutor).executeIn(eq(tempDir.toString()), eq("cycle"), eq(command));
     }
 
     @ParameterizedTest
@@ -318,7 +327,7 @@ class PackageGateTest {
         assertThat(gate.repairTestDependency("closure")).isEqualTo(compiles);
         if (compiles) assertThat(Files.readString(pom)).contains("spring-boot-starter-test");
         else assertThat(Files.readString(pom)).isEqualTo(original);
-        verify(buildExecutor, never()).execute(any(), any(), any());
+        verify(buildExecutor, never()).executeIn(eq(tempDir.toString()), any(), any());
     }
 
     private PackageGate stagedGate() throws Exception {
@@ -473,13 +482,13 @@ class PackageGateTest {
         // Packaging observation hardens closure; an environment hiccup must not wedge an
         // otherwise-clean completion. TIMEOUT/SKIPPED → no blocker.
         when(buildExecutor.isEnabled()).thenReturn(true);
-        when(buildExecutor.execute(any(), any(), any()))
+        when(buildExecutor.executeIn(any(), any(), any()))
                 .thenReturn(new BuildOutcome(BuildResult.TIMEOUT, "", 180000L, "mvn package -DskipTests", "c"));
         assertThat(gate(true).verifyPackageable("c")).isEmpty();
 
         // Gate disabled → no build invocation at all.
         assertThat(gate(false).verifyPackageable("c")).isEmpty();
-        verify(buildExecutor, never()).execute(any(), any(), eq(null));
+        verify(buildExecutor).executeIn(any(), any(), any());
     }
 
     // --- T4-DO: the deterministic packaging repair, asked immediately before the build ---
@@ -498,7 +507,7 @@ class PackageGateTest {
         String pom = minimalPom();
         when(buildExecutor.isEnabled()).thenReturn(true);
         when(buildExecutor.resolveWorkingDir(any())).thenReturn(project.toString());
-        when(buildExecutor.execute(any(), any(), any()))
+        when(buildExecutor.executeIn(any(), any(), any()))
                 .thenReturn(new BuildOutcome(BuildResult.COMPILE_OK, "", 900L, "mvn package -DskipTests", "c"));
 
         gate(true).verifyPackageable("c");
@@ -543,6 +552,41 @@ class PackageGateTest {
         return pom;
     }
 
+    /** T4-ME step 3: any verifier can answer, and only an answer something rests on is asked as an attempt. */
+    @Test
+    void anotherVerifierAnswers_andOnlyAClosureOrAnAcceptanceIsRecorded() {
+        when(buildExecutor.isEnabled()).thenReturn(true);
+        when(buildExecutor.resolveWorkingDir("/tmp/project")).thenReturn("/tmp/project");
+        var verifier = mock(VerificationCapability.class);
+        when(verifier.descriptor()).thenReturn(new BuiltInVerifier("", "", buildExecutor).descriptor());
+        when(verifier.execute(any(), any())).thenReturn(new CapabilityResult.Success<>(
+                new VerificationCapability.Failed("no crates here", List.of("Cargo.toml"), false), List.of(), java.util.Map.of()));
+        var recorded = new java.util.ArrayList<CapabilityRunner.Scope>();
+        CapabilityRunner runner = new CapabilityRunner() {
+            @Override
+            public <I, O> CapabilityResult<O> run(com.walpro.autobuilder.capability.api.Capability<I, O> capability, I request,
+                                                  Scope scope, java.util.function.Predicate<O> usable) {
+                recorded.add(scope);
+                return CapabilityRunner.unrecorded().run(capability, request, scope, usable);
+            }
+        };
+        var g = new PackageGate(true, "", buildExecutor, verifier, runner);
+        g.setFileBasePath("/tmp/project");
+
+        assertThat(g.verifyPackageable("look")).contains("no crates here");
+        assertThat(recorded).isEmpty();
+
+        assertThat(g.observePackageable(scope("closure"))).isEqualTo(new PackageGate.PackageObservation(
+                BuildResult.COMPILE_ERROR, Optional.of("no crates here"), false, List.of("Cargo.toml")));
+        g.observePackageableIn(tempDir, scope("acceptance"));
+        assertThat(recorded).containsExactly(scope("closure"), scope("acceptance"));
+        verify(buildExecutor, never()).executeIn(any(), any(), any());
+    }
+
+    private static CapabilityRunner.Scope scope(String cycle) {
+        return new CapabilityRunner.Scope(cycle, List.of("root"));
+    }
+
     /** T1-HD: a packaging build of the merged code that succeeds tells the stuck layer; a failing one does not. */
     @Test
     void aSucceedingPackageBuildIsReportedToTheStuckLayer_aFailingOneIsNot() {
@@ -555,12 +599,12 @@ class PackageGateTest {
         PackageGate g = gate(true);
         org.springframework.test.util.ReflectionTestUtils.setField(g, "stuckLayer", provider);
 
-        when(buildExecutor.execute(any(), any(), any())).thenReturn(new BuildOutcome(BuildResult.COMPILE_ERROR,
+        when(buildExecutor.executeIn(any(), any(), any())).thenReturn(new BuildOutcome(BuildResult.COMPILE_ERROR,
                 "[ERROR] boom", 1L, "mvn package -DskipTests", "cycle-1"));
         g.verifyPackageable("cycle-1");
         org.mockito.Mockito.verify(layer, org.mockito.Mockito.never()).buildSucceeded(any());
 
-        when(buildExecutor.execute(any(), any(), any())).thenReturn(new BuildOutcome(BuildResult.COMPILE_OK,
+        when(buildExecutor.executeIn(any(), any(), any())).thenReturn(new BuildOutcome(BuildResult.COMPILE_OK,
                 "", 1L, "mvn package -DskipTests", "cycle-2"));
         g.verifyPackageable("cycle-2");
         verify(layer).buildSucceeded("cycle-2");

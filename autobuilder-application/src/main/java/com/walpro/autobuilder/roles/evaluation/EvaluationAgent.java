@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.roles.evaluation;
 
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.agent.evaluation.score.ScoringService;
 import com.walpro.autobuilder.run.analysis.ProjectDiffResult;
@@ -995,7 +996,7 @@ public class EvaluationAgent implements ExecutionAgent {
             switch (gate) {
                 case BlockerTypes.GATE_PACKAGE -> {
                     if (packageGate == null) return null;
-                    var packaging = packageGate.observePackageableIn(workspace.directory(), cycleId);
+                    var packaging = packageGate.observePackageableIn(workspace.directory(), CapabilityRunner.Scope.of(context));
                     boolean witnessed = matched && !packaging.repairedInput()
                             && (packaging.buildResult() == BuildResult.COMPILE_OK
                             || packaging.buildResult() == BuildResult.COMPILE_ERROR);
@@ -1016,7 +1017,7 @@ public class EvaluationAgent implements ExecutionAgent {
                     // able to tell it apart from the 19/23 it had happily declared complete.
                     if (packageGate == null || !packageGate.isLive()) return null;
                     var inputs = originGateInputs(workspace, matched);
-                    var packaging = packageGate.observePackageableIn(workspace.directory(), cycleId);
+                    var packaging = packageGate.observePackageableIn(workspace.directory(), CapabilityRunner.Scope.of(context));
                     if (packaging.blocker().isPresent()) return GateRun.unverified(packaging.blocker());
                     var criteria = requirementsView.specBoundBehaviouralCriteria();
                     var launch = bootGate.observeBootsAndServesIn(workspace.directory(), cycleId,

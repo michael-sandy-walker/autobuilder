@@ -121,6 +121,11 @@ public class BuildExecutor implements com.walpro.autobuilder.port.BuildTool {
                 : workingDir;
     }
 
+    /** The longest one build may take; past it the process is stopped. */
+    public java.time.Duration longestBuild() {
+        return java.time.Duration.ofMillis(timeoutMs);
+    }
+
     public BuildOutcome execute(String workingDir, String cycleId, String commandOverride) {
         return record(cycleId, executeInternal(resolveWorkingDir(workingDir), cycleId, commandOverride));
     }

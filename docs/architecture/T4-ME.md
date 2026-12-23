@@ -43,6 +43,23 @@ heuristics, investigation) that is no capability at all. Substitution is shown f
 4. Engine dispatch by catalogue (with T4-MF step 1); role classes reduced to their coordinators, then deleted.
 5. Wrappers kept during the move are registered in T4-MT's adapter register with their removal step.
 
+## The verification contract (2026-12-23, accepted by the user: "yes" to all three)
+
+One question: does this tree pass this check? `VerificationCapability` takes a tree, one check (compile, package,
+tests, start) and what the check needs from the specification. It answers **passed**, **failed** with the reason, or
+**not measured** with why. "Not measured" is never read as a failure.
+
+- **It only measures.** What today's gates repair before or after a build (a missing entry point, a missing test
+  dependency, tests that do not compile) stays with the host that asked, which decides on the repair and asks again.
+- **One contract for all four checks.** They measure the same thing, a tree, and a project of another kind replaces
+  them together. A check is added to the contract when it moves onto it, so the contract never lists one nobody answers.
+- **An attempt only where it decides something:** the acceptance of a candidate and the closure of a goal. A look
+  taken to choose the next step (the self-check, the check before a halt, the trial of a staged repair) is asked
+  without one.
+
+The gate classes stay as the hosts: they decide whether to ask, repair, keep the last result and turn the answer into
+what their callers read. Order: packaging, start, tests, compile.
+
 ## Dependencies
 
 - T4-MF (steps name capabilities) and T4-MC (`AttemptRunner`) for step 4.

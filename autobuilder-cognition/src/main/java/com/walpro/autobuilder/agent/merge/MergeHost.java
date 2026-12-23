@@ -61,7 +61,7 @@ public class MergeHost {
     }
 
     private MergeCapability.Answer ask(CycleContextData context, MergeCapability.Request request) {
-        return switch (runner.run(merger, request, context,
+        return switch (runner.run(merger, request, CapabilityRunner.Scope.of(context),
                 answer -> !(answer instanceof MergeCapability.Unusable))) {
             case CapabilityResult.Success<MergeCapability.Answer> success -> success.output();
             case CapabilityResult.Failure<MergeCapability.Answer> failure -> new MergeCapability.Unusable(failure.explanation(), null);

@@ -96,7 +96,7 @@ class ClosureEdgeBlindToNonServingTargetReplayTest {
     void setUp() {
         verifier = new BehaviouralClosureVerifier(packageGate, bootGate,
                 new ExercisableCriterionQuery(new CommandSurfaceQuery(), "java -jar {artifact}"));
-        lenient().when(packageGate.observePackageable(anyString())).thenReturn(obs(Optional.empty()));
+        lenient().when(packageGate.observePackageable(org.mockito.ArgumentMatchers.any())).thenReturn(obs(Optional.empty()));
     }
 
     @Test
@@ -105,7 +105,7 @@ class ClosureEdgeBlindToNonServingTargetReplayTest {
         // an empty specification. Nothing is packaged, nothing is booted, nothing is observed.
         assertThat(verifier.refute("goal-ba65c7b0", SURFACE_CRITERIA, "")).isEmpty();
 
-        verify(packageGate, never()).observePackageable(anyString());
+        verify(packageGate, never()).observePackageable(org.mockito.ArgumentMatchers.any());
         verify(bootGate, never()).verifyBootsAndServesWithAttribution(anyString(), anyString(), any(), anyBoolean());
     }
 

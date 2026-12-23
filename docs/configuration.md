@@ -44,8 +44,8 @@ the code.
 | `autobuilder.build.executor` | Which build tool runs the commands; `maven` is the only one today. | `maven` | `maven` | `BuildExecutor` |
 | `autobuilder.build.include-test-compile` | Also compile `src/test/java` each probe. | `true` | `false` | `JavacDirectProbe` |
 | `autobuilder.build.output-directories` | `toolName -> generated-output directory names` (root-segment match). | `new LinkedHashMap<>()` |  | `BuildToolProbeProperties` |
-| `autobuilder.build.package-gate.application-packaging-markers` | Build-file markers (comma-separated) that make a project an application whose packaging must also produce a runnable artifact. | `spring-boot-maven-plugin` | `spring-boot-maven-plugin` | `PackageGate` |
-| `autobuilder.build.package-gate.command` | The command that packages a variant, the package gate's own. | `mvn package -DskipTests` | `mvn package -DskipTests` | `PackageGate`, `ProgramAdapter` |
+| `autobuilder.build.package-gate.application-packaging-markers` | Build-file markers (comma-separated) that make a project an application whose packaging must also produce a runnable artifact. | `spring-boot-maven-plugin` | `spring-boot-maven-plugin` | `BuiltInVerifier` |
+| `autobuilder.build.package-gate.command` | The command that packages a variant, the package gate's own. | `mvn package -DskipTests` | `mvn package -DskipTests` | `BuiltInVerifier`, `PackageGate`, `ProgramAdapter` |
 | `autobuilder.build.package-gate.enabled` | Whether the completion edge requires the project to package. | `true` | `true` | `PackageGate` |
 | `autobuilder.build.resource-directories` | `toolName -> resource directory markers` (path-segment prefix match). | `new LinkedHashMap<>()` |  | `BuildToolProbeProperties` |
 | `autobuilder.build.self-check.interval-cycles` | Cycles between observations. | `4` |  | `BehaviouralSelfCheck` |

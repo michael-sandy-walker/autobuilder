@@ -109,7 +109,7 @@ public class PlannerHost {
     }
 
     private PlanningCapability.Answer ask(CycleContextData input, PlanningCapability.Request request) {
-        return switch (runner.run(planner, request, input,
+        return switch (runner.run(planner, request, CapabilityRunner.Scope.of(input),
                 answer -> !(answer instanceof PlanningCapability.Unusable))) {
             case CapabilityResult.Success<PlanningCapability.Answer> success -> success.output();
             case CapabilityResult.Failure<PlanningCapability.Answer> failure ->

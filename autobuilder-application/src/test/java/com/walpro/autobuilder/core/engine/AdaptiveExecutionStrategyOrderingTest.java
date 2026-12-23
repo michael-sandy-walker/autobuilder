@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.testsupport.SignalAgings;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
 import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
@@ -79,7 +80,7 @@ class AdaptiveExecutionStrategyOrderingTest {
                 ));
 
         return new ExecutionEngine(List.of(evolutionAgent, plannerAgent),
-                new AdaptiveExecutionStrategy(deliberationService, gate, executionEligibilityExplainer), executionEligibilityExplainer);
+                new AdaptiveExecutionStrategy(deliberationService, gate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
     }
 
     private static ExecutionAgent newExecutionAgent(
@@ -150,7 +151,7 @@ class AdaptiveExecutionStrategyOrderingTest {
                 .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0), DeliberationResult.noop("test")));
 
         ExecutionEngine engine = new ExecutionEngine(List.of(evolutionAgent, plannerAgent),
-                new AdaptiveExecutionStrategy(deliberationService, gate, executionEligibilityExplainer), executionEligibilityExplainer);
+                new AdaptiveExecutionStrategy(deliberationService, gate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
 
         CycleContextData ctx = CycleContextData.builder().build()
                 .withCurrentGoalId("1")
@@ -195,7 +196,7 @@ class AdaptiveExecutionStrategyOrderingTest {
                         com.walpro.autobuilder.run.DeliberationResult.noop("test")));
 
         ExecutionEngine engine = new ExecutionEngine(List.of(haltingPlanner, evolutionAgent),
-                new AdaptiveExecutionStrategy(deliberationService, new DeliberationExecutionGate(), executionEligibilityExplainer), executionEligibilityExplainer);
+                new AdaptiveExecutionStrategy(deliberationService, new DeliberationExecutionGate(), executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
 
         CycleContextData ctx = CycleContextData.builder().build()
                 .withCurrentGoalId("1")

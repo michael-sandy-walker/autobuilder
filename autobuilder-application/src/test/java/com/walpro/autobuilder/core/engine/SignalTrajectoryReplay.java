@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.testsupport.SignalAgings;
 import com.walpro.autobuilder.core.deliberation.DefaultDeliberationValidator;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
 import com.walpro.autobuilder.run.DeliberationResult;
@@ -112,7 +113,7 @@ public final class SignalTrajectoryReplay {
 
         ExecutionEligibilityExplainer eligibility = FrozenCycleObserver.realExplainer(world);
         ExecutionEngine engine = new ExecutionEngine(scriptedAgents(roleScripts, executedThisCycle),
-                new AdaptiveExecutionStrategy(deliberation, new DeliberationExecutionGate(), eligibility), eligibility);
+                new AdaptiveExecutionStrategy(deliberation, new DeliberationExecutionGate(), eligibility, SignalAgings.plain()), eligibility);
 
         List<CyclePoint> points = new ArrayList<>();
         CycleContextData ctx = start;

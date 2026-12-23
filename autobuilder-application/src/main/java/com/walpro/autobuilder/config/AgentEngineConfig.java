@@ -7,6 +7,7 @@ import com.walpro.autobuilder.run.ExecutionAgent;
 import com.walpro.autobuilder.core.engine.ExecutionEligibilityExplainer;
 import com.walpro.autobuilder.core.engine.ExecutionEngine;
 import com.walpro.autobuilder.core.engine.ExecutionStrategy;
+import com.walpro.autobuilder.core.engine.SignalAging;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -27,9 +28,11 @@ public class AgentEngineConfig {
     public AdaptiveExecutionStrategy adaptiveExecutionStrategy(
             DeliberationService deliberationService,
             DeliberationExecutionGate deliberationExecutionGate,
-            ExecutionEligibilityExplainer executionEligibilityExplainer
+            ExecutionEligibilityExplainer executionEligibilityExplainer,
+            SignalAging signalAging
     ) {
-        return new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer);
+        return new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer,
+                signalAging);
     }
 
     /**

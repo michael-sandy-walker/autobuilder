@@ -78,12 +78,14 @@ the stagnation breaker -- `StopPolicy` decides, `RecoveryCoordinator` rewinds), 
 and the work after it. Before the first cycle, `ProjectLifecycle` and `StartModeService` decide whether the run may
 begin at all (section 10).
 
-`CycleExecutor` prepares a cycle: it builds the `CycleContextData` (the immutable record every agent reads and
+`CycleContextCoordinator` prepares a cycle: it builds the `CycleContextData` (the immutable record every agent reads and
 returns a changed copy of -- the current goal and subgoal, the live tree, the last build and probe outcomes, the
-open requests, the participation windows, the last rejection reasons), and runs the post-cycle steps: scope
-guard, merge bookkeeping, criteria banking (`flushPendingCriteriaIfNotRolledBack`), subgoal completion
-(`applyCompletion`, through `SubGoalFulfillmentHeuristic` and `GoalCompletionDecider`), checkpointing and the
-brakes of section 9. `ContextLineageTracker` decides which context fields survive into the next cycle and for
+open requests, the participation windows, the last rejection reasons). `CycleExecutor` runs it and the steps after
+it: scope guard, merge bookkeeping, criteria banking (`flushPendingCriteriaIfNotRolledBack`), subgoal completion
+(`applyCompletion`, through `SubGoalFulfillmentHeuristic` and `GoalCompletionDecider`), the interpretation, and
+last the strategy's own end of the cycle (`ExecutionStrategy.endCycle`: the adaptive one ages the signals and asks
+for a replan when cycles turn in place, `SignalAging`). `CycleCoordinator` checkpoints and applies the brakes of
+section 9. `ContextLineageTracker` decides which context fields survive into the next cycle and for
 how long.
 
 `ExecutionEngine` runs the cycle with the configured `ExecutionStrategy` (`autobuilder.engine.strategy`, default

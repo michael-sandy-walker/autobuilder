@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.run.BasicSignals;
 import com.walpro.autobuilder.testsupport.RunBuilder;
 import com.walpro.autobuilder.core.checkpoint.CacheMode;
 import com.walpro.autobuilder.core.checkpoint.RewindService;
@@ -135,6 +136,35 @@ class RunQueuedRewindTest {
         verify(tracker, never()).resyncAfterRewind();
     }
 
+    /** T4-MC: what the operator asked for during one cycle, all of it, applied where the cycle ends and in that order. */
+    @Test
+    @DisplayName("a pause, a switch and a rewind asked for in one cycle wait for its end, then apply in order")
+    void aPauseASwitchAndARewindQueuedTogetherApplyInOrder() throws Exception {
+        when(rewinds.rewindTo(anyString(), any(), anyString(), anyString())).thenReturn(performed("cycle-12"));
+        aCycleIsRunning();
+
+        assertThat(service.setOperatorSwitch(BasicSignals.STEERING_SUPPRESS, false)).isFalse();
+        assertThat(service.pause("user-pause")).isFalse();
+        assertThat(service.setOperatorSwitch(BasicSignals.STEERING_SUPPRESS, true)).isFalse();
+        assertThat(service.requestOperatorRewind("cycle-12", CacheMode.FAITHFUL).queued()).isTrue();
+
+        var during = service.getContext().orElseThrow();
+        assertThat(during.pausedReason()).as("nothing touches the cycle under way").isNull();
+        assertThat(during.steeringSuppressed()).isFalse();
+
+        theCycleEnds();
+
+        var atItsEnd = service.getContext().orElseThrow();
+        assertThat(atItsEnd.steeringSuppressed()).as("the later switch counts").isTrue();
+        assertThat(service.userPaused()).isTrue();
+        verify(rewinds, never()).rewindTo(anyString(), any(), anyString(), anyString());
+
+        ReflectionTestUtils.invokeMethod(service, "runCycle", false);
+
+        verify(rewinds).rewindTo("cycle-12", CacheMode.FAITHFUL, "operator", "cycle-30");
+        assertThat(service.userPaused()).as("a rewind does not lift the operator's pause").isTrue();
+    }
+
     // ---- helpers ----
 
     private void aCycleIsRunning() throws InterruptedException {
@@ -149,7 +179,7 @@ class RunQueuedRewindTest {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } finally {
-                lock.unlock();
+                service.release();
             }
         }, "a-running-cycle");
         cycleThread.start();

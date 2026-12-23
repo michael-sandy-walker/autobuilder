@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.testsupport.SignalAgings;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
 import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
@@ -63,7 +64,7 @@ class AdaptiveExecutionStrategySignalDynamicsTest {
         };
 
         ExecutionEngine engine = new ExecutionEngine(List.of(idleAgent),
-                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer), executionEligibilityExplainer);
+                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
 
         when(deliberationService.deliberate(any(CycleContextData.class)))
                 .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0), DeliberationResult.noop("test")));
@@ -100,7 +101,7 @@ class AdaptiveExecutionStrategySignalDynamicsTest {
         };
 
         ExecutionEngine engine = new ExecutionEngine(List.of(progressAgent),
-                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer), executionEligibilityExplainer);
+                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
 
         when(deliberationService.deliberate(any(CycleContextData.class)))
                 .thenAnswer(inv -> new DeliberationDecision(inv.getArgument(0), DeliberationResult.noop("test")));

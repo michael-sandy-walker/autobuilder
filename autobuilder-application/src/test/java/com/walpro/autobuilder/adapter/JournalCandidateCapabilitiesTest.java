@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.adapter;
 
+import com.walpro.autobuilder.testsupport.SignalAgings;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.walpro.autobuilder.roles.evolution.EvolutionAgent;
 import com.walpro.autobuilder.agent.evolution.BuiltInEvolution;
@@ -741,7 +742,7 @@ class JournalCandidateCapabilitiesTest {
         var eligibility = mock(ExecutionEligibilityExplainer.class);
         when(eligibility.canExecute(eq("evolution"), any())).thenReturn(true);
         return new ExecutionEngine(List.of(agent),
-                new AdaptiveExecutionStrategy(mock(DeliberationService.class), mock(DeliberationExecutionGate.class), eligibility), eligibility);
+                new AdaptiveExecutionStrategy(mock(DeliberationService.class), mock(DeliberationExecutionGate.class), eligibility, SignalAgings.plain()), eligibility);
     }
 
     private CycleContextData cycle(String name) {

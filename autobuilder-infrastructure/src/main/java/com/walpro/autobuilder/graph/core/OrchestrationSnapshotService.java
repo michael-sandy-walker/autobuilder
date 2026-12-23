@@ -39,7 +39,7 @@ public class OrchestrationSnapshotService {
     private com.walpro.autobuilder.platform.RunIdentityService runIdentity;
 
     @HistoryRead(span = HistorySpan.KEY_OWNER, use = HistoryUse.BINDING,
-            note = "Anchors on the goal's newest attempt, which on a resumed run can be a previous run's. The one deciding caller (AutobuilderService's fingerprint-repeat promotion) checks attemptRunId and acts only on this run's evidence.")
+            note = "Anchors on the goal's newest attempt, which on a resumed run can be a previous run's. Nothing decides on it: its readers show it, and mark an earlier run's.")
     public OrchestrationSnapshot fetchLatestSnapshot(String goalId, String subGoalId, int recentLimit) {
         String scopeGoalId = (subGoalId != null && !subGoalId.isBlank()) ? subGoalId : goalId;
         if (scopeGoalId == null || scopeGoalId.isBlank()) {

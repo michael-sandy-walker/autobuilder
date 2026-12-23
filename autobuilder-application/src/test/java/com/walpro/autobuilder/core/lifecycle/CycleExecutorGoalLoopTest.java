@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.lifecycle;
 
+import com.walpro.autobuilder.testsupport.SignalAgings;
 import com.walpro.autobuilder.testsupport.Commands;
 
 import com.walpro.autobuilder.testsupport.PlannerJournals;
@@ -113,6 +114,7 @@ class CycleExecutorGoalLoopTest {
         org.springframework.test.util.ReflectionTestUtils.setField(cycleExecutor, "kernelPublisher", org.mockito.Mockito.mock(com.walpro.autobuilder.adapter.KernelArtifactPublisher.class));
 
         // identity-ish pipeline: keep CycleExecutor in control
+        SignalAgings.endCyclesOf(adaptiveExecutionEngine, SignalAgings.plain());
         when(adaptiveExecutionEngine.runCycle(any()))
                 .thenAnswer(inv -> inv.getArgument(0, CycleContextData.class));
         when(emptyDiffDetector.detect(any()))

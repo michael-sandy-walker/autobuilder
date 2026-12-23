@@ -65,6 +65,7 @@ public class AdaptiveExecutionStrategy implements ExecutionStrategy {
     private final DeliberationService deliberationService;
     private final DeliberationExecutionGate deliberationGate;
     private final ExecutionEligibilityExplainer executionEligibilityExplainer;
+    private final SignalAging signalAging;
 
     /** T5-H: optional behaviour trace logger. Setter so the @Bean factory method does not need a new arg. */
     @Setter
@@ -80,6 +81,13 @@ public class AdaptiveExecutionStrategy implements ExecutionStrategy {
     @Setter
     @Autowired(required = false)
     private com.walpro.autobuilder.platform.TuningParameterStore tuningParameterStore;
+
+    /** Requests and windows age every cycle, also one that ran nothing; only a cycle that ran can have been idle. */
+    @Override
+    public CycleContextData endCycle(CycleContextData context, boolean ran) {
+        CycleContextData aged = signalAging.age(context);
+        return ran ? signalAging.replanWhenIdle(aged) : aged;
+    }
 
     @Override
     public CycleContextData runCycle(CycleContextData context, ExecutionEngine roles) {

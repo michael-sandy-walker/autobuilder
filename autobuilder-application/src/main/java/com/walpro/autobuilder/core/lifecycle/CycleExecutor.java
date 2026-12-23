@@ -1,8 +1,5 @@
 package com.walpro.autobuilder.core.lifecycle;
 
-import com.walpro.autobuilder.platform.CheckpointableState;
-import com.walpro.autobuilder.platform.StateBucket;
-import com.walpro.autobuilder.platform.StateHolder;
 
 import com.walpro.autobuilder.analysis.heuristic.SubGoalFulfillmentHeuristic;
 import com.walpro.autobuilder.analysis.pattern.EmptyDiffDetector;
@@ -31,18 +28,13 @@ import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.CycleResultState;
 import com.walpro.autobuilder.run.CycleEndedEvent;
 import com.walpro.autobuilder.run.BasicSignals;
-import com.walpro.autobuilder.run.ChannelRequest;
-import com.walpro.autobuilder.run.RequestChannel;
 import com.walpro.autobuilder.run.ParticipationWindow;
-import com.walpro.autobuilder.run.ParticipationWindows;
 import com.walpro.autobuilder.run.DerivedFacts;
 import com.walpro.autobuilder.run.SignalReadout;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@StateHolder(value = StateBucket.CAPTURE,
-        note = "the livelock detector's per-subgoal streak decides when a replan is forced")
-public class CycleExecutor implements CheckpointableState {
+public class CycleExecutor {
 
     private final ExecutionEngine executionEngine;
     private final com.walpro.autobuilder.goal.GoalTree goalTree;
@@ -95,60 +87,6 @@ public class CycleExecutor implements CheckpointableState {
     @Autowired(required = false)
     private com.walpro.autobuilder.build.BuildCostTracker buildCostTracker;
 
-    /** T4-BO: optional signal-lifetime observability tracker (measure before tuning — see
-     *  project_t4bo_design_note.md). Optional for the same reason as the other collaborators
-     *  above: {@code CycleExecutorGoalLoopTest} constructs this class manually. */
-    @Setter
-    @Autowired(required = false)
-    private com.walpro.autobuilder.core.lifecycle.SignalLifetimeTracker signalLifetimeTracker;
-
-    /** T4-BZ-3 Q-b: optional — verified early expiry of MISSING_SYMBOL requests reads the
-     *  declaration scan; without it (manual test constructions) horizons alone govern expiry. */
-    @Setter
-    @Autowired(required = false)
-    private com.walpro.autobuilder.build.SymbolGroundingService symbolGroundingService;
-
-    /**
-     * T1-ET Part B livelock detector (tertiary, defence-in-depth): tracks consecutive cycles
-     * that end with {@code mut=null && promoted=true && merged=false} on the same
-     * {@code currentSubGoalId}. Three in a row indicates the primary + secondary fixes failed
-     * to close some new shape of pointer-clobber; emits a one-shot planner-priority signal
-     * and resets so the WARN doesn't spam.
-     */
-    private String livelockTrackingSubGoalId;
-    private int livelockConsecutiveCount;
-    /** Threshold above which the livelock invariant fires. Mirrors the 3-cycle pattern from
-     *  the {@code behaviour-2026-05-25_00-31-18.ndjson} 16-cycle zero-work loop. */
-    private static final int LIVELOCK_THRESHOLD = 3;
-
-    // ---------------------------------------------------------------------------------
-    // T4-DQ: checkpoint / rewind
-    // ---------------------------------------------------------------------------------
-
-    /** The T1-ET livelock detector's per-subgoal streak. */
-    public record Snapshot(String livelockTrackingSubGoalId, int livelockConsecutiveCount) {}
-
-    @Override
-    public String stateKey() {
-        return "livelockDetector";
-    }
-
-    @Override
-    public Object captureState() {
-        return new Snapshot(livelockTrackingSubGoalId, livelockConsecutiveCount);
-    }
-
-    @Override
-    public void restoreState(com.fasterxml.jackson.databind.JsonNode state,
-                             com.fasterxml.jackson.databind.ObjectMapper mapper) {
-        livelockTrackingSubGoalId = null;
-        livelockConsecutiveCount = 0;
-        if (state == null || state.isNull()) return;
-        Snapshot snapshot = mapper.convertValue(state, Snapshot.class);
-        livelockTrackingSubGoalId = snapshot.livelockTrackingSubGoalId();
-        livelockConsecutiveCount = snapshot.livelockConsecutiveCount();
-    }
-
     /** T4-CQ: counts a failure at most once per cycle, so it is told when one begins. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.walpro.autobuilder.build.GrindDetector grindDetector;
@@ -180,7 +118,7 @@ public class CycleExecutor implements CheckpointableState {
 
         if (DerivedFacts.systemPaused(context)) {
             log.info("System is paused (cycle {}). Skipping run.", context.cycleName());
-            CycleContextData paused = tickSignalsTracked(context);
+            CycleContextData paused = executionEngine.endCycle(context, false);
             emitCycleEnd(paused, "system_paused");
             return paused;
         }
@@ -211,7 +149,7 @@ public class CycleExecutor implements CheckpointableState {
                     .withCurrentSubGoalDescription(nextGoalEntity != null ? nextGoalEntity.getDescription() : null);
             CycleResultState earlyState = deriveCycleResult(context);
             context = context.withCycleResultState(earlyState);
-            context = tickSignalsTracked(context);
+            context = executionEngine.endCycle(context, false);
             if (context.currentSubGoalId() != null) {
                 // T4-BZ-3 (I6): the scoped kinds persist on the channel carrier.
                 goalCommands.saveSubgoalRequests(context.currentSubGoalId(),
@@ -352,7 +290,7 @@ public class CycleExecutor implements CheckpointableState {
             context = interpretationService.interpret(context);
         }
 
-        context = tickSignalsTracked(context);
+        context = executionEngine.endCycle(context, true);
         log.debug("Readout after completed cycle {}: {}", context.cycleName(), SignalReadout.of(context).strengthLine());
 
         // T2-BK: persist subgoal-scoped signals to the entity after decay so subgoal switches
@@ -368,12 +306,6 @@ public class CycleExecutor implements CheckpointableState {
         // a code path bypassed the guard and the tree is structurally inconsistent.
         goalProgression.assertGoalTreeIntegrity();
 
-        // T1-ET Part B: livelock invariant. Should never fire once the primary + secondary
-        // fixes (promoteCurrentSubGoal early-return + T3-BL hasNoActiveDescendants guard) are
-        // in place; if it does, some new shape of zero-work loop has surfaced and the planner
-        // needs the cycle.
-        context = detectLivelock(context);
-
         // T4-AM: broadcast a cycle-end snapshot to any live SSE subscribers. Best-effort —
         // swallow errors here so streaming never blocks the control loop.
         if (events != null) {
@@ -387,66 +319,6 @@ public class CycleExecutor implements CheckpointableState {
         emitCycleEnd(context, null);
 
         return context;
-    }
-
-    /**
-     * T4-BO: the once-per-cycle carrier tick — request channel and participation windows so
-     * {@link #signalLifetimeTracker} sees the signal map immediately before and after the tick
-     * — the two snapshots it needs to attribute every ending to "decayed" or "cleared" without
-     * hooking any of the ~70 {@code withoutSignal} call sites directly. All THREE tickSignals
-     * sites in this class route through here (paused cycles and the T3-BL early exit still
-     * decay signals, so they're legitimate observation points too, not just the main path).
-     */
-    private CycleContextData tickSignalsTracked(CycleContextData context) {
-        CycleContextData ticked = context;
-        // T4-BZ-3: the request channel ages once per cycle boundary; expiry (validity horizon
-        // or verified early resolution) replaced silent decay.
-        var preTickOpen = ticked.requests().open();
-        RequestChannel.TickResult requestTick = ticked.requests().tick(requestResolvedEarly());
-        ticked = ticked.withRequests(requestTick.channel());
-        // T4-BZ-4: participation windows age at the same boundary; horizon expiry (or a shrink
-        // below the survival threshold) replaced the role signals' silent decay ending.
-        var preTickWindows = ticked.windows().active();
-        ParticipationWindows.TickResult windowTick = ticked.windows().tick();
-        ticked = ticked.withWindows(windowTick.windows());
-        if (signalLifetimeTracker != null) {
-            var endedLifecycles = new java.util.ArrayList<>(signalLifetimeTracker.observeRequests(preTickOpen, ticked.requests().open()));
-            endedLifecycles.addAll(signalLifetimeTracker.observeWindows(preTickWindows, ticked.windows().active()));
-            for (var ended : endedLifecycles) {
-                if (behaviourLogger != null) {
-                    behaviourLogger.signalLifetimeObserved(ticked.cycleName(), ended.signalType().name(),
-                            ended.emitCycle(), ended.endCycle(), ended.endReason(), ended.emittedBySource());
-                }
-            }
-        }
-        return ticked;
-    }
-
-    /**
-     * T4-BZ-3 Q-b: verified early expiry — a MISSING_SYMBOL request whose symbol now has a
-     * declaration under output/ is resolved ("diagnostic goes stale as code changes",
-     * implemented literally). The declaration scan is measured-cheap (~5ms on the live target)
-     * and memoized for the tick via the supplier, so N open requests cost one walk. Optional
-     * collaborator: without the grounding service (plain unit constructions) requests expire
-     * on their horizon only.
-     */
-    private java.util.function.Predicate<ChannelRequest> requestResolvedEarly() {
-        if (symbolGroundingService == null) return null;
-        java.util.concurrent.atomic.AtomicReference<java.util.Set<String>> defined = new java.util.concurrent.atomic.AtomicReference<>();
-        return r -> {
-            if (!BasicSignals.MISSING_SYMBOL.equals(r.kind())) return false;
-            String source = r.source() != null ? r.source() : "";
-            int colon = source.lastIndexOf(':');
-            if (colon < 0 || colon == source.length() - 1) return false;
-            String symbol = source.substring(colon + 1).trim();
-            if (symbol.isEmpty()) return false;
-            java.util.Set<String> symbols = defined.get();
-            if (symbols == null) {
-                symbols = symbolGroundingService.definedSymbolsInOutput();
-                defined.set(symbols);
-            }
-            return symbols.contains(symbol);
-        };
     }
 
     private static String buildOutcomeName(CycleContextData ctx) {
@@ -478,49 +350,6 @@ public class CycleExecutor implements CheckpointableState {
                 ctx.cycleResultState() != null ? ctx.cycleResultState().name() : null,
                 ctx.merged(), endReason, buildOutcomeName(ctx), cycleMs, sessionMs,
                 cycleBuilds, sessionBuilds);
-    }
-
-    /**
-     * T1-ET Part B livelock detector. Increments a per-{@code currentSubGoalId} counter
-     * whenever a cycle ends in the zero-work shape (no mutation produced, promoted=true,
-     * merged=false). On the {@value #LIVELOCK_THRESHOLD}th consecutive same-subgoal hit:
-     * emit a structured WARN, fire a one-shot REPLAN_REQUESTED signal so the next cycle's
-     * planner runs first, and reset the counter so the WARN doesn't spam. Returns the
-     * (possibly signal-augmented) context.
-     */
-    private CycleContextData detectLivelock(CycleContextData ctx) {
-        if (ctx == null) return ctx;
-        String subId = ctx.currentSubGoalId();
-        boolean mutEmpty = ctx.evolutionOutcome() == null
-                || ctx.evolutionOutcome().addedOrChangedFiles() == null
-                || ctx.evolutionOutcome().addedOrChangedFiles().isEmpty();
-        boolean promoted = ctx.subgoalPromoted();
-        boolean notMerged = !ctx.merged();
-        boolean zeroWork = mutEmpty && promoted && notMerged && subId != null;
-
-        if (!zeroWork) {
-            livelockTrackingSubGoalId = null;
-            livelockConsecutiveCount = 0;
-            return ctx;
-        }
-        if (subId.equals(livelockTrackingSubGoalId)) {
-            livelockConsecutiveCount++;
-        } else {
-            livelockTrackingSubGoalId = subId;
-            livelockConsecutiveCount = 1;
-        }
-        if (livelockConsecutiveCount >= LIVELOCK_THRESHOLD) {
-            log.warn("T1-ET: livelock-signature (subGoalId={},n={})", subId, livelockConsecutiveCount);
-            if (behaviourLogger != null) {
-                behaviourLogger.guardViolated(ctx.cycleName(), "T1-ET",
-                        "livelock-signature: mut=null && promoted=true && merged=false on subGoalId="
-                                + subId + " for " + livelockConsecutiveCount + " consecutive cycles");
-            }
-            ctx = ctx.issueRequest(ChannelRequest.of(BasicSignals.REPLAN_REQUESTED, 1.0, "T1-ET-livelock-signature", ChannelRequest.horizonFromDecay(1.0, 0.5)));
-            livelockTrackingSubGoalId = null;
-            livelockConsecutiveCount = 0;
-        }
-        return ctx;
     }
 
     /**

@@ -28,7 +28,8 @@ LEDGER_DIGEST = "38f865bdd60f34d36b871cd0371c9849c58348329280d667b87fba832462be4
 
 
 def scripted_answer(prompt):
-    package = "Current SubGoal: [BUILD_FIX] Make the application packageable" in prompt
+    # Whichever check finds that Ledger is missing raises the goal, and each words it its own way.
+    package = "Current SubGoal: [BUILD_FIX]" in prompt
     entry = "Current SubGoal: Create Entry" in prompt
     if "There is currently no active subgoal" in prompt and "(none)" in prompt and "#SubGoalAppend" in prompt:
         if not entry and not package:

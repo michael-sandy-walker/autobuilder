@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.testsupport.SignalAgings;
 import com.walpro.autobuilder.roles.evolution.EvolutionAgent;
 import com.walpro.autobuilder.roles.planner.PlannerAgent;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
@@ -25,7 +26,7 @@ class AdaptiveExecutionStrategyTest {
 
     private ExecutionEngine newEngine(List<ExecutionAgent> agents) {
         return new ExecutionEngine(agents,
-                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer), executionEligibilityExplainer);
+                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
     }
 
     @Test

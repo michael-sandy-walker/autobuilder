@@ -31,6 +31,11 @@ public class ExecutionEngine {
         return strategy.runCycle(context, this);
     }
 
+    /** Lets the strategy close the cycle; see {@link ExecutionStrategy#endCycle}. */
+    public CycleContextData endCycle(CycleContextData context, boolean ran) {
+        return strategy.endCycle(context, ran);
+    }
+
     /** The agents a strategy chooses from. */
     public List<ExecutionAgent> agents() {
         return agents;

@@ -211,3 +211,12 @@ certified version promoted, superseded by a later one, rolled back -- is covered
 `JournalCandidateCapabilitiesTest.approvalsDoNotCarryAcrossVersionsAndARollbackBringsTheEarlierOneBack` and
 `CapabilityLifecycleCommandsTest`; in the packaged app it waits for a provider the evaluator accepts (slice 4).
 
+## The drivers after T4-MC, December 23, 2026
+
+All four drivers pass on one build, the first time since December 15 (T6-Z, T4-MC). The scripted cycle's second goal is
+raised as "Make the project build without changing a protected file" since T1-IE (2026-12-17), so the proxy, which
+looked for the packaging wording, let the local model answer both of its prompts, and that candidate was rightly
+accepted. The proxy now recognizes any build-fix goal. [Cycle baseline](2026-12-23/fenced-cycle-baseline.json): one
+acceptance published, one scripted rejection held.
+[Interrupted publication](2026-12-23/publication-recovery.json): rolled back through Continue. The project switch
+(A -> B -> A) and the checkpoint restore through the journal pass as well.

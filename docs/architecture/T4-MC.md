@@ -342,9 +342,10 @@ result, and a substitute provider (T4-ME's scripted one) is attempted the same w
 on `CycleCoordinator.run`), the stop decisions (`StopPolicyTest`) and the settings rule
 (`runSettingsAreBoundOnlyInRunSettings`) hold. Ordering: a pause during a cycle applied at its end
 (`RunCommandTest`) and a queued rewind at the boundary (`RunQueuedRewindTest`) are tested; a pause, a switch and a rewind
-queued together and applied in order is not, as one test. Drivers: `kernel_checkpoint_restore.py` and
+queued together and applied in order is
+(`RunQueuedRewindTest.aPauseASwitchAndARewindQueuedTogetherApplyInOrder`, 2026-12-23). Drivers: `kernel_checkpoint_restore.py` and
 `kernel_project_switch.py` pass on the packaged jar with the T1-IH fix (`a156404c`); `kernel_cycle_baseline.py` and
-`kernel_publication_recovery.py` fail since before T4-MC (T6-Z). Attempts: open (step 6; built the day after, see the end of "What step 6 still needs").
+`kernel_publication_recovery.py` failed since before T4-MC (T6-Z) and pass since 2026-12-23. Attempts: open (step 6; built the day after, see the end of "What step 6 still needs").
 
 ## Open decisions for the user
 
@@ -354,6 +355,11 @@ queued together and applied in order is not, as one test. Drivers: `kernel_check
   - The T1-GC backoff after a cycle that could not prepare its context (`AutobuilderService`): `RunCoordinator`'s,
     since it decides whether a cycle starts at all, or a stop decision for `StopPolicy`. Placed 2026-12-22 with 5c:
     `CycleCoordinator`'s, read by `RunCoordinator.tick`.
+  - Settled 2026-12-23 (the user's "Yes, please" to finishing the three): the livelock detector and the ticking are the
+    adaptive strategy's, as its own end of a cycle (`ExecutionStrategy.endCycle`, `SignalAging`; the checkpoint key
+    `livelockDetector` unchanged). The interpretation stays where it is, before that end, so what it asks for still ages
+    with the cycle; it is an attempt since step 6. The guards after a step stay in `CycleExecutor` as sequencing until
+    T4-MF gives the strategy its own view of a step.
   - The livelock detector (T1-ET, its per-subgoal streak) and the guards after a step -- `SubgoalScopeGuard`,
     `EmptyDiffDetector`, scope thrash (`CycleExecutor`): sequencing or strategy.
   - Ticking and decaying the signals (`CycleExecutor.tickSignalsTracked`, `SignalLifetimeTracker`) once the roles no
@@ -378,3 +384,4 @@ queued together and applied in order is not, as one test. Drivers: `kernel_check
 - 2026-12-22: 5b done at `7902e6c6` (run state in `RunCoordinator`); the end report's owner decided; next 5c.
 - 2026-12-22: 5c done at `343ce60c` (`CycleCoordinator`, reporting back); step 5 complete; next step 6 (`AttemptRunner`).
 - 2026-12-22: step 6 put after T4-ME steps 1-2 (the user); step 7 done at `d269db19` (`AutobuilderService` deleted).
+- 2026-12-23: step 6 done (`40e04a5f`), the open points settled, every acceptance test holds; closed.

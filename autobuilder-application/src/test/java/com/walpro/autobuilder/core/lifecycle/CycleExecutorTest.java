@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.lifecycle;
 
+import com.walpro.autobuilder.testsupport.SignalAgings;
 import com.walpro.autobuilder.analysis.heuristic.SubGoalFulfillmentHeuristic;
 import com.walpro.autobuilder.analysis.pattern.EmptyDiffDetector;
 import com.walpro.autobuilder.analysis.pattern.ScopeThrashSignalAnalyzer;
@@ -67,6 +68,7 @@ class CycleExecutorTest {
 
     @BeforeEach
     void setUpMutationSnapshotService() throws Exception {
+        SignalAgings.endCyclesOf(adaptiveExecutionEngine, SignalAgings.plain());
         // T4-MD step 3: the cycle settles the pointer where it used to read it; settling answers the stubbed read.
         org.mockito.Mockito.lenient().when(goalProgression.settleCurrentSubGoal())
                 .thenAnswer(call -> goalPlannerService.getCurrentSubGoal());
@@ -156,7 +158,8 @@ class CycleExecutorTest {
         assertThat(DerivedFacts.systemPaused(out)).isTrue();
 
         verify(goalPlannerService).setCurrentCycleContext(input);
-        verifyNoInteractions(adaptiveExecutionEngine, emptyDiffDetector,
+        verify(adaptiveExecutionEngine, never()).runCycle(any());
+        verifyNoInteractions(emptyDiffDetector,
                 scopeThrashSignalAnalyzer, subGoalFulfillmentHeuristic, goalCompletionDecider, cycleScoreRecorder, interpretationService);
     }
 
@@ -784,7 +787,7 @@ class CycleExecutorTest {
         CycleContextData out = cycleExecutor.runCycle(baseContext("cycle-1"));
 
         verify(goalProgression).applyGoalProgress(eq("sub-1"), eq(GoalProgressState.FULFILLED), any());
-        verifyNoInteractions(adaptiveExecutionEngine);
+        verify(adaptiveExecutionEngine, never()).runCycle(any());
         assertThat(out.subgoalPromoted()).isTrue();
         assertThat(out.currentSubGoalId()).isEqualTo("sub-2");
     }

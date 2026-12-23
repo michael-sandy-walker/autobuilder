@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.testsupport.SignalAgings;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
 import com.walpro.autobuilder.run.DeliberationResult;
 import com.walpro.autobuilder.core.deliberation.DeliberationService;
@@ -53,7 +54,7 @@ class AdaptiveExecutionStrategySignalSnapshotTest {
         };
 
         AdaptiveExecutionStrategy strategy = new AdaptiveExecutionStrategy(
-                deliberationService, new DeliberationExecutionGate(), executionEligibilityExplainer);
+                deliberationService, new DeliberationExecutionGate(), executionEligibilityExplainer, SignalAgings.plain());
         strategy.setBehaviourLogger(behaviourLogger);
         ExecutionEngine engine = new ExecutionEngine(List.of(evolutionAgent), strategy, executionEligibilityExplainer);
 

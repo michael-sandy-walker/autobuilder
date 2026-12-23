@@ -18,8 +18,7 @@ public final class OrchestrationSnapshotFormatter {
      * <p>The orchestration graph accumulates across every run of a lineage and the snapshot's
      * anchor is time-ordered, so on a resumed run the newest attempt for a goal can predate this
      * run. Showing it is right — that is continuation context an agent should have. Showing it as
-     * though this run produced it is not. Decisions are gated separately
-     * ({@code AutobuilderService.isThisRunsEvidence}); this is the presentation half.
+     * though this run produced it is not.
      *
      * <p>The marker fires ONLY in the prior-run state, as one enumerated name-anchored line —
      * the shape the prompt audit found lean, as opposed to an unconditional payload.

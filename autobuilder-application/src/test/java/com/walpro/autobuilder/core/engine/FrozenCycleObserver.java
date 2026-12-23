@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.testsupport.SignalAgings;
 import com.walpro.autobuilder.core.build.BuildBlockGate;
 import com.walpro.autobuilder.core.deliberation.DefaultDeliberationValidator;
 import com.walpro.autobuilder.core.deliberation.DeliberationDecision;
@@ -282,7 +283,7 @@ public final class FrozenCycleObserver {
         lenient().when(neverEligible.explainBlockers(any(), any())).thenReturn(List.of("observer-stub"));
 
         AdaptiveExecutionStrategy strategy =
-                new AdaptiveExecutionStrategy(deliberation, new DeliberationExecutionGate(), neverEligible);
+                new AdaptiveExecutionStrategy(deliberation, new DeliberationExecutionGate(), neverEligible, SignalAgings.plain());
         strategy.setBehaviourLogger(logger);
         if (world.buildBlockActive()) {
             strategy.setBuildBlockGate(mock(BuildBlockGate.class, withSettings().lenient()));

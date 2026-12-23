@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.engine;
 
+import com.walpro.autobuilder.testsupport.SignalAgings;
 import com.walpro.autobuilder.roles.evaluation.EvaluationAgent;
 import com.walpro.autobuilder.agent.evaluation.EvaluationInterpreter;
 import com.walpro.autobuilder.agent.evaluation.EvaluationHost;
@@ -131,7 +132,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
         );
 
         ExecutionEngine engine = new ExecutionEngine(List.of(evoExecAgent, evalExecAgent),
-                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer), executionEligibilityExplainer);
+                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
 
         // --- context ---------------------------------------------------------------
         ProjectDiffResult initialDiff = new ProjectDiffResult(
@@ -236,7 +237,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
         ));
 
         ExecutionEngine engine = new ExecutionEngine(List.of(evoExecAgent),
-                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer), executionEligibilityExplainer);
+                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
 
         CycleContextData context = CycleContextData.builder()
                 .cycleName("cycle-1")
@@ -293,7 +294,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
                 inv.<CycleContextData>getArgument(0).withMerged(true));
 
         ExecutionEngine engine = new ExecutionEngine(List.of(evoAgent, evalAgent, mergeAgent),
-                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer), executionEligibilityExplainer);
+                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
 
         ProjectDiffResult diff = new ProjectDiffResult(null, Map.of("src/App.java", "changed"), Set.of());
 
@@ -365,7 +366,7 @@ class AdaptiveExecutionStrategyEvolutionIntegrationTest {
         when(evalAgent.execute(any())).thenAnswer(inv -> inv.getArgument(0));
 
         ExecutionEngine engine = new ExecutionEngine(List.of(evoAgent, evalAgent),
-                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer), executionEligibilityExplainer);
+                new AdaptiveExecutionStrategy(deliberationService, deliberationExecutionGate, executionEligibilityExplainer, SignalAgings.plain()), executionEligibilityExplainer);
 
         // ROLE_EVALUATION >> ROLE_EVOLUTION so evaluation always ranks first and gets blocked first.
         CycleContextData context = CycleContextData.builder()

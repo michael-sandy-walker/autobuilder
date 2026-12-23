@@ -13,18 +13,17 @@ metadata:
 
 ## 2026-12-23 (Opus 5.6, late night) -- T4-ML BUILT, T4-MC STEP 6 DONE; FIELD FULFILLED -- START HERE
 
-- **Branch `kernel-model`.** Code head `94d93091`. Suite 5,151 (32 skipped), green. No run live; the stash of step 6 is used up.
+- **Branch `kernel-model`.** Code head `084ab23e`. Suite 5,159 (32 skipped), green. No run live.
 - **Done:** T4-ML (nine controllers, ownership contracts), T4-MC step 6 (`AttemptRunner`; every capability call an attempt). Field `2026-12-23_01-48-46`: GOAL_FULFILLED, 6 cycles, 6.2 min, 23/23; it also covers T4-ME step 2.
 - **Then (morning):** T4-ML, T4-MC and T6-Z CLOSED (`a7b75db2`; suite 5,144; the four `scripts/kernel_*.py` drivers pass). `scripts/kernel_checkpoint_restore.py` needs a second project: the one the cycle driver leaves under `/tmp` serves.
 - **T4-ME step 3 begun:** packaging is on the verification contract (`10066548`, suite 5,149). Field `2026-12-23_09-52-23`: 23/23, halted by T2-FX/T1-IF (a bare `GET /loans`), closure not reached.
 - **Start check done too** (`1c29e2bd`), T2-FX fixed and closed (`94d93091`); suite 5,151; field `2026-12-23_10-44-20` GOAL_FULFILLED, 23/23, 16 verification attempts.
-- **Next:** the test check on the contract, then compile (T4-ME, "The verification contract"). T1-II and T2-FY are filed, not to be fixed immediately; T1-IF stays open.
-- **Hand-off for a fresh session (written at the session's close, 2026-12-23 midday):**
-  - **Asked, not answered:** T1-II before the test check? Recommended: yes. It is small, sits in `ArtifactLauncher.summariseOutput` (moved there from `BootGate` with the start check; the ticket still names `BootGate`), and shows in most runs, the last one included (a goal with the home path, another with a timestamp and a process id).
-  - **The test check** is the largest of the four: `TestRunGate` also keeps the tree's last report and compares a candidate with it, which many callers read (`TestRegressionHeuristic`, `StagedTestFailureHeuristic`, `EvolutionBriefing`, `ObjectiveMetClosure`, `StuckLayer`, `MergeAgent`, ...). That memory stays with the host; the verifier only runs the tests. The contract then needs what a test run says (counts, failing names). Compile last (`CompileProbeService`).
-  - **Known and left as it is:** a verifier's version is the digest of `BuiltInVerifier` alone, so a change only in `ArtifactLauncher` keeps the version; "not measured" (a timeout, a check switched off) still refuses no closure; T4-ME, T4-MF and T4-MG wait as the designs' index orders them.
-  - **Suite in four parts:** the two scripts lay in the session's scratch folder and are gone with it; the flags are in `feedback_read_the_suite_before_the_commit.md`. The parts: the four lower modules; and the application's tests by explicit class list, balanced by the times in `target/surefire-reports`, every test with a Spring context, Neo4j, port or `test-root` in one part.
-  - No run live, no stash of this work, Neo4j up.
+- **Test check done** (`084ab23e`, midday session), T1-II fixed and closed (`e4b03031`, field `2026-12-23_11-31-49` GOAL_FULFILLED 23/23); suite 5,159 (32 skipped); field `2026-12-23_11-47-18` GOAL_FULFILLED, 23/23, 9 cycles, 7.8 min.
+- **Next:** the compile check, the last of the four. T2-FY is filed, not to be fixed immediately; T1-IF stays open.
+- **Asked, not answered -- what a failed compile answers with:** `CompileProbeService` (builds at three places: the probe, the test-dependency repair, each pass of the fix chain) and `MergeAgent` (two: the staged merge, its structural repair) read the compiler's whole output, not a one-line reason: the injector, the classifier, the prompt block and the chain's progress test parse it. The contract's `Failed.reason` is a summary. Recommended: `Failed` gains the tool's full output beside the reason; repairs, rollback and the fix chain stay with the hosts; the probe and the fix chain ask for a look, the staged merge and its repair as attempts. Also to carry: main only or tests too (two commands today), and a timeout, which the probe and the merge tell from a failure.
+- **Known and left as it is:** a verifier's version is the digest of `BuiltInVerifier` alone, so a change only in `ArtifactLauncher` or `SuiteRunner` keeps the version; "not measured" (a timeout, a check switched off) still refuses no closure, except that a suite cut off at its time limit is a failure; T4-ME, T4-MF and T4-MG wait as the designs' index orders them.
+- **Suite:** `scripts/suite_parts.py <output directory>`: compiles once, four parts side by side, about three minutes.
+- No run live, Neo4j up.
 
 ## 2026-12-23 (Opus 5.6, night) -- T4-ME STEPS 1-2 DONE; T1-II, T2-FY FILED
 

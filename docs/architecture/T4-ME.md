@@ -121,3 +121,4 @@ what their callers read. Order: packaging, start, tests, compile.
   the tree's last result and the comparison with a candidate. The closure's run and a candidate's runs are attempts.
   A withdrawn verifier refuses the closure here too. A tree with no tests passes and says that none was seen, so a
   candidate is never accepted on it as a measured pass.
+  Field run `2026-12-23_11-47-18`: GOAL_FULFILLED, 23/23, 9 cycles; the closure's test run is an attempt in the project journal and passed.

@@ -2,6 +2,7 @@ package com.walpro.autobuilder.build;
 
 import com.walpro.autobuilder.structure.Endpoint;
 
+import com.walpro.autobuilder.structure.EndpointPaths;
 import com.walpro.autobuilder.structure.EndpointSurfaceQuery;
 import com.walpro.autobuilder.structure.WiringFactsAnalyzer;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
@@ -434,7 +435,7 @@ public class ArtifactLauncher {
             Set<Endpoint> specStated = specBehaviourQuery == null
                     ? Set.of() : specBehaviourQuery.statedBehaviours(specText).keySet();
             List<String> endpointFailures = probeDeclaredEndpoints(
-                    client, port, declared, workingDir, specStated, evidence.answers);
+                    client, port, declared, specText, workingDir, specStated, evidence.answers);
             if (!endpointFailures.isEmpty()) {
                 // T1-FJ (2026-07-07 run 22): a bare status code ("GET /loans answers 500") is not
                 // actionable — the actual cause (e.g. "Ensure that the compiler uses the
@@ -1363,7 +1364,7 @@ public class ArtifactLauncher {
      * Anything else proves the endpoint is live.
      */
     private List<String> probeDeclaredEndpoints(HttpClient client, int port,
-                                                Set<Endpoint> declared, Path workingDir,
+                                                Set<Endpoint> declared, String specText, Path workingDir,
                                                 Set<Endpoint> specStatesStatusFor, RouteAnswers answers) {
         List<String> failures = new ArrayList<>();
         boolean scanCauseNamed = false;
@@ -1378,12 +1379,13 @@ public class ArtifactLauncher {
             // exclusion that also puts the /{id} defect class out of reach.
             if (specStatesStatusFor.contains(endpoint)) continue;
             if ("GET".equals(endpoint.verb())) {
+                String asked = asked(endpoint, specText);
                 try {
                     HttpResponse<Void> response = client.send(
                             request(port, endpoint.path()), HttpResponse.BodyHandlers.discarding());
                     answers.answered("GET", endpoint.path(), response.statusCode(), false);
                     if (response.statusCode() == 404) {
-                        String failure = endpoint + " answers 404 — the mapping is not reachable in the running application";
+                        String failure = asked + " answers 404 — the mapping is not reachable in the running application";
                         // T4-EH: the bare 404 left the 2026-11-03 firestarter run 75 minutes on
                         // controllers that existed but sat outside the application's scan. The
                         // cause is in the sources, so the refusal names it -- once per sweep.
@@ -1396,10 +1398,10 @@ public class ArtifactLauncher {
                         }
                         failures.add(failure);
                     } else if (response.statusCode() >= 500) {
-                        failures.add(endpoint + " answers " + response.statusCode());
+                        failures.add(asked + " answers " + response.statusCode());
                     }
                 } catch (IOException e) {
-                    failures.add(endpoint + " gets no answer (" + e.getMessage() + ")");
+                    failures.add(asked + " gets no answer (" + e.getMessage() + ")");
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     return failures;
@@ -1431,6 +1433,16 @@ public class ArtifactLauncher {
             }
         }
         return failures;
+    }
+
+    /**
+     * T2-FX: the request as it was sent. The bare path is asked on purpose, but where the specification only ever writes
+     * it with a query, a failure of the bare one is about a request without its input, and has to say so: "GET /loans
+     * answers 500" sent the loop looking for a defect in the listing (runs 2026-12-21_14-21-49, 2026-12-23_09-52-23).
+     */
+    private static String asked(Endpoint endpoint, String specText) {
+        return endpoint + EndpointPaths.queryWrittenWith(specText, endpoint)
+                .map(query -> " (asked without ?" + query + ", which the specification writes)").orElse("");
     }
 
     /**

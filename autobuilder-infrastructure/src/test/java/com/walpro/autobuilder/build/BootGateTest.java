@@ -1332,4 +1332,18 @@ class BootGateTest {
         assertThat(observation.refutation().get().claim()).isEqualTo(BlockerTypes.CLAIM_ARCHIVE_ENTRY_POINT);
         assertThat(observation.refutation().get().description()).contains("declares no entry point");
     }
+
+    /** T2-FX: the gate asks the bare path; where the specification writes a query with it, the failure says so. */
+    @Test
+    void aFailureOfAPathAskedWithoutItsQuerySaysWhatTheRequestLeftOut() throws Exception {
+        packagedArtifact();
+        var gate = gate(true, probeServerCommand(), "", 30_000);
+
+        assertThat(gate.verifyBootsAndServes("c", "Serves GET /items and GET /failing?ownerId={id} (all of an owner's)."))
+                .hasValueSatisfying(refuted -> assertThat(refuted).contains(
+                        "GET /failing (asked without ?ownerId={id}, which the specification writes) answers 500"));
+        assertThat(gate.verifyBootsAndServes("c", "Serves GET /failing and GET /failing?ownerId={id}."))
+                .hasValueSatisfying(refuted -> assertThat(refuted).as("the specification asks the bare path too")
+                        .contains("GET /failing answers 500"));
+    }
 }

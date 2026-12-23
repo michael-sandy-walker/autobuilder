@@ -62,6 +62,22 @@ public final class EndpointPaths {
     }
 
     /**
+     * The query the text always writes with {@code endpoint}, as in {@code memberId={id}}: what a request of the bare
+     * path leaves out. Empty when some mention has none, since the text then asks for the bare path too.
+     */
+    public static Optional<String> queryWrittenWith(String text, Endpoint endpoint) {
+        String query = null;
+        Matcher m = MENTION.matcher(text == null ? "" : text);
+        while (m.find()) {
+            if (!m.group(1).equalsIgnoreCase(endpoint.verb()) || !endpoint.path().equals(normalizePath(m.group(2)))) continue;
+            Optional<String> written = discardedInput(m.group(2));
+            if (written.isEmpty()) return Optional.empty();
+            if (query == null) query = written.get();
+        }
+        return Optional.ofNullable(query);
+    }
+
+    /**
      * Normalizes a path for comparison: strips any query string, collapses duplicate slashes,
      * lower-cases, replaces every path variable with {@code {}}, drops the trailing slash.
      * Returns null for blank/unusable input. Also consumed by T4-BT.

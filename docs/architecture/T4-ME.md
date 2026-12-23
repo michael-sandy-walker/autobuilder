@@ -107,3 +107,5 @@ what their callers read. Order: packaging, start, tests, compile.
   the next field run does.
 - 2026-12-23: the fulfilled field run owed for step 2: `2026-12-23_01-48-46`, GOAL_FULFILLED, 23/23. Every built-in is attempted
   through the journal now (T4-MC step 6), so revoking one takes effect.
+- 2026-12-23: step 3, packaging, on the verification contract (`10066548`). Field run `2026-12-23_09-52-23`: 23/23,
+  ended by a known defect of the start check (T2-FX), one packaging check recorded as an attempt, closure not reached.

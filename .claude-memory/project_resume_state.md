@@ -16,7 +16,8 @@ metadata:
 - **Branch `kernel-model`.** Code head `a7b75db2`. Suite 5,144 (32 skipped), green. No run live; the stash of step 6 is used up.
 - **Done:** T4-ML (nine controllers, ownership contracts), T4-MC step 6 (`AttemptRunner`; every capability call an attempt). Field `2026-12-23_01-48-46`: GOAL_FULFILLED, 6 cycles, 6.2 min, 23/23; it also covers T4-ME step 2.
 - **Then (morning):** T4-ML, T4-MC and T6-Z CLOSED (`a7b75db2`; suite 5,144; the four `scripts/kernel_*.py` drivers pass). `scripts/kernel_checkpoint_restore.py` needs a second project: the one the cycle driver leaves under `/tmp` serves.
-- **Next:** T4-ME step 3, verification first (T4-MG needs it), per the capability inventory. T1-II and T2-FY are filed, not to be fixed immediately.
+- **T4-ME step 3 begun:** packaging is on the verification contract (`10066548`, suite 5,149). Field `2026-12-23_09-52-23`: 23/23, halted by T2-FX/T1-IF (a bare `GET /loans`), closure not reached.
+- **Next:** the start check on the same contract (T4-ME, "The verification contract"); T2-FX sits in the code it moves. T1-II and T2-FY are filed, not to be fixed immediately.
 
 ## 2026-12-23 (Opus 5.6, night) -- T4-ME STEPS 1-2 DONE; T1-II, T2-FY FILED
 

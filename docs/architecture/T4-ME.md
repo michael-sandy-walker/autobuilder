@@ -116,6 +116,56 @@ attempt can be recorded there.
 3. A scripted judge in its place in a test: closure, work item and journal closing carried by its verdicts alone.
 4. The suite, and a field run that reaches closure.
 
+## The scope review contract (draft, 2026-12-23, for the user's review; nothing built)
+
+One question: does this change belong to the goal it was made for? Asked today by `LLMSubgoalScopeReviewer`, once per
+cycle that changed something, after the engine has run and usually after the merge.
+
+**What an "outside" verdict does today:** the cycle's evidence does not move the goal, and the planner may move the work
+to the goal the review names. It takes back no merge. In 62 archived runs since 2026-12-07 (856 cycles): 114 such verdicts.
+Of the 112 whose cycle ended, the evaluation had accepted the change in 60 and called the goal fulfilled in 26. No review
+failed. Whether holding those goals back was right has not been measured.
+
+**The request:** the goal the change was made for, in its own words; the other open goals and the finished ones, each with
+an identifier the reviewer only hands back; and the change -- the files changed and deleted, and what changed in their
+declarations.
+
+**The answer:** within, partly, or outside the goal, with a sentence why and, for "outside", the open goal it fits better
+if there is one; or "unusable" with why, which holds nothing back.
+
+**What stays with the host:** whether to ask (nothing changed: no question), what a verdict does, and that it never holds
+back the repair of a gap a check found (T2-EM). **What moves behind the contract:** the prompt, the summary of the change,
+reading the reply.
+
+### What the refused proposals showed (found 2026-12-23)
+
+The project journal refused seven proposals the evaluation had accepted, in five of those runs, as `CANDIDATE_UNMATCHED`. In
+all seven the planner ran between the proposal and its evaluation. A guard (T1-DC) kept it from removing the subgoal the
+proposal was made for, but the first subgoal it added became the current one all the same. Two things followed: the
+evaluator judged the proposal against the added subgoal, and the journal, which holds the proposal under the subgoal it was
+made for, no longer recognised it. Reproduced in a throwaway test: same subgoal, recognised; another one current, not. In
+the other cycles that reached an evaluation, about 440, it never happened. It is not T2-FY: there the planner ran before the
+proposal was made.
+
+### Decisions
+
+- **S1: the current subgoal while a proposal waits for its evaluation.** *Recommended:* it stays; subgoals the planner adds
+  queue behind it. Then evaluation, scope review and journal all speak of the goal the proposal was made for. The other
+  way, carrying that goal beside the current one, needs every reader to pick the right one of two. It is a small fix of its
+  own, made and field-tested before the contract.
+- **S2: the confidence number.** All 114 verdicts acted on said 0.95, so it tells nothing apart. *Recommended:* the contract has
+  none. The built-in keeps its prompt and gives an "outside" below today's limit of 0.80 as "partly", so nothing changes.
+- **S3: an attempt or a look.** *Recommended:* an attempt, because any answer may hold a goal back. About one more per
+  cycle in the journal.
+- **S4: whether the review earns its place.** *Recommended:* not decided here. It moves behind the contract as it is; the 26
+  goals held back though called fulfilled are the cases to read when it is.
+
+### Steps
+
+1. S1, with a test on the recorded shape and a field run.
+2. The contract and the built-in, its prompts compared text for text with today's.
+3. The guard as the host; a scripted reviewer in a test; the suite and a field run.
+
 ## Dependencies
 
 - T4-MF (steps name capabilities) and T4-MC (`AttemptRunner`) for step 4.
@@ -197,3 +247,4 @@ attempt can be recorded there.
   the run (`criteria-judge-withdrawn`). Suite 5,173 (two stubs corrected after it, their classes rerun). Field run
   `2026-12-23_14-32-39`: GOAL_FULFILLED, 23/23, 11 cycles; 8 judgements a goal could close on, all attempts, no criterion
   left out of a reply.
+- 2026-12-23: the refused proposals (`CANDIDATE_UNMATCHED`) explained; the scope review contract drafted for review.

@@ -112,3 +112,6 @@ what their callers read. Order: packaging, start, tests, compile.
   through the journal now (T4-MC step 6), so revoking one takes effect.
 - 2026-12-23: step 3, packaging, on the verification contract (`10066548`). Field run `2026-12-23_09-52-23`: 23/23,
   ended by a known defect of the start check (T2-FX), one packaging check recorded as an attempt, closure not reached.
+- 2026-12-23: step 3, the start check, on the contract (`1c29e2bd`); T2-FX with it. Field run `2026-12-23_10-44-20`: GOAL_FULFILLED,
+  23/23, 16 verification attempts. A verifier withdrawn in the project journal refuses the root's closure as
+  unanswerable, which pauses the run; "not measured" still refuses nothing.

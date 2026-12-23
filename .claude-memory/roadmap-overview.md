@@ -223,7 +223,7 @@
 - [x] `T1-GB` — A `#Delete` directive is parsed and then dropped at every later stage (diff, heuristics' view, probe tree, merge); a mutation that removes one of two parallel stores is rejected for the store it removed. Fixed 2026-09-14, one invariant in four homes; found by the T2-ES rewind
 
 ## Tier 2 — Steering quality (144)
-- [ ] `T2-FX` -- a gate item for a failing endpoint names the endpoint, not the request the gate sent (bare GET /loans)
+- [x] `T2-FX` -- a gate item for a failing endpoint names the endpoint, not the request the gate sent (bare GET /loans)
 - [ ] `T2-FY` -- the change that repairs an application that does not start is rejected when another subgoal is current
 - [x] `T2-FW` -- the evolution status block calls a criterion present when one of its names occurs anywhere, and invites #NoDiff
 - [n] `T2-FV` -- what closure finds out about a subgoal reaches the models without its how and why

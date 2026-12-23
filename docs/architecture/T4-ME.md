@@ -115,7 +115,7 @@ what their callers read. Order: packaging, start, tests, compile.
 - 2026-12-23: step 3, the start check, on the contract (`1c29e2bd`); T2-FX with it. Field run `2026-12-23_10-44-20`: GOAL_FULFILLED,
   23/23, 16 verification attempts. A verifier withdrawn in the project journal refuses the root's closure as
   unanswerable, which pauses the run; "not measured" still refuses nothing.
-- 2026-12-23: step 3, the tests check, on the contract (version 3). `SuiteRunner` runs the project's test command and
+- 2026-12-23: step 3, the tests check, on the contract (`084ab23e`, version 3; suite 5,159). `SuiteRunner` runs the project's test command and
   reads its reports; the answer says how the suite ran (not run, unfinished, unreported, reported) and every test with
   its outcome. `TestRunGate` keeps what is not measuring: which tests are placed in the tree, the services beside it,
   the tree's last result and the comparison with a candidate. The closure's run and a candidate's runs are attempts.

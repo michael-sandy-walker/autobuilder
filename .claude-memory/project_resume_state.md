@@ -19,6 +19,12 @@ metadata:
 - **T4-ME step 3 begun:** packaging is on the verification contract (`10066548`, suite 5,149). Field `2026-12-23_09-52-23`: 23/23, halted by T2-FX/T1-IF (a bare `GET /loans`), closure not reached.
 - **Start check done too** (`1c29e2bd`), T2-FX fixed and closed (`94d93091`); suite 5,151; field `2026-12-23_10-44-20` GOAL_FULFILLED, 23/23, 16 verification attempts.
 - **Next:** the test check on the contract, then compile (T4-ME, "The verification contract"). T1-II and T2-FY are filed, not to be fixed immediately; T1-IF stays open.
+- **Hand-off for a fresh session (written at the session's close, 2026-12-23 midday):**
+  - **Asked, not answered:** T1-II before the test check? Recommended: yes. It is small, sits in `ArtifactLauncher.summariseOutput` (moved there from `BootGate` with the start check; the ticket still names `BootGate`), and shows in most runs, the last one included (a goal with the home path, another with a timestamp and a process id).
+  - **The test check** is the largest of the four: `TestRunGate` also keeps the tree's last report and compares a candidate with it, which many callers read (`TestRegressionHeuristic`, `StagedTestFailureHeuristic`, `EvolutionBriefing`, `ObjectiveMetClosure`, `StuckLayer`, `MergeAgent`, ...). That memory stays with the host; the verifier only runs the tests. The contract then needs what a test run says (counts, failing names). Compile last (`CompileProbeService`).
+  - **Known and left as it is:** a verifier's version is the digest of `BuiltInVerifier` alone, so a change only in `ArtifactLauncher` keeps the version; "not measured" (a timeout, a check switched off) still refuses no closure; T4-ME, T4-MF and T4-MG wait as the designs' index orders them.
+  - **Suite in four parts:** the two scripts lay in the session's scratch folder and are gone with it; the flags are in `feedback_read_the_suite_before_the_commit.md`. The parts: the four lower modules; and the application's tests by explicit class list, balanced by the times in `target/surefire-reports`, every test with a Spring context, Neo4j, port or `test-root` in one part.
+  - No run live, no stash of this work, Neo4j up.
 
 ## 2026-12-23 (Opus 5.6, night) -- T4-ME STEPS 1-2 DONE; T1-II, T2-FY FILED
 

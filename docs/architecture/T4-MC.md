@@ -303,6 +303,21 @@ Step 6 waits for T4-ME steps 1-2 (the user's choice, 2026-12-22). What it has to
    concern), and where a built-in's deadline and budget come from (evolution uses its `longestInvocation` and the
    certification's end).
 
+**Built 2026-12-23 (`40e04a5f`).** `AttemptRunner` (`adapter`) starts, runs and finishes every attempt: evolution's
+through `JournalCandidateCapabilities`, the other four through the `CapabilityRunner` port their hosts hold. The kernel
+has `WriteScope.Nothing`: such an attempt is granted the right to run and no right to propose, and only a capability
+that never asked to write gets it. The deadline is the capability's `longestInvocation`, now on `Capability`: the model's
+longest ask times the asks one validated call may take. The finish records the kind of answer ("Plan", "Assessment",
+"Unusable"). An answer nobody can use is a failed attempt and is still returned. A capability the journal holds but does
+not allow is not asked, so revoking one takes effect; with no second planner or evaluator, that stops progress. With no
+journal, no installed version or no active goal the call is made and logged as unrecorded. A capability asked by another
+is part of the asking attempt (the user, 2026-12-22).
+
+Field, run `2026-12-23_01-48-46` (firestarter, build `40e04a5f`): GOAL_FULFILLED in 6 cycles and 6.2 minutes, 23/23; 19 attempts
+(6 evolution, 6 evaluation, 5 interpretation, 2 planner), all succeeded, none left open. One call unrecorded: the
+interpretation after the root closed, where no goal is active any more. The merger was not asked (one version per file).
+Attempt events are 60 of the journal's 336 KB, about 40 of them new with this step.
+
 Its acceptance test is then: every capability call in a scripted cycle leaves a journaled start and finish with its
 result, and a substitute provider (T4-ME's scripted one) is attempted the same way.
 
@@ -329,7 +344,7 @@ on `CycleCoordinator.run`), the stop decisions (`StopPolicyTest`) and the settin
 (`RunCommandTest`) and a queued rewind at the boundary (`RunQueuedRewindTest`) are tested; a pause, a switch and a rewind
 queued together and applied in order is not, as one test. Drivers: `kernel_checkpoint_restore.py` and
 `kernel_project_switch.py` pass on the packaged jar with the T1-IH fix (`a156404c`); `kernel_cycle_baseline.py` and
-`kernel_publication_recovery.py` fail since before T4-MC (T6-Z). Attempts: open (step 6).
+`kernel_publication_recovery.py` fail since before T4-MC (T6-Z). Attempts: open (step 6; built the day after, see the end of "What step 6 still needs").
 
 ## Open decisions for the user
 

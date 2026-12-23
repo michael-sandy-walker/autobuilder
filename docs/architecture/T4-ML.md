@@ -82,3 +82,6 @@ closed T4-ML). No service has a written statement of what it owns.
     verdict from the context `RunCoordinator` holds, because the journal does not record them; it names the journal
     revision beside them. `check_page.js` was not run (it needs the Observatory's server; its page and the answers it
     reads are unchanged). A field run on this build.
+- 2026-12-23: field run `2026-12-23_01-48-46` (with T4-MC step 6): GOAL_FULFILLED, 23/23, the run started, watched and scored
+  through the split controllers. The status's cycle fields stay the run's context (the user's "Yes, please", read as
+  covering this too).

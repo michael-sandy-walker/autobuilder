@@ -155,6 +155,8 @@ and belongs beside the kernel policies.
   add about 3.3 a cycle; scope review and the two criteria calls add 1.6 more. At three to four events each, that is 15
   to 20 more events a cycle. The latest run's journal (21 cycles) holds about 330 events in 572 KB, so it would about
   double. Verification attempts would come on top.
+  **Measured since (run `2026-12-23_01-48-46`):** the estimate was too high. Five kinds of attempt in 6 cycles made 222 events;
+  the four new kinds account for about 52 of them, so the journal grew by about a third, not twofold.
 
 ## Questions for the user (2026-12-22: all answered as recommended)
 

@@ -88,3 +88,5 @@ heuristics, investigation) that is no capability at all. Substitution is shown f
   16 evolution attempts started and finished, 9 integrations verified. The operator stopped the run after 15 cycles
   because it was thrashing (T2-FY, T1-II, neither from this step), so it does not show a fulfilled goal on this build;
   the next field run does.
+- 2026-12-23: the fulfilled field run owed for step 2: `2026-12-23_01-48-46`, GOAL_FULFILLED, 23/23. Every built-in is attempted
+  through the journal now (T4-MC step 6), so revoking one takes effect.

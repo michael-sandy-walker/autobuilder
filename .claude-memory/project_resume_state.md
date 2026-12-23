@@ -11,14 +11,19 @@ metadata:
 
 > **Convention (2026-09-20): exactly ONE block carries `START HERE`, and it is the newest.** The marker had accumulated onto **48** headings — every session added one, none removed the previous — so it identified nothing and a cold reader had 48 equally-loud entry points. A marker that fires everywhere is the same failure as a detector that goes quiet once the anomaly becomes the majority ([[project-detector-went-silent-as-the-fault-spread]]). When you append a block, strip the marker from the one below it.
 
-## 2026-12-23 (Opus 5.6, night) -- T4-ME STEPS 1-2 DONE; T1-II, T2-FY FILED -- START HERE
+## 2026-12-23 (Opus 5.6, late night) -- T4-ML BUILT, T4-MC STEP 6 DONE; FIELD FULFILLED -- START HERE
+
+- **Branch `kernel-model`.** Code head `40e04a5f`. Suite 5,143 (32 skipped), green. No run live; the stash of step 6 is used up.
+- **Done:** T4-ML (nine controllers, ownership contracts), T4-MC step 6 (`AttemptRunner`; every capability call an attempt). Field `2026-12-23_01-48-46`: GOAL_FULFILLED, 6 cycles, 6.2 min, 23/23; it also covers T4-ME step 2.
+- **Next, to be chosen with the user:** what keeps T4-MC open (three jobs in `CycleExecutor`, the queued-together test, T6-Z), then T4-ME step 3 (verification first). T4-ML waits only for the word to close. T1-II and T2-FY are filed, not to be fixed immediately.
+
+## 2026-12-23 (Opus 5.6, night) -- T4-ME STEPS 1-2 DONE; T1-II, T2-FY FILED
 
 - **Branch `kernel-model`.** Code head `cb939b3f`. Suite 5,128 (32 skipped), green. No run live; Neo4j up.
 - **Done:** the capability inventory, reviewed by the user; `GoalKindClassifier` deleted; `BuiltInCapabilities` puts planner, evolution, evaluation, merge and interpretation in the journal; `VerificationProcedure` on the descriptor, event schema 3.
 - **Field:** `2026-12-22_23-56-02` stopped by the user after 15 cycles, thrashing on an application that does not stay up. Not from step 2. A fulfilled field run on this build is still owed; take it with T4-MC step 6.
 - **Filed, not to be fixed immediately (the user):** T1-II (goals carry absolute paths, the user name, per-start log text; one failure stood as two goals), T2-FY (the repair of a start failure rejected because another subgoal was current).
 - **T4-ML built after that (the user: before step 6):** controllers split, ownership contracts; see its design's log for what is open.
-- **T4-MC step 6 is written but not compiled, in `git stash` ("T4-MC step 6, written, not compiled"):** `AttemptRunner`, the `CapabilityRunner` port, `WriteScope.Nothing`, the four hosts through the runner. Find it by its message, not by number; it touches no file T4-ML changed.
 - **Next:** T4-MC step 6, per [T4-MC.md, "What step 6 still needs"](../docs/architecture/T4-MC.md); first the kernel rule for an attempt that writes nothing. A capability asked by another is part of the asking attempt (the user, 2026-12-22).
 - **Suite in parts:** compile once, then `mvn -o test -Dmaven.main.skip=true -Dmaven.resources.skip=true -Dtest=...` runs may go side by side; tests with a Spring context, Neo4j or `test-root` in one part. Four parts, not six: six at once made three timing tests fail (2026-12-23). `mvn surefire:test` directly runs in the wrong folder.
 - The open points of the 2026-12-22 hand-off below still hold (T4-MC's three unplaced jobs, T6-Z, the stale comments).

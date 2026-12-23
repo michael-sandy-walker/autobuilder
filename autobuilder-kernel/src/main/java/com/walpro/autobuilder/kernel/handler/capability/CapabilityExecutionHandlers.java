@@ -25,8 +25,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-/** Grants a promoted implementation one time-limited, goal-bound candidate scope. */
+/**
+ * Grants a promoted implementation one time-limited, goal-bound attempt. The attempt may propose changes only when the
+ * capability asks for that permission and the scope names what it may write; one that writes nothing may only run.
+ */
 public final class CapabilityExecutionHandlers {
+    /** All an attempt without a write scope is granted, on nothing but itself. */
+    public static final Permission ANSWER = new Permission("kernel", "answer-capability-attempt");
     public static final Permission MANAGE_EXECUTION = new Permission("kernel", "manage-capability-execution");
 
     private CapabilityExecutionHandlers() {}
@@ -78,7 +83,7 @@ public final class CapabilityExecutionHandlers {
             var executor = snapshot.actors().get(registered.executor());
             if (executor == null || !executor.active() || command.writable() == null
                     || command.writable() instanceof WriteScope.Artifacts listed && listed.ids().isEmpty()
-                    || !registered.descriptor().permissions().equals(java.util.Set.of(CandidateWrite.ARTIFACT_WRITE))) {
+                    || !registered.descriptor().permissions().equals(asked(command.writable()))) {
                 return Rejected.of(RejectionCode.INSUFFICIENT_AUTHORITY, "Cannot grant the capability's requested scope");
             }
             var attempt = new ExecutionAttempt(command.attemptId(), Optional.empty(), command.goalId(), command.capability(),
@@ -87,12 +92,19 @@ public final class CapabilityExecutionHandlers {
                 case WriteScope.Artifacts listed -> listed.ids().stream().map(CandidateWrite::artifact)
                         .collect(Collectors.toSet());
                 case WriteScope.WholeProject whole -> new java.util.HashSet<>(java.util.Set.of(CandidateWrite.WHOLE_PROJECT));
+                case WriteScope.Nothing nothing -> new java.util.HashSet<ResourceReference>();
             };
             resources.add(attemptResource(attempt.id()));
-            var grant = new AuthorityGrant(grantId, executor.id(), context.actor(), CandidateWrite.PROPOSE,
+            var grant = new AuthorityGrant(grantId, executor.id(), context.actor(),
+                    command.writable() instanceof WriteScope.Nothing ? ANSWER : CandidateWrite.PROPOSE,
                     new ResourceScope(resources), now, command.deadline());
             return Accepted.of(new ExecutionRequested(attempt), new AuthorityGranted(grant), new ExecutionStarted(attempt.id()));
         }
+    }
+
+    /** The permissions a capability must have asked for to be given {@code scope}: exactly these. */
+    private static java.util.Set<PermissionRequirement> asked(WriteScope scope) {
+        return scope instanceof WriteScope.Nothing ? java.util.Set.of() : java.util.Set.of(CandidateWrite.ARTIFACT_WRITE);
     }
 
     private static final class FinishHandler implements CommandHandler<Finish> {

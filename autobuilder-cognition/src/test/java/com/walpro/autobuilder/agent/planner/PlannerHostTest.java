@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.agent.planner;
 
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.run.evolution.PlannerOutcome;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.PlanningCapability;
@@ -80,7 +81,7 @@ class PlannerHostTest {
     }
 
     private PlannerHost host(PlanningCapability planner) {
-        return new PlannerHost(graphFacade, registrar, planner, groundingService, manifest);
+        return new PlannerHost(graphFacade, registrar, planner, groundingService, manifest, CapabilityRunner.unrecorded());
     }
 
     private static CycleContextData cycle() {

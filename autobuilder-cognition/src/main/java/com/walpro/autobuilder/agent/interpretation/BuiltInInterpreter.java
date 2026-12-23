@@ -23,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -48,6 +49,11 @@ public class BuiltInInterpreter implements InterpretationCapability {
                 new CapabilityVersion(ClassDigest.shortOf(BuiltInInterpreter.class))), "Autobuilder's interpretation model",
                 Set.of(new CapabilityType("autobuilder", "interpretation", 1)), Set.of(), Set.of(CONTRACT), Set.of(),
                 Optional.of(VerificationProcedure.CONTRACT_TEST));
+    }
+
+    @Override
+    public Duration longestInvocation() {
+        return llmClient.longestAsk().multipliedBy(LLMAgentProtocolInvoker.mostAsks(false));
     }
 
     @Override

@@ -2,24 +2,16 @@ package com.walpro.autobuilder.agent.merge;
 
 import com.walpro.autobuilder.run.merge.FileVariant;
 import com.walpro.autobuilder.run.merge.MergeOutcome;
-import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.MergeCapability;
-import com.walpro.autobuilder.capability.api.ResourceBudget;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
-import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
-import com.walpro.autobuilder.kernel.domain.execution.InvocationId;
 import com.walpro.autobuilder.model.SubgoalMetadata;
 import com.walpro.autobuilder.protocol.merge.MergeProtocolContract;
 import org.springframework.stereotype.Component;
 
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
-import java.util.UUID;
 
 /**
  * The host's side of merge synthesis: the admitted versions of one file and what the loop observed, rendered as a
@@ -30,13 +22,15 @@ import java.util.UUID;
 public class MergeHost {
 
     private final MergeCapability merger;
+    private final CapabilityRunner runner;
 
-    public MergeHost(MergeCapability merger) {
+    public MergeHost(MergeCapability merger, CapabilityRunner runner) {
         if (!merger.descriptor().contracts().contains(MergeCapability.CONTRACT)) {
             throw new IllegalArgumentException("Merger " + merger.descriptor().reference()
                     + " does not answer the merge contract " + MergeCapability.CONTRACT);
         }
         this.merger = merger;
+        this.runner = runner;
     }
 
     /** The merger asked to combine these versions of {@code path}, its answer as the outcome the merge acts on. */
@@ -67,11 +61,8 @@ public class MergeHost {
     }
 
     private MergeCapability.Answer ask(CycleContextData context, MergeCapability.Request request) {
-        var invocation = new ExecutionContext(InvocationId.random(),
-                new ExecutionAttemptId(identity("attempt:" + (context.lastAttemptId() == null ? context.cycleName() : context.lastAttemptId()))),
-                null, new ActorId(identity("agent:" + merger.descriptor().reference())), Instant.MAX,
-                new ResourceBudget(Duration.ofSeconds(Long.MAX_VALUE), Long.MAX_VALUE, Long.MAX_VALUE));
-        return switch (merger.execute(request, invocation)) {
+        return switch (runner.run(merger, request, context,
+                answer -> !(answer instanceof MergeCapability.Unusable))) {
             case CapabilityResult.Success<MergeCapability.Answer> success -> success.output();
             case CapabilityResult.Failure<MergeCapability.Answer> failure -> new MergeCapability.Unusable(failure.explanation(), null);
         };
@@ -83,9 +74,5 @@ public class MergeHost {
             case MergeCapability.Merged merged -> new MergeOutcome(true, merged.content(), merged.reasoning());
             case MergeCapability.Unusable unusable -> new MergeOutcome(false, baseContent, unusable.reason());
         };
-    }
-
-    private static UUID identity(String value) {
-        return UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8));
     }
 }

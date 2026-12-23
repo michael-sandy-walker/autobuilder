@@ -24,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -50,6 +51,11 @@ public class BuiltInPlanner implements PlanningCapability {
                 new CapabilityVersion(ClassDigest.shortOf(BuiltInPlanner.class))), "Autobuilder's planning model",
                 Set.of(new CapabilityType("autobuilder", "planner", 1)), Set.of(), Set.of(CONTRACT), Set.of(),
                 Optional.of(VerificationProcedure.CONTRACT_TEST));
+    }
+
+    @Override
+    public Duration longestInvocation() {
+        return llmClient.longestAsk().multipliedBy(LLMAgentProtocolInvoker.mostAsks(false));
     }
 
     @Override

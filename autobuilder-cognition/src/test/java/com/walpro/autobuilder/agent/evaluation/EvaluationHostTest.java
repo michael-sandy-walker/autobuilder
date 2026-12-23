@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.agent.evaluation;
 
+import com.walpro.autobuilder.port.CapabilityRunner;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -37,7 +38,7 @@ class EvaluationHostTest {
 
     @BeforeEach
     void setup() {
-        adapter = new EvaluationHost(new BuiltInEvaluator(llmClient, protocolInvoker));
+        adapter = new EvaluationHost(new BuiltInEvaluator(llmClient, protocolInvoker), CapabilityRunner.unrecorded());
     }
 
     @Test
@@ -177,7 +178,7 @@ class EvaluationHostTest {
                 .currentSubGoalCriteria(java.util.List.of("a"))
                 .build();
 
-        ParsedEvaluation parsed = new EvaluationHost(evaluator).evaluate(context);
+        ParsedEvaluation parsed = new EvaluationHost(evaluator, CapabilityRunner.unrecorded()).evaluate(context);
 
         var request = evaluator.asked.get(0);
         assertThat(request.goal()).isEqualTo("Add X");
@@ -195,7 +196,7 @@ class EvaluationHostTest {
         var other = new ScriptedEvaluator(null,
                 Set.of(com.walpro.autobuilder.capability.api.PlanningCapability.CONTRACT));
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new EvaluationHost(other))
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new EvaluationHost(other, CapabilityRunner.unrecorded()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("does not answer the evaluation contract");
     }

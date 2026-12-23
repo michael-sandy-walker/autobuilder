@@ -16,4 +16,7 @@ public sealed interface WriteScope {
 
     /** Any artifact of the project, existing or new; Autobuilder's own evolution gets this. */
     record WholeProject() implements WriteScope {}
+
+    /** No artifact: a capability that only answers, as a planner or an evaluator does. */
+    record Nothing() implements WriteScope {}
 }

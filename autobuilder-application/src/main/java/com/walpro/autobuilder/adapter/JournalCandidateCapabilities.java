@@ -3,8 +3,6 @@ package com.walpro.autobuilder.adapter;
 import com.walpro.autobuilder.agent.evolution.BuiltInEvolution;
 import com.walpro.autobuilder.capability.api.CandidateCapability;
 import com.walpro.autobuilder.capability.api.Capability;
-import com.walpro.autobuilder.capability.api.ExecutionContext;
-import com.walpro.autobuilder.capability.api.ResourceBudget;
 import com.walpro.autobuilder.settings.CapabilityExecutionProperties;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.kernel.KernelSubmissionService;
@@ -12,8 +10,6 @@ import com.walpro.autobuilder.kernel.authority.AuthorityVerifier;
 import com.walpro.autobuilder.kernel.command.CommandMetadata;
 import com.walpro.autobuilder.kernel.command.KernelCommand;
 import com.walpro.autobuilder.kernel.command.capability.CapabilityCommands.Certify;
-import com.walpro.autobuilder.kernel.command.capability.CapabilityExecutionCommands.Start;
-import com.walpro.autobuilder.kernel.command.capability.CapabilityExecutionCommands.Finish;
 import com.walpro.autobuilder.kernel.command.mutation.ProposeMutationCommand;
 import com.walpro.autobuilder.kernel.decision.SubmissionResult;
 import com.walpro.autobuilder.kernel.domain.artifact.ArtifactReference;
@@ -28,7 +24,6 @@ import com.walpro.autobuilder.kernel.domain.content.ContentDigest;
 import com.walpro.autobuilder.kernel.domain.content.ContentReference;
 import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
 import com.walpro.autobuilder.kernel.domain.execution.ExecutionStatus;
-import com.walpro.autobuilder.kernel.domain.execution.InvocationId;
 import com.walpro.autobuilder.kernel.domain.goal.GoalId;
 import com.walpro.autobuilder.kernel.domain.mutation.MutationId;
 import com.walpro.autobuilder.kernel.domain.policy.RegisteredPolicyEngine;
@@ -52,7 +47,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.io.ByteArrayInputStream;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -70,6 +64,7 @@ public final class JournalCandidateCapabilities {
     private final List<CandidateCapability> providers;
     private final CandidateCapability builtIn;
     private final ProviderJars jars;
+    private final AttemptRunner attempts;
 
     /**
      * @param providers the candidate providers in the application; {@code builtIn} among them is Autobuilder's own,
@@ -83,6 +78,7 @@ public final class JournalCandidateCapabilities {
                                         BuiltInEvolution builtIn,
                                         ProviderJars jars) {
         this.project = project;
+        this.attempts = new AttemptRunner(project);
         this.observations = observations;
         this.config = config;
         this.builtIn = builtIn;
@@ -475,50 +471,32 @@ public final class JournalCandidateCapabilities {
                                    CycleContextData input, String legacyGoal, GoalId goal,
                                    CandidateCapability.Request request) throws IOException {
         var journal = project.journal();
-        var attempt = journal.withWriteLock(() -> start(journal, before.projectId(), goal, selected));
-        if (attempt.isEmpty()) return Optional.empty();
-        var invocation = attempt.orElseThrow();
-        var timeBudget = Duration.between(Instant.now(), invocation.deadline());
-        var budget = new ResourceBudget(timeBudget.isNegative() ? Duration.ZERO : timeBudget, Long.MAX_VALUE, Long.MAX_VALUE);
-        var scope = new ExecutionContext(InvocationId.random(), invocation.id(), goal,
-                selected.registered().executor(), invocation.deadline(), budget);
-        var status = ExecutionStatus.FAILED;
-        try {
-            var output = selected.provider().execute(request, scope);
+        WriteScope writable = selected.scope().wholeProject() ? new WriteScope.WholeProject()
+                : new WriteScope.Artifacts(selected.scope().paths().stream()
+                        .map(path -> CandidateManifestCapture.artifactIdentity(before.projectId(), path)).collect(Collectors.toSet()));
+        return attempts.attempt(goal, selected.registered(), writable, selected.provider().longestInvocation(), attempt -> {
+            var output = selected.provider().execute(request, attempt);
             if (output instanceof CapabilityResult.Failure<CandidateCapability.Answer> failure) {
                 log.info("Capability {} declined work: {}", selected.reference(), failure.errorCode());
-                return Optional.empty();
+                return new AttemptRunner.Ended<>(null, ExecutionStatus.FAILED, failure.errorCode());
             }
             var answer = ((CapabilityResult.Success<CandidateCapability.Answer>) output).output();
+            var kind = answer.getClass().getSimpleName();
             UUID observation = null;
             if (answer instanceof CandidateCapability.Changes changes) {
                 observation = journal.withWriteLock(() -> admit(journal, before, publishedInputs, input,
-                        legacyGoal, invocation, selected, changes)).orElse(null);
+                        legacyGoal, attempt.attemptId(), selected, changes)).orElse(null);
+                if (observation == null) kind += ", not admitted";
             }
-            if (observation != null || answer instanceof CandidateCapability.NothingToChange) status = ExecutionStatus.SUCCEEDED;
+            var status = observation != null || answer instanceof CandidateCapability.NothingToChange
+                    ? ExecutionStatus.SUCCEEDED : ExecutionStatus.FAILED;
             // Only the built-in's answer is taken unadmitted; any other provider's falls through to the next one.
             if (observation == null && !selected.builtIn()) {
                 log.info("Capability {} proposed nothing the journal admitted", selected.reference());
-                return Optional.empty();
+                return new AttemptRunner.Ended<>(null, status, kind);
             }
-            return Optional.of(new Answered(answer, observation));
-        } finally {
-            // T4-MM: a call that ended because its thread was interrupted was cancelled, not failed. The flag is cleared
-            // while the attempt is recorded (an interrupted thread cannot be trusted with file I/O) and set again after.
-            boolean interrupted = Thread.interrupted();
-            var finished = interrupted && status == ExecutionStatus.FAILED ? ExecutionStatus.CANCELLED : status;
-            try {
-                journal.withWriteLock(() -> {
-                    var kernel = runtime(journal);
-                    var at = Instant.now();
-                    requireCommit(kernel.submit(new Finish(metadata(kernel, before.projectId(), at), invocation.id(),
-                            finished, finished.name()), new AuthorityContext(invocation.orchestrator(), at, "adaptive-execution")));
-                    return null;
-                });
-            } finally {
-                if (interrupted) Thread.currentThread().interrupt();
-            }
-        }
+            return new AttemptRunner.Ended<>(new Answered(answer, observation), status, kind);
+        });
     }
 
     /**
@@ -554,63 +532,6 @@ public final class JournalCandidateCapabilities {
         return Optional.of(new Selection(provider, reference, registered, scope, isBuiltIn));
     }
 
-    private Optional<Invocation> start(FileEventJournal journal, UUID projectId, GoalId goal, Selection selected) throws IOException {
-        var kernel = runtime(journal);
-        var snapshot = kernel.snapshot();
-        var current = snapshot.capabilities().get(selected.reference());
-        if (!selected.registered().equals(current) || !snapshot.isGoalActive(goal)) return Optional.empty();
-        var orchestrator = new ActorId(scopedId(projectId, "actor", "adaptive-capability-strategy"));
-        ensureOrchestratorGrant(journal, snapshot, orchestrator, goal);
-        var now = Instant.now();
-        closeAbandonedAttempts(kernel, projectId, orchestrator, now);
-        var id = ExecutionAttemptId.random();
-        var expires = current.certification().orElseThrow().validUntil();
-        var longest = now.plus(selected.provider().longestInvocation());
-        var deadline = longest.isBefore(expires) ? longest : expires;
-        WriteScope writable = selected.scope().wholeProject() ? new WriteScope.WholeProject()
-                : new WriteScope.Artifacts(selected.scope().paths().stream()
-                        .map(path -> CandidateManifestCapture.artifactIdentity(projectId, path)).collect(Collectors.toSet()));
-        var started = kernel.submit(new Start(metadata(kernel, projectId, now), id, goal, selected.reference(), writable, deadline),
-                new AuthorityContext(orchestrator, now, "adaptive-execution"));
-        return started instanceof SubmissionResult.Committed ? Optional.of(new Invocation(id, orchestrator, deadline)) : Optional.empty();
-    }
-
-    /**
-     * T4-MM: the attempts this orchestrator started that never reported back -- the JVM ended during the call, so the
-     * {@code finally} that records the outcome never ran -- are closed once their deadline has passed; the kernel
-     * records them {@code TIMED_OUT}. Calls run one at a time, so an attempt still {@code RUNNING} here and past its
-     * deadline is one nobody will finish.
-     */
-    private void closeAbandonedAttempts(KernelSubmissionService kernel, UUID projectId, ActorId orchestrator, Instant now) {
-        for (var attempt : List.copyOf(kernel.snapshot().attempts().values())) {
-            if (attempt.status() != ExecutionStatus.RUNNING) continue;
-            var grant = kernel.snapshot().authorityGrants().get(new GrantId(attempt.id().value()));
-            if (grant == null || !grant.grantedBy().equals(orchestrator) || now.isBefore(grant.expiresAt())) continue;
-            var closed = kernel.submit(new Finish(metadata(kernel, projectId, now), attempt.id(), ExecutionStatus.FAILED,
-                    "never reported back before its deadline"), new AuthorityContext(orchestrator, now, "adaptive-execution"));
-            if (closed instanceof SubmissionResult.Denied denied) {
-                log.warn("An abandoned capability attempt {} could not be closed: {}", attempt.id().value(), denied.rejection());
-            } else {
-                log.info("Closed capability attempt {}: it never reported back before its deadline", attempt.id().value());
-            }
-        }
-    }
-
-    private void ensureOrchestratorGrant(FileEventJournal journal, KernelSnapshot snapshot, ActorId orchestrator, GoalId goal) {
-        var grantId = new GrantId(scopedId(goal.value(), "grant", "adaptive-capability-strategy"));
-        if (snapshot.authorityGrants().containsKey(grantId)) return;
-        var actor = journal.readAfter(0, 1).getFirst().actor();
-        var resource = CapabilityExecutionHandlers.goalResource(goal);
-        var effects = new ArrayList<DomainEvent>();
-        if (!snapshot.actors().containsKey(orchestrator)) {
-            effects.add(new ActorRegistered(new Actor(orchestrator, "Adaptive capability execution", ActorType.ORCHESTRATOR, Set.of(), true)));
-        }
-        effects.add(new AuthorityGranted(new AuthorityGrant(grantId, orchestrator, actor, CapabilityExecutionHandlers.MANAGE_EXECUTION,
-                new ResourceScope(Set.of(resource)), Instant.EPOCH, Instant.MAX)));
-        var command = scopedId(goal.value(), "command", "enable-adaptive-capability-execution");
-        appendBootstrapEvents(journal, snapshot.revision(), command, effects);
-    }
-
     static void appendBootstrapEvents(FileEventJournal journal, long revision, UUID command, List<DomainEvent> effects) {
         if (effects.isEmpty()) return;
         var bootstrap = journal.readAfter(0, 1).getFirst();
@@ -627,7 +548,7 @@ public final class JournalCandidateCapabilities {
     /** The journal proposal the changes became, under the attempt's grant; empty when the journal does not admit them. */
     private Optional<UUID> admit(FileEventJournal journal, JournalView before,
                                  Map<String, String> publishedInputs, CycleContextData input, String legacyGoal,
-                                 Invocation invocation, Selection selected, CandidateCapability.Changes proposed) throws IOException {
+                                 ExecutionAttemptId attempt, Selection selected, CandidateCapability.Changes proposed) throws IOException {
         var paths = new TreeSet<String>();
         for (var write : proposed.writes()) {
             if (!paths.add(write.path())) return refused(selected, "it writes " + write.path() + " twice");
@@ -670,7 +591,7 @@ public final class JournalCandidateCapabilities {
         var id = MutationId.random();
         var rationale = proposed.rationale() == null ? "Capability candidate" : proposed.rationale();
         var submitted = kernel.submit(new ProposeMutationCommand(metadata(kernel, current.projectId(), at), id,
-                        goal, invocation.id(), changes.orElseThrow(), rationale),
+                        goal, attempt, changes.orElseThrow(), rationale),
                 new AuthorityContext(author, at, "scoped-capability-execution"));
         if (submitted instanceof SubmissionResult.Denied denied) return refused(selected, "the kernel refused it: " + denied.rejection());
 
@@ -721,5 +642,4 @@ public final class JournalCandidateCapabilities {
     /** A provider the journal lets run now, with its write scope; the built-in's is the whole project. */
     private record Selection(CandidateCapability provider, CapabilityReference reference, RegisteredCapability registered,
                              Scope scope, boolean builtIn) {}
-    private record Invocation(ExecutionAttemptId id, ActorId orchestrator, Instant deadline) {}
 }

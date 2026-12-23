@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.agent.interpretation;
 
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.run.evaluation.InterpretationOutcome;
 import com.walpro.autobuilder.protocol.LLMAgentProtocolInvoker;
 import com.walpro.autobuilder.protocol.LLMResponseResult;
@@ -33,7 +34,7 @@ class InterpretationHostTest {
 
     @org.junit.jupiter.api.BeforeEach
     void setUp() {
-        adapter = new InterpretationHost(new BuiltInInterpreter(llmClient, protocolInvoker));
+        adapter = new InterpretationHost(new BuiltInInterpreter(llmClient, protocolInvoker), CapabilityRunner.unrecorded());
     }
 
     @Test
@@ -141,7 +142,7 @@ class InterpretationHostTest {
                 .currentGoalDescription("root").build();
         List<ArtifactEntity> artifacts = List.of(new ArtifactEntity("a1", "planner_outcome", null, "planned", null));
 
-        InterpretationOutcome result = new InterpretationHost(interpreter).interpret(ctx, artifacts);
+        InterpretationOutcome result = new InterpretationHost(interpreter, CapabilityRunner.unrecorded()).interpret(ctx, artifacts);
 
         var request = interpreter.asked.get(0);
         assertThat(request.goal()).isEqualTo("root");
@@ -157,7 +158,7 @@ class InterpretationHostTest {
         var other = new ScriptedInterpreter(null,
                 java.util.Set.of(com.walpro.autobuilder.capability.api.PlanningCapability.CONTRACT));
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new InterpretationHost(other))
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new InterpretationHost(other, CapabilityRunner.unrecorded()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("does not answer the interpretation contract");
     }

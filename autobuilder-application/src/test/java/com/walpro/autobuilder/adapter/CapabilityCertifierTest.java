@@ -130,7 +130,7 @@ class CapabilityCertifierTest {
         diffConfig.setExcludeFiles(List.of());
         var diffs = new com.walpro.autobuilder.analysis.diff.ProjectDiffService(files,
                 new com.walpro.autobuilder.analysis.diff.DiffService(files, diffConfig));
-        var host = new com.walpro.autobuilder.agent.evaluation.EvaluationHost(evaluator);
+        var host = new com.walpro.autobuilder.agent.evaluation.EvaluationHost(evaluator, com.walpro.autobuilder.port.CapabilityRunner.unrecorded());
         ReflectionTestUtils.setField(host, "fileContentMaxLines", 40000);
         return new CapabilityCertifier(journal.kernel(), capabilities, new Installed("test", "built-in", "Ledger.txt",
                 BUILT_IN_ANSWER), tool, host, diffs);

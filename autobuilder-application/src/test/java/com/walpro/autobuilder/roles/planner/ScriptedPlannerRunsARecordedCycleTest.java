@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.roles.planner;
 
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.testsupport.Commands;
 
 import com.walpro.autobuilder.protocol.LLMAgentProtocolInvoker;
@@ -125,7 +126,7 @@ class ScriptedPlannerRunsARecordedCycleTest {
         AbandonedGoalQueryService abandoned = mock(AbandonedGoalQueryService.class);
         lenient().when(abandoned.findRelatedAbandonedGoals(anyString())).thenReturn(List.of());
         PlannerHost host = new PlannerHost(mock(PlannerGraphFacade.class), mock(PlannerActionRegistrar.class), capability,
-                grounding, mock(SystemCapabilityManifest.class));
+                grounding, mock(SystemCapabilityManifest.class), CapabilityRunner.unrecorded());
         PlannerAgent agent = new PlannerAgent(host, com.walpro.autobuilder.testsupport.Tree.of(planner), com.walpro.autobuilder.testsupport.Purpose.of(planner), com.walpro.autobuilder.testsupport.Commands.of(planner), com.walpro.autobuilder.testsupport.Progression.of(planner),
                 new SubgoalAdoption(com.walpro.autobuilder.testsupport.Tree.of(planner), com.walpro.autobuilder.testsupport.Commands.of(planner), mock(GoalSimilarityService.class)),
                 grounding, abandoned);

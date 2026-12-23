@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.agent.merge;
 
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.run.merge.FileVariant;
 import com.walpro.autobuilder.run.merge.MergeOutcome;
 import com.walpro.autobuilder.capability.api.ExecutionContext;
@@ -70,7 +71,7 @@ class MergeHostTest {
         var merger = new ScriptedMerger(new MergeCapability.Merged("class A { void a() {} void b() {} }", "both", "raw"),
                 Set.of(MergeCapability.CONTRACT));
 
-        MergeOutcome outcome = new MergeHost(merger).merge("A.java", "class A {}", VARIANTS, cycle());
+        MergeOutcome outcome = new MergeHost(merger, CapabilityRunner.unrecorded()).merge("A.java", "class A {}", VARIANTS, cycle());
 
         var request = merger.asked.get(0);
         assertThat(request.path()).isEqualTo("A.java");
@@ -90,7 +91,7 @@ class MergeHostTest {
         var merger = new ScriptedMerger(new MergeCapability.Unusable("Invalid merge response format", "x"),
                 Set.of(MergeCapability.CONTRACT));
 
-        assertThat(new MergeHost(merger).merge("A.java", "class A {}", VARIANTS, cycle()))
+        assertThat(new MergeHost(merger, CapabilityRunner.unrecorded()).merge("A.java", "class A {}", VARIANTS, cycle()))
                 .isEqualTo(new MergeOutcome(false, "class A {}", "Invalid merge response format"));
     }
 
@@ -98,7 +99,7 @@ class MergeHostTest {
     void aMergerThatDoesNotAnswerTheMergeContractIsRefused() {
         var other = new ScriptedMerger(null, Set.of(com.walpro.autobuilder.capability.api.PlanningCapability.CONTRACT));
 
-        assertThatThrownBy(() -> new MergeHost(other)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> new MergeHost(other, CapabilityRunner.unrecorded())).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("does not answer the merge contract");
     }
 
@@ -116,7 +117,7 @@ class MergeHostTest {
         ChatResponse body = reply == null ? null : mock(ChatResponse.class);
         if (body != null) when(body.getFirstContent()).thenReturn(reply);
         when(client.ask(any())).thenReturn(ResponseEntity.ok(body));
-        return new MergeHost(new BuiltInMerger(client)).merge("A.java", "class A {}", VARIANTS, cycle());
+        return new MergeHost(new BuiltInMerger(client), CapabilityRunner.unrecorded()).merge("A.java", "class A {}", VARIANTS, cycle());
     }
 
     @Test

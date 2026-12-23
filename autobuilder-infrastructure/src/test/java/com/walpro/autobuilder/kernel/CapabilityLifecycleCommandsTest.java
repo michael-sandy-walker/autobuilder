@@ -208,6 +208,45 @@ class CapabilityLifecycleCommandsTest {
         assertThat(propose(replayed, executor, another, allowed)).isInstanceOf(SubmissionResult.Denied.class);
     }
 
+    @Test
+    void aCapabilityThatWritesNothingRunsWithoutTheRightToPropose() {
+        var kernel = kernel();
+        var answering = new CapabilityDescriptor(reference, "Answers", descriptor.provides(), Set.of(),
+                descriptor.contracts(), Set.of(), Optional.of(VerificationProcedure.CONTRACT_TEST));
+        promote(kernel, answering);
+        var deadline = now.plusSeconds(60);
+
+        assertThat(submit(kernel, strategy, metadata -> new Start(metadata, ExecutionAttemptId.random(), goalId, reference,
+                new WriteScope.WholeProject(), deadline))).as("it never asked to write").isInstanceOf(SubmissionResult.Denied.class);
+        var attempt = ExecutionAttemptId.random();
+        assertThat(submit(kernel, strategy, metadata -> new Start(metadata, attempt, goalId, reference,
+                new WriteScope.Nothing(), deadline))).isInstanceOf(SubmissionResult.Committed.class);
+
+        var executor = kernel.snapshot().capabilities().get(reference).executor();
+        assertThat(propose(kernel, executor, attempt, ArtifactId.random())).isInstanceOf(SubmissionResult.Denied.class);
+        assertThat(kernel.snapshot().authorityGrants().values()).filteredOn(grant -> grant.actor().equals(executor))
+                .singleElement().satisfies(grant -> assertThat(grant.permission()).isEqualTo(CapabilityExecutionHandlers.ANSWER));
+        assertThat(submit(kernel, strategy, metadata -> new Finish(metadata, attempt, ExecutionStatus.SUCCEEDED, "Plan")))
+                .isInstanceOf(SubmissionResult.Committed.class);
+    }
+
+    @Test
+    void aCapabilityThatWritesIsNotStartedWithoutAScope() {
+        var kernel = kernel();
+        promote(kernel, descriptor);
+
+        assertThat(submit(kernel, strategy, metadata -> new Start(metadata, ExecutionAttemptId.random(), goalId, reference,
+                new WriteScope.Nothing(), now.plusSeconds(60)))).isInstanceOf(SubmissionResult.Denied.class);
+    }
+
+    private void promote(KernelSubmissionService kernel, CapabilityDescriptor capability) {
+        submit(kernel, developer, metadata -> new Register(metadata, capability, implementation, digest));
+        certify(kernel, certifier, digest, reference, capability, implementation);
+        var certificate = kernel.snapshot().capabilities().get(reference).certification().orElseThrow().certificationId();
+        assertThat(submit(kernel, operator, metadata -> new Promote(metadata, reference, certificate, "approved")))
+                .isInstanceOf(SubmissionResult.Committed.class);
+    }
+
     /**
      * T4-MM: an attempt's grant ends at its deadline. A proposal after it is refused, and the attempt's outcome reported
      * after it is recorded as TIMED_OUT, whatever the orchestrator says.

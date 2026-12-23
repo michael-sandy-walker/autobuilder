@@ -15,6 +15,8 @@
  *       {@code analysis.structure.ProjectStructureSummarizer}.</li>
  *   <li>{@link com.walpro.autobuilder.port.ServiceStarter} -- starting the external services a project needs, and
  *       removing them ({@code core.services.ServiceContainers}).</li>
+ *   <li>{@link com.walpro.autobuilder.port.CapabilityRunner} -- asking a capability, recorded as an attempt in the
+ *       project journal ({@code adapter.AttemptRunner}).</li>
  * </ul>
  *
  * <p>Ports carry the existing value types ({@code BuildOutcome}, the protocol outcomes, the chat messages); they hold

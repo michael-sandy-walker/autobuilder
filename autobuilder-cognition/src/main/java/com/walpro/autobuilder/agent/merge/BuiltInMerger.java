@@ -24,6 +24,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -47,6 +48,11 @@ public class BuiltInMerger implements MergeCapability {
                 new CapabilityVersion(ClassDigest.shortOf(BuiltInMerger.class))), "Autobuilder's merge model",
                 Set.of(new CapabilityType("autobuilder", "merge", 1)), Set.of(), Set.of(CONTRACT), Set.of(),
                 Optional.of(VerificationProcedure.CONTRACT_TEST));
+    }
+
+    @Override
+    public Duration longestInvocation() {
+        return llmClient.longestAsk();
     }
 
     @Override

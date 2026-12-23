@@ -1,33 +1,26 @@
 package com.walpro.autobuilder.agent.planner;
 
 import com.walpro.autobuilder.run.evolution.PlannerOutcome;
-import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.PlanningCapability;
-import com.walpro.autobuilder.capability.api.ResourceBudget;
 import com.walpro.autobuilder.protocol.planner.SystemCapabilityManifest;
 import com.walpro.autobuilder.agent.briefing.BriefingSource;
 import com.walpro.autobuilder.build.SymbolGroundingService;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.planner.PlannerActionRegistrar;
 import com.walpro.autobuilder.graph.planner.PlannerGraphFacade;
-import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
-import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
-import com.walpro.autobuilder.kernel.domain.execution.InvocationId;
 import com.walpro.autobuilder.client.PromptTokenBudget;
 import com.walpro.autobuilder.protocol.planner.PlannerProtocolContract;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * The host's side of planning: what the loop observed, read from the cycle and rendered as the evidence sections of a
@@ -41,6 +34,7 @@ public class PlannerHost {
     private final PlannerGraphFacade graphFacade;
     private final PlannerActionRegistrar plannerActionRegistrar;
     private final PlanningCapability planner;
+    private final CapabilityRunner runner;
     private final SymbolGroundingService groundingService;
     private final SystemCapabilityManifest capabilityManifest;
 
@@ -58,7 +52,7 @@ public class PlannerHost {
 
     public PlannerHost(PlannerGraphFacade graphFacade, PlannerActionRegistrar plannerActionRegistrar,
                        PlanningCapability planner, SymbolGroundingService groundingService,
-                       SystemCapabilityManifest capabilityManifest) {
+                       SystemCapabilityManifest capabilityManifest, CapabilityRunner runner) {
         if (!planner.descriptor().contracts().contains(PlanningCapability.CONTRACT)) {
             throw new IllegalArgumentException("Planner " + planner.descriptor().reference()
                     + " does not answer the planning contract " + PlanningCapability.CONTRACT);
@@ -66,6 +60,7 @@ public class PlannerHost {
         this.graphFacade = graphFacade;
         this.plannerActionRegistrar = plannerActionRegistrar;
         this.planner = planner;
+        this.runner = runner;
         this.groundingService = groundingService;
         this.capabilityManifest = capabilityManifest;
     }
@@ -114,11 +109,8 @@ public class PlannerHost {
     }
 
     private PlanningCapability.Answer ask(CycleContextData input, PlanningCapability.Request request) {
-        var invocation = new ExecutionContext(InvocationId.random(),
-                new ExecutionAttemptId(identity("attempt:" + (input.lastAttemptId() == null ? input.cycleName() : input.lastAttemptId()))),
-                null, new ActorId(identity("agent:" + planner.descriptor().reference())), Instant.MAX,
-                new ResourceBudget(Duration.ofSeconds(Long.MAX_VALUE), Long.MAX_VALUE, Long.MAX_VALUE));
-        return switch (planner.execute(request, invocation)) {
+        return switch (runner.run(planner, request, input,
+                answer -> !(answer instanceof PlanningCapability.Unusable))) {
             case CapabilityResult.Success<PlanningCapability.Answer> success -> success.output();
             case CapabilityResult.Failure<PlanningCapability.Answer> failure ->
                     new PlanningCapability.Unusable(failure.explanation(), null);
@@ -148,9 +140,5 @@ public class PlannerHost {
         plannerActionRegistrar.registerPlannerAction("PlannerAlpha", input, outcome);
 
         graphFacade.recordPlanning(input, outcome);
-    }
-
-    private static UUID identity(String value) {
-        return UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8));
     }
 }

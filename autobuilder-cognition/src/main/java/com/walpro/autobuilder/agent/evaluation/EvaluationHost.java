@@ -2,13 +2,9 @@ package com.walpro.autobuilder.agent.evaluation;
 
 import com.walpro.autobuilder.run.evaluation.EvaluationOutcome;
 import com.walpro.autobuilder.capability.api.EvaluationCapability;
-import com.walpro.autobuilder.capability.api.ExecutionContext;
-import com.walpro.autobuilder.capability.api.ResourceBudget;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.run.CycleContextData;
-import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
-import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
-import com.walpro.autobuilder.kernel.domain.execution.InvocationId;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
 import com.walpro.autobuilder.protocol.evaluation.EvaluationProtocolContract;
@@ -17,12 +13,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * The host's side of evaluation: the candidate and what the loop observed of it, read from the cycle and rendered as
@@ -34,6 +26,7 @@ import java.util.UUID;
 public class EvaluationHost {
 
     private final EvaluationCapability evaluator;
+    private final CapabilityRunner runner;
 
     /**
      * T2-FI: a per-file CHARACTER budget for the evaluation prompt, replacing a 150-line cap that
@@ -51,12 +44,13 @@ public class EvaluationHost {
     @lombok.Setter
     private EvaluationTestEvidence testEvidence;
 
-    public EvaluationHost(EvaluationCapability evaluator) {
+    public EvaluationHost(EvaluationCapability evaluator, CapabilityRunner runner) {
         if (!evaluator.descriptor().contracts().contains(EvaluationCapability.CONTRACT)) {
             throw new IllegalArgumentException("Evaluator " + evaluator.descriptor().reference()
                     + " does not answer the evaluation contract " + EvaluationCapability.CONTRACT);
         }
         this.evaluator = evaluator;
+        this.runner = runner;
     }
 
     /** The evaluator asked about this cycle's candidate, its answer as the evaluation the agent weighs. */
@@ -89,11 +83,8 @@ public class EvaluationHost {
     }
 
     private EvaluationCapability.Answer ask(CycleContextData context, EvaluationCapability.Request request) {
-        var invocation = new ExecutionContext(InvocationId.random(),
-                new ExecutionAttemptId(identity("attempt:" + (context.lastAttemptId() == null ? context.cycleName() : context.lastAttemptId()))),
-                null, new ActorId(identity("agent:" + evaluator.descriptor().reference())), Instant.MAX,
-                new ResourceBudget(Duration.ofSeconds(Long.MAX_VALUE), Long.MAX_VALUE, Long.MAX_VALUE));
-        return switch (evaluator.execute(request, invocation)) {
+        return switch (runner.run(evaluator, request, context,
+                answer -> !(answer instanceof EvaluationCapability.Unusable))) {
             case CapabilityResult.Success<EvaluationCapability.Answer> success -> success.output();
             case CapabilityResult.Failure<EvaluationCapability.Answer> failure ->
                     new EvaluationCapability.Unusable(failure.explanation(), null);
@@ -114,9 +105,5 @@ public class EvaluationHost {
                             + (unusable.transcript() != null ? "\n" + unusable.transcript() : ""),
                     null), List.of());
         };
-    }
-
-    private static UUID identity(String value) {
-        return UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8));
     }
 }

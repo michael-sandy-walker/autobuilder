@@ -1,24 +1,16 @@
 package com.walpro.autobuilder.agent.interpretation;
 
 import com.walpro.autobuilder.run.evaluation.InterpretationOutcome;
-import com.walpro.autobuilder.capability.api.ExecutionContext;
 import com.walpro.autobuilder.capability.api.InterpretationCapability;
-import com.walpro.autobuilder.capability.api.ResourceBudget;
+import com.walpro.autobuilder.port.CapabilityRunner;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.graph.core.ArtifactEntity;
-import com.walpro.autobuilder.kernel.domain.authority.ActorId;
 import com.walpro.autobuilder.kernel.domain.capability.CapabilityResult;
-import com.walpro.autobuilder.kernel.domain.execution.ExecutionAttemptId;
-import com.walpro.autobuilder.kernel.domain.execution.InvocationId;
 import com.walpro.autobuilder.protocol.interpretation.InterpretationProtocolContract;
 import com.walpro.autobuilder.protocol.interpretation.InterpretationResponseParser;
 import org.springframework.stereotype.Component;
 
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * The host's side of interpretation: what the cycle did and the graph's recent records, rendered as the evidence
@@ -30,13 +22,15 @@ import java.util.UUID;
 public class InterpretationHost {
 
     private final InterpretationCapability interpreter;
+    private final CapabilityRunner runner;
 
-    public InterpretationHost(InterpretationCapability interpreter) {
+    public InterpretationHost(InterpretationCapability interpreter, CapabilityRunner runner) {
         if (!interpreter.descriptor().contracts().contains(InterpretationCapability.CONTRACT)) {
             throw new IllegalArgumentException("Interpreter " + interpreter.descriptor().reference()
                     + " does not answer the interpretation contract " + InterpretationCapability.CONTRACT);
         }
         this.interpreter = interpreter;
+        this.runner = runner;
     }
 
     /** The interpreter asked about this cycle, its advice as the outcome the loop applies. */
@@ -64,11 +58,8 @@ public class InterpretationHost {
     }
 
     private InterpretationCapability.Answer ask(CycleContextData context, InterpretationCapability.Request request) {
-        var invocation = new ExecutionContext(InvocationId.random(),
-                new ExecutionAttemptId(identity("attempt:" + (context.lastAttemptId() == null ? context.cycleName() : context.lastAttemptId()))),
-                null, new ActorId(identity("agent:" + interpreter.descriptor().reference())), Instant.MAX,
-                new ResourceBudget(Duration.ofSeconds(Long.MAX_VALUE), Long.MAX_VALUE, Long.MAX_VALUE));
-        return switch (interpreter.execute(request, invocation)) {
+        return switch (runner.run(interpreter, request, context,
+                answer -> !(answer instanceof InterpretationCapability.Unusable))) {
             case CapabilityResult.Success<InterpretationCapability.Answer> success -> success.output();
             case CapabilityResult.Failure<InterpretationCapability.Answer> failure ->
                     new InterpretationCapability.Unusable(failure.explanation(), null);
@@ -85,9 +76,5 @@ public class InterpretationHost {
                     "LLM response did not follow interpretation protocol."
                             + (unusable.transcript() != null ? "\n" + unusable.transcript() : ""));
         };
-    }
-
-    private static UUID identity(String value) {
-        return UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8));
     }
 }

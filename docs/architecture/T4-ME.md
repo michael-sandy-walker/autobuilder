@@ -199,7 +199,7 @@ swapped before a fold, remembering a pair refused that way, the calls allowed pe
 - **G4: an attempt or a look.** *Recommended:* an attempt inside a run, because a fold retires a goal; a look at an input,
   which has its own record and the operator's review.
 
-## The investigation contract (draft, 2026-12-23, for the user's review; nothing built)
+## The investigation contract (2026-12-23, I1-I3 accepted by the user, built)
 
 One question: what do these logs or files say about this? Answered today by `LogInvestigator`: a model sees neither
 whole, it looks with one probe at a time (search, read, count in a log; list, find, open in a project) until it answers
@@ -242,6 +242,17 @@ their own ticket moves them.
   results, compare what the answer says a file contains with the file. If it differs, or for the time alone, the host puts
   the exact text of the named files into the answer and the model answers the rest. It changes what evolution reads, so
   not together with a move that is to change nothing.
+
+**The user with the acceptance:** "I think that it's about file search/parse capabilities." Taken so: searching and reading
+logs and files is a part of its own (`investigate.FileSearch`) that needs no model and that the host uses directly; the
+investigator is the model conversation on top of it. Parsing beyond lines (a class's members, a method's body) is not in
+it yet; `structure` and `SubgoalSourcePromptBlock` have that for their own uses.
+
+**I3, measured** (twelve recorded questions asked again with the run's model over the firestarter tree): what the model
+typed was right -- of 1,254 lines of code, four are in no file, and those are methods written on one line. But of the 50
+files asked for, 33 came whole, 14 in part and 3 not: with several files in one question the probes run out. So the host
+gives the files a question names as they are, up to 24,000 characters, and asks the investigator for the rest: all 50
+whole, 1 to 10 seconds instead of 7 to 36.
 
 ### Steps
 
@@ -339,3 +350,6 @@ their own ticket moves them.
   all "within"; again the planner did not move on while a proposal waited.
 - 2026-12-23: the goal equivalence contract drafted; the user accepted G1-G4, so investigation comes first. Its contract
   drafted for review.
+- 2026-12-23: step 3, investigation, on its contract (`cbf676cc`, suite 5,176): `BuiltInInvestigator`, `LogInvestigator` as the
+  host, `FileSearch` apart from both. 1,035 replayed conversations, 620 with an objection, are message for message the same.
+  Then I3 (`452d9fc3`, suite 5,177): the files a question names are given as they are.

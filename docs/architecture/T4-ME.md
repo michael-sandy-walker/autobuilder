@@ -355,3 +355,9 @@ whole, 1 to 10 seconds instead of 7 to 36.
   Then I3 (`452d9fc3`, suite 5,177): the files a question names are given as they are.
   Field run `2026-12-23_19-28-08`: two file questions, one probe and about 2 seconds each; halted at 11/23 on T1-IF, which is not
   from this step. A fulfilled run on this build is owed.
+- 2026-12-23: step 3, goal equivalence, on its contract (`212cb8fe`, suite 5,181): `BuiltInGoalEquivalence`, `GoalAdoptionService`
+  as the host of both places; `InputComparison.sameGoal` is gone. Old and new compared on recorded goals with scripted
+  replies: 498 prompts and every outcome the same, six confirmed matches among them. An empty purpose is still a
+  comparison between two projects; only none at all means one plan. The confidence number is out of the fold's reason and
+  its event. Field run `2026-12-23_21-12-48`: GOAL_FULFILLED, 23/23, 10 cycles; the capability is registered, certified and
+  promoted in the journal, but no goals were compared. The run also serves as the fulfilled run owed for investigation.

@@ -13,7 +13,7 @@ metadata:
 
 ## 2026-12-23 (Opus 5.6, late night) -- T4-ML BUILT, T4-MC STEP 6 DONE; FIELD FULFILLED -- START HERE
 
-- **Branch `kernel-model`.** Code head `452d9fc3`. Suite 5,177 (32 skipped). No run live.
+- **Branch `kernel-model`.** Code head `212cb8fe`. Suite 5,181 (32 skipped). No run live.
 - **Done:** T4-ML (nine controllers, ownership contracts), T4-MC step 6 (`AttemptRunner`; every capability call an attempt). Field `2026-12-23_01-48-46`: GOAL_FULFILLED, 6 cycles, 6.2 min, 23/23; it also covers T4-ME step 2.
 - **Then (morning):** T4-ML, T4-MC and T6-Z CLOSED (`a7b75db2`; suite 5,144; the four `scripts/kernel_*.py` drivers pass). `scripts/kernel_checkpoint_restore.py` needs a second project: the one the cycle driver leaves under `/tmp` serves.
 - **T4-ME step 3 begun:** packaging is on the verification contract (`10066548`, suite 5,149). Field `2026-12-23_09-52-23`: 23/23, halted by T2-FX/T1-IF (a bare `GET /loans`), closure not reached.
@@ -26,7 +26,9 @@ metadata:
 - **The user on S1:** proposal and evaluation go by subgoal id, not by a "current" subgoal, also with several environments in mind. Built (`2e15e0f5`, `goal.ProposalGoal`): "current" only chooses what is worked on next. The case (planner moves on while a proposal waits) has not come up in the two field runs since; tests only.
 - **Scope review done** (`5c9ab1b8`), S2 measured and the confidence number dropped, S4 (is the review worth keeping) not decided on the user's word. Suite 5,175. Fields `2026-12-23_17-04-41` (6 cycles) and `2026-12-23_17-19-34` (11 cycles), both GOAL_FULFILLED 23/23.
 - **Investigation done** (`cbf676cc`, `452d9fc3`; I1-I3 accepted, measured; the user: "it's about file search/parse capabilities", so `investigate.FileSearch` stands alone). Suite 5,177. Field `2026-12-23_19-28-08` halted at 11/23 on T1-IF, no part of today's changes in it; a fulfilled run on this build is owed.
-- **Next, asked:** T1-IF first (recommended: it halted two runs today, the last one half done), then goal equivalence (contract accepted, G1-G4, in [T4-ME.md](../docs/architecture/T4-ME.md)). T2-FY is filed, not to be fixed immediately.
+- **T1-IF built** (`3028bde1`, suite 5,179), open until a run shows the rule acting; fields `2026-12-23_20-15-35` (13 cycles) and `2026-12-23_21-12-48` GOAL_FULFILLED 23/23 without an occasion for it.
+- **Goal equivalence done** (`212cb8fe`, suite 5,181); field `2026-12-23_21-12-48` GOAL_FULFILLED 23/23, 10 cycles, 9.2 min, the fulfilled run owed for investigation too. No goals were compared in it (about one run in thirteen has a consolidation pass).
+- **Next:** T4-ME step 3, derived-test writing: draft its contract in [T4-ME.md](../docs/architecture/T4-ME.md) for the user's review, no code before. T2-FY is filed, not to be fixed immediately.
 - **Known and left as it is:** a verifier's version is the digest of `BuiltInVerifier` alone, so a change only in `ArtifactLauncher` or `SuiteRunner` keeps the version; "not measured" (a timeout, a check switched off) still refuses no closure, except that a suite cut off at its time limit is a failure; T4-ME, T4-MF and T4-MG wait as the designs' index orders them.
 - **Suite:** `scripts/suite_parts.py <output directory>`: compiles once, four parts side by side, about three minutes.
 - No run live, Neo4j up.

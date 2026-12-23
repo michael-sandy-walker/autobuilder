@@ -103,21 +103,49 @@ a complete list.
 | Projections and persistence | `getAllGoals`, `getSubGoals`, `getRemainingGoals`, `getCompletedGoals`, `logGoalTree`, `assertGoalTreeIntegrity`, `migrateToGraph` (3599), GoalStack writes | Read-model projection | T4-MD |
 | Cycle coupling | `setCurrentCycleContext` (496), `outputNow` | None: a planner reading the cycle context is the whole-context handoff T4-ME removed elsewhere | T4-MD |
 
-### `controller/AutobuilderController` (1,140 lines, 53 endpoints, 22 collaborators)
+### `controller/AutobuilderController` (split 2026-12-23, T4-ML)
 
-One controller over nine unrelated groups; each group should call one application service of its own.
+It served 52 endpoints in nine unrelated groups over 23 collaborators. Each group has a controller of its own now that
+only translates HTTP; the paths are unchanged. `ControllerSurfaceTest` holds the endpoint list and which services each
+controller may use.
 
-| Endpoint group | Endpoints | Calls today | Target service | Ticket |
-|---|---|---|---|---|
-| Run control | `/start-state`, `/start`, `/goal`, `/bootstrap`, `/cycle`, `/evolve`, `/reset`, `/pause`, `/resume`, `/signals/{name}` (2), `/coverage-review` | `AutobuilderService`, `StartModeService`, `GoalPlannerService` | Run coordinator and project lifecycle service | T4-MC, T4-ML |
-| Status and live view | `/status`, `/live`, `/live/events`, `/usage` | `AutobuilderService`, `BehaviourHistory`, `LlmUsageTracker`, `ProjectKernel` | Read models | T4-ML |
-| Checkpoints and rewind | `/checkpoints`, `/rewind` | `CheckpointService`, `RewindService`, `AutobuilderService` | Recovery coordinator | T4-MC |
-| Project inputs and conflicts | `/inputs` and 12 sub-paths | `ProjectInputService`, `StatedInputService`, `AutobuilderService` | Input application service | T4-ML |
-| Capability imports | `/capability-imports` and 5 sub-paths | `CapabilityImportService` | Import service | T4-ML |
-| Merge sessions and matching | `/merge-sessions` and 4 sub-paths, `/match-projects` | `MergeSessionService`, `ProjectMatchService` | Integration service | T4-ML |
-| Project understanding | `/cold-read`, `/targets`, `/reverse-engineering` and 3 sub-paths | `ColdReadService`, `ColdReadVerification`, `TargetCatalog`, `ReverseEngineering*` | Understanding service | T4-ML |
-| Autobuilder's own proposals | `/propose`, `/propose/reviews` | `ProposeStep` | Outer-loop service (Q1: stays after-the-fact reviewed) | T4-ML |
-| Project services | `/services` (2) | `ProjectServices` | Project services | T4-ML |
+| Endpoint group | Controller | Service |
+|---|---|---|
+| Run control: `/start`, `/goal`, `/bootstrap`, `/cycle`, `/evolve`, `/reset`, `/pause`, `/resume`, `/signals/{name}` (2), `/coverage-review` | `RunController` | `RunCoordinator`; `RunReadout` for the status two of them answer with |
+| Status: `/status`, `/start-state`, `/targets`, `/live`, `/live/events`, `/usage` | `StatusController` | `RunReadout` |
+| Checkpoints and rewind: `/checkpoints`, `/rewind` | `RecoveryController` | `RestorePoints`, `RunCoordinator` |
+| Project inputs and conflicts: `/inputs` and its sub-paths | `InputController` | `InputService` |
+| Capability imports: `/capability-imports` and its sub-paths | `CapabilityImportController` | `CapabilityImportService`; `InputService` for the import itself |
+| Merge sessions and matching: `/merge-sessions` and its sub-paths, `/match-projects` | `IntegrationController` | `MergeSessionService`, `ProjectMatchService` |
+| Project understanding: `/cold-read`, `/reverse-engineering` and its sub-paths | `UnderstandingController` | `UnderstandingService` |
+| Project services: `/services` (2) | `ServicesController` | `UnderstandingService` |
+| Autobuilder's own proposals: `/propose`, `/propose/reviews` | `ProposalController` | `ProposeStep` |
+
+## 3b. Ownership contracts of the application services
+
+What each service alone writes, what it only reads, and what it asks others to do (T4-ML). The same words stand in each
+class comment. `OwnershipContractsTest` reads this table: every service a controller uses is in it, no state is owned
+twice, and each class comment states its contract.
+
+| Service | Owns | Reads | Commands |
+|---|---|---|---|
+| `RunCoordinator` | the run lock; the cycle context carried between cycles; the pause episode; the queue of operator requests | how the run began, the checkpoints | cycles, rewinds, the root goal, the coverage review; the stop counters at a reset |
+| `ProjectLifecycle` | how this run began: held, waiting for a goal, first cycle owed | the start mode, the targets on disk, the checkpoints | the root goal, the reset on disk, opening and recovering the journal |
+| `RecoveryCoordinator` | the count of merged cycles since the last preserve | the stop policy, the restorable points | a rewind, a preserve of the best tree |
+| `InputService` | nothing | the imports, their progress and open conflicts | bringing in, stating, keeping, cancelling and deciding inputs, each under the run lock |
+| `RunReadout` | nothing | the run's context, the journal's revision, the start mode, the targets, model usage, events | nothing |
+| `RestorePoints` | nothing | the restorable points and where the loop stands | nothing |
+| `CheckpointService` | the points under checkpoints/; the position the loop stands at | the output tree, the goal transitions, every state holder | nothing |
+| `RewindService` | the mark of a restore under way (meta/restore-in-progress.json) | the points under checkpoints/ and their archive | the restore of the tree, the goals and every state holder |
+| `ProjectInputService` | the imports' records under meta/inputs/<id>/; the progress of the input under way | the project's goals, criteria and tree; the source project | landing an import, taking it back out, deciding its conflicts |
+| `StatedInputService` | the checked lines of a stated input (stated.json) | the project's code, through reverse engineering | the goals a stated input becomes |
+| `CapabilityImportService` | the selections under meta/capability-imports/; what came from which capability (capabilities.json of an import) | the source project's code | nothing: `InputService` brings the chosen part in |
+| `ProjectMatchService` | the match list written where the caller asks | both projects | nothing in either project |
+| `MergeSessionService` | the merge sessions | both projects, a match list | the child project an integration makes |
+| `UnderstandingService` | nothing | the project's files | the reverse-engineering job and the recorded answer about services; the release of a loop that waits for its goal |
+| `ReverseEngineeringJob` | the job under way and the seed waiting to be confirmed | the project's code | the goals of a confirmed seed |
+| `ProjectServices` | the recorded answer about services (meta/services.json) | nothing else | nothing |
+| `ProposeStep` | the proposals under meta/propose/; the decision record (meta/decisions.ndjson) | the run's logs and records, Autobuilder's roadmap and sources | a ticket in Autobuilder's roadmap, for a draft the check kept |
 
 ## 4. Negative tests to write
 

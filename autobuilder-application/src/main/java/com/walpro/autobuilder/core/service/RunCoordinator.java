@@ -6,6 +6,7 @@ import com.walpro.autobuilder.goal.purpose.PurposeService;
 import com.walpro.autobuilder.core.checkpoint.RewindService;
 import com.walpro.autobuilder.core.engine.StopPolicy;
 import com.walpro.autobuilder.core.persistence.RunEndReportService;
+import com.walpro.autobuilder.core.coldread.ReverseEngineeringJob;
 import com.walpro.autobuilder.core.propose.ProposeStep;
 import com.walpro.autobuilder.platform.behaviour.BehaviourLogger;
 import com.walpro.autobuilder.run.BasicSignals;
@@ -47,6 +48,10 @@ import java.util.function.Supplier;
  * import, T1-GO's immediate pause) and the restores that end it at once (an interrupted restore, a queued operator
  * rewind); then {@link CycleCoordinator#run} with the carried context, and what it reports back is applied here: the
  * next context, the pause that ended or began (its event, end report and point), what a rewind settled.
+ *
+ * <p>Owns the run lock, the cycle context carried between cycles, the pause episode, the queue of operator requests.
+ * Reads how the run began, the checkpoints. Commands cycles, rewinds, the root goal, the coverage review; the stop
+ * counters at a reset.
  */
 @Slf4j
 @Component
@@ -79,6 +84,7 @@ public class RunCoordinator implements com.walpro.autobuilder.platform.Checkpoin
      * drafts and records them (off the cycle thread).
      */
     private final ProposeStep proposeStep;
+    private final ReverseEngineeringJob reverseEngineering;
 
     /** The carried cycle context the next cycle starts from; null before the first cycle ran. */
     private volatile CycleContextData context;
@@ -125,12 +131,20 @@ public class RunCoordinator implements com.walpro.autobuilder.platform.Checkpoin
         }
     }
 
+    /** A goal refused because the project is being reverse-engineered, which ends by giving it one. */
+    public static final class BeingReverseEngineered extends IllegalStateException {
+        public BeingReverseEngineered() {
+            super("The project is being reverse-engineered; set its goal once that is done.");
+        }
+    }
+
     public RunCoordinator(RunSettings settings, CycleCoordinator cycles, ProjectLifecycle lifecycle,
                           StopPolicy stopPolicy, com.walpro.autobuilder.goal.WorkItemIntake workItemIntake,
                           com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker rootConvergenceTracker,
                           PurposeService purposeService, CheckpointService checkpointService,
                           RecoveryCoordinator recovery, BehaviourLogger behaviourLogger,
-                          RunEndReportService runEndReportService, ProposeStep proposeStep) {
+                          RunEndReportService runEndReportService, ProposeStep proposeStep,
+                          ReverseEngineeringJob reverseEngineering) {
         this.settings = settings;
         this.cycles = cycles;
         this.lifecycle = lifecycle;
@@ -143,6 +157,7 @@ public class RunCoordinator implements com.walpro.autobuilder.platform.Checkpoin
         this.behaviourLogger = behaviourLogger;
         this.runEndReportService = runEndReportService;
         this.proposeStep = proposeStep;
+        this.reverseEngineering = reverseEngineering;
     }
 
     // ---- the way into a cycle -------------------------------------------------------------------------------
@@ -744,6 +759,8 @@ public class RunCoordinator implements com.walpro.autobuilder.platform.Checkpoin
      * @throws IllegalStateException when the run already has a root goal
      */
     public String setRootGoal(String goalText) {
+        // T4-EK: the loop would start beside the job's builds, and the seed the job writes could no longer be confirmed.
+        if (reverseEngineering.working()) throw new BeingReverseEngineered();
         lockForCommand();
         try {
             String goalId = lifecycle.setRootGoal(goalText);

@@ -20,6 +20,9 @@ import java.util.List;
  * project's next ledger entry (its obligations written like any input's), and each of its lines is first put to the
  * code ({@link ReverseEngineeringService#checkStated}). What the project already does becomes a finished goal with the
  * checks that showed it; the rest is open work under the root, which reopens for it.
+ *
+ * <p>Owns the checked lines of a stated input (stated.json). Reads the project's code, through reverse engineering.
+ * Commands the goals a stated input becomes.
  */
 @Slf4j
 @Service

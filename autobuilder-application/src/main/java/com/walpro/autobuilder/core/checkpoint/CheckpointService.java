@@ -34,6 +34,9 @@ import com.walpro.autobuilder.run.checkpoint.CheckpointRecord;
  * <p>Cadence is every cycle by default, matching the tree snapshot that a checkpoint is useless
  * without. Storage is bounded by {@link #retainCheckpoints}: the JSON is small, but an unbounded
  * per-cycle directory is how the snapshot tree got to hundreds of megabytes.
+ *
+ * <p>Owns the points under checkpoints/, the position the loop stands at. Reads the output tree, the goal
+ * transitions, every state holder. Commands nothing.
  */
 @Slf4j
 @Service

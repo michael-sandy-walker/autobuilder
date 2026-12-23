@@ -35,6 +35,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p>The checker annotates and does not drop (T4-FA, 2026-11-21). The step never touches the run: it reads files the
  * run left and writes only {@code meta/decisions.ndjson} and {@code meta/propose/}. It runs off the cycle thread, one
  * at a time; a request while one runs is skipped and says so.
+ *
+ * <p>Owns the proposals under meta/propose/, the decision record (meta/decisions.ndjson). Reads the run's logs and
+ * records, Autobuilder's roadmap and sources. Commands a ticket in Autobuilder's roadmap, for a draft the check kept.
  */
 @Slf4j
 @Service

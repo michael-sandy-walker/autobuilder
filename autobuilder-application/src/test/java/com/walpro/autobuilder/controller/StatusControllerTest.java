@@ -2,6 +2,7 @@ package com.walpro.autobuilder.controller;
 
 import com.walpro.autobuilder.adapter.ProjectKernel;
 import com.walpro.autobuilder.client.LlmUsageTracker;
+import com.walpro.autobuilder.core.service.RunReadout;
 import com.walpro.autobuilder.platform.RunIdentityService;
 import com.walpro.autobuilder.run.CycleContextData;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,19 +20,18 @@ import static org.mockito.Mockito.when;
  * T4-ML (plan slice 23): the status readout names the revision the project journal has committed, read from the
  * journal, so a readout whose cycle context trails the journal still says which state it is.
  */
-class AutobuilderControllerStatusTest {
+class StatusControllerTest {
 
     private com.walpro.autobuilder.core.service.RunCoordinator run;
     private ProjectKernel kernel;
-    private AutobuilderController controller;
+    private StatusController controller;
 
     @BeforeEach
     void setUp() {
         run = mock(com.walpro.autobuilder.core.service.RunCoordinator.class);
         kernel = mock(ProjectKernel.class);
-        // the status readout reads only the run coordinator and the journal; the other collaborators stay unset
-        controller = new AutobuilderController(null, run, null, mock(LlmUsageTracker.class), kernel, mock(RunIdentityService.class),
-                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        controller = new StatusController(new RunReadout(run, null, kernel, null, null, mock(RunIdentityService.class),
+                null, mock(LlmUsageTracker.class), null, null));
     }
 
     @Test

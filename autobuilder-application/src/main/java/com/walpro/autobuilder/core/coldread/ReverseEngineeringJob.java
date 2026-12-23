@@ -14,6 +14,9 @@ import java.time.Instant;
  *
  * <p>The variants (a copy of the tree each, with its build output) go to the temporary directory; only the account is
  * kept, under the project's {@code meta/reverse-engineering/}, so a person can read it again.
+ *
+ * <p>Owns the job under way and the seed waiting to be confirmed. Reads the project's code. Commands the goals of a
+ * confirmed seed.
  */
 @Slf4j
 @Component
@@ -128,6 +131,11 @@ public class ReverseEngineeringJob {
     /** T4-EN: the operator answered the services question; the job no longer waits on it. */
     public synchronized void servicesAnswered() {
         if ("needs-services".equals(state.phase())) state = new State("idle", null, null, null, null, null, null, null);
+    }
+
+    /** Whether it is working on the project now: exercising it, or setting the goals of a confirmed seed. */
+    public boolean working() {
+        return "running".equals(state.phase());
     }
 
     public State state() {

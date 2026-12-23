@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.core.service;
 
+import com.walpro.autobuilder.core.coldread.ReverseEngineeringJob;
 import com.walpro.autobuilder.testsupport.RunBuilder;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.goal.GoalFixture;
@@ -38,6 +39,7 @@ class RunCommandTest {
     private final com.walpro.autobuilder.goal.GoalCommands goalCommands =
             org.mockito.Mockito.mock(com.walpro.autobuilder.goal.GoalCommands.class);
 
+    private final ReverseEngineeringJob reverseEngineering = mock(ReverseEngineeringJob.class);
     private RunCoordinator service;
     private ReentrantLock lock;
     private GoalFixture goals;
@@ -51,8 +53,19 @@ class RunCommandTest {
                 .with(GoalFixture.class, goals)
                 .with(com.walpro.autobuilder.goal.GoalCommands.class, goalCommands)
                 .with(FileService.class, files)
+                .with(ReverseEngineeringJob.class, reverseEngineering)
                 .build();
         lock = Run.lockOf(service);
+    }
+
+    @Test
+    @DisplayName("no goal is set while the project is being reverse-engineered, which gives it one")
+    void noGoalWhileTheProjectIsBeingReverseEngineered() {
+        when(reverseEngineering.working()).thenReturn(true);
+
+        assertThatThrownBy(() -> service.setRootGoal("Keep a ledger"))
+                .isInstanceOf(RunCoordinator.BeingReverseEngineered.class);
+        org.mockito.Mockito.verifyNoInteractions(goalCommands);
     }
 
     @Test

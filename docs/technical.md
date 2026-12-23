@@ -655,10 +655,16 @@ the most recent entries, and never while a cycle runs (`RetentionConfigPropertie
 
 ## 14. The REST surface and the browser pages
 
-`AutobuilderController` (`/autobuilder`): `status`, `start-state`, `targets`, `cold-read`, `usage`, `checkpoints`
-(GET); `start`, `goal`, `cycle`, `evolve`, `pause`, `resume`, `rewind`, `reset`, `bootstrap`, `coverage-review`
-(POST); `PUT /autobuilder/signals/{name}` and `DELETE /autobuilder/signals/{name}` (the operator's poke, section
-2). `GoalExplorerController` (`/autobuilder/goals/...`): the goal tree and its live stream, a goal's criteria,
+The run's own surface is under `/autobuilder`, one controller per group of endpoints, each over the service that owns
+the group and holding no logic of its own (T4-ML; `docs/architecture-reconciliation.md`, sections 3a and 3b, has the
+whole map and the services' ownership contracts). `StatusController`: `status`, `start-state`, `targets`, `usage`,
+`live`. `RunController`: `start`, `goal`, `cycle`, `evolve`, `pause`, `resume`, `reset`, `bootstrap`,
+`coverage-review` (POST); `PUT /autobuilder/signals/{name}` and `DELETE /autobuilder/signals/{name}` (the operator's
+poke, section 2). `RecoveryController`: `checkpoints`, `rewind`. `InputController`: `/autobuilder/inputs` and its
+conflicts. `CapabilityImportController`: `/autobuilder/capability-imports`. `IntegrationController`:
+`/autobuilder/merge-sessions`, `/autobuilder/match-projects`. `UnderstandingController`: `/autobuilder/cold-read`,
+`/autobuilder/reverse-engineering`. `ServicesController`: `/autobuilder/services`. `ProposalController`:
+`/autobuilder/propose`. `GoalExplorerController` (`/autobuilder/goals/...`): the goal tree and its live stream, a goal's criteria,
 cycles and synergies; editing criteria (add, change, delete, mark met), pinning, injecting a subgoal, forcing a
 goal given up, reactivating it. `GraphExplorerController` (`/autobuilder/graph/...`): overview, nodes, neighbours,
 a goal's activity. `BehaviourEventController` and `EventController` (`/events/...`): live and recent events.

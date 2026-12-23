@@ -1,6 +1,6 @@
 # Reading Autobuilder from its entry points
 
-Start with [`AutobuilderApplication.main()`](../src/main/java/com/walpro/autobuilder/AutobuilderApplication.java#L14), then trace a single cycle from [`AutobuilderController.runSingleCycle()`](../src/main/java/com/walpro/autobuilder/controller/AutobuilderController.java#L278) to the first call to `agent.execute(context)`. That gives you the two paths you’ll come back to most often when reading the code.
+Start with [`AutobuilderApplication.main()`](../src/main/java/com/walpro/autobuilder/AutobuilderApplication.java#L14), then trace a single cycle from [`RunController.runSingleCycle()`](../autobuilder-application/src/main/java/com/walpro/autobuilder/controller/RunController.java) to the first call to `agent.execute(context)`. That gives you the two paths you’ll come back to most often when reading the code.
 
 ## 1. Follow startup to a project run
 
@@ -12,7 +12,7 @@ Start with [`AutobuilderApplication.main()`](../src/main/java/com/walpro/autobui
 
 | Read in this order | What to look for |
 | --- | --- |
-| [`AutobuilderController.runSingleCycle()`](../src/main/java/com/walpro/autobuilder/controller/AutobuilderController.java#L278) | `POST /autobuilder/cycle` calls the service and returns the current status. `POST /autobuilder/evolve` calls the same service method and returns a text response. |
+| [`RunController.runSingleCycle()`](../autobuilder-application/src/main/java/com/walpro/autobuilder/controller/RunController.java) | `POST /autobuilder/cycle` calls the service and returns the current status. `POST /autobuilder/evolve` calls the same service method and returns a text response. |
 | [`AutobuilderService.runAutobuilderCycle()`](../src/main/java/com/walpro/autobuilder/core/service/AutobuilderService.java#L951) | The scheduler and both endpoints share this entry point. Follow the lock into `runAutobuilderCycleLocked()`, then jump to [the call to `cycleExecutor.runCycle()`](../src/main/java/com/walpro/autobuilder/core/service/AutobuilderService.java#L1491). The service can return before running agents, including when scheduling is disabled or runtime context preparation fails. |
 | [`CycleExecutor.runCycle()`](../src/main/java/com/walpro/autobuilder/core/lifecycle/CycleExecutor.java#L149) | The executor syncs the active goal and subgoal into the context and checks for early exits. After the engine returns, it handles follow-up work such as scope checks and persisting the evaluation result. |
 | [`ExecutionEngine.runCycle()`](../src/main/java/com/walpro/autobuilder/core/engine/ExecutionEngine.java) → [`AdaptiveExecutionStrategy.runCycle()`](../src/main/java/com/walpro/autobuilder/core/engine/AdaptiveExecutionStrategy.java#L84) | The engine hands the cycle to its strategy; the default strategy deliberates, filters roles by mode, orders the candidates, and checks each candidate’s eligibility before running it through `ExecutionEngine.run()`. It can recheck a role after another agent updates the context. |
@@ -34,7 +34,7 @@ This checkout has **587 Java source files** under `autobuilder-application/src/m
 | Area | Java files | Read first | What lives here |
 | --- | ---: | --- | --- |
 | `home` | 9 | [`ProjectLauncher`](../src/main/java/com/walpro/autobuilder/home/ProjectLauncher.java) · [`ProjectChoice`](../src/main/java/com/walpro/autobuilder/home/ProjectChoice.java) | Project selection, startup arguments, and the lifetime of the run context. |
-| `controller` | 26 | [`AutobuilderController`](../src/main/java/com/walpro/autobuilder/controller/AutobuilderController.java) · [`GoalExplorerController`](../src/main/java/com/walpro/autobuilder/controller/goal/GoalExplorerController.java) | Run commands and read APIs for goals, files, history, and events. |
+| `controller` | 26 | [`RunController`](../autobuilder-application/src/main/java/com/walpro/autobuilder/controller/RunController.java) · [`GoalExplorerController`](../src/main/java/com/walpro/autobuilder/controller/goal/GoalExplorerController.java) | Run commands and read APIs for goals, files, history, and events. |
 | `config` | 13 | [`AgentEngineConfig`](../src/main/java/com/walpro/autobuilder/config/AgentEngineConfig.java) · [`AppConfig`](../src/main/java/com/walpro/autobuilder/config/AppConfig.java) | Spring wiring and configuration properties. Start here when a dependency is declared as an interface. |
 | `core.service` | 10 | [`AutobuilderService`](../src/main/java/com/walpro/autobuilder/core/service/AutobuilderService.java) · [`MutationApplier`](../src/main/java/com/walpro/autobuilder/core/service/MutationApplier.java) | Run-level gates and orchestration, file operations, and mutation staging. |
 | `core.lifecycle` | 21 | [`CycleContextCoordinator`](../src/main/java/com/walpro/autobuilder/core/lifecycle/CycleContextCoordinator.java) · [`CycleExecutor`](../src/main/java/com/walpro/autobuilder/core/lifecycle/CycleExecutor.java) · [`CycleContextData`](../src/main/java/com/walpro/autobuilder/run/CycleContextData.java) | Preparing, carrying, and updating cycle state. |

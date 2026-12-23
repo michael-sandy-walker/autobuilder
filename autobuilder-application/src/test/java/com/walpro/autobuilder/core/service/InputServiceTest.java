@@ -3,6 +3,7 @@ package com.walpro.autobuilder.core.service;
 import com.walpro.autobuilder.core.checkpoint.CheckpointService;
 import com.walpro.autobuilder.core.coldread.StatedInputService;
 import com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker;
+import com.walpro.autobuilder.core.merge.CapabilityImportService;
 import com.walpro.autobuilder.core.merge.ProjectInputService;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.run.CycleResultState;
@@ -36,6 +37,7 @@ class InputServiceTest {
     private final StatedInputService statedInputs = mock(StatedInputService.class);
     private final RootConvergenceTracker tracker = mock(RootConvergenceTracker.class);
     private final CheckpointService checkpoints = mock(CheckpointService.class);
+    private final CapabilityImportService capabilityImports = mock(CapabilityImportService.class);
     private RunCoordinator run;
     private InputService inputs;
 
@@ -46,7 +48,8 @@ class InputServiceTest {
                 .with(RootConvergenceTracker.class, tracker)
                 .with(RunSettings.class, Settings.of(v -> v.commandWaitSeconds = 0))
                 .build();
-        inputs = new InputService(run, projectInputs, statedInputs, tracker);
+        inputs = new InputService(run, projectInputs, statedInputs, tracker,
+                mock(com.walpro.autobuilder.goal.purpose.PurposeService.class), capabilityImports);
         ReflectionTestUtils.setField(run, "context", CycleContextData.builder().cycleName("cycle-7").build()
                 .withPausedReason("import-pending").withCycleResultState(CycleResultState.GOAL_EXHAUSTED));
         ReflectionTestUtils.setField(run, "systemPaused", true);
@@ -64,6 +67,21 @@ class InputServiceTest {
         assertThat(after.cycleResultState()).isEqualTo(CycleResultState.CONTINUE);
         assertThat(run.isPaused()).isFalse();
         verify(checkpoints).writePoint(after, "an import was kept");
+    }
+
+    @Test
+    @DisplayName("chosen capabilities come in as an import, and their selection records which one")
+    void chosenCapabilitiesComeInAsAnImport() throws Exception {
+        var request = mock(ProjectInputService.Request.class);
+        var report = mock(ProjectInputService.Report.class);
+        org.mockito.Mockito.when(capabilityImports.request("cap-1")).thenReturn(request);
+        org.mockito.Mockito.when(projectInputs.bring(request)).thenReturn(report);
+        org.mockito.Mockito.when(report.inputId()).thenReturn("input-3");
+
+        assertThat(inputs.bringCapabilities("cap-1")).isSameAs(report);
+
+        verify(capabilityImports).landed("cap-1", "input-3");
+        verify(checkpoints).writePoint(run.getContext().orElseThrow(), "an input was brought in");
     }
 
     @Test

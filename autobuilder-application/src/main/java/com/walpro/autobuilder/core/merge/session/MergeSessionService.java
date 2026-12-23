@@ -28,6 +28,8 @@ import java.util.Set;
  * T4-EC stage 4, slice 1: merge sessions over two projects -- made from their snapshots (and, optionally, the stage-3
  * match list as proposed links), then edited one validated act at a time. Headless on purpose: the canvas (slice 2) and
  * a scripted operator both use this, so a session is testable by replay before any page draws it.
+ *
+ * <p>Owns the merge sessions. Reads both projects, a match list. Commands the child project an integration makes.
  */
 @Service
 public class MergeSessionService {

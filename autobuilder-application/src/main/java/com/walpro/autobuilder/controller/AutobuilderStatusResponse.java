@@ -1,5 +1,6 @@
 package com.walpro.autobuilder.controller;
 
+import com.walpro.autobuilder.core.service.RunReadout;
 import com.walpro.autobuilder.run.CycleContextData;
 import com.walpro.autobuilder.model.GoalProgressState;
 import com.walpro.autobuilder.model.MutationAcceptanceState;
@@ -30,6 +31,12 @@ public class AutobuilderStatusResponse {
      * cycle's own context and can trail it. Null when the journal could not be read.
      */
     private Long journalRevision;
+
+    public static AutobuilderStatusResponse of(RunReadout.Status status) {
+        var dto = status.context().map(AutobuilderStatusResponse::from).orElseGet(AutobuilderStatusResponse::empty);
+        dto.setJournalRevision(status.journalRevision());
+        return dto;
+    }
 
     public static AutobuilderStatusResponse from(CycleContextData ctx) {
         AutobuilderStatusResponse dto = new AutobuilderStatusResponse();

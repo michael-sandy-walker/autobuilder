@@ -2,12 +2,17 @@ package com.walpro.autobuilder.core.service;
 
 import com.walpro.autobuilder.core.coldread.StatedInputService;
 import com.walpro.autobuilder.core.lifecycle.RootConvergenceTracker;
+import com.walpro.autobuilder.core.merge.CapabilityImportService;
 import com.walpro.autobuilder.core.merge.ProjectInputService;
+import com.walpro.autobuilder.goal.InputComparison;
+import com.walpro.autobuilder.goal.purpose.PurposeService;
 import com.walpro.autobuilder.run.goal.InputEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * T4-MC step 7 (T4-ML's {@code InputService}): the project's inputs as commands between cycles. Each takes the run lock,
@@ -16,8 +21,8 @@ import java.io.IOException;
  * what this adds is the lock, the point, the convergence brake told that an input arrived, and the run resumed when an
  * import is kept, cancelled or decided.
  *
- * <p>Owns no state. Reads and commands: the run's state through {@link RunCoordinator}, the inputs through the two
- * services above.
+ * <p>Owns nothing. Reads the imports, their progress and their open conflicts. Commands the run through
+ * {@link RunCoordinator} and the inputs through the two services above.
  */
 @Service
 @RequiredArgsConstructor
@@ -27,6 +32,8 @@ public class InputService {
     private final ProjectInputService projectInputs;
     private final StatedInputService statedInputs;
     private final RootConvergenceTracker rootConvergenceTracker;
+    private final PurposeService purposeService;
+    private final CapabilityImportService capabilityImports;
 
     /**
      * T4-EC slice 4: a project brought in between cycles. T4-EG: it lands pending, and the loop holds until it is kept
@@ -41,6 +48,13 @@ public class InputService {
         } finally {
             run.release();
         }
+    }
+
+    /** T4-EI: the capabilities chosen in {@code importId} brought in as an import, which waits pending like any other. */
+    public ProjectInputService.Report bringCapabilities(String importId) throws IOException {
+        var report = bringInput(capabilityImports.request(importId));
+        capabilityImports.landed(importId, report.inputId());
+        return report;
     }
 
     /**
@@ -119,5 +133,37 @@ public class InputService {
         } finally {
             run.release();
         }
+    }
+
+    // ---- reads: no lock, nothing written ---------------------------------------------------------------------
+
+    /** Every project brought in and not taken back out, kept or pending. */
+    public List<ProjectInputService.Import> imports() {
+        return projectInputs.imports();
+    }
+
+    /** The imports that wait to be kept or cancelled. */
+    public List<ProjectInputService.Import> pending() {
+        return projectInputs.pending();
+    }
+
+    /** Where the input under way stands; empty when none is. */
+    public Optional<ProjectInputService.Progress> progress() {
+        return projectInputs.progress();
+    }
+
+    /** What waits for a decision. */
+    public List<InputEvent> openConflicts() {
+        return purposeService.openConflicts();
+    }
+
+    /** The ways an open conflict can be resolved, each with what it changes: the model's advice, nothing decided. */
+    public List<InputComparison.Option> options(String conflictId) {
+        return projectInputs.options(conflictId);
+    }
+
+    /** An import's decisions checked against each other and the project's; asks the model once per pair. */
+    public ProjectInputService.Contradictions contradictions(String inputId) {
+        return projectInputs.contradictions(inputId);
     }
 }

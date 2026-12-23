@@ -37,6 +37,9 @@ import java.util.stream.Stream;
  * <p>Nothing here touches the project until the import is made: a selection lives under
  * {@code meta/capability-imports/<id>/}; once it lands, what came from which capability is recorded beside the
  * import ({@code meta/inputs/<input>/capabilities.json}) with the source kept as a reference when one was chosen.
+ *
+ * <p>Owns the selections under meta/capability-imports/, what came from which capability (capabilities.json of an
+ * import). Reads the source project's code. Commands nothing: {@code InputService} brings the chosen part in.
  */
 @Slf4j
 @Service

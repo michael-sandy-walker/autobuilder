@@ -46,6 +46,9 @@ import java.util.Optional;
  * need the run lock and a
  * point written afterwards ({@code startNow}, {@code setRootGoal}, the reset) are entered through the service, which
  * holds the lock and writes the point, for the same reason (see {@code docs/architecture/T4-MC.md}).
+ *
+ * <p>Owns how this run began: held, waiting for a goal, first cycle owed. Reads the start mode, the targets on disk,
+ * the checkpoints. Commands the root goal, the reset on disk, opening and recovering the journal.
  */
 @Slf4j
 @Component

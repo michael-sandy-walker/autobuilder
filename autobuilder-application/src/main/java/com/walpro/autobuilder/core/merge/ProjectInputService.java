@@ -36,6 +36,10 @@ import com.walpro.autobuilder.goal.InputComparison;
  * T4-EC slice 4: one project brought into the project this application is working on, as one operation over code,
  * goal tree, criteria and graph, on the live state. The caller holds the cycle lock, so a stopped project and a running
  * one between cycles are the same call.
+ *
+ * <p>Owns the imports' records under meta/inputs/&lt;id&gt;/, the progress of the input under way. Reads the
+ * project's goals, criteria and tree; the source project. Commands landing an import, taking it back out, deciding
+ * its conflicts.
  */
 @Slf4j
 @Service

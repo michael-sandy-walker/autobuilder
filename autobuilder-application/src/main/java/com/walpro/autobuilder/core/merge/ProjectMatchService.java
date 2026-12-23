@@ -32,6 +32,8 @@ import java.util.regex.Pattern;
  * for an integration goal to work from. Structure decides only an {@link ProjectMatcher.Level#EXACT} pair (unify); a
  * pair it leaves open goes to the model with both sides shown whole; an answer that does not parse leaves the pair
  * unanswered -- never a guess.
+ *
+ * <p>Owns the match list written where the caller asks. Reads both projects. Commands nothing in either project.
  */
 @Slf4j
 @Service

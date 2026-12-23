@@ -61,3 +61,24 @@ closed T4-ML). No service has a written statement of what it owns.
 ## Log
 
 - 2026-12-15: written.
+- 2026-12-23: built, at the user's word before T4-MC step 6. Steps 1 to 3 in one piece: 17 services state what they
+  own, read and command, in their class comments and in the reconciliation's section 3b (`OwnershipContractsTest`: no
+  state owned twice, every service a controller uses has a contract); `AutobuilderController` is gone, nine controllers
+  serve its 52 endpoints (the 53 above was a miscount) with the paths unchanged (`ControllerSurfaceTest`).
+  - **Against the table above:** `/start-state` and `/targets` went to `StatusController`, since they only read.
+    `/services` goes through `UnderstandingService`, because the answer starts a waiting reverse-engineering job.
+    `RunController`, `RecoveryController`, `CapabilityImportController` and `IntegrationController` hold two services
+    each. `InputService` brings chosen capabilities in: the import service cannot, evolution reads it, and the run
+    needs evolution (the application did not start with it the other way round).
+  - **Logic that left the controller:** the refusal of a goal while the project is being reverse-engineered
+    (`RunCoordinator.setRootGoal`), the order of recording a services answer and restarting the job
+    (`UnderstandingService`), the checkpoints' description (`RestorePoints`), the status and start readouts
+    (`RunReadout`).
+  - **Same answers:** 64 requests over 47 of the endpoints, asked of the old and the new packaged build on scratch
+    copies, fresh and continuing a project (15 checkpoints, one real rewind): 64 of 64 equal both times. Not asked:
+    `/reset`, `/propose`, `/propose/reviews`, `/coverage-review`, `/reverse-engineering/job` (POST) -- they start
+    cycles, builds or model calls. A -> B -> A passes on the packaged jar.
+  - **Open:** "status answers never read a service field": `RunReadout.status` still takes the cycle's name, score and
+    verdict from the context `RunCoordinator` holds, because the journal does not record them; it names the journal
+    revision beside them. `check_page.js` was not run (it needs the Observatory's server; its page and the answers it
+    reads are unchanged). A field run on this build.

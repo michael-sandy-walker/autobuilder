@@ -18,6 +18,8 @@ import java.util.Optional;
  * T4-EN: the operator's answer about the services this project needs, kept in the project ({@code meta/services.json})
  * so later starts of the same project -- the reverse engineering's and the loop's own -- start them without asking again.
  * Nothing is ever started without a recorded yes; a recorded no is kept too, so the question is not asked again.
+ *
+ * <p>Owns the recorded answer about services (meta/services.json). Reads nothing else. Commands nothing.
  */
 @Component
 public class ProjectServices {

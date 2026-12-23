@@ -32,6 +32,9 @@ import java.util.Optional;
  * <p>Holds the count of merged cycles since the last mid-run preserve. It is checkpointed with the run's other brakes,
  * under the service's "runBrakes" ({@link #cyclesSincePreserve()} and {@link #restoreCyclesSincePreserve}), so points
  * written before read unchanged.
+ *
+ * <p>Owns the count of merged cycles since the last preserve. Reads the stop policy, the restorable points. Commands
+ * a rewind, a preserve of the best tree.
  */
 @Slf4j
 @Component

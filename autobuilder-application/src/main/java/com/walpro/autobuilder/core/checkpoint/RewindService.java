@@ -49,6 +49,9 @@ import com.walpro.autobuilder.run.checkpoint.CheckpointRecord;
  * <p>Refuses rather than half-restores: a checkpoint with no tree snapshot, or whose snapshot has
  * since been cleared, is not rewound to at all. A restore that is subtly wrong is worse than no
  * restore.
+ *
+ * <p>Owns the mark of a restore under way (meta/restore-in-progress.json). Reads the points under checkpoints/ and
+ * their archive. Commands the restore of the tree, the goals and every state holder.
  */
 @Slf4j
 @Service

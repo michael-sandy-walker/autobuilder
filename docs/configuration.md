@@ -7,14 +7,14 @@ default in the code, and the value `application.yml` sets when it sets one (prof
 What a key does is the first sentence of the comment on the field that reads it, so it is written once, in
 the code.
 
-137 keys.
+138 keys.
 
 ## `autobuilder.bootstrap`
 
 | Key | What it does | Default in code | application.yml | Read by |
 |---|---|---|---|---|
 | `autobuilder.bootstrap.build-system` | `auto` = try explicit skeleton first (bootstrap/build/); `none` = skip entirely. | `auto` | `auto` | `BuildSystemBootstrap` |
-| `autobuilder.bootstrap.enabled` | Controls whether the Autobuilder bootstrap cycle is executed on startup. | `true` | `false` | `AutobuilderService` |
+| `autobuilder.bootstrap.enabled` | (not described) | `true` | `false` | `RunSettings` |
 
 ## `autobuilder.briefing`
 
@@ -45,7 +45,7 @@ the code.
 | `autobuilder.build.include-test-compile` | Also compile `src/test/java` each probe. | `true` | `false` | `JavacDirectProbe` |
 | `autobuilder.build.output-directories` | `toolName -> generated-output directory names` (root-segment match). | `new LinkedHashMap<>()` |  | `BuildToolProbeProperties` |
 | `autobuilder.build.package-gate.application-packaging-markers` | Build-file markers (comma-separated) that make a project an application whose packaging must also produce a runnable artifact. | `spring-boot-maven-plugin` | `spring-boot-maven-plugin` | `PackageGate` |
-| `autobuilder.build.package-gate.command` | The command that packages the target project at the completion edge. | `mvn package -DskipTests` | `mvn package -DskipTests` | `PackageGate`, `ProgramAdapter` |
+| `autobuilder.build.package-gate.command` | The command that packages a variant, the package gate's own. | `mvn package -DskipTests` | `mvn package -DskipTests` | `PackageGate`, `ProgramAdapter` |
 | `autobuilder.build.package-gate.enabled` | Whether the completion edge requires the project to package. | `true` | `true` | `PackageGate` |
 | `autobuilder.build.resource-directories` | `toolName -> resource directory markers` (path-segment prefix match). | `new LinkedHashMap<>()` |  | `BuildToolProbeProperties` |
 | `autobuilder.build.self-check.interval-cycles` | Cycles between observations. | `4` |  | `BehaviouralSelfCheck` |
@@ -58,7 +58,7 @@ the code.
 | `autobuilder.build.symbol-import.cache-path` | Where the cache of symbol-to-import resolutions is kept, relative to the target directory. | `cache/symbol-imports.json` |  | `SymbolImportCache` |
 | `autobuilder.build.symbol-import.pom-path` | The build file whose dependencies symbol-to-import resolution reads, relative to the target directory. | `output/pom.xml` |  | `SymbolImportCache` |
 | `autobuilder.build.test-directories` | `toolName -> test directory markers` (path-segment prefix match). | `new LinkedHashMap<>()` |  | `BuildToolProbeProperties` |
-| `autobuilder.build.test-gate.command` | The command that runs the target project's tests. | `mvn test` | `mvn test` | `DerivedTests`, `LibraryStyleAdapter`, `TestRunGate` |
+| `autobuilder.build.test-gate.command` | The command that runs the project's tests (the test gate's own). | `mvn test` | `mvn test` | `DerivedTests`, `LibraryStyleAdapter`, `TestRunGate` |
 | `autobuilder.build.test-gate.enabled` | Whether the project's own tests are run (after a merge and at the completion edge). | `true` | `true` | `TestRunGate` |
 | `autobuilder.build.test-scope-command` | Build command used when the staged mutation ITSELF touches test sources. | `mvn test-compile` | `mvn test-compile` | `CompileProbeService` |
 | `autobuilder.build.timeout-ms` | The longest one build command may run before it is stopped. | `120000` | `120000` | `BuildExecutor` |
@@ -84,9 +84,9 @@ the code.
 
 | Key | What it does | Default in code | application.yml | Read by |
 |---|---|---|---|---|
-| `autobuilder.deadlock.planner-empty-output-limit` | Consecutive planner empty-output cycles that trigger the planner-amputation halt. | `5` |  | `AutobuilderService` |
+| `autobuilder.deadlock.planner-empty-output-limit` | (not described) | `5` |  | `RunSettings` |
 | `autobuilder.deadlock.root-convergence-cycle-limit` | Consecutive cycles without root progress before the loop halts for review. | `20` |  | `RootConvergenceTracker` |
-| `autobuilder.deadlock.zero-work-limit` | Consecutive zero-work cycles with BUILD_BROKEN that trigger the deadlock halt. | `5` |  | `AutobuilderService` |
+| `autobuilder.deadlock.zero-work-limit` | (not described) | `5` |  | `RunSettings` |
 
 ## `autobuilder.diff`
 
@@ -118,10 +118,10 @@ the code.
 | `autobuilder.goal.consolidation.max-reviewer-calls` | Reviewer LLM call budget per pass. | `5` | `5` | `GoalConsolidationService` |
 | `autobuilder.goal.consolidation.similarity-floor` | Similarity floor below which a pair is not worth a reviewer call. | `0.5` | `0.5` | `GoalConsolidationService` |
 | `autobuilder.goal.consolidation.stagnation-streak` | Consecutive STAGNATING/ROLLED_BACK cycles before a pass is attempted. | `3` | `3` | `GoalConsolidationService` |
-| `autobuilder.goal.max-consecutive-subgoal-exhaustions` | How many subgoals in a row may be exhausted without a merge before the run ends GOAL_EXHAUSTED. | `5` | `5` | `AutobuilderService` |
+| `autobuilder.goal.max-consecutive-subgoal-exhaustions` | (not described) | `5` | `5` | `RunSettings` |
 | `autobuilder.goal.migrate-to-graph` | Whether the goal state in meta/GoalStack.json is pushed into the graph on startup. | `false` | `false` | `GoalPlannerConfigProperties` |
-| `autobuilder.goal.min-exhausted-children-floor` | Minimum GIVEN_UP children required before per-parent exhaustion fires (floor for the majority rule). | `5` | `5` | `AutobuilderService` |
-| `autobuilder.goal.reopen-when-suite-moved` | Off: a given-up blocker is never reopened because the suite moved past it (as before option B'). | `true` |  | `GoalPlannerService` |
+| `autobuilder.goal.min-exhausted-children-floor` | (not described) | `5` | `5` | `RunSettings` |
+| `autobuilder.goal.reopen-when-suite-moved` | Off: a given-up blocker is never reopened because the suite moved past it (as before option B'). | `true` |  | `GoalProgression` |
 
 ## `autobuilder.heuristic`
 
@@ -160,7 +160,7 @@ the code.
 
 | Key | What it does | Default in code | application.yml | Read by |
 |---|---|---|---|---|
-| `autobuilder.preserve.interval-cycles` | Preserve every N merged cycles during the run; 0 disables (terminal-only, pre-T3-BY). | `10` | `5` | `AutobuilderService` |
+| `autobuilder.preserve.interval-cycles` | (not described) | `10` | `5` | `RunSettings` |
 
 ## `autobuilder.propose`
 
@@ -214,12 +214,13 @@ the code.
 | Key | What it does | Default in code | application.yml | Read by |
 |---|---|---|---|---|
 | `autobuilder.run.budget-minutes` | The run's declared time budget in minutes, so the brake can tell "stop this waste" from "stop this run with most of its budget unspent". | `0` | `0` | `RootConvergenceTracker` |
+| `autobuilder.run.command-wait-seconds` | (not described) | `90` |  | `RunSettings` |
 
 ## `autobuilder.scheduler`
 
 | Key | What it does | Default in code | application.yml | Read by |
 |---|---|---|---|---|
-| `autobuilder.scheduler.enabled` | Controls whether the scheduled runAutobuilderCycle() should actually run. | `true` | `false` | `AutobuilderService` |
+| `autobuilder.scheduler.enabled` | (not described) | `true` | `false` | `RunSettings` |
 
 ## `autobuilder.service`
 
@@ -276,7 +277,7 @@ the code.
 
 | Key | What it does | Default in code | application.yml | Read by |
 |---|---|---|---|---|
-| `file.base-path` | The target directory: its bootstrap/, output/, meta/ and logs/ (see the functional documentation). | (empty) | `${FILE_BASE_PATH:}` | `AutobuilderController`, `BehaviourHistory`, `BootGate`, `BrokenTestQuarantine`, `ClaimTests`, `CriterionExercises`, `FileService`, `FileWatcherService`, `LogConsultation`, `PackageGate`, `ProjectServices`, `ProposeStep`, `RetentionPolicy`, `ReverseEngineeringConfirmation`, `ReverseEngineeringJob`, `StatedInputService`, `TargetCatalog`, `TestRunGate`, `ValueObservationProbe` |
+| `file.base-path` | The project this run context is pointed at. | (empty) | `${FILE_BASE_PATH:}` | `BehaviourHistory`, `BootGate`, `BrokenTestQuarantine`, `ClaimTests`, `CriterionExercises`, `FileService`, `FileWatcherService`, `LogConsultation`, `PackageGate`, `ProjectServices`, `ProposeStep`, `RetentionPolicy`, `ReverseEngineeringConfirmation`, `ReverseEngineeringJob`, `StatedInputService`, `TargetCatalog`, `TestRunGate`, `UnderstandingService`, `ValueObservationProbe` |
 
 ## `llm.api`
 

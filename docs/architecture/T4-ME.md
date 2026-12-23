@@ -53,6 +53,9 @@ tests, start) and what the check needs from the specification. It answers **pass
   dependency, tests that do not compile) stays with the host that asked, which decides on the repair and asks again.
 - **One contract for all four checks.** They measure the same thing, a tree, and a project of another kind replaces
   them together. A check is added to the contract when it moves onto it, so the contract never lists one nobody answers.
+- **A failure says what was asked** (the user, 2026-12-23): its reason names the request or command as it was sent, and
+  what that left out of what the specification writes. A verifier may ask something simpler than is written; then it has
+  to say so (T2-FX: "GET /loans answers 500", asked without its query, sent the loop looking in the wrong place).
 - **An attempt only where it decides something:** the acceptance of a candidate and the closure of a goal. A look
   taken to choose the next step (the self-check, the check before a halt, the trial of a staged repair) is asked
   without one.

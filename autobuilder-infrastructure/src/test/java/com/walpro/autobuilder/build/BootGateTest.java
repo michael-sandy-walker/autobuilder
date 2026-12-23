@@ -1345,5 +1345,8 @@ class BootGateTest {
         assertThat(gate.verifyBootsAndServes("c", "Serves GET /failing and GET /failing?ownerId={id}."))
                 .hasValueSatisfying(refuted -> assertThat(refuted).as("the specification asks the bare path too")
                         .contains("GET /failing answers 500"));
+        assertThat(gate.verifyBootsAndServes("c", "Serves GET /items and POST /orders?dryRun={flag} (body contains name)."))
+                .hasValueSatisfying(refuted -> assertThat(refuted).contains(
+                        "POST /orders (asked without ?dryRun={flag}, which the specification writes) answers 500"));
     }
 }

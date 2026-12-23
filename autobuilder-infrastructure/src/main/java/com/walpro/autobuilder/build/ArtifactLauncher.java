@@ -1378,8 +1378,8 @@ public class ArtifactLauncher {
             // only safe today because path-variable endpoints are skipped two lines up, an
             // exclusion that also puts the /{id} defect class out of reach.
             if (specStatesStatusFor.contains(endpoint)) continue;
+            String asked = asked(endpoint, specText);
             if ("GET".equals(endpoint.verb())) {
-                String asked = asked(endpoint, specText);
                 try {
                     HttpResponse<Void> response = client.send(
                             request(port, endpoint.path()), HttpResponse.BodyHandlers.discarding());
@@ -1420,11 +1420,11 @@ public class ArtifactLauncher {
                                 postRequest(port, endpoint.path(), body), HttpResponse.BodyHandlers.discarding());
                         answers.answered("POST", endpoint.path(), response.statusCode(), true);
                         if (response.statusCode() >= 500) {
-                            failures.add(endpoint + " answers " + response.statusCode()
+                            failures.add(asked + " answers " + response.statusCode()
                                     + " when exercised with body " + body);
                         }
                     } catch (IOException e) {
-                        failures.add(endpoint + " gets no answer when exercised (" + e.getMessage() + ")");
+                        failures.add(asked + " gets no answer when exercised (" + e.getMessage() + ")");
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                         return failures;

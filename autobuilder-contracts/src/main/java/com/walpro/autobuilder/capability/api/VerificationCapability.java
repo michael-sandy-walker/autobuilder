@@ -71,7 +71,9 @@ public interface VerificationCapability extends Capability<VerificationCapabilit
     }
 
     /**
-     * @param reason what is wrong, in the words of the tool that found it where it has any
+     * @param reason what is wrong, in the words of the tool that found it where it has any. It says what was asked of
+     *               the tree, and what that left out of what the specification writes: a failure of a simpler request
+     *               reads as a failure of the stated one otherwise, and is looked for in the wrong place
      * @param files  the files the failure names, as the tool names them; empty when it names none
      * @param builds whether the tree itself built, so that what fails is its artifact
      * @param claim  which of the host's claims about the tree fails, where the verifier can tell; null otherwise
